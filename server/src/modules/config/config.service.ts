@@ -1,0 +1,72 @@
+import { prisma } from '../../lib/prisma';
+
+/** Configurações editáveis pelo administrador (com valores padrão). */
+export const CONFIG_PADRAO = {
+  /** Exige MFA (TOTP) para todos os usuários internos */
+  'mfa.obrigatorioInternos': false,
+  /** Fiscal visualiza (sem operar) empresas fora da própria carteira */
+  'carteira.fiscalVisualizaTodas': true,
+  /** Dias de antecedência para alertas de prazo e vencimento */
+  'alertas.diasAntecedencia': 3,
+  /** Abre automaticamente a competência anterior no dia 1º de cada mês */
+  'competencia.aberturaAutomatica': false,
+  /** Prazo de guarda dos arquivos (anos) */
+  'retencao.anosArquivos': 6,
+  /** Se verdadeiro, o job de retenção EXCLUI arquivos vencidos; se falso, apenas relata */
+  'retencao.exclusaoAutomatica': false,
+} as const;
+
+export type ChaveConfig = keyof typeof CONFIG_PADRAO;
+type ValorConfig<K extends ChaveConfig> = (typeof CONFIG_PADRAO)[K] extends boolean ? boolean : number;
+
+export const DESCRICAO_CONFIG: Record<ChaveConfig, string> = {
+  'mfa.obrigatorioInternos': 'Exigir autenticação em dois fatores (MFA) para a equipe interna',
+  'carteira.fiscalVisualizaTodas': 'Fiscal pode visualizar empresas fora da própria carteira (sem operar)',
+  'alertas.diasAntecedencia': 'Dias de antecedência para alertas de prazo e vencimento',
+  'competencia.aberturaAutomatica': 'Abrir automaticamente a competência anterior no dia 1º de cada mês',
+  'retencao.anosArquivos': 'Prazo de guarda dos arquivos (anos)',
+  'retencao.exclusaoAutomatica': 'Excluir automaticamente arquivos após o prazo de guarda',
+};
+
+let cache: Map<string, unknown> | null = null;
+let cacheEm = 0;
+const TTL = 30_000;
+
+async function carregar(): Promise<Map<string, unknown>> {
+  if (cache && Date.now() - cacheEm < TTL) return cache;
+  const linhas = await prisma.configuracao.findMany();
+  cache = new Map(linhas.map((l) => [l.chave, JSON.parse(l.valor) as unknown]));
+  cacheEm = Date.now();
+  return cache;
+}
+
+export async function obterConfig<K extends ChaveConfig>(chave: K): Promise<ValorConfig<K>> {
+  const mapa = await carregar();
+  return (mapa.has(chave) ? mapa.get(chave) : CONFIG_PADRAO[chave]) as ValorConfig<K>;
+}
+
+export async function listarConfig() {
+  const mapa = await carregar();
+  return (Object.keys(CONFIG_PADRAO) as ChaveConfig[]).map((chave) => ({
+    chave,
+    descricao: DESCRICAO_CONFIG[chave],
+    tipo: typeof CONFIG_PADRAO[chave],
+    valor: mapa.has(chave) ? mapa.get(chave) : CONFIG_PADRAO[chave],
+    padrao: CONFIG_PADRAO[chave],
+  }));
+}
+
+export async function definirConfig(chave: ChaveConfig, valor: boolean | number, usuarioId: string) {
+  const esperado = typeof CONFIG_PADRAO[chave];
+  if (typeof valor !== esperado) throw new Error(`Valor inválido para ${chave}`);
+  await prisma.configuracao.upsert({
+    where: { chave },
+    create: { chave, valor: JSON.stringify(valor), atualizadoPor: usuarioId },
+    update: { valor: JSON.stringify(valor), atualizadoPor: usuarioId },
+  });
+  cache = null;
+}
+
+export function limparCacheConfig() {
+  cache = null;
+}

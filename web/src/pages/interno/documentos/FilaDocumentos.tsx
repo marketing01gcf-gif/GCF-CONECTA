@@ -1,0 +1,197 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Check, ClipboardCheck, FileQuestion, MessageSquareWarning, Search } from 'lucide-react';
+import { api, mensagemErro, qs } from '../../../lib/api';
+import { formatarCnpj, formatarData, formatarDataHora, formatarTamanho } from '../../../lib/formato';
+import type { Paginado } from '../../../lib/tipos';
+import { Alerta, Badge, Botao, CabecalhoPagina, CampoTexto, Carregando, Checkbox, cx, EstadoErro, EstadoVazio, Modal, Paginacao, useToast } from '../../../components/ui';
+import { BadgeStatusRotina } from '../../../components/status';
+import { AcoesArquivo, type ArquivoInfo } from '../../../components/arquivos';
+
+interface ItemFila {
+  id: string;
+  titulo: string;
+  instrucoes: string | null;
+  obrigatorio: boolean;
+  avulsa: boolean;
+  origem: string;
+  ultimoEnvioEm: string;
+  empresa: { id: string; razaoSocial: string; cnpj: string };
+  rotina: { id: string; nome: string; status: string; prazoInterno: string | null };
+  competencia: string;
+  responsavel: string | null;
+  arquivos: (ArquivoInfo & { mime: string; substituido: boolean })[];
+}
+
+const PREVIA = /\.(pdf|png|jpe?g|gif|webp)$/i;
+
+export function FilaDocumentos() {
+  const [busca, setBusca] = useState('');
+  const [minha, setMinha] = useState(false);
+  const [pagina, setPagina] = useState(1);
+  const [selecionado, setSelecionado] = useState<string | null>(null);
+  const { data, isLoading, error, refetch } = useQuery({
+    queryKey: ['interno', 'fila', busca, minha, pagina],
+    queryFn: () => api.get<Paginado<ItemFila>>(`/interno/documentos/fila${qs({ busca, minhaCarteira: minha, pagina, porPagina: 20 })}`),
+  });
+  const itens = data?.itens ?? [];
+  const atual = itens.find((i) => i.id === selecionado) ?? itens[0] ?? null;
+
+  useEffect(() => {
+    if (itens.length && !itens.some((i) => i.id === selecionado)) setSelecionado(itens[0].id);
+  }, [itens, selecionado]);
+
+  return (
+    <>
+      <CabecalhoPagina titulo="Análise de documentos" subtitulo={data ? `${data.total} documento(s) aguardando validação` : undefined} />
+      <div className="mb-3 flex flex-wrap items-center gap-3">
+        <div className="relative w-full max-w-sm">
+          <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-slate-400" />
+          <input className="campo-input pl-9" placeholder="Empresa ou CNPJ" value={busca} onChange={(e) => { setBusca(e.target.value); setPagina(1); }} />
+        </div>
+        <Checkbox rotulo="Somente minha carteira" checked={minha} onChange={(e) => { setMinha(e.target.checked); setPagina(1); }} />
+      </div>
+      {isLoading ? (
+        <Carregando />
+      ) : error ? (
+        <EstadoErro erro={error} tentarNovamente={refetch} />
+      ) : itens.length === 0 ? (
+        <div className="rounded-xl border border-slate-200 bg-white">
+          <EstadoVazio icone={<ClipboardCheck className="h-10 w-10" />} titulo="Nenhum documento aguardando análise" descricao="Quando um cliente enviar arquivos, eles aparecerão aqui." />
+        </div>
+      ) : (
+        <div className="grid gap-4 lg:grid-cols-5">
+          <div className="rounded-xl border border-slate-200 bg-white lg:col-span-2">
+            <ul className="max-h-[70vh] divide-y divide-slate-100 overflow-y-auto">
+              {itens.map((i) => (
+                <li key={i.id}>
+                  <button type="button" onClick={() => setSelecionado(i.id)} className={cx('w-full px-4 py-3 text-left hover:bg-slate-50', atual?.id === i.id && 'bg-marca-50 hover:bg-marca-50')}>
+                    <p className="truncate font-medium text-slate-900">{i.empresa.razaoSocial}</p>
+                    <p className="text-sm text-slate-700">
+                      {i.titulo} {i.avulsa && <Badge cor="cinza">avulso</Badge>} {!i.obrigatorio && <span className="text-xs text-slate-400">(opcional)</span>}
+                    </p>
+                    <p className="text-xs text-slate-500">
+                      {i.rotina.nome} {i.competencia} · enviado {formatarDataHora(i.ultimoEnvioEm)}
+                    </p>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <Paginacao pagina={pagina} porPagina={20} total={data!.total} aoMudar={setPagina} />
+          </div>
+          <div className="lg:col-span-3">{atual && <PainelAnalise key={atual.id} item={atual} />}</div>
+        </div>
+      )}
+    </>
+  );
+}
+
+function PainelAnalise({ item }: { item: ItemFila }) {
+  const atuais = item.arquivos.filter((a) => !a.substituido && !a.removido);
+  const [previa, setPrevia] = useState<string | null>(atuais[0]?.id ?? null);
+  const [complemento, setComplemento] = useState(false);
+  const qc = useQueryClient();
+  const toast = useToast();
+  const aceitar = useMutation({
+    mutationFn: () => api.post(`/interno/solicitacoes/${item.id}/aceitar`),
+    onSuccess: () => {
+      toast('sucesso', `"${item.titulo}" aceito.`);
+      qc.invalidateQueries({ queryKey: ['interno'] });
+    },
+    onError: (e) => toast('erro', mensagemErro(e)),
+  });
+  const arquivoPrevia = atuais.find((a) => a.id === previa);
+
+  return (
+    <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <Link to={`/interno/empresas/${item.empresa.id}`} className="font-semibold link">
+            {item.empresa.razaoSocial}
+          </Link>
+          <p className="font-mono text-xs text-slate-500">{formatarCnpj(item.empresa.cnpj)}</p>
+          <p className="mt-1 text-sm">
+            <strong>{item.titulo}</strong> — <Link to={`/interno/rotinas/${item.rotina.id}`} className="link">{item.rotina.nome} {item.competencia}</Link>
+          </p>
+          <p className="text-xs text-slate-500">
+            Responsável: {item.responsavel ?? '—'} · Prazo interno: {formatarData(item.rotina.prazoInterno)}
+          </p>
+        </div>
+        <BadgeStatusRotina status={item.rotina.status} />
+      </div>
+      {item.instrucoes && <p className="rounded-lg bg-slate-50 p-2 text-xs text-slate-600">Instruções ao cliente: {item.instrucoes}</p>}
+
+      <ul className="space-y-1">
+        {item.arquivos.map((a) => (
+          <li key={a.id} className={cx('flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-1.5 text-sm', a.id === previa ? 'border-marca-300 bg-marca-50' : 'border-slate-200', a.substituido && 'opacity-60')}>
+            <button type="button" className="min-w-0 truncate text-left" onClick={() => setPrevia(a.id)} disabled={a.substituido}>
+              {a.nome} <span className="text-xs text-slate-400">({formatarTamanho(a.tamanho)}) · {a.enviadoPor} · {formatarDataHora(a.criadoEm)}</span>
+              {a.substituido && <Badge className="ml-1">versão anterior</Badge>}
+            </button>
+            {!a.removido && <AcoesArquivo url={`/api/interno/arquivos/${a.id}`} nome={a.nome} compacto />}
+          </li>
+        ))}
+      </ul>
+
+      <div className="h-[55vh] overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
+        {arquivoPrevia && PREVIA.test(arquivoPrevia.nome) ? (
+          /\.pdf$/i.test(arquivoPrevia.nome) ? (
+            <iframe title={`Pré-visualização de ${arquivoPrevia.nome}`} src={`/api/interno/arquivos/${arquivoPrevia.id}?inline=1`} className="h-full w-full" />
+          ) : (
+            <img src={`/api/interno/arquivos/${arquivoPrevia.id}?inline=1`} alt={arquivoPrevia.nome} className="h-full w-full object-contain" />
+          )
+        ) : (
+          <EstadoVazio icone={<FileQuestion className="h-10 w-10" />} titulo="Pré-visualização indisponível" descricao="Este tipo de arquivo (XML, planilha, OFX, ZIP...) precisa ser baixado para conferência." />
+        )}
+      </div>
+
+      <div className="flex flex-wrap justify-end gap-2">
+        <Botao variante="secundario" icone={<MessageSquareWarning className="h-4 w-4" />} onClick={() => setComplemento(true)}>
+          Solicitar complemento/substituição
+        </Botao>
+        <Botao variante="sucesso" icone={<Check className="h-4 w-4" />} carregando={aceitar.isPending} onClick={() => aceitar.mutate()}>
+          Aceitar
+        </Botao>
+      </div>
+      {complemento && <ModalComplemento solicitacaoId={item.id} titulo={item.titulo} aoFechar={() => setComplemento(false)} />}
+    </div>
+  );
+}
+
+export function ModalComplemento({ solicitacaoId, titulo, aoFechar }: { solicitacaoId: string; titulo: string; aoFechar: () => void }) {
+  const [motivo, setMotivo] = useState('');
+  const qc = useQueryClient();
+  const toast = useToast();
+  const m = useMutation({
+    mutationFn: () => api.post(`/interno/solicitacoes/${solicitacaoId}/complemento`, { motivo }),
+    onSuccess: () => {
+      toast('sucesso', 'Complemento solicitado. O cliente foi avisado.');
+      qc.invalidateQueries({ queryKey: ['interno'] });
+      aoFechar();
+    },
+  });
+  return (
+    <Modal
+      aberto
+      aoFechar={aoFechar}
+      titulo={`Solicitar complemento — ${titulo}`}
+      rodape={
+        <>
+          <Botao variante="secundario" onClick={aoFechar}>
+            Cancelar
+          </Botao>
+          <Botao variante="perigo" carregando={m.isPending} disabled={motivo.trim().length < 5} onClick={() => m.mutate()}>
+            Enviar ao cliente
+          </Botao>
+        </>
+      }
+    >
+      <div className="space-y-3">
+        {m.error && <Alerta tipo="erro">{mensagemErro(m.error)}</Alerta>}
+        <CampoTexto rotulo="Motivo (o cliente verá este texto)" rows={4} value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="ex.: Falta o extrato da conta poupança de outubro." obrigatorio />
+        <p className="text-xs text-slate-500">Se o documento for obrigatório, a rotina volta para “Aguardando cliente”.</p>
+      </div>
+    </Modal>
+  );
+}

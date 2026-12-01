@@ -1,0 +1,125 @@
+import type { Request } from 'express';
+import { prisma } from '../../lib/prisma';
+import { erro } from '../../lib/erros';
+import { hoje } from '../../lib/datas';
+import { rotuloCompetencia, type StatusRotina } from '../../../../shared/dominio';
+import { podeOperarEmpresa } from '../acesso/acesso.service';
+import { auditar } from '../auditoria/auditoria.service';
+import { arquivoPublico } from '../arquivos/arquivos.service';
+import { motivoAtraso } from './atraso';
+import { transicionarAgora, transicoesManuais } from './rotinaStatus.service';
+import { solicitacoesInternas } from '../documentos/documentos.service';
+import { emitir } from '../../lib/eventos';
+
+/**
+ * Carrega a rotina para a equipe, aplicando a visibilidade de carteira.
+ * Retorna também se o usuário pode OPERAR (alterar status, publicar).
+ */
+export async function carregarRotinaInterna(req: Request, id: string) {
+  const usuario = req.auth!.usuario;
+  const rc = await prisma.rotinaCompetencia.findUnique({ where: { id }, select: { id: true, empresaId: true, responsavelId: true, status: true } });
+  if (!rc) throw erro.naoEncontrado('Rotina não encontrada.');
+  const podeOperar = await podeOperarEmpresa(usuario, rc.empresaId, rc.responsavelId);
+  if (!podeOperar && !req.auth!.capacidades.has('carteira.visualizarTudo')) throw erro.naoEncontrado('Rotina não encontrada.');
+  return { ...rc, podeOperar };
+}
+
+export async function exigirOperacao(req: Request, id: string) {
+  const rc = await carregarRotinaInterna(req, id);
+  if (!rc.podeOperar) throw erro.proibido('Esta rotina não está na sua carteira. Você pode visualizá-la, mas não alterá-la.');
+  return rc;
+}
+
+export async function detalheInterno(req: Request, id: string) {
+  const { podeOperar } = await carregarRotinaInterna(req, id);
+  const r = await prisma.rotinaCompetencia.findUniqueOrThrow({
+    where: { id },
+    include: {
+      empresa: { select: { id: true, razaoSocial: true, nomeFantasia: true, cnpj: true, regime: true, responsavelFiscal: { select: { id: true, nome: true } } } },
+      tipoRotina: true,
+      rotinaEmpresa: { select: { id: true, descricao: true } },
+      competencia: true,
+      responsavel: { select: { id: true, nome: true } },
+      historico: { include: { usuario: { select: { nome: true } } }, orderBy: { criadoEm: 'asc' } },
+      entregas: {
+        include: {
+          arquivos: { include: { enviadoPor: { select: { nome: true } } } },
+          publicadoPor: { select: { nome: true } },
+          confirmacoes: { include: { usuario: { select: { nome: true, email: true } } } },
+        },
+        orderBy: { publicadoEm: 'desc' },
+      },
+    },
+  });
+  return {
+    ...r,
+    competenciaRotulo: rotuloCompetencia(r.competencia),
+    atraso: motivoAtraso(r, hoje()),
+    podeOperar,
+    transicoes: podeOperar ? transicoesManuais(r.status as StatusRotina) : [],
+    entregas: r.entregas.map((e) => ({ ...e, arquivos: e.arquivos.map(arquivoPublico) })),
+    solicitacoes: await solicitacoesInternas(id),
+  };
+}
+
+export async function alterarStatusManual(req: Request, id: string, para: StatusRotina, justificativa?: string | null) {
+  const rc = await exigirOperacao(req, id);
+  const r = await transicionarAgora({ rotinaId: id, para, ator: 'INTERNO', usuarioId: req.auth!.usuario.id, justificativa, req });
+  emitir('rotina.statusAlterado', { rotinaId: id, empresaId: rc.empresaId, de: rc.status, para, ator: 'INTERNO', usuarioId: req.auth!.usuario.id });
+  return r;
+}
+
+export async function atualizarRotina(
+  req: Request,
+  id: string,
+  dados: { observacoesInternas?: string | null; observacoesCliente?: string | null; inicioPrevisto?: Date | null; prazoInterno?: Date | null; vencimentoFiscal?: Date | null },
+) {
+  await exigirOperacao(req, id);
+  const atual = await prisma.rotinaCompetencia.findUniqueOrThrow({ where: { id } });
+  const r = await prisma.rotinaCompetencia.update({ where: { id }, data: dados });
+  const antes: Record<string, unknown> = {};
+  for (const k of Object.keys(dados)) antes[k] = (atual as Record<string, unknown>)[k];
+  await auditar({ req, acao: 'rotina.atualizada', entidade: 'RotinaCompetencia', entidadeId: id, empresaId: atual.empresaId, antes, depois: dados });
+  return r;
+}
+
+export async function alterarResponsavel(req: Request, id: string, responsavelId: string | null) {
+  const atual = await prisma.rotinaCompetencia.findUnique({ where: { id } });
+  if (!atual) throw erro.naoEncontrado('Rotina não encontrada.');
+  if (responsavelId) {
+    const u = await prisma.usuario.findFirst({ where: { id: responsavelId, tipo: 'INTERNO', status: 'ATIVO' } });
+    if (!u) throw erro.requisicao('Responsável inválido.');
+  }
+  await prisma.rotinaCompetencia.update({ where: { id }, data: { responsavelId } });
+  await auditar({ req, acao: 'rotina.responsavel_alterado', entidade: 'RotinaCompetencia', entidadeId: id, empresaId: atual.empresaId, antes: { responsavelId: atual.responsavelId }, depois: { responsavelId } });
+}
+
+/** Histórico por competência de uma empresa (ficha da empresa). */
+export async function historicoEmpresa(empresaId: string) {
+  const rotinas = await prisma.rotinaCompetencia.findMany({
+    where: { empresaId },
+    include: {
+      competencia: true,
+      tipoRotina: { select: { nome: true } },
+      rotinaEmpresa: { select: { descricao: true } },
+      responsavel: { select: { nome: true } },
+      _count: { select: { entregas: { where: { canceladaEm: null } } } },
+    },
+    orderBy: [{ competencia: { ano: 'desc' } }, { competencia: { mes: 'desc' } }, { tipoRotina: { ordem: 'asc' } }],
+    take: 500,
+  });
+  const dataHoje = hoje();
+  return rotinas.map((r) => ({
+    id: r.id,
+    competencia: rotuloCompetencia(r.competencia),
+    rotina: r.rotinaEmpresa.descricao ? `${r.tipoRotina.nome} — ${r.rotinaEmpresa.descricao}` : r.tipoRotina.nome,
+    status: r.status,
+    responsavel: r.responsavel?.nome ?? null,
+    prazoInterno: r.prazoInterno,
+    vencimentoFiscal: r.vencimentoFiscal,
+    disponibilizadoEm: r.disponibilizadoEm,
+    confirmadoEm: r.confirmadoEm,
+    entregas: r._count.entregas,
+    atraso: motivoAtraso(r, dataHoje),
+  }));
+}

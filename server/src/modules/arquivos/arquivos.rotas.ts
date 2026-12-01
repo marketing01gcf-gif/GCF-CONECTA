@@ -1,0 +1,54 @@
+import { Router } from 'express';
+import { prisma } from '../../lib/prisma';
+import { erro } from '../../lib/erros';
+import { zBoolQuery, validar, z } from '../../lib/validacao';
+import { requireCap } from '../../middleware/autenticacao';
+import { requireEmpresaAccess } from '../../middleware/empresaAcesso';
+import { podeOperarEmpresa } from '../acesso/acesso.service';
+import { auditar } from '../auditoria/auditoria.service';
+import { enviarArquivo } from './arquivos.service';
+
+const zInline = z.object({ inline: zBoolQuery });
+
+/**
+ * Downloads SEMPRE por endpoint autenticado, com verificação de vínculo e auditoria.
+ * Arquivos nunca são servidos como estáticos.
+ */
+
+// ─── Cliente: /api/cliente/empresas/:empresaId/arquivos/:arquivoId ───
+export const rotasArquivosCliente = Router();
+
+rotasArquivosCliente.get('/empresas/:empresaId/arquivos/:arquivoId', requireEmpresaAccess('empresa.visualizar'), async (req, res) => {
+  const { empresaId, capacidades } = req.empresaAcesso!;
+  const arquivo = await prisma.arquivo.findFirst({
+    // empresaId da rota (já validado) + id do arquivo: trocar IDs não alcança outra empresa
+    where: { id: String(req.params.arquivoId), empresaId },
+    include: { entrega: { select: { canceladaEm: true } } },
+  });
+  if (!arquivo) throw erro.naoEncontrado('Arquivo não encontrado.');
+
+  // Arquivo de entrega (guia/cálculo) → exige 'entrega.visualizar' e entrega ativa.
+  // Arquivo enviado pelo cliente → exige 'documento.visualizar'.
+  const ehEntrega = !!arquivo.entregaId;
+  const permitido = ehEntrega
+    ? capacidades.has('entrega.visualizar') && !arquivo.entrega?.canceladaEm
+    : arquivo.origem === 'CLIENTE' && capacidades.has('documento.visualizar');
+  if (!permitido) {
+    await auditar({ req, acao: 'acesso.negado', entidade: 'Arquivo', entidadeId: arquivo.id, empresaId, depois: { motivo: 'perfil_sem_permissao' } });
+    throw erro.proibido('Seu perfil nesta empresa não permite acessar este arquivo.');
+  }
+  const { inline } = validar(zInline, req.query);
+  await enviarArquivo(req, res, arquivo, inline);
+});
+
+// ─── Equipe: /api/interno/arquivos/:id ───
+export const rotasArquivosInterno = Router();
+
+rotasArquivosInterno.get('/arquivos/:id', requireCap('arquivo.baixar'), async (req, res) => {
+  const arquivo = await prisma.arquivo.findUnique({ where: { id: String(req.params.id) } });
+  if (!arquivo) throw erro.naoEncontrado('Arquivo não encontrado.');
+  const visualizaTudo = req.auth!.capacidades.has('carteira.visualizarTudo');
+  if (!visualizaTudo && !(await podeOperarEmpresa(req.auth!.usuario, arquivo.empresaId))) throw erro.naoEncontrado('Arquivo não encontrado.');
+  const { inline } = validar(zInline, req.query);
+  await enviarArquivo(req, res, arquivo, inline);
+});

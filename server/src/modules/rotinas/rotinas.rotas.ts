@@ -1,0 +1,175 @@
+import { Router } from 'express';
+import { validar, z, zBoolQuery, zCompetencia, zDataDia, zId, zPaginacao, zTextoOpcional } from '../../lib/validacao';
+import { requireCap } from '../../middleware/autenticacao';
+import { erro } from '../../lib/erros';
+import { AJUSTES_DIA_UTIL, PERIODICIDADES, REGIMES, STATUS_ROTINA, TIPOS_ENTREGA } from '../../../../shared/dominio';
+import { podeOperarEmpresa } from '../acesso/acesso.service';
+import { receberVariosArquivos, validarArquivo } from '../arquivos/upload';
+import * as config from './configuracao.service';
+import * as competencias from './competencias.service';
+import { painel } from './painel.service';
+import * as execucao from './execucao.service';
+import * as entregas from '../entregas/entregas.service';
+
+export const rotasRotinasInterno = Router();
+
+const zDia = z.coerce.number().int().min(1).max(31);
+
+// ─────────── Catálogo de tipos de rotina ───────────
+const zTipoRotina = z.object({
+  nome: z.string().trim().min(2).max(100),
+  descricao: zTextoOpcional(500),
+  periodicidade: z.enum(PERIODICIDADES).default('MENSAL'),
+  mesesDefasagem: z.coerce.number().int().min(0).max(12).default(1),
+  diaInicio: zDia,
+  diaPrazoInterno: zDia,
+  diaVencimento: zDia,
+  ajusteDiaUtil: z.enum(AJUSTES_DIA_UTIL).default('NENHUM'),
+  ativo: z.boolean().optional(),
+  ordem: z.coerce.number().int().min(0).max(1000).optional(),
+});
+
+rotasRotinasInterno.get('/tipos-rotina', async (_req, res) => {
+  res.json(await config.listarTiposRotina());
+});
+rotasRotinasInterno.post('/tipos-rotina', requireCap('rotina.configurar'), async (req, res) => {
+  res.status(201).json(await config.criarTipoRotina(req, validar(zTipoRotina, req.body)));
+});
+rotasRotinasInterno.patch('/tipos-rotina/:id', requireCap('rotina.configurar'), async (req, res) => {
+  res.json(await config.atualizarTipoRotina(req, String(req.params.id), validar(zTipoRotina.partial(), req.body)));
+});
+
+// ─────────── Rotinas por empresa ───────────
+const zRotinaEmpresa = z.object({
+  tipoRotinaId: zId,
+  descricao: zTextoOpcional(80),
+  responsavelId: zId.nullable().optional(),
+  diaInicio: zDia.nullable().optional(),
+  diaPrazoInterno: zDia.nullable().optional(),
+  diaVencimento: zDia.nullable().optional(),
+  ativa: z.boolean().optional(),
+});
+
+rotasRotinasInterno.get('/empresas/:empresaId/rotinas', requireCap('empresa.visualizar'), async (req, res) => {
+  res.json(await config.listarRotinasDaEmpresa(String(req.params.empresaId)));
+});
+rotasRotinasInterno.post('/empresas/:empresaId/rotinas', requireCap('rotina.configurar'), async (req, res) => {
+  res.status(201).json(await config.adicionarRotina(req, String(req.params.empresaId), validar(zRotinaEmpresa, req.body)));
+});
+rotasRotinasInterno.patch('/rotinas-empresa/:id', requireCap('rotina.configurar'), async (req, res) => {
+  res.json(await config.atualizarRotinaEmpresa(req, String(req.params.id), validar(zRotinaEmpresa.partial(), req.body)));
+});
+rotasRotinasInterno.post('/rotinas-empresa/lote', requireCap('rotina.configurar'), async (req, res) => {
+  const d = validar(
+    z.object({
+      tipoRotinaId: zId,
+      regime: z.enum(REGIMES).nullable().optional(),
+      empresaIds: z.array(zId).max(2000).nullable().optional(),
+      responsavelId: zId.nullable().optional(),
+      usarResponsavelDaEmpresa: z.boolean().optional(),
+    }),
+    req.body,
+  );
+  res.json(await config.atribuirEmLote(req, d));
+});
+rotasRotinasInterno.get('/empresas/:empresaId/historico', requireCap('empresa.visualizar'), async (req, res) => {
+  const empresaId = String(req.params.empresaId);
+  if (!req.auth!.capacidades.has('carteira.visualizarTudo') && !(await podeOperarEmpresa(req.auth!.usuario, empresaId))) {
+    throw erro.naoEncontrado('Empresa não encontrada.');
+  }
+  res.json(await execucao.historicoEmpresa(empresaId));
+});
+
+// ─────────── Competências ───────────
+rotasRotinasInterno.get('/competencias', async (_req, res) => {
+  res.json(await competencias.listarCompetencias());
+});
+rotasRotinasInterno.post('/competencias/abrir', requireCap('competencia.abrir'), async (req, res) => {
+  const d = validar(
+    z.object({
+      competencia: zCompetencia,
+      regime: z.enum(REGIMES).nullable().optional(),
+      empresaIds: z.array(zId).max(2000).nullable().optional(),
+    }),
+    req.body,
+  );
+  const { criadasIds: _ids, ...r } = await competencias.abrirCompetencia(req, { ...d.competencia, regime: d.regime, empresaIds: d.empresaIds }, req.auth!.usuario.id);
+  res.json(r);
+});
+
+// ─────────── Painel de apuração ───────────
+rotasRotinasInterno.get('/painel', requireCap('painel.visualizar'), async (req, res) => {
+  const f = validar(
+    zPaginacao.extend({
+      competencia: zCompetencia.optional(),
+      tipoRotinaId: zId.optional(),
+      status: z.enum(STATUS_ROTINA).optional(),
+      responsavelId: zId.optional(),
+      regime: z.enum(REGIMES).optional(),
+      minhaCarteira: zBoolQuery,
+      novosArquivos: zBoolQuery,
+      prazoDias: z.coerce.number().int().min(0).max(90).optional(),
+      atrasadas: z.enum(['TODAS', 'CLIENTE', 'INTERNO']).optional(),
+      aguardandoCliente: zBoolQuery,
+      busca: z.string().trim().max(120).optional(),
+      ordenar: z.enum(['empresa', 'prazo', 'vencimento']).optional(),
+    }),
+    req.query,
+  );
+  res.json(await painel(req.auth!.usuario.id, req.auth!.capacidades.has('carteira.visualizarTudo'), f));
+});
+
+// ─────────── Execução da rotina ───────────
+rotasRotinasInterno.get('/rotinas/:id', requireCap('painel.visualizar'), async (req, res) => {
+  res.json(await execucao.detalheInterno(req, String(req.params.id)));
+});
+
+rotasRotinasInterno.post('/rotinas/:id/status', requireCap('rotina.alterarStatus'), async (req, res) => {
+  const d = validar(z.object({ para: z.enum(STATUS_ROTINA), justificativa: zTextoOpcional(1000) }), req.body);
+  await execucao.alterarStatusManual(req, String(req.params.id), d.para, d.justificativa);
+  res.json(await execucao.detalheInterno(req, String(req.params.id)));
+});
+
+rotasRotinasInterno.patch('/rotinas/:id', requireCap('rotina.observar'), async (req, res) => {
+  const d = validar(
+    z.object({
+      observacoesInternas: zTextoOpcional(5000),
+      observacoesCliente: zTextoOpcional(2000),
+      inicioPrevisto: zDataDia.nullable().optional(),
+      prazoInterno: zDataDia.nullable().optional(),
+      vencimentoFiscal: zDataDia.nullable().optional(),
+    }).partial(),
+    req.body,
+  );
+  await execucao.atualizarRotina(req, String(req.params.id), d);
+  res.json(await execucao.detalheInterno(req, String(req.params.id)));
+});
+
+rotasRotinasInterno.patch('/rotinas/:id/responsavel', requireCap('carteira.redistribuir'), async (req, res) => {
+  const d = validar(z.object({ responsavelId: zId.nullable() }), req.body);
+  await execucao.alterarResponsavel(req, String(req.params.id), d.responsavelId);
+  res.json({ ok: true });
+});
+
+// ─────────── Entregas ───────────
+rotasRotinasInterno.post('/rotinas/:id/entregas', requireCap('entrega.publicar'), receberVariosArquivos, async (req, res) => {
+  const d = validar(
+    z.object({
+      tipo: z.enum(TIPOS_ENTREGA),
+      titulo: z.string().trim().min(2).max(150),
+      valorCentavos: z.coerce.number().int().min(0).max(1e12).optional().nullable(),
+      vencimento: zDataDia.optional().nullable(),
+      observacao: zTextoOpcional(1000),
+    }),
+    req.body,
+  );
+  const arquivos = ((req.files as Express.Multer.File[] | undefined) ?? []).map(validarArquivo);
+  const e = await entregas.publicarEntrega(req, String(req.params.id), d, arquivos);
+  res.status(201).json(e);
+});
+
+rotasRotinasInterno.post('/entregas/:id/cancelar', requireCap('entrega.cancelar'), async (req, res) => {
+  const { motivo } = validar(z.object({ motivo: z.string().trim().min(5).max(500) }), req.body);
+  await entregas.cancelarEntrega(req, String(req.params.id), motivo);
+  res.json({ ok: true });
+});

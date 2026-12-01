@@ -1,0 +1,194 @@
+# API interna — Portal de Acompanhamento Fiscal
+
+API REST/JSON servida pelo mesmo processo Node, em `/api`. Ela é usada pela interface web e foi organizada para servir também a integrações futuras.
+
+## Convenções
+
+| Item | Regra |
+|---|---|
+| Autenticação | Cookie de sessão `gcf_sid` (httpOnly, SameSite=Lax; `Secure` em produção). O login cria a sessão; o logout a remove. |
+| CSRF | Todo `POST/PUT/PATCH/DELETE` exige o header `X-CSRF-Token`, obtido em `GET /api/auth/csrf` (o mesmo valor fica num cookie httpOnly). |
+| Atividade passiva | Requisições de fundo devem enviar `X-Atividade-Passiva: 1` para **não** renovar a inatividade da sessão. |
+| Formato | JSON UTF-8. Uploads em `multipart/form-data`, com o arquivo no campo `arquivo`. |
+| Datas | Instantes em ISO 8601 UTC. Datas "somente dia" (prazos, vencimentos) vêm como `AAAA-MM-DDT00:00:00.000Z` e são enviadas como `AAAA-MM-DD`. |
+| Competência | `AAAA-MM` (ex.: `2026-11`). |
+| Valores | Monetários em **centavos** (`valorCentavos`). |
+| CNPJ | 14 caracteres sem máscara, maiúsculos (aceita CNPJ alfanumérico). A entrada aceita máscara. |
+| Paginação | Query `pagina` (padrão 1) e `porPagina` (padrão 25, máx. 200). Resposta: `{ itens, total, pagina, porPagina }`. |
+| Erros | `{ "erro": "mensagem em português", "codigo": "CODIGO", "detalhes"?: [...] }`. |
+
+**Códigos HTTP:** 400 dados inválidos · 401 sem sessão (`NAO_AUTENTICADO`, `SESSAO_EXPIRADA`, `MFA_REQUERIDO`, `LOGIN_INVALIDO`) · 403 sem permissão ou CSRF inválido · 404 não encontrado (**também** quando o recurso é de outra empresa) · 409 conflito · 413 arquivo grande demais · 422 regra de negócio (`TRANSICAO_INVALIDA`, `MFA_CONFIGURACAO_OBRIGATORIA`...) · 429 muitas tentativas.
+
+**Permissões:** cada rota declara a *capability* exigida (ver `server/src/modules/acesso/capacidades.ts`).
+- Rotas `/api/cliente/empresas/:empresaId/...` validam o `empresaId` contra os vínculos **aprovados** do usuário (middleware `requireEmpresaAccess`). Os recursos são sempre buscados com `empresaId` **e** `id` juntos.
+- Rotas `/api/interno/...` exigem usuário interno e a capability do perfil. O Fiscal opera só na própria carteira.
+
+---
+
+## Saúde
+| Método | Rota | Descrição |
+|---|---|---|
+| GET | `/api/saude` | Verificação de disponibilidade (sem autenticação). |
+
+## Autenticação — `/api/auth`
+| Método | Rota | Corpo / observações |
+|---|---|---|
+| GET | `/csrf` | `{ csrfToken }` |
+| POST | `/cadastro` | `{ nome, email, telefone?, senha, aceiteTermos: true }`. Já cria a sessão. |
+| POST | `/login` | `{ email, senha }` → `{ mfaRequerido }` |
+| POST | `/mfa/verificar` | `{ codigo }`: segunda etapa do login |
+| POST | `/logout` | — |
+| GET | `/me` | Usuário, capabilities internas, empresas acessíveis (com perfis e capabilities por empresa), `mfaPendente`, `mfaConfiguracaoObrigatoria`, `termoAtualizado` |
+| POST | `/termo/aceitar` | Aceita a versão vigente do termo |
+| POST | `/senha/esqueci` | `{ email }`: resposta sempre neutra |
+| POST | `/senha/redefinir` | `{ token, senha }`: encerra todas as sessões |
+| POST | `/senha/alterar` | `{ senhaAtual, novaSenha }`: encerra as outras sessões |
+| POST | `/mfa/configurar` | → `{ segredo, url, qrCode }` |
+| POST | `/mfa/ativar` | `{ codigo }` |
+| POST | `/mfa/desativar` | `{ senha, codigo }` |
+
+## Notificações — `/api/notificacoes` (próprio usuário)
+| Método | Rota | Descrição |
+|---|---|---|
+| GET | `/` | Lista paginada (`naoLidas=true` opcional) + `naoLidas` |
+| GET | `/contagem` | `{ naoLidas }` |
+| POST | `/:id/lida` | Marca como lida |
+| POST | `/ler-todas` | Marca todas como lidas |
+
+## Cliente — `/api/cliente` (somente usuários externos)
+| Método | Rota | Capability | Descrição |
+|---|---|---|---|
+| POST | `/vinculos/solicitar` | — | `{ cnpj, codigo?, perfilSolicitado? }` → `APROVADO` (código válido) ou `SOLICITADO` (resposta neutra) |
+| GET | `/vinculos` | — | Minhas solicitações e vínculos |
+| GET | `/empresas` | — | Empresas autorizadas + resumo da competência mais recente |
+| GET | `/empresas/:empresaId` | `empresa.visualizar` | Dados da empresa e perfis |
+| GET | `/empresas/:empresaId/competencias` | `empresa.visualizar` | Competências com rotinas |
+| GET | `/empresas/:empresaId/dashboard?competencia=` | `rotina.visualizar` | Cartões e rotinas (sem dados internos) |
+| GET | `/empresas/:empresaId/rotinas/:rotinaId` | `rotina.visualizar` | Detalhe, linha do tempo, solicitações e entregas |
+| POST | `/empresas/:empresaId/rotinas/:rotinaId/confirmar` | `entrega.confirmar` | Confirma o recebimento (todas as entregas ativas) |
+| GET | `/empresas/:empresaId/arquivos/:arquivoId?inline=1` | `entrega.visualizar` (guias) / `documento.visualizar` (documentos) | Download auditado; `inline` só para PDF e imagem |
+| GET | `/empresas/:empresaId/documentos?competencia=` | `documento.visualizar` | Central de Documentos |
+| POST | `/empresas/:empresaId/solicitacoes/:solicitacaoId/arquivos` | `documento.enviar` | Multipart: `arquivo`, `substituiArquivoId?` |
+| POST | `/empresas/:empresaId/documentos/avulso` | `documento.enviar` | Multipart: `arquivo`, `rotinaCompetenciaId`, `descricao` |
+| GET | `/empresas/:empresaId/calendario?de=&ate=` | `calendario.visualizar` | Vencimentos, prazos de envio e guias (máx. 120 dias) |
+
+## Equipe — `/api/interno`
+
+### Usuários
+| Método | Rota | Capability |
+|---|---|---|
+| GET | `/equipe` | (interno) lista simples para seleção de responsável |
+| GET | `/usuarios?tipo=&status=&busca=` | `usuario.visualizar` |
+| GET | `/usuarios/:id` | `usuario.visualizar` |
+| POST | `/usuarios` | `usuario.gerenciar`: `{ nome, email, telefone?, perfilInterno }` → link de definição de senha |
+| PATCH | `/usuarios/:id` | `usuario.gerenciar`: `{ nome?, telefone?, status?, perfilInterno?, desbloquear? }` |
+| POST | `/usuarios/:id/redefinir-senha` | `usuario.gerenciar` |
+| POST | `/usuarios/:id/redefinir-mfa` | `usuario.gerenciar` |
+
+### Vínculos e convites
+| Método | Rota | Capability |
+|---|---|---|
+| GET | `/vinculos?status=&busca=&empresaId=` | `vinculo.visualizar` |
+| POST | `/vinculos/:id/aprovar` | `vinculo.aprovar`: `{ perfil }` |
+| POST | `/vinculos/:id/recusar` | `vinculo.aprovar`: `{ motivo }` |
+| POST | `/vinculos/:id/revogar` | `vinculo.revogar`: `{ motivo }` |
+| GET | `/empresas/:empresaId/convites` | `convite.gerar` |
+| POST | `/convites` | `convite.gerar`: `{ empresaId, perfil, email?, validadeDias }` → `{ codigo }` (exibido uma vez) |
+| POST | `/convites/:id/revogar` | `convite.gerar` |
+
+### Empresas e grupos
+| Método | Rota | Capability |
+|---|---|---|
+| GET | `/empresas?busca=&regime=&ativa=&grupoId=&responsavelId=&minhaCarteira=` | `empresa.visualizar` |
+| GET | `/empresas/:id` | `empresa.visualizar` (com `podeOperar`) |
+| POST | `/empresas` | `empresa.gerenciar` |
+| PATCH | `/empresas/:id` | `empresa.gerenciar` |
+| GET | `/empresas/importacao/modelo?formato=xlsx\|csv` | `empresa.importar` |
+| POST | `/empresas/importacao/previa` | `empresa.importar` (multipart `arquivo`): valida sem gravar |
+| POST | `/empresas/importacao/confirmar` | `empresa.importar` (multipart `arquivo`) |
+| GET | `/grupos`, `/grupos/:id` | `empresa.visualizar` |
+| POST / PATCH | `/grupos`, `/grupos/:id` | `grupo.gerenciar`: `{ nome, empresaIds? }` |
+| POST | `/carteira/redistribuir` | `carteira.redistribuir`: `{ empresaIds, responsavelId }` |
+
+### Rotinas, competências e painel
+| Método | Rota | Capability |
+|---|---|---|
+| GET | `/tipos-rotina` | (interno) |
+| POST / PATCH | `/tipos-rotina`, `/tipos-rotina/:id` | `rotina.configurar` |
+| GET | `/empresas/:empresaId/rotinas` | `empresa.visualizar` |
+| POST | `/empresas/:empresaId/rotinas` | `rotina.configurar` (copia os documentos padrão) |
+| PATCH | `/rotinas-empresa/:id` | `rotina.configurar` |
+| POST | `/rotinas-empresa/lote` | `rotina.configurar`: `{ tipoRotinaId, regime? \| empresaIds?, responsavelId?, usarResponsavelDaEmpresa? }` |
+| GET | `/empresas/:empresaId/historico` | `empresa.visualizar` |
+| GET | `/competencias` | (interno) |
+| POST | `/competencias/abrir` | `competencia.abrir`: `{ competencia, regime?, empresaIds? }` (idempotente) |
+| GET | `/painel?competencia=&tipoRotinaId=&status=&responsavelId=&regime=&minhaCarteira=&novosArquivos=&prazoDias=&atrasadas=TODAS\|CLIENTE\|INTERNO&aguardandoCliente=&busca=&ordenar=` | `painel.visualizar` |
+| GET | `/rotinas/:id` | `painel.visualizar` (com `transicoes` permitidas e `podeOperar`) |
+| POST | `/rotinas/:id/status` | `rotina.alterarStatus`: `{ para, justificativa? }` |
+| PATCH | `/rotinas/:id` | `rotina.observar`: observações e datas da competência |
+| PATCH | `/rotinas/:id/responsavel` | `carteira.redistribuir` |
+| POST | `/rotinas/:id/entregas` | `entrega.publicar` (multipart: `arquivo` ×1–10, `tipo`, `titulo`, `valorCentavos?`, `vencimento?`, `observacao?`) |
+| POST | `/entregas/:id/cancelar` | `entrega.cancelar`: `{ motivo }` |
+| GET | `/arquivos/:id?inline=1` | `arquivo.baixar` (download auditado) |
+
+### Documentos
+| Método | Rota | Capability |
+|---|---|---|
+| GET | `/documentos/fila?competencia=&busca=&minhaCarteira=` | `documento.analisar` |
+| POST | `/solicitacoes/:id/aceitar` | `documento.analisar`: `{ recebidoForaPortal? }` |
+| POST | `/solicitacoes/:id/complemento` | `documento.analisar`: `{ motivo }` |
+| POST | `/rotinas/:id/solicitacoes` | `documento.solicitar`: `{ tipoDocumentoId, titulo?, instrucoes?, obrigatorio }` |
+| GET | `/empresas/:empresaId/arquivos` | `empresa.visualizar` |
+| GET / POST / PATCH | `/tipos-documento`, `/tipos-documento/:id` | leitura: interno · escrita: `rotina.configurar` |
+| GET / PUT | `/tipos-rotina/:id/documentos` | leitura: interno · escrita: `rotina.configurar` (documentos padrão) |
+| GET / POST | `/rotinas-empresa/:id/documentos` | `empresa.visualizar` / `rotina.configurar` |
+| PATCH | `/documentos-exigidos/:id` | `rotina.configurar` |
+
+### Calendário, indicadores, auditoria e configuração
+| Método | Rota | Capability |
+|---|---|---|
+| GET | `/calendario?de=&ate=&responsavelId=&minhaCarteira=&somentePendentes=` | `calendario.visualizar` |
+| GET | `/indicadores?competencia=&tipoRotinaId=&responsavelId=` | `indicadores.visualizar` |
+| GET | `/auditoria?usuario=&empresaId=&acao=&de=&ate=` | `auditoria.visualizar` (somente leitura) |
+| GET | `/auditoria/exportar.csv` | `auditoria.visualizar` |
+| GET | `/configuracoes` | `config.gerenciar` |
+| PUT | `/configuracoes/:chave` | `config.gerenciar`: `{ valor }` |
+| GET | `/tarefas` | `config.gerenciar` |
+| POST | `/tarefas/:nome/executar` | `config.gerenciar` |
+
+---
+
+## Máquina de estados (resumo)
+
+```
+PROGRAMADO → AGUARDANDO_CLIENTE → DOCUMENTOS_EM_ANALISE → EM_ANDAMENTO → DISPONIVEL → RECEBIMENTO_CONFIRMADO
+```
+
+| De | Para | Quem |
+|---|---|---|
+| Programado | Aguardando cliente | Sistema (solicitação obrigatória) ou equipe |
+| Aguardando cliente | Documentos em análise | **Sistema**: todas as obrigatórias recebidas |
+| Documentos em análise / Em andamento / Programado | Aguardando cliente | **Sistema**: complemento ou nova solicitação obrigatória |
+| Programado / Documentos em análise | Em andamento | Equipe |
+| Aguardando cliente | Em andamento | Equipe, **com justificativa** |
+| Em andamento / Recebimento confirmado | Disponível | **Sistema**: publicação de entrega |
+| Disponível | Recebimento confirmado | **Cliente**: confirmação |
+| Disponível / Confirmado | Em andamento | Sistema: todas as entregas canceladas |
+| Qualquer status | Status anterior | Equipe, **com justificativa** (reabrir/retroceder) |
+
+"Atrasada" não é status: é calculada pela data (prazo interno ou vencimento vencido antes de Disponível).
+
+## Eventos de domínio (para integrações)
+
+`server/src/lib/eventos.ts`. Os eventos são emitidos **depois** do commit. Uma integração assina sem alterar as regras de negócio:
+
+| Evento | Dados |
+|---|---|
+| `competencia.aberta` | `competenciaId, ano, mes, criadas` |
+| `rotina.statusAlterado` | `rotinaId, empresaId, de, para, ator, usuarioId` (mudanças manuais da equipe) |
+| `documento.enviado` | `solicitacaoId, arquivoId, empresaId, rotinaId, avulso` |
+| `documento.analisado` | `solicitacaoId, empresaId, rotinaId, resultado` |
+| `entrega.publicada` | `entregaId, rotinaId, empresaId, tipo, valorCentavos` |
+| `entrega.cancelada` | `entregaId, rotinaId, empresaId, motivo` |
+| `entrega.recebimentoConfirmado` | `rotinaId, empresaId, usuarioId` |
+| `empresa.importada` | `criadas, atualizadas, origem` |

@@ -1,0 +1,139 @@
+import { lazy, Suspense, useEffect, type ReactNode } from 'react';
+import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { useAuth } from './auth/AuthContext';
+import { EVENTO_SESSAO_EXPIRADA } from './lib/api';
+import { Carregando, EstadoVazio } from './components/ui';
+import { Layout } from './components/layout/Layout';
+import { Login } from './pages/auth/Login';
+import { Cadastro } from './pages/auth/Cadastro';
+import { EsqueciSenha, RedefinirSenha } from './pages/auth/Senha';
+import { MfaObrigatorio, VerificarMfa } from './pages/auth/Mfa';
+import { Termos } from './pages/auth/Termos';
+import { SeletorEmpresas } from './pages/cliente/SeletorEmpresas';
+import { SolicitarAcesso } from './pages/cliente/SolicitarAcesso';
+import { Dashboard } from './pages/cliente/Dashboard';
+import { RotinaDetalhe } from './pages/cliente/RotinaDetalhe';
+import { CentralDocumentos } from './pages/cliente/CentralDocumentos';
+import { CalendarioCliente } from './pages/cliente/CalendarioCliente';
+import { Notificacoes } from './pages/comum/Notificacoes';
+import { Perfil } from './pages/comum/Perfil';
+
+// Telas internas carregadas sob demanda (o cliente não baixa esse código)
+const Empresas = lazy(() => import('./pages/interno/Empresas').then((m) => ({ default: m.Empresas })));
+const EmpresaFicha = lazy(() => import('./pages/interno/EmpresaFicha').then((m) => ({ default: m.EmpresaFicha })));
+const Vinculos = lazy(() => import('./pages/interno/Vinculos').then((m) => ({ default: m.Vinculos })));
+const Usuarios = lazy(() => import('./pages/interno/Usuarios').then((m) => ({ default: m.Usuarios })));
+const Auditoria = lazy(() => import('./pages/interno/Auditoria').then((m) => ({ default: m.Auditoria })));
+const Configuracoes = lazy(() => import('./pages/interno/Configuracoes').then((m) => ({ default: m.Configuracoes })));
+const Painel = lazy(() => import('./pages/interno/Painel').then((m) => ({ default: m.Painel })));
+const RotinaExecucao = lazy(() => import('./pages/interno/RotinaExecucao').then((m) => ({ default: m.RotinaExecucao })));
+const ConfigRotinas = lazy(() => import('./pages/interno/rotinas/ConfigRotinas').then((m) => ({ default: m.ConfigRotinas })));
+const Competencias = lazy(() => import('./pages/interno/rotinas/Competencias').then((m) => ({ default: m.Competencias })));
+const ImportacaoEmpresas = lazy(() => import('./pages/interno/ImportacaoEmpresas').then((m) => ({ default: m.ImportacaoEmpresas })));
+const FilaDocumentos = lazy(() => import('./pages/interno/documentos/FilaDocumentos').then((m) => ({ default: m.FilaDocumentos })));
+const CalendarioInterno = lazy(() => import('./pages/interno/CalendarioInterno').then((m) => ({ default: m.CalendarioInterno })));
+const Indicadores = lazy(() => import('./pages/interno/Indicadores').then((m) => ({ default: m.Indicadores })));
+
+function Privada({ children }: { children: ReactNode }) {
+  const { sessao, carregando } = useAuth();
+  const local = useLocation();
+  if (carregando) return <Carregando texto="Verificando sessão..." />;
+  if (!sessao) return <Navigate to={`/login?voltar=${encodeURIComponent(local.pathname + local.search)}`} replace />;
+  if (sessao.mfaPendente) return <Navigate to="/mfa" replace />;
+  if (sessao.mfaConfiguracaoObrigatoria) return <Navigate to="/configurar-mfa" replace />;
+  if (!sessao.termoAtualizado) return <Navigate to="/termos" replace />;
+  return <>{children}</>;
+}
+
+function SomenteInterno({ children }: { children: ReactNode }) {
+  const { sessao } = useAuth();
+  return sessao?.usuario.tipo === 'INTERNO' ? <>{children}</> : <Navigate to="/" replace />;
+}
+
+function SomenteCliente({ children }: { children: ReactNode }) {
+  const { sessao } = useAuth();
+  return sessao?.usuario.tipo === 'EXTERNO' ? <>{children}</> : <Navigate to="/interno" replace />;
+}
+
+function Inicio() {
+  const { sessao } = useAuth();
+  if (!sessao) return <Navigate to="/login" replace />;
+  if (sessao.usuario.tipo === 'INTERNO') return <Navigate to="/interno" replace />;
+  // Uma única empresa → direto para o dashboard; várias → visão do grupo.
+  if (sessao.empresas.length === 1) return <Navigate to={`/empresas/${sessao.empresas[0].id}`} replace />;
+  if (sessao.empresas.length === 0) return <Navigate to="/solicitar-acesso" replace />;
+  return <Navigate to="/empresas" replace />;
+}
+
+function Publica({ children }: { children: ReactNode }) {
+  const { sessao, carregando } = useAuth();
+  if (carregando) return <Carregando />;
+  if (sessao && !sessao.mfaPendente) return <Navigate to="/" replace />;
+  return <>{children}</>;
+}
+
+function NaoEncontrada() {
+  return <EstadoVazio titulo="Página não encontrada" descricao="O endereço acessado não existe ou você não tem permissão para vê-lo." />;
+}
+
+/** Ao expirar a sessão (401), leva ao login preservando o destino. */
+function ObservadorSessao() {
+  const navigate = useNavigate();
+  const local = useLocation();
+  useEffect(() => {
+    const f = () => navigate(`/login?expirada=1&voltar=${encodeURIComponent(local.pathname)}`, { replace: true });
+    window.addEventListener(EVENTO_SESSAO_EXPIRADA, f);
+    return () => window.removeEventListener(EVENTO_SESSAO_EXPIRADA, f);
+  }, [navigate, local.pathname]);
+  return null;
+}
+
+export function App() {
+  return (
+    <>
+      <ObservadorSessao />
+      <Suspense fallback={<Carregando />}>
+        <Routes>
+          <Route path="/login" element={<Publica><Login /></Publica>} />
+          <Route path="/cadastro" element={<Publica><Cadastro /></Publica>} />
+          <Route path="/esqueci-senha" element={<EsqueciSenha />} />
+          <Route path="/redefinir-senha" element={<RedefinirSenha />} />
+          <Route path="/mfa" element={<VerificarMfa />} />
+          <Route path="/configurar-mfa" element={<MfaObrigatorio />} />
+          <Route path="/termos" element={<Termos />} />
+
+          <Route element={<Privada><Layout /></Privada>}>
+            <Route index element={<Inicio />} />
+            <Route path="/notificacoes" element={<Notificacoes />} />
+            <Route path="/perfil" element={<Perfil />} />
+
+            {/* Cliente */}
+            <Route path="/empresas" element={<SomenteCliente><SeletorEmpresas /></SomenteCliente>} />
+            <Route path="/solicitar-acesso" element={<SomenteCliente><SolicitarAcesso /></SomenteCliente>} />
+            <Route path="/empresas/:empresaId" element={<SomenteCliente><Dashboard /></SomenteCliente>} />
+            <Route path="/empresas/:empresaId/rotinas/:rotinaId" element={<SomenteCliente><RotinaDetalhe /></SomenteCliente>} />
+            <Route path="/empresas/:empresaId/documentos" element={<SomenteCliente><CentralDocumentos /></SomenteCliente>} />
+            <Route path="/empresas/:empresaId/calendario" element={<SomenteCliente><CalendarioCliente /></SomenteCliente>} />
+
+            {/* Equipe interna */}
+            <Route path="/interno" element={<SomenteInterno><Painel /></SomenteInterno>} />
+            <Route path="/interno/rotinas/:id" element={<SomenteInterno><RotinaExecucao /></SomenteInterno>} />
+            <Route path="/interno/documentos" element={<SomenteInterno><FilaDocumentos /></SomenteInterno>} />
+            <Route path="/interno/calendario" element={<SomenteInterno><CalendarioInterno /></SomenteInterno>} />
+            <Route path="/interno/indicadores" element={<SomenteInterno><Indicadores /></SomenteInterno>} />
+            <Route path="/interno/rotinas" element={<SomenteInterno><ConfigRotinas /></SomenteInterno>} />
+            <Route path="/interno/competencias" element={<SomenteInterno><Competencias /></SomenteInterno>} />
+            <Route path="/interno/empresas/importar" element={<SomenteInterno><ImportacaoEmpresas /></SomenteInterno>} />
+            <Route path="/interno/empresas" element={<SomenteInterno><Empresas /></SomenteInterno>} />
+            <Route path="/interno/empresas/:id" element={<SomenteInterno><EmpresaFicha /></SomenteInterno>} />
+            <Route path="/interno/vinculos" element={<SomenteInterno><Vinculos /></SomenteInterno>} />
+            <Route path="/interno/usuarios" element={<SomenteInterno><Usuarios /></SomenteInterno>} />
+            <Route path="/interno/auditoria" element={<SomenteInterno><Auditoria /></SomenteInterno>} />
+            <Route path="/interno/configuracoes" element={<SomenteInterno><Configuracoes /></SomenteInterno>} />
+            <Route path="*" element={<NaoEncontrada />} />
+          </Route>
+        </Routes>
+      </Suspense>
+    </>
+  );
+}

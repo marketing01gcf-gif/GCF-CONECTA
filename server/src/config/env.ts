@@ -1,0 +1,69 @@
+import dotenv from 'dotenv';
+import path from 'node:path';
+import { z } from 'zod';
+
+dotenv.config({ quiet: true });
+
+const booleano = (padrao: boolean) =>
+  z
+    .string()
+    .optional()
+    .transform((v) => (v === undefined || v === '' ? padrao : ['1', 'true', 'sim', 'yes'].includes(v.toLowerCase())));
+
+const inteiro = (padrao: number) =>
+  z
+    .string()
+    .optional()
+    .transform((v) => (v === undefined || v === '' ? padrao : Number.parseInt(v, 10)))
+    .pipe(z.number().int().nonnegative());
+
+const schema = z.object({
+  NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
+  PORT: inteiro(3000),
+  APP_URL: z.string().default('http://localhost:5173'),
+  DATABASE_URL: z.string().min(1, 'DATABASE_URL é obrigatória'),
+  CHAVE_CRIPTOGRAFIA: z.string().optional(),
+  COOKIE_SECURE: booleano(true),
+  TRUST_PROXY: inteiro(1),
+  SESSAO_INATIVIDADE_MINUTOS: inteiro(30),
+  SESSAO_DURACAO_MAXIMA_HORAS: inteiro(12),
+  LOGIN_MAX_TENTATIVAS: inteiro(5),
+  LOGIN_BLOQUEIO_MINUTOS: inteiro(15),
+  ADMIN_EMAIL: z.string().optional(),
+  ADMIN_NOME: z.string().optional(),
+  ADMIN_SENHA_INICIAL: z.string().optional(),
+  STORAGE_DIR: z.string().default('./storage'),
+  UPLOAD_TAMANHO_MAXIMO_MB: inteiro(25),
+  EMAIL_ATIVO: booleano(false),
+  SMTP_HOST: z.string().optional(),
+  SMTP_PORT: inteiro(587),
+  SMTP_SECURE: booleano(false),
+  SMTP_USER: z.string().optional(),
+  SMTP_PASS: z.string().optional(),
+  SMTP_FROM: z.string().default('Portal Fiscal GCF <nao-responda@localhost>'),
+  JOBS_ATIVOS: booleano(true),
+  TZ_APLICACAO: z.string().default('America/Fortaleza'),
+  RATE_LIMIT_DESATIVADO: booleano(false),
+});
+
+const resultado = schema.safeParse(process.env);
+if (!resultado.success) {
+  console.error('Configuração inválida no .env:');
+  for (const issue of resultado.error.issues) console.error(` - ${issue.path.join('.')}: ${issue.message}`);
+  process.exit(1);
+}
+
+const bruto = resultado.data;
+
+export const env = {
+  ...bruto,
+  producao: bruto.NODE_ENV === 'production',
+  teste: bruto.NODE_ENV === 'test',
+  STORAGE_DIR: path.resolve(process.cwd(), bruto.STORAGE_DIR),
+  APP_URL: bruto.APP_URL.replace(/\/$/, ''),
+};
+
+if (env.producao && !env.CHAVE_CRIPTOGRAFIA) {
+  console.error('CHAVE_CRIPTOGRAFIA é obrigatória em produção.');
+  process.exit(1);
+}

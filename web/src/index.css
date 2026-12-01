@@ -1,0 +1,54 @@
+@import "tailwindcss";
+
+/*
+ * Tema do portal. Para aplicar a identidade visual do GCF, ajuste apenas as
+ * variáveis "--color-marca-*" (cor principal) e, se quiser, a fonte.
+ * As cores de status ficam fixas para manter o significado consistente.
+ */
+@theme {
+  --color-marca-50: #eef5fb;
+  --color-marca-100: #d6e7f5;
+  --color-marca-200: #aecfeb;
+  --color-marca-300: #7cb0dc;
+  --color-marca-400: #4a8dc9;
+  --color-marca-500: #2a70b0;
+  --color-marca-600: #1b5a95;
+  --color-marca-700: #0f4c81;
+  --color-marca-800: #0c3b64;
+  --color-marca-900: #0a2e4e;
+
+  --font-sans: "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-slate-50 text-slate-800 antialiased;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-marca-500;
+  }
+}
+
+@layer components {
+  .campo-input {
+    @apply block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-xs placeholder:text-slate-400 focus:border-marca-500 focus:ring-2 focus:ring-marca-200 focus:outline-none disabled:bg-slate-100 disabled:text-slate-500;
+  }
+  .tabela {
+    @apply min-w-full divide-y divide-slate-200 text-sm;
+  }
+  .tabela th {
+    @apply bg-slate-50 px-3 py-2 text-left text-xs font-semibold tracking-wide text-slate-600 uppercase;
+  }
+  .tabela td {
+    @apply px-3 py-2.5 align-top text-slate-700;
+  }
+  .tabela tbody tr {
+    @apply hover:bg-slate-50;
+  }
+  .link {
+    @apply font-medium text-marca-700 hover:text-marca-900 hover:underline;
+  }
+}

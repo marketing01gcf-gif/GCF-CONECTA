@@ -1,0 +1,99 @@
+import type { StatusRotina, TipoEntrega } from '@shared/dominio';
+import type { ArquivoInfo } from '../components/arquivos';
+
+export type MotivoAtraso = 'CLIENTE' | 'INTERNO' | null;
+
+export interface EntregaCliente {
+  id: string;
+  tipo: TipoEntrega;
+  titulo: string;
+  valorCentavos: number | null;
+  vencimento: string | null;
+  observacao: string | null;
+  publicadoEm: string;
+  confirmadaEm: string | null;
+  arquivos: ArquivoInfo[];
+}
+
+export interface SolicitacaoCliente {
+  id: string;
+  titulo: string;
+  instrucoes: string | null;
+  obrigatorio: boolean;
+  status: string;
+  motivoRecusa: string | null;
+  arquivos: ArquivoInfo[];
+}
+
+export interface RotinaCliente {
+  id: string;
+  nome: string;
+  descricaoRotina: string | null;
+  competencia: string;
+  status: StatusRotina;
+  etapa: string;
+  inicioPrevisto: string | null;
+  vencimentoFiscal: string | null;
+  disponibilizadoEm: string | null;
+  confirmadoEm: string | null;
+  observacoesCliente: string | null;
+  atraso: MotivoAtraso;
+  documentosEmAtraso: boolean;
+  dependeDoCliente: boolean;
+  podeConfirmar: boolean;
+  documentosPendentes?: number;
+  entregas: EntregaCliente[];
+  solicitacoes?: SolicitacaoCliente[];
+}
+
+export interface Dashboard {
+  competencia: { chave: string; rotulo: string } | null;
+  competencias: { chave: string; rotulo: string }[];
+  resumo: { concluidas: number; emAndamento: number; aguardandoCliente: number; atrasadas: number; paraConfirmar?: number; total: number };
+  rotinas: RotinaCliente[];
+}
+
+export interface LinhaPainel {
+  id: string;
+  status: StatusRotina;
+  empresa: { id: string; razaoSocial: string; nomeFantasia: string | null; cnpj: string; regime: string };
+  rotina: { id: string; nome: string; codigo: string };
+  competencia: string;
+  responsavel: { id: string; nome: string } | null;
+  inicioPrevisto: string | null;
+  prazoInterno: string | null;
+  vencimentoFiscal: string | null;
+  disponibilizadoEm: string | null;
+  confirmadoEm: string | null;
+  atraso: MotivoAtraso;
+  entregas: number;
+  documentosPendentes?: number;
+  documentosEmAnalise?: number;
+}
+
+export interface TipoRotina {
+  id: string;
+  codigo: string;
+  nome: string;
+  descricao: string | null;
+  periodicidade: string;
+  mesesDefasagem: number;
+  diaInicio: number;
+  diaPrazoInterno: number;
+  diaVencimento: number;
+  ajusteDiaUtil: string;
+  ativo: boolean;
+  sistema: boolean;
+  ordem: number;
+  _count?: { rotinasEmpresa: number };
+}
+
+export interface CompetenciaResumo {
+  id: string;
+  ano: number;
+  mes: number;
+  rotulo: string;
+  abertaEm: string;
+  porStatus: Record<string, number>;
+  total: number;
+}

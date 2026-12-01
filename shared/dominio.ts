@@ -1,0 +1,188 @@
+// Valores de domínio compartilhados entre servidor e interface.
+// O banco guarda estes valores como texto (portabilidade SQLite/PostgreSQL);
+// a validação é feita pela aplicação.
+
+export const TIPOS_USUARIO = ['INTERNO', 'EXTERNO'] as const;
+export type TipoUsuario = (typeof TIPOS_USUARIO)[number];
+
+export const PERFIS_INTERNOS = ['ADMIN', 'GESTOR', 'FISCAL'] as const;
+export type PerfilInterno = (typeof PERFIS_INTERNOS)[number];
+
+export const PERFIS_EXTERNOS = ['ADMIN_GRUPO', 'RESPONSAVEL', 'FINANCEIRO', 'ADMINISTRATIVO'] as const;
+export type PerfilExterno = (typeof PERFIS_EXTERNOS)[number];
+
+export const STATUS_USUARIO = ['ATIVO', 'BLOQUEADO', 'REVOGADO'] as const;
+export type StatusUsuario = (typeof STATUS_USUARIO)[number];
+
+export const STATUS_VINCULO = ['SOLICITADO', 'APROVADO', 'RECUSADO', 'REVOGADO'] as const;
+export type StatusVinculo = (typeof STATUS_VINCULO)[number];
+
+export const ORIGENS_VINCULO = ['CONVITE', 'CODIGO', 'SOLICITACAO', 'ESCRITORIO'] as const;
+export type OrigemVinculo = (typeof ORIGENS_VINCULO)[number];
+
+export const REGIMES = ['SIMPLES_NACIONAL', 'LUCRO_PRESUMIDO', 'LUCRO_REAL', 'MEI'] as const;
+export type Regime = (typeof REGIMES)[number];
+
+export const STATUS_ROTINA = [
+  'PROGRAMADO',
+  'AGUARDANDO_CLIENTE',
+  'DOCUMENTOS_EM_ANALISE',
+  'EM_ANDAMENTO',
+  'DISPONIVEL',
+  'RECEBIMENTO_CONFIRMADO',
+] as const;
+export type StatusRotina = (typeof STATUS_ROTINA)[number];
+
+/** Status considerados "concluídos" para o cliente */
+export const STATUS_CONCLUIDOS: readonly StatusRotina[] = ['DISPONIVEL', 'RECEBIMENTO_CONFIRMADO'];
+
+export const STATUS_SOLICITACAO = ['PENDENTE', 'EM_ANALISE', 'ACEITO', 'COMPLEMENTO_SOLICITADO'] as const;
+export type StatusSolicitacao = (typeof STATUS_SOLICITACAO)[number];
+
+export const TIPOS_ENTREGA = ['GUIA', 'CALCULO', 'RECIBO', 'RELATORIO', 'OUTRO'] as const;
+export type TipoEntrega = (typeof TIPOS_ENTREGA)[number];
+
+export const PERIODICIDADES = ['MENSAL', 'TRIMESTRAL', 'ANUAL'] as const;
+export type Periodicidade = (typeof PERIODICIDADES)[number];
+
+export const AJUSTES_DIA_UTIL = ['NENHUM', 'ANTECIPAR', 'POSTERGAR'] as const;
+export type AjusteDiaUtil = (typeof AJUSTES_DIA_UTIL)[number];
+
+export const ORIGENS_ARQUIVO = ['CLIENTE', 'ESCRITORIO'] as const;
+export type OrigemArquivo = (typeof ORIGENS_ARQUIVO)[number];
+
+/** Motivo do atraso (indicador calculado — "atrasada" NÃO é status) */
+export type MotivoAtraso = 'CLIENTE' | 'INTERNO';
+
+export const UFS = [
+  'AC', 'AL', 'AM', 'AP', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MG', 'MS', 'MT', 'PA',
+  'PB', 'PE', 'PI', 'PR', 'RJ', 'RN', 'RO', 'RR', 'RS', 'SC', 'SE', 'SP', 'TO',
+] as const;
+
+// ─────────────── Rótulos em português ───────────────
+
+export const ROTULO_PERFIL_INTERNO: Record<PerfilInterno, string> = {
+  ADMIN: 'Administrador do sistema',
+  GESTOR: 'Gestor/Supervisor',
+  FISCAL: 'Fiscal',
+};
+
+export const ROTULO_PERFIL_EXTERNO: Record<PerfilExterno, string> = {
+  ADMIN_GRUPO: 'Administrador do grupo',
+  RESPONSAVEL: 'Responsável da empresa',
+  FINANCEIRO: 'Financeiro',
+  ADMINISTRATIVO: 'Administrativo',
+};
+
+export const ROTULO_STATUS_USUARIO: Record<StatusUsuario, string> = {
+  ATIVO: 'Ativo',
+  BLOQUEADO: 'Bloqueado',
+  REVOGADO: 'Revogado',
+};
+
+export const ROTULO_STATUS_VINCULO: Record<StatusVinculo, string> = {
+  SOLICITADO: 'Em análise',
+  APROVADO: 'Aprovado',
+  RECUSADO: 'Recusado',
+  REVOGADO: 'Revogado',
+};
+
+export const ROTULO_ORIGEM_VINCULO: Record<OrigemVinculo, string> = {
+  CONVITE: 'Convite',
+  CODIGO: 'Código de convite',
+  SOLICITACAO: 'Solicitação',
+  ESCRITORIO: 'Cadastrado pelo escritório',
+};
+
+export const ROTULO_REGIME: Record<Regime, string> = {
+  SIMPLES_NACIONAL: 'Simples Nacional',
+  LUCRO_PRESUMIDO: 'Lucro Presumido',
+  LUCRO_REAL: 'Lucro Real',
+  MEI: 'MEI',
+};
+
+export const ROTULO_STATUS_ROTINA: Record<StatusRotina, string> = {
+  PROGRAMADO: 'Programado',
+  AGUARDANDO_CLIENTE: 'Aguardando cliente',
+  DOCUMENTOS_EM_ANALISE: 'Documentos em análise',
+  EM_ANDAMENTO: 'Em andamento',
+  DISPONIVEL: 'Disponível',
+  RECEBIMENTO_CONFIRMADO: 'Recebimento confirmado',
+};
+
+/** Descrição longa (exibida ao cliente) */
+export const DESCRICAO_STATUS_ROTINA: Record<StatusRotina, string> = {
+  PROGRAMADO: 'Rotina programada para esta competência.',
+  AGUARDANDO_CLIENTE: 'Precisamos de documentos ou informações da sua empresa.',
+  DOCUMENTOS_EM_ANALISE: 'Documentos recebidos — em análise pela equipe fiscal.',
+  EM_ANDAMENTO: 'A equipe está executando a apuração.',
+  DISPONIVEL: 'Guia, cálculo ou entrega disponível para você.',
+  RECEBIMENTO_CONFIRMADO: 'Você confirmou o recebimento.',
+};
+
+export const ROTULO_STATUS_SOLICITACAO: Record<StatusSolicitacao, string> = {
+  PENDENTE: 'Pendente',
+  EM_ANALISE: 'Em análise',
+  ACEITO: 'Recebido',
+  COMPLEMENTO_SOLICITADO: 'Complemento solicitado',
+};
+
+export const ROTULO_TIPO_ENTREGA: Record<TipoEntrega, string> = {
+  GUIA: 'Guia',
+  CALCULO: 'Cálculo',
+  RECIBO: 'Recibo',
+  RELATORIO: 'Relatório',
+  OUTRO: 'Outro',
+};
+
+export const ROTULO_PERIODICIDADE: Record<Periodicidade, string> = {
+  MENSAL: 'Mensal',
+  TRIMESTRAL: 'Trimestral',
+  ANUAL: 'Anual',
+};
+
+export const ROTULO_AJUSTE_DIA_UTIL: Record<AjusteDiaUtil, string> = {
+  NENHUM: 'Sem ajuste',
+  ANTECIPAR: 'Antecipar para o dia útil anterior',
+  POSTERGAR: 'Postergar para o próximo dia útil',
+};
+
+/** Versão vigente do termo de uso / política de privacidade */
+export const TERMO_VERSAO_ATUAL = '2026-11';
+
+/** Política de senha forte (validada no servidor e na interface) */
+export function problemasSenha(senha: string): string[] {
+  const problemas: string[] = [];
+  if (senha.length < 10) problemas.push('ter pelo menos 10 caracteres');
+  if (!/[a-z]/.test(senha)) problemas.push('ter uma letra minúscula');
+  if (!/[A-Z]/.test(senha)) problemas.push('ter uma letra maiúscula');
+  if (!/[0-9]/.test(senha)) problemas.push('ter um número');
+  if (senha.length > 128) problemas.push('ter no máximo 128 caracteres');
+  return problemas;
+}
+
+// ─────────────── Competência (mm/aaaa) ───────────────
+
+export interface CompetenciaRef {
+  ano: number;
+  mes: number;
+}
+
+/** "2026-11" → { ano: 2026, mes: 11 } */
+export function parseCompetencia(valor: string): CompetenciaRef | null {
+  const m = /^(\d{4})-(\d{2})$/.exec(valor) ?? /^(\d{2})\/(\d{4})$/.exec(valor);
+  if (!m) return null;
+  const [ano, mes] = valor.includes('/') ? [Number(m[2]), Number(m[1])] : [Number(m[1]), Number(m[2])];
+  if (mes < 1 || mes > 12 || ano < 2000 || ano > 2100) return null;
+  return { ano, mes };
+}
+
+/** { ano: 2026, mes: 11 } → "2026-11" (chave usada na API) */
+export function chaveCompetencia(c: CompetenciaRef): string {
+  return `${c.ano}-${String(c.mes).padStart(2, '0')}`;
+}
+
+/** { ano: 2026, mes: 11 } → "11/2026" (exibição) */
+export function rotuloCompetencia(c: CompetenciaRef): string {
+  return `${String(c.mes).padStart(2, '0')}/${c.ano}`;
+}

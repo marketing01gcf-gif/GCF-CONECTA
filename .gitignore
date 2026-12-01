@@ -1,0 +1,15 @@
+node_modules/
+dist/
+pacote/
+*.zip
+.env
+.env.local
+*.db
+*.db-journal
+*.db.bak*
+storage/
+storage-test/
+amostras-das/
+coverage/
+*.log
+.DS_Store

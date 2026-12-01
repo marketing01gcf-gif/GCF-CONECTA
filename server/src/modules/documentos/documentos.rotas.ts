@@ -1,0 +1,107 @@
+import { Router } from 'express';
+import { validar, z, zBoolQuery, zCompetencia, zId, zPaginacao, zTextoOpcional } from '../../lib/validacao';
+import { requireCap } from '../../middleware/autenticacao';
+import { requireEmpresaAccess } from '../../middleware/empresaAcesso';
+import { erro } from '../../lib/erros';
+import { podeOperarEmpresa } from '../acesso/acesso.service';
+import { receberArquivo, validarArquivo } from '../arquivos/upload';
+import * as docs from './documentos.service';
+import * as config from './configuracao.service';
+
+// ─────────── Cliente (/api/cliente) ───────────
+export const rotasDocumentosCliente = Router();
+
+rotasDocumentosCliente.get('/empresas/:empresaId/documentos', requireEmpresaAccess('documento.visualizar'), async (req, res) => {
+  const { competencia } = validar(z.object({ competencia: zCompetencia.optional() }), req.query);
+  res.json(await docs.centralDocumentos(req.empresaAcesso!.empresaId, competencia));
+});
+
+rotasDocumentosCliente.post(
+  '/empresas/:empresaId/solicitacoes/:solicitacaoId/arquivos',
+  requireEmpresaAccess('documento.enviar'),
+  receberArquivo,
+  async (req, res) => {
+    const { substituiArquivoId } = validar(z.object({ substituiArquivoId: zId.optional().nullable() }), req.body ?? {});
+    const arquivo = validarArquivo(req.file);
+    res.status(201).json(await docs.enviarParaSolicitacao(req, req.empresaAcesso!.empresaId, String(req.params.solicitacaoId), arquivo, substituiArquivoId));
+  },
+);
+
+rotasDocumentosCliente.post('/empresas/:empresaId/documentos/avulso', requireEmpresaAccess('documento.enviar'), receberArquivo, async (req, res) => {
+  const d = validar(z.object({ rotinaCompetenciaId: zId, descricao: z.string().trim().min(3, 'Descreva o documento').max(150) }), req.body ?? {});
+  const arquivo = validarArquivo(req.file);
+  res.status(201).json(await docs.enviarAvulso(req, req.empresaAcesso!.empresaId, d.rotinaCompetenciaId, d.descricao, arquivo));
+});
+
+// ─────────── Equipe (/api/interno) ───────────
+export const rotasDocumentosInterno = Router();
+
+rotasDocumentosInterno.get('/documentos/fila', requireCap('documento.analisar'), async (req, res) => {
+  const f = validar(
+    zPaginacao.extend({ competencia: zCompetencia.optional(), busca: z.string().trim().max(120).optional(), minhaCarteira: zBoolQuery, responsavelId: zId.optional() }),
+    req.query,
+  );
+  res.json(await docs.filaAnalise(req.auth!.usuario, req.auth!.capacidades.has('carteira.visualizarTudo'), f));
+});
+
+rotasDocumentosInterno.post('/solicitacoes/:id/aceitar', requireCap('documento.analisar'), async (req, res) => {
+  const { recebidoForaPortal } = validar(z.object({ recebidoForaPortal: z.boolean().optional().default(false) }), req.body ?? {});
+  await docs.aceitarSolicitacao(req, String(req.params.id), recebidoForaPortal);
+  res.json({ ok: true });
+});
+
+rotasDocumentosInterno.post('/solicitacoes/:id/complemento', requireCap('documento.analisar'), async (req, res) => {
+  const { motivo } = validar(z.object({ motivo: z.string().trim().min(5, 'Explique ao cliente o que precisa ser enviado').max(1000) }), req.body);
+  await docs.solicitarComplemento(req, String(req.params.id), motivo);
+  res.json({ ok: true });
+});
+
+rotasDocumentosInterno.post('/rotinas/:id/solicitacoes', requireCap('documento.solicitar'), async (req, res) => {
+  const d = validar(
+    z.object({ tipoDocumentoId: zId, titulo: zTextoOpcional(150), instrucoes: zTextoOpcional(1000), obrigatorio: z.boolean().default(true) }),
+    req.body,
+  );
+  res.status(201).json(await docs.criarSolicitacaoAvulsa(req, String(req.params.id), d));
+});
+
+rotasDocumentosInterno.get('/empresas/:empresaId/arquivos', requireCap('empresa.visualizar'), async (req, res) => {
+  const empresaId = String(req.params.empresaId);
+  if (!req.auth!.capacidades.has('carteira.visualizarTudo') && !(await podeOperarEmpresa(req.auth!.usuario, empresaId))) throw erro.naoEncontrado('Empresa não encontrada.');
+  const { competencia } = validar(z.object({ competencia: zCompetencia.optional() }), req.query);
+  res.json(await docs.arquivosDaEmpresa(empresaId, competencia));
+});
+
+// Catálogo de tipos de documento e configuração
+rotasDocumentosInterno.get('/tipos-documento', async (_req, res) => {
+  res.json(await config.listarTiposDocumento());
+});
+const zTipoDoc = z.object({ nome: z.string().trim().min(2).max(120), descricao: zTextoOpcional(500), ativo: z.boolean().optional() });
+rotasDocumentosInterno.post('/tipos-documento', requireCap('rotina.configurar'), async (req, res) => {
+  res.status(201).json(await config.salvarTipoDocumento(req, null, validar(zTipoDoc, req.body)));
+});
+rotasDocumentosInterno.patch('/tipos-documento/:id', requireCap('rotina.configurar'), async (req, res) => {
+  res.json(await config.salvarTipoDocumento(req, String(req.params.id), validar(zTipoDoc, req.body)));
+});
+
+rotasDocumentosInterno.get('/tipos-rotina/:id/documentos', async (req, res) => {
+  res.json(await config.listarPadroes(String(req.params.id)));
+});
+rotasDocumentosInterno.put('/tipos-rotina/:id/documentos', requireCap('rotina.configurar'), async (req, res) => {
+  const { itens } = validar(
+    z.object({ itens: z.array(z.object({ tipoDocumentoId: zId, obrigatorio: z.boolean(), instrucoes: zTextoOpcional(1000) })).max(30) }),
+    req.body,
+  );
+  res.json(await config.definirPadroes(req, String(req.params.id), itens));
+});
+
+rotasDocumentosInterno.get('/rotinas-empresa/:id/documentos', requireCap('empresa.visualizar'), async (req, res) => {
+  res.json(await config.listarExigidos(String(req.params.id)));
+});
+rotasDocumentosInterno.post('/rotinas-empresa/:id/documentos', requireCap('rotina.configurar'), async (req, res) => {
+  const d = validar(z.object({ tipoDocumentoId: zId, obrigatorio: z.boolean().default(true), instrucoes: zTextoOpcional(1000) }), req.body);
+  res.status(201).json(await config.adicionarExigido(req, String(req.params.id), d));
+});
+rotasDocumentosInterno.patch('/documentos-exigidos/:id', requireCap('rotina.configurar'), async (req, res) => {
+  const d = validar(z.object({ obrigatorio: z.boolean().optional(), instrucoes: zTextoOpcional(1000), ativo: z.boolean().optional() }), req.body);
+  res.json(await config.atualizarExigido(req, String(req.params.id), d));
+});

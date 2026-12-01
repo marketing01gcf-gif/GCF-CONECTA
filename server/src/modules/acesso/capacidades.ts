@@ -1,0 +1,104 @@
+import type { PerfilExterno, PerfilInterno } from '../../../../shared/dominio';
+
+/**
+ * Mapa de capabilities. Toda rota verifica, NO SERVIDOR, a capability exigida.
+ * Clientes: capabilities são avaliadas POR EMPRESA (perfil do vínculo).
+ * Equipe: capabilities do perfil interno (+ restrição de carteira para o Fiscal).
+ */
+export const CAPACIDADES_EXTERNAS = [
+  'empresa.visualizar',
+  'rotina.visualizar',
+  'documento.visualizar',
+  'documento.enviar',
+  'entrega.visualizar',
+  'entrega.confirmar',
+  'calendario.visualizar',
+] as const;
+
+export const CAPACIDADES_INTERNAS = [
+  'interno.acessar',
+  'painel.visualizar',
+  'carteira.visualizarTudo',
+  'carteira.redistribuir',
+  'empresa.visualizar',
+  'empresa.gerenciar',
+  'empresa.importar',
+  'grupo.gerenciar',
+  'rotina.configurar',
+  'competencia.abrir',
+  'rotina.alterarStatus',
+  'rotina.reabrir',
+  'rotina.observar',
+  'documento.analisar',
+  'documento.solicitar',
+  'arquivo.baixar',
+  'entrega.publicar',
+  'entrega.cancelar',
+  'vinculo.visualizar',
+  'vinculo.aprovar',
+  'vinculo.revogar',
+  'convite.gerar',
+  'usuario.visualizar',
+  'usuario.gerenciar',
+  'indicadores.visualizar',
+  'auditoria.visualizar',
+  'calendario.visualizar',
+  'config.gerenciar',
+] as const;
+
+export type CapacidadeExterna = (typeof CAPACIDADES_EXTERNAS)[number];
+export type CapacidadeInterna = (typeof CAPACIDADES_INTERNAS)[number];
+export type Capacidade = CapacidadeExterna | CapacidadeInterna;
+
+const CLIENTE_COMPLETO: CapacidadeExterna[] = [...CAPACIDADES_EXTERNAS];
+
+export const CAPACIDADES_POR_PERFIL_EXTERNO: Record<PerfilExterno, readonly CapacidadeExterna[]> = {
+  ADMIN_GRUPO: CLIENTE_COMPLETO,
+  RESPONSAVEL: CLIENTE_COMPLETO,
+  FINANCEIRO: ['empresa.visualizar', 'rotina.visualizar', 'entrega.visualizar', 'entrega.confirmar', 'calendario.visualizar'],
+  ADMINISTRATIVO: ['empresa.visualizar', 'rotina.visualizar', 'documento.visualizar', 'documento.enviar', 'calendario.visualizar'],
+};
+
+const OPERACAO_FISCAL: CapacidadeInterna[] = [
+  'interno.acessar',
+  'painel.visualizar',
+  'empresa.visualizar',
+  'rotina.alterarStatus',
+  'rotina.reabrir',
+  'rotina.observar',
+  'documento.analisar',
+  'documento.solicitar',
+  'arquivo.baixar',
+  'entrega.publicar',
+  'entrega.cancelar',
+  'vinculo.visualizar',
+  'usuario.visualizar',
+  'calendario.visualizar',
+];
+
+export const CAPACIDADES_POR_PERFIL_INTERNO: Record<PerfilInterno, readonly CapacidadeInterna[]> = {
+  ADMIN: [...CAPACIDADES_INTERNAS],
+  GESTOR: [
+    ...OPERACAO_FISCAL,
+    'carteira.visualizarTudo',
+    'carteira.redistribuir',
+    'empresa.gerenciar',
+    'empresa.importar',
+    'grupo.gerenciar',
+    'rotina.configurar',
+    'competencia.abrir',
+    'vinculo.revogar',
+    'indicadores.visualizar',
+    'auditoria.visualizar',
+  ],
+  // 'carteira.visualizarTudo' do Fiscal depende da configuração "carteira.fiscalVisualizaTodas"
+  FISCAL: OPERACAO_FISCAL,
+};
+
+export function capacidadesDoPerfilExterno(perfil: string): readonly CapacidadeExterna[] {
+  return CAPACIDADES_POR_PERFIL_EXTERNO[perfil as PerfilExterno] ?? [];
+}
+
+export function capacidadesDoPerfilInterno(perfil: string | null | undefined): readonly CapacidadeInterna[] {
+  return perfil ? (CAPACIDADES_POR_PERFIL_INTERNO[perfil as PerfilInterno] ?? []) : [];
+}

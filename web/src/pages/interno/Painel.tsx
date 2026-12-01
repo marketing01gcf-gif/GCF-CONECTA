@@ -1,0 +1,234 @@
+import { useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { AlarmClock, Building2, CheckCircle2, ClipboardCheck, FileSearch, FileUp, FolderInput, Hourglass, PackageCheck, Search } from 'lucide-react';
+import { api, qs } from '../../lib/api';
+import { useAuth } from '../../auth/AuthContext';
+import { formatarCnpj, formatarData } from '../../lib/formato';
+import { REGIMES, ROTULO_REGIME, ROTULO_STATUS_ROTINA, STATUS_ROTINA } from '@shared/dominio';
+import type { LinhaPainel, TipoRotina } from '../../lib/tiposRotinas';
+import { useCompetencias, chave } from '../../lib/competencias';
+import { Badge, Botao, CabecalhoPagina, Carregando, Checkbox, cx, EstadoErro, EstadoVazio, Paginacao, TabelaResponsiva } from '../../components/ui';
+import { BadgeAtrasada, BadgeStatusRotina } from '../../components/status';
+import { CartaoResumo } from '../cliente/Dashboard';
+import { useEquipe } from './Empresas';
+
+interface RespostaPainel {
+  competencia: { id: string; ano: number; mes: number; rotulo: string } | null;
+  resumo: { empresas: number; rotinas: number; porStatus: Record<string, number>; atrasadasCliente: number; atrasadasInterno: number; novosArquivos: number } | null;
+  itens: LinhaPainel[];
+  total: number;
+}
+
+const PARAMS = ['competencia', 'tipoRotinaId', 'status', 'responsavelId', 'regime', 'minhaCarteira', 'novosArquivos', 'prazoDias', 'atrasadas', 'aguardandoCliente', 'busca', 'ordenar'] as const;
+
+export function Painel() {
+  const [sp, setSp] = useSearchParams();
+  const [pagina, setPagina] = useState(1);
+  const { tem } = useAuth();
+  const f = Object.fromEntries(PARAMS.map((k) => [k, sp.get(k) ?? ''])) as Record<(typeof PARAMS)[number], string>;
+  const competencias = useCompetencias();
+  const equipe = useEquipe();
+  const tipos = useQuery({ queryKey: ['interno', 'tipos-rotina'], queryFn: () => api.get<TipoRotina[]>('/interno/tipos-rotina'), staleTime: 300_000 });
+
+  const { data, isLoading, error, refetch, isFetching } = useQuery({
+    queryKey: ['interno', 'painel', f, pagina],
+    queryFn: () => api.get<RespostaPainel>(`/interno/painel${qs({ ...f, pagina, porPagina: 30 })}`),
+    placeholderData: (anterior) => anterior,
+  });
+
+  const definir = (mudancas: Partial<Record<(typeof PARAMS)[number], string>>) => {
+    const novo = new URLSearchParams(sp);
+    for (const [k, v] of Object.entries(mudancas)) {
+      if (v) novo.set(k, v);
+      else novo.delete(k);
+    }
+    setSp(novo, { replace: true });
+    setPagina(1);
+  };
+  /** Cartões funcionam como filtro rápido (limpam os outros filtros de situação). */
+  const filtroRapido = (m: Partial<Record<(typeof PARAMS)[number], string>>) =>
+    definir({ status: '', atrasadas: '', aguardandoCliente: '', novosArquivos: '', prazoDias: '', ...m });
+  const ativo = (m: Partial<Record<string, string>>) => Object.entries(m).every(([k, v]) => f[k as (typeof PARAMS)[number]] === v);
+
+  const r = data?.resumo;
+  const ps = r?.porStatus ?? {};
+
+  return (
+    <>
+      <CabecalhoPagina
+        titulo="Painel de apuração fiscal"
+        subtitulo={data?.competencia ? `Competência ${data.competencia.rotulo}` : undefined}
+        acoes={
+          <>
+            <select className="campo-input w-36" aria-label="Competência" value={f.competencia || (data?.competencia ? chave(data.competencia) : '')} onChange={(e) => definir({ competencia: e.target.value })}>
+              {(competencias.data ?? []).map((c) => (
+                <option key={c.id} value={chave(c)}>
+                  {c.rotulo}
+                </option>
+              ))}
+            </select>
+            {tem('competencia.abrir') && (
+              <Link to="/interno/competencias">
+                <Botao variante="secundario" icone={<FolderInput className="h-4 w-4" />}>
+                  Abrir competência
+                </Botao>
+              </Link>
+            )}
+          </>
+        }
+      />
+
+      {r && (
+        <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-8">
+          <CartaoResumo rotulo="Empresas" valor={r.empresas} icone={<Building2 />} cor="marca" ativo={!f.status && !f.atrasadas && !f.aguardandoCliente && !f.novosArquivos} aoClicar={() => filtroRapido({})} ajuda="Total de empresas com rotinas na competência (limpa os filtros de situação)" />
+          <CartaoResumo rotulo="Docs pendentes" valor={ps.AGUARDANDO_CLIENTE ?? 0} icone={<FileUp />} cor="ambar" ativo={ativo({ status: 'AGUARDANDO_CLIENTE' })} aoClicar={() => filtroRapido({ status: 'AGUARDANDO_CLIENTE' })} />
+          <CartaoResumo rotulo="Novos arquivos" valor={r.novosArquivos} icone={<FileSearch />} cor="azul" ativo={ativo({ novosArquivos: 'true' })} aoClicar={() => filtroRapido({ novosArquivos: 'true' })} />
+          <CartaoResumo rotulo="Docs em análise" valor={ps.DOCUMENTOS_EM_ANALISE ?? 0} icone={<ClipboardCheck />} cor="azul" ativo={ativo({ status: 'DOCUMENTOS_EM_ANALISE' })} aoClicar={() => filtroRapido({ status: 'DOCUMENTOS_EM_ANALISE' })} />
+          <CartaoResumo rotulo="Em apuração" valor={ps.EM_ANDAMENTO ?? 0} icone={<Hourglass />} cor="indigo" ativo={ativo({ status: 'EM_ANDAMENTO' })} aoClicar={() => filtroRapido({ status: 'EM_ANDAMENTO' })} />
+          <CartaoResumo rotulo="Programadas" valor={ps.PROGRAMADO ?? 0} icone={<FolderInput />} cor="cinza" ativo={ativo({ status: 'PROGRAMADO' })} aoClicar={() => filtroRapido({ status: 'PROGRAMADO' })} />
+          <CartaoResumo rotulo="Disponíveis / confirmadas" valor={`${ps.DISPONIVEL ?? 0} / ${ps.RECEBIMENTO_CONFIRMADO ?? 0}`} icone={<PackageCheck />} cor="verde" ativo={ativo({ status: 'DISPONIVEL' })} aoClicar={() => filtroRapido({ status: 'DISPONIVEL' })} />
+          <CartaoResumo rotulo={`Atrasadas (${r.atrasadasCliente} cliente)`} valor={r.atrasadasCliente + r.atrasadasInterno} icone={<AlarmClock />} cor="vermelho" ativo={ativo({ atrasadas: 'TODAS' })} aoClicar={() => filtroRapido({ atrasadas: 'TODAS' })} />
+        </div>
+      )}
+
+      <div className="mb-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-6">
+        <div className="relative lg:col-span-2">
+          <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-slate-400" />
+          <input className="campo-input pl-9" placeholder="Razão social ou CNPJ" defaultValue={f.busca} onKeyDown={(e) => e.key === 'Enter' && definir({ busca: (e.target as HTMLInputElement).value })} onBlur={(e) => e.target.value !== f.busca && definir({ busca: e.target.value })} />
+        </div>
+        <select className="campo-input" aria-label="Rotina" value={f.tipoRotinaId} onChange={(e) => definir({ tipoRotinaId: e.target.value })}>
+          <option value="">Todas as rotinas</option>
+          {(tipos.data ?? []).map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.nome}
+            </option>
+          ))}
+        </select>
+        <select className="campo-input" aria-label="Status" value={f.status} onChange={(e) => definir({ status: e.target.value })}>
+          <option value="">Todos os status</option>
+          {STATUS_ROTINA.map((s) => (
+            <option key={s} value={s}>
+              {ROTULO_STATUS_ROTINA[s]}
+            </option>
+          ))}
+        </select>
+        <select className="campo-input" aria-label="Responsável" value={f.responsavelId} onChange={(e) => definir({ responsavelId: e.target.value })}>
+          <option value="">Todos os responsáveis</option>
+          {(equipe.data ?? []).map((u) => (
+            <option key={u.id} value={u.id}>
+              {u.nome}
+            </option>
+          ))}
+        </select>
+        <select className="campo-input" aria-label="Regime" value={f.regime} onChange={(e) => definir({ regime: e.target.value })}>
+          <option value="">Todos os regimes</option>
+          {REGIMES.map((g) => (
+            <option key={g} value={g}>
+              {ROTULO_REGIME[g]}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-2">
+        <Checkbox rotulo="Somente minha carteira" checked={f.minhaCarteira === 'true'} onChange={(e) => definir({ minhaCarteira: e.target.checked ? 'true' : '' })} />
+        <Checkbox rotulo="Novos arquivos" checked={f.novosArquivos === 'true'} onChange={(e) => definir({ novosArquivos: e.target.checked ? 'true' : '' })} />
+        <Checkbox rotulo="Aguardando cliente" checked={f.aguardandoCliente === 'true'} onChange={(e) => definir({ aguardandoCliente: e.target.checked ? 'true' : '' })} />
+        <label className="inline-flex items-center gap-2 text-sm text-slate-700">
+          Atrasadas
+          <select className="campo-input w-40 py-1" value={f.atrasadas} onChange={(e) => definir({ atrasadas: e.target.value })}>
+            <option value="">—</option>
+            <option value="TODAS">Todas</option>
+            <option value="CLIENTE">Por documentação do cliente</option>
+            <option value="INTERNO">Internamente</option>
+          </select>
+        </label>
+        <label className="inline-flex items-center gap-2 text-sm text-slate-700">
+          Prazo nos próximos
+          <select className="campo-input w-24 py-1" value={f.prazoDias} onChange={(e) => definir({ prazoDias: e.target.value })}>
+            <option value="">—</option>
+            {[1, 3, 5, 7, 15].map((d) => (
+              <option key={d} value={d}>
+                {d} dia{d > 1 ? 's' : ''}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="inline-flex items-center gap-2 text-sm text-slate-700">
+          Ordenar por
+          <select className="campo-input w-36 py-1" value={f.ordenar} onChange={(e) => definir({ ordenar: e.target.value })}>
+            <option value="">Empresa</option>
+            <option value="prazo">Prazo interno</option>
+            <option value="vencimento">Vencimento</option>
+          </select>
+        </label>
+        {isFetching && <span className="text-xs text-slate-400">atualizando...</span>}
+      </div>
+
+      <div className="rounded-xl border border-slate-200 bg-white">
+        {isLoading ? (
+          <Carregando />
+        ) : error ? (
+          <EstadoErro erro={error} tentarNovamente={refetch} />
+        ) : !data?.competencia ? (
+          <EstadoVazio
+            icone={<FolderInput className="h-10 w-10" />}
+            titulo="Nenhuma competência aberta"
+            descricao="Configure as rotinas das empresas e abra a competência para gerar o painel."
+            acao={tem('competencia.abrir') && <Link to="/interno/competencias"><Botao>Abrir competência</Botao></Link>}
+          />
+        ) : data.itens.length === 0 ? (
+          <EstadoVazio icone={<CheckCircle2 className="h-10 w-10" />} titulo="Nenhuma rotina com estes filtros" />
+        ) : (
+          <>
+            <TabelaResponsiva>
+              <table className="tabela">
+                <thead>
+                  <tr>
+                    <th>Empresa</th>
+                    <th>Rotina</th>
+                    <th>Responsável</th>
+                    <th>Prazo interno</th>
+                    <th>Vencimento</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {data.itens.map((l) => {
+                    const dependeCliente = l.status === 'AGUARDANDO_CLIENTE';
+                    return (
+                      <tr key={l.id} className={cx(dependeCliente && 'bg-amber-50/70 hover:bg-amber-50', l.atraso && 'border-l-4 border-l-red-500')}>
+                        <td>
+                          <Link to={`/interno/rotinas/${l.id}`} className="link">
+                            {l.empresa.razaoSocial}
+                          </Link>
+                          <p className="font-mono text-xs text-slate-500">{formatarCnpj(l.empresa.cnpj)}</p>
+                        </td>
+                        <td>
+                          {l.rotina.nome}
+                          {!!l.documentosPendentes && <p className="text-xs font-medium text-amber-700">{l.documentosPendentes} documento(s) pendente(s)</p>}
+                          {!!l.documentosEmAnalise && <p className="text-xs font-medium text-blue-700">{l.documentosEmAnalise} para analisar</p>}
+                        </td>
+                        <td>{l.responsavel?.nome ?? <span className="text-slate-400">—</span>}</td>
+                        <td className="whitespace-nowrap">{formatarData(l.prazoInterno)}</td>
+                        <td className="whitespace-nowrap">{formatarData(l.vencimentoFiscal)}</td>
+                        <td>
+                          <div className="flex flex-col items-start gap-1">
+                            <BadgeStatusRotina status={l.status} />
+                            <BadgeAtrasada motivo={l.atraso} />
+                            {dependeCliente && <Badge cor="ambar">Depende do cliente</Badge>}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </TabelaResponsiva>
+            <Paginacao pagina={pagina} porPagina={30} total={data.total} aoMudar={setPagina} />
+          </>
+        )}
+      </div>
+    </>
+  );
+}

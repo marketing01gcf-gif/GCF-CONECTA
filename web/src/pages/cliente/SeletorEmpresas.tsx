@@ -1,0 +1,111 @@
+import { Link, Navigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { Building2, ChevronRight, KeyRound } from 'lucide-react';
+import { api } from '../../lib/api';
+import { useAuth } from '../../auth/AuthContext';
+import { formatarCnpj } from '../../lib/formato';
+import { ROTULO_PERFIL_EXTERNO } from '@shared/dominio';
+import { Badge, Botao, CabecalhoPagina, Carregando, EstadoErro, EstadoVazio, type CorBadge } from '../../components/ui';
+
+interface ResumoEmpresa {
+  pendenciasCliente: number;
+  disponiveis: number;
+  emAndamento: number;
+  atrasadas: number;
+  total: number;
+}
+
+interface EmpresaLista {
+  id: string;
+  razaoSocial: string;
+  nomeFantasia: string | null;
+  cnpj: string;
+  grupo: { nome: string } | null;
+  perfis: (keyof typeof ROTULO_PERFIL_EXTERNO)[];
+  resumo?: ResumoEmpresa | null;
+}
+
+function resumoTexto(r?: ResumoEmpresa | null): { texto: string; cor: CorBadge }[] {
+  if (!r || r.total === 0) return [{ texto: 'Sem rotinas na competência', cor: 'cinza' }];
+  const itens: { texto: string; cor: CorBadge }[] = [];
+  if (r.atrasadas > 0) itens.push({ texto: `${r.atrasadas} atrasada${r.atrasadas > 1 ? 's' : ''}`, cor: 'vermelho' });
+  if (r.pendenciasCliente > 0) itens.push({ texto: `${r.pendenciasCliente} pendência${r.pendenciasCliente > 1 ? 's' : ''}`, cor: 'ambar' });
+  if (r.disponiveis > 0) itens.push({ texto: r.disponiveis === 1 ? 'Guia disponível' : `${r.disponiveis} guias disponíveis`, cor: 'verde' });
+  if (r.emAndamento > 0) itens.push({ texto: 'Em andamento', cor: 'indigo' });
+  if (itens.length === 0) itens.push({ texto: 'Sem pendências', cor: 'verde' });
+  return itens;
+}
+
+/** Visão do grupo empresarial / seletor de empresas autorizadas. */
+export function SeletorEmpresas() {
+  const { sessao } = useAuth();
+  const { data, isLoading, error, refetch } = useQuery({
+    queryKey: ['cliente', 'empresas'],
+    queryFn: () => api.get<{ grupo: string | null; competencia: string | null; empresas: EmpresaLista[] }>('/cliente/empresas'),
+  });
+
+  if (isLoading) return <Carregando />;
+  if (error) return <EstadoErro erro={error} tentarNovamente={refetch} />;
+  const empresas = data?.empresas ?? [];
+  if (empresas.length === 1) return <Navigate to={`/empresas/${empresas[0].id}`} replace />;
+
+  return (
+    <>
+      <CabecalhoPagina
+        titulo={data?.grupo ?? 'Minhas empresas'}
+        subtitulo={
+          <>
+            {empresas.length} CNPJ{empresas.length === 1 ? '' : 's'} vinculado{empresas.length === 1 ? '' : 's'} · {sessao?.usuario.nome}
+            {data?.competencia && <> · Competência {data.competencia}</>}
+          </>
+        }
+        acoes={
+          <Link to="/solicitar-acesso">
+            <Botao variante="secundario" icone={<KeyRound className="h-4 w-4" />}>
+              Solicitar acesso a outra empresa
+            </Botao>
+          </Link>
+        }
+      />
+      {empresas.length === 0 ? (
+        <div className="rounded-xl border border-slate-200 bg-white">
+          <EstadoVazio
+            icone={<Building2 className="h-10 w-10" />}
+            titulo="Você ainda não tem empresas liberadas"
+            descricao="Solicite acesso informando o CNPJ da empresa. Se o escritório enviou um código de convite, informe-o para liberar o acesso na hora."
+            acao={
+              <Link to="/solicitar-acesso">
+                <Botao>Solicitar acesso</Botao>
+              </Link>
+            }
+          />
+        </div>
+      ) : (
+        <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {empresas.map((e) => (
+            <li key={e.id}>
+              <Link to={`/empresas/${e.id}`} className="group flex h-full flex-col rounded-xl border border-slate-200 bg-white p-4 shadow-xs transition hover:border-marca-300 hover:shadow-md">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold text-slate-900">{e.nomeFantasia || e.razaoSocial}</p>
+                    {e.nomeFantasia && <p className="truncate text-xs text-slate-500">{e.razaoSocial}</p>}
+                    <p className="mt-0.5 font-mono text-xs text-slate-500">{formatarCnpj(e.cnpj)}</p>
+                  </div>
+                  <ChevronRight className="h-5 w-5 shrink-0 text-slate-300 group-hover:text-marca-600" />
+                </div>
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  {resumoTexto(e.resumo).map((r) => (
+                    <Badge key={r.texto} cor={r.cor}>
+                      {r.texto}
+                    </Badge>
+                  ))}
+                </div>
+                <p className="mt-auto pt-3 text-xs text-slate-400">{e.perfis.map((p) => ROTULO_PERFIL_EXTERNO[p]).join(', ')}</p>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}

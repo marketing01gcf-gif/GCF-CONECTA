@@ -1,0 +1,253 @@
+import { useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ArrowLeft, Pencil, Ticket } from 'lucide-react';
+import { api } from '../../lib/api';
+import { useAuth } from '../../auth/AuthContext';
+import { formatarCnpj, formatarData, formatarDataHora } from '../../lib/formato';
+import { ROTULO_PERFIL_EXTERNO, ROTULO_REGIME, type PerfilExterno } from '@shared/dominio';
+import { Abas, Badge, Botao, CabecalhoPagina, Cartao, Carregando, EstadoErro, EstadoVazio, ItemDefinicao, TabelaResponsiva, useToast } from '../../components/ui';
+import { BadgeStatusVinculo } from '../../components/status';
+import { FormEmpresa, type EmpresaInterna } from './Empresas';
+import { ModalAcaoVinculo, ModalConvite, type VinculoInterno } from './Vinculos';
+import { Auditoria } from './Auditoria';
+import { AbaRotinasEmpresa } from './rotinas/AbaRotinasEmpresa';
+import { AbaHistoricoEmpresa } from './rotinas/AbaHistoricoEmpresa';
+import { AbaArquivosEmpresa } from './documentos/AbaArquivosEmpresa';
+
+interface Ficha extends EmpresaInterna {
+  podeOperar: boolean;
+  criadoEm: string;
+  vinculos: (Omit<VinculoInterno, 'empresa' | 'aprovadoPor'> & { usuario: VinculoInterno['usuario'] & { ultimoAcesso: string | null } })[];
+}
+
+type Aba = 'dados' | 'usuarios' | 'rotinas' | 'historico' | 'arquivos' | 'auditoria';
+
+export function EmpresaFicha() {
+  const { id } = useParams();
+  const { tem } = useAuth();
+  const [aba, setAba] = useState<Aba>('dados');
+  const [editando, setEditando] = useState(false);
+  const { data: e, isLoading, error, refetch } = useQuery({ queryKey: ['interno', 'empresa', id], queryFn: () => api.get<Ficha>(`/interno/empresas/${id}`) });
+
+  if (isLoading) return <Carregando />;
+  if (error || !e) return <EstadoErro erro={error} tentarNovamente={refetch} />;
+
+  const abas: { id: Aba; rotulo: string }[] = [
+    { id: 'dados', rotulo: 'Dados cadastrais' },
+    { id: 'usuarios', rotulo: `Usuários (${e.vinculos.filter((v) => v.status === 'APROVADO').length})` },
+    { id: 'rotinas', rotulo: 'Rotinas e documentos' },
+    { id: 'historico', rotulo: 'Histórico por competência' },
+    { id: 'arquivos', rotulo: 'Arquivos' },
+  ];
+  if (tem('auditoria.visualizar')) abas.push({ id: 'auditoria', rotulo: 'Auditoria' });
+
+  return (
+    <>
+      <CabecalhoPagina
+        voltar={
+          <Link to="/interno/empresas" className="inline-flex items-center gap-1 text-sm link">
+            <ArrowLeft className="h-4 w-4" /> Empresas
+          </Link>
+        }
+        titulo={e.razaoSocial}
+        subtitulo={
+          <span className="flex flex-wrap items-center gap-2">
+            <span className="font-mono">{formatarCnpj(e.cnpj)}</span>· {ROTULO_REGIME[e.regime]} · {e.municipio}/{e.uf}
+            {!e.ativa && <Badge>Inativa</Badge>}
+            {!e.podeOperar && <Badge cor="ambar">Fora da sua carteira (somente leitura)</Badge>}
+          </span>
+        }
+        acoes={
+          tem('empresa.gerenciar') && (
+            <Botao variante="secundario" icone={<Pencil className="h-4 w-4" />} onClick={() => setEditando(true)}>
+              Editar
+            </Botao>
+          )
+        }
+      />
+      <Abas abas={abas} ativa={aba} aoMudar={setAba} />
+      {aba === 'dados' && (
+        <Cartao>
+          <dl className="grid gap-4 sm:grid-cols-3">
+            <ItemDefinicao rotulo="Razão social">{e.razaoSocial}</ItemDefinicao>
+            <ItemDefinicao rotulo="Nome fantasia">{e.nomeFantasia ?? '—'}</ItemDefinicao>
+            <ItemDefinicao rotulo="CNPJ">{formatarCnpj(e.cnpj)}</ItemDefinicao>
+            <ItemDefinicao rotulo="Regime">{ROTULO_REGIME[e.regime]}</ItemDefinicao>
+            <ItemDefinicao rotulo="Município/UF">
+              {e.municipio}/{e.uf}
+            </ItemDefinicao>
+            <ItemDefinicao rotulo="Inscrição estadual">{e.inscricaoEstadual ?? '—'}</ItemDefinicao>
+            <ItemDefinicao rotulo="Inscrição municipal">{e.inscricaoMunicipal ?? '—'}</ItemDefinicao>
+            <ItemDefinicao rotulo="Responsável fiscal">{e.responsavelFiscal?.nome ?? '—'}</ItemDefinicao>
+            <ItemDefinicao rotulo="Grupo empresarial">{e.grupo?.nome ?? '—'}</ItemDefinicao>
+            <ItemDefinicao rotulo="Cadastrada em">{formatarData(e.criadoEm)}</ItemDefinicao>
+          </dl>
+        </Cartao>
+      )}
+      {aba === 'usuarios' && <AbaUsuarios empresa={e} />}
+      {aba === 'rotinas' && <AbaRotinasEmpresa empresaId={e.id} regime={e.regime} />}
+      {aba === 'historico' && <AbaHistoricoEmpresa empresaId={e.id} />}
+      {aba === 'arquivos' && <AbaArquivosEmpresa empresaId={e.id} />}
+      {aba === 'auditoria' && <Auditoria empresaId={e.id} />}
+      {editando && (
+        <FormEmpresa
+          empresa={e}
+          aoFechar={() => {
+            setEditando(false);
+            refetch();
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+interface Convite {
+  id: string;
+  perfil: PerfilExterno;
+  email: string | null;
+  codigoFinal: string;
+  validoAte: string;
+  situacao: 'VALIDO' | 'USADO' | 'EXPIRADO' | 'REVOGADO';
+  usadoPor: { nome: string; email: string } | null;
+  criadoEm: string;
+}
+
+function AbaUsuarios({ empresa }: { empresa: Ficha }) {
+  const { tem } = useAuth();
+  const [acao, setAcao] = useState<{ tipo: 'aprovar' | 'recusar' | 'revogar'; v: VinculoInterno } | null>(null);
+  const [convite, setConvite] = useState(false);
+  const qc = useQueryClient();
+  const toast = useToast();
+  const convites = useQuery({
+    queryKey: ['interno', 'convites', empresa.id],
+    queryFn: () => api.get<Convite[]>(`/interno/empresas/${empresa.id}/convites`),
+    enabled: tem('convite.gerar'),
+  });
+  const revogarConvite = useMutation({
+    mutationFn: (id: string) => api.post(`/interno/convites/${id}/revogar`),
+    onSuccess: () => {
+      toast('sucesso', 'Convite revogado.');
+      qc.invalidateQueries({ queryKey: ['interno', 'convites', empresa.id] });
+    },
+  });
+  const comEmpresa = (v: Ficha['vinculos'][number]): VinculoInterno => ({ ...v, empresa: { id: empresa.id, razaoSocial: empresa.razaoSocial, cnpj: empresa.cnpj }, aprovadoPor: null });
+
+  return (
+    <div className="space-y-5">
+      <Cartao titulo="Usuários vinculados" semPadding>
+        {empresa.vinculos.length === 0 ? (
+          <EstadoVazio titulo="Nenhum usuário vinculado" descricao="Gere um código de convite para o cliente acessar o portal." />
+        ) : (
+          <TabelaResponsiva>
+            <table className="tabela">
+              <thead>
+                <tr>
+                  <th>Usuário</th>
+                  <th>Perfil</th>
+                  <th>Situação</th>
+                  <th>Último acesso</th>
+                  <th className="text-right">Ações</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {empresa.vinculos.map((v) => (
+                  <tr key={v.id}>
+                    <td>
+                      <p className="font-medium">{v.usuario.nome}</p>
+                      <p className="text-xs text-slate-500">{v.usuario.email}</p>
+                    </td>
+                    <td>{ROTULO_PERFIL_EXTERNO[v.perfil]}</td>
+                    <td>
+                      <BadgeStatusVinculo status={v.status} />
+                    </td>
+                    <td className="text-xs">{formatarDataHora(v.usuario.ultimoAcesso)}</td>
+                    <td className="text-right">
+                      <div className="flex justify-end gap-1">
+                        {v.status === 'SOLICITADO' && tem('vinculo.aprovar') && (
+                          <Botao tamanho="sm" variante="sucesso" onClick={() => setAcao({ tipo: 'aprovar', v: comEmpresa(v) })}>
+                            Aprovar
+                          </Botao>
+                        )}
+                        {v.status === 'APROVADO' && tem('vinculo.revogar') && (
+                          <Botao tamanho="sm" variante="perigo" onClick={() => setAcao({ tipo: 'revogar', v: comEmpresa(v) })}>
+                            Revogar
+                          </Botao>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TabelaResponsiva>
+        )}
+      </Cartao>
+
+      {tem('convite.gerar') && (
+        <Cartao
+          titulo="Convites"
+          semPadding
+          acoes={
+            <Botao tamanho="sm" icone={<Ticket className="h-4 w-4" />} onClick={() => setConvite(true)}>
+              Gerar convite
+            </Botao>
+          }
+        >
+          {(convites.data ?? []).length === 0 ? (
+            <EstadoVazio titulo="Nenhum convite gerado" />
+          ) : (
+            <TabelaResponsiva>
+              <table className="tabela">
+                <thead>
+                  <tr>
+                    <th>Código</th>
+                    <th>Perfil</th>
+                    <th>Restrito a</th>
+                    <th>Validade</th>
+                    <th>Situação</th>
+                    <th />
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {convites.data!.map((c) => (
+                    <tr key={c.id}>
+                      <td className="font-mono text-xs">GCF-••••-{c.codigoFinal}</td>
+                      <td>{ROTULO_PERFIL_EXTERNO[c.perfil]}</td>
+                      <td className="text-xs">{c.email ?? 'Qualquer e-mail'}</td>
+                      <td className="text-xs">{formatarDataHora(c.validoAte)}</td>
+                      <td>
+                        {c.situacao === 'VALIDO' && <Badge cor="verde">Válido</Badge>}
+                        {c.situacao === 'USADO' && <Badge cor="azul">Usado por {c.usadoPor?.nome}</Badge>}
+                        {c.situacao === 'EXPIRADO' && <Badge>Expirado</Badge>}
+                        {c.situacao === 'REVOGADO' && <Badge cor="vermelho">Revogado</Badge>}
+                      </td>
+                      <td className="text-right">
+                        {c.situacao === 'VALIDO' && (
+                          <Botao tamanho="sm" variante="fantasma" onClick={() => revogarConvite.mutate(c.id)}>
+                            Revogar
+                          </Botao>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </TabelaResponsiva>
+          )}
+        </Cartao>
+      )}
+      {acao && (
+        <ModalAcaoVinculo
+          acao={acao}
+          aoFechar={() => {
+            setAcao(null);
+            qc.invalidateQueries({ queryKey: ['interno', 'empresa', empresa.id] });
+          }}
+        />
+      )}
+      {convite && <ModalConvite empresaId={empresa.id} aoFechar={() => setConvite(false)} />}
+    </div>
+  );
+}

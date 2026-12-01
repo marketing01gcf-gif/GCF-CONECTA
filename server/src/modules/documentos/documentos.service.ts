@@ -1,0 +1,460 @@
+import type { Request } from 'express';
+import type { Prisma } from '@prisma/client';
+import { prisma, type Tx } from '../../lib/prisma';
+import { erro } from '../../lib/erros';
+import { chaveCompetencia, rotuloCompetencia } from '../../../../shared/dominio';
+import type { CapacidadeExterna } from '../acesso/capacidades';
+import { auditar } from '../auditoria/auditoria.service';
+import { arquivoPublico, gravarArquivo } from '../arquivos/arquivos.service';
+import { storage } from '../arquivos/storage.service';
+import type { ArquivoValidado } from '../arquivos/upload';
+import { notificar, usuariosClienteComCapacidade } from '../notificacoes/notificacoes.service';
+import { transicionar } from '../rotinas/rotinaStatus.service';
+import { exigirOperacao } from '../rotinas/execucao.service';
+import { filtroCarteiraRotina } from '../rotinas/painel.service';
+import { filtroBuscaEmpresa } from '../empresas/empresas.service';
+import { NOME_OUTRO_DOCUMENTO } from './catalogo';
+import { emitir } from '../../lib/eventos';
+
+/**
+ * Regras de documentos:
+ * - Cliente envia arquivo → solicitação vira EM_ANALISE.
+ * - Quando TODAS as solicitações OBRIGATÓRIAS estão EM_ANALISE ou ACEITO, a rotina
+ *   que estava AGUARDANDO_CLIENTE vai automaticamente para DOCUMENTOS_EM_ANALISE.
+ * - Fiscal aceita → ACEITO. Pede complemento (motivo obrigatório) → COMPLEMENTO_SOLICITADO;
+ *   se o documento for obrigatório, a rotina volta para AGUARDANDO_CLIENTE.
+ * - A rotina só "espera o cliente" por documentos OBRIGATÓRIOS.
+ */
+
+const STATUS_RECEBIDOS = ['EM_ANALISE', 'ACEITO'];
+const STATUS_QUE_ACEITAM_ENVIO = ['PENDENTE', 'COMPLEMENTO_SOLICITADO', 'EM_ANALISE'];
+const STATUS_ROTINA_REABRE_PARA_CLIENTE = ['PROGRAMADO', 'DOCUMENTOS_EM_ANALISE', 'EM_ANDAMENTO'];
+
+/**
+ * Recalcula efeitos automáticos na rotina após mudanças nas solicitações.
+ * - Avanço: AGUARDANDO_CLIENTE → DOCUMENTOS_EM_ANALISE quando todas as obrigatórias foram recebidas.
+ * - Retorno para AGUARDANDO_CLIENTE: SOMENTE em eventos explícitos (complemento pedido ou nova
+ *   solicitação obrigatória) — assim não se desfaz a decisão do fiscal que iniciou a apuração
+ *   com documentos pendentes.
+ */
+export async function reavaliarRotina(tx: Tx, rotinaId: string, usuarioId: string | null, req?: Request, opcoes: { reabrirParaCliente?: boolean } = {}) {
+  const rc = await tx.rotinaCompetencia.findUniqueOrThrow({ where: { id: rotinaId }, include: { solicitacoes: { select: { obrigatorio: true, status: true } } } });
+  const obrigatorias = rc.solicitacoes.filter((s) => s.obrigatorio);
+  if (obrigatorias.length === 0) return;
+  const todasRecebidas = obrigatorias.every((s) => STATUS_RECEBIDOS.includes(s.status));
+  const todasAceitas = obrigatorias.every((s) => s.status === 'ACEITO');
+  const algumaPendente = obrigatorias.some((s) => !STATUS_RECEBIDOS.includes(s.status));
+
+  if (rc.status === 'AGUARDANDO_CLIENTE' && todasRecebidas) {
+    await transicionar(tx, { rotinaId, para: 'DOCUMENTOS_EM_ANALISE', ator: 'SISTEMA', usuarioId, req });
+  } else if (opcoes.reabrirParaCliente && algumaPendente && STATUS_ROTINA_REABRE_PARA_CLIENTE.includes(rc.status)) {
+    await transicionar(tx, { rotinaId, para: 'AGUARDANDO_CLIENTE', ator: 'SISTEMA', usuarioId, req, silenciosa: true });
+  }
+  if (todasAceitas && !rc.docsAceitosEm) await tx.rotinaCompetencia.update({ where: { id: rotinaId }, data: { docsAceitosEm: new Date() } });
+  if (!todasAceitas && rc.docsAceitosEm) await tx.rotinaCompetencia.update({ where: { id: rotinaId }, data: { docsAceitosEm: null } });
+}
+
+/** Cria as solicitações de uma rotina recém-aberta a partir dos documentos exigidos. */
+export async function gerarSolicitacoes(tx: Tx, rc: { id: string; empresaId: string; competenciaId: string; rotinaEmpresaId: string }, usuarioId: string | null) {
+  const exigidos = await tx.documentoExigido.findMany({ where: { rotinaEmpresaId: rc.rotinaEmpresaId, ativo: true, tipoDocumento: { ativo: true } }, include: { tipoDocumento: true } });
+  for (const d of exigidos) {
+    await tx.solicitacaoDocumento.create({
+      data: {
+        rotinaCompetenciaId: rc.id,
+        empresaId: rc.empresaId,
+        competenciaId: rc.competenciaId,
+        tipoDocumentoId: d.tipoDocumentoId,
+        documentoExigidoId: d.id,
+        titulo: d.tipoDocumento.nome,
+        instrucoes: d.instrucoes ?? d.tipoDocumento.descricao,
+        obrigatorio: d.obrigatorio,
+        criadoPorId: usuarioId,
+      },
+    });
+  }
+  return exigidos;
+}
+
+function nomeRotina(r: { tipoRotina: { nome: string }; rotinaEmpresa: { descricao: string | null } }) {
+  return r.rotinaEmpresa.descricao ? `${r.tipoRotina.nome} — ${r.rotinaEmpresa.descricao}` : r.tipoRotina.nome;
+}
+
+// ─────────────────────────── Cliente ───────────────────────────
+
+/** Cliente envia arquivo para uma solicitação (com versionamento opcional). */
+export async function enviarParaSolicitacao(req: Request, empresaId: string, solicitacaoId: string, arquivo: ArquivoValidado, substituiArquivoId?: string | null) {
+  // empresaId vem do middleware (vínculo validado); a solicitação PRECISA ser desta empresa
+  const sol = await prisma.solicitacaoDocumento.findFirst({
+    where: { id: solicitacaoId, empresaId },
+    include: { rotinaCompetencia: { include: { tipoRotina: true, rotinaEmpresa: true, competencia: true, empresa: { select: { razaoSocial: true, responsavelFiscalId: true } } } } },
+  });
+  if (!sol) throw erro.naoEncontrado('Solicitação não encontrada.');
+  if (!STATUS_QUE_ACEITAM_ENVIO.includes(sol.status)) throw erro.regra('Este documento já foi recebido e aceito pela equipe. Para enviar algo novo, use "Enviar outro documento".');
+
+  if (substituiArquivoId) {
+    const anterior = await prisma.arquivo.findFirst({ where: { id: substituiArquivoId, solicitacaoId: sol.id, empresaId }, include: { substituidoPor: { select: { id: true } } } });
+    if (!anterior) throw erro.requisicao('Arquivo a substituir não encontrado nesta solicitação.');
+    if (anterior.substituidoPor) throw erro.regra('Este arquivo já foi substituído por uma versão mais nova.');
+  }
+
+  const usuario = req.auth!.usuario;
+  const rc = sol.rotinaCompetencia;
+  let chave: string | null = null;
+  const salvo = await prisma
+    .$transaction(async (tx) => {
+      const a = await gravarArquivo(
+        arquivo,
+        {
+          empresaId,
+          competenciaId: sol.competenciaId,
+          rotinaCompetenciaId: sol.rotinaCompetenciaId,
+          solicitacaoId: sol.id,
+          tipoDocumentoId: sol.tipoDocumentoId,
+          origem: 'CLIENTE',
+          enviadoPorId: usuario.id,
+          substituiId: substituiArquivoId ?? null,
+        },
+        tx,
+      );
+      chave = a.chaveArmazenamento;
+      const agora = new Date();
+      await tx.solicitacaoDocumento.update({
+        where: { id: sol.id },
+        data: { status: 'EM_ANALISE', primeiroEnvioEm: sol.primeiroEnvioEm ?? agora, ultimoEnvioEm: agora, analisadoEm: null, analisadoPorId: null },
+      });
+      await reavaliarRotina(tx, sol.rotinaCompetenciaId, usuario.id, req);
+      await auditar(
+        {
+          req,
+          acao: substituiArquivoId ? 'documento.substituido' : 'documento.enviado',
+          entidade: 'Arquivo',
+          entidadeId: a.id,
+          empresaId,
+          depois: { solicitacao: sol.titulo, nome: a.nomeOriginal, tamanho: a.tamanho, sha256: a.sha256, substitui: substituiArquivoId ?? null },
+        },
+        tx,
+      );
+      return a;
+    }, { timeout: 30_000 })
+    .catch(async (e) => {
+      if (chave) await storage.remover(chave).catch(() => undefined);
+      throw e;
+    });
+
+  emitir('documento.enviado', { solicitacaoId: sol.id, arquivoId: salvo.id, empresaId, rotinaId: sol.rotinaCompetenciaId, avulso: false });
+  await notificar([rc.responsavelId, rc.empresa.responsavelFiscalId].filter((x): x is string => !!x), {
+    tipo: 'ARQUIVO_RECEBIDO',
+    titulo: `Novo documento — ${rc.empresa.razaoSocial}`,
+    mensagem: `${usuario.nome} enviou "${salvo.nomeOriginal}" para ${sol.titulo} (${nomeRotina(rc)} ${rotuloCompetencia(rc.competencia)}).`,
+    link: `/interno/documentos`,
+    empresaId,
+  });
+  return arquivoPublico(salvo);
+}
+
+/** Envio avulso ("outro documento") vinculado a competência e rotina. */
+export async function enviarAvulso(req: Request, empresaId: string, rotinaCompetenciaId: string, descricao: string, arquivo: ArquivoValidado) {
+  const rc = await prisma.rotinaCompetencia.findFirst({
+    where: { id: rotinaCompetenciaId, empresaId },
+    include: { tipoRotina: true, rotinaEmpresa: true, competencia: true, empresa: { select: { razaoSocial: true, responsavelFiscalId: true } } },
+  });
+  if (!rc) throw erro.naoEncontrado('Rotina não encontrada.');
+  const outro = await prisma.tipoDocumento.findUnique({ where: { nome: NOME_OUTRO_DOCUMENTO } });
+  if (!outro) throw erro.regra('Tipo "Outro documento" não configurado.');
+  const usuario = req.auth!.usuario;
+  const agora = new Date();
+  let chave: string | null = null;
+  const salvo = await prisma
+    .$transaction(async (tx) => {
+      const sol = await tx.solicitacaoDocumento.create({
+        data: {
+          rotinaCompetenciaId: rc.id,
+          empresaId,
+          competenciaId: rc.competenciaId,
+          tipoDocumentoId: outro.id,
+          titulo: descricao,
+          obrigatorio: false,
+          avulsa: true,
+          origem: 'CLIENTE',
+          status: 'EM_ANALISE',
+          primeiroEnvioEm: agora,
+          ultimoEnvioEm: agora,
+          criadoPorId: usuario.id,
+        },
+      });
+      const a = await gravarArquivo(
+        arquivo,
+        { empresaId, competenciaId: rc.competenciaId, rotinaCompetenciaId: rc.id, solicitacaoId: sol.id, tipoDocumentoId: outro.id, origem: 'CLIENTE', enviadoPorId: usuario.id },
+        tx,
+      );
+      chave = a.chaveArmazenamento;
+      await auditar({ req, acao: 'documento.enviado_avulso', entidade: 'Arquivo', entidadeId: a.id, empresaId, depois: { descricao, nome: a.nomeOriginal, sha256: a.sha256 } }, tx);
+      return a;
+    })
+    .catch(async (e) => {
+      if (chave) await storage.remover(chave).catch(() => undefined);
+      throw e;
+    });
+  emitir('documento.enviado', { solicitacaoId: salvo.solicitacaoId!, arquivoId: salvo.id, empresaId, rotinaId: rc.id, avulso: true });
+  await notificar([rc.responsavelId, rc.empresa.responsavelFiscalId].filter((x): x is string => !!x), {
+    tipo: 'ARQUIVO_RECEBIDO',
+    titulo: `Documento avulso — ${rc.empresa.razaoSocial}`,
+    mensagem: `${usuario.nome} enviou "${salvo.nomeOriginal}" (${descricao}) para ${nomeRotina(rc)} ${rotuloCompetencia(rc.competencia)}.`,
+    link: `/interno/documentos`,
+    empresaId,
+  });
+  return arquivoPublico(salvo);
+}
+
+/** Solicitações + histórico de envios da empresa numa competência (Central de Documentos). */
+export async function centralDocumentos(empresaId: string, competencia?: { ano: number; mes: number }) {
+  const competencias = await prisma.competencia.findMany({
+    where: { rotinas: { some: { empresaId } } },
+    orderBy: [{ ano: 'desc' }, { mes: 'desc' }],
+    take: 24,
+  });
+  const comp = competencia ? competencias.find((c) => c.ano === competencia.ano && c.mes === competencia.mes) : competencias[0];
+  if (!comp) return { competencia: null, competencias: [], solicitacoes: [], rotinas: [], historico: [] };
+
+  const [solicitacoes, rotinas, historico] = await Promise.all([
+    prisma.solicitacaoDocumento.findMany({
+      where: { empresaId, competenciaId: comp.id },
+      include: {
+        rotinaCompetencia: { select: { id: true, tipoRotina: { select: { nome: true } }, rotinaEmpresa: { select: { descricao: true } } } },
+        arquivos: { where: { removidoEm: null }, include: { enviadoPor: { select: { nome: true } }, substituidoPor: { select: { id: true } } }, orderBy: { criadoEm: 'desc' } },
+      },
+      orderBy: [{ obrigatorio: 'desc' }, { criadoEm: 'asc' }],
+    }),
+    prisma.rotinaCompetencia.findMany({
+      where: { empresaId, competenciaId: comp.id },
+      select: { id: true, status: true, inicioPrevisto: true, tipoRotina: { select: { nome: true } }, rotinaEmpresa: { select: { descricao: true } } },
+      orderBy: { tipoRotina: { ordem: 'asc' } },
+    }),
+    prisma.arquivo.findMany({
+      where: { empresaId, competenciaId: comp.id, origem: 'CLIENTE' },
+      include: { enviadoPor: { select: { nome: true } }, solicitacao: { select: { titulo: true, status: true } } },
+      orderBy: { criadoEm: 'desc' },
+      take: 200,
+    }),
+  ]);
+
+  return {
+    competencia: { chave: chaveCompetencia(comp), rotulo: rotuloCompetencia(comp) },
+    competencias: competencias.map((c) => ({ chave: chaveCompetencia(c), rotulo: rotuloCompetencia(c) })),
+    solicitacoes: solicitacoes.map((s) => ({
+      id: s.id,
+      titulo: s.titulo,
+      instrucoes: s.instrucoes,
+      obrigatorio: s.obrigatorio,
+      avulsa: s.avulsa,
+      status: s.status,
+      motivoRecusa: s.status === 'COMPLEMENTO_SOLICITADO' ? s.motivoRecusa : null,
+      rotina: { id: s.rotinaCompetencia.id, nome: nomeRotina(s.rotinaCompetencia) },
+      podeEnviar: STATUS_QUE_ACEITAM_ENVIO.includes(s.status),
+      arquivos: s.arquivos.map((a) => ({ ...arquivoPublico(a), substituido: !!a.substituidoPor })),
+    })),
+    rotinas: rotinas.map((r) => ({ id: r.id, nome: nomeRotina(r), status: r.status, prazoEnvio: r.inicioPrevisto })),
+    historico: historico.map((a) => ({ ...arquivoPublico(a), solicitacao: a.solicitacao?.titulo ?? null, status: a.solicitacao?.status ?? null })),
+  };
+}
+
+/** Solicitações de uma rotina para o cliente (detalhe da rotina). */
+export async function solicitacoesParaCliente(empresaId: string, rotinaId: string, caps: Set<CapacidadeExterna>) {
+  if (!caps.has('documento.visualizar')) return undefined;
+  const sols = await prisma.solicitacaoDocumento.findMany({
+    where: { empresaId, rotinaCompetenciaId: rotinaId },
+    include: { arquivos: { where: { removidoEm: null }, orderBy: { criadoEm: 'desc' } } },
+    orderBy: [{ obrigatorio: 'desc' }, { criadoEm: 'asc' }],
+  });
+  return sols.map((s) => ({
+    id: s.id,
+    titulo: s.titulo,
+    instrucoes: s.instrucoes,
+    obrigatorio: s.obrigatorio,
+    status: s.status,
+    motivoRecusa: s.status === 'COMPLEMENTO_SOLICITADO' ? s.motivoRecusa : null,
+    arquivos: s.arquivos.map(arquivoPublico),
+  }));
+}
+
+// ─────────────────────────── Equipe ───────────────────────────
+
+async function carregarSolicitacaoOperavel(req: Request, id: string) {
+  const sol = await prisma.solicitacaoDocumento.findUnique({
+    where: { id },
+    include: { rotinaCompetencia: { include: { tipoRotina: true, rotinaEmpresa: true, competencia: true, empresa: { select: { razaoSocial: true } } } } },
+  });
+  if (!sol) throw erro.naoEncontrado('Solicitação não encontrada.');
+  await exigirOperacao(req, sol.rotinaCompetenciaId);
+  return sol;
+}
+
+export async function aceitarSolicitacao(req: Request, id: string, recebidoForaPortal: boolean) {
+  const sol = await carregarSolicitacaoOperavel(req, id);
+  if (sol.status === 'ACEITO') return;
+  if (sol.status !== 'EM_ANALISE' && !recebidoForaPortal) {
+    throw erro.regra('Não há arquivo enviado para analisar. Se o documento chegou por outro canal, marque "recebido fora do portal".');
+  }
+  const usuarioId = req.auth!.usuario.id;
+  await prisma.$transaction(async (tx) => {
+    await tx.solicitacaoDocumento.update({
+      where: { id },
+      data: { status: 'ACEITO', motivoRecusa: null, analisadoPorId: usuarioId, analisadoEm: new Date(), recebidoForaPortal: sol.status !== 'EM_ANALISE' && recebidoForaPortal },
+    });
+    await reavaliarRotina(tx, sol.rotinaCompetenciaId, usuarioId, req);
+    await auditar({ req, acao: 'documento.aceito', entidade: 'SolicitacaoDocumento', entidadeId: id, empresaId: sol.empresaId, antes: { status: sol.status }, depois: { status: 'ACEITO', recebidoForaPortal } }, tx);
+  });
+  emitir('documento.analisado', { solicitacaoId: id, empresaId: sol.empresaId, rotinaId: sol.rotinaCompetenciaId, resultado: 'ACEITO' });
+}
+
+export async function solicitarComplemento(req: Request, id: string, motivo: string) {
+  const sol = await carregarSolicitacaoOperavel(req, id);
+  if (!['EM_ANALISE', 'ACEITO'].includes(sol.status)) throw erro.regra('Só é possível pedir complemento de documentos já enviados.');
+  const usuarioId = req.auth!.usuario.id;
+  await prisma.$transaction(async (tx) => {
+    await tx.solicitacaoDocumento.update({ where: { id }, data: { status: 'COMPLEMENTO_SOLICITADO', motivoRecusa: motivo, analisadoPorId: usuarioId, analisadoEm: new Date() } });
+    await reavaliarRotina(tx, sol.rotinaCompetenciaId, usuarioId, req, { reabrirParaCliente: sol.obrigatorio });
+    await auditar({ req, acao: 'documento.complemento_solicitado', entidade: 'SolicitacaoDocumento', entidadeId: id, empresaId: sol.empresaId, antes: { status: sol.status }, depois: { status: 'COMPLEMENTO_SOLICITADO', motivo } }, tx);
+  });
+  emitir('documento.analisado', { solicitacaoId: id, empresaId: sol.empresaId, rotinaId: sol.rotinaCompetenciaId, resultado: 'COMPLEMENTO_SOLICITADO' });
+  const rc = sol.rotinaCompetencia;
+  await notificar(await usuariosClienteComCapacidade(sol.empresaId, 'documento.enviar'), {
+    tipo: 'COMPLEMENTO_SOLICITADO',
+    titulo: `Complemento solicitado — ${sol.titulo}`,
+    mensagem: `A equipe fiscal precisa de um complemento ou substituição em "${sol.titulo}" (${nomeRotina(rc)} ${rotuloCompetencia(rc.competencia)}).\nMotivo: ${motivo}`,
+    link: `/empresas/${sol.empresaId}/documentos`,
+    empresaId: sol.empresaId,
+  });
+}
+
+export async function criarSolicitacaoAvulsa(req: Request, rotinaId: string, dados: { tipoDocumentoId: string; titulo?: string | null; instrucoes?: string | null; obrigatorio: boolean }) {
+  await exigirOperacao(req, rotinaId);
+  const rc = await prisma.rotinaCompetencia.findUniqueOrThrow({ where: { id: rotinaId }, include: { tipoRotina: true, rotinaEmpresa: true, competencia: true } });
+  const tipo = await prisma.tipoDocumento.findUnique({ where: { id: dados.tipoDocumentoId } });
+  if (!tipo) throw erro.requisicao('Tipo de documento inválido.');
+  const usuarioId = req.auth!.usuario.id;
+  const sol = await prisma.$transaction(async (tx) => {
+    const s = await tx.solicitacaoDocumento.create({
+      data: {
+        rotinaCompetenciaId: rc.id,
+        empresaId: rc.empresaId,
+        competenciaId: rc.competenciaId,
+        tipoDocumentoId: tipo.id,
+        titulo: dados.titulo || tipo.nome,
+        instrucoes: dados.instrucoes ?? tipo.descricao,
+        obrigatorio: dados.obrigatorio,
+        avulsa: true,
+        origem: 'ESCRITORIO',
+        criadoPorId: usuarioId,
+      },
+    });
+    await reavaliarRotina(tx, rc.id, usuarioId, req, { reabrirParaCliente: dados.obrigatorio });
+    await auditar({ req, acao: 'documento.solicitacao_avulsa', entidade: 'SolicitacaoDocumento', entidadeId: s.id, empresaId: rc.empresaId, depois: dados }, tx);
+    return s;
+  });
+  await notificar(await usuariosClienteComCapacidade(rc.empresaId, 'documento.enviar'), {
+    tipo: 'DOCUMENTO_SOLICITADO',
+    titulo: `Novo documento solicitado — ${sol.titulo}`,
+    mensagem: `A equipe fiscal solicitou "${sol.titulo}" para ${nomeRotina(rc)} ${rotuloCompetencia(rc.competencia)}.${sol.instrucoes ? `\n${sol.instrucoes}` : ''}`,
+    link: `/empresas/${rc.empresaId}/documentos`,
+    empresaId: rc.empresaId,
+  });
+  return sol;
+}
+
+/** Solicitações de uma rotina para a equipe (tela de execução). */
+export async function solicitacoesInternas(rotinaId: string) {
+  const sols = await prisma.solicitacaoDocumento.findMany({
+    where: { rotinaCompetenciaId: rotinaId },
+    include: {
+      analisadoPor: { select: { nome: true } },
+      arquivos: { include: { enviadoPor: { select: { nome: true } }, substituidoPor: { select: { id: true } } }, orderBy: { criadoEm: 'desc' } },
+    },
+    orderBy: [{ obrigatorio: 'desc' }, { criadoEm: 'asc' }],
+  });
+  return sols.map(({ arquivos, ...s }) => ({ ...s, arquivos: arquivos.map((a) => ({ ...arquivoPublico(a), substituido: !!a.substituidoPor })) }));
+}
+
+/** Fila de análise: solicitações com arquivo novo aguardando validação. */
+export async function filaAnalise(
+  usuario: { id: string },
+  visualizaTudo: boolean,
+  f: { competencia?: { ano: number; mes: number }; busca?: string; minhaCarteira?: boolean; responsavelId?: string; pagina: number; porPagina: number },
+) {
+  const where: Prisma.SolicitacaoDocumentoWhereInput = {
+    status: 'EM_ANALISE',
+    rotinaCompetencia: {
+      AND: [
+        !visualizaTudo || f.minhaCarteira ? filtroCarteiraRotina(usuario.id) : {},
+        f.responsavelId ? { responsavelId: f.responsavelId } : {},
+        f.busca ? { empresa: filtroBuscaEmpresa(f.busca) } : {},
+        f.competencia ? { competencia: { ano: f.competencia.ano, mes: f.competencia.mes } } : {},
+      ],
+    },
+  };
+  const [itens, total] = await Promise.all([
+    prisma.solicitacaoDocumento.findMany({
+      where,
+      include: {
+        rotinaCompetencia: {
+          select: {
+            id: true,
+            status: true,
+            prazoInterno: true,
+            responsavel: { select: { nome: true } },
+            competencia: true,
+            tipoRotina: { select: { nome: true } },
+            rotinaEmpresa: { select: { descricao: true } },
+            empresa: { select: { id: true, razaoSocial: true, cnpj: true } },
+          },
+        },
+        arquivos: { where: { removidoEm: null }, include: { enviadoPor: { select: { nome: true } }, substituidoPor: { select: { id: true } } }, orderBy: { criadoEm: 'desc' } },
+      },
+      orderBy: { ultimoEnvioEm: 'asc' },
+      skip: (f.pagina - 1) * f.porPagina,
+      take: f.porPagina,
+    }),
+    prisma.solicitacaoDocumento.count({ where }),
+  ]);
+  return {
+    itens: itens.map((s) => ({
+      id: s.id,
+      titulo: s.titulo,
+      instrucoes: s.instrucoes,
+      obrigatorio: s.obrigatorio,
+      avulsa: s.avulsa,
+      origem: s.origem,
+      ultimoEnvioEm: s.ultimoEnvioEm,
+      empresa: s.rotinaCompetencia.empresa,
+      rotina: { id: s.rotinaCompetencia.id, nome: nomeRotina(s.rotinaCompetencia), status: s.rotinaCompetencia.status, prazoInterno: s.rotinaCompetencia.prazoInterno },
+      competencia: rotuloCompetencia(s.rotinaCompetencia.competencia),
+      responsavel: s.rotinaCompetencia.responsavel?.nome ?? null,
+      arquivos: s.arquivos.map((a) => ({ ...arquivoPublico(a), substituido: !!a.substituidoPor })),
+    })),
+    total,
+    pagina: f.pagina,
+    porPagina: f.porPagina,
+  };
+}
+
+/** Arquivos de uma empresa (ficha da empresa). */
+export async function arquivosDaEmpresa(empresaId: string, competencia?: { ano: number; mes: number }) {
+  const arquivos = await prisma.arquivo.findMany({
+    where: { empresaId, ...(competencia ? { rotinaCompetencia: { competencia: { ano: competencia.ano, mes: competencia.mes } } } : {}) },
+    include: {
+      enviadoPor: { select: { nome: true } },
+      solicitacao: { select: { titulo: true, status: true } },
+      entrega: { select: { titulo: true, canceladaEm: true } },
+      rotinaCompetencia: { select: { id: true, competencia: true, tipoRotina: { select: { nome: true } } } },
+    },
+    orderBy: { criadoEm: 'desc' },
+    take: 500,
+  });
+  return arquivos.map((a) => ({
+    ...arquivoPublico(a),
+    sha256: a.sha256,
+    referencia: a.entrega ? `Entrega: ${a.entrega.titulo}${a.entrega.canceladaEm ? ' (cancelada)' : ''}` : (a.solicitacao?.titulo ?? '—'),
+    statusSolicitacao: a.solicitacao?.status ?? null,
+    rotina: a.rotinaCompetencia ? { id: a.rotinaCompetencia.id, nome: a.rotinaCompetencia.tipoRotina.nome, competencia: rotuloCompetencia(a.rotinaCompetencia.competencia) } : null,
+  }));
+}

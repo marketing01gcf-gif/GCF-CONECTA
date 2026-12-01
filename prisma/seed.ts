@@ -1,0 +1,455 @@
+/* eslint-disable no-console */
+// Dados de DEMONSTRAÇÃO (fictícios) — somente para desenvolvimento e homologação.
+// Uso: npm run seed   (apaga TODOS os dados do banco configurado em DATABASE_URL)
+import path from 'node:path';
+import fs from 'node:fs';
+import crypto from 'node:crypto';
+import { env } from '../server/src/config/env';
+import { prisma } from '../server/src/lib/prisma';
+import { calcularDigitosCnpj } from '../shared/cnpj';
+import type { Regime, StatusRotina } from '../shared/dominio';
+import { gerarHashSenha } from '../server/src/modules/auth/senha';
+import { garantirCatalogoPadrao } from '../server/src/modules/rotinas/catalogo';
+import { montarBusca } from '../server/src/modules/empresas/empresas.service';
+import { abrirCompetencia } from '../server/src/modules/rotinas/competencias.service';
+import { transicionar } from '../server/src/modules/rotinas/rotinaStatus.service';
+import { gravarArquivo } from '../server/src/modules/arquivos/arquivos.service';
+import { garantirTiposDocumentoPadrao } from '../server/src/modules/documentos/catalogo';
+import { copiarPadroes } from '../server/src/modules/documentos/configuracao.service';
+import { reavaliarRotina } from '../server/src/modules/documentos/documentos.service';
+import { codigoLegivel, normalizarCodigo, sha256 } from '../server/src/lib/cripto';
+import { formatarData, somarDias } from '../server/src/lib/datas';
+import { pdfDemo, aleatorio } from './seed-util';
+
+export const SENHA_DEMO = 'Gcf@2026Teste';
+const rnd = aleatorio(2026);
+const escolher = <T>(lista: readonly T[]) => lista[Math.floor(rnd() * lista.length)];
+
+function cnpj(base8: string) {
+  const base = `${base8}0001`;
+  return base + calcularDigitosCnpj(base);
+}
+
+async function limpar() {
+  await prisma.confirmacaoRecebimento.deleteMany();
+  await prisma.arquivo.updateMany({ data: { substituiId: null } });
+  await prisma.arquivo.deleteMany();
+  await prisma.solicitacaoDocumento.deleteMany();
+  await prisma.documentoExigido.deleteMany();
+  await prisma.documentoPadraoRotina.deleteMany();
+  await prisma.tipoDocumento.deleteMany();
+  await prisma.alertaEnviado.deleteMany();
+  await prisma.entrega.deleteMany();
+  await prisma.historicoStatus.deleteMany();
+  await prisma.rotinaCompetencia.deleteMany();
+  await prisma.competencia.deleteMany();
+  await prisma.rotinaEmpresa.deleteMany();
+  await prisma.tipoRotina.deleteMany();
+  await prisma.notificacao.deleteMany();
+  await prisma.auditLog.deleteMany();
+  await prisma.convite.deleteMany();
+  await prisma.vinculoUsuarioEmpresa.deleteMany();
+  await prisma.sessao.deleteMany();
+  await prisma.tokenSenha.deleteMany();
+  await prisma.empresa.deleteMany();
+  await prisma.grupoEmpresarial.deleteMany();
+  await prisma.usuario.deleteMany();
+  await prisma.configuracao.deleteMany();
+  // Remove arquivos antigos do armazenamento — apenas se a pasta estiver dentro do projeto
+  const raiz = path.resolve(process.cwd());
+  if (env.STORAGE_DIR.startsWith(raiz + path.sep) && fs.existsSync(env.STORAGE_DIR)) fs.rmSync(env.STORAGE_DIR, { recursive: true, force: true });
+}
+
+let hashSenha = '';
+async function usuario(email: string, nome: string, tipo: 'INTERNO' | 'EXTERNO', perfilInterno: string | null = null, telefone: string | null = null) {
+  return prisma.usuario.create({
+    data: { email, nome, telefone, senhaHash: hashSenha, tipo, perfilInterno, status: 'ATIVO', termoAceitoEm: new Date(), termoVersao: '2026-11', senhaAlteradaEm: new Date() },
+  });
+}
+
+async function empresa(dados: { razaoSocial: string; nomeFantasia?: string; cnpj: string; regime: Regime; municipio?: string; grupoId?: string; responsavelFiscalId: string }) {
+  return prisma.empresa.create({
+    data: {
+      razaoSocial: dados.razaoSocial,
+      nomeFantasia: dados.nomeFantasia ?? null,
+      cnpj: dados.cnpj,
+      regime: dados.regime,
+      uf: 'MA',
+      municipio: dados.municipio ?? 'São Luís',
+      inscricaoEstadual: dados.regime === 'MEI' ? null : String(120000000 + Math.floor(rnd() * 9999999)),
+      grupoId: dados.grupoId ?? null,
+      responsavelFiscalId: dados.responsavelFiscalId,
+      busca: montarBusca({ razaoSocial: dados.razaoSocial, nomeFantasia: dados.nomeFantasia, cnpj: dados.cnpj }),
+    },
+  });
+}
+
+async function vinculo(usuarioId: string, e: { id: string; cnpj: string }, perfil: string, aprovadoPorId: string, status = 'APROVADO', origem = 'ESCRITORIO') {
+  return prisma.vinculoUsuarioEmpresa.create({
+    data: { usuarioId, empresaId: e.id, cnpj: e.cnpj, perfil, status, origem, aprovadoPorId: status === 'APROVADO' ? aprovadoPorId : null, aprovadoEm: status === 'APROVADO' ? new Date() : null },
+  });
+}
+
+// ─────────── Avanço das rotinas (usando a máquina de estados real) ───────────
+
+async function mover(rotinaId: string, para: StatusRotina, ator: 'SISTEMA' | 'INTERNO' | 'CLIENTE', usuarioId: string | null) {
+  await prisma.$transaction((tx) => transicionar(tx, { rotinaId, para, ator, usuarioId }));
+}
+
+async function publicar(rotinaId: string, fiscalId: string) {
+  const rc = await prisma.rotinaCompetencia.findUniqueOrThrow({ where: { id: rotinaId }, include: { tipoRotina: true, competencia: true, empresa: true } });
+  const comp = `${String(rc.competencia.mes).padStart(2, '0')}/${rc.competencia.ano}`;
+  const valor = Math.round((150 + rnd() * 4800) * 100);
+  const conteudo = pdfDemo(`${rc.tipoRotina.nome} — competência ${comp}`, [
+    `Contribuinte: ${rc.empresa.razaoSocial}`,
+    `CNPJ: ${rc.empresa.cnpj.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5')}`,
+    `Valor: R$ ${(valor / 100).toFixed(2).replace('.', ',')}`,
+    `Vencimento: ${formatarData(rc.vencimentoFiscal)}`,
+  ]);
+  await prisma.$transaction(async (tx) => {
+    const e = await tx.entrega.create({
+      data: {
+        rotinaCompetenciaId: rc.id,
+        empresaId: rc.empresaId,
+        competenciaId: rc.competenciaId,
+        tipo: 'GUIA',
+        titulo: `${rc.tipoRotina.nome} ${comp}`,
+        valorCentavos: valor,
+        vencimento: rc.vencimentoFiscal,
+        publicadoPorId: fiscalId,
+      },
+    });
+    await gravarArquivo(
+      { nomeOriginal: `${rc.tipoRotina.codigo.toLowerCase()}-${comp.replace('/', '-')}.pdf`, extensao: 'pdf', mime: 'application/pdf', tamanho: conteudo.length, sha256: crypto.createHash('sha256').update(conteudo).digest('hex'), conteudo },
+      { empresaId: rc.empresaId, competenciaId: rc.competenciaId, rotinaCompetenciaId: rc.id, entregaId: e.id, origem: 'ESCRITORIO', enviadoPorId: fiscalId },
+      tx,
+    );
+    await transicionar(tx, { rotinaId: rc.id, para: 'DISPONIVEL', ator: 'SISTEMA', usuarioId: fiscalId });
+  });
+}
+
+async function confirmar(rotinaId: string, clienteId: string) {
+  const entregas = await prisma.entrega.findMany({ where: { rotinaCompetenciaId: rotinaId, canceladaEm: null } });
+  await prisma.$transaction(async (tx) => {
+    for (const e of entregas) await tx.confirmacaoRecebimento.create({ data: { entregaId: e.id, usuarioId: clienteId, ip: '127.0.0.1', userAgent: 'seed' } });
+    await transicionar(tx, { rotinaId, para: 'RECEBIMENTO_CONFIRMADO', ator: 'CLIENTE', usuarioId: clienteId });
+  });
+}
+
+/** Simula o cliente enviando um arquivo para a solicitação. */
+async function enviarDocumento(solicitacaoId: string, clienteId: string) {
+  const s = await prisma.solicitacaoDocumento.findUniqueOrThrow({ where: { id: solicitacaoId }, include: { rotinaCompetencia: { include: { empresa: true, competencia: true } } } });
+  const comp = `${String(s.rotinaCompetencia.competencia.mes).padStart(2, '0')}/${s.rotinaCompetencia.competencia.ano}`;
+  const conteudo = pdfDemo(`${s.titulo} — ${comp}`, [`Empresa: ${s.rotinaCompetencia.empresa.razaoSocial}`, 'Arquivo enviado pelo cliente (demonstração).']);
+  await prisma.$transaction(async (tx) => {
+    await gravarArquivo(
+      { nomeOriginal: `${s.titulo.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${comp.replace('/', '-')}.pdf`, extensao: 'pdf', mime: 'application/pdf', tamanho: conteudo.length, sha256: crypto.createHash('sha256').update(conteudo).digest('hex'), conteudo },
+      { empresaId: s.empresaId, competenciaId: s.competenciaId, rotinaCompetenciaId: s.rotinaCompetenciaId, solicitacaoId: s.id, tipoDocumentoId: s.tipoDocumentoId, origem: 'CLIENTE', enviadoPorId: clienteId },
+      tx,
+    );
+    await tx.solicitacaoDocumento.update({ where: { id: s.id }, data: { status: 'EM_ANALISE', primeiroEnvioEm: new Date(), ultimoEnvioEm: new Date() } });
+    await reavaliarRotina(tx, s.rotinaCompetenciaId, clienteId);
+  });
+}
+
+async function aceitarDocumento(solicitacaoId: string, fiscalId: string, foraPortal = false) {
+  await prisma.$transaction(async (tx) => {
+    const s = await tx.solicitacaoDocumento.update({ where: { id: solicitacaoId }, data: { status: 'ACEITO', analisadoPorId: fiscalId, analisadoEm: new Date(), recebidoForaPortal: foraPortal } });
+    await reavaliarRotina(tx, s.rotinaCompetenciaId, fiscalId);
+  });
+}
+
+/** Cliente envia (e a equipe aceita) os documentos obrigatórios; uma parte "chega fora do portal". */
+async function resolverDocumentos(rotinaId: string, fiscalId: string, clienteId: string | null, aceitar: boolean) {
+  const sols = await prisma.solicitacaoDocumento.findMany({ where: { rotinaCompetenciaId: rotinaId } });
+  for (const s of sols) {
+    if (!s.obrigatorio && rnd() < 0.5) continue;
+    if (clienteId && rnd() < 0.85) {
+      await enviarDocumento(s.id, clienteId);
+      if (aceitar) await aceitarDocumento(s.id, fiscalId);
+    } else if (aceitar) {
+      await aceitarDocumento(s.id, fiscalId, true);
+    }
+  }
+}
+
+/** Leva a rotina até o status desejado pelo caminho normal. */
+async function avancarAte(rotinaId: string, alvo: StatusRotina, fiscalId: string, clienteId: string | null) {
+  const rc = await prisma.rotinaCompetencia.findUniqueOrThrow({ where: { id: rotinaId } });
+  if (alvo === 'PROGRAMADO' || alvo === 'AGUARDANDO_CLIENTE') return;
+  if (rc.status === 'AGUARDANDO_CLIENTE') {
+    await resolverDocumentos(rotinaId, fiscalId, clienteId, alvo !== 'DOCUMENTOS_EM_ANALISE');
+    if (alvo === 'DOCUMENTOS_EM_ANALISE') return;
+  } else if (alvo === 'DOCUMENTOS_EM_ANALISE') return;
+  await mover(rotinaId, 'EM_ANDAMENTO', 'INTERNO', fiscalId);
+  if (alvo === 'EM_ANDAMENTO') return;
+  await publicar(rotinaId, fiscalId);
+  if (alvo === 'DISPONIVEL' || !clienteId) return;
+  await confirmar(rotinaId, clienteId);
+}
+
+async function criarRotina(empresaId: string, tipoRotinaId: string, extra: { descricao?: string; responsavelId?: string } = {}) {
+  return prisma.$transaction(async (tx) => {
+    const re = await tx.rotinaEmpresa.create({ data: { empresaId, tipoRotinaId, ...extra } });
+    await copiarPadroes(tx, re.id, tipoRotinaId);
+    return re;
+  });
+}
+
+/** Ajusta as datas das competências passadas para os indicadores ficarem realistas. */
+async function retroagirDatas(competenciaId: string) {
+  const rotinas = await prisma.rotinaCompetencia.findMany({ where: { competenciaId }, include: { competencia: true } });
+  for (const r of rotinas) {
+    const abertura = new Date(Date.UTC(r.competencia.ano, r.competencia.mes, 1, 11));
+    const emAndamento = r.emAndamentoEm ? new Date(somarDias(r.inicioPrevisto!, Math.floor(rnd() * 3)).getTime() + 13 * 3600e3) : null;
+    const disponivel = r.disponibilizadoEm ? new Date(somarDias(r.prazoInterno!, -Math.floor(rnd() * 4)).getTime() + 18 * 3600e3) : null;
+    const confirmado = r.confirmadoEm && disponivel ? new Date(disponivel.getTime() + (6 + rnd() * 60) * 3600e3) : null;
+    await prisma.rotinaCompetencia.update({ where: { id: r.id }, data: { emAndamentoEm: emAndamento, disponibilizadoEm: disponivel, confirmadoEm: confirmado } });
+    const mapa: Record<string, Date | null> = { PROGRAMADO: abertura, EM_ANDAMENTO: emAndamento, DISPONIVEL: disponivel, RECEBIMENTO_CONFIRMADO: confirmado };
+    for (const [para, data] of Object.entries(mapa)) {
+      if (data) await prisma.historicoStatus.updateMany({ where: { rotinaCompetenciaId: r.id, para }, data: { criadoEm: data } });
+    }
+    if (disponivel) {
+      await prisma.entrega.updateMany({ where: { rotinaCompetenciaId: r.id }, data: { publicadoEm: disponivel } });
+      await prisma.arquivo.updateMany({ where: { rotinaCompetenciaId: r.id, origem: 'ESCRITORIO' }, data: { criadoEm: disponivel } });
+    }
+    // Documentos: solicitados na abertura, enviados alguns dias depois, aceitos no dia seguinte
+    const sols = await prisma.solicitacaoDocumento.findMany({ where: { rotinaCompetenciaId: r.id } });
+    let ultimoEnvio: Date | null = null;
+    for (const s of sols) {
+      const envio = s.primeiroEnvioEm ? new Date(abertura.getTime() + (1 + rnd() * 9) * 24 * 3600e3) : null;
+      const analise = s.analisadoEm ? new Date((envio ?? abertura).getTime() + (4 + rnd() * 30) * 3600e3) : null;
+      await prisma.solicitacaoDocumento.update({ where: { id: s.id }, data: { criadoEm: abertura, primeiroEnvioEm: envio, ultimoEnvioEm: envio, analisadoEm: analise } });
+      if (envio) {
+        await prisma.arquivo.updateMany({ where: { solicitacaoId: s.id }, data: { criadoEm: envio } });
+        if (s.obrigatorio && (!ultimoEnvio || envio > ultimoEnvio)) ultimoEnvio = envio;
+      }
+    }
+    if (r.docsRecebidosEm || r.docsAceitosEm) {
+      await prisma.rotinaCompetencia.update({
+        where: { id: r.id },
+        data: { docsRecebidosEm: r.docsRecebidosEm ? ultimoEnvio : null, docsAceitosEm: r.docsAceitosEm && ultimoEnvio ? new Date(ultimoEnvio.getTime() + 20 * 3600e3) : r.docsAceitosEm ? abertura : null },
+      });
+      await prisma.historicoStatus.updateMany({ where: { rotinaCompetenciaId: r.id, para: 'DOCUMENTOS_EM_ANALISE' }, data: { criadoEm: ultimoEnvio ?? abertura } });
+    }
+    await prisma.historicoStatus.updateMany({ where: { rotinaCompetenciaId: r.id, para: 'AGUARDANDO_CLIENTE', de: null }, data: { criadoEm: abertura } });
+    if (confirmado) await prisma.confirmacaoRecebimento.updateMany({ where: { entrega: { rotinaCompetenciaId: r.id } }, data: { criadoEm: confirmado } });
+  }
+  await prisma.competencia.update({ where: { id: competenciaId }, data: { abertaEm: new Date(Date.UTC(rotinas[0]?.competencia.ano ?? 2026, rotinas[0]?.competencia.mes ?? 1, 1, 11)) } });
+}
+
+/** Competência corrente: espalha os eventos pelos últimos dias (sem datas no futuro). */
+async function retroagirAtual(competenciaId: string) {
+  const agora = Date.now();
+  const abertura = new Date(agora - 8 * 24 * 3600e3);
+  const sols = await prisma.solicitacaoDocumento.findMany({ where: { rotinaCompetencia: { competenciaId } } });
+  for (const s of sols) {
+    const envio = s.primeiroEnvioEm ? new Date(abertura.getTime() + (1 + rnd() * 5) * 24 * 3600e3) : null;
+    const analise = s.analisadoEm && envio ? new Date(envio.getTime() + (3 + rnd() * 20) * 3600e3) : s.analisadoEm;
+    await prisma.solicitacaoDocumento.update({ where: { id: s.id }, data: { criadoEm: abertura, primeiroEnvioEm: envio, ultimoEnvioEm: envio, analisadoEm: analise } });
+    if (envio) await prisma.arquivo.updateMany({ where: { solicitacaoId: s.id }, data: { criadoEm: envio } });
+  }
+  const rotinas = await prisma.rotinaCompetencia.findMany({ where: { competenciaId } });
+  for (const r of rotinas) {
+    const aceitos = r.docsAceitosEm ? new Date(abertura.getTime() + (5 + rnd()) * 24 * 3600e3) : null;
+    const andamento = r.emAndamentoEm ? new Date((aceitos ?? abertura).getTime() + 6 * 3600e3) : null;
+    const disponivel = r.disponibilizadoEm && andamento ? new Date(Math.min(agora - 3600e3, andamento.getTime() + (0.5 + rnd() * 1.5) * 24 * 3600e3)) : r.disponibilizadoEm;
+    const confirmado = r.confirmadoEm && disponivel ? new Date(Math.min(agora - 600e3, disponivel.getTime() + (2 + rnd() * 20) * 3600e3)) : r.confirmadoEm;
+    await prisma.rotinaCompetencia.update({
+      where: { id: r.id },
+      data: { docsRecebidosEm: r.docsRecebidosEm ? aceitos ?? r.docsRecebidosEm : null, docsAceitosEm: aceitos, emAndamentoEm: andamento, disponibilizadoEm: disponivel, confirmadoEm: confirmado },
+    });
+    await prisma.historicoStatus.updateMany({ where: { rotinaCompetenciaId: r.id, de: null }, data: { criadoEm: abertura } });
+    if (andamento) await prisma.historicoStatus.updateMany({ where: { rotinaCompetenciaId: r.id, para: 'EM_ANDAMENTO' }, data: { criadoEm: andamento } });
+    if (disponivel) {
+      await prisma.historicoStatus.updateMany({ where: { rotinaCompetenciaId: r.id, para: 'DISPONIVEL' }, data: { criadoEm: disponivel } });
+      await prisma.entrega.updateMany({ where: { rotinaCompetenciaId: r.id }, data: { publicadoEm: disponivel } });
+    }
+    if (confirmado) {
+      await prisma.historicoStatus.updateMany({ where: { rotinaCompetenciaId: r.id, para: 'RECEBIMENTO_CONFIRMADO' }, data: { criadoEm: confirmado } });
+      await prisma.confirmacaoRecebimento.updateMany({ where: { entrega: { rotinaCompetenciaId: r.id } }, data: { criadoEm: confirmado } });
+    }
+  }
+  await prisma.competencia.update({ where: { id: competenciaId }, data: { abertaEm: abertura } });
+}
+
+async function main() {
+  if (env.producao && !process.argv.includes('--forcar')) {
+    console.error('Seed bloqueado em produção (NODE_ENV=production). Use --forcar somente em homologação.');
+    process.exit(1);
+  }
+  console.log('Limpando banco...');
+  await limpar();
+  await garantirCatalogoPadrao();
+  await garantirTiposDocumentoPadrao();
+  hashSenha = await gerarHashSenha(SENHA_DEMO);
+
+  // ─── Equipe GCF ───
+  const admin = await usuario('admin@gcf.local', 'Administrador GCF', 'INTERNO', 'ADMIN', '98999990000');
+  const gestor = await usuario('gestor@gcf.local', 'Gabriela Gestora', 'INTERNO', 'GESTOR', '98999990001');
+  const ana = await usuario('fiscal1@gcf.local', 'Ana Fiscal', 'INTERNO', 'FISCAL', '98999990002');
+  const bruno = await usuario('fiscal2@gcf.local', 'Bruno Fiscal', 'INTERNO', 'FISCAL', '98999990003');
+  const fiscais = [ana, bruno];
+
+  // ─── Grupo empresarial do documento ───
+  const grupo = await prisma.grupoEmpresarial.create({ data: { nome: 'Grupo Exemplo Participações' } });
+  const alfa = await empresa({ razaoSocial: 'Empresa Alfa Comércio Ltda', nomeFantasia: 'Alfa', cnpj: cnpj('12345678'), regime: 'SIMPLES_NACIONAL', grupoId: grupo.id, responsavelFiscalId: ana.id });
+  const beta = await empresa({ razaoSocial: 'Empresa Beta Serviços Ltda', nomeFantasia: 'Beta', cnpj: cnpj('23456789'), regime: 'SIMPLES_NACIONAL', grupoId: grupo.id, responsavelFiscalId: ana.id });
+  const gama = await empresa({ razaoSocial: 'Empresa Gama Indústria Ltda', nomeFantasia: 'Gama', cnpj: cnpj('34567890'), regime: 'LUCRO_PRESUMIDO', grupoId: grupo.id, responsavelFiscalId: bruno.id, municipio: 'São José de Ribamar' });
+  const delta = await empresa({ razaoSocial: 'Empresa Delta Distribuidora Ltda', nomeFantasia: 'Delta', cnpj: cnpj('45678901'), regime: 'SIMPLES_NACIONAL', grupoId: grupo.id, responsavelFiscalId: bruno.id });
+
+  // ─── Outras ~20 empresas da carteira ───
+  const nomes = [
+    ['Padaria Pão da Ilha Ltda', 'Pão da Ilha', 'SIMPLES_NACIONAL'],
+    ['Auto Peças Ribamar Ltda', 'Ribamar Peças', 'SIMPLES_NACIONAL'],
+    ['Clínica Bem Viver Ltda', 'Bem Viver', 'LUCRO_PRESUMIDO'],
+    ['Construtora Lençóis Ltda', 'Lençóis Construções', 'LUCRO_REAL'],
+    ['Farmácia São Francisco Ltda', 'Farmácia SF', 'SIMPLES_NACIONAL'],
+    ['Maria José Costura MEI', null, 'MEI'],
+    ['Restaurante Sabor do Reviver Ltda', 'Sabor do Reviver', 'SIMPLES_NACIONAL'],
+    ['Transportes Itaqui Ltda', 'Itaqui Log', 'LUCRO_PRESUMIDO'],
+    ['Escola Pequeno Príncipe Ltda', 'Pequeno Príncipe', 'SIMPLES_NACIONAL'],
+    ['Tech Maranhão Sistemas Ltda', 'TechMA', 'SIMPLES_NACIONAL'],
+    ['João Pedro Eletricista MEI', null, 'MEI'],
+    ['Atacadão do Norte Ltda', 'Atacadão Norte', 'LUCRO_REAL'],
+    ['Ótica Visão Clara Ltda', 'Visão Clara', 'SIMPLES_NACIONAL'],
+    ['Pousada Barreirinhas Ltda', 'Pousada Lençóis', 'SIMPLES_NACIONAL'],
+    ['Laboratório Análise Certa Ltda', 'Análise Certa', 'LUCRO_PRESUMIDO'],
+    ['Pet Shop Amigo Fiel Ltda', 'Amigo Fiel', 'SIMPLES_NACIONAL'],
+    ['Distribuidora de Bebidas Calhau Ltda', 'Calhau Bebidas', 'SIMPLES_NACIONAL'],
+    ['Consultoria Fiscal Parceira Ltda', 'Parceira', 'LUCRO_PRESUMIDO'],
+    ['Academia Corpo em Forma Ltda', 'Corpo em Forma', 'SIMPLES_NACIONAL'],
+    ['Gráfica Ilha Bela Ltda', 'Ilha Bela', 'SIMPLES_NACIONAL'],
+  ] as const;
+  const municipios = ['São Luís', 'São Luís', 'São Luís', 'Imperatriz', 'São José de Ribamar', 'Paço do Lumiar', 'Caxias', 'Timon', 'Bacabal', 'Balsas', 'Açailândia', 'Santa Inês'];
+  const outras = [];
+  for (let i = 0; i < nomes.length; i++) {
+    const [razaoSocial, nomeFantasia, regime] = nomes[i];
+    outras.push(
+      await empresa({
+        razaoSocial,
+        nomeFantasia: nomeFantasia ?? undefined,
+        cnpj: cnpj(String(56000000 + i * 1379).padStart(8, '0')),
+        regime: regime as Regime,
+        municipio: escolher(municipios),
+        responsavelFiscalId: fiscais[i % 2].id,
+      }),
+    );
+  }
+
+  // ─── Clientes e vínculos (cada CNPJ com seu perfil) ───
+  const carlos = await usuario('grupo@cliente.local', 'Carlos Almeida (Adm. do grupo)', 'EXTERNO', null, '98988880000');
+  await vinculo(carlos.id, alfa, 'ADMIN_GRUPO', admin.id);
+  const respAlfa = await usuario('responsavel@alfa.local', 'Renata Responsável (Alfa)', 'EXTERNO', null, '98988880001');
+  await vinculo(respAlfa.id, alfa, 'RESPONSAVEL', admin.id);
+  const finAlfa = await usuario('financeiro@alfa.local', 'Fábio Financeiro', 'EXTERNO', null, '98988880002');
+  await vinculo(finAlfa.id, alfa, 'FINANCEIRO', admin.id);
+  await vinculo(finAlfa.id, beta, 'FINANCEIRO', admin.id);
+  const admAlfa = await usuario('administrativo@alfa.local', 'Amanda Administrativo', 'EXTERNO', null, '98988880003');
+  await vinculo(admAlfa.id, alfa, 'ADMINISTRATIVO', admin.id);
+  const respBeta = await usuario('responsavel@beta.local', 'Bianca Responsável (Beta)', 'EXTERNO', null, '98988880004');
+  await vinculo(respBeta.id, beta, 'RESPONSAVEL', admin.id);
+  const novo = await usuario('novo@cliente.local', 'Nelson Novo Cliente', 'EXTERNO', null, '98988880005');
+  await vinculo(novo.id, gama, 'RESPONSAVEL', admin.id, 'SOLICITADO', 'SOLICITACAO');
+  const clientesOutras: Record<string, string> = {};
+  for (const [i, e] of outras.slice(0, 8).entries()) {
+    const u = await usuario(`cliente${i + 1}@cliente.local`, `Cliente ${e.nomeFantasia ?? e.razaoSocial}`, 'EXTERNO');
+    await vinculo(u.id, e, 'RESPONSAVEL', admin.id);
+    clientesOutras[e.id] = u.id;
+  }
+  // Convite pendente para a Delta (código exibido no final)
+  const codigoDelta = `GCF-${codigoLegivel(8)}`;
+  await prisma.convite.create({
+    data: { empresaId: delta.id, perfil: 'RESPONSAVEL', codigoHash: sha256(normalizarCodigo(codigoDelta)), codigoFinal: codigoDelta.slice(-4), validoAte: somarDias(new Date(), 30), criadoPorId: admin.id },
+  });
+
+  // ─── Rotinas aplicáveis a cada empresa ───
+  const tipos = Object.fromEntries((await prisma.tipoRotina.findMany()).map((t) => [t.codigo, t]));
+  const todas = [alfa, beta, gama, delta, ...outras];
+  for (const e of todas) {
+    if (e.regime === 'SIMPLES_NACIONAL' || e.regime === 'MEI') await criarRotina(e.id, tipos.SIMPLES_DAS.id);
+    if (e.regime === 'LUCRO_PRESUMIDO' || e.regime === 'LUCRO_REAL') {
+      await criarRotina(e.id, tipos.ICMS.id);
+      await criarRotina(e.id, tipos.ISS.id);
+    }
+  }
+  await criarRotina(alfa.id, tipos.PARCELAMENTO.id, { descricao: 'PGFN' });
+  await criarRotina(alfa.id, tipos.DIFAL.id);
+  await criarRotina(delta.id, tipos.DIFAL.id);
+  await criarRotina(beta.id, tipos.ISS.id, { responsavelId: bruno.id });
+  for (const e of outras.filter((_, i) => i % 5 === 0)) await criarRotina(e.id, tipos.PARCELAMENTO.id, { descricao: 'Receita Federal' });
+  // Exemplo do documento: o DAS da Alfa exige extratos bancários E relatório de operações interestaduais
+  const dasAlfa = await prisma.rotinaEmpresa.findFirstOrThrow({ where: { empresaId: alfa.id, tipoRotinaId: tipos.SIMPLES_DAS.id } });
+  const relatorio = await prisma.tipoDocumento.findUniqueOrThrow({ where: { nome: 'Relatório de operações interestaduais' } });
+  await prisma.documentoExigido.create({ data: { rotinaEmpresaId: dasAlfa.id, tipoDocumentoId: relatorio.id, obrigatorio: true, instrucoes: 'Compras e vendas com outros estados no mês, com CFOP.' } });
+
+  // ─── Competências: 09/2026 e 10/2026 (passadas) e 11/2026 (atual) ───
+  const clienteDe = (empresaId: string) =>
+    ({ [alfa.id]: respAlfa.id, [beta.id]: respBeta.id, [gama.id]: carlos.id, [delta.id]: carlos.id })[empresaId] ?? clientesOutras[empresaId] ?? null;
+  const fiscalDe = (r: { responsavelId: string | null }) => r.responsavelId ?? ana.id;
+
+  for (const [ano, mes] of [[2026, 9], [2026, 10], [2026, 11]] as const) {
+    console.log(`Abrindo competência ${String(mes).padStart(2, '0')}/${ano}...`);
+    const { competencia } = await abrirCompetencia(null, { ano, mes }, admin.id);
+    const rotinas = await prisma.rotinaCompetencia.findMany({ where: { competenciaId: competencia.id } });
+    for (const r of rotinas) {
+      if (mes === 11 && r.empresaId === alfa.id) continue; // a Alfa de 11/2026 é montada abaixo (exemplo do documento)
+      const cliente = clienteDe(r.empresaId);
+      const sorte = rnd();
+      let alvo: StatusRotina;
+      if (mes === 9) alvo = cliente ? 'RECEBIMENTO_CONFIRMADO' : 'DISPONIVEL';
+      else if (mes === 10)
+        alvo = sorte < 0.68 && cliente ? 'RECEBIMENTO_CONFIRMADO' : sorte < 0.8 ? 'DISPONIVEL' : sorte < 0.9 ? 'EM_ANDAMENTO' : 'AGUARDANDO_CLIENTE';
+      else
+        alvo =
+          sorte < 0.3 ? 'AGUARDANDO_CLIENTE' : sorte < 0.45 ? 'DOCUMENTOS_EM_ANALISE' : sorte < 0.7 ? 'EM_ANDAMENTO' : sorte < 0.9 || !cliente ? 'DISPONIVEL' : 'RECEBIMENTO_CONFIRMADO';
+      await avancarAte(r.id, alvo, fiscalDe(r), cliente);
+      // Algumas rotinas aguardando o cliente já têm envio parcial
+      const atual = await prisma.rotinaCompetencia.findUniqueOrThrow({ where: { id: r.id }, include: { solicitacoes: { where: { obrigatorio: true } } } });
+      if (mes === 11 && cliente && atual.status === 'AGUARDANDO_CLIENTE' && atual.solicitacoes.length > 1 && rnd() < 0.5) await enviarDocumento(atual.solicitacoes[0].id, cliente);
+    }
+    if (mes !== 11) await retroagirDatas(competencia.id);
+  }
+
+  // Exemplo do documento (Alfa, 11/2026): enviou o extrato, o relatório interestadual continua pendente.
+  const dasAlfa11 = await prisma.rotinaCompetencia.findFirstOrThrow({
+    where: { empresaId: alfa.id, competencia: { ano: 2026, mes: 11 }, tipoRotina: { codigo: 'SIMPLES_DAS' } },
+    include: { solicitacoes: true },
+  });
+  await enviarDocumento(dasAlfa11.solicitacoes.find((s) => s.titulo === 'Extratos bancários')!.id, admAlfa.id);
+  await prisma.rotinaCompetencia.update({ where: { id: dasAlfa11.id }, data: { observacoesCliente: 'Recebemos os extratos. Falta o relatório de operações interestaduais.', observacoesInternas: 'Cliente costuma atrasar o relatório; ligar se não chegar até o dia 07.' } });
+  const parcelamentoAlfa = await prisma.rotinaCompetencia.findFirstOrThrow({
+    where: { empresaId: alfa.id, competencia: { ano: 2026, mes: 11 }, tipoRotina: { codigo: 'PARCELAMENTO' } },
+  });
+  // Parcelamento da Alfa: guia disponível aguardando confirmação (demonstra o botão "Confirmar recebimento").
+  if (parcelamentoAlfa.status === 'PROGRAMADO') await mover(parcelamentoAlfa.id, 'EM_ANDAMENTO', 'INTERNO', ana.id);
+  if (parcelamentoAlfa.status !== 'DISPONIVEL') await publicar(parcelamentoAlfa.id, ana.id);
+  await retroagirAtual(dasAlfa11.competenciaId);
+
+  await prisma.auditLog.deleteMany(); // a auditoria começa limpa no ambiente de demonstração
+
+  const resumo = await prisma.rotinaCompetencia.groupBy({ by: ['status'], _count: { _all: true } });
+  console.log('\nRotinas por status:', Object.fromEntries(resumo.map((r) => [r.status, r._count._all])));
+  console.log(`\nEmpresas: ${await prisma.empresa.count()} | Usuários: ${await prisma.usuario.count()}`);
+  console.log(`\nSenha de TODOS os usuários de demonstração: ${SENHA_DEMO}`);
+  console.table([
+    { perfil: 'Administrador do sistema', email: admin.email },
+    { perfil: 'Gestor/Supervisor', email: gestor.email },
+    { perfil: 'Fiscal (carteira: Alfa, Beta...)', email: ana.email },
+    { perfil: 'Fiscal (carteira: Gama, Delta...)', email: bruno.email },
+    { perfil: 'Cliente — Administrador do grupo', email: carlos.email },
+    { perfil: 'Cliente — Responsável (Alfa)', email: respAlfa.email },
+    { perfil: 'Cliente — Financeiro (Alfa e Beta)', email: finAlfa.email },
+    { perfil: 'Cliente — Administrativo (Alfa)', email: admAlfa.email },
+    { perfil: 'Cliente — Responsável (Beta)', email: respBeta.email },
+    { perfil: 'Cliente — sem acesso (solicitação pendente)', email: novo.email },
+  ]);
+  console.log(`Código de convite para a Delta (CNPJ ${delta.cnpj}): ${codigoDelta}\n`);
+}
+
+main()
+  .catch((e) => {
+    console.error(e);
+    process.exit(1);
+  })
+  .finally(() => prisma.$disconnect());

@@ -1,0 +1,186 @@
+import { Link, useParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { ArrowLeft, CheckCircle2, FileUp } from 'lucide-react';
+import { api } from '../../lib/api';
+import { useAuth } from '../../auth/AuthContext';
+import { formatarData, formatarDataHora, formatarMoeda } from '../../lib/formato';
+import { ROTULO_STATUS_ROTINA, ROTULO_TIPO_ENTREGA, STATUS_ROTINA, type StatusRotina } from '@shared/dominio';
+import type { RotinaCliente } from '../../lib/tiposRotinas';
+import { Alerta, Botao, CabecalhoPagina, Cartao, Carregando, cx, EstadoErro, EstadoVazio, ItemDefinicao } from '../../components/ui';
+import { BadgeAtrasada, BadgeStatusRotina, BadgeStatusSolicitacao } from '../../components/status';
+import { AcoesArquivo } from '../../components/arquivos';
+import { useConfirmarRecebimento } from './Dashboard';
+
+type Detalhe = RotinaCliente & { linhaDoTempo: { status: StatusRotina; data: string }[] };
+
+export function RotinaDetalhe() {
+  const { empresaId = '', rotinaId = '' } = useParams();
+  const { temNaEmpresa } = useAuth();
+  const { data: r, isLoading, error, refetch } = useQuery({
+    queryKey: ['cliente', 'rotina', empresaId, rotinaId],
+    queryFn: () => api.get<Detalhe>(`/cliente/empresas/${empresaId}/rotinas/${rotinaId}`),
+  });
+  const confirmar = useConfirmarRecebimento(empresaId);
+
+  if (isLoading) return <Carregando />;
+  if (error || !r) return <EstadoErro erro={error} tentarNovamente={refetch} />;
+
+  // Etapas percorridas: última data em que cada status foi atingido
+  const atingido = new Map<StatusRotina, string>();
+  for (const l of r.linhaDoTempo) atingido.set(l.status, l.data);
+  const indiceAtual = STATUS_ROTINA.indexOf(r.status);
+
+  return (
+    <>
+      <CabecalhoPagina
+        voltar={
+          <Link to={`/empresas/${empresaId}`} className="inline-flex items-center gap-1 text-sm link">
+            <ArrowLeft className="h-4 w-4" /> Meu acompanhamento
+          </Link>
+        }
+        titulo={r.nome}
+        subtitulo={`Competência ${r.competencia}`}
+        acoes={
+          <div className="flex items-center gap-2">
+            <BadgeStatusRotina status={r.status} />
+            <BadgeAtrasada motivo={r.atraso} />
+          </div>
+        }
+      />
+
+      {r.podeConfirmar && (
+        <Alerta tipo="info" className="mb-4" titulo="Guia disponível">
+          Baixe os arquivos abaixo e confirme o recebimento.
+          <div className="mt-2">
+            <Botao variante="sucesso" carregando={confirmar.isPending} onClick={() => confirmar.mutate(r.id, { onSuccess: () => refetch() })} icone={<CheckCircle2 className="h-4 w-4" />}>
+              Confirmar recebimento
+            </Botao>
+          </div>
+        </Alerta>
+      )}
+
+      <div className="grid gap-5 lg:grid-cols-3">
+        <div className="space-y-5 lg:col-span-2">
+          <Cartao titulo="Situação">
+            <p className="text-sm text-slate-700">{r.etapa}</p>
+            {r.observacoesCliente && (
+              <div className="mt-3 rounded-lg bg-marca-50 p-3 text-sm text-marca-900">
+                <p className="font-medium">Recado do escritório</p>
+                <p className="mt-1 whitespace-pre-line">{r.observacoesCliente}</p>
+              </div>
+            )}
+            <dl className="mt-4 grid gap-4 sm:grid-cols-3">
+              <ItemDefinicao rotulo="Envio de documentos até">{formatarData(r.inicioPrevisto)}</ItemDefinicao>
+              <ItemDefinicao rotulo="Vencimento fiscal">{formatarData(r.vencimentoFiscal)}</ItemDefinicao>
+              <ItemDefinicao rotulo="Disponibilizado em">{formatarData(r.disponibilizadoEm)}</ItemDefinicao>
+              <ItemDefinicao rotulo="Recebimento confirmado em">{formatarData(r.confirmadoEm)}</ItemDefinicao>
+            </dl>
+          </Cartao>
+
+          {r.solicitacoes && (
+            <Cartao
+              titulo="Documentos solicitados"
+              acoes={
+                temNaEmpresa(empresaId, 'documento.enviar') && r.solicitacoes.some((s) => s.status === 'PENDENTE' || s.status === 'COMPLEMENTO_SOLICITADO') ? (
+                  <Link to={`/empresas/${empresaId}/documentos`}>
+                    <Botao tamanho="sm" icone={<FileUp className="h-4 w-4" />}>
+                      Enviar documentos
+                    </Botao>
+                  </Link>
+                ) : undefined
+              }
+              semPadding
+            >
+              {r.solicitacoes.length === 0 ? (
+                <EstadoVazio titulo="Nenhum documento solicitado para esta rotina" />
+              ) : (
+                <ul className="divide-y divide-slate-100">
+                  {r.solicitacoes.map((s) => (
+                    <li key={s.id} className="px-4 py-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="font-medium text-slate-800">
+                          {s.titulo} {!s.obrigatorio && <span className="text-xs font-normal text-slate-500">(opcional)</span>}
+                        </p>
+                        <BadgeStatusSolicitacao status={s.status} />
+                      </div>
+                      {s.instrucoes && <p className="mt-1 text-sm text-slate-500">{s.instrucoes}</p>}
+                      {s.status === 'COMPLEMENTO_SOLICITADO' && s.motivoRecusa && <p className="mt-1 text-sm text-red-700">Motivo: {s.motivoRecusa}</p>}
+                      {s.arquivos.length > 0 && (
+                        <ul className="mt-1 space-y-0.5 text-xs text-slate-500">
+                          {s.arquivos.map((a) => (
+                            <li key={a.id}>
+                              {a.nome} · enviado em {formatarDataHora(a.criadoEm)}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Cartao>
+          )}
+
+          {temNaEmpresa(empresaId, 'entrega.visualizar') && (
+            <Cartao titulo="Entregas publicadas" semPadding>
+              {r.entregas.length === 0 ? (
+                <EstadoVazio titulo="Nenhuma entrega publicada ainda" descricao="Quando a guia ou o cálculo estiver pronto, ele aparecerá aqui e você será avisado." />
+              ) : (
+                <ul className="divide-y divide-slate-100">
+                  {r.entregas.map((e) => (
+                    <li key={e.id} className="px-4 py-3">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div>
+                          <p className="font-medium text-slate-800">{e.titulo}</p>
+                          <p className="text-xs text-slate-500">
+                            {ROTULO_TIPO_ENTREGA[e.tipo]} · publicado em {formatarDataHora(e.publicadoEm)}
+                            {e.confirmadaEm && ` · recebimento confirmado em ${formatarDataHora(e.confirmadaEm)}`}
+                          </p>
+                        </div>
+                        <div className="text-right text-sm">
+                          {e.valorCentavos !== null && <p className="font-semibold text-slate-900">{formatarMoeda(e.valorCentavos)}</p>}
+                          {e.vencimento && <p className="text-xs text-slate-500">Vencimento {formatarData(e.vencimento)}</p>}
+                        </div>
+                      </div>
+                      {e.observacao && <p className="mt-1 text-sm text-slate-600">{e.observacao}</p>}
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        {e.arquivos.map((a) => (
+                          <span key={a.id} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white pl-2 text-xs text-slate-700">
+                            {a.nome}
+                            <AcoesArquivo url={`/api/cliente/empresas/${empresaId}/arquivos/${a.id}`} nome={a.nome} compacto />
+                          </span>
+                        ))}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Cartao>
+          )}
+        </div>
+
+        <Cartao titulo="Linha do tempo">
+          <ol className="relative space-y-4 border-l-2 border-slate-200 pl-5">
+            {STATUS_ROTINA.map((s, i) => {
+              const data = atingido.get(s);
+              const feito = i <= indiceAtual && !!data;
+              const atual = s === r.status;
+              return (
+                <li key={s} className="relative">
+                  <span
+                    className={cx(
+                      'absolute top-1 -left-[27px] h-3.5 w-3.5 rounded-full border-2',
+                      atual ? 'border-marca-700 bg-marca-700' : feito ? 'border-emerald-600 bg-emerald-600' : 'border-slate-300 bg-white',
+                    )}
+                  />
+                  <p className={cx('text-sm', atual ? 'font-semibold text-marca-800' : feito ? 'text-slate-800' : 'text-slate-400')}>{ROTULO_STATUS_ROTINA[s]}</p>
+                  {feito && <p className="text-xs text-slate-500">{formatarDataHora(data)}</p>}
+                </li>
+              );
+            })}
+          </ol>
+        </Cartao>
+      </div>
+    </>
+  );
+}

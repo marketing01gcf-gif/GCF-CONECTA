@@ -1,0 +1,262 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Link, NavLink, Outlet, useLocation, useMatch, useNavigate } from 'react-router-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  Bell,
+  Building2,
+  CalendarDays,
+  ChevronDown,
+  ClipboardCheck,
+  FileStack,
+  FolderInput,
+  Gauge,
+  KeyRound,
+  LayoutDashboard,
+  LineChart,
+  ListChecks,
+  LogOut,
+  Menu,
+  Settings,
+  ShieldCheck,
+  UserCircle,
+  Users,
+  X,
+} from 'lucide-react';
+import { useAuth } from '../../auth/AuthContext';
+import { api } from '../../lib/api';
+import { formatarCnpj } from '../../lib/formato';
+import { cx } from '../ui';
+import { lerEmpresaAtual, salvarEmpresaAtual } from '../../lib/empresaAtual';
+import type { EmpresaAcesso } from '../../lib/tipos';
+
+interface ItemMenu {
+  para: string;
+  rotulo: string;
+  icone: ReactNode;
+  fim?: boolean;
+}
+
+function useEmpresaDaRota(empresas: EmpresaAcesso[]): EmpresaAcesso | null {
+  const m = useMatch('/empresas/:empresaId/*');
+  const idRota = m?.params.empresaId;
+  const id = idRota ?? lerEmpresaAtual();
+  return empresas.find((e) => e.id === id) ?? (empresas.length === 1 ? empresas[0] : null);
+}
+
+export function Layout() {
+  const { sessao, sair, tem } = useAuth();
+  const navigate = useNavigate();
+  const local = useLocation();
+  const [menuAberto, setMenuAberto] = useState(false);
+  const interno = sessao?.usuario.tipo === 'INTERNO';
+  const empresas = sessao?.empresas ?? [];
+  const empresaAtual = useEmpresaDaRota(empresas);
+
+  useEffect(() => setMenuAberto(false), [local.pathname]);
+  useEffect(() => {
+    if (empresaAtual) salvarEmpresaAtual(empresaAtual.id);
+  }, [empresaAtual]);
+
+  const i = 'h-4 w-4';
+  const itens: ItemMenu[] = [];
+  if (interno) {
+    if (tem('painel.visualizar')) itens.push({ para: '/interno', rotulo: 'Painel de apuração', icone: <Gauge className={i} />, fim: true });
+    if (tem('documento.analisar')) itens.push({ para: '/interno/documentos', rotulo: 'Análise de documentos', icone: <ClipboardCheck className={i} /> });
+    if (tem('empresa.visualizar')) itens.push({ para: '/interno/empresas', rotulo: 'Empresas', icone: <Building2 className={i} /> });
+    if (tem('rotina.configurar')) itens.push({ para: '/interno/rotinas', rotulo: 'Configuração de rotinas', icone: <ListChecks className={i} /> });
+    if (tem('competencia.abrir')) itens.push({ para: '/interno/competencias', rotulo: 'Competências', icone: <FolderInput className={i} /> });
+    if (tem('calendario.visualizar')) itens.push({ para: '/interno/calendario', rotulo: 'Calendário', icone: <CalendarDays className={i} /> });
+    if (tem('vinculo.visualizar')) itens.push({ para: '/interno/vinculos', rotulo: 'Acessos de clientes', icone: <KeyRound className={i} /> });
+    if (tem('usuario.visualizar')) itens.push({ para: '/interno/usuarios', rotulo: 'Usuários', icone: <Users className={i} /> });
+    if (tem('indicadores.visualizar')) itens.push({ para: '/interno/indicadores', rotulo: 'Indicadores', icone: <LineChart className={i} /> });
+    if (tem('auditoria.visualizar')) itens.push({ para: '/interno/auditoria', rotulo: 'Auditoria', icone: <ShieldCheck className={i} /> });
+    if (tem('config.gerenciar')) itens.push({ para: '/interno/configuracoes', rotulo: 'Configurações', icone: <Settings className={i} /> });
+  } else {
+    if (empresas.length > 1) itens.push({ para: '/empresas', rotulo: 'Minhas empresas', icone: <Building2 className={i} />, fim: true });
+    if (empresaAtual) {
+      itens.push({ para: `/empresas/${empresaAtual.id}`, rotulo: 'Meu acompanhamento', icone: <LayoutDashboard className={i} />, fim: true });
+      if (empresaAtual.capacidades.includes('documento.visualizar'))
+        itens.push({ para: `/empresas/${empresaAtual.id}/documentos`, rotulo: 'Central de documentos', icone: <FileStack className={i} /> });
+      itens.push({ para: `/empresas/${empresaAtual.id}/calendario`, rotulo: 'Calendário', icone: <CalendarDays className={i} /> });
+    }
+    itens.push({ para: '/solicitar-acesso', rotulo: 'Solicitar acesso', icone: <KeyRound className={i} /> });
+  }
+  itens.push({ para: '/notificacoes', rotulo: 'Notificações', icone: <Bell className={i} /> });
+  itens.push({ para: '/perfil', rotulo: 'Meu perfil', icone: <UserCircle className={i} /> });
+
+  const menu = (
+    <nav className="flex flex-1 flex-col gap-0.5 p-3" aria-label="Menu principal">
+      {itens.map((item) => (
+        <NavLink
+          key={item.para}
+          to={item.para}
+          end={item.fim}
+          className={({ isActive }) =>
+            cx('flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium', isActive ? 'bg-marca-700 text-white' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900')
+          }
+        >
+          {item.icone}
+          {item.rotulo}
+        </NavLink>
+      ))}
+      <button
+        type="button"
+        onClick={async () => {
+          await sair();
+          navigate('/login');
+        }}
+        className="mt-auto flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100"
+      >
+        <LogOut className={i} /> Sair
+      </button>
+    </nav>
+  );
+
+  return (
+    <div className="min-h-screen lg:flex">
+      {/* Menu lateral — desktop */}
+      <aside className="hidden w-64 shrink-0 flex-col border-r border-slate-200 bg-white lg:sticky lg:top-0 lg:flex lg:h-screen">
+        <Marca interno={interno} />
+        {menu}
+      </aside>
+
+      {/* Menu lateral — mobile */}
+      {menuAberto && (
+        <div className="fixed inset-0 z-40 lg:hidden">
+          <div className="absolute inset-0 bg-slate-900/40" onClick={() => setMenuAberto(false)} />
+          <aside className="absolute inset-y-0 left-0 flex w-72 max-w-[85%] flex-col overflow-y-auto bg-white shadow-xl">
+            <div className="flex items-center justify-between pr-3">
+              <Marca interno={interno} />
+              <button type="button" onClick={() => setMenuAberto(false)} className="rounded-md p-2 text-slate-500 hover:bg-slate-100" aria-label="Fechar menu">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            {menu}
+          </aside>
+        </div>
+      )}
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-slate-200 bg-white/95 px-3 backdrop-blur sm:px-5">
+          <button type="button" onClick={() => setMenuAberto(true)} className="rounded-md p-2 text-slate-600 hover:bg-slate-100 lg:hidden" aria-label="Abrir menu">
+            <Menu className="h-5 w-5" />
+          </button>
+          {!interno && empresas.length > 0 && <SeletorEmpresa empresas={empresas} atual={empresaAtual} />}
+          {interno && <span className="hidden text-sm font-medium text-slate-500 sm:inline">Área da equipe GCF</span>}
+          <div className="ml-auto flex items-center gap-1">
+            <SinoNotificacoes />
+            <Link to="/perfil" className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-slate-700 hover:bg-slate-100">
+              <UserCircle className="h-5 w-5 text-slate-400" />
+              <span className="hidden max-w-40 truncate sm:inline">{sessao?.usuario.nome}</span>
+            </Link>
+          </div>
+        </header>
+        <main className="mx-auto w-full max-w-7xl flex-1 px-3 py-5 sm:px-6">
+          <Outlet />
+        </main>
+        <footer className="px-6 py-4 text-center text-xs text-slate-400">
+          Portal de Acompanhamento Fiscal · Grupo Conceito Fiscal ·{' '}
+          <Link to="/termos" className="hover:underline">
+            Termo de uso e privacidade
+          </Link>
+        </footer>
+      </div>
+    </div>
+  );
+}
+
+function Marca({ interno }: { interno: boolean }) {
+  return (
+    <Link to={interno ? '/interno' : '/'} className="flex items-center gap-3 px-5 py-4">
+      <img src="/logo.svg" alt="" className="h-9 w-9" />
+      <div className="leading-tight">
+        <p className="text-sm font-bold text-marca-800">Portal Fiscal</p>
+        <p className="text-xs text-slate-500">Grupo Conceito Fiscal</p>
+      </div>
+    </Link>
+  );
+}
+
+function SeletorEmpresa({ empresas, atual }: { empresas: EmpresaAcesso[]; atual: EmpresaAcesso | null }) {
+  const [aberto, setAberto] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const navigate = useNavigate();
+  useEffect(() => {
+    const fora = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && setAberto(false);
+    document.addEventListener('mousedown', fora);
+    return () => document.removeEventListener('mousedown', fora);
+  }, []);
+
+  return (
+    <div ref={ref} className="relative min-w-0">
+      <button
+        type="button"
+        onClick={() => setAberto((a) => !a)}
+        className="flex max-w-[60vw] items-center gap-2 rounded-lg border border-slate-200 px-3 py-1.5 text-left text-sm hover:bg-slate-50 sm:max-w-md"
+        aria-haspopup="listbox"
+        aria-expanded={aberto}
+      >
+        <Building2 className="h-4 w-4 shrink-0 text-marca-700" />
+        <span className="min-w-0">
+          <span className="block truncate font-medium text-slate-800">{atual ? atual.nomeFantasia || atual.razaoSocial : 'Selecione a empresa'}</span>
+          {atual && <span className="block text-xs text-slate-500">{formatarCnpj(atual.cnpj)}</span>}
+        </span>
+        <ChevronDown className="h-4 w-4 shrink-0 text-slate-400" />
+      </button>
+      {aberto && (
+        <div className="absolute left-0 z-40 mt-1 max-h-96 w-80 max-w-[90vw] overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-lg" role="listbox">
+          {empresas.length > 1 && (
+            <button type="button" className="w-full rounded-lg px-3 py-2 text-left text-sm font-medium text-marca-700 hover:bg-marca-50" onClick={() => { setAberto(false); navigate('/empresas'); }}>
+              Ver todas as empresas ({empresas.length})
+            </button>
+          )}
+          {empresas.map((e) => (
+            <button
+              key={e.id}
+              type="button"
+              role="option"
+              aria-selected={e.id === atual?.id}
+              onClick={() => {
+                setAberto(false);
+                navigate(`/empresas/${e.id}`);
+              }}
+              className={cx('w-full rounded-lg px-3 py-2 text-left hover:bg-slate-50', e.id === atual?.id && 'bg-slate-100')}
+            >
+              <span className="block truncate text-sm font-medium text-slate-800">{e.razaoSocial}</span>
+              <span className="block text-xs text-slate-500">{formatarCnpj(e.cnpj)}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function SinoNotificacoes() {
+  const qc = useQueryClient();
+  const { data } = useQuery({
+    queryKey: ['notificacoes', 'contagem'],
+    queryFn: () => api.get<{ naoLidas: number }>('/notificacoes/contagem', { passiva: true }),
+    refetchInterval: 60_000,
+    refetchIntervalInBackground: false,
+  });
+  const n = data?.naoLidas ?? 0;
+  useEffect(() => {
+    document.title = n > 0 ? `(${n}) Portal Fiscal GCF` : 'Portal Fiscal GCF';
+  }, [n]);
+  return (
+    <Link
+      to="/notificacoes"
+      onClick={() => qc.invalidateQueries({ queryKey: ['notificacoes'] })}
+      className="relative rounded-lg p-2 text-slate-600 hover:bg-slate-100"
+      aria-label={n > 0 ? `${n} notificações não lidas` : 'Notificações'}
+    >
+      <Bell className="h-5 w-5" />
+      {n > 0 && (
+        <span className="absolute top-0.5 right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white">
+          {n > 99 ? '99+' : n}
+        </span>
+      )}
+    </Link>
+  );
+}

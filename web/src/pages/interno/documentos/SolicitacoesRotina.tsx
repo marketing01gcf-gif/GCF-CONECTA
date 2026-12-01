@@ -1,0 +1,146 @@
+import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Check, FilePlus2, MessageSquareWarning } from 'lucide-react';
+import { api, mensagemErro } from '../../../lib/api';
+import { useAuth } from '../../../auth/AuthContext';
+import { formatarDataHora } from '../../../lib/formato';
+import { Alerta, Badge, Botao, Campo, CampoSelect, CampoTexto, Cartao, Checkbox, EstadoVazio, Modal, useToast } from '../../../components/ui';
+import { BadgeStatusSolicitacao } from '../../../components/status';
+import { AcoesArquivo, type ArquivoInfo } from '../../../components/arquivos';
+import type { DetalheInterno } from '../RotinaExecucao';
+import { ModalComplemento } from './FilaDocumentos';
+
+export interface SolicitacaoInterna {
+  id: string;
+  titulo: string;
+  instrucoes: string | null;
+  obrigatorio: boolean;
+  avulsa: boolean;
+  origem: string;
+  status: string;
+  motivoRecusa: string | null;
+  recebidoForaPortal: boolean;
+  analisadoEm: string | null;
+  analisadoPor: { nome: string } | null;
+  arquivos: (ArquivoInfo & { substituido: boolean })[];
+}
+
+export function useTiposDocumento() {
+  return useQuery({ queryKey: ['interno', 'tipos-documento'], queryFn: () => api.get<{ id: string; nome: string; descricao: string | null; ativo: boolean; sistema: boolean }[]>('/interno/tipos-documento'), staleTime: 300_000 });
+}
+
+/** Documentos solicitados de uma rotina (tela de execução). */
+export function SolicitacoesRotina({ rotina }: { rotina: DetalheInterno & { solicitacoes?: SolicitacaoInterna[] } }) {
+  const { tem } = useAuth();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const [complemento, setComplemento] = useState<SolicitacaoInterna | null>(null);
+  const [nova, setNova] = useState(false);
+  const sols = rotina.solicitacoes ?? [];
+  const pode = rotina.podeOperar && tem('documento.analisar');
+  const aceitar = useMutation({
+    mutationFn: ({ id, foraPortal }: { id: string; foraPortal: boolean }) => api.post(`/interno/solicitacoes/${id}/aceitar`, { recebidoForaPortal: foraPortal }),
+    onSuccess: () => {
+      toast('sucesso', 'Documento aceito.');
+      qc.invalidateQueries({ queryKey: ['interno'] });
+    },
+    onError: (e) => toast('erro', mensagemErro(e)),
+  });
+
+  return (
+    <Cartao
+      titulo={`Documentos solicitados (${sols.filter((s) => s.status === 'ACEITO').length}/${sols.length} recebidos)`}
+      semPadding
+      acoes={rotina.podeOperar && tem('documento.solicitar') && <Botao tamanho="sm" variante="secundario" icone={<FilePlus2 className="h-4 w-4" />} onClick={() => setNova(true)}>Solicitar documento</Botao>}
+    >
+      {sols.length === 0 ? (
+        <EstadoVazio titulo="Nenhum documento solicitado nesta rotina" />
+      ) : (
+        <ul className="divide-y divide-slate-100">
+          {sols.map((s) => (
+            <li key={s.id} className="px-4 py-3">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <p className="font-medium text-slate-800">
+                    {s.titulo} {!s.obrigatorio && <span className="text-xs font-normal text-slate-500">(opcional)</span>} {s.avulsa && <Badge>{s.origem === 'CLIENTE' ? 'enviado pelo cliente' : 'avulso'}</Badge>}
+                  </p>
+                  {s.motivoRecusa && s.status === 'COMPLEMENTO_SOLICITADO' && <p className="text-xs text-red-700">Complemento pedido: {s.motivoRecusa}</p>}
+                  {s.analisadoPor && (
+                    <p className="text-xs text-slate-500">
+                      Analisado por {s.analisadoPor.nome} em {formatarDataHora(s.analisadoEm)}
+                      {s.recebidoForaPortal && ' · recebido fora do portal'}
+                    </p>
+                  )}
+                </div>
+                <BadgeStatusSolicitacao status={s.status} />
+              </div>
+              {s.arquivos.length > 0 && (
+                <ul className="mt-1 space-y-0.5">
+                  {s.arquivos.map((a) => (
+                    <li key={a.id} className={a.substituido ? 'flex items-center gap-2 text-xs text-slate-400 line-through' : 'flex items-center gap-2 text-xs text-slate-600'}>
+                      {a.nome} · {a.enviadoPor} · {formatarDataHora(a.criadoEm)}
+                      {!a.removido && <AcoesArquivo url={`/api/interno/arquivos/${a.id}`} nome={a.nome} compacto />}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {pode && (
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {s.status === 'EM_ANALISE' && (
+                    <Botao tamanho="sm" variante="sucesso" icone={<Check className="h-3.5 w-3.5" />} onClick={() => aceitar.mutate({ id: s.id, foraPortal: false })}>
+                      Aceitar
+                    </Botao>
+                  )}
+                  {(s.status === 'EM_ANALISE' || s.status === 'ACEITO') && (
+                    <Botao tamanho="sm" variante="secundario" icone={<MessageSquareWarning className="h-3.5 w-3.5" />} onClick={() => setComplemento(s)}>
+                      Pedir complemento
+                    </Botao>
+                  )}
+                  {(s.status === 'PENDENTE' || s.status === 'COMPLEMENTO_SOLICITADO') && (
+                    <Botao tamanho="sm" variante="fantasma" onClick={() => confirm('Marcar como recebido por outro canal (fora do portal)?') && aceitar.mutate({ id: s.id, foraPortal: true })}>
+                      Recebido fora do portal
+                    </Botao>
+                  )}
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {complemento && <ModalComplemento solicitacaoId={complemento.id} titulo={complemento.titulo} aoFechar={() => setComplemento(null)} />}
+      {nova && <ModalNovaSolicitacao rotinaId={rotina.id} aoFechar={() => setNova(false)} />}
+    </Cartao>
+  );
+}
+
+function ModalNovaSolicitacao({ rotinaId, aoFechar }: { rotinaId: string; aoFechar: () => void }) {
+  const tipos = useTiposDocumento();
+  const [f, setF] = useState({ tipoDocumentoId: '', titulo: '', instrucoes: '', obrigatorio: true });
+  const qc = useQueryClient();
+  const m = useMutation({
+    mutationFn: () => api.post(`/interno/rotinas/${rotinaId}/solicitacoes`, { ...f, titulo: f.titulo || null, instrucoes: f.instrucoes || null }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['interno'] });
+      aoFechar();
+    },
+  });
+  return (
+    <Modal aberto aoFechar={aoFechar} titulo="Solicitar documento ao cliente" rodape={<><Botao variante="secundario" onClick={aoFechar}>Cancelar</Botao><Botao carregando={m.isPending} disabled={!f.tipoDocumentoId} onClick={() => m.mutate()}>Solicitar</Botao></>}>
+      <div className="space-y-3">
+        {m.error && <Alerta tipo="erro">{mensagemErro(m.error)}</Alerta>}
+        <CampoSelect rotulo="Tipo de documento" value={f.tipoDocumentoId} onChange={(e) => setF({ ...f, tipoDocumentoId: e.target.value })}>
+          <option value="">Selecione...</option>
+          {(tipos.data ?? []).filter((t) => t.ativo).map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.nome}
+            </option>
+          ))}
+        </CampoSelect>
+        <Campo rotulo="Título (opcional)" value={f.titulo} onChange={(e) => setF({ ...f, titulo: e.target.value })} placeholder="Padrão: nome do tipo de documento" />
+        <CampoTexto rotulo="Instruções ao cliente" value={f.instrucoes} onChange={(e) => setF({ ...f, instrucoes: e.target.value })} />
+        <Checkbox rotulo="Obrigatório (a rotina aguardará o cliente)" checked={f.obrigatorio} onChange={(e) => setF({ ...f, obrigatorio: e.target.checked })} />
+        <p className="text-xs text-slate-500">O cliente será notificado.</p>
+      </div>
+    </Modal>
+  );
+}

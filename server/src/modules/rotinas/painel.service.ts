@@ -1,0 +1,138 @@
+import type { Prisma } from '@prisma/client';
+import { prisma } from '../../lib/prisma';
+import { hoje } from '../../lib/datas';
+import { rotuloCompetencia, type MotivoAtraso, type StatusRotina } from '../../../../shared/dominio';
+import { filtroBuscaEmpresa } from '../empresas/empresas.service';
+import { filtroAtrasadas, filtroPrazoProximo, motivoAtraso } from './atraso';
+import { competenciaMaisRecente } from './competencias.service';
+
+/** Rotinas visíveis a quem NÃO vê toda a carteira: as suas ou de empresas sob sua responsabilidade. */
+export function filtroCarteiraRotina(usuarioId: string): Prisma.RotinaCompetenciaWhereInput {
+  return { OR: [{ responsavelId: usuarioId }, { empresa: { responsavelFiscalId: usuarioId } }] };
+}
+
+export interface FiltrosPainel {
+  competencia?: { ano: number; mes: number };
+  tipoRotinaId?: string;
+  status?: StatusRotina;
+  responsavelId?: string;
+  regime?: string;
+  minhaCarteira?: boolean;
+  novosArquivos?: boolean;
+  prazoDias?: number;
+  atrasadas?: 'TODAS' | MotivoAtraso;
+  aguardandoCliente?: boolean;
+  busca?: string;
+  ordenar?: 'empresa' | 'prazo' | 'vencimento';
+  pagina: number;
+  porPagina: number;
+}
+
+export async function painel(usuarioId: string, visualizaTudo: boolean, f: FiltrosPainel) {
+  const competencia = f.competencia
+    ? await prisma.competencia.findUnique({ where: { ano_mes: { ano: f.competencia.ano, mes: f.competencia.mes } } })
+    : await competenciaMaisRecente();
+  if (!competencia) return { competencia: null, resumo: null, itens: [], total: 0, pagina: f.pagina, porPagina: f.porPagina };
+
+  const dataHoje = hoje();
+  // Filtro "base": competência + carteira + busca + filtros que não são de status (os cartões usam esta base)
+  const base: Prisma.RotinaCompetenciaWhereInput = {
+    AND: [
+      { competenciaId: competencia.id },
+      !visualizaTudo || f.minhaCarteira ? filtroCarteiraRotina(usuarioId) : {},
+      f.busca ? { empresa: filtroBuscaEmpresa(f.busca) } : {},
+      f.regime ? { empresa: { regime: f.regime } } : {},
+      f.tipoRotinaId ? { tipoRotinaId: f.tipoRotinaId } : {},
+      f.responsavelId ? { responsavelId: f.responsavelId } : {},
+    ],
+  };
+  const where: Prisma.RotinaCompetenciaWhereInput = {
+    AND: [
+      base,
+      f.status ? { status: f.status } : {},
+      f.aguardandoCliente ? { status: 'AGUARDANDO_CLIENTE' } : {},
+      f.atrasadas ? filtroAtrasadas(f.atrasadas === 'TODAS' ? undefined : f.atrasadas, dataHoje) : {},
+      f.prazoDias !== undefined ? filtroPrazoProximo(f.prazoDias, dataHoje) : {},
+      f.novosArquivos ? filtroNovosArquivos() : {},
+    ],
+  };
+
+  const ordem: Prisma.RotinaCompetenciaOrderByWithRelationInput[] =
+    f.ordenar === 'prazo'
+      ? [{ prazoInterno: 'asc' }, { empresa: { razaoSocial: 'asc' } }]
+      : f.ordenar === 'vencimento'
+        ? [{ vencimentoFiscal: 'asc' }, { empresa: { razaoSocial: 'asc' } }]
+        : [{ empresa: { razaoSocial: 'asc' } }, { tipoRotina: { ordem: 'asc' } }];
+
+  const [itens, total, porStatus, empresasDistintas, atrasadasCliente, atrasadasInterno, novos] = await Promise.all([
+    prisma.rotinaCompetencia.findMany({
+      where,
+      include: incluirLinhaPainel,
+      orderBy: ordem,
+      skip: (f.pagina - 1) * f.porPagina,
+      take: f.porPagina,
+    }),
+    prisma.rotinaCompetencia.count({ where }),
+    prisma.rotinaCompetencia.groupBy({ by: ['status'], where: base, _count: { _all: true } }),
+    prisma.rotinaCompetencia.groupBy({ by: ['empresaId'], where: base }),
+    prisma.rotinaCompetencia.count({ where: { AND: [base, filtroAtrasadas('CLIENTE', dataHoje)] } }),
+    prisma.rotinaCompetencia.count({ where: { AND: [base, filtroAtrasadas('INTERNO', dataHoje)] } }),
+    prisma.rotinaCompetencia.count({ where: { AND: [base, filtroNovosArquivos()] } }),
+  ]);
+
+  const contagem: Record<string, number> = {};
+  for (const g of porStatus) contagem[g.status] = g._count._all;
+
+  return {
+    competencia: { ...competencia, rotulo: rotuloCompetencia(competencia) },
+    resumo: {
+      empresas: empresasDistintas.length,
+      rotinas: Object.values(contagem).reduce((a, b) => a + b, 0),
+      porStatus: contagem,
+      atrasadasCliente,
+      atrasadasInterno,
+      novosArquivos: novos,
+    },
+    itens: itens.map((r) => linhaPainel(r, dataHoje)),
+    total,
+    pagina: f.pagina,
+    porPagina: f.porPagina,
+  };
+}
+
+/** Rotinas com arquivo novo do cliente aguardando validação da equipe. */
+export function filtroNovosArquivos(): Prisma.RotinaCompetenciaWhereInput {
+  return { solicitacoes: { some: { status: 'EM_ANALISE' } } };
+}
+
+export const incluirLinhaPainel = {
+  empresa: { select: { id: true, razaoSocial: true, nomeFantasia: true, cnpj: true, regime: true } },
+  tipoRotina: { select: { id: true, nome: true, codigo: true } },
+  rotinaEmpresa: { select: { descricao: true } },
+  responsavel: { select: { id: true, nome: true } },
+  competencia: true,
+  solicitacoes: { select: { status: true } },
+  _count: { select: { entregas: { where: { canceladaEm: null } } } },
+} satisfies Prisma.RotinaCompetenciaInclude;
+
+type LinhaBruta = Prisma.RotinaCompetenciaGetPayload<{ include: typeof incluirLinhaPainel }>;
+
+export function linhaPainel(r: LinhaBruta, dataHoje: Date) {
+  return {
+    id: r.id,
+    status: r.status,
+    empresa: r.empresa,
+    rotina: { id: r.tipoRotina.id, nome: r.rotinaEmpresa.descricao ? `${r.tipoRotina.nome} — ${r.rotinaEmpresa.descricao}` : r.tipoRotina.nome, codigo: r.tipoRotina.codigo },
+    competencia: rotuloCompetencia(r.competencia),
+    responsavel: r.responsavel,
+    inicioPrevisto: r.inicioPrevisto,
+    prazoInterno: r.prazoInterno,
+    vencimentoFiscal: r.vencimentoFiscal,
+    disponibilizadoEm: r.disponibilizadoEm,
+    confirmadoEm: r.confirmadoEm,
+    atraso: motivoAtraso(r, dataHoje),
+    entregas: r._count.entregas,
+    documentosPendentes: r.solicitacoes.filter((s) => s.status === 'PENDENTE' || s.status === 'COMPLEMENTO_SOLICITADO').length,
+    documentosEmAnalise: r.solicitacoes.filter((s) => s.status === 'EM_ANALISE').length,
+  };
+}
