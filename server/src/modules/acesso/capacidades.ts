@@ -42,6 +42,8 @@ export const CAPACIDADES_INTERNAS = [
   'divergencia.resolver',
   /** Operar a área de conferência: vincular, descartar, reprocessar (o Fiscal, só na própria carteira) */
   'conferencia.operar',
+  /** Importar documentos em lote (pasta, arquivos ou ZIP) */
+  'lote.importar',
   'vinculo.visualizar',
   'vinculo.aprovar',
   'vinculo.revogar',
@@ -81,6 +83,7 @@ const OPERACAO_FISCAL: CapacidadeInterna[] = [
   'entrega.cancelar',
   'divergencia.resolver',
   'conferencia.operar',
+  'lote.importar',
   'vinculo.visualizar',
   'usuario.visualizar',
   'calendario.visualizar',

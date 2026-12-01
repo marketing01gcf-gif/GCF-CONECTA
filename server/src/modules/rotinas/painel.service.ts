@@ -25,6 +25,10 @@ export interface FiltrosPainel {
   aguardandoCliente?: boolean;
   /** Rotinas com entrega identificada e ainda não visível ao cliente */
   prontoParaEnvio?: boolean;
+  /** Evidência não localizada (nenhum documento identificado) */
+  documentoNaoLocalizado?: boolean;
+  /** Com divergência aberta */
+  comDivergencia?: boolean;
   busca?: string;
   ordenar?: 'empresa' | 'prazo' | 'vencimento';
   pagina: number;
@@ -58,6 +62,8 @@ export async function painel(usuarioId: string, visualizaTudo: boolean, f: Filtr
       f.prazoDias !== undefined ? filtroPrazoProximo(f.prazoDias, dataHoje) : {},
       f.novosArquivos ? filtroNovosArquivos() : {},
       f.prontoParaEnvio ? filtroProntoParaEnvio() : {},
+      f.documentoNaoLocalizado ? { evidencia: 'NAO_LOCALIZADA' } : {},
+      f.comDivergencia ? { divergencias: { some: { status: 'ABERTA' } } } : {},
     ],
   };
 
@@ -68,7 +74,7 @@ export async function painel(usuarioId: string, visualizaTudo: boolean, f: Filtr
         ? [{ vencimentoFiscal: 'asc' }, { empresa: { razaoSocial: 'asc' } }]
         : [{ empresa: { razaoSocial: 'asc' } }, { tipoRotina: { ordem: 'asc' } }];
 
-  const [itens, total, porStatus, empresasDistintas, atrasadasCliente, atrasadasInterno, novos, prontos] = await Promise.all([
+  const [itens, total, porStatus, empresasDistintas, atrasadasCliente, atrasadasInterno, novos, prontos, naoLocalizados, comDivergencia] = await Promise.all([
     prisma.rotinaCompetencia.findMany({
       where,
       include: incluirLinhaPainel,
@@ -83,6 +89,8 @@ export async function painel(usuarioId: string, visualizaTudo: boolean, f: Filtr
     prisma.rotinaCompetencia.count({ where: { AND: [base, filtroAtrasadas('INTERNO', dataHoje)] } }),
     prisma.rotinaCompetencia.count({ where: { AND: [base, filtroNovosArquivos()] } }),
     prisma.rotinaCompetencia.count({ where: { AND: [base, filtroProntoParaEnvio()] } }),
+    prisma.rotinaCompetencia.count({ where: { AND: [base, { evidencia: 'NAO_LOCALIZADA' }] } }),
+    prisma.rotinaCompetencia.count({ where: { AND: [base, { divergencias: { some: { status: 'ABERTA' } } }] } }),
   ]);
 
   const contagem: Record<string, number> = {};
@@ -98,6 +106,8 @@ export async function painel(usuarioId: string, visualizaTudo: boolean, f: Filtr
       atrasadasInterno,
       novosArquivos: novos,
       prontosParaEnvio: prontos,
+      documentoNaoLocalizado: naoLocalizados,
+      comDivergencia,
     },
     itens: itens.map((r) => linhaPainel(r, dataHoje)),
     total,

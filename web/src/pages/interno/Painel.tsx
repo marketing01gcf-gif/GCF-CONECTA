@@ -17,12 +17,12 @@ import { useEquipe } from './Empresas';
 
 interface RespostaPainel {
   competencia: { id: string; ano: number; mes: number; rotulo: string } | null;
-  resumo: { empresas: number; rotinas: number; porStatus: Record<string, number>; atrasadasCliente: number; atrasadasInterno: number; novosArquivos: number; prontosParaEnvio: number } | null;
+  resumo: { empresas: number; rotinas: number; porStatus: Record<string, number>; atrasadasCliente: number; atrasadasInterno: number; novosArquivos: number; prontosParaEnvio: number; documentoNaoLocalizado: number; comDivergencia: number } | null;
   itens: LinhaPainel[];
   total: number;
 }
 
-const PARAMS = ['competencia', 'tipoRotinaId', 'status', 'responsavelId', 'regime', 'minhaCarteira', 'novosArquivos', 'prazoDias', 'atrasadas', 'aguardandoCliente', 'prontoParaEnvio', 'busca', 'ordenar'] as const;
+const PARAMS = ['competencia', 'tipoRotinaId', 'status', 'responsavelId', 'regime', 'minhaCarteira', 'novosArquivos', 'prazoDias', 'atrasadas', 'aguardandoCliente', 'prontoParaEnvio', 'documentoNaoLocalizado', 'comDivergencia', 'busca', 'ordenar'] as const;
 
 export function Painel() {
   const [sp, setSp] = useSearchParams();
@@ -56,7 +56,7 @@ export function Painel() {
   };
   /** Cartões funcionam como filtro rápido (limpam os outros filtros de situação). */
   const filtroRapido = (m: Partial<Record<(typeof PARAMS)[number], string>>) =>
-    definir({ status: '', atrasadas: '', aguardandoCliente: '', novosArquivos: '', prazoDias: '', prontoParaEnvio: '', ...m });
+    definir({ status: '', atrasadas: '', aguardandoCliente: '', novosArquivos: '', prazoDias: '', prontoParaEnvio: '', documentoNaoLocalizado: '', comDivergencia: '', ...m });
   const ativo = (m: Partial<Record<string, string>>) => Object.entries(m).every(([k, v]) => f[k as (typeof PARAMS)[number]] === v);
 
   const r = data?.resumo;
@@ -144,6 +144,8 @@ export function Painel() {
         <Checkbox rotulo="Novos arquivos" checked={f.novosArquivos === 'true'} onChange={(e) => definir({ novosArquivos: e.target.checked ? 'true' : '' })} />
         <Checkbox rotulo="Aguardando cliente" checked={f.aguardandoCliente === 'true'} onChange={(e) => definir({ aguardandoCliente: e.target.checked ? 'true' : '' })} />
         <Checkbox rotulo="Pronto para envio" checked={f.prontoParaEnvio === 'true'} onChange={(e) => definir({ prontoParaEnvio: e.target.checked ? 'true' : '' })} />
+        <Checkbox rotulo={`Documento não localizado${r ? ` (${r.documentoNaoLocalizado})` : ''}`} checked={f.documentoNaoLocalizado === 'true'} onChange={(e) => definir({ documentoNaoLocalizado: e.target.checked ? 'true' : '' })} />
+        <Checkbox rotulo={`Com divergência${r ? ` (${r.comDivergencia})` : ''}`} checked={f.comDivergencia === 'true'} onChange={(e) => definir({ comDivergencia: e.target.checked ? 'true' : '' })} />
         <label className="inline-flex items-center gap-2 text-sm text-slate-700">
           Atrasadas
           <select className="campo-input w-40 py-1" value={f.atrasadas} onChange={(e) => definir({ atrasadas: e.target.value })}>

@@ -87,6 +87,15 @@ Nenhum outro arquivo muda. A coluna `Arquivo.chaveArmazenamento` guarda a chave.
 ### 6. Novos tipos de rotina e documentos
 Tudo vem do catálogo (`TipoRotina`, `TipoDocumento`, `DocumentoPadraoRotina`), editável pela interface. Não é preciso mudar código para criar rotinas customizadas.
 
+### 7. Fonte de demandas do gestor atual (`FonteDemandas`)
+`server/src/modules/demandas/demandas.service.ts`: `FonteDemandas { nome, ler(): Promise<LinhaDemandaBruta[]> }`. Hoje existe a fonte de planilha. Uma API do gestor atual só precisa devolver as linhas e chamar `importarDemandasDeFonte()`, que reaproveita validação, correspondência, conferência, divergências e auditoria.
+
+### 8. Fonte de documentos (`FonteDocumentos`)
+`server/src/modules/lotes/lotes.service.ts`: `FonteDocumentos { nome, origem, listar(): AsyncIterable<{ caminho, conteudo }> }` e `importarDeFonteDocumentos()`. Hoje: envio pela tela (pasta/arquivos) e ZIP (`fonteZip`). Futuro: agente local que sincroniza as pastas do escritório, ou integração com o Domínio. O agente pode usar os endpoints REST do lote (`docs/API.md`), mas precisará de autenticação de máquina (token de API), que ainda não existe.
+
+### 9. Regras de evidência e de divergência
+`registrarVerificadorEvidencia()` (`evidencia.service.ts`) e `registrarFonteDivergencias()` (`divergencias.service.ts`) permitem que novos módulos acrescentem regras sem alterar o motor (ex.: o lote de documentos registra "documento incompatível"; o pagamento de guias registrará "pagamento não informado").
+
 ## Migração para PostgreSQL
 
 1. Crie o banco e o usuário no PostgreSQL.

@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Play } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { api, mensagemErro } from '../../lib/api';
 import { Botao, CabecalhoPagina, Cartao, Carregando, EstadoErro, useToast } from '../../components/ui';
 
@@ -33,7 +34,15 @@ export function Configuracoes() {
 
   return (
     <>
-      <CabecalhoPagina titulo="Configurações" subtitulo="Parâmetros gerais do portal. Todas as alterações são auditadas." />
+      <CabecalhoPagina
+        titulo="Configurações"
+        subtitulo="Parâmetros gerais do portal. Todas as alterações são auditadas."
+        acoes={
+          <Link to="/interno/padroes-documento">
+            <Botao variante="secundario">Padrões de nome de documentos</Botao>
+          </Link>
+        }
+      />
       <div className="space-y-5">
         <Cartao semPadding titulo="Parâmetros">
           {isLoading ? (

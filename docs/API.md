@@ -127,7 +127,7 @@ API REST/JSON servida pelo mesmo processo Node, em `/api`. Ela é usada pela int
 | GET | `/empresas/:empresaId/historico` | `empresa.visualizar` |
 | GET | `/competencias` | (interno) |
 | POST | `/competencias/abrir` | `competencia.abrir`: `{ competencia, regime?, empresaIds? }` (idempotente) |
-| GET | `/painel?competencia=&tipoRotinaId=&status=&responsavelId=&regime=&minhaCarteira=&novosArquivos=&prazoDias=&atrasadas=TODAS\|CLIENTE\|INTERNO&aguardandoCliente=&prontoParaEnvio=&busca=&ordenar=` | `painel.visualizar`. Cada linha traz `etapa`, `evidencia`, `situacaoGestor` e `prontasParaEnvio`; o resumo traz `prontosParaEnvio`. |
+| GET | `/painel?competencia=&tipoRotinaId=&status=&responsavelId=&regime=&minhaCarteira=&novosArquivos=&prazoDias=&atrasadas=TODAS\|CLIENTE\|INTERNO&aguardandoCliente=&prontoParaEnvio=&documentoNaoLocalizado=&comDivergencia=&busca=&ordenar=` | `painel.visualizar`. Cada linha traz `etapa`, `evidencia`, `situacaoGestor` e `prontasParaEnvio`; o resumo traz `prontosParaEnvio`, `documentoNaoLocalizado` e `comDivergencia`. |
 | GET | `/rotinas/:id` | `painel.visualizar` (com `transicoes`, `podeOperar`, `etapa`, `evidencia`, `situacaoGestor*` e, em cada entrega, `prontaParaEnvio` e o rastreio: `disponibilizadaEm/Por`, `notificadaEm`, `visualizadaEm/Por`, `baixadaEm/Por`, `downloads`, `confirmacoes`) |
 | POST | `/rotinas/:id/status` | `rotina.alterarStatus`: `{ para, justificativa? }` |
 | PATCH | `/rotinas/:id` | `rotina.observar`: observações e datas da competência |
@@ -157,6 +157,21 @@ API REST/JSON servida pelo mesmo processo Node, em `/api`. Ela é usada pela int
 Colunas da planilha de demandas: `cnpj`, `competencia` (AAAA-MM), `rotina` (código, nome ou "Nome — Descrição"), `status_gestor` (pendente/concluído); opcionais `responsavel_email` (só aviso), `data_conclusao` (dd/mm/aaaa) e `id_externo`. **Fonte plugável:** `FonteDemandas { nome, ler() }` em `server/src/modules/demandas/demandas.service.ts` — uma API futura do gestor atual só precisa devolver as linhas e chamar `importarDemandasDeFonte()`.
 
 Tipos de divergência: `CONCLUIDO_SEM_EVIDENCIA`, `EVIDENCIA_SEM_CONCLUSAO`, `DOCUMENTO_INCOMPATIVEL` (Bloco 4), `ENTREGA_ATRASADA`, `PAGAMENTO_NAO_INFORMADO` (Bloco 5). Gravidades: `CRITICA`, `ATENCAO`, `INFORMATIVA`. O detalhe interno da rotina (`GET /rotinas/:id`) traz `divergencias`, e cada linha do painel traz `divergenciasAbertas` e `divergenciaMaisGrave`.
+
+### Importação de documentos em lote
+| Método | Rota | Capability |
+|---|---|---|
+| GET | `/padroes-documento` | (interno) prefixo → rotina + tipo de documento |
+| POST / PATCH | `/padroes-documento`, `/padroes-documento/:id` | `config.gerenciar`: `{ prefixo, tipoRotinaId, tipoEntrega, titulo?, ativo? }` (título aceita `{rotina}` e `{competencia}`) |
+| GET | `/lotes` | `lote.importar` (o Fiscal sem "visualizar todas" vê só os seus) |
+| POST | `/lotes` | `lote.importar`: `{ nome? }` → lote ABERTO |
+| GET | `/lotes/:id` | `lote.importar`: contadores, entregas criadas e itens da conferência |
+| POST | `/lotes/:id/arquivos` | `lote.importar` (multipart: `arquivo` ×1–20 + `caminhos` = JSON com o caminho relativo de cada arquivo) → `{ resultados: [{ caminho, nome, resultado, mensagem, entregaId?, itemId?, empresa?, rotina?, conferencia?, disponibilizada? }], lote }` |
+| POST | `/lotes/:id/zip` | `lote.importar` (multipart `arquivo` .zip, até `LOTE_ZIP_TAMANHO_MAXIMO_MB`) → mesmo formato |
+| POST | `/lotes/:id/concluir` | `lote.importar` → resumo na auditoria e evento `lote.concluido` |
+| GET | `/conferencia/:id/arquivo?inline=1` | `conferencia.operar`: pré-visualização/download auditado do arquivo guardado de um item |
+
+`resultado` por arquivo: `IDENTIFICADO` (entrega pronta para envio; `conferencia` = CONTEUDO, PARCIAL ou APENAS_NOME), `CONFERENCIA` (não identificado), `INCOMPATIVEL` (conteúdo contradiz o nome), `DUPLICADO`, `INVALIDO`, `IGNORADO` (arquivo de sistema). Nome esperado: `PREFIXO_CNPJ_AAAA-MM.pdf`; a pasta `…/AAAA/MM/CNPJ/` também é conferida. **Agente local / Domínio (futuro):** usa os mesmos endpoints (`FonteDocumentos` em `server/src/modules/lotes/lotes.service.ts`); precisará de autenticação de máquina, ainda não implementada. Vincular um item de documento: `POST /conferencia/:id/vincular` aceita também `tipo` e `titulo` da entrega.
 
 ### Documentos
 | Método | Rota | Capability |
@@ -222,6 +237,7 @@ PROGRAMADO → AGUARDANDO_CLIENTE → DOCUMENTOS_EM_ANALISE → EM_ANDAMENTO →
 | `entrega.preparada` | `entregaId, rotinaId, empresaId, tipo, origem` (pronta para envio, invisível ao cliente) |
 | `entrega.disponibilizada` | `entregaId, rotinaId, empresaId, tipo, automatico` (pronta → visível ao cliente) |
 | `demandas.importadas` | `atualizadas, conferencia, origem` |
+| `lote.concluido` | `loteId, total, identificados, conferencia, duplicados` |
 | `divergencia.aberta` | `divergenciaId, rotinaId, empresaId, tipo, gravidade` |
 | `divergencia.resolvida` | `divergenciaId, rotinaId, empresaId, tipo, resolucao` (MANUAL ou AUTOMATICA) |
 | `entrega.recebimentoConfirmado` | `rotinaId, empresaId, usuarioId` |

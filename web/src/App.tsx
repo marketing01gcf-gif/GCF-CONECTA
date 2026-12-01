@@ -32,6 +32,8 @@ const Competencias = lazy(() => import('./pages/interno/rotinas/Competencias').t
 const Divergencias = lazy(() => import('./pages/interno/Divergencias').then((m) => ({ default: m.Divergencias })));
 const Conferencia = lazy(() => import('./pages/interno/Conferencia').then((m) => ({ default: m.Conferencia })));
 const ImportacaoDemandas = lazy(() => import('./pages/interno/ImportacaoDemandas').then((m) => ({ default: m.ImportacaoDemandas })));
+const ImportacaoDocumentos = lazy(() => import('./pages/interno/ImportacaoDocumentos').then((m) => ({ default: m.ImportacaoDocumentos })));
+const PadroesDocumento = lazy(() => import('./pages/interno/PadroesDocumento').then((m) => ({ default: m.PadroesDocumento })));
 const Grupos = lazy(() => import('./pages/interno/Grupos').then((m) => ({ default: m.Grupos })));
 const GrupoFicha = lazy(() => import('./pages/interno/GrupoFicha').then((m) => ({ default: m.GrupoFicha })));
 const ImportacaoEmpresas = lazy(() => import('./pages/interno/ImportacaoEmpresas').then((m) => ({ default: m.ImportacaoEmpresas })));
@@ -127,6 +129,8 @@ export function App() {
             <Route path="/interno/divergencias" element={<SomenteInterno><Divergencias /></SomenteInterno>} />
             <Route path="/interno/conferencia" element={<SomenteInterno><Conferencia /></SomenteInterno>} />
             <Route path="/interno/demandas/importar" element={<SomenteInterno><ImportacaoDemandas /></SomenteInterno>} />
+            <Route path="/interno/documentos/importar" element={<SomenteInterno><ImportacaoDocumentos /></SomenteInterno>} />
+            <Route path="/interno/padroes-documento" element={<SomenteInterno><PadroesDocumento /></SomenteInterno>} />
             <Route path="/interno/calendario" element={<SomenteInterno><CalendarioInterno /></SomenteInterno>} />
             <Route path="/interno/indicadores" element={<SomenteInterno><Indicadores /></SomenteInterno>} />
             <Route path="/interno/rotinas" element={<SomenteInterno><ConfigRotinas /></SomenteInterno>} />

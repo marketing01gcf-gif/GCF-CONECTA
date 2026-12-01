@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Inbox, Link2, RefreshCw, Trash2 } from 'lucide-react';
+import { Eye, Inbox, Link2, RefreshCw, Trash2 } from 'lucide-react';
 import { api, mensagemErro, qs } from '../../lib/api';
 import { useAuth } from '../../auth/AuthContext';
-import { formatarCnpj, formatarDataHora, normalizarCnpj } from '../../lib/formato';
-import { MOTIVOS_CONFERENCIA, ORIGENS_CONFERENCIA, ROTULO_MOTIVO_CONFERENCIA, ROTULO_ORIGEM_CONFERENCIA, ROTULO_STATUS_CONFERENCIA, type MotivoConferencia, type OrigemConferencia, type StatusConferencia } from '@shared/dominio';
+import { formatarCnpj, formatarData, formatarDataHora, formatarMoeda, normalizarCnpj } from '../../lib/formato';
+import { MOTIVOS_CONFERENCIA, ORIGENS_CONFERENCIA, ROTULO_MOTIVO_CONFERENCIA, ROTULO_ORIGEM_CONFERENCIA, ROTULO_STATUS_CONFERENCIA, ROTULO_TIPO_ENTREGA, TIPOS_ENTREGA, type MotivoConferencia, type OrigemConferencia, type StatusConferencia, type TipoEntrega } from '@shared/dominio';
 import { useCompetencias, chave } from '../../lib/competencias';
 import type { Paginado } from '../../lib/tipos';
-import { Abas, Alerta, Badge, Botao, CabecalhoPagina, CampoSelect, CampoTexto, Carregando, Checkbox, EstadoErro, EstadoVazio, Modal, Paginacao, TabelaResponsiva, useToast } from '../../components/ui';
+import { Abas, Alerta, Badge, Botao, CabecalhoPagina, Campo, CampoSelect, CampoTexto, Carregando, Checkbox, EstadoErro, EstadoVazio, Modal, Paginacao, TabelaResponsiva, useToast } from '../../components/ui';
 import type { EmpresaInterna } from './Empresas';
 
 export interface ItemConferencia {
@@ -23,6 +23,8 @@ export interface ItemConferencia {
   empresa: { id: string; razaoSocial: string; cnpj: string } | null;
   rotina: { id: string; nome: string; competencia: string; empresa: string } | null;
   ocorrencias: number;
+  arquivo: { nome: string; caminho: string | null; tamanho: number | null; disponivel: boolean } | null;
+  loteId: string | null;
   criadoEm: string;
   ultimaOcorrenciaEm: string;
   resolvidoEm: string | null;
@@ -147,8 +149,14 @@ export function Conferencia() {
                           <Badge cor="marca">{ROTULO_ORIGEM_CONFERENCIA[i.origem]}</Badge>
                           <span className="font-medium text-slate-800">{i.titulo}</span>
                         </div>
-                        {i.empresa && <p className="text-xs text-slate-500">Empresa: {i.empresa.razaoSocial}</p>}
+                        {i.empresa && <p className="text-xs text-slate-500">Empresa{i.origem === 'DOCUMENTO' && !i.rotina ? ' (pelo conteúdo do PDF)' : ''}: {i.empresa.razaoSocial}</p>}
                         <p className="mt-1 text-sm text-slate-600">{i.mensagem}</p>
+                        {i.arquivo?.disponivel && (
+                          <a href={`/api/interno/conferencia/${i.id}/arquivo?inline=1`} target="_blank" rel="noopener noreferrer" className="link mt-1 inline-flex items-center gap-1 text-xs">
+                            <Eye className="h-3.5 w-3.5" /> Ver arquivo
+                          </a>
+                        )}
+                        <LidoDoPdf dados={i.dados} />
                       </td>
                       <td>
                         <Badge cor="ambar">{ROTULO_MOTIVO_CONFERENCIA[i.motivo]}</Badge>
@@ -197,6 +205,21 @@ export function Conferencia() {
   );
 }
 
+/** Resumo do que foi lido do PDF (ajuda a conferência). */
+function LidoDoPdf({ dados }: { dados: Record<string, unknown> | null }) {
+  const l = dados?.leitura as { textoDisponivel: boolean; campos: { cnpj: string | null; periodo: { ano: number; mes: number } | null; vencimento: string | null; valorCentavos: number | null } } | undefined;
+  if (!l) return null;
+  if (!l.textoDisponivel) return <p className="mt-1 text-xs text-slate-500">PDF sem texto legível.</p>;
+  const c = l.campos;
+  const partes = [
+    c.cnpj ? `CNPJ ${formatarCnpj(c.cnpj)}` : null,
+    c.periodo ? `período ${String(c.periodo.mes).padStart(2, '0')}/${c.periodo.ano}` : null,
+    c.vencimento ? `vencimento ${formatarData(c.vencimento)}` : null,
+    c.valorCentavos !== null ? formatarMoeda(c.valorCentavos) : null,
+  ].filter(Boolean);
+  return partes.length ? <p className="mt-1 text-xs text-slate-500">Lido do PDF: {partes.join(' · ')}</p> : null;
+}
+
 function ModalDescartar({ item, aoFechar, aoConcluir }: { item: ItemConferencia; aoFechar: () => void; aoConcluir: () => void }) {
   const [motivo, setMotivo] = useState('');
   const toast = useToast();
@@ -239,6 +262,9 @@ function ModalVincular({ item, aoFechar, aoConcluir }: { item: ItemConferencia; 
   const [empresa, setEmpresa] = useState<{ id: string; razaoSocial: string; cnpj: string } | null>(item.empresa);
   const [competencia, setCompetencia] = useState(item.competencia ?? '');
   const [rotinaId, setRotinaId] = useState('');
+  const ehDocumento = item.origem === 'DOCUMENTO';
+  const [tipo, setTipo] = useState<TipoEntrega>(((item.dados?.tipoEntrega as TipoEntrega | undefined) ?? 'GUIA'));
+  const [titulo, setTitulo] = useState('');
   const competencias = useCompetencias();
   const toast = useToast();
   const candidatas = useQuery({
@@ -252,14 +278,15 @@ function ModalVincular({ item, aoFechar, aoConcluir }: { item: ItemConferencia; 
     enabled: !!empresa,
   });
   const m = useMutation({
-    mutationFn: () => api.post<{ resolucao: string }>(`/interno/conferencia/${item.id}/vincular`, { rotinaCompetenciaId: rotinaId }),
+    mutationFn: () => api.post<{ resolucao: string }>(`/interno/conferencia/${item.id}/vincular`, { rotinaCompetenciaId: rotinaId, ...(ehDocumento ? { tipo, ...(titulo.trim() ? { titulo: titulo.trim() } : {}) } : {}) }),
     onSuccess: (r) => {
       toast('sucesso', r.resolucao);
       aoConcluir();
       aoFechar();
     },
   });
-  const cnpjItem = typeof item.dados?.cnpj === 'string' ? normalizarCnpj(item.dados.cnpj) : '';
+  const cnpjLido = (item.dados?.leitura as { campos?: { cnpj?: string | null } } | undefined)?.campos?.cnpj;
+  const cnpjItem = typeof item.dados?.cnpj === 'string' ? normalizarCnpj(item.dados.cnpj) : (cnpjLido ?? '');
   const cnpjDiferente = !!empresa && !!cnpjItem && empresa.cnpj !== cnpjItem;
   return (
     <Modal
@@ -327,8 +354,21 @@ function ModalVincular({ item, aoFechar, aoConcluir }: { item: ItemConferencia; 
                 </option>
               ))}
             </CampoSelect>
+            {ehDocumento && (
+              <>
+                <CampoSelect rotulo="Tipo do documento" value={tipo} onChange={(e) => setTipo(e.target.value as TipoEntrega)}>
+                  {TIPOS_ENTREGA.map((t) => (
+                    <option key={t} value={t}>
+                      {ROTULO_TIPO_ENTREGA[t]}
+                    </option>
+                  ))}
+                </CampoSelect>
+                <Campo rotulo="Título da entrega (opcional)" value={titulo} onChange={(e) => setTitulo(e.target.value)} placeholder="Ex.: DAS 11/2026" />
+              </>
+            )}
           </div>
         )}
+        {ehDocumento && empresa && <p className="text-xs text-slate-500">O documento vira uma entrega <strong>pronta para envio</strong> (o cliente só vê depois que você disponibilizar).</p>}
       </div>
     </Modal>
   );

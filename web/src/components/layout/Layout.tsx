@@ -10,6 +10,7 @@ import {
   FileSpreadsheet,
   FileStack,
   FolderInput,
+  FolderUp,
   Gauge,
   Inbox,
   KeyRound,
@@ -66,10 +67,11 @@ export function Layout() {
     if (tem('painel.visualizar')) itens.push({ para: '/interno', rotulo: 'Painel de apuração', icone: <Gauge className={i} />, fim: true });
     if (tem('painel.visualizar')) itens.push({ para: '/interno/divergencias', rotulo: 'Divergências', icone: <TriangleAlert className={i} /> });
     if (tem('conferencia.operar')) itens.push({ para: '/interno/conferencia', rotulo: 'Conferência', icone: <Inbox className={i} /> });
-    if (tem('documento.analisar')) itens.push({ para: '/interno/documentos', rotulo: 'Análise de documentos', icone: <ClipboardCheck className={i} /> });
+    if (tem('documento.analisar')) itens.push({ para: '/interno/documentos', rotulo: 'Análise de documentos', icone: <ClipboardCheck className={i} />, fim: true });
     if (tem('empresa.visualizar')) itens.push({ para: '/interno/empresas', rotulo: 'Empresas', icone: <Building2 className={i} /> });
     if (tem('rotina.configurar')) itens.push({ para: '/interno/rotinas', rotulo: 'Configuração de rotinas', icone: <ListChecks className={i} /> });
     if (tem('competencia.abrir')) itens.push({ para: '/interno/competencias', rotulo: 'Competências', icone: <FolderInput className={i} /> });
+    if (tem('lote.importar')) itens.push({ para: '/interno/documentos/importar', rotulo: 'Importar documentos', icone: <FolderUp className={i} /> });
     if (tem('demanda.importar')) itens.push({ para: '/interno/demandas/importar', rotulo: 'Importar demandas', icone: <FileSpreadsheet className={i} /> });
     if (tem('calendario.visualizar')) itens.push({ para: '/interno/calendario', rotulo: 'Calendário', icone: <CalendarDays className={i} /> });
     if (tem('vinculo.visualizar')) itens.push({ para: '/interno/vinculos', rotulo: 'Acessos de clientes', icone: <KeyRound className={i} /> });

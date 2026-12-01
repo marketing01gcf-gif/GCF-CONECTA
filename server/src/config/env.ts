@@ -34,6 +34,8 @@ const schema = z.object({
   ADMIN_SENHA_INICIAL: z.string().optional(),
   STORAGE_DIR: z.string().default('./storage'),
   UPLOAD_TAMANHO_MAXIMO_MB: inteiro(25),
+  /** Tamanho máximo do ZIP na importação de documentos em lote */
+  LOTE_ZIP_TAMANHO_MAXIMO_MB: inteiro(200),
   EMAIL_ATIVO: booleano(false),
   SMTP_HOST: z.string().optional(),
   SMTP_PORT: inteiro(587),

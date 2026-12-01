@@ -404,7 +404,7 @@ function linhaDoItem(item: ItemConferenciaDb): LinhaDemandaBruta {
 }
 
 registrarTratadorConferencia('DEMANDA', {
-  async vincular(req, item, rotinaCompetenciaId) {
+  async vincular(req, item, rotinaCompetenciaId, _extras) {
     await exigirOperacao(req, rotinaCompetenciaId);
     const bruto = linhaDoItem(item);
     const situacao = interpretarStatus(bruto.statusGestor);

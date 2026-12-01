@@ -19,7 +19,9 @@ import { copiarPadroes } from '../server/src/modules/documentos/configuracao.ser
 import { reavaliarRotina } from '../server/src/modules/documentos/documentos.service';
 import { codigoLegivel, normalizarCodigo, sha256 } from '../server/src/lib/cripto';
 import { formatarData, somarDias } from '../server/src/lib/datas';
-import { pdfDemo, aleatorio } from './seed-util';
+import { pdfDemo, pdfDasSintetico, pdfSemTexto, aleatorio } from './seed-util';
+import { garantirPadroesIniciais } from '../server/src/modules/lotes/padroes.service';
+import { importarDeFonteDocumentos, type ArquivoDoLote } from '../server/src/modules/lotes/lotes.service';
 import { importarDemandasDeFonte, type LinhaDemandaBruta } from '../server/src/modules/demandas/demandas.service';
 import { sincronizarDivergencias } from '../server/src/modules/divergencias/divergencias.service';
 import { formatarCnpj } from '../shared/cnpj';
@@ -46,10 +48,12 @@ async function limpar() {
   await prisma.tipoDocumento.deleteMany();
   await prisma.alertaEnviado.deleteMany();
   await prisma.entrega.deleteMany();
+  await prisma.loteDocumentos.deleteMany();
   await prisma.historicoStatus.deleteMany();
   await prisma.rotinaCompetencia.deleteMany();
   await prisma.competencia.deleteMany();
   await prisma.rotinaEmpresa.deleteMany();
+  await prisma.padraoNomeDocumento.deleteMany();
   await prisma.tipoRotina.deleteMany();
   await prisma.notificacao.deleteMany();
   await prisma.auditLog.deleteMany();
@@ -373,6 +377,44 @@ async function demonstrarDemandas(alfa: { id: string; cnpj: string }, padariaId:
   console.log('Demandas do gestor atual:', r.resultado, '| divergências (importação):', r.divergencias, '| reavaliação geral:', geral);
 }
 
+/**
+ * Lote de demonstração enviado pelo Bruno (carteira dele), com um caso de cada resultado:
+ * DAS conferido pelo conteúdo e recibo escaneado (só pelo nome) na mesma rotina, DAS de outro
+ * período (incompatível), cópia do DAS (duplicado), documento sem padrão, inválido e de sistema.
+ * DAS SINTÉTICOS — sem valor fiscal.
+ */
+async function demonstrarLote(brunoId: string) {
+  const alvos = await prisma.rotinaCompetencia.findMany({
+    where: { competencia: { ano: 2026, mes: 11 }, tipoRotina: { codigo: 'SIMPLES_DAS' }, evidencia: 'NAO_LOCALIZADA', responsavelId: brunoId },
+    include: { empresa: true, competencia: true },
+    orderBy: { empresa: { razaoSocial: 'asc' } },
+    take: 3,
+  });
+  if (alvos.length < 3) return console.warn('Lote de demonstração: rotinas insuficientes na carteira do Bruno.');
+  const [a, b, c] = alvos;
+  const das = (r: (typeof alvos)[number], mes = 11) =>
+    pdfDasSintetico({ cnpj: r.empresa.cnpj, razaoSocial: r.empresa.razaoSocial, ano: 2026, mes, vencimento: r.vencimentoFiscal ?? new Date(Date.UTC(2026, 11, 20)), valorCentavos: Math.round((300 + rnd() * 3000) * 100), numeroDocumento: `07.20.26${String(330 + mes)}.${String(Math.floor(rnd() * 9_000_000) + 1_000_000)}-${Math.floor(rnd() * 10)}` });
+  const dasA = das(a);
+  const pasta = (r: (typeof alvos)[number]) => `Fiscal/Simples Nacional/2026/11/${r.empresa.cnpj}`;
+  const arquivos: ArquivoDoLote[] = [
+    { caminho: `${pasta(a)}/SN_DAS_${a.empresa.cnpj}_2026-11.pdf`, conteudo: dasA },
+    { caminho: `${pasta(a)}/SN_RECIBO_${a.empresa.cnpj}_2026-11.pdf`, conteudo: pdfSemTexto() },
+    { caminho: `${pasta(b)}/SN_DAS_${b.empresa.cnpj}_2026-11.pdf`, conteudo: das(b, 10) },
+    { caminho: `Fiscal/Copias/SN_DAS_${a.empresa.cnpj}_2026-11 (1).pdf`, conteudo: dasA },
+    { caminho: `Fiscal/Digitalizados/guia do ${c.empresa.nomeFantasia ?? 'cliente'}.pdf`, conteudo: das(c) },
+    { caminho: 'Fiscal/Simples Nacional/Thumbs.db', conteudo: Buffer.from('cache') },
+    { caminho: 'Fiscal/Simples Nacional/atalho.lnk', conteudo: Buffer.from('L   ') },
+  ];
+  const r = await importarDeFonteDocumentos(brunoId, {
+    nome: 'Fiscal (demonstração)',
+    origem: 'WEB',
+    async *listar() {
+      for (const x of arquivos) yield x;
+    },
+  });
+  console.log('Lote de documentos:', { total: r.lote.totalArquivos, identificados: r.lote.identificados, conferencia: r.lote.conferencia, duplicados: r.lote.duplicados, invalidos: r.lote.invalidos, ignorados: r.lote.ignorados });
+}
+
 async function main() {
   if (env.producao && !process.argv.includes('--forcar')) {
     console.error('Seed bloqueado em produção (NODE_ENV=production). Use --forcar somente em homologação.');
@@ -556,6 +598,10 @@ async function main() {
 
   // ─── Bloco 3: situação informada pelo GESTOR ATUAL (importação de demandas) e divergências ───
   await demonstrarDemandas(alfa, padariaId(outras));
+
+  // ─── Bloco 4: lote de documentos (padrões de nome + identificação + conferência) ───
+  await garantirPadroesIniciais();
+  await demonstrarLote(bruno.id);
 
   await prisma.auditLog.deleteMany(); // a auditoria começa limpa no ambiente de demonstração
 

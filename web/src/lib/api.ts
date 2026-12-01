@@ -114,6 +114,33 @@ export async function enviarArquivo<T>(
   });
 }
 
+/** Envia um FormData (ex.: vários arquivos de um lote) com barra de progresso do upload. */
+export async function enviarFormulario<T>(caminho: string, dados: FormData, aoProgredir?: (percentual: number) => void): Promise<T> {
+  const token = await obterCsrf();
+  return new Promise<T>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `/api${caminho}`);
+    xhr.withCredentials = true;
+    xhr.setRequestHeader('X-CSRF-Token', token);
+    xhr.setRequestHeader('Accept', 'application/json');
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable && aoProgredir) aoProgredir(Math.round((e.loaded / e.total) * 100));
+    };
+    xhr.onload = () => {
+      let corpo: { erro?: string; codigo?: string } | null = null;
+      try {
+        corpo = JSON.parse(xhr.responseText);
+      } catch {
+        /* resposta vazia */
+      }
+      if (xhr.status >= 200 && xhr.status < 300) resolve(corpo as T);
+      else reject(new ErroApi(xhr.status, corpo?.erro ?? 'Falha no envio.', corpo?.codigo));
+    };
+    xhr.onerror = () => reject(new ErroApi(0, 'Falha de conexão durante o envio. Tente novamente.', 'SEM_CONEXAO'));
+    xhr.send(dados);
+  });
+}
+
 export function mensagemErro(e: unknown): string {
   if (e instanceof ErroApi) return e.message;
   if (e instanceof Error) return e.message;

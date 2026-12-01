@@ -14,7 +14,8 @@ export interface DadosNovoArquivo {
   solicitacaoId?: string | null;
   tipoDocumentoId?: string | null;
   origem: 'CLIENTE' | 'ESCRITORIO';
-  enviadoPorId: string;
+  /** Nulo quando o arquivo vem de um processo automático (ex.: fonte de documentos futura) */
+  enviadoPorId: string | null;
   substituiId?: string | null;
 }
 

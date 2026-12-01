@@ -26,6 +26,8 @@ export interface EventosDominio {
   'empresa.importada': { criadas: number; atualizadas: number; origem: string };
   /** Situação informada pelo gestor atual importada (planilha hoje; API no futuro) */
   'demandas.importadas': { atualizadas: number; conferencia: number; origem: string };
+  /** Lote de documentos concluído (tela, ZIP ou, no futuro, agente local/Domínio) */
+  'lote.concluido': { loteId: string; total: number; identificados: number; conferencia: number; duplicados: number };
   'divergencia.aberta': { divergenciaId: string; rotinaId: string; empresaId: string; tipo: string; gravidade: string };
   'divergencia.resolvida': { divergenciaId: string; rotinaId: string; empresaId: string; tipo: string; resolucao: 'MANUAL' | 'AUTOMATICA' };
 }

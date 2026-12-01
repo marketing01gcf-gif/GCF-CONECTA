@@ -57,6 +57,7 @@ export interface DetalheInterno {
       observacao: string | null;
       motivoCancelamento: string | null;
       origem: string;
+      leituraDocumento: string | null;
       prontaParaEnvio: boolean;
       arquivos: ArquivoInfo[];
     })[];
@@ -211,7 +212,9 @@ export function RotinaExecucao() {
                           {e.sugestaoPendente && !e.canceladaEm && <Badge cor="ambar">Valor/vencimento sugeridos — confirmar</Badge>}
                           {e.conferencia === 'APENAS_NOME' && <Badge cor="ambar">Conferido apenas pelo nome</Badge>}
                           {e.conferencia === 'CONTEUDO' && <Badge cor="verde">Conferido pelo conteúdo</Badge>}
+                          {e.conferencia === 'PARCIAL' && <Badge cor="ambar">Conferido parcialmente</Badge>}
                         </div>
+                        <ResumoLeitura json={e.leituraDocumento} />
                       </div>
                       <div className="flex gap-1">
                         {e.prontaParaEnvio && r.podeOperar && tem('entrega.publicar') && (
@@ -328,6 +331,27 @@ export function RotinaExecucao() {
       )}
     </>
   );
+}
+
+/** O que foi lido do PDF na importação em lote (conferência — não prova). */
+function ResumoLeitura({ json }: { json: string | null }) {
+  if (!json) return null;
+  let l: { textoDisponivel: boolean; confirmados: string[]; naoEncontrados: string[]; campos: { periodo: { ano: number; mes: number } | null; vencimento: string | null; valorCentavos: number | null; numeroDocumento: string | null } };
+  try {
+    l = JSON.parse(json);
+  } catch {
+    return null;
+  }
+  if (!l.textoDisponivel) return <p className="mt-1 text-xs text-slate-500">PDF sem texto legível: identificado apenas pelo nome do arquivo.</p>;
+  const c = l.campos;
+  const partes = [
+    l.confirmados.length ? `confirmado: ${l.confirmados.join(', ')}` : null,
+    l.naoEncontrados.length ? `não encontrado: ${l.naoEncontrados.join(', ')}` : null,
+    c.vencimento ? `vencimento ${formatarData(c.vencimento)}` : null,
+    c.valorCentavos !== null ? `valor ${formatarMoeda(c.valorCentavos)}` : null,
+    c.numeroDocumento ? `nº ${c.numeroDocumento}` : null,
+  ].filter(Boolean);
+  return <p className="mt-1 text-xs text-slate-500">Lido do documento — {partes.join(' · ')}</p>;
 }
 
 function ModalTransicao({ rotinaId, transicao, aoFechar, aoConcluir }: { rotinaId: string; transicao: Transicao; aoFechar: () => void; aoConcluir: (d: DetalheInterno) => void }) {

@@ -4,6 +4,7 @@ import { gerarHashSenha } from './modules/auth/senha';
 import { problemasSenha } from '../../shared/dominio';
 import { garantirCatalogoPadrao } from './modules/rotinas/catalogo';
 import { garantirTiposDocumentoPadrao } from './modules/documentos/catalogo';
+import { garantirPadroesIniciais } from './modules/lotes/padroes.service';
 
 /**
  * Executado ao iniciar o servidor:
@@ -12,6 +13,7 @@ import { garantirTiposDocumentoPadrao } from './modules/documentos/catalogo';
 export async function bootstrap() {
   await garantirCatalogoPadrao();
   await garantirTiposDocumentoPadrao();
+  await garantirPadroesIniciais();
   await criarAdminInicial();
 }
 

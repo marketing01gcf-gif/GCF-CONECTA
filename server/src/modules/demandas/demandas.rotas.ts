@@ -4,7 +4,7 @@ import { requireCap } from '../../middleware/autenticacao';
 import { receberArquivo, sanitizarNome } from '../arquivos/upload';
 import * as demandas from './demandas.service';
 import { validar, z, zBoolQuery, zCompetencia, zId, zPaginacao } from '../../lib/validacao';
-import { GRAVIDADES, MOTIVOS_CONFERENCIA, ORIGENS_CONFERENCIA, TIPOS_DIVERGENCIA } from '../../../../shared/dominio';
+import { GRAVIDADES, MOTIVOS_CONFERENCIA, ORIGENS_CONFERENCIA, TIPOS_DIVERGENCIA, TIPOS_ENTREGA } from '../../../../shared/dominio';
 import { listarDivergencias } from '../divergencias/divergencias.consulta';
 import { resolverDivergencia } from '../divergencias/divergencias.acoes';
 import * as conferencia from '../conferencia/conferencia.service';
@@ -95,8 +95,8 @@ rotasGestorFiscal.post('/conferencia/:id/descartar', requireCap('conferencia.ope
 });
 
 rotasGestorFiscal.post('/conferencia/:id/vincular', requireCap('conferencia.operar'), async (req, res) => {
-  const { rotinaCompetenciaId } = validar(z.object({ rotinaCompetenciaId: zId }), req.body);
-  res.json(await conferencia.vincularItem(req, String(req.params.id), rotinaCompetenciaId));
+  const d = validar(z.object({ rotinaCompetenciaId: zId, tipo: z.enum(TIPOS_ENTREGA).optional(), titulo: z.string().trim().min(2).max(150).optional() }), req.body);
+  res.json(await conferencia.vincularItem(req, String(req.params.id), d.rotinaCompetenciaId, { tipo: d.tipo, titulo: d.titulo }));
 });
 
 rotasGestorFiscal.post('/conferencia/:id/reprocessar', requireCap('conferencia.operar'), async (req, res) => {

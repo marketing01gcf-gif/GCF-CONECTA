@@ -142,6 +142,7 @@ model Usuario {
   histRespNovo        HistoricoResponsabilidade[] @relation("HistRespNovo")
   histRespAlteradoPor HistoricoResponsabilidade[] @relation("HistRespAlteradoPor")
   divergenciasResolvidas Divergencia[]         @relation("DivergenciaResolvidaPor")
+  lotesEnviados       LoteDocumentos[]        @relation("LoteEnviadoPor")
   itensConferenciaResolvidos ItemConferencia[] @relation("ItemConferenciaResolvidoPor")
   convitesCriados     Convite[]               @relation("ConviteCriador")
   convitesUsados      Convite[]               @relation("ConviteUsuario")
@@ -189,6 +190,50 @@ model TipoRotina {
   rotinasEmpresa   RotinaEmpresa[]
   competencias     RotinaCompetencia[]
   documentosPadrao DocumentoPadraoRotina[]
+  padroesNome      PadraoNomeDocumento[]
+}
+
+/** Padrão de nome de arquivo para a importação em lote (ex.: prefixo SN_DAS → Simples Nacional / Guia). Editável pelo Administrador. */
+model PadraoNomeDocumento {
+  id           String     @id @default(cuid())
+  /// Início do nome do arquivo, em maiúsculas (ex.: SN_DAS). O nome esperado é PREFIXO_CNPJ_AAAA-MM.pdf
+  prefixo      String     @unique
+  tipoRotinaId String
+  tipoRotina   TipoRotina @relation(fields: [tipoRotinaId], references: [id])
+  /// GUIA | CALCULO | RECIBO | RELATORIO | OUTRO
+  tipoEntrega  String
+  /// Título da entrega; aceita {rotina} e {competencia} (ex.: "DAS {competencia}")
+  titulo       String?
+  ativo        Boolean    @default(true)
+  criadoEm     DateTime   @default(now())
+  atualizadoEm DateTime   @updatedAt
+}
+
+/** Lote de documentos enviado pela equipe (pasta, arquivos ou ZIP) — ou, no futuro, por um agente local/Domínio. */
+model LoteDocumentos {
+  id            String    @id @default(cuid())
+  enviadoPorId  String?
+  enviadoPor    Usuario?  @relation("LoteEnviadoPor", fields: [enviadoPorId], references: [id], onDelete: SetNull)
+  /// WEB (tela "Importar documentos") | API (agente local, integração com o Domínio — futuro)
+  origem        String    @default("WEB")
+  /// Nome da pasta ou do ZIP enviado
+  nome          String?
+  /// ABERTO | CONCLUIDO
+  status        String    @default("ABERTO")
+  totalArquivos Int       @default(0)
+  identificados Int       @default(0)
+  conferencia   Int       @default(0)
+  duplicados    Int       @default(0)
+  invalidos     Int       @default(0)
+  /// Arquivos de sistema (Thumbs.db, .DS_Store...) — contados e listados, não vão para a conferência
+  ignorados     Int       @default(0)
+  criadoEm      DateTime  @default(now())
+  concluidoEm   DateTime?
+
+  entregas Entrega[]
+  itens    ItemConferencia[]
+
+  @@index([criadoEm])
 }
 
 // ─────────────────────────── Documentos ───────────────────────────
@@ -452,6 +497,17 @@ model ItemConferencia {
   mensagem            String
   /// Dados originais (JSON)
   dados               String?
+  // ── Documento (origem DOCUMENTO) ──
+  loteId              String?
+  lote                LoteDocumentos?    @relation(fields: [loteId], references: [id], onDelete: SetNull)
+  /// Caminho relativo dentro da pasta/ZIP enviado
+  caminho             String?
+  nomeArquivo         String?
+  /// Conteúdo guardado no StorageService até o vínculo (vira Arquivo da empresa ao vincular)
+  chaveArmazenamento  String?            @unique
+  mime                String?
+  tamanho             Int?
+  sha256              String?
   ocorrencias         Int                @default(1)
   ultimaOcorrenciaEm  DateTime           @default(now())
   resolvidoEm         DateTime?
@@ -463,6 +519,7 @@ model ItemConferencia {
 
   @@index([status, origem])
   @@index([empresaId])
+  @@index([sha256])
 }
 
 model HistoricoStatus {
@@ -520,6 +577,7 @@ model Arquivo {
   @@index([entregaId])
   @@index([solicitacaoId])
   @@index([criadoEm])
+  @@index([sha256])
 }
 
 /// Publicação da equipe: guia, cálculo, recibo ou relatório
@@ -548,6 +606,11 @@ model Entrega {
   conferencia         String?
   /// Valor/vencimento vieram da leitura do documento e aguardam confirmação do fiscal
   sugestaoPendente    Boolean           @default(false)
+  /// Lote de documentos de origem (importação em lote)
+  loteId              String?
+  lote                LoteDocumentos?   @relation(fields: [loteId], references: [id], onDelete: SetNull)
+  /// Resultado da leitura do documento (JSON: campos encontrados, conferência do CNPJ/período)
+  leituraDocumento    String?
   // ── Rastreio da entrega (estados distintos; download NÃO é confirmação) ──
   /// Visível ao cliente a partir desta data. Nulo = "pronta para envio" (identificada, ainda não visível)
   disponibilizadaEm    DateTime?

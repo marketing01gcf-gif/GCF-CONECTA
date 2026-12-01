@@ -15,6 +15,7 @@ import { rotasDocumentosCliente, rotasDocumentosInterno } from './modules/docume
 import { rotasCalendarioCliente, rotasCalendarioInterno } from './modules/calendario/calendario.rotas';
 import { rotasIndicadores } from './modules/indicadores/indicadores.rotas';
 import { rotasGestorFiscal } from './modules/demandas/demandas.rotas';
+import { rotasLotes } from './modules/lotes/lotes.rotas';
 
 /**
  * Mapa da API:
@@ -54,6 +55,7 @@ export function montarRotas() {
   interno.use(rotasCalendarioInterno);
   interno.use(rotasIndicadores);
   interno.use(rotasGestorFiscal);
+  interno.use(rotasLotes);
   interno.use(rotasAuditoria);
   interno.use(rotasConfig);
   api.use('/interno', interno);

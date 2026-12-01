@@ -6,6 +6,9 @@ import { normalizarBusca } from '../../lib/texto';
 import { rotuloCompetencia, type MotivoConferencia, type OrigemConferencia } from '../../../../shared/dominio';
 import { auditar } from '../auditoria/auditoria.service';
 import { filtroCarteira, podeOperarEmpresa } from '../acesso/acesso.service';
+import { recalcularEvidencia } from '../evidencia/evidencia.service';
+import { reavaliarRotinas } from '../divergencias/divergencias.service';
+import { filtroCarteiraRotina } from '../rotinas/painel.service';
 
 /**
  * Área de conferência (Blocos 3 e 4): lista única de tudo o que não foi identificado
@@ -24,6 +27,14 @@ export interface DadosItemConferencia {
   titulo: string;
   mensagem: string;
   dados?: unknown;
+  /** Documento do lote (Bloco 4) */
+  loteId?: string | null;
+  caminho?: string | null;
+  nomeArquivo?: string | null;
+  chaveArmazenamento?: string | null;
+  mime?: string | null;
+  tamanho?: number | null;
+  sha256?: string | null;
 }
 
 /** Registra (ou atualiza, pela chave) um item na conferência. Itens já resolvidos não voltam a pendentes. */
@@ -52,6 +63,13 @@ export async function registrarItemConferencia(d: DadosItemConferencia, tx: Tx =
       titulo: d.titulo,
       mensagem: d.mensagem,
       dados,
+      loteId: d.loteId ?? null,
+      caminho: d.caminho ?? null,
+      nomeArquivo: d.nomeArquivo ?? null,
+      chaveArmazenamento: d.chaveArmazenamento ?? null,
+      mime: d.mime ?? null,
+      tamanho: d.tamanho ?? null,
+      sha256: d.sha256 ?? null,
     },
   });
   return { item, novo: true };
@@ -61,9 +79,15 @@ export async function registrarItemConferencia(d: DadosItemConferencia, tx: Tx =
 
 export type ItemConferenciaDb = Prisma.ItemConferenciaGetPayload<object>;
 
+export interface ExtrasVinculo {
+  /** Documento: tipo e título da entrega criada pelo vínculo */
+  tipo?: string | null;
+  titulo?: string | null;
+}
+
 export interface TratadorConferencia {
   /** Aplica o item à rotina escolhida pelo fiscal; devolve a descrição da resolução. */
-  vincular(req: Request, item: ItemConferenciaDb, rotinaCompetenciaId: string): Promise<string>;
+  vincular(req: Request, item: ItemConferenciaDb, rotinaCompetenciaId: string, extras: ExtrasVinculo): Promise<string>;
   /** Tenta identificar de novo (depois de corrigir um cadastro). */
   reprocessar(req: Request | null, item: ItemConferenciaDb): Promise<{ resolvido: boolean; mensagem: string; rotinaCompetenciaId?: string | null }>;
 }
@@ -104,8 +128,9 @@ export async function listarConferencia(usuarioId: string, visualizaTudo: boolea
       f.status === 'PENDENTE' ? { status: 'PENDENTE' } : { status: { not: 'PENDENTE' } },
       f.origem ? { origem: f.origem } : {},
       f.motivo ? { motivo: f.motivo } : {},
-      // Itens sem empresa reconhecida (ex.: CNPJ não cadastrado) são do escritório todo
-      restringir ? { OR: [{ empresaId: null }, { empresaId: { in: carteira } }] } : {},
+      // Itens sem empresa reconhecida (ex.: CNPJ não cadastrado) são do escritório todo;
+      // itens ligados a uma rotina seguem também o responsável da rotina (como no painel)
+      restringir ? { OR: [{ empresaId: null }, { empresaId: { in: carteira } }, { rotinaCompetencia: filtroCarteiraRotina(usuarioId) }] } : {},
       termo ? { OR: [{ titulo: { contains: f.busca!.trim() } }, { titulo: { contains: termo } }, { mensagem: { contains: f.busca!.trim() } }] } : {},
     ],
   };
@@ -121,7 +146,7 @@ export async function listarConferencia(usuarioId: string, visualizaTudo: boolea
       take: f.porPagina,
     }),
     prisma.itemConferencia.count({ where }),
-    prisma.itemConferencia.groupBy({ by: ['motivo'], where: { AND: [{ status: 'PENDENTE' }, restringir ? { OR: [{ empresaId: null }, { empresaId: { in: carteira } }] } : {}] }, _count: { _all: true } }),
+    prisma.itemConferencia.groupBy({ by: ['motivo'], where: { AND: [{ status: 'PENDENTE' }, restringir ? { OR: [{ empresaId: null }, { empresaId: { in: carteira } }, { rotinaCompetencia: filtroCarteiraRotina(usuarioId) }] } : {}] }, _count: { _all: true } }),
   ]);
   const empresas = new Map(
     (await prisma.empresa.findMany({ where: { id: { in: itens.map((i) => i.empresaId).filter((x): x is string => !!x) } }, select: { id: true, razaoSocial: true, cnpj: true } })).map((e) => [e.id, e]),
@@ -146,6 +171,8 @@ export async function listarConferencia(usuarioId: string, visualizaTudo: boolea
           }
         : null,
       ocorrencias: i.ocorrencias,
+      arquivo: i.nomeArquivo ? { nome: i.nomeArquivo, caminho: i.caminho, tamanho: i.tamanho, disponivel: !!i.chaveArmazenamento } : null,
+      loteId: i.loteId,
       criadoEm: i.criadoEm,
       ultimaOcorrenciaEm: i.ultimaOcorrenciaEm,
       resolvidoEm: i.resolvidoEm,
@@ -172,25 +199,39 @@ export async function opcoesVinculo(empresaId: string, competencia?: { ano: numb
 
 // ─────────── Ações ───────────
 
-async function carregarParaOperar(req: Request, id: string) {
+/** O usuário opera o item? Considera a empresa e, quando houver, o responsável da rotina ligada ao item. */
+async function podeOperarItem(req: Request, item: { empresaId: string | null; rotinaCompetenciaId: string | null }) {
+  if (!item.empresaId) return true;
+  const rc = item.rotinaCompetenciaId ? await prisma.rotinaCompetencia.findUnique({ where: { id: item.rotinaCompetenciaId }, select: { responsavelId: true } }) : null;
+  return podeOperarEmpresa(req.auth!.usuario, item.empresaId, rc?.responsavelId ?? null);
+}
+
+/** Item visível ao usuário (para consulta/download), respeitando a carteira. */
+export async function carregarVisivel(req: Request, id: string) {
   const item = await prisma.itemConferencia.findUnique({ where: { id } });
   if (!item) throw erro.naoEncontrado('Item não encontrado.');
-  if (item.empresaId && !req.auth!.capacidades.has('carteira.visualizarTudo') && !(await podeOperarEmpresa(req.auth!.usuario, item.empresaId))) {
-    throw erro.naoEncontrado('Item não encontrado.');
-  }
-  if (item.empresaId && !(await podeOperarEmpresa(req.auth!.usuario, item.empresaId))) {
-    throw erro.proibido('Este item é de uma empresa fora da sua carteira.');
-  }
+  if (!req.auth!.capacidades.has('carteira.visualizarTudo') && !(await podeOperarItem(req, item))) throw erro.naoEncontrado('Item não encontrado.');
+  return item;
+}
+
+async function carregarParaOperar(req: Request, id: string) {
+  const item = await carregarVisivel(req, id);
+  if (!(await podeOperarItem(req, item))) throw erro.proibido('Este item é de uma empresa fora da sua carteira.');
   if (item.status !== 'PENDENTE') throw erro.regra('Este item já foi resolvido.', 'JA_RESOLVIDO');
   return item;
 }
 
 async function concluir(req: Request | null, id: string, status: 'VINCULADO' | 'DESCARTADO' | 'REPROCESSADO', resolucao: string, rotinaCompetenciaId?: string | null) {
+  const antes = await prisma.itemConferencia.findUnique({ where: { id }, select: { rotinaCompetenciaId: true } });
   const r = await prisma.itemConferencia.updateMany({
     where: { id, status: 'PENDENTE' },
     data: { status, resolucao, resolvidoEm: new Date(), resolvidoPorId: req?.auth?.usuario.id ?? null, ...(rotinaCompetenciaId ? { rotinaCompetenciaId } : {}) },
   });
   if (r.count === 0) throw erro.conflito('O item foi alterado por outra pessoa. Atualize a página.');
+  // O item deixou de estar pendente: a evidência e as divergências das rotinas envolvidas mudam
+  const rotinas = [...new Set([antes?.rotinaCompetenciaId, rotinaCompetenciaId].filter((x): x is string => !!x))];
+  for (const rotinaId of rotinas) await prisma.$transaction((tx) => recalcularEvidencia(tx, rotinaId));
+  await reavaliarRotinas(rotinas);
 }
 
 export async function descartarItem(req: Request, id: string, motivo: string) {
@@ -201,9 +242,9 @@ export async function descartarItem(req: Request, id: string, motivo: string) {
   await auditar({ req, acao: 'conferencia.descartado', entidade: 'ItemConferencia', entidadeId: id, empresaId: item.empresaId, antes: { titulo: item.titulo, motivo: item.motivo }, depois: { motivoDescarte: texto } });
 }
 
-export async function vincularItem(req: Request, id: string, rotinaCompetenciaId: string) {
+export async function vincularItem(req: Request, id: string, rotinaCompetenciaId: string, extras: ExtrasVinculo = {}) {
   const item = await carregarParaOperar(req, id);
-  const descricao = await tratador(item.origem).vincular(req, item, rotinaCompetenciaId);
+  const descricao = await tratador(item.origem).vincular(req, item, rotinaCompetenciaId, extras);
   await concluir(req, id, 'VINCULADO', descricao, rotinaCompetenciaId);
   await auditar({ req, acao: 'conferencia.vinculado', entidade: 'ItemConferencia', entidadeId: id, empresaId: item.empresaId, antes: { titulo: item.titulo }, depois: { rotinaCompetenciaId, descricao } });
   return { resolucao: descricao };
