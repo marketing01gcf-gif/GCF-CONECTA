@@ -71,7 +71,8 @@ function rotinaParaCliente(r: RotinaCliente, caps: Set<CapacidadeExterna>, dataH
       valorCentavos: e.valorCentavos,
       vencimento: e.vencimento,
       observacao: e.observacao,
-      publicadoEm: e.publicadoEm,
+      // Para o cliente, "publicado" = quando ficou disponível (a preparação interna não é exposta)
+      publicadoEm: e.disponibilizadaEm ?? e.publicadoEm,
       confirmadaEm: e.confirmacoes[0]?.criadoEm ?? null,
       arquivos: e.arquivos.map(arquivoPublico),
     })),

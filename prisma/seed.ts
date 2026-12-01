@@ -302,6 +302,9 @@ async function retroagirAtual(competenciaId: string) {
       data: { docsRecebidosEm: r.docsRecebidosEm ? aceitos ?? r.docsRecebidosEm : null, docsAceitosEm: aceitos, emAndamentoEm: andamento, disponibilizadoEm: disponivel, confirmadoEm: confirmado },
     });
     await prisma.historicoStatus.updateMany({ where: { rotinaCompetenciaId: r.id, de: null }, data: { criadoEm: abertura } });
+    // Documentos recebidos: transição registrada antes do início da apuração (ordem coerente no histórico)
+    const docsEm = aceitos ? new Date(aceitos.getTime() - 2 * 3600e3) : null;
+    if (docsEm) await prisma.historicoStatus.updateMany({ where: { rotinaCompetenciaId: r.id, para: 'DOCUMENTOS_EM_ANALISE' }, data: { criadoEm: docsEm } });
     if (andamento) await prisma.historicoStatus.updateMany({ where: { rotinaCompetenciaId: r.id, para: 'EM_ANDAMENTO' }, data: { criadoEm: andamento } });
     if (disponivel) {
       await prisma.historicoStatus.updateMany({ where: { rotinaCompetenciaId: r.id, para: 'DISPONIVEL' }, data: { criadoEm: disponivel } });

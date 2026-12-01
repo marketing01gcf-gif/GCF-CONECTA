@@ -14,5 +14,5 @@
     "forceConsistentCasingInFileNames": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["server/**/*.ts", "shared/**/*.ts", "prisma/**/*.ts", "vitest.config.ts"]
+  "include": ["server/**/*.ts", "shared/**/*.ts", "prisma/**/*.ts", "vitest.config.ts", "e2e/**/*.ts", "playwright.config.ts"]
 }

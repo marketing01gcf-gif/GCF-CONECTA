@@ -74,10 +74,12 @@ O caso da especificação já vem montado: a Empresa Alfa, na competência 11/20
 | Script | O que faz |
 |---|---|
 | `npm run dev` | API (tsx watch) + interface (Vite) em modo desenvolvimento |
+| `npm run dev:reiniciar` | Encerra só os processos Node **deste projeto**, limpa os temporários do Prisma, roda `prisma generate` e sobe o `npm run dev` (opções: `-- -NovaJanela`, `-- -SemIniciar`, `-- -Simular`) |
 | `npm run build` | Gera `dist/web` (React) e `dist/server/index.js` (esbuild) |
 | `npm start` | `prisma migrate deploy` + inicia o servidor de produção |
 | `npm run seed` | Recria os dados de demonstração |
 | `npm test` | Testes automatizados (banco SQLite próprio em `prisma/test.db`) |
+| `npm run e2e` | Testes de ponta a ponta (Playwright): build + banco próprio `prisma/e2e.db` com o seed + servidor na porta 3100. Prints em `e2e/prints/` |
 | `npm run typecheck` | Verificação de tipos do servidor e da interface |
 | `npm run pacote` | Build + ZIP de deploy em `pacote/` |
 | `npm run db:migrate` | Cria uma nova migration (desenvolvimento) |
