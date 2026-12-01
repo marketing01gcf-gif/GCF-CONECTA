@@ -31,6 +31,7 @@ function cnpj(base8: string) {
 }
 
 async function limpar() {
+  await prisma.historicoResponsabilidade.deleteMany();
   await prisma.confirmacaoRecebimento.deleteMany();
   await prisma.arquivo.updateMany({ data: { substituiId: null } });
   await prisma.arquivo.deleteMany();
@@ -297,6 +298,21 @@ async function main() {
   const beta = await empresa({ razaoSocial: 'Empresa Beta Serviços Ltda', nomeFantasia: 'Beta', cnpj: cnpj('23456789'), regime: 'SIMPLES_NACIONAL', grupoId: grupo.id, responsavelFiscalId: ana.id });
   const gama = await empresa({ razaoSocial: 'Empresa Gama Indústria Ltda', nomeFantasia: 'Gama', cnpj: cnpj('34567890'), regime: 'LUCRO_PRESUMIDO', grupoId: grupo.id, responsavelFiscalId: bruno.id, municipio: 'São José de Ribamar' });
   const delta = await empresa({ razaoSocial: 'Empresa Delta Distribuidora Ltda', nomeFantasia: 'Delta', cnpj: cnpj('45678901'), regime: 'SIMPLES_NACIONAL', grupoId: grupo.id, responsavelFiscalId: bruno.id });
+
+  // Bloco 1 — responsável do grupo: Ana. Gama e Delta seguem com o Bruno como EXCEÇÃO autorizada
+  // pelo Administrador (o grupo aparece como "dividido" no painel do administrador).
+  await prisma.grupoEmpresarial.update({ where: { id: grupo.id }, data: { responsavelFiscalId: ana.id } });
+  await prisma.historicoResponsabilidade.create({ data: { alvo: 'GRUPO', grupoId: grupo.id, novoId: ana.id, alteradoPorId: admin.id, origem: 'GRUPO' } });
+  const motivoExcecao = 'Bruno acompanha as operações de indústria e distribuição do grupo desde a implantação.';
+  for (const e of [gama, delta]) {
+    await prisma.empresa.update({
+      where: { id: e.id },
+      data: { responsavelExcecao: true, responsavelExcecaoMotivo: motivoExcecao, responsavelExcecaoPorId: admin.id, responsavelExcecaoEm: new Date() },
+    });
+    await prisma.historicoResponsabilidade.create({
+      data: { alvo: 'EMPRESA', empresaId: e.id, grupoId: grupo.id, anteriorId: ana.id, novoId: bruno.id, alteradoPorId: admin.id, origem: 'FICHA', motivo: motivoExcecao, divisaoAutorizada: true },
+    });
+  }
 
   // ─── Outras ~20 empresas da carteira ───
   const nomes = [

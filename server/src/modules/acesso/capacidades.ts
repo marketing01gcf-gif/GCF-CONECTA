@@ -20,6 +20,8 @@ export const CAPACIDADES_INTERNAS = [
   'painel.visualizar',
   'carteira.visualizarTudo',
   'carteira.redistribuir',
+  /** Autorizar empresa com responsável diferente do responsável do grupo (somente Administrador) */
+  'responsabilidade.dividir',
   'empresa.visualizar',
   'empresa.gerenciar',
   'empresa.importar',

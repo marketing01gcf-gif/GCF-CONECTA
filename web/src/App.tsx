@@ -29,6 +29,8 @@ const Painel = lazy(() => import('./pages/interno/Painel').then((m) => ({ defaul
 const RotinaExecucao = lazy(() => import('./pages/interno/RotinaExecucao').then((m) => ({ default: m.RotinaExecucao })));
 const ConfigRotinas = lazy(() => import('./pages/interno/rotinas/ConfigRotinas').then((m) => ({ default: m.ConfigRotinas })));
 const Competencias = lazy(() => import('./pages/interno/rotinas/Competencias').then((m) => ({ default: m.Competencias })));
+const Grupos = lazy(() => import('./pages/interno/Grupos').then((m) => ({ default: m.Grupos })));
+const GrupoFicha = lazy(() => import('./pages/interno/GrupoFicha').then((m) => ({ default: m.GrupoFicha })));
 const ImportacaoEmpresas = lazy(() => import('./pages/interno/ImportacaoEmpresas').then((m) => ({ default: m.ImportacaoEmpresas })));
 const FilaDocumentos = lazy(() => import('./pages/interno/documentos/FilaDocumentos').then((m) => ({ default: m.FilaDocumentos })));
 const CalendarioInterno = lazy(() => import('./pages/interno/CalendarioInterno').then((m) => ({ default: m.CalendarioInterno })));
@@ -126,6 +128,8 @@ export function App() {
             <Route path="/interno/empresas/importar" element={<SomenteInterno><ImportacaoEmpresas /></SomenteInterno>} />
             <Route path="/interno/empresas" element={<SomenteInterno><Empresas /></SomenteInterno>} />
             <Route path="/interno/empresas/:id" element={<SomenteInterno><EmpresaFicha /></SomenteInterno>} />
+            <Route path="/interno/grupos" element={<SomenteInterno><Grupos /></SomenteInterno>} />
+            <Route path="/interno/grupos/:id" element={<SomenteInterno><GrupoFicha /></SomenteInterno>} />
             <Route path="/interno/vinculos" element={<SomenteInterno><Vinculos /></SomenteInterno>} />
             <Route path="/interno/usuarios" element={<SomenteInterno><Usuarios /></SomenteInterno>} />
             <Route path="/interno/auditoria" element={<SomenteInterno><Auditoria /></SomenteInterno>} />

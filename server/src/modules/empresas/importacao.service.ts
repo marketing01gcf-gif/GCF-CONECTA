@@ -10,6 +10,7 @@ import { auditar } from '../auditoria/auditoria.service';
 import { montarBusca } from './empresas.service';
 import { vincularSolicitacoesOrfas } from '../vinculos/vinculos.service';
 import { emitir } from '../../lib/eventos';
+import { avaliarConflitos, mensagemConflito, podeDividir, registrarMudancaEmpresa, type MudancaResponsavel, type PedidoDivisao } from './responsabilidade.service';
 
 /**
  * Importação em massa de empresas (CSV ou XLSX).
@@ -58,6 +59,8 @@ export interface LinhaValidada {
   acao: 'CRIAR' | 'ATUALIZAR' | 'ERRO';
   erros: string[];
   avisos: string[];
+  /** Conflito de responsabilidade de grupo (exige confirmação do Administrador) */
+  conflito: string | null;
   dados?: {
     cnpj: string;
     razaoSocial: string;
@@ -143,14 +146,20 @@ export async function lerPlanilha(conteudo: Buffer, nomeArquivo: string): Promis
   });
 }
 
-export async function validarLinhas(linhas: LinhaBruta[]): Promise<LinhaValidada[]> {
+export interface ContextoImportacao {
+  /** Usuário pode autorizar divisão de grupo (Administrador) */
+  podeDividir: boolean;
+}
+
+export async function validarLinhas(linhas: LinhaBruta[], ctx: ContextoImportacao = { podeDividir: false }): Promise<LinhaValidada[]> {
   const equipe = await prisma.usuario.findMany({ where: { tipo: 'INTERNO', status: 'ATIVO' }, select: { id: true, email: true } });
   const porEmail = new Map(equipe.map((u) => [u.email, u.id]));
   const cnpjs = linhas.map((l) => normalizarCnpj(l.cnpj ?? '')).filter(Boolean);
-  const existentes = new Set((await prisma.empresa.findMany({ where: { cnpj: { in: cnpjs } }, select: { cnpj: true } })).map((e) => e.cnpj));
+  const existentesLista = await prisma.empresa.findMany({ where: { cnpj: { in: cnpjs } }, select: { id: true, cnpj: true, responsavelFiscalId: true, grupoId: true } });
+  const existentes = new Set(existentesLista.map((e) => e.cnpj));
   const vistos = new Map<string, number>();
 
-  return linhas.map((l, i) => {
+  const validadas = linhas.map((l, i): LinhaValidada => {
     const linha = i + 2; // +1 cabeçalho, +1 base 1
     const erros: string[] = [];
     const avisos: string[] = [];
@@ -186,6 +195,7 @@ export async function validarLinhas(linhas: LinhaBruta[]): Promise<LinhaValidada
       acao,
       erros,
       avisos,
+      conflito: null,
       dados:
         acao === 'ERRO'
           ? undefined
@@ -204,6 +214,41 @@ export async function validarLinhas(linhas: LinhaBruta[]): Promise<LinhaValidada
             },
     };
   });
+
+  // ── Responsabilidade por grupo (Bloco 1) ──
+  // Responsável efetivo: o da planilha; sem ele, o atual (atualização) ou o do grupo (empresa nova).
+  const gruposExistentes = await prisma.grupoEmpresarial.findMany({ select: { id: true, nome: true, responsavelFiscalId: true } });
+  const grupoPorNome = new Map(gruposExistentes.map((g) => [normalizarBusca(g.nome), g]));
+  const porCnpj = new Map(existentesLista.map((e) => [e.cnpj, e]));
+  const mudancas: MudancaResponsavel[] = [];
+  for (const v of validadas) {
+    if (!v.dados) continue;
+    const atual = porCnpj.get(v.dados.cnpj);
+    const grupo = v.dados.grupoNome ? grupoPorNome.get(normalizarBusca(v.dados.grupoNome)) : undefined;
+    const novoGrupoId = v.dados.grupoNome ? (grupo?.id ?? null) : (atual?.grupoId ?? null);
+    if (!atual && !v.dados.responsavelFiscalId && grupo?.responsavelFiscalId) v.dados.responsavelFiscalId = grupo.responsavelFiscalId;
+    mudancas.push({
+      empresaId: atual?.id ?? null,
+      chave: String(v.linha),
+      razaoSocial: v.razaoSocial,
+      responsavelAtualId: atual?.responsavelFiscalId ?? null,
+      grupoAtualId: atual?.grupoId ?? null,
+      novoResponsavelId: v.dados.responsavelFiscalId ?? atual?.responsavelFiscalId ?? null,
+      novoGrupoId,
+    });
+  }
+  const conflitos = await avaliarConflitos(mudancas);
+  for (const c of conflitos) {
+    const v = validadas.find((x) => String(x.linha) === c.chave)!;
+    const mensagem = mensagemConflito(c, `a empresa ${v.razaoSocial}`);
+    v.conflito = mensagem;
+    if (!ctx.podeDividir) {
+      v.erros.push(`${mensagem} Somente o Administrador pode confirmar a divisão.`);
+      v.acao = 'ERRO';
+      v.dados = undefined;
+    }
+  }
+  return validadas;
 }
 
 export function resumir(linhas: LinhaValidada[]) {
@@ -215,19 +260,36 @@ export function resumir(linhas: LinhaValidada[]) {
   };
 }
 
-export async function previa(conteudo: Buffer, nome: string) {
-  const linhas = await validarLinhas(await lerPlanilha(conteudo, nome));
-  return { resumo: resumir(linhas), linhas };
+export async function previa(req: Request | undefined, conteudo: Buffer, nome: string) {
+  const linhas = await validarLinhas(await lerPlanilha(conteudo, nome), { podeDividir: podeDividir(req) });
+  // Conflitos ficam fora do "resumo" (compatibilidade do contrato da prévia)
+  return { resumo: resumir(linhas), conflitos: linhas.filter((l) => l.conflito).length, podeConfirmarDivisao: podeDividir(req), linhas };
 }
 
 /** Grava as linhas válidas da planilha (cria ou atualiza por CNPJ). Linhas com erro são ignoradas. */
-export async function confirmar(req: Request, conteudo: Buffer, nome: string) {
-  return importarDeFonte(req, fontePlanilha(conteudo, nome));
+export async function confirmar(req: Request, conteudo: Buffer, nome: string, divisao: PedidoDivisao = {}) {
+  return importarDeFonte(req, fontePlanilha(conteudo, nome), divisao);
 }
 
-/** Importa de qualquer fonte (planilha hoje; integrações no futuro). */
-export async function importarDeFonte(req: Request | undefined, fonte: FonteEmpresas) {
-  const linhas = await validarLinhas(await fonte.ler());
+/**
+ * Importa de qualquer fonte (planilha hoje; integrações no futuro).
+ * Linhas com conflito de responsabilidade só são gravadas com a divisão confirmada
+ * pelo Administrador (com motivo); sem confirmação, são ignoradas e listadas como erro.
+ */
+export async function importarDeFonte(req: Request | undefined, fonte: FonteEmpresas, divisao: PedidoDivisao = {}) {
+  const linhas = await validarLinhas(await fonte.ler(), { podeDividir: podeDividir(req) });
+  const comConflito = linhas.filter((l) => l.conflito && l.dados);
+  let motivoDivisao: string | null = null;
+  if (comConflito.length > 0 && divisao.confirmarDivisao) {
+    motivoDivisao = divisao.motivoDivisao?.trim() ?? '';
+    if (motivoDivisao.length < 10) throw erro.requisicao('Informe o motivo da divisão do grupo (mínimo de 10 caracteres).');
+  } else {
+    for (const l of comConflito) {
+      l.erros.push('Conflito de responsabilidade não confirmado: linha ignorada.');
+      l.acao = 'ERRO';
+      l.dados = undefined;
+    }
+  }
   const nome = fonte.nome;
   const validas = linhas.filter((l) => l.dados);
   const grupos = new Map<string, string>();
@@ -244,20 +306,28 @@ export async function importarDeFonte(req: Request | undefined, fonte: FonteEmpr
       grupoId = grupos.get(chave);
     }
     const dados = { ...d, busca: montarBusca(d), ...(grupoId !== undefined ? { grupoId } : {}) };
-    const existente = await prisma.empresa.findUnique({ where: { cnpj: d.cnpj }, select: { id: true } });
+    const existente = await prisma.empresa.findUnique({ where: { cnpj: d.cnpj }, select: { id: true, responsavelFiscalId: true } });
+    const motivoLinha = l.conflito ? motivoDivisao : null;
     if (existente) {
       // Atualização não apaga responsável existente quando a planilha não informa
       const { responsavelFiscalId, ...resto } = dados;
-      await prisma.empresa.update({ where: { id: existente.id }, data: { ...resto, ...(responsavelFiscalId ? { responsavelFiscalId } : {}) } });
+      await prisma.$transaction(async (tx) => {
+        await tx.empresa.update({ where: { id: existente.id }, data: { ...resto, ...(responsavelFiscalId ? { responsavelFiscalId } : {}) } });
+        await registrarMudancaEmpresa(tx, req, { empresaId: existente.id, anteriorId: existente.responsavelFiscalId, origem: 'IMPORTACAO', motivoDivisao: motivoLinha });
+      });
       atualizadas++;
     } else {
-      const e = await prisma.empresa.create({ data: dados });
+      const e = await prisma.$transaction(async (tx) => {
+        const nova = await tx.empresa.create({ data: dados });
+        await registrarMudancaEmpresa(tx, req, { empresaId: nova.id, anteriorId: null, origem: 'IMPORTACAO', motivoDivisao: motivoLinha });
+        return nova;
+      });
       await vincularSolicitacoesOrfas(e.id, e.cnpj);
       criadas++;
     }
   }
-  const resultado = { ...resumir(linhas), criadas, atualizadas, ignoradas: linhas.length - validas.length };
-  await auditar({ req, acao: 'empresa.importacao', entidade: 'Empresa', depois: { origem: nome, ...resultado } });
+  const resultado = { ...resumir(linhas), conflitos: comConflito.length, criadas, atualizadas, ignoradas: linhas.length - validas.length, divisoesAutorizadas: motivoDivisao ? comConflito.length : 0 };
+  await auditar({ req, acao: 'empresa.importacao', entidade: 'Empresa', depois: { origem: nome, ...resultado, motivoDivisao } });
   emitir('empresa.importada', { criadas, atualizadas, origem: nome });
   return { resultado, erros: linhas.filter((l) => l.acao === 'ERRO') };
 }

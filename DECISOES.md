@@ -94,3 +94,28 @@ Pontos em que a especificação estava ambígua, ou em que foi preciso escolher.
 | D54 | API documentada em Markdown (`docs/API.md`), sem OpenAPI nesta versão. | Simples de manter; o OpenAPI pode ser gerado depois a partir dos schemas zod. |
 | D55 | O pacote de deploy (`npm run pacote`) é um ZIP gerado **sem dependências externas** (`zlib` nativo). Leva o build pronto e as migrations, e o `npm start` aplica as migrations antes de subir. | O deploy por upload de ZIP na Hostinger não depende de build no servidor. |
 | D56 | Vulnerabilidades conhecidas em dependências, verificadas com `npm audit`: `deepmerge-ts`/`effect` (CLI do Prisma, usada só em build/migração com configuração local) e `uuid` (via `exceljs`, que não usa as funções afetadas). Nenhuma é explorável pelo uso do portal. A correção exige Prisma 7 (ver D01). | Risco avaliado; reavaliar a cada atualização. |
+
+---
+
+# Atualização "Gestor Fiscal / Portal do Cliente"
+
+> O sistema passa a ser um gestor de **controle e evidência**: não confia cegamente no "concluído" do gestor atual, procura a evidência (documento), controla entrega, pagamento, prazos e exceções. Quem decide é sempre o fiscal.
+
+## Ajustes manuais registrados
+
+| # | Decisão | Motivo |
+|---|---------|--------|
+| D57 | **Rate limit de login por conta + IP** (10 a cada 15 min), com teto folgado só por IP (200). MFA limitado por sessão; recuperação de senha por e-mail + IP. Complementa a D08. | Alteração feita pelo escritório depois da Etapa 5: a equipe inteira sai pelo mesmo IP público. Coberto por `server/tests/limites.test.ts`. |
+
+## Bloco 1 — Responsabilidade por grupo empresarial
+
+| # | Decisão | Motivo |
+|---|---------|--------|
+| D58 | O grupo tem `responsavelFiscalId`. Empresa com responsável diferente do responsável do grupo é uma **exceção autorizada**, marcada na própria empresa (`responsavelExcecao`, motivo, quem autorizou e quando). Uma operação que não muda responsável nem grupo nunca gera conflito (editar dados de uma exceção já autorizada não pede nova confirmação). | Exceção explícita e rastreável, sem travar a edição do dia a dia. |
+| D59 | Conflito responde **409 `CONFLITO_RESPONSABILIDADE`**, com a mensagem forte, a lista de empresas e `podeConfirmar`. Somente a capability `responsabilidade.dividir` (**só Administrador**) confirma, com motivo de pelo menos 10 caracteres; o Gestor recebe o bloqueio (e 403 se tentar confirmar). Deixar uma empresa de grupo com responsável **sem responsável** também é conflito. | Leitura literal da especificação, na opção mais segura. |
+| D60 | Empresa nova (cadastro ou importação) num grupo com responsável, **sem responsável informado, herda o responsável do grupo**. Na ficha, ao escolher o grupo, a interface sugere o responsável do grupo. | Evita conflitos artificiais ao incluir empresas. |
+| D61 | Ao definir o responsável do grupo: "aplicar a todas as empresas" (padrão na tela) ou manter as divergentes como exceções (exige Administrador). **Redefinir** o responsável do grupo reavalia todas as exceções: as que continuam diferentes precisam de nova autorização. Remover o responsável do grupo remove as marcações de exceção. | A autorização vale para a configuração do grupo em que foi dada. |
+| D62 | Importação de empresas: a linha com conflito vira erro para quem não é Administrador. Para o Administrador, ela aparece na prévia e só é gravada se ele marcar "confirmar a divisão" com motivo (o mesmo motivo vale para todas as linhas daquela importação). A contagem de conflitos fica fora de `resumo`, para preservar o contrato da prévia. | Nada é aplicado sem confirmação explícita. |
+| D63 | **Grupo dividido** = mais de um responsável distinto entre o responsável do grupo e as empresas **ativas** do grupo (`GET /grupos?divididos=true`). | Base do painel do administrador (Bloco 7). |
+| D64 | O responsável **por rotina** (`RotinaEmpresa`/`RotinaCompetencia`) não entra na regra de grupo: continua sendo a forma de delegar uma rotina específica (ex.: ISS da Beta) sem mudar o responsável da empresa. | A especificação trata do responsável da empresa (ficha, redistribuição, importação). |
+| D65 | Histórico de responsabilidade em tabela própria (`HistoricoResponsabilidade`), só por inserção, além do AuditLog. O histórico do grupo mostra as alterações do grupo e das empresas enquanto estavam nele. Fiscal sem "visualizar todas" só vê o grupo se responde pelo grupo ou por alguma empresa dele. | Rastreabilidade e isolamento de carteira (D14). |

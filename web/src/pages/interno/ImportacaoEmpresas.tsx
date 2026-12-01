@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Download, FileSpreadsheet } from 'lucide-react';
 import { api, mensagemErro } from '../../lib/api';
-import { Alerta, Badge, Botao, CabecalhoPagina, Cartao, TabelaResponsiva } from '../../components/ui';
+import { Alerta, Badge, Botao, CabecalhoPagina, CampoTexto, Cartao, Checkbox, TabelaResponsiva } from '../../components/ui';
 import { CartaoResumo } from '../cliente/Dashboard';
 
 interface Linha {
@@ -13,9 +13,12 @@ interface Linha {
   acao: 'CRIAR' | 'ATUALIZAR' | 'ERRO';
   erros: string[];
   avisos: string[];
+  conflito: string | null;
 }
 interface Previa {
   resumo: { total: number; criar: number; atualizar: number; erros: number };
+  conflitos: number;
+  podeConfirmarDivisao: boolean;
   linhas: Linha[];
 }
 
@@ -36,6 +39,8 @@ export function ImportacaoEmpresas() {
   const [erro, setErro] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(false);
   const [filtro, setFiltro] = useState<'TODAS' | 'ERRO'>('TODAS');
+  const [confirmarDivisao, setConfirmarDivisao] = useState(false);
+  const [motivoDivisao, setMotivoDivisao] = useState('');
   const qc = useQueryClient();
 
   async function enviar(etapa: 'previa' | 'confirmar') {
@@ -44,6 +49,10 @@ export function ImportacaoEmpresas() {
     setCarregando(true);
     try {
       const fd = new FormData();
+      if (etapa === 'confirmar' && confirmarDivisao) {
+        fd.append('confirmarDivisao', 'true');
+        fd.append('motivoDivisao', motivoDivisao.trim());
+      }
       fd.append('arquivo', arquivo);
       if (etapa === 'previa') {
         setResultado(null);
@@ -99,6 +108,8 @@ export function ImportacaoEmpresas() {
                   setArquivo(e.target.files?.[0] ?? null);
                   setPrevia(null);
                   setResultado(null);
+                  setConfirmarDivisao(false);
+                  setMotivoDivisao('');
                 }}
               />
             </label>
@@ -124,6 +135,19 @@ export function ImportacaoEmpresas() {
                 <CartaoResumo rotulo="Atualizações" valor={previa.resumo.atualizar} icone={<FileSpreadsheet />} cor="azul" />
                 <CartaoResumo rotulo="Com erro" valor={previa.resumo.erros} icone={<FileSpreadsheet />} cor="vermelho" ativo={filtro === 'ERRO'} aoClicar={() => setFiltro(filtro === 'ERRO' ? 'TODAS' : 'ERRO')} />
               </div>
+              {previa.conflitos > 0 && (
+                <Alerta tipo={previa.podeConfirmarDivisao ? 'aviso' : 'erro'} titulo={`${previa.conflitos} linha(s) com possível conflito de responsabilidade`}>
+                  {previa.podeConfirmarDivisao ? (
+                    <div className="mt-1 space-y-2">
+                      <p>Essas empresas pertencem a grupos com responsável definido e a planilha atribui outro fiscal. Sem confirmação, essas linhas são ignoradas.</p>
+                      <Checkbox rotulo="Confirmo a divisão desses grupos entre responsáveis (exceções autorizadas)" checked={confirmarDivisao} onChange={(e) => setConfirmarDivisao(e.target.checked)} />
+                      {confirmarDivisao && <CampoTexto rotulo="Motivo da divisão" obrigatorio value={motivoDivisao} onChange={(e) => setMotivoDivisao(e.target.value)} ajuda="Mínimo de 10 caracteres." maxLength={500} />}
+                    </div>
+                  ) : (
+                    <p>Essas linhas não serão importadas: somente o Administrador pode confirmar a divisão de um grupo entre responsáveis.</p>
+                  )}
+                </Alerta>
+              )}
               <Cartao
                 titulo="Pré-visualização"
                 semPadding
@@ -134,7 +158,7 @@ export function ImportacaoEmpresas() {
                         Relatório de erros
                       </Botao>
                     )}
-                    <Botao tamanho="sm" variante="sucesso" disabled={previa.resumo.criar + previa.resumo.atualizar === 0 || !!resultado} carregando={carregando} onClick={() => enviar('confirmar')}>
+                    <Botao tamanho="sm" variante="sucesso" disabled={previa.resumo.criar + previa.resumo.atualizar === 0 || !!resultado || (confirmarDivisao && motivoDivisao.trim().length < 10)} carregando={carregando} onClick={() => enviar('confirmar')}>
                       3. Importar {previa.resumo.criar + previa.resumo.atualizar} empresa(s)
                     </Botao>
                   </>
@@ -165,6 +189,7 @@ export function ImportacaoEmpresas() {
                             {l.avisos.map((a) => (
                               <p key={a} className="text-amber-700">{a}</p>
                             ))}
+                            {l.conflito && l.acao !== 'ERRO' && <p className="font-medium text-amber-800">{l.conflito} Requer confirmação do Administrador.</p>}
                           </td>
                         </tr>
                       ))}

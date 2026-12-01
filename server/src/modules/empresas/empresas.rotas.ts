@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { Router, type Request } from 'express';
 import { validar, z, zBoolQuery, zCnpj, zId, zPaginacao, zTextoOpcional } from '../../lib/validacao';
 import { requireCap } from '../../middleware/autenticacao';
 import { erro } from '../../lib/erros';
@@ -7,6 +7,7 @@ import { podeOperarEmpresa } from '../acesso/acesso.service';
 import { prisma } from '../../lib/prisma';
 import * as empresas from './empresas.service';
 import * as importacao from './importacao.service';
+import * as responsabilidade from './responsabilidade.service';
 import { receberArquivo } from '../arquivos/upload';
 import { sanitizarNome } from '../arquivos/upload';
 
@@ -24,7 +25,19 @@ export const zEmpresa = z.object({
   grupoId: zId.nullable().optional(),
 });
 
+/** Confirmação de divisão de grupo entre responsáveis (somente Administrador, com motivo). */
+const zDivisao = z.object({
+  confirmarDivisao: z.union([z.boolean(), z.enum(['true', 'false']).transform((v) => v === 'true')]).optional(),
+  motivoDivisao: zTextoOpcional(500),
+});
+
 export const rotasEmpresasInterno = Router();
+
+/** Fiscal sem "visualizar tudo" só enxerga empresas da própria carteira (404 nas demais). */
+async function exigirVisibilidadeEmpresa(req: Request, empresaId: string) {
+  const visualizaTudo = req.auth!.capacidades.has('carteira.visualizarTudo');
+  if (!visualizaTudo && !(await podeOperarEmpresa(req.auth!.usuario, empresaId))) throw erro.naoEncontrado('Empresa não encontrada.');
+}
 
 rotasEmpresasInterno.get('/empresas', requireCap('empresa.visualizar'), async (req, res) => {
   const f = validar(
@@ -60,43 +73,77 @@ function arquivoPlanilha(req: Express.Request) {
 
 rotasEmpresasInterno.post('/empresas/importacao/previa', requireCap('empresa.importar'), receberArquivo, async (req, res) => {
   const { conteudo, nome } = arquivoPlanilha(req);
-  res.json(await importacao.previa(conteudo, nome));
+  res.json(await importacao.previa(req, conteudo, nome));
 });
 
 rotasEmpresasInterno.post('/empresas/importacao/confirmar', requireCap('empresa.importar'), receberArquivo, async (req, res) => {
   const { conteudo, nome } = arquivoPlanilha(req);
-  res.json(await importacao.confirmar(req, conteudo, nome));
+  res.json(await importacao.confirmar(req, conteudo, nome, validar(zDivisao, req.body ?? {})));
 });
 
 rotasEmpresasInterno.get('/empresas/:id', requireCap('empresa.visualizar'), async (req, res) => {
   const id = String(req.params.id);
-  const visualizaTudo = req.auth!.capacidades.has('carteira.visualizarTudo');
-  if (!visualizaTudo && !(await podeOperarEmpresa(req.auth!.usuario, id))) throw erro.naoEncontrado('Empresa não encontrada.');
+  await exigirVisibilidadeEmpresa(req, id);
   const empresa = await empresas.obterEmpresa(id);
-  res.json({ ...empresa, podeOperar: await podeOperarEmpresa(req.auth!.usuario, id) });
+  const autorizadaPor = empresa.responsavelExcecaoPorId
+    ? await prisma.usuario.findUnique({ where: { id: empresa.responsavelExcecaoPorId }, select: { id: true, nome: true } })
+    : null;
+  res.json({ ...empresa, responsavelExcecaoPor: autorizadaPor, podeOperar: await podeOperarEmpresa(req.auth!.usuario, id) });
+});
+
+rotasEmpresasInterno.get('/empresas/:id/historico-responsabilidade', requireCap('empresa.visualizar'), async (req, res) => {
+  const id = String(req.params.id);
+  await exigirVisibilidadeEmpresa(req, id);
+  res.json(await responsabilidade.historicoEmpresa(id));
 });
 
 rotasEmpresasInterno.post('/empresas', requireCap('empresa.gerenciar'), async (req, res) => {
   const dados = validar(zEmpresa, req.body);
-  res.status(201).json(await empresas.criarEmpresa(req, dados));
+  res.status(201).json(await empresas.criarEmpresa(req, dados, validar(zDivisao, req.body)));
 });
 
 rotasEmpresasInterno.patch('/empresas/:id', requireCap('empresa.gerenciar'), async (req, res) => {
   const dados = validar(zEmpresa.partial(), req.body);
-  res.json(await empresas.atualizarEmpresa(req, String(req.params.id), dados));
+  res.json(await empresas.atualizarEmpresa(req, String(req.params.id), dados, validar(zDivisao, req.body)));
 });
 
-rotasEmpresasInterno.get('/grupos', requireCap('empresa.visualizar'), async (_req, res) => {
-  res.json(await empresas.listarGrupos());
+// ─── Grupos empresariais ───
+rotasEmpresasInterno.get('/grupos', requireCap('empresa.visualizar'), async (req, res) => {
+  const { divididos } = validar(z.object({ divididos: zBoolQuery }), req.query);
+  res.json(await empresas.listarGrupos({ divididos }));
 });
 
 rotasEmpresasInterno.get('/grupos/:id', requireCap('empresa.visualizar'), async (req, res) => {
+  const id = String(req.params.id);
   const g = await prisma.grupoEmpresarial.findUnique({
-    where: { id: String(req.params.id) },
-    include: { empresas: { select: { id: true, razaoSocial: true, cnpj: true, ativa: true }, orderBy: { razaoSocial: 'asc' } } },
+    where: { id },
+    include: {
+      responsavelFiscal: { select: { id: true, nome: true } },
+      empresas: {
+        select: {
+          id: true,
+          razaoSocial: true,
+          cnpj: true,
+          ativa: true,
+          responsavelExcecao: true,
+          responsavelExcecaoMotivo: true,
+          responsavelExcecaoEm: true,
+          responsavelFiscal: { select: { id: true, nome: true } },
+        },
+        orderBy: { razaoSocial: 'asc' },
+      },
+    },
   });
   if (!g) throw erro.naoEncontrado('Grupo não encontrado.');
-  res.json(g);
+  // Fiscal sem "visualizar tudo": só vê grupos em que responde pelo grupo ou por alguma empresa
+  if (!req.auth!.capacidades.has('carteira.visualizarTudo')) {
+    const usuarioId = req.auth!.usuario.id;
+    let visivel = g.responsavelFiscalId === usuarioId;
+    for (const e of g.empresas) if (!visivel && (await podeOperarEmpresa(req.auth!.usuario, e.id))) visivel = true;
+    if (!visivel) throw erro.naoEncontrado('Grupo não encontrado.');
+  }
+  const resumo = (await responsabilidade.resumoGrupos()).find((x) => x.id === id);
+  res.json({ ...g, responsaveis: resumo?.responsaveis ?? [], dividido: resumo?.dividido ?? false, historico: await responsabilidade.historicoGrupo(id) });
 });
 
 const zGrupo = z.object({ nome: z.string().trim().min(2).max(120), empresaIds: z.array(zId).max(1000).optional() });
@@ -108,10 +155,16 @@ rotasEmpresasInterno.post('/grupos', requireCap('grupo.gerenciar'), async (req, 
 
 rotasEmpresasInterno.patch('/grupos/:id', requireCap('grupo.gerenciar'), async (req, res) => {
   const d = validar(zGrupo, req.body);
-  res.json(await empresas.salvarGrupo(req, String(req.params.id), d.nome, d.empresaIds));
+  res.json(await empresas.salvarGrupo(req, String(req.params.id), d.nome, d.empresaIds, validar(zDivisao, req.body)));
+});
+
+/** Define o responsável do grupo; `aplicarEmpresas` aplica a todas as empresas do grupo. */
+rotasEmpresasInterno.put('/grupos/:id/responsavel', requireCap('grupo.gerenciar'), async (req, res) => {
+  const d = validar(z.object({ responsavelFiscalId: zId.nullable(), aplicarEmpresas: z.boolean().optional() }).merge(zDivisao), req.body);
+  res.json(await responsabilidade.definirResponsavelGrupo(req, String(req.params.id), d.responsavelFiscalId, d));
 });
 
 rotasEmpresasInterno.post('/carteira/redistribuir', requireCap('carteira.redistribuir'), async (req, res) => {
-  const d = validar(z.object({ empresaIds: z.array(zId).min(1).max(1000), responsavelId: zId.nullable() }), req.body);
-  res.json(await empresas.redistribuirCarteira(req, d.empresaIds, d.responsavelId));
+  const d = validar(z.object({ empresaIds: z.array(zId).min(1).max(1000), responsavelId: zId.nullable() }).merge(zDivisao), req.body);
+  res.json(await empresas.redistribuirCarteira(req, d.empresaIds, d.responsavelId, d));
 });

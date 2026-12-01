@@ -101,14 +101,19 @@ API REST/JSON servida pelo mesmo processo Node, em `/api`. Ela é usada pela int
 |---|---|---|
 | GET | `/empresas?busca=&regime=&ativa=&grupoId=&responsavelId=&minhaCarteira=` | `empresa.visualizar` |
 | GET | `/empresas/:id` | `empresa.visualizar` (com `podeOperar`) |
-| POST | `/empresas` | `empresa.gerenciar` |
-| PATCH | `/empresas/:id` | `empresa.gerenciar` |
+| POST | `/empresas` | `empresa.gerenciar` (+ `confirmarDivisao?`, `motivoDivisao?`) |
+| PATCH | `/empresas/:id` | `empresa.gerenciar` (+ `confirmarDivisao?`, `motivoDivisao?`) |
 | GET | `/empresas/importacao/modelo?formato=xlsx\|csv` | `empresa.importar` |
 | POST | `/empresas/importacao/previa` | `empresa.importar` (multipart `arquivo`): valida sem gravar |
 | POST | `/empresas/importacao/confirmar` | `empresa.importar` (multipart `arquivo`) |
-| GET | `/grupos`, `/grupos/:id` | `empresa.visualizar` |
-| POST / PATCH | `/grupos`, `/grupos/:id` | `grupo.gerenciar`: `{ nome, empresaIds? }` |
-| POST | `/carteira/redistribuir` | `carteira.redistribuir`: `{ empresaIds, responsavelId }` |
+| GET | `/empresas/:id/historico-responsabilidade` | `empresa.visualizar` (carteira) |
+| GET | `/grupos?divididos=true` | `empresa.visualizar`: resumo com `responsavelFiscal`, `responsaveis[]`, `dividido`, `excecoes` |
+| GET | `/grupos/:id` | `empresa.visualizar`: empresas, responsáveis, `dividido` e `historico` |
+| POST / PATCH | `/grupos`, `/grupos/:id` | `grupo.gerenciar`: `{ nome, empresaIds?, confirmarDivisao?, motivoDivisao? }` |
+| PUT | `/grupos/:id/responsavel` | `grupo.gerenciar`: `{ responsavelFiscalId, aplicarEmpresas?, confirmarDivisao?, motivoDivisao? }` |
+| POST | `/carteira/redistribuir` | `carteira.redistribuir`: `{ empresaIds, responsavelId, confirmarDivisao?, motivoDivisao? }` |
+
+**Responsabilidade por grupo.** Quando a operação deixaria uma empresa de grupo com responsável diferente do responsável do grupo (ficha, cadastro, redistribuição, inclusão no grupo, definição do responsável do grupo ou importação), a API responde **409 `CONFLITO_RESPONSABILIDADE`** com `detalhes: { conflitos: [{ empresaId, razaoSocial, grupo, responsavelGrupo, novoResponsavel, mensagem }], podeConfirmar }`. Somente quem tem `responsabilidade.dividir` (Administrador) reenvia com `confirmarDivisao: true` e `motivoDivisao` (mín. 10 caracteres); os demais recebem 403 `DIVISAO_NAO_AUTORIZADA`. Na importação, os campos vão no multipart da confirmação, e a prévia devolve `conflitos` e `podeConfirmarDivisao`.
 
 ### Rotinas, competências e painel
 | Método | Rota | Capability |

@@ -21,11 +21,44 @@ datasource db {
 // ─────────────────────────── Cadastros ───────────────────────────
 
 model GrupoEmpresarial {
-  id           String    @id @default(cuid())
-  nome         String
-  empresas     Empresa[]
-  criadoEm     DateTime  @default(now())
-  atualizadoEm DateTime  @updatedAt
+  id                  String    @id @default(cuid())
+  nome                String
+  /// Responsável fiscal do grupo (as empresas do grupo seguem este responsável, salvo exceção autorizada)
+  responsavelFiscalId String?
+  responsavelFiscal   Usuario?  @relation("ResponsavelGrupo", fields: [responsavelFiscalId], references: [id], onDelete: SetNull)
+  empresas            Empresa[]
+  historicoResponsabilidade HistoricoResponsabilidade[]
+  criadoEm            DateTime  @default(now())
+  atualizadoEm        DateTime  @updatedAt
+
+  @@index([responsavelFiscalId])
+}
+
+/// Histórico de responsabilidade (empresa ou grupo). Registro só por inserção.
+model HistoricoResponsabilidade {
+  id                String            @id @default(cuid())
+  /// EMPRESA | GRUPO
+  alvo              String
+  empresaId         String?
+  empresa           Empresa?          @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  /// Grupo da empresa no momento da alteração (ou o próprio grupo, quando alvo = GRUPO)
+  grupoId           String?
+  grupo             GrupoEmpresarial? @relation(fields: [grupoId], references: [id], onDelete: SetNull)
+  anteriorId        String?
+  anterior          Usuario?          @relation("HistRespAnterior", fields: [anteriorId], references: [id], onDelete: SetNull)
+  novoId            String?
+  novo              Usuario?          @relation("HistRespNovo", fields: [novoId], references: [id], onDelete: SetNull)
+  alteradoPorId     String?
+  alteradoPor       Usuario?          @relation("HistRespAlteradoPor", fields: [alteradoPorId], references: [id], onDelete: SetNull)
+  /// CADASTRO | FICHA | REDISTRIBUICAO | IMPORTACAO | GRUPO
+  origem            String
+  motivo            String?
+  /// A alteração dividiu o grupo entre responsáveis (autorizada pelo Administrador)
+  divisaoAutorizada Boolean           @default(false)
+  criadoEm          DateTime          @default(now())
+
+  @@index([empresaId, criadoEm])
+  @@index([grupoId, criadoEm])
 }
 
 model Empresa {
@@ -47,9 +80,15 @@ model Empresa {
   responsavelFiscal   Usuario?          @relation("ResponsavelFiscal", fields: [responsavelFiscalId], references: [id], onDelete: SetNull)
   grupoId             String?
   grupo               GrupoEmpresarial? @relation(fields: [grupoId], references: [id], onDelete: SetNull)
+  /// Exceção autorizada pelo Administrador: responsável diferente do responsável do grupo
+  responsavelExcecao       Boolean   @default(false)
+  responsavelExcecaoMotivo String?
+  responsavelExcecaoPorId  String?
+  responsavelExcecaoEm     DateTime?
   criadoEm            DateTime          @default(now())
   atualizadoEm        DateTime          @updatedAt
 
+  historicoResponsabilidade HistoricoResponsabilidade[]
   vinculos      VinculoUsuarioEmpresa[]
   convites      Convite[]
   rotinas       RotinaEmpresa[]
@@ -98,6 +137,10 @@ model Usuario {
   vinculos            VinculoUsuarioEmpresa[] @relation("VinculoUsuario")
   vinculosAprovados   VinculoUsuarioEmpresa[] @relation("VinculoAprovador")
   empresasResponsavel Empresa[]               @relation("ResponsavelFiscal")
+  gruposResponsavel   GrupoEmpresarial[]      @relation("ResponsavelGrupo")
+  histRespAnterior    HistoricoResponsabilidade[] @relation("HistRespAnterior")
+  histRespNovo        HistoricoResponsabilidade[] @relation("HistRespNovo")
+  histRespAlteradoPor HistoricoResponsabilidade[] @relation("HistRespAlteradoPor")
   convitesCriados     Convite[]               @relation("ConviteCriador")
   convitesUsados      Convite[]               @relation("ConviteUsuario")
   notificacoes        Notificacao[]

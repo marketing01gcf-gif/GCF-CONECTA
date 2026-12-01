@@ -6,7 +6,7 @@ import { api } from '../../lib/api';
 import { useAuth } from '../../auth/AuthContext';
 import { formatarCnpj, formatarData, formatarDataHora } from '../../lib/formato';
 import { ROTULO_PERFIL_EXTERNO, ROTULO_REGIME, type PerfilExterno } from '@shared/dominio';
-import { Abas, Badge, Botao, CabecalhoPagina, Cartao, Carregando, EstadoErro, EstadoVazio, ItemDefinicao, TabelaResponsiva, useToast } from '../../components/ui';
+import { Abas, Alerta, Badge, Botao, CabecalhoPagina, Cartao, Carregando, EstadoErro, EstadoVazio, ItemDefinicao, TabelaResponsiva, useToast } from '../../components/ui';
 import { BadgeStatusVinculo } from '../../components/status';
 import { FormEmpresa, type EmpresaInterna } from './Empresas';
 import { ModalAcaoVinculo, ModalConvite, type VinculoInterno } from './Vinculos';
@@ -14,9 +14,11 @@ import { Auditoria } from './Auditoria';
 import { AbaRotinasEmpresa } from './rotinas/AbaRotinasEmpresa';
 import { AbaHistoricoEmpresa } from './rotinas/AbaHistoricoEmpresa';
 import { AbaArquivosEmpresa } from './documentos/AbaArquivosEmpresa';
+import { TabelaHistoricoResponsabilidade, type ItemHistoricoResponsabilidade } from '../../components/responsabilidade';
 
 interface Ficha extends EmpresaInterna {
   podeOperar: boolean;
+  responsavelExcecaoPor: { id: string; nome: string } | null;
   criadoEm: string;
   vinculos: (Omit<VinculoInterno, 'empresa' | 'aprovadoPor'> & { usuario: VinculoInterno['usuario'] & { ultimoAcesso: string | null } })[];
 }
@@ -68,6 +70,7 @@ export function EmpresaFicha() {
       />
       <Abas abas={abas} ativa={aba} aoMudar={setAba} />
       {aba === 'dados' && (
+        <div className="space-y-5">
         <Cartao>
           <dl className="grid gap-4 sm:grid-cols-3">
             <ItemDefinicao rotulo="Razão social">{e.razaoSocial}</ItemDefinicao>
@@ -79,11 +82,36 @@ export function EmpresaFicha() {
             </ItemDefinicao>
             <ItemDefinicao rotulo="Inscrição estadual">{e.inscricaoEstadual ?? '—'}</ItemDefinicao>
             <ItemDefinicao rotulo="Inscrição municipal">{e.inscricaoMunicipal ?? '—'}</ItemDefinicao>
-            <ItemDefinicao rotulo="Responsável fiscal">{e.responsavelFiscal?.nome ?? '—'}</ItemDefinicao>
-            <ItemDefinicao rotulo="Grupo empresarial">{e.grupo?.nome ?? '—'}</ItemDefinicao>
+            <ItemDefinicao rotulo="Responsável fiscal">
+              {e.responsavelFiscal?.nome ?? '—'}
+              {e.responsavelExcecao && (
+                <Badge cor="ambar" className="ml-1">
+                  Exceção autorizada
+                </Badge>
+              )}
+            </ItemDefinicao>
+            <ItemDefinicao rotulo="Grupo empresarial">
+              {e.grupo ? (
+                <Link to={`/interno/grupos/${e.grupo.id}`} className="link">
+                  {e.grupo.nome}
+                </Link>
+              ) : (
+                '—'
+              )}
+            </ItemDefinicao>
+            <ItemDefinicao rotulo="Responsável do grupo">{e.grupo ? (e.grupo.responsavelFiscal?.nome ?? 'não definido') : '—'}</ItemDefinicao>
             <ItemDefinicao rotulo="Cadastrada em">{formatarData(e.criadoEm)}</ItemDefinicao>
           </dl>
+          {e.responsavelExcecao && (
+            <Alerta tipo="aviso" className="mt-4" titulo="Responsável diferente do responsável do grupo (exceção autorizada)">
+              {e.responsavelExcecaoMotivo}
+              {e.responsavelExcecaoPor && ` — autorizada por ${e.responsavelExcecaoPor.nome}`}
+              {e.responsavelExcecaoEm && ` em ${formatarDataHora(e.responsavelExcecaoEm)}`}
+            </Alerta>
+          )}
         </Cartao>
+        <HistoricoResponsabilidadeEmpresa empresaId={e.id} />
+        </div>
       )}
       {aba === 'usuarios' && <AbaUsuarios empresa={e} />}
       {aba === 'rotinas' && <AbaRotinasEmpresa empresaId={e.id} regime={e.regime} />}
@@ -100,6 +128,18 @@ export function EmpresaFicha() {
         />
       )}
     </>
+  );
+}
+
+function HistoricoResponsabilidadeEmpresa({ empresaId }: { empresaId: string }) {
+  const { data, isLoading } = useQuery({
+    queryKey: ['interno', 'empresa', empresaId, 'historico-responsabilidade'],
+    queryFn: () => api.get<ItemHistoricoResponsabilidade[]>(`/interno/empresas/${empresaId}/historico-responsabilidade`),
+  });
+  return (
+    <Cartao titulo="Histórico de responsabilidade" semPadding>
+      {isLoading ? <Carregando /> : <TabelaHistoricoResponsabilidade itens={data ?? []} />}
+    </Cartao>
   );
 }
 
