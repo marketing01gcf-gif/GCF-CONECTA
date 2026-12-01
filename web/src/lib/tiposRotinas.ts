@@ -32,6 +32,8 @@ export interface RotinaCliente {
   competencia: string;
   status: StatusRotina;
   etapa: string;
+  /** Etapa real na visão do cliente (EM_PREPARACAO, ENVIADO, VISUALIZADO...) */
+  etapaReal?: string;
   inicioPrevisto: string | null;
   vencimentoFiscal: string | null;
   disponibilizadoEm: string | null;
@@ -67,6 +69,10 @@ export interface LinhaPainel {
   confirmadoEm: string | null;
   atraso: MotivoAtraso;
   entregas: number;
+  prontasParaEnvio: number;
+  etapa: string;
+  evidencia: string;
+  situacaoGestor: string;
   documentosPendentes?: number;
   documentosEmAnalise?: number;
 }

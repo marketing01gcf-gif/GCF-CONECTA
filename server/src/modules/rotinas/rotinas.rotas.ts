@@ -111,6 +111,7 @@ rotasRotinasInterno.get('/painel', requireCap('painel.visualizar'), async (req, 
       prazoDias: z.coerce.number().int().min(0).max(90).optional(),
       atrasadas: z.enum(['TODAS', 'CLIENTE', 'INTERNO']).optional(),
       aguardandoCliente: zBoolQuery,
+      prontoParaEnvio: zBoolQuery,
       busca: z.string().trim().max(120).optional(),
       ordenar: z.enum(['empresa', 'prazo', 'vencimento']).optional(),
     }),
@@ -160,12 +161,48 @@ rotasRotinasInterno.post('/rotinas/:id/entregas', requireCap('entrega.publicar')
       valorCentavos: z.coerce.number().int().min(0).max(1e12).optional().nullable(),
       vencimento: zDataDia.optional().nullable(),
       observacao: zTextoOpcional(1000),
+      prontaParaEnvio: zBoolQuery,
     }),
     req.body,
   );
   const arquivos = ((req.files as Express.Multer.File[] | undefined) ?? []).map(validarArquivo);
-  const e = await entregas.publicarEntrega(req, String(req.params.id), d, arquivos);
+  const { prontaParaEnvio, ...dados } = d;
+  const e = await entregas.publicarEntrega(req, String(req.params.id), dados, arquivos, { prontaParaEnvio });
   res.status(201).json(e);
+});
+
+/** Ajusta uma entrega ainda pronta para envio (ex.: confirmar valor/vencimento sugeridos). */
+rotasRotinasInterno.patch('/entregas/:id', requireCap('entrega.publicar'), async (req, res) => {
+  const d = validar(
+    z.object({
+      tipo: z.enum(TIPOS_ENTREGA).optional(),
+      titulo: z.string().trim().min(2).max(150).optional(),
+      valorCentavos: z.coerce.number().int().min(0).max(1e12).nullable().optional(),
+      vencimento: zDataDia.nullable().optional(),
+      observacao: zTextoOpcional(1000),
+      confirmarSugestao: z.boolean().optional(),
+    }),
+    req.body,
+  );
+  res.json(await entregas.atualizarEntregaPronta(req, String(req.params.id), d));
+});
+
+/** Disponibiliza ao cliente entregas prontas para envio (por entrega ou por rotina — ação em lote do painel). */
+rotasRotinasInterno.post('/entregas/disponibilizar', requireCap('entrega.publicar'), async (req, res) => {
+  const d = validar(
+    z
+      .object({ entregaIds: z.array(zId).max(1000).optional(), rotinaIds: z.array(zId).max(1000).optional(), confirmarSugestoes: z.boolean().optional() })
+      .refine((v) => (v.entregaIds?.length ?? 0) + (v.rotinaIds?.length ?? 0) > 0, 'Selecione ao menos uma entrega ou rotina.'),
+    req.body,
+  );
+  res.json(await entregas.disponibilizarEntregas(req, { entregaIds: d.entregaIds, rotinaIds: d.rotinaIds }, { confirmarSugestoes: d.confirmarSugestoes }));
+});
+
+rotasRotinasInterno.post('/entregas/:id/disponibilizar', requireCap('entrega.publicar'), async (req, res) => {
+  const d = validar(z.object({ confirmarSugestao: z.boolean().optional() }), req.body ?? {});
+  const r = await entregas.disponibilizarEntregas(req, { entregaIds: [String(req.params.id)] }, { confirmarSugestoes: d.confirmarSugestao });
+  if (r.disponibilizadas === 0) throw erro.regra(r.ignoradas[0]?.motivo ?? 'Não foi possível disponibilizar a entrega.', 'NAO_DISPONIBILIZADA');
+  res.json(r);
 });
 
 rotasRotinasInterno.post('/entregas/:id/cancelar', requireCap('entrega.cancelar'), async (req, res) => {

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { AlarmClock, Building2, CheckCircle2, ClipboardCheck, FileSearch, FileUp, FolderInput, Hourglass, PackageCheck, Search } from 'lucide-react';
+import { AlarmClock, Building2, CheckCircle2, ClipboardCheck, FileSearch, FileUp, FolderInput, Hourglass, PackageCheck, Search, Send } from 'lucide-react';
 import { api, qs } from '../../lib/api';
 import { useAuth } from '../../auth/AuthContext';
 import { formatarCnpj, formatarData } from '../../lib/formato';
@@ -9,23 +9,27 @@ import { REGIMES, ROTULO_REGIME, ROTULO_STATUS_ROTINA, STATUS_ROTINA } from '@sh
 import type { LinhaPainel, TipoRotina } from '../../lib/tiposRotinas';
 import { useCompetencias, chave } from '../../lib/competencias';
 import { Badge, Botao, CabecalhoPagina, Carregando, Checkbox, cx, EstadoErro, EstadoVazio, Paginacao, TabelaResponsiva } from '../../components/ui';
-import { BadgeAtrasada, BadgeStatusRotina } from '../../components/status';
+import { BadgeAtrasada, BadgeEtapa, BadgeStatusRotina } from '../../components/status';
+import { ModalDisponibilizarLote } from '../../components/entregas';
 import { CartaoResumo } from '../cliente/Dashboard';
 import { useEquipe } from './Empresas';
 
 interface RespostaPainel {
   competencia: { id: string; ano: number; mes: number; rotulo: string } | null;
-  resumo: { empresas: number; rotinas: number; porStatus: Record<string, number>; atrasadasCliente: number; atrasadasInterno: number; novosArquivos: number } | null;
+  resumo: { empresas: number; rotinas: number; porStatus: Record<string, number>; atrasadasCliente: number; atrasadasInterno: number; novosArquivos: number; prontosParaEnvio: number } | null;
   itens: LinhaPainel[];
   total: number;
 }
 
-const PARAMS = ['competencia', 'tipoRotinaId', 'status', 'responsavelId', 'regime', 'minhaCarteira', 'novosArquivos', 'prazoDias', 'atrasadas', 'aguardandoCliente', 'busca', 'ordenar'] as const;
+const PARAMS = ['competencia', 'tipoRotinaId', 'status', 'responsavelId', 'regime', 'minhaCarteira', 'novosArquivos', 'prazoDias', 'atrasadas', 'aguardandoCliente', 'prontoParaEnvio', 'busca', 'ordenar'] as const;
 
 export function Painel() {
   const [sp, setSp] = useSearchParams();
   const [pagina, setPagina] = useState(1);
   const { tem } = useAuth();
+  const [selecionadas, setSelecionadas] = useState<Set<string>>(new Set());
+  const [disponibilizar, setDisponibilizar] = useState(false);
+  const podeDisponibilizar = tem('entrega.publicar');
   const f = Object.fromEntries(PARAMS.map((k) => [k, sp.get(k) ?? ''])) as Record<(typeof PARAMS)[number], string>;
   const competencias = useCompetencias();
   const equipe = useEquipe();
@@ -48,7 +52,7 @@ export function Painel() {
   };
   /** Cartões funcionam como filtro rápido (limpam os outros filtros de situação). */
   const filtroRapido = (m: Partial<Record<(typeof PARAMS)[number], string>>) =>
-    definir({ status: '', atrasadas: '', aguardandoCliente: '', novosArquivos: '', prazoDias: '', ...m });
+    definir({ status: '', atrasadas: '', aguardandoCliente: '', novosArquivos: '', prazoDias: '', prontoParaEnvio: '', ...m });
   const ativo = (m: Partial<Record<string, string>>) => Object.entries(m).every(([k, v]) => f[k as (typeof PARAMS)[number]] === v);
 
   const r = data?.resumo;
@@ -80,13 +84,14 @@ export function Painel() {
       />
 
       {r && (
-        <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-8">
-          <CartaoResumo rotulo="Empresas" valor={r.empresas} icone={<Building2 />} cor="marca" ativo={!f.status && !f.atrasadas && !f.aguardandoCliente && !f.novosArquivos} aoClicar={() => filtroRapido({})} ajuda="Total de empresas com rotinas na competência (limpa os filtros de situação)" />
+        <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-5 xl:grid-cols-9">
+          <CartaoResumo rotulo="Empresas" valor={r.empresas} icone={<Building2 />} cor="marca" ativo={!f.status && !f.atrasadas && !f.aguardandoCliente && !f.novosArquivos && !f.prontoParaEnvio} aoClicar={() => filtroRapido({})} ajuda="Total de empresas com rotinas na competência (limpa os filtros de situação)" />
           <CartaoResumo rotulo="Docs pendentes" valor={ps.AGUARDANDO_CLIENTE ?? 0} icone={<FileUp />} cor="ambar" ativo={ativo({ status: 'AGUARDANDO_CLIENTE' })} aoClicar={() => filtroRapido({ status: 'AGUARDANDO_CLIENTE' })} />
           <CartaoResumo rotulo="Novos arquivos" valor={r.novosArquivos} icone={<FileSearch />} cor="azul" ativo={ativo({ novosArquivos: 'true' })} aoClicar={() => filtroRapido({ novosArquivos: 'true' })} />
           <CartaoResumo rotulo="Docs em análise" valor={ps.DOCUMENTOS_EM_ANALISE ?? 0} icone={<ClipboardCheck />} cor="azul" ativo={ativo({ status: 'DOCUMENTOS_EM_ANALISE' })} aoClicar={() => filtroRapido({ status: 'DOCUMENTOS_EM_ANALISE' })} />
           <CartaoResumo rotulo="Em apuração" valor={ps.EM_ANDAMENTO ?? 0} icone={<Hourglass />} cor="indigo" ativo={ativo({ status: 'EM_ANDAMENTO' })} aoClicar={() => filtroRapido({ status: 'EM_ANDAMENTO' })} />
           <CartaoResumo rotulo="Programadas" valor={ps.PROGRAMADO ?? 0} icone={<FolderInput />} cor="cinza" ativo={ativo({ status: 'PROGRAMADO' })} aoClicar={() => filtroRapido({ status: 'PROGRAMADO' })} />
+          <CartaoResumo rotulo="Prontos para envio" valor={r.prontosParaEnvio} icone={<Send />} cor="marca" ativo={ativo({ prontoParaEnvio: 'true' })} aoClicar={() => filtroRapido({ prontoParaEnvio: 'true' })} ajuda="Documento identificado, ainda não visível ao cliente" />
           <CartaoResumo rotulo="Disponíveis / confirmadas" valor={`${ps.DISPONIVEL ?? 0} / ${ps.RECEBIMENTO_CONFIRMADO ?? 0}`} icone={<PackageCheck />} cor="verde" ativo={ativo({ status: 'DISPONIVEL' })} aoClicar={() => filtroRapido({ status: 'DISPONIVEL' })} />
           <CartaoResumo rotulo={`Atrasadas (${r.atrasadasCliente} cliente)`} valor={r.atrasadasCliente + r.atrasadasInterno} icone={<AlarmClock />} cor="vermelho" ativo={ativo({ atrasadas: 'TODAS' })} aoClicar={() => filtroRapido({ atrasadas: 'TODAS' })} />
         </div>
@@ -134,6 +139,7 @@ export function Painel() {
         <Checkbox rotulo="Somente minha carteira" checked={f.minhaCarteira === 'true'} onChange={(e) => definir({ minhaCarteira: e.target.checked ? 'true' : '' })} />
         <Checkbox rotulo="Novos arquivos" checked={f.novosArquivos === 'true'} onChange={(e) => definir({ novosArquivos: e.target.checked ? 'true' : '' })} />
         <Checkbox rotulo="Aguardando cliente" checked={f.aguardandoCliente === 'true'} onChange={(e) => definir({ aguardandoCliente: e.target.checked ? 'true' : '' })} />
+        <Checkbox rotulo="Pronto para envio" checked={f.prontoParaEnvio === 'true'} onChange={(e) => definir({ prontoParaEnvio: e.target.checked ? 'true' : '' })} />
         <label className="inline-flex items-center gap-2 text-sm text-slate-700">
           Atrasadas
           <select className="campo-input w-40 py-1" value={f.atrasadas} onChange={(e) => definir({ atrasadas: e.target.value })}>
@@ -165,6 +171,17 @@ export function Painel() {
         {isFetching && <span className="text-xs text-slate-400">atualizando...</span>}
       </div>
 
+      {podeDisponibilizar && selecionadas.size > 0 && (
+        <div className="mb-3 flex flex-wrap items-center gap-3 rounded-lg border border-marca-200 bg-marca-50 px-4 py-2 text-sm">
+          <span className="font-medium text-marca-900">{selecionadas.size} rotina(s) com documento pronto selecionada(s)</span>
+          <Botao tamanho="sm" variante="sucesso" icone={<Send className="h-4 w-4" />} onClick={() => setDisponibilizar(true)}>
+            Disponibilizar selecionados
+          </Botao>
+          <Botao tamanho="sm" variante="fantasma" onClick={() => setSelecionadas(new Set())}>
+            Limpar seleção
+          </Botao>
+        </div>
+      )}
       <div className="rounded-xl border border-slate-200 bg-white">
         {isLoading ? (
           <Carregando />
@@ -185,6 +202,25 @@ export function Painel() {
               <table className="tabela">
                 <thead>
                   <tr>
+                    {podeDisponibilizar && (
+                      <th className="w-8">
+                        <input
+                          type="checkbox"
+                          aria-label="Selecionar as rotinas desta página com documento pronto"
+                          checked={data.itens.some((l) => l.prontasParaEnvio > 0) && data.itens.filter((l) => l.prontasParaEnvio > 0).every((l) => selecionadas.has(l.id))}
+                          onChange={(e) =>
+                            setSelecionadas((atual) => {
+                              const n = new Set(atual);
+                              for (const l of data.itens.filter((x) => x.prontasParaEnvio > 0)) {
+                                if (e.target.checked) n.add(l.id);
+                                else n.delete(l.id);
+                              }
+                              return n;
+                            })
+                          }
+                        />
+                      </th>
+                    )}
                     <th>Empresa</th>
                     <th>Rotina</th>
                     <th>Responsável</th>
@@ -198,6 +234,25 @@ export function Painel() {
                     const dependeCliente = l.status === 'AGUARDANDO_CLIENTE';
                     return (
                       <tr key={l.id} className={cx(dependeCliente && 'bg-amber-50/70 hover:bg-amber-50', l.atraso && 'border-l-4 border-l-red-500')}>
+                        {podeDisponibilizar && (
+                          <td>
+                            {l.prontasParaEnvio > 0 && (
+                              <input
+                                type="checkbox"
+                                aria-label={`Selecionar ${l.empresa.razaoSocial} — ${l.rotina.nome}`}
+                                checked={selecionadas.has(l.id)}
+                                onChange={() =>
+                                  setSelecionadas((atual) => {
+                                    const n = new Set(atual);
+                                    if (n.has(l.id)) n.delete(l.id);
+                                    else n.add(l.id);
+                                    return n;
+                                  })
+                                }
+                              />
+                            )}
+                          </td>
+                        )}
                         <td>
                           <Link to={`/interno/rotinas/${l.id}`} className="link">
                             {l.empresa.razaoSocial}
@@ -215,6 +270,7 @@ export function Painel() {
                         <td>
                           <div className="flex flex-col items-start gap-1">
                             <BadgeStatusRotina status={l.status} />
+                            <BadgeEtapa etapa={l.etapa} />
                             <BadgeAtrasada motivo={l.atraso} />
                             {dependeCliente && <Badge cor="ambar">Depende do cliente</Badge>}
                           </div>
@@ -229,6 +285,16 @@ export function Painel() {
           </>
         )}
       </div>
+      {disponibilizar && (
+        <ModalDisponibilizarLote
+          rotinaIds={[...selecionadas]}
+          aoFechar={() => setDisponibilizar(false)}
+          aoConcluir={() => {
+            setSelecionadas(new Set());
+            refetch();
+          }}
+        />
+      )}
     </>
   );
 }

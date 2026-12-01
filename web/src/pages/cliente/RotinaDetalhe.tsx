@@ -7,7 +7,7 @@ import { formatarData, formatarDataHora, formatarMoeda } from '../../lib/formato
 import { ROTULO_STATUS_ROTINA, ROTULO_TIPO_ENTREGA, STATUS_ROTINA, type StatusRotina } from '@shared/dominio';
 import type { RotinaCliente } from '../../lib/tiposRotinas';
 import { Alerta, Botao, CabecalhoPagina, Cartao, Carregando, cx, EstadoErro, EstadoVazio, ItemDefinicao } from '../../components/ui';
-import { BadgeAtrasada, BadgeStatusRotina, BadgeStatusSolicitacao } from '../../components/status';
+import { BadgeAtrasada, BadgeEtapaCliente, BadgeStatusRotina, BadgeStatusSolicitacao } from '../../components/status';
 import { AcoesArquivo } from '../../components/arquivos';
 import { useConfirmarRecebimento } from './Dashboard';
 
@@ -43,6 +43,7 @@ export function RotinaDetalhe() {
         acoes={
           <div className="flex items-center gap-2">
             <BadgeStatusRotina status={r.status} />
+            {r.etapaReal && r.etapaReal !== 'EM_PREPARACAO' && <BadgeEtapaCliente etapa={r.etapaReal} />}
             <BadgeAtrasada motivo={r.atraso} />
           </div>
         }

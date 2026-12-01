@@ -17,7 +17,7 @@ rotasRotinasCliente.get('/empresas/:empresaId/dashboard', requireEmpresaAccess('
 });
 
 rotasRotinasCliente.get('/empresas/:empresaId/rotinas/:rotinaId', requireEmpresaAccess('rotina.visualizar'), async (req, res) => {
-  res.json(await cliente.detalheCliente(req.empresaAcesso!.empresaId, String(req.params.rotinaId), req.empresaAcesso!.capacidades));
+  res.json(await cliente.detalheCliente(req.empresaAcesso!.empresaId, String(req.params.rotinaId), req.empresaAcesso!.capacidades, req.auth!.usuario.id));
 });
 
 rotasRotinasCliente.post('/empresas/:empresaId/rotinas/:rotinaId/confirmar', requireEmpresaAccess('entrega.confirmar'), async (req, res) => {

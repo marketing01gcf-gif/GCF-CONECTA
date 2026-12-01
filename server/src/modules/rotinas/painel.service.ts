@@ -5,6 +5,7 @@ import { rotuloCompetencia, type MotivoAtraso, type StatusRotina } from '../../.
 import { filtroBuscaEmpresa } from '../empresas/empresas.service';
 import { filtroAtrasadas, filtroPrazoProximo, motivoAtraso } from './atraso';
 import { competenciaMaisRecente } from './competencias.service';
+import { etapaReal } from '../../../../shared/etapa';
 
 /** Rotinas visíveis a quem NÃO vê toda a carteira: as suas ou de empresas sob sua responsabilidade. */
 export function filtroCarteiraRotina(usuarioId: string): Prisma.RotinaCompetenciaWhereInput {
@@ -22,6 +23,8 @@ export interface FiltrosPainel {
   prazoDias?: number;
   atrasadas?: 'TODAS' | MotivoAtraso;
   aguardandoCliente?: boolean;
+  /** Rotinas com entrega identificada e ainda não visível ao cliente */
+  prontoParaEnvio?: boolean;
   busca?: string;
   ordenar?: 'empresa' | 'prazo' | 'vencimento';
   pagina: number;
@@ -54,6 +57,7 @@ export async function painel(usuarioId: string, visualizaTudo: boolean, f: Filtr
       f.atrasadas ? filtroAtrasadas(f.atrasadas === 'TODAS' ? undefined : f.atrasadas, dataHoje) : {},
       f.prazoDias !== undefined ? filtroPrazoProximo(f.prazoDias, dataHoje) : {},
       f.novosArquivos ? filtroNovosArquivos() : {},
+      f.prontoParaEnvio ? filtroProntoParaEnvio() : {},
     ],
   };
 
@@ -64,7 +68,7 @@ export async function painel(usuarioId: string, visualizaTudo: boolean, f: Filtr
         ? [{ vencimentoFiscal: 'asc' }, { empresa: { razaoSocial: 'asc' } }]
         : [{ empresa: { razaoSocial: 'asc' } }, { tipoRotina: { ordem: 'asc' } }];
 
-  const [itens, total, porStatus, empresasDistintas, atrasadasCliente, atrasadasInterno, novos] = await Promise.all([
+  const [itens, total, porStatus, empresasDistintas, atrasadasCliente, atrasadasInterno, novos, prontos] = await Promise.all([
     prisma.rotinaCompetencia.findMany({
       where,
       include: incluirLinhaPainel,
@@ -78,6 +82,7 @@ export async function painel(usuarioId: string, visualizaTudo: boolean, f: Filtr
     prisma.rotinaCompetencia.count({ where: { AND: [base, filtroAtrasadas('CLIENTE', dataHoje)] } }),
     prisma.rotinaCompetencia.count({ where: { AND: [base, filtroAtrasadas('INTERNO', dataHoje)] } }),
     prisma.rotinaCompetencia.count({ where: { AND: [base, filtroNovosArquivos()] } }),
+    prisma.rotinaCompetencia.count({ where: { AND: [base, filtroProntoParaEnvio()] } }),
   ]);
 
   const contagem: Record<string, number> = {};
@@ -92,12 +97,18 @@ export async function painel(usuarioId: string, visualizaTudo: boolean, f: Filtr
       atrasadasCliente,
       atrasadasInterno,
       novosArquivos: novos,
+      prontosParaEnvio: prontos,
     },
     itens: itens.map((r) => linhaPainel(r, dataHoje)),
     total,
     pagina: f.pagina,
     porPagina: f.porPagina,
   };
+}
+
+/** Rotinas com entrega "pronta para envio" (identificada, ainda não visível ao cliente). */
+export function filtroProntoParaEnvio(): Prisma.RotinaCompetenciaWhereInput {
+  return { entregas: { some: { canceladaEm: null, disponibilizadaEm: null } } };
 }
 
 /** Rotinas com arquivo novo do cliente aguardando validação da equipe. */
@@ -112,7 +123,7 @@ export const incluirLinhaPainel = {
   responsavel: { select: { id: true, nome: true } },
   competencia: true,
   solicitacoes: { select: { status: true } },
-  _count: { select: { entregas: { where: { canceladaEm: null } } } },
+  entregas: { where: { canceladaEm: null }, select: { tipo: true, disponibilizadaEm: true, visualizadaEm: true, baixadaEm: true, canceladaEm: true } },
 } satisfies Prisma.RotinaCompetenciaInclude;
 
 type LinhaBruta = Prisma.RotinaCompetenciaGetPayload<{ include: typeof incluirLinhaPainel }>;
@@ -131,7 +142,11 @@ export function linhaPainel(r: LinhaBruta, dataHoje: Date) {
     disponibilizadoEm: r.disponibilizadoEm,
     confirmadoEm: r.confirmadoEm,
     atraso: motivoAtraso(r, dataHoje),
-    entregas: r._count.entregas,
+    entregas: r.entregas.length,
+    prontasParaEnvio: r.entregas.filter((e) => !e.disponibilizadaEm).length,
+    etapa: etapaReal({ status: r.status, entregas: r.entregas }),
+    evidencia: r.evidencia,
+    situacaoGestor: r.situacaoGestor,
     documentosPendentes: r.solicitacoes.filter((s) => s.status === 'PENDENTE' || s.status === 'COMPLEMENTO_SOLICITADO').length,
     documentosEmAnalise: r.solicitacoes.filter((s) => s.status === 'EM_ANALISE').length,
   };

@@ -54,7 +54,7 @@ export async function executarAlertasDiarios(dataHoje: Date = hoje()) {
 
   // ── Cliente: guias disponíveis (não confirmadas) com vencimento próximo ──
   const entregas = await prisma.entrega.findMany({
-    where: { canceladaEm: null, vencimento: { gte: dataHoje, lte: limite }, rotinaCompetencia: { status: 'DISPONIVEL' } },
+    where: { canceladaEm: null, disponibilizadaEm: { not: null }, vencimento: { gte: dataHoje, lte: limite }, rotinaCompetencia: { status: 'DISPONIVEL' } },
     include: { rotinaCompetencia: { include: incluir } },
   });
   const venc: Agrupado = new Map();

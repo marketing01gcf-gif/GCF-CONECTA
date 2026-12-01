@@ -97,7 +97,10 @@ async function mover(rotinaId: string, para: StatusRotina, ator: 'SISTEMA' | 'IN
   await prisma.$transaction((tx) => transicionar(tx, { rotinaId, para, ator, usuarioId }));
 }
 
-async function publicar(rotinaId: string, fiscalId: string) {
+/** Empresas com usuários do cliente (para o rastreio "notificado"). Preenchido em main(). */
+const empresasComCliente = new Set<string>();
+
+async function publicar(rotinaId: string, fiscalId: string, opcoes: { pronta?: boolean } = {}) {
   const rc = await prisma.rotinaCompetencia.findUniqueOrThrow({ where: { id: rotinaId }, include: { tipoRotina: true, competencia: true, empresa: true } });
   const comp = `${String(rc.competencia.mes).padStart(2, '0')}/${rc.competencia.ano}`;
   const valor = Math.round((150 + rnd() * 4800) * 100);
@@ -118,6 +121,9 @@ async function publicar(rotinaId: string, fiscalId: string) {
         valorCentavos: valor,
         vencimento: rc.vencimentoFiscal,
         publicadoPorId: fiscalId,
+        origem: 'MANUAL',
+        conferencia: 'MANUAL',
+        ...(opcoes.pronta ? {} : { disponibilizadaEm: new Date(), disponibilizadaPorId: fiscalId, notificadaEm: empresasComCliente.has(rc.empresaId) ? new Date() : null }),
       },
     });
     await gravarArquivo(
@@ -125,7 +131,8 @@ async function publicar(rotinaId: string, fiscalId: string) {
       { empresaId: rc.empresaId, competenciaId: rc.competenciaId, rotinaCompetenciaId: rc.id, entregaId: e.id, origem: 'ESCRITORIO', enviadoPorId: fiscalId },
       tx,
     );
-    await transicionar(tx, { rotinaId: rc.id, para: 'DISPONIVEL', ator: 'SISTEMA', usuarioId: fiscalId });
+    if (!opcoes.pronta) await transicionar(tx, { rotinaId: rc.id, para: 'DISPONIVEL', ator: 'SISTEMA', usuarioId: fiscalId });
+    await tx.rotinaCompetencia.update({ where: { id: rc.id }, data: { evidencia: 'IDENTIFICADA', evidenciaAtualizadaEm: new Date() } });
   });
 }
 
@@ -211,7 +218,9 @@ async function retroagirDatas(competenciaId: string) {
       if (data) await prisma.historicoStatus.updateMany({ where: { rotinaCompetenciaId: r.id, para }, data: { criadoEm: data } });
     }
     if (disponivel) {
-      await prisma.entrega.updateMany({ where: { rotinaCompetenciaId: r.id }, data: { publicadoEm: disponivel } });
+      await prisma.entrega.updateMany({ where: { rotinaCompetenciaId: r.id }, data: { publicadoEm: disponivel, disponibilizadaEm: disponivel } });
+      await retroagirRastreio(r.id, r.empresaId, disponivel, confirmado);
+      await prisma.rotinaCompetencia.update({ where: { id: r.id }, data: { evidenciaAtualizadaEm: disponivel } });
       await prisma.arquivo.updateMany({ where: { rotinaCompetenciaId: r.id, origem: 'ESCRITORIO' }, data: { criadoEm: disponivel } });
     }
     // Documentos: solicitados na abertura, enviados alguns dias depois, aceitos no dia seguinte
@@ -239,6 +248,38 @@ async function retroagirDatas(competenciaId: string) {
   await prisma.competencia.update({ where: { id: competenciaId }, data: { abertaEm: new Date(Date.UTC(rotinas[0]?.competencia.ano ?? 2026, rotinas[0]?.competencia.mes ?? 1, 1, 11)) } });
 }
 
+/**
+ * Rastreio da entrega (Bloco 2.4) coerente com as datas: notificado na disponibilização;
+ * visualizado e baixado antes da confirmação; parte das não confirmadas já foi visualizada.
+ */
+async function retroagirRastreio(rotinaId: string, empresaId: string, disponivel: Date, confirmado: Date | null) {
+  const entregas = await prisma.entrega.findMany({ where: { rotinaCompetenciaId: rotinaId, disponibilizadaEm: { not: null } } });
+  const cliente = await prisma.vinculoUsuarioEmpresa.findFirst({ where: { empresaId, status: 'APROVADO' }, select: { usuarioId: true } });
+  for (const e of entregas) {
+    const notificada = empresasComCliente.has(empresaId) ? disponivel : null;
+    let vis: Date | null = null;
+    let baixou: Date | null = null;
+    if (cliente && confirmado) {
+      vis = new Date(disponivel.getTime() + (confirmado.getTime() - disponivel.getTime()) * 0.3);
+      baixou = new Date(disponivel.getTime() + (confirmado.getTime() - disponivel.getTime()) * 0.6);
+    } else if (cliente && rnd() < 0.5) {
+      vis = new Date(Math.min(Date.now() - 600e3, disponivel.getTime() + (1 + rnd() * 20) * 3600e3));
+      if (rnd() < 0.5) baixou = new Date(Math.min(Date.now() - 300e3, vis.getTime() + 300e3));
+    }
+    await prisma.entrega.update({
+      where: { id: e.id },
+      data: {
+        notificadaEm: notificada,
+        visualizadaEm: vis,
+        visualizadaPorId: vis ? cliente!.usuarioId : null,
+        baixadaEm: baixou,
+        baixadaPorId: baixou ? cliente!.usuarioId : null,
+        downloads: baixou ? 1 + Math.floor(rnd() * 2) : 0,
+      },
+    });
+  }
+}
+
 /** Competência corrente: espalha os eventos pelos últimos dias (sem datas no futuro). */
 async function retroagirAtual(competenciaId: string) {
   const agora = Date.now();
@@ -264,7 +305,9 @@ async function retroagirAtual(competenciaId: string) {
     if (andamento) await prisma.historicoStatus.updateMany({ where: { rotinaCompetenciaId: r.id, para: 'EM_ANDAMENTO' }, data: { criadoEm: andamento } });
     if (disponivel) {
       await prisma.historicoStatus.updateMany({ where: { rotinaCompetenciaId: r.id, para: 'DISPONIVEL' }, data: { criadoEm: disponivel } });
-      await prisma.entrega.updateMany({ where: { rotinaCompetenciaId: r.id }, data: { publicadoEm: disponivel } });
+      await prisma.entrega.updateMany({ where: { rotinaCompetenciaId: r.id, disponibilizadaEm: { not: null } }, data: { publicadoEm: disponivel, disponibilizadaEm: disponivel } });
+      await prisma.rotinaCompetencia.update({ where: { id: r.id }, data: { evidenciaAtualizadaEm: disponivel } });
+      await retroagirRastreio(r.id, r.empresaId, disponivel, confirmado);
     }
     if (confirmado) {
       await prisma.historicoStatus.updateMany({ where: { rotinaCompetenciaId: r.id, para: 'RECEBIMENTO_CONFIRMADO' }, data: { criadoEm: confirmado } });
@@ -379,6 +422,9 @@ async function main() {
     data: { empresaId: delta.id, perfil: 'RESPONSAVEL', codigoHash: sha256(normalizarCodigo(codigoDelta)), codigoFinal: codigoDelta.slice(-4), validoAte: somarDias(new Date(), 30), criadoPorId: admin.id },
   });
 
+  for (const v of await prisma.vinculoUsuarioEmpresa.findMany({ where: { status: 'APROVADO' }, select: { empresaId: true } })) if (v.empresaId) empresasComCliente.add(v.empresaId);
+  for (const e of [alfa, beta, gama, delta]) empresasComCliente.add(e.id); // Administrador do grupo vê todas
+
   // ─── Rotinas aplicáveis a cada empresa ───
   const tipos = Object.fromEntries((await prisma.tipoRotina.findMany()).map((t) => [t.codigo, t]));
   const todas = [alfa, beta, gama, delta, ...outras];
@@ -440,6 +486,16 @@ async function main() {
   // Parcelamento da Alfa: guia disponível aguardando confirmação (demonstra o botão "Confirmar recebimento").
   if (parcelamentoAlfa.status === 'PROGRAMADO') await mover(parcelamentoAlfa.id, 'EM_ANDAMENTO', 'INTERNO', ana.id);
   if (parcelamentoAlfa.status !== 'DISPONIVEL') await publicar(parcelamentoAlfa.id, ana.id);
+  // Bloco 2.3 — documentos "prontos para envio" (identificados, ainda não visíveis ao cliente)
+  // (uma delas ainda "Programada": ao disponibilizar, o sistema avança Programado → Em andamento → Disponível)
+  const emApuracao = await prisma.rotinaCompetencia.findMany({
+    where: { competenciaId: dasAlfa11.competenciaId, status: 'EM_ANDAMENTO', NOT: { id: parcelamentoAlfa.id } },
+    orderBy: { empresa: { razaoSocial: 'asc' } },
+    take: 4,
+  });
+  const programada = await prisma.rotinaCompetencia.findFirst({ where: { competenciaId: dasAlfa11.competenciaId, status: 'PROGRAMADO' }, orderBy: { empresa: { razaoSocial: 'asc' } } });
+  for (const r of [...emApuracao, ...(programada ? [programada] : [])]) await publicar(r.id, fiscalDe(r), { pronta: true });
+
   await retroagirAtual(dasAlfa11.competenciaId);
 
   await prisma.auditLog.deleteMany(); // a auditoria começa limpa no ambiente de demonstração

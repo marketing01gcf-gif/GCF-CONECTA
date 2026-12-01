@@ -149,6 +149,9 @@ model Usuario {
   historicoStatus     HistoricoStatus[]
   arquivosEnviados    Arquivo[]               @relation("ArquivoEnviadoPor")
   entregasPublicadas  Entrega[]               @relation("EntregaPublicadaPor")
+  entregasDisponibilizadas Entrega[]          @relation("EntregaDisponibilizadaPor")
+  entregasVisualizadas Entrega[]              @relation("EntregaVisualizadaPor")
+  entregasBaixadas    Entrega[]               @relation("EntregaBaixadaPor")
   confirmacoes        ConfirmacaoRecebimento[]
   solicitacoesAnalisadas SolicitacaoDocumento[] @relation("SolicitacaoAnalisadaPor")
 
@@ -348,6 +351,22 @@ model RotinaCompetencia {
   /// Nunca visível ao cliente
   observacoesInternas  String?
   observacoesCliente   String?
+  // ── Situação informada pelo gestor atual (sistema de tarefas do escritório) ──
+  /// NAO_INFORMADO | PENDENTE | CONCLUIDO_INFORMADO
+  situacaoGestor             String    @default("NAO_INFORMADO")
+  /// Data informada pelo gestor atual (ex.: data de conclusão)
+  situacaoGestorData         DateTime?
+  /// Origem da informação (ex.: "planilha:demandas.xlsx")
+  situacaoGestorOrigem       String?
+  situacaoGestorAtualizadaEm DateTime?
+  /// Identificador da demanda no gestor atual
+  idExternoGestor            String?
+  // ── Evidência (documento correspondente) ──
+  /// NAO_LOCALIZADA | EM_CONFERENCIA | IDENTIFICADA | DIVERGENTE
+  evidencia                  String    @default("NAO_LOCALIZADA")
+  evidenciaAtualizadaEm      DateTime?
+  /// Data recomendada de entrega ao cliente (meta interna) — nunca exibida ao cliente
+  dataRecomendada            DateTime?
   criadoEm             DateTime      @default(now())
   atualizadoEm         DateTime      @updatedAt
 
@@ -359,9 +378,11 @@ model RotinaCompetencia {
   @@unique([rotinaEmpresaId, competenciaId])
   @@index([empresaId, competenciaId])
   @@index([competenciaId, status])
+  @@index([competenciaId, evidencia])
   @@index([responsavelId])
   @@index([prazoInterno])
   @@index([vencimentoFiscal])
+  @@index([dataRecomendada])
 }
 
 model HistoricoStatus {
@@ -441,6 +462,28 @@ model Entrega {
   canceladaEm         DateTime?
   canceladaPorId      String?
   motivoCancelamento  String?
+  /// MANUAL (publicação da equipe) | LOTE (importação de documentos) | CONFERENCIA (vínculo manual)
+  origem              String            @default("MANUAL")
+  /// Como o documento foi conferido: CONTEUDO | APENAS_NOME | MANUAL
+  conferencia         String?
+  /// Valor/vencimento vieram da leitura do documento e aguardam confirmação do fiscal
+  sugestaoPendente    Boolean           @default(false)
+  // ── Rastreio da entrega (estados distintos; download NÃO é confirmação) ──
+  /// Visível ao cliente a partir desta data. Nulo = "pronta para envio" (identificada, ainda não visível)
+  disponibilizadaEm    DateTime?
+  disponibilizadaPorId String?
+  disponibilizadaPor   Usuario?         @relation("EntregaDisponibilizadaPor", fields: [disponibilizadaPorId], references: [id], onDelete: SetNull)
+  /// Notificação criada (in-app/e-mail) para ao menos um usuário do cliente
+  notificadaEm         DateTime?
+  /// Primeira vez que o cliente abriu o detalhe da rotina ou pré-visualizou o arquivo
+  visualizadaEm        DateTime?
+  visualizadaPorId     String?
+  visualizadaPor       Usuario?         @relation("EntregaVisualizadaPor", fields: [visualizadaPorId], references: [id], onDelete: SetNull)
+  /// Primeiro download pelo cliente (e total de downloads)
+  baixadaEm            DateTime?
+  baixadaPorId         String?
+  baixadaPor           Usuario?         @relation("EntregaBaixadaPor", fields: [baixadaPorId], references: [id], onDelete: SetNull)
+  downloads            Int              @default(0)
 
   arquivos      Arquivo[]
   confirmacoes  ConfirmacaoRecebimento[]
@@ -448,6 +491,7 @@ model Entrega {
   @@index([rotinaCompetenciaId])
   @@index([empresaId, competenciaId])
   @@index([vencimento])
+  @@index([disponibilizadaEm])
 }
 
 /// Ciência do cliente (distinta da conclusão técnica)

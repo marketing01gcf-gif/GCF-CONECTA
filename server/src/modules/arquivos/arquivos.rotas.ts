@@ -7,6 +7,7 @@ import { requireEmpresaAccess } from '../../middleware/empresaAcesso';
 import { podeOperarEmpresa } from '../acesso/acesso.service';
 import { auditar } from '../auditoria/auditoria.service';
 import { enviarArquivo } from './arquivos.service';
+import { registrarAcessoArquivoCliente } from '../entregas/entregas.service';
 
 const zInline = z.object({ inline: zBoolQuery });
 
@@ -23,9 +24,14 @@ rotasArquivosCliente.get('/empresas/:empresaId/arquivos/:arquivoId', requireEmpr
   const arquivo = await prisma.arquivo.findFirst({
     // empresaId da rota (já validado) + id do arquivo: trocar IDs não alcança outra empresa
     where: { id: String(req.params.arquivoId), empresaId },
-    include: { entrega: { select: { canceladaEm: true } } },
+    include: { entrega: { select: { canceladaEm: true, disponibilizadaEm: true } } },
   });
   if (!arquivo) throw erro.naoEncontrado('Arquivo não encontrado.');
+  // Entrega "pronta para envio" (ainda não disponibilizada) não existe para o cliente.
+  if (arquivo.entregaId && !arquivo.entrega?.disponibilizadaEm) {
+    await auditar({ req, acao: 'acesso.negado', entidade: 'Arquivo', entidadeId: arquivo.id, empresaId, depois: { motivo: 'entrega_nao_disponibilizada' } });
+    throw erro.naoEncontrado('Arquivo não encontrado.');
+  }
 
   // Arquivo de entrega (guia/cálculo) → exige 'entrega.visualizar' e entrega ativa.
   // Arquivo enviado pelo cliente → exige 'documento.visualizar'.
@@ -38,6 +44,10 @@ rotasArquivosCliente.get('/empresas/:empresaId/arquivos/:arquivoId', requireEmpr
     throw erro.proibido('Seu perfil nesta empresa não permite acessar este arquivo.');
   }
   const { inline } = validar(zInline, req.query);
+  if (arquivo.removidoEm) throw erro.regra('Este arquivo foi removido pela política de retenção.');
+  // Rastreio (Bloco 2.4): pré-visualização = visualizado; download = baixado (NÃO é confirmação).
+  // Registrado antes do envio do conteúdo (permissão já verificada).
+  if (ehEntrega) await registrarAcessoArquivoCliente(req.auth!.usuario.id, arquivo, inline).catch((e) => console.error('[rastreio] falha ao registrar acesso', e));
   await enviarArquivo(req, res, arquivo, inline);
 });
 

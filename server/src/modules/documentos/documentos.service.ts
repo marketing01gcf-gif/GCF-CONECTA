@@ -444,7 +444,7 @@ export async function arquivosDaEmpresa(empresaId: string, competencia?: { ano: 
     include: {
       enviadoPor: { select: { nome: true } },
       solicitacao: { select: { titulo: true, status: true } },
-      entrega: { select: { titulo: true, canceladaEm: true } },
+      entrega: { select: { titulo: true, canceladaEm: true, disponibilizadaEm: true } },
       rotinaCompetencia: { select: { id: true, competencia: true, tipoRotina: { select: { nome: true } } } },
     },
     orderBy: { criadoEm: 'desc' },
@@ -453,7 +453,7 @@ export async function arquivosDaEmpresa(empresaId: string, competencia?: { ano: 
   return arquivos.map((a) => ({
     ...arquivoPublico(a),
     sha256: a.sha256,
-    referencia: a.entrega ? `Entrega: ${a.entrega.titulo}${a.entrega.canceladaEm ? ' (cancelada)' : ''}` : (a.solicitacao?.titulo ?? '—'),
+    referencia: a.entrega ? `Entrega: ${a.entrega.titulo}${a.entrega.canceladaEm ? ' (cancelada)' : !a.entrega.disponibilizadaEm ? ' (pronta para envio)' : ''}` : (a.solicitacao?.titulo ?? '—'),
     statusSolicitacao: a.solicitacao?.status ?? null,
     rotina: a.rotinaCompetencia ? { id: a.rotinaCompetencia.id, nome: a.rotinaCompetencia.tipoRotina.nome, competencia: rotuloCompetencia(a.rotinaCompetencia.competencia) } : null,
   }));

@@ -64,9 +64,9 @@ API REST/JSON servida pelo mesmo processo Node, em `/api`. Ela é usada pela int
 | GET | `/empresas/:empresaId` | `empresa.visualizar` | Dados da empresa e perfis |
 | GET | `/empresas/:empresaId/competencias` | `empresa.visualizar` | Competências com rotinas |
 | GET | `/empresas/:empresaId/dashboard?competencia=` | `rotina.visualizar` | Cartões e rotinas (sem dados internos) |
-| GET | `/empresas/:empresaId/rotinas/:rotinaId` | `rotina.visualizar` | Detalhe, linha do tempo, solicitações e entregas |
+| GET | `/empresas/:empresaId/rotinas/:rotinaId` | `rotina.visualizar` | Detalhe, linha do tempo, solicitações e entregas **disponibilizadas**; `etapaReal` (EM_PREPARACAO, ENVIADO, VISUALIZADO, RECEBIDO...). Abrir o detalhe registra "visualizado" (perfis com `entrega.visualizar`). |
 | POST | `/empresas/:empresaId/rotinas/:rotinaId/confirmar` | `entrega.confirmar` | Confirma o recebimento (todas as entregas ativas) |
-| GET | `/empresas/:empresaId/arquivos/:arquivoId?inline=1` | `entrega.visualizar` (guias) / `documento.visualizar` (documentos) | Download auditado; `inline` só para PDF e imagem |
+| GET | `/empresas/:empresaId/arquivos/:arquivoId?inline=1` | `entrega.visualizar` (guias) / `documento.visualizar` (documentos) | Download auditado; `inline` só para PDF e imagem. Arquivo de entrega **pronta para envio** → 404. Registra o rastreio: `inline` = visualizado; download = baixado (+ contador). **Download não confirma o recebimento.** |
 | GET | `/empresas/:empresaId/documentos?competencia=` | `documento.visualizar` | Central de Documentos |
 | POST | `/empresas/:empresaId/solicitacoes/:solicitacaoId/arquivos` | `documento.enviar` | Multipart: `arquivo`, `substituiArquivoId?` |
 | POST | `/empresas/:empresaId/documentos/avulso` | `documento.enviar` | Multipart: `arquivo`, `rotinaCompetenciaId`, `descricao` |
@@ -127,12 +127,15 @@ API REST/JSON servida pelo mesmo processo Node, em `/api`. Ela é usada pela int
 | GET | `/empresas/:empresaId/historico` | `empresa.visualizar` |
 | GET | `/competencias` | (interno) |
 | POST | `/competencias/abrir` | `competencia.abrir`: `{ competencia, regime?, empresaIds? }` (idempotente) |
-| GET | `/painel?competencia=&tipoRotinaId=&status=&responsavelId=&regime=&minhaCarteira=&novosArquivos=&prazoDias=&atrasadas=TODAS\|CLIENTE\|INTERNO&aguardandoCliente=&busca=&ordenar=` | `painel.visualizar` |
-| GET | `/rotinas/:id` | `painel.visualizar` (com `transicoes` permitidas e `podeOperar`) |
+| GET | `/painel?competencia=&tipoRotinaId=&status=&responsavelId=&regime=&minhaCarteira=&novosArquivos=&prazoDias=&atrasadas=TODAS\|CLIENTE\|INTERNO&aguardandoCliente=&prontoParaEnvio=&busca=&ordenar=` | `painel.visualizar`. Cada linha traz `etapa`, `evidencia`, `situacaoGestor` e `prontasParaEnvio`; o resumo traz `prontosParaEnvio`. |
+| GET | `/rotinas/:id` | `painel.visualizar` (com `transicoes`, `podeOperar`, `etapa`, `evidencia`, `situacaoGestor*` e, em cada entrega, `prontaParaEnvio` e o rastreio: `disponibilizadaEm/Por`, `notificadaEm`, `visualizadaEm/Por`, `baixadaEm/Por`, `downloads`, `confirmacoes`) |
 | POST | `/rotinas/:id/status` | `rotina.alterarStatus`: `{ para, justificativa? }` |
 | PATCH | `/rotinas/:id` | `rotina.observar`: observações e datas da competência |
 | PATCH | `/rotinas/:id/responsavel` | `carteira.redistribuir` |
-| POST | `/rotinas/:id/entregas` | `entrega.publicar` (multipart: `arquivo` ×1–10, `tipo`, `titulo`, `valorCentavos?`, `vencimento?`, `observacao?`) |
+| POST | `/rotinas/:id/entregas` | `entrega.publicar` (multipart: `arquivo` ×1–10, `tipo`, `titulo`, `valorCentavos?`, `vencimento?`, `observacao?`, `prontaParaEnvio?`). Sem `prontaParaEnvio`, exige "Em andamento" e nasce disponibilizada; com `prontaParaEnvio=true`, fica invisível ao cliente em qualquer status. |
+| PATCH | `/entregas/:id` | `entrega.publicar`: ajusta entrega **pronta** (`tipo?`, `titulo?`, `valorCentavos?`, `vencimento?`, `observacao?`, `confirmarSugestao?`). Disponibilizada → 422. |
+| POST | `/entregas/disponibilizar` | `entrega.publicar`: `{ entregaIds? , rotinaIds?, confirmarSugestoes? }` → `{ disponibilizadas, ignoradas: [{ entregaId, titulo, empresa, motivo }] }` |
+| POST | `/entregas/:id/disponibilizar` | `entrega.publicar`: `{ confirmarSugestao? }` (422 `NAO_DISPONIBILIZADA` com o motivo, se não for possível) |
 | POST | `/entregas/:id/cancelar` | `entrega.cancelar`: `{ motivo }` |
 | GET | `/arquivos/:id?inline=1` | `arquivo.baixar` (download auditado) |
 
@@ -183,6 +186,8 @@ PROGRAMADO → AGUARDANDO_CLIENTE → DOCUMENTOS_EM_ANALISE → EM_ANDAMENTO →
 
 "Atrasada" não é status: é calculada pela data (prazo interno ou vencimento vencido antes de Disponível).
 
+**Dimensões separadas do status** (Gestor Fiscal): `situacaoGestor` (NAO_INFORMADO | PENDENTE | CONCLUIDO_INFORMADO), `evidencia` (NAO_LOCALIZADA | EM_CONFERENCIA | IDENTIFICADA | DIVERGENTE) e a **etapa real** (`shared/etapa.ts`): APURACAO_NAO_IDENTIFICADA → DOCUMENTO_PRONTO → ENVIADO → VISUALIZADO → RECEBIDO → PAGAMENTO_PENDENTE → PAGO.
+
 ## Eventos de domínio (para integrações)
 
 `server/src/lib/eventos.ts`. Os eventos são emitidos **depois** do commit. Uma integração assina sem alterar as regras de negócio:
@@ -195,5 +200,7 @@ PROGRAMADO → AGUARDANDO_CLIENTE → DOCUMENTOS_EM_ANALISE → EM_ANDAMENTO →
 | `documento.analisado` | `solicitacaoId, empresaId, rotinaId, resultado` |
 | `entrega.publicada` | `entregaId, rotinaId, empresaId, tipo, valorCentavos` |
 | `entrega.cancelada` | `entregaId, rotinaId, empresaId, motivo` |
+| `entrega.preparada` | `entregaId, rotinaId, empresaId, tipo, origem` (pronta para envio, invisível ao cliente) |
+| `entrega.disponibilizada` | `entregaId, rotinaId, empresaId, tipo, automatico` (pronta → visível ao cliente) |
 | `entrega.recebimentoConfirmado` | `rotinaId, empresaId, usuarioId` |
 | `empresa.importada` | `criadas, atualizadas, origem` |

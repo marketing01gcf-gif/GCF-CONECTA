@@ -73,14 +73,16 @@ export async function calendarioCliente(empresaId: string, caps: Set<CapacidadeE
       where: {
         empresaId,
         canceladaEm: null,
-        OR: [{ vencimento: { gte: de, lt: fimExclusivo } }, { publicadoEm: { gte: de, lt: fimExclusivo } }],
+        disponibilizadaEm: { not: null },
+        OR: [{ vencimento: { gte: de, lt: fimExclusivo } }, { disponibilizadaEm: { gte: de, lt: fimExclusivo } }],
       },
       include: { rotinaCompetencia: { include: incluir } },
     });
     for (const e of entregas) {
       const r = e.rotinaCompetencia;
       const base = { rotinaId: r.id, status: r.status, concluido: r.status === 'RECEBIMENTO_CONFIRMADO', atraso: null, valorCentavos: e.valorCentavos };
-      if (e.publicadoEm >= de && e.publicadoEm < fimExclusivo) eventos.push({ ...base, data: e.publicadoEm, tipo: 'ENTREGA_DISPONIVEL', titulo: `Disponível — ${e.titulo}` });
+      const disp = e.disponibilizadaEm!;
+      if (disp >= de && disp < fimExclusivo) eventos.push({ ...base, data: disp, tipo: 'ENTREGA_DISPONIVEL', titulo: `Disponível — ${e.titulo}` });
       if (e.vencimento && e.vencimento >= de && e.vencimento < fimExclusivo) eventos.push({ ...base, data: e.vencimento, tipo: 'GUIA_VENCE', titulo: `Guia vence — ${e.titulo}` });
     }
   }

@@ -6,8 +6,10 @@ import { api, mensagemErro } from '../../lib/api';
 import { useAuth } from '../../auth/AuthContext';
 import { formatarCnpj, formatarData, formatarDataHora, formatarMoeda, parseMoeda } from '../../lib/formato';
 import { ROTULO_STATUS_ROTINA, ROTULO_TIPO_ENTREGA, TIPOS_ENTREGA, type StatusRotina, type TipoEntrega } from '@shared/dominio';
-import { Alerta, Badge, Botao, CabecalhoPagina, Campo, CampoSelect, CampoTexto, Cartao, Carregando, EstadoErro, EstadoVazio, ItemDefinicao, Modal, TabelaResponsiva, useToast } from '../../components/ui';
-import { BadgeAtrasada, BadgeStatusRotina } from '../../components/status';
+import { ROTULO_ETAPA, type Etapa } from '@shared/etapa';
+import { Alerta, Badge, Botao, CabecalhoPagina, Campo, CampoSelect, CampoTexto, Cartao, Carregando, Checkbox, EstadoErro, EstadoVazio, ItemDefinicao, Modal, TabelaResponsiva, useToast } from '../../components/ui';
+import { BadgeAtrasada, BadgeEtapa, BadgeEvidencia, BadgeSituacaoGestor, BadgeStatusRotina } from '../../components/status';
+import { LinhaDoTempoEntrega, ModalDisponibilizarEntrega, type EntregaPronta, type RastreioEntrega } from '../../components/entregas';
 import { AcoesArquivo, AreaUpload, ListaArquivosSelecionados, type ArquivoInfo } from '../../components/arquivos';
 import { useEquipe } from './Empresas';
 import { SolicitacoesRotina } from './documentos/SolicitacoesRotina';
@@ -38,21 +40,24 @@ export interface DetalheInterno {
   atraso: 'CLIENTE' | 'INTERNO' | null;
   podeOperar: boolean;
   transicoes: Transicao[];
+  etapa: Etapa;
+  evidencia: string;
+  evidenciaAtualizadaEm: string | null;
+  situacaoGestor: string;
+  situacaoGestorData: string | null;
+  situacaoGestorOrigem: string | null;
+  situacaoGestorAtualizadaEm: string | null;
+  idExternoGestor: string | null;
+  dataRecomendada: string | null;
   historico: { id: string; de: string | null; para: string; ator: string; justificativa: string | null; criadoEm: string; usuario: { nome: string } | null }[];
-  entregas: {
-    id: string;
-    tipo: TipoEntrega;
-    titulo: string;
-    valorCentavos: number | null;
-    vencimento: string | null;
-    observacao: string | null;
-    publicadoEm: string;
-    publicadoPor: { nome: string } | null;
-    canceladaEm: string | null;
-    motivoCancelamento: string | null;
-    arquivos: ArquivoInfo[];
-    confirmacoes: { id: string; criadoEm: string; ip: string | null; usuario: { nome: string; email: string } }[];
-  }[];
+  entregas: (RastreioEntrega &
+    EntregaPronta & {
+      observacao: string | null;
+      motivoCancelamento: string | null;
+      origem: string;
+      prontaParaEnvio: boolean;
+      arquivos: ArquivoInfo[];
+    })[];
 }
 
 const ROTULO_ATOR: Record<string, string> = { SISTEMA: 'Automático', INTERNO: 'Equipe', CLIENTE: 'Cliente' };
@@ -66,6 +71,7 @@ export function RotinaExecucao() {
   const [publicar, setPublicar] = useState(false);
   const [editarDatas, setEditarDatas] = useState(false);
   const [cancelar, setCancelar] = useState<string | null>(null);
+  const [disponibilizar, setDisponibilizar] = useState<EntregaPronta | null>(null);
   const chaveQuery = ['interno', 'rotina', id];
   const { data: r, isLoading, error, refetch } = useQuery({ queryKey: chaveQuery, queryFn: () => api.get<DetalheInterno>(`/interno/rotinas/${id}`) });
   const equipe = useEquipe();
@@ -86,7 +92,9 @@ export function RotinaExecucao() {
   if (isLoading) return <Carregando />;
   if (error || !r) return <EstadoErro erro={error} tentarNovamente={refetch} />;
   const nome = r.rotinaEmpresa.descricao ? `${r.tipoRotina.nome} — ${r.rotinaEmpresa.descricao}` : r.tipoRotina.nome;
-  const podePublicar = r.podeOperar && tem('entrega.publicar') && ['EM_ANDAMENTO', 'DISPONIVEL', 'RECEBIMENTO_CONFIRMADO'].includes(r.status);
+  // Publicar direto ao cliente exige "Em andamento"; preparar (pronta para envio) é possível em qualquer status.
+  const podePublicar = r.podeOperar && tem('entrega.publicar');
+  const prontas = r.entregas.filter((e) => e.prontaParaEnvio);
 
   return (
     <>
@@ -108,6 +116,7 @@ export function RotinaExecucao() {
         acoes={
           <div className="flex flex-wrap items-center gap-2">
             <BadgeStatusRotina status={r.status} />
+            <BadgeEtapa etapa={r.etapa} />
             <BadgeAtrasada motivo={r.atraso} />
           </div>
         }
@@ -162,12 +171,19 @@ export function RotinaExecucao() {
           <SolicitacoesRotina rotina={r} />
 
           <Cartao
-            titulo="Entregas publicadas"
+            titulo="Entregas"
             semPadding
             acoes={podePublicar && <Botao tamanho="sm" variante="sucesso" icone={<Upload className="h-4 w-4" />} onClick={() => setPublicar(true)}>Publicar entrega</Botao>}
           >
+            {prontas.length > 0 && (
+              <div className="border-b border-slate-100 px-4 py-2">
+                <Alerta tipo="info">
+                  {prontas.length} entrega(s) <strong>pronta(s) para envio</strong>: identificada(s), mas ainda não visível(is) ao cliente.
+                </Alerta>
+              </div>
+            )}
             {r.entregas.length === 0 ? (
-              <EstadoVazio titulo="Nenhuma entrega publicada" descricao={r.status === 'EM_ANDAMENTO' ? 'Publique a guia, o cálculo ou o recibo quando estiver pronto.' : 'Inicie a apuração para poder publicar.'} />
+              <EstadoVazio titulo="Nenhuma entrega" descricao={r.status === 'EM_ANDAMENTO' ? 'Publique a guia, o cálculo ou o recibo quando estiver pronto.' : 'Inicie a apuração para publicar ao cliente, ou salve a entrega como pronta para envio.'} />
             ) : (
               <ul className="divide-y divide-slate-100">
                 {r.entregas.map((e) => (
@@ -178,17 +194,35 @@ export function RotinaExecucao() {
                           {e.titulo} <span className="text-xs font-normal text-slate-500">({ROTULO_TIPO_ENTREGA[e.tipo]})</span>
                         </p>
                         <p className="text-xs text-slate-500">
-                          Publicado por {e.publicadoPor?.nome ?? '—'} em {formatarDataHora(e.publicadoEm)}
-                          {e.valorCentavos !== null && ` · ${formatarMoeda(e.valorCentavos)}`}
+                          {e.valorCentavos !== null && formatarMoeda(e.valorCentavos)}
                           {e.vencimento && ` · vence ${formatarData(e.vencimento)}`}
+                          {e.origem !== 'MANUAL' && ` · origem: ${e.origem === 'LOTE' ? 'importação em lote' : 'conferência'}`}
                         </p>
-                        {e.canceladaEm && <Badge cor="vermelho">Cancelada: {e.motivoCancelamento}</Badge>}
+                        <div className="mt-1 flex flex-wrap gap-1">
+                          {e.canceladaEm ? (
+                            <Badge cor="vermelho">Cancelada: {e.motivoCancelamento}</Badge>
+                          ) : e.prontaParaEnvio ? (
+                            <Badge cor="marca">Pronta para envio (não visível ao cliente)</Badge>
+                          ) : (
+                            <Badge cor="verde">Disponível ao cliente</Badge>
+                          )}
+                          {e.sugestaoPendente && !e.canceladaEm && <Badge cor="ambar">Valor/vencimento sugeridos — confirmar</Badge>}
+                          {e.conferencia === 'APENAS_NOME' && <Badge cor="ambar">Conferido apenas pelo nome</Badge>}
+                          {e.conferencia === 'CONTEUDO' && <Badge cor="verde">Conferido pelo conteúdo</Badge>}
+                        </div>
                       </div>
-                      {!e.canceladaEm && r.podeOperar && tem('entrega.cancelar') && (
-                        <Botao tamanho="sm" variante="fantasma" icone={<Ban className="h-3.5 w-3.5" />} onClick={() => setCancelar(e.id)}>
-                          Cancelar
-                        </Botao>
-                      )}
+                      <div className="flex gap-1">
+                        {e.prontaParaEnvio && r.podeOperar && tem('entrega.publicar') && (
+                          <Botao tamanho="sm" variante="sucesso" icone={<Send className="h-3.5 w-3.5" />} onClick={() => setDisponibilizar(e)}>
+                            Disponibilizar
+                          </Botao>
+                        )}
+                        {!e.canceladaEm && r.podeOperar && tem('entrega.cancelar') && (
+                          <Botao tamanho="sm" variante="fantasma" icone={<Ban className="h-3.5 w-3.5" />} onClick={() => setCancelar(e.id)}>
+                            Cancelar
+                          </Botao>
+                        )}
+                      </div>
                     </div>
                     <div className="mt-1 flex flex-wrap gap-2">
                       {e.arquivos.map((a) => (
@@ -198,11 +232,7 @@ export function RotinaExecucao() {
                         </span>
                       ))}
                     </div>
-                    {e.confirmacoes.length > 0 && (
-                      <p className="mt-1 text-xs text-emerald-700">
-                        Confirmado por {e.confirmacoes.map((c) => `${c.usuario.nome} (${formatarDataHora(c.criadoEm)}${c.ip ? `, IP ${c.ip}` : ''})`).join('; ')}
-                      </p>
-                    )}
+                    {!e.canceladaEm && <LinhaDoTempoEntrega e={e} />}
                   </li>
                 ))}
               </ul>
@@ -213,6 +243,23 @@ export function RotinaExecucao() {
         </div>
 
         <div className="space-y-5">
+          <Cartao titulo="Evidência e entrega">
+            <dl className="space-y-3">
+              <ItemDefinicao rotulo="Etapa real">
+                <BadgeEtapa etapa={r.etapa} />
+                <p className="mt-1 text-xs text-slate-500">{ROTULO_ETAPA[r.etapa]}: calculada pela evidência, entrega e pagamento — não pelo "concluído" de outro sistema.</p>
+              </ItemDefinicao>
+              <ItemDefinicao rotulo="Evidência (documento)">
+                <BadgeEvidencia evidencia={r.evidencia} />
+                {r.evidenciaAtualizadaEm && <span className="ml-1 text-xs text-slate-500">desde {formatarDataHora(r.evidenciaAtualizadaEm)}</span>}
+              </ItemDefinicao>
+              <ItemDefinicao rotulo="Situação no gestor atual">
+                <BadgeSituacaoGestor situacao={r.situacaoGestor} />
+                {r.situacaoGestorData && <span className="ml-1 text-xs text-slate-500">informada para {formatarData(r.situacaoGestorData)}</span>}
+                {r.situacaoGestorOrigem && <p className="mt-1 text-xs text-slate-500">Origem: {r.situacaoGestorOrigem}{r.situacaoGestorAtualizadaEm && ` (${formatarDataHora(r.situacaoGestorAtualizadaEm)})`}{r.idExternoGestor && ` · id ${r.idExternoGestor}`}</p>}
+              </ItemDefinicao>
+            </dl>
+          </Cartao>
           <Cartao titulo="Dados" acoes={r.podeOperar && <Botao tamanho="sm" variante="fantasma" onClick={() => setEditarDatas(true)}>Editar datas</Botao>}>
             <dl className="space-y-3">
               <ItemDefinicao rotulo="Responsável">
@@ -264,6 +311,16 @@ export function RotinaExecucao() {
       {publicar && <ModalPublicar rotina={r} aoFechar={() => setPublicar(false)} aoConcluir={() => refetch()} />}
       {editarDatas && <ModalDatas r={r} aoFechar={() => setEditarDatas(false)} aoConcluir={atualizar} />}
       {cancelar && <ModalCancelarEntrega entregaId={cancelar} aoFechar={() => setCancelar(null)} aoConcluir={() => refetch()} />}
+      {disponibilizar && (
+        <ModalDisponibilizarEntrega
+          entrega={disponibilizar}
+          aoFechar={() => setDisponibilizar(null)}
+          aoConcluir={() => {
+            refetch();
+            qc.invalidateQueries({ queryKey: ['interno', 'painel'] });
+          }}
+        />
+      )}
     </>
   );
 }
@@ -311,6 +368,8 @@ function ModalTransicao({ rotinaId, transicao, aoFechar, aoConcluir }: { rotinaI
 function ModalPublicar({ rotina, aoFechar, aoConcluir }: { rotina: DetalheInterno; aoFechar: () => void; aoConcluir: () => void }) {
   const [f, setF] = useState({ tipo: 'GUIA' as TipoEntrega, titulo: `${rotina.tipoRotina.nome} ${rotina.competenciaRotulo}`, valor: '', vencimento: rotina.vencimentoFiscal?.slice(0, 10) ?? '', observacao: '' });
   const [arquivos, setArquivos] = useState<File[]>([]);
+  const statusPermitePublicar = ['EM_ANDAMENTO', 'DISPONIVEL', 'RECEBIMENTO_CONFIRMADO'].includes(rotina.status);
+  const [pronta, setPronta] = useState(!statusPermitePublicar);
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   const toast = useToast();
@@ -326,9 +385,10 @@ function ModalPublicar({ rotina, aoFechar, aoConcluir }: { rotina: DetalheIntern
       if (centavos !== null) dados.append('valorCentavos', String(centavos));
       if (f.vencimento) dados.append('vencimento', f.vencimento);
       if (f.observacao) dados.append('observacao', f.observacao);
+      if (pronta) dados.append('prontaParaEnvio', 'true');
       for (const a of arquivos) dados.append('arquivo', a);
       await api.form(`/interno/rotinas/${rotina.id}/entregas`, dados);
-      toast('sucesso', 'Entrega publicada. O cliente foi notificado.');
+      toast('sucesso', pronta ? 'Entrega salva como pronta para envio (ainda não visível ao cliente).' : 'Entrega publicada. O cliente foi notificado.');
       aoConcluir();
       aoFechar();
     } catch (e) {
@@ -350,7 +410,7 @@ function ModalPublicar({ rotina, aoFechar, aoConcluir }: { rotina: DetalheIntern
             Cancelar
           </Botao>
           <Botao variante="sucesso" icone={<Send className="h-4 w-4" />} carregando={enviando} disabled={!arquivos.length || f.titulo.trim().length < 2} onClick={enviar}>
-            Publicar para o cliente
+            {pronta ? 'Salvar como pronta para envio' : 'Publicar para o cliente'}
           </Botao>
         </>
       }
@@ -368,6 +428,15 @@ function ModalPublicar({ rotina, aoFechar, aoConcluir }: { rotina: DetalheIntern
         <Campo rotulo="Valor (opcional)" inputMode="decimal" placeholder="0,00" value={f.valor} onChange={(e) => setF({ ...f, valor: e.target.value })} ajuda={parseMoeda(f.valor) !== null ? formatarMoeda(parseMoeda(f.valor)) : undefined} />
         <Campo rotulo="Vencimento (opcional)" type="date" value={f.vencimento} onChange={(e) => setF({ ...f, vencimento: e.target.value })} />
         <CampoTexto rotulo="Observação ao cliente (opcional)" className="sm:col-span-2" value={f.observacao} onChange={(e) => setF({ ...f, observacao: e.target.value })} />
+        <div className="sm:col-span-2">
+          <Checkbox
+            rotulo="Salvar como pronta para envio (o cliente só vê depois que você disponibilizar)"
+            checked={pronta}
+            disabled={!statusPermitePublicar}
+            onChange={(e) => setPronta(e.target.checked)}
+          />
+          {!statusPermitePublicar && <p className="mt-1 text-xs text-slate-500">A rotina ainda não está "Em andamento": a entrega fica pronta para envio e é disponibilizada depois.</p>}
+        </div>
         <div className="sm:col-span-2">
           <AreaUpload multiplo compacto aoSelecionar={(l) => setArquivos((a) => [...a, ...l].slice(0, 10))} texto="Arraste a guia, o cálculo ou o recibo" />
           <ListaArquivosSelecionados arquivos={arquivos} aoRemover={(i) => setArquivos((a) => a.filter((_, j) => j !== i))} />

@@ -14,6 +14,8 @@ export const CONFIG_PADRAO = {
   'retencao.anosArquivos': 6,
   /** Se verdadeiro, o job de retenção EXCLUI arquivos vencidos; se falso, apenas relata */
   'retencao.exclusaoAutomatica': false,
+  /** Documentos identificados (conferidos pelo conteúdo, sem divergência) ficam visíveis ao cliente sem ação do fiscal */
+  'entrega.disponibilizarAutomaticamente': false,
 } as const;
 
 export type ChaveConfig = keyof typeof CONFIG_PADRAO;
@@ -26,6 +28,7 @@ export const DESCRICAO_CONFIG: Record<ChaveConfig, string> = {
   'competencia.aberturaAutomatica': 'Abrir automaticamente a competência anterior no dia 1º de cada mês',
   'retencao.anosArquivos': 'Prazo de guarda dos arquivos (anos)',
   'retencao.exclusaoAutomatica': 'Excluir automaticamente arquivos após o prazo de guarda',
+  'entrega.disponibilizarAutomaticamente': 'Disponibilizar ao cliente, sem ação do fiscal, os documentos identificados pelo conteúdo e sem divergência',
 };
 
 let cache: Map<string, unknown> | null = null;

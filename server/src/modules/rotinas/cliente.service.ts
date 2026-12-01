@@ -7,6 +7,8 @@ import type { CapacidadeExterna } from '../acesso/capacidades';
 import { arquivoPublico } from '../arquivos/arquivos.service';
 import { documentosEmAtraso, motivoAtraso } from './atraso';
 import { solicitacoesParaCliente } from '../documentos/documentos.service';
+import { ENTREGA_VISIVEL_AO_CLIENTE, registrarVisualizacao } from '../entregas/entregas.service';
+import { etapaParaCliente, etapaReal } from '../../../../shared/etapa';
 
 /**
  * Visão do CLIENTE. Regras de privacidade:
@@ -29,7 +31,7 @@ const incluirCliente = {
   rotinaEmpresa: { select: { descricao: true } },
   competencia: true,
   entregas: {
-    where: { canceladaEm: null },
+    where: ENTREGA_VISIVEL_AO_CLIENTE,
     include: { arquivos: { where: { removidoEm: null } }, confirmacoes: { select: { criadoEm: true }, orderBy: { criadoEm: 'asc' as const } } },
     orderBy: { publicadoEm: 'desc' as const },
   },
@@ -49,6 +51,8 @@ function rotinaParaCliente(r: RotinaCliente, caps: Set<CapacidadeExterna>, dataH
     competencia: rotuloCompetencia(r.competencia),
     status: r.status,
     etapa: DESCRICAO_STATUS_ROTINA[r.status as StatusRotina],
+    /** Etapa real na visão do cliente (Bloco 2.5) — a preparação interna aparece como "Em preparação" */
+    etapaReal: etapaParaCliente(etapaReal({ status: r.status, entregas: r.entregas })),
     inicioPrevisto: r.inicioPrevisto,
     prazoInterno: null, // prazo interno é informação da equipe
     vencimentoFiscal: r.vencimentoFiscal,
@@ -105,7 +109,7 @@ export async function dashboard(empresaId: string, caps: Set<CapacidadeExterna>,
   return { competencia: { chave: chaveCompetencia(comp), rotulo: rotuloCompetencia(comp) }, competencias, resumo, rotinas: lista };
 }
 
-export async function detalheCliente(empresaId: string, rotinaId: string, caps: Set<CapacidadeExterna>) {
+export async function detalheCliente(empresaId: string, rotinaId: string, caps: Set<CapacidadeExterna>, usuarioId?: string) {
   // empresaId SEMPRE no filtro: trocar o ID da rotina na URL não dá acesso a outra empresa.
   const r = await prisma.rotinaCompetencia.findFirst({
     where: { id: rotinaId, empresaId },
@@ -115,6 +119,8 @@ export async function detalheCliente(empresaId: string, rotinaId: string, caps: 
     },
   });
   if (!r) throw erro.naoEncontrado('Rotina não encontrada.');
+  // Rastreio (Bloco 2.4): abrir o detalhe = entrega visualizada (somente quem pode ver entregas)
+  if (caps.has('entrega.visualizar') && usuarioId) await registrarVisualizacao(usuarioId, r.entregas.map((e) => e.id));
   return {
     ...rotinaParaCliente(r, caps, hoje()),
     solicitacoes: await solicitacoesParaCliente(empresaId, rotinaId, caps),

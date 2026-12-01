@@ -18,6 +18,10 @@ export interface EventosDominio {
   'documento.analisado': { solicitacaoId: string; empresaId: string; rotinaId: string; resultado: 'ACEITO' | 'COMPLEMENTO_SOLICITADO' };
   'entrega.publicada': { entregaId: string; rotinaId: string; empresaId: string; tipo: string; valorCentavos: number | null };
   'entrega.cancelada': { entregaId: string; rotinaId: string; empresaId: string; motivo: string };
+  /** Entrega identificada/preparada, ainda NÃO visível ao cliente ("pronta para envio") */
+  'entrega.preparada': { entregaId: string; rotinaId: string; empresaId: string; tipo: string; origem: string };
+  /** Entrega "pronta para envio" passou a ser visível ao cliente */
+  'entrega.disponibilizada': { entregaId: string; rotinaId: string; empresaId: string; tipo: string; automatico: boolean };
   'entrega.recebimentoConfirmado': { rotinaId: string; empresaId: string; usuarioId: string };
   'empresa.importada': { criadas: number; atualizadas: number; origem: string };
 }

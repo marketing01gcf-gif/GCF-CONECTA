@@ -48,6 +48,30 @@ export type Periodicidade = (typeof PERIODICIDADES)[number];
 export const AJUSTES_DIA_UTIL = ['NENHUM', 'ANTECIPAR', 'POSTERGAR'] as const;
 export type AjusteDiaUtil = (typeof AJUSTES_DIA_UTIL)[number];
 
+/** Situação informada pelo gestor atual (sistema de tarefas do escritório) */
+export const SITUACOES_GESTOR = ['NAO_INFORMADO', 'PENDENTE', 'CONCLUIDO_INFORMADO'] as const;
+export type SituacaoGestor = (typeof SITUACOES_GESTOR)[number];
+
+/** Evidência: documento correspondente à rotina */
+export const EVIDENCIAS = ['NAO_LOCALIZADA', 'EM_CONFERENCIA', 'IDENTIFICADA', 'DIVERGENTE'] as const;
+export type Evidencia = (typeof EVIDENCIAS)[number];
+
+export const ORIGENS_ENTREGA = ['MANUAL', 'LOTE', 'CONFERENCIA'] as const;
+export type OrigemEntrega = (typeof ORIGENS_ENTREGA)[number];
+
+export const ROTULO_SITUACAO_GESTOR: Record<SituacaoGestor, string> = {
+  NAO_INFORMADO: 'Não informado',
+  PENDENTE: 'Pendente',
+  CONCLUIDO_INFORMADO: 'Concluído (informado)',
+};
+
+export const ROTULO_EVIDENCIA: Record<Evidencia, string> = {
+  NAO_LOCALIZADA: 'Não localizada',
+  EM_CONFERENCIA: 'Em conferência',
+  IDENTIFICADA: 'Identificada',
+  DIVERGENTE: 'Divergente',
+};
+
 export const ORIGENS_ARQUIVO = ['CLIENTE', 'ESCRITORIO'] as const;
 export type OrigemArquivo = (typeof ORIGENS_ARQUIVO)[number];
 

@@ -10,6 +10,7 @@ import { motivoAtraso } from './atraso';
 import { transicionarAgora, transicoesManuais } from './rotinaStatus.service';
 import { solicitacoesInternas } from '../documentos/documentos.service';
 import { emitir } from '../../lib/eventos';
+import { etapaReal } from '../../../../shared/etapa';
 
 /**
  * Carrega a rotina para a equipe, aplicando a visibilidade de carteira.
@@ -45,7 +46,10 @@ export async function detalheInterno(req: Request, id: string) {
         include: {
           arquivos: { include: { enviadoPor: { select: { nome: true } } } },
           publicadoPor: { select: { nome: true } },
-          confirmacoes: { include: { usuario: { select: { nome: true, email: true } } } },
+          disponibilizadaPor: { select: { nome: true } },
+          visualizadaPor: { select: { nome: true } },
+          baixadaPor: { select: { nome: true } },
+          confirmacoes: { include: { usuario: { select: { nome: true, email: true } } }, orderBy: { criadoEm: 'asc' } },
         },
         orderBy: { publicadoEm: 'desc' },
       },
@@ -57,7 +61,8 @@ export async function detalheInterno(req: Request, id: string) {
     atraso: motivoAtraso(r, hoje()),
     podeOperar,
     transicoes: podeOperar ? transicoesManuais(r.status as StatusRotina) : [],
-    entregas: r.entregas.map((e) => ({ ...e, arquivos: e.arquivos.map(arquivoPublico) })),
+    etapa: etapaReal({ status: r.status, entregas: r.entregas }),
+    entregas: r.entregas.map((e) => ({ ...e, prontaParaEnvio: !e.canceladaEm && !e.disponibilizadaEm, arquivos: e.arquivos.map(arquivoPublico) })),
     solicitacoes: await solicitacoesInternas(id),
   };
 }

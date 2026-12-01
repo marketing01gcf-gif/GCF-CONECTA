@@ -8,7 +8,7 @@ import { formatarCnpj, formatarData, formatarMoeda } from '../../lib/formato';
 import { ROTULO_TIPO_ENTREGA } from '@shared/dominio';
 import type { Dashboard as DadosDashboard, RotinaCliente } from '../../lib/tiposRotinas';
 import { Alerta, Botao, CabecalhoPagina, Carregando, cx, EstadoErro, EstadoVazio, useToast } from '../../components/ui';
-import { BadgeAtrasada, BadgeStatusRotina } from '../../components/status';
+import { BadgeAtrasada, BadgeEtapaCliente, BadgeStatusRotina } from '../../components/status';
 import { AcoesArquivo } from '../../components/arquivos';
 
 type Filtro = 'concluidas' | 'emAndamento' | 'aguardandoCliente' | 'atrasadas' | null;
@@ -215,6 +215,7 @@ function CartaoRotina({ r, empresaId, confirmando, aoConfirmar }: { r: RotinaCli
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
           <BadgeStatusRotina status={r.status} />
+          {r.etapaReal && r.etapaReal !== 'EM_PREPARACAO' && <BadgeEtapaCliente etapa={r.etapaReal} />}
           <BadgeAtrasada motivo={r.atraso} />
         </div>
       </div>
