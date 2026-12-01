@@ -36,6 +36,12 @@ export const CAPACIDADES_INTERNAS = [
   'arquivo.baixar',
   'entrega.publicar',
   'entrega.cancelar',
+  /** Importar a situação das demandas do gestor atual (planilha) */
+  'demanda.importar',
+  /** Resolver divergências (o Fiscal, só na própria carteira) */
+  'divergencia.resolver',
+  /** Operar a área de conferência: vincular, descartar, reprocessar (o Fiscal, só na própria carteira) */
+  'conferencia.operar',
   'vinculo.visualizar',
   'vinculo.aprovar',
   'vinculo.revogar',
@@ -73,6 +79,8 @@ const OPERACAO_FISCAL: CapacidadeInterna[] = [
   'arquivo.baixar',
   'entrega.publicar',
   'entrega.cancelar',
+  'divergencia.resolver',
+  'conferencia.operar',
   'vinculo.visualizar',
   'usuario.visualizar',
   'calendario.visualizar',
@@ -86,6 +94,7 @@ export const CAPACIDADES_POR_PERFIL_INTERNO: Record<PerfilInterno, readonly Capa
     'carteira.redistribuir',
     'empresa.gerenciar',
     'empresa.importar',
+    'demanda.importar',
     'grupo.gerenciar',
     'rotina.configurar',
     'competencia.abrir',

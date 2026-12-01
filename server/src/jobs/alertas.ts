@@ -5,6 +5,7 @@ import { obterConfig } from '../modules/config/config.service';
 import { notificar, usuariosClienteComCapacidade, usuariosInternosComCapacidade } from '../modules/notificacoes/notificacoes.service';
 import type { TipoNotificacao } from '../modules/notificacoes/templates';
 import { filtroAtrasadas } from '../modules/rotinas/atraso';
+import { sincronizarDivergencias } from '../modules/divergencias/divergencias.service';
 
 /**
  * Alertas diários (dias de antecedência configuráveis em "alertas.diasAntecedencia").
@@ -48,7 +49,7 @@ async function enviarAgrupado(mapa: Agrupado, tipo: TipoNotificacao, titulo: (n:
 export async function executarAlertasDiarios(dataHoje: Date = hoje()) {
   const dias = await obterConfig('alertas.diasAntecedencia');
   const limite = somarDias(dataHoje, dias);
-  const resultado = { vencimentos: 0, prazosDocumentos: 0, prazosInternos: 0, atrasadas: 0 };
+  const resultado = { vencimentos: 0, prazosDocumentos: 0, prazosInternos: 0, atrasadas: 0, divergencias: await sincronizarDivergencias() };
   const nome = (r: { tipoRotina: { nome: string }; rotinaEmpresa: { descricao: string | null } }) => (r.rotinaEmpresa.descricao ? `${r.tipoRotina.nome} — ${r.rotinaEmpresa.descricao}` : r.tipoRotina.nome);
   const incluir = { tipoRotina: { select: { nome: true } }, rotinaEmpresa: { select: { descricao: true } }, competencia: true, empresa: { select: { razaoSocial: true, responsavelFiscalId: true } } } as const;
 

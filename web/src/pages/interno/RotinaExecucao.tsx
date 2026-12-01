@@ -10,6 +10,7 @@ import { ROTULO_ETAPA, type Etapa } from '@shared/etapa';
 import { Alerta, Badge, Botao, CabecalhoPagina, Campo, CampoSelect, CampoTexto, Cartao, Carregando, Checkbox, EstadoErro, EstadoVazio, ItemDefinicao, Modal, TabelaResponsiva, useToast } from '../../components/ui';
 import { BadgeAtrasada, BadgeEtapa, BadgeEvidencia, BadgeSituacaoGestor, BadgeStatusRotina } from '../../components/status';
 import { LinhaDoTempoEntrega, ModalDisponibilizarEntrega, type EntregaPronta, type RastreioEntrega } from '../../components/entregas';
+import { ListaDivergenciasRotina, type Divergencia } from '../../components/divergencias';
 import { AcoesArquivo, AreaUpload, ListaArquivosSelecionados, type ArquivoInfo } from '../../components/arquivos';
 import { useEquipe } from './Empresas';
 import { SolicitacoesRotina } from './documentos/SolicitacoesRotina';
@@ -49,6 +50,7 @@ export interface DetalheInterno {
   situacaoGestorAtualizadaEm: string | null;
   idExternoGestor: string | null;
   dataRecomendada: string | null;
+  divergencias: Divergencia[];
   historico: { id: string; de: string | null; para: string; ator: string; justificativa: string | null; criadoEm: string; usuario: { nome: string } | null }[];
   entregas: (RastreioEntrega &
     EntregaPronta & {
@@ -257,6 +259,9 @@ export function RotinaExecucao() {
                 <BadgeSituacaoGestor situacao={r.situacaoGestor} />
                 {r.situacaoGestorData && <span className="ml-1 text-xs text-slate-500">informada para {formatarData(r.situacaoGestorData)}</span>}
                 {r.situacaoGestorOrigem && <p className="mt-1 text-xs text-slate-500">Origem: {r.situacaoGestorOrigem}{r.situacaoGestorAtualizadaEm && ` (${formatarDataHora(r.situacaoGestorAtualizadaEm)})`}{r.idExternoGestor && ` · id ${r.idExternoGestor}`}</p>}
+              </ItemDefinicao>
+              <ItemDefinicao rotulo={`Divergências abertas (${r.divergencias.filter((d) => d.status === 'ABERTA').length})`}>
+                <ListaDivergenciasRotina itens={r.divergencias} podeResolver={r.podeOperar && tem('divergencia.resolver')} aoMudar={() => refetch()} />
               </ItemDefinicao>
             </dl>
           </Cartao>

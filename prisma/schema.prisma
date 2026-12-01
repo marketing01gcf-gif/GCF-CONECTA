@@ -141,6 +141,8 @@ model Usuario {
   histRespAnterior    HistoricoResponsabilidade[] @relation("HistRespAnterior")
   histRespNovo        HistoricoResponsabilidade[] @relation("HistRespNovo")
   histRespAlteradoPor HistoricoResponsabilidade[] @relation("HistRespAlteradoPor")
+  divergenciasResolvidas Divergencia[]         @relation("DivergenciaResolvidaPor")
+  itensConferenciaResolvidos ItemConferencia[] @relation("ItemConferenciaResolvidoPor")
   convitesCriados     Convite[]               @relation("ConviteCriador")
   convitesUsados      Convite[]               @relation("ConviteUsuario")
   notificacoes        Notificacao[]
@@ -374,6 +376,8 @@ model RotinaCompetencia {
   entregas     Entrega[]
   arquivos     Arquivo[]
   solicitacoes SolicitacaoDocumento[]
+  divergencias Divergencia[]
+  itensConferencia ItemConferencia[]
 
   @@unique([rotinaEmpresaId, competenciaId])
   @@index([empresaId, competenciaId])
@@ -383,6 +387,82 @@ model RotinaCompetencia {
   @@index([prazoInterno])
   @@index([vencimentoFiscal])
   @@index([dataRecomendada])
+}
+
+/**
+ * Divergência (motor de verificação independente): o que o gestor atual informa × a evidência.
+ * O sistema nunca declara erro sozinho: a divergência é um alerta para o fiscal conferir e resolver.
+ */
+model Divergencia {
+  id                  String            @id @default(cuid())
+  rotinaCompetenciaId String
+  rotinaCompetencia   RotinaCompetencia @relation(fields: [rotinaCompetenciaId], references: [id], onDelete: Cascade)
+  // Denormalizados para filtros e isolamento
+  empresaId           String
+  competenciaId       String
+  /// CONCLUIDO_SEM_EVIDENCIA | EVIDENCIA_SEM_CONCLUSAO | DOCUMENTO_INCOMPATIVEL | ENTREGA_ATRASADA | PAGAMENTO_NAO_INFORMADO
+  tipo                String
+  /// Referência complementar (ex.: id da entrega ou do item de conferência), quando o tipo admite mais de uma por rotina
+  referencia          String?
+  /// CRITICA | ATENCAO | INFORMATIVA
+  gravidade           String
+  mensagem            String
+  /// ABERTA | RESOLVIDA
+  status              String            @default("ABERTA")
+  /// Unicidade enquanto aberta (rotina:tipo:referência). Nula depois de resolvida: impede duplicar divergências abertas.
+  chaveAberta         String?           @unique
+  abertaEm            DateTime          @default(now())
+  atualizadaEm        DateTime          @updatedAt
+  resolvidaEm         DateTime?
+  resolvidaPorId      String?
+  resolvidaPor        Usuario?          @relation("DivergenciaResolvidaPor", fields: [resolvidaPorId], references: [id], onDelete: SetNull)
+  /// MANUAL | AUTOMATICA
+  resolucao           String?
+  /// Conclusão do fiscal (obrigatória na resolução manual)
+  conclusao           String?
+
+  @@index([status, gravidade])
+  @@index([empresaId, competenciaId])
+  @@index([rotinaCompetenciaId, tipo])
+}
+
+/**
+ * Área de conferência: tudo o que não foi identificado automaticamente — linhas da importação
+ * de demandas sem correspondência e (Bloco 4) documentos não identificados, inválidos,
+ * duplicados ou incompatíveis. Nada é ignorado em silêncio.
+ */
+model ItemConferencia {
+  id                  String             @id @default(cuid())
+  /// DEMANDA (importação do gestor atual) | DOCUMENTO (lote de documentos)
+  origem              String
+  /// SEM_CORRESPONDENCIA | NAO_IDENTIFICADO | INVALIDO | DUPLICADO | INCOMPATIVEL
+  motivo              String
+  /// PENDENTE | VINCULADO | DESCARTADO | REPROCESSADO
+  status              String             @default("PENDENTE")
+  /// Idempotência: a mesma linha/arquivo reimportado atualiza o item, não duplica
+  chave               String?            @unique
+  /// Empresa reconhecida pelo CNPJ (quando houver) — filtro de carteira e isolamento
+  empresaId           String?
+  /// Competência informada (AAAA-MM)
+  competencia         String?
+  /// Rotina vinculada (manualmente ou no reprocessamento)
+  rotinaCompetenciaId String?
+  rotinaCompetencia   RotinaCompetencia? @relation(fields: [rotinaCompetenciaId], references: [id], onDelete: SetNull)
+  titulo              String
+  mensagem            String
+  /// Dados originais (JSON)
+  dados               String?
+  ocorrencias         Int                @default(1)
+  ultimaOcorrenciaEm  DateTime           @default(now())
+  resolvidoEm         DateTime?
+  resolvidoPorId      String?
+  resolvidoPor        Usuario?           @relation("ItemConferenciaResolvidoPor", fields: [resolvidoPorId], references: [id], onDelete: SetNull)
+  /// Descrição da resolução (vínculo, motivo do descarte, reprocessamento)
+  resolucao           String?
+  criadoEm            DateTime           @default(now())
+
+  @@index([status, origem])
+  @@index([empresaId])
 }
 
 model HistoricoStatus {

@@ -124,6 +124,7 @@ export const incluirLinhaPainel = {
   competencia: true,
   solicitacoes: { select: { status: true } },
   entregas: { where: { canceladaEm: null }, select: { tipo: true, disponibilizadaEm: true, visualizadaEm: true, baixadaEm: true, canceladaEm: true } },
+  divergencias: { where: { status: 'ABERTA' }, select: { gravidade: true } },
 } satisfies Prisma.RotinaCompetenciaInclude;
 
 type LinhaBruta = Prisma.RotinaCompetenciaGetPayload<{ include: typeof incluirLinhaPainel }>;
@@ -147,6 +148,8 @@ export function linhaPainel(r: LinhaBruta, dataHoje: Date) {
     etapa: etapaReal({ status: r.status, entregas: r.entregas }),
     evidencia: r.evidencia,
     situacaoGestor: r.situacaoGestor,
+    divergenciasAbertas: r.divergencias.length,
+    divergenciaMaisGrave: (['CRITICA', 'ATENCAO', 'INFORMATIVA'] as const).find((g) => r.divergencias.some((d) => d.gravidade === g)) ?? null,
     documentosPendentes: r.solicitacoes.filter((s) => s.status === 'PENDENTE' || s.status === 'COMPLEMENTO_SOLICITADO').length,
     documentosEmAnalise: r.solicitacoes.filter((s) => s.status === 'EM_ANALISE').length,
   };

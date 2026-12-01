@@ -13,6 +13,7 @@ import { transicionar } from '../rotinas/rotinaStatus.service';
 import { carregarRotinaInterna, exigirOperacao } from '../rotinas/execucao.service';
 import { recalcularEvidencia } from '../evidencia/evidencia.service';
 import { emitir } from '../../lib/eventos';
+import { reavaliarRotinas } from '../divergencias/divergencias.service';
 
 export interface DadosEntrega {
   tipo: TipoEntrega;
@@ -101,6 +102,7 @@ export async function publicarEntrega(req: Request, rotinaId: string, dados: Dad
       throw e;
     });
 
+  await reavaliarRotinas([rc.id]);
   if (pronta) {
     emitir('entrega.preparada', { entregaId: entrega.id, rotinaId: rc.id, empresaId: rc.empresaId, tipo: dados.tipo, origem: 'MANUAL' });
     return entrega;
@@ -235,6 +237,7 @@ export async function disponibilizarEntregas(
     resultado.disponibilizadas += liberadas.length;
     for (const e of liberadas) emitir('entrega.disponibilizada', { entregaId: e.id, rotinaId, empresaId: e.empresaId, tipo: e.tipo, automatico: !!opcoes.automatico });
     await notificarDisponibilizacao(rc, liberadas);
+    await reavaliarRotinas([rotinaId]);
   }
   return resultado;
 }
@@ -283,6 +286,7 @@ export async function cancelarEntrega(req: Request, entregaId: string, motivo: s
     await auditar({ req, acao: 'entrega.cancelada', entidade: 'Entrega', entidadeId: entregaId, empresaId: entrega.empresaId, depois: { motivo, estavaDisponivel: !!entrega.disponibilizadaEm } }, tx);
   });
   emitir('entrega.cancelada', { entregaId, rotinaId: entrega.rotinaCompetenciaId, empresaId: entrega.empresaId, motivo });
+  await reavaliarRotinas([entrega.rotinaCompetenciaId]);
 }
 
 /**

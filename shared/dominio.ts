@@ -72,6 +72,43 @@ export const ROTULO_EVIDENCIA: Record<Evidencia, string> = {
   DIVERGENTE: 'Divergente',
 };
 
+// ─────────────── Divergências (motor de verificação independente) ───────────────
+
+export const TIPOS_DIVERGENCIA = ['CONCLUIDO_SEM_EVIDENCIA', 'EVIDENCIA_SEM_CONCLUSAO', 'DOCUMENTO_INCOMPATIVEL', 'ENTREGA_ATRASADA', 'PAGAMENTO_NAO_INFORMADO'] as const;
+export type TipoDivergencia = (typeof TIPOS_DIVERGENCIA)[number];
+
+export const GRAVIDADES = ['CRITICA', 'ATENCAO', 'INFORMATIVA'] as const;
+export type Gravidade = (typeof GRAVIDADES)[number];
+
+export const ROTULO_TIPO_DIVERGENCIA: Record<TipoDivergencia, string> = {
+  CONCLUIDO_SEM_EVIDENCIA: 'Concluído sem evidência',
+  EVIDENCIA_SEM_CONCLUSAO: 'Evidência sem conclusão no gestor atual',
+  DOCUMENTO_INCOMPATIVEL: 'Documento incompatível',
+  ENTREGA_ATRASADA: 'Entrega atrasada',
+  PAGAMENTO_NAO_INFORMADO: 'Pagamento não informado',
+};
+
+export const ROTULO_GRAVIDADE: Record<Gravidade, string> = { CRITICA: 'Crítica', ATENCAO: 'Atenção', INFORMATIVA: 'Informativa' };
+
+// ─────────────── Área de conferência ───────────────
+
+export const ORIGENS_CONFERENCIA = ['DEMANDA', 'DOCUMENTO'] as const;
+export type OrigemConferencia = (typeof ORIGENS_CONFERENCIA)[number];
+export const MOTIVOS_CONFERENCIA = ['SEM_CORRESPONDENCIA', 'NAO_IDENTIFICADO', 'INVALIDO', 'DUPLICADO', 'INCOMPATIVEL'] as const;
+export type MotivoConferencia = (typeof MOTIVOS_CONFERENCIA)[number];
+export const STATUS_CONFERENCIA = ['PENDENTE', 'VINCULADO', 'DESCARTADO', 'REPROCESSADO'] as const;
+export type StatusConferencia = (typeof STATUS_CONFERENCIA)[number];
+
+export const ROTULO_ORIGEM_CONFERENCIA: Record<OrigemConferencia, string> = { DEMANDA: 'Demanda do gestor atual', DOCUMENTO: 'Documento do lote' };
+export const ROTULO_MOTIVO_CONFERENCIA: Record<MotivoConferencia, string> = {
+  SEM_CORRESPONDENCIA: 'Sem correspondência',
+  NAO_IDENTIFICADO: 'Não identificado',
+  INVALIDO: 'Inválido',
+  DUPLICADO: 'Duplicado',
+  INCOMPATIVEL: 'Incompatível',
+};
+export const ROTULO_STATUS_CONFERENCIA: Record<StatusConferencia, string> = { PENDENTE: 'Pendente', VINCULADO: 'Vinculado', DESCARTADO: 'Descartado', REPROCESSADO: 'Reprocessado' };
+
 export const ORIGENS_ARQUIVO = ['CLIENTE', 'ESCRITORIO'] as const;
 export type OrigemArquivo = (typeof ORIGENS_ARQUIVO)[number];
 

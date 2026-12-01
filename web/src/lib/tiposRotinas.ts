@@ -73,6 +73,8 @@ export interface LinhaPainel {
   etapa: string;
   evidencia: string;
   situacaoGestor: string;
+  divergenciasAbertas: number;
+  divergenciaMaisGrave: 'CRITICA' | 'ATENCAO' | 'INFORMATIVA' | null;
   documentosPendentes?: number;
   documentosEmAnalise?: number;
 }

@@ -20,6 +20,9 @@ import { reavaliarRotina } from '../server/src/modules/documentos/documentos.ser
 import { codigoLegivel, normalizarCodigo, sha256 } from '../server/src/lib/cripto';
 import { formatarData, somarDias } from '../server/src/lib/datas';
 import { pdfDemo, aleatorio } from './seed-util';
+import { importarDemandasDeFonte, type LinhaDemandaBruta } from '../server/src/modules/demandas/demandas.service';
+import { sincronizarDivergencias } from '../server/src/modules/divergencias/divergencias.service';
+import { formatarCnpj } from '../shared/cnpj';
 
 export const SENHA_DEMO = 'Gcf@2026Teste';
 const rnd = aleatorio(2026);
@@ -31,6 +34,8 @@ function cnpj(base8: string) {
 }
 
 async function limpar() {
+  await prisma.divergencia.deleteMany();
+  await prisma.itemConferencia.deleteMany();
   await prisma.historicoResponsabilidade.deleteMany();
   await prisma.confirmacaoRecebimento.deleteMany();
   await prisma.arquivo.updateMany({ data: { substituiId: null } });
@@ -320,6 +325,54 @@ async function retroagirAtual(competenciaId: string) {
   await prisma.competencia.update({ where: { id: competenciaId }, data: { abertaEm: abertura } });
 }
 
+const padariaId = (outras: { id: string; razaoSocial: string }[]) => outras.find((e) => e.razaoSocial.startsWith('Padaria'))!.id;
+
+/**
+ * Simula a planilha do gestor atual para 10/2026 e 11/2026:
+ * - rotinas entregues: "concluído" (algumas de 11/2026 ainda "pendente" → evidência sem conclusão);
+ * - rotinas sem documento: a maioria "pendente"; algumas "concluído" → concluído sem evidência
+ *   (Atenção em 11/2026; Crítica em 10/2026, com a data de entrega vencida);
+ * - linhas sem correspondência → área de conferência.
+ */
+async function demonstrarDemandas(alfa: { id: string; cnpj: string }, padariaId: string) {
+  const rotinas = await prisma.rotinaCompetencia.findMany({
+    where: { competencia: { ano: 2026, mes: { in: [10, 11] } } },
+    include: { empresa: true, tipoRotina: true, rotinaEmpresa: true, competencia: true, entregas: { where: { canceladaEm: null, disponibilizadaEm: { not: null } } } },
+    orderBy: [{ competencia: { mes: 'asc' } }, { empresa: { razaoSocial: 'asc' } }],
+  });
+  const linhas: LinhaDemandaBruta[] = [];
+  const contagem = { pendente11: 0, concluido11: 0, concluido10: 0 };
+  for (const r of rotinas) {
+    const entregue = r.entregas.length > 0;
+    let status = 'pendente';
+    if (entregue) {
+      status = r.competencia.mes === 11 && contagem.pendente11++ < 3 ? 'pendente' : 'concluído';
+    } else if (r.competencia.mes === 11 && r.evidencia !== 'IDENTIFICADA' && r.empresaId !== alfa.id && r.status !== 'PROGRAMADO' && contagem.concluido11++ < 3) {
+      status = 'concluído';
+    } else if (r.competencia.mes === 10 && contagem.concluido10++ < 2) {
+      status = 'concluído';
+    }
+    linhas.push({
+      cnpj: formatarCnpj(r.empresa.cnpj),
+      competencia: `2026-${String(r.competencia.mes).padStart(2, '0')}`,
+      rotina: r.rotinaEmpresa.descricao ? `${r.tipoRotina.nome} — ${r.rotinaEmpresa.descricao}` : r.tipoRotina.codigo,
+      statusGestor: status,
+      dataConclusao: status === 'concluído' ? `10/${String(r.competencia.mes + 1).padStart(2, '0')}/2026` : '',
+      idExterno: `GA-${r.competencia.mes}-${r.id.slice(-6).toUpperCase()}`,
+    });
+  }
+  const padaria = await prisma.empresa.findUniqueOrThrow({ where: { id: padariaId } });
+  const desconhecido = '98765432' + '0001';
+  linhas.push(
+    { cnpj: formatarCnpj(desconhecido + calcularDigitosCnpj(desconhecido)), competencia: '2026-11', rotina: 'DAS', statusGestor: 'concluído', idExterno: 'GA-SEM-CADASTRO' },
+    { cnpj: formatarCnpj(padaria.cnpj), competencia: '2026-11', rotina: 'ICMS', statusGestor: 'pendente', idExterno: 'GA-ICMS-PADARIA' },
+    { cnpj: formatarCnpj(alfa.cnpj), competencia: '2026-12', rotina: 'DAS', statusGestor: 'pendente', idExterno: 'GA-ALFA-12' },
+  );
+  const r = await importarDemandasDeFonte(undefined, { nome: 'planilha:gestor-atual-demonstracao.xlsx', ler: async () => linhas });
+  const geral = await sincronizarDivergencias();
+  console.log('Demandas do gestor atual:', r.resultado, '| divergências (importação):', r.divergencias, '| reavaliação geral:', geral);
+}
+
 async function main() {
   if (env.producao && !process.argv.includes('--forcar')) {
     console.error('Seed bloqueado em produção (NODE_ENV=production). Use --forcar somente em homologação.');
@@ -500,6 +553,9 @@ async function main() {
   for (const r of [...emApuracao, ...(programada ? [programada] : [])]) await publicar(r.id, fiscalDe(r), { pronta: true });
 
   await retroagirAtual(dasAlfa11.competenciaId);
+
+  // ─── Bloco 3: situação informada pelo GESTOR ATUAL (importação de demandas) e divergências ───
+  await demonstrarDemandas(alfa, padariaId(outras));
 
   await prisma.auditLog.deleteMany(); // a auditoria começa limpa no ambiente de demonstração
 

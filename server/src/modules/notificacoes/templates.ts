@@ -17,6 +17,7 @@ export const TIPOS_NOTIFICACAO = {
   PRAZO_INTERNO_PROXIMO: 'Um prazo interno está se aproximando.',
   ROTINA_ATRASADA: 'Uma rotina está atrasada.',
   RECEBIMENTO_CONFIRMADO: 'Um cliente confirmou o recebimento de uma entrega.',
+  DIVERGENCIA_CRITICA: 'Há divergência crítica entre o que o gestor atual informa e as evidências do portal.',
   // Conta
   SENHA_RECUPERACAO: 'Recebemos um pedido para redefinir sua senha.',
   SENHA_DEFINICAO: 'Uma conta foi criada para você no Portal Fiscal GCF.',

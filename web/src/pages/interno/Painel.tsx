@@ -11,6 +11,7 @@ import { useCompetencias, chave } from '../../lib/competencias';
 import { Badge, Botao, CabecalhoPagina, Carregando, Checkbox, cx, EstadoErro, EstadoVazio, Paginacao, TabelaResponsiva } from '../../components/ui';
 import { BadgeAtrasada, BadgeEtapa, BadgeStatusRotina } from '../../components/status';
 import { ModalDisponibilizarLote } from '../../components/entregas';
+import { BadgeGravidade } from '../../components/divergencias';
 import { CartaoResumo } from '../cliente/Dashboard';
 import { useEquipe } from './Empresas';
 
@@ -26,18 +27,21 @@ const PARAMS = ['competencia', 'tipoRotinaId', 'status', 'responsavelId', 'regim
 export function Painel() {
   const [sp, setSp] = useSearchParams();
   const [pagina, setPagina] = useState(1);
-  const { tem } = useAuth();
+  const { tem, sessao } = useAuth();
   const [selecionadas, setSelecionadas] = useState<Set<string>>(new Set());
   const [disponibilizar, setDisponibilizar] = useState(false);
   const podeDisponibilizar = tem('entrega.publicar');
   const f = Object.fromEntries(PARAMS.map((k) => [k, sp.get(k) ?? ''])) as Record<(typeof PARAMS)[number], string>;
+  // Fiscal abre o painel na própria carteira; Administrador e Gestor veem tudo.
+  // Sem o parâmetro na URL vale o padrão do perfil; desmarcar grava "false" explicitamente.
+  const minhaCarteira = f.minhaCarteira ? f.minhaCarteira === 'true' : sessao?.usuario.perfilInterno === 'FISCAL';
   const competencias = useCompetencias();
   const equipe = useEquipe();
   const tipos = useQuery({ queryKey: ['interno', 'tipos-rotina'], queryFn: () => api.get<TipoRotina[]>('/interno/tipos-rotina'), staleTime: 300_000 });
 
   const { data, isLoading, error, refetch, isFetching } = useQuery({
-    queryKey: ['interno', 'painel', f, pagina],
-    queryFn: () => api.get<RespostaPainel>(`/interno/painel${qs({ ...f, pagina, porPagina: 30 })}`),
+    queryKey: ['interno', 'painel', f, minhaCarteira, pagina],
+    queryFn: () => api.get<RespostaPainel>(`/interno/painel${qs({ ...f, minhaCarteira: minhaCarteira ? 'true' : '', pagina, porPagina: 30 })}`),
     placeholderData: (anterior) => anterior,
   });
 
@@ -136,7 +140,7 @@ export function Painel() {
         </select>
       </div>
       <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-2">
-        <Checkbox rotulo="Somente minha carteira" checked={f.minhaCarteira === 'true'} onChange={(e) => definir({ minhaCarteira: e.target.checked ? 'true' : '' })} />
+        <Checkbox rotulo="Somente minha carteira" checked={minhaCarteira} onChange={(e) => definir({ minhaCarteira: e.target.checked ? 'true' : 'false' })} />
         <Checkbox rotulo="Novos arquivos" checked={f.novosArquivos === 'true'} onChange={(e) => definir({ novosArquivos: e.target.checked ? 'true' : '' })} />
         <Checkbox rotulo="Aguardando cliente" checked={f.aguardandoCliente === 'true'} onChange={(e) => definir({ aguardandoCliente: e.target.checked ? 'true' : '' })} />
         <Checkbox rotulo="Pronto para envio" checked={f.prontoParaEnvio === 'true'} onChange={(e) => definir({ prontoParaEnvio: e.target.checked ? 'true' : '' })} />
@@ -271,6 +275,12 @@ export function Painel() {
                           <div className="flex flex-col items-start gap-1">
                             <BadgeStatusRotina status={l.status} />
                             <BadgeEtapa etapa={l.etapa} />
+                            {l.divergenciasAbertas > 0 && (
+                              <Link to={`/interno/rotinas/${l.id}`} title="Divergências abertas" className="inline-flex items-center gap-1">
+                                <BadgeGravidade gravidade={l.divergenciaMaisGrave} />
+                                <span className="text-xs text-slate-600">{l.divergenciasAbertas} divergência(s)</span>
+                              </Link>
+                            )}
                             <BadgeAtrasada motivo={l.atraso} />
                             {dependeCliente && <Badge cor="ambar">Depende do cliente</Badge>}
                           </div>

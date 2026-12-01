@@ -1,8 +1,8 @@
 import type { Request } from 'express';
 import ExcelJS from 'exceljs';
-import Papa from 'papaparse';
 import { prisma } from '../../lib/prisma';
 import { erro } from '../../lib/erros';
+import { lerMatriz } from '../../lib/planilha';
 import { normalizarBusca } from '../../lib/texto';
 import { cnpjValido, formatarCnpj, normalizarCnpj } from '../../../../shared/cnpj';
 import { REGIMES, UFS, type Regime } from '../../../../shared/dominio';
@@ -102,36 +102,8 @@ function chaveDoCabecalho(h: string): Chave | null {
   return sinonimos[n] ?? null;
 }
 
-function texto(v: unknown): string {
-  if (v === null || v === undefined) return '';
-  if (typeof v === 'object' && v && 'text' in v) return String((v as { text: unknown }).text ?? '').trim();
-  if (typeof v === 'object' && v && 'result' in v) return String((v as { result: unknown }).result ?? '').trim();
-  return String(v).trim();
-}
-
 export async function lerPlanilha(conteudo: Buffer, nomeArquivo: string): Promise<LinhaBruta[]> {
-  const ext = nomeArquivo.split('.').pop()?.toLowerCase();
-  let matriz: string[][] = [];
-  if (ext === 'xlsx') {
-    const wb = new ExcelJS.Workbook();
-    await wb.xlsx.load(conteudo as unknown as ArrayBuffer);
-    const ws = wb.worksheets[0];
-    if (!ws) throw erro.requisicao('A planilha está vazia.');
-    ws.eachRow({ includeEmpty: false }, (row) => {
-      const valores: string[] = [];
-      row.eachCell({ includeEmpty: true }, (cell, col) => {
-        valores[col - 1] = texto(cell.value);
-      });
-      matriz.push(Array.from(valores, (v) => v ?? ''));
-    });
-  } else if (ext === 'csv' || ext === 'txt') {
-    let t = conteudo.toString('utf8');
-    if (t.includes('�')) t = conteudo.toString('latin1'); // planilhas antigas do Excel em ANSI
-    const r = Papa.parse<string[]>(t.replace(/^﻿/, ''), { skipEmptyLines: 'greedy', delimiter: '' });
-    matriz = r.data.map((l) => l.map((c) => String(c ?? '').trim()));
-  } else {
-    throw erro.requisicao('Envie um arquivo .xlsx ou .csv.');
-  }
+  const matriz = await lerMatriz(conteudo, nomeArquivo);
   if (matriz.length < 2) throw erro.requisicao('A planilha não tem linhas de dados.');
   const cab = matriz[0].map(chaveDoCabecalho);
   const faltando = COLUNAS.filter((c) => c.obrigatoria && !cab.includes(c.chave)).map((c) => c.titulo);

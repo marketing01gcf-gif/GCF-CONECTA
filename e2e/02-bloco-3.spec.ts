@@ -1,0 +1,168 @@
+import { expect, test, type Page } from '@playwright/test';
+import { calcularDigitosCnpj, formatarCnpj } from '../shared/cnpj';
+import { entrar, print } from './apoio';
+
+/**
+ * Roteiro de revisão do Bloco 3 — demandas do gestor atual, divergências e área de conferência.
+ * Usa os dados do seed (importação de demonstração do "gestor atual") e roda depois dos Blocos 1 e 2.
+ */
+
+interface LinhaPainel {
+  id: string;
+  empresa: { razaoSocial: string; cnpj: string };
+  rotina: { nome: string; codigo: string };
+  responsavel: { nome: string } | null;
+  etapa: string;
+  situacaoGestor: string;
+  divergenciasAbertas: number;
+}
+
+/** Rotina da Ana, sem documento, que o gestor atual ainda informa como pendente (alvo do cenário). */
+async function escolherRotinaDaAna(page: Page) {
+  const r = await page.request.get('/api/interno/painel?competencia=2026-11&porPagina=200');
+  expect(r.ok()).toBeTruthy();
+  const itens = (await r.json()).itens as LinhaPainel[];
+  const alvo = itens.find(
+    (l) =>
+      l.responsavel?.nome === 'Ana Fiscal' &&
+      l.etapa === 'APURACAO_NAO_IDENTIFICADA' &&
+      l.situacaoGestor === 'PENDENTE' &&
+      l.divergenciasAbertas === 0 &&
+      !/^(Empresa Alfa|Clínica|Academia|Padaria)/.test(l.empresa.razaoSocial),
+  );
+  expect(alvo, 'o seed deve ter uma rotina da Ana pendente e sem documento').toBeTruthy();
+  return alvo!;
+}
+
+test.describe.serial('Bloco 3 — demandas do gestor atual, divergências e conferência', () => {
+  let alvo: LinhaPainel;
+  const cnpjNovo = (() => {
+    const base = '112223330001';
+    return formatarCnpj(base + calcularDigitosCnpj(base));
+  })();
+
+  test('gestor: importa a planilha do gestor atual — prévia e confirmação', async ({ page }) => {
+    await entrar(page, 'gestor@gcf.local');
+    alvo = await escolherRotinaDaAna(page);
+    const csv = [
+      'cnpj;competencia;rotina;status_gestor;data_conclusao;id_externo',
+      `${formatarCnpj(alvo.empresa.cnpj)};2026-11;${alvo.rotina.codigo};concluído;30/11/2026;E2E-1`,
+      `${cnpjNovo};2026-11;DAS;concluído;;E2E-2`,
+      `${formatarCnpj(alvo.empresa.cnpj)};2026-11;${alvo.rotina.codigo};talvez;;E2E-3`,
+    ].join('\r\n');
+
+    await page.goto('/interno/demandas/importar');
+    await expect(page.getByRole('heading', { name: 'Importar demandas do gestor atual' })).toBeVisible();
+    await page.getByLabel('Planilha de demandas').setInputFiles({ name: 'demandas-gestor-atual.csv', mimeType: 'text/csv', buffer: Buffer.from(csv, 'utf8') });
+    await page.getByRole('button', { name: '2. Validar e pré-visualizar' }).click();
+    const cartao = (rotulo: string) => page.getByRole('button', { name: new RegExp(rotulo) }).locator('span.text-2xl');
+    await expect(cartao('Atualizar')).toHaveText('1');
+    await expect(cartao('Para conferência')).toHaveText('1');
+    await expect(cartao('Com erro')).toHaveText('1');
+    await expect(page.getByText('Empresa não cadastrada no portal')).toBeVisible();
+    await expect(page.getByText(/Status inválido/)).toBeVisible();
+    await print(page, '20-gestor-previa-demandas');
+
+    await page.getByRole('button', { name: '3. Confirmar importação' }).click();
+    const sucesso = page.getByText('Importação concluída');
+    await expect(sucesso).toBeVisible();
+    await expect(page.getByText(/1 rotina\(s\) atualizada\(s\)/)).toBeVisible();
+    await expect(page.getByText(/Divergências: 1 aberta\(s\)/)).toBeVisible();
+    await print(page, '21-gestor-importacao-concluida');
+  });
+
+  test('fiscal1: recebe o aviso agrupado das divergências críticas', async ({ page }) => {
+    await entrar(page, 'fiscal1@gcf.local');
+    await page.goto('/notificacoes');
+    const aviso = page.getByText('5 divergências críticas novas');
+    await expect(aviso).toBeVisible();
+    await expect(page.getByText(/Clínica Bem Viver Ltda/).first()).toBeVisible();
+    await print(page, '22-fiscal1-aviso-divergencias-criticas');
+  });
+
+  test('fiscal1: vê as divergências da carteira e resolve a nova com conclusão', async ({ page }) => {
+    await entrar(page, 'fiscal1@gcf.local');
+    await page.goto('/interno/divergencias');
+    await expect(page.getByLabel('Somente minha carteira')).toBeChecked();
+    await expect(page.getByRole('button', { name: /Críticas/ }).locator('span.text-2xl')).toHaveText('5');
+    const linha = page.getByRole('row').filter({ hasText: alvo.empresa.razaoSocial }).filter({ hasText: 'Concluído sem evidência' });
+    await expect(linha).toContainText('o gestor anterior informa que a apuração foi concluída');
+    await expect(linha).toContainText('Atenção');
+    await print(page, '23-fiscal1-divergencias-abertas');
+
+    await linha.getByRole('button', { name: 'Resolver' }).click();
+    const modal = page.getByRole('dialog');
+    await expect(modal.getByRole('button', { name: 'Resolver' })).toBeDisabled();
+    await modal.getByLabel('Conclusão da verificação').fill('Apuração feita no gestor antigo; a guia será publicada no portal hoje.');
+    await print(page, '24-fiscal1-resolver-divergencia');
+    await modal.getByRole('button', { name: 'Resolver' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(linha).toHaveCount(0);
+
+    await page.getByRole('tab', { name: 'Resolvidas' }).click();
+    const resolvida = page.getByRole('row').filter({ hasText: alvo.empresa.razaoSocial }).filter({ hasText: 'Concluído sem evidência' });
+    await expect(resolvida).toContainText('Resolvida por Ana Fiscal');
+    await expect(resolvida).toContainText('a guia será publicada no portal hoje');
+    await print(page, '25-fiscal1-divergencias-resolvidas');
+  });
+
+  test('fiscal1: na conferência, descarta com motivo e vincula manualmente', async ({ page }) => {
+    await entrar(page, 'fiscal1@gcf.local');
+    await page.goto('/interno/conferencia');
+    await expect(page.getByRole('heading', { name: 'Área de conferência' })).toBeVisible();
+    await expect(page.getByText('Empresa não cadastrada no portal (CNPJ 98.765.432/0001-98).')).toBeVisible();
+    await expect(page.getByText(`Empresa não cadastrada no portal (CNPJ ${cnpjNovo}).`)).toBeVisible();
+    await expect(page.getByText('A rotina ICMS não está configurada para Padaria Pão da Ilha Ltda.')).toBeVisible();
+    await print(page, '26-fiscal1-conferencia-pendentes');
+
+    // Descartar (CNPJ que não é cliente do escritório)
+    const desconhecida = page.getByRole('row').filter({ hasText: '98.765.432/0001-98' });
+    await desconhecida.getByRole('button', { name: 'Descartar' }).click();
+    const modal = page.getByRole('dialog');
+    await modal.getByLabel('Motivo do descarte').fill('CNPJ de empresa que não é cliente do escritório');
+    await modal.getByRole('button', { name: 'Descartar' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByText('Empresa não cadastrada no portal (CNPJ 98.765.432/0001-98).')).toHaveCount(0);
+
+    // Vincular: no gestor atual a demanda da Padaria foi lançada como ICMS, mas é o DAS
+    const padaria = page.getByRole('row').filter({ hasText: 'Padaria Pão da Ilha Ltda' });
+    await padaria.getByRole('button', { name: 'Vincular' }).click();
+    const vinculo = page.getByRole('dialog');
+    await expect(vinculo).toContainText('Padaria Pão da Ilha Ltda');
+    await vinculo.getByLabel('Rotina').selectOption({ label: 'Simples Nacional / DAS · 11/2026' });
+    await print(page, '27-fiscal1-vincular-item');
+    await vinculo.getByRole('button', { name: 'Vincular' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByText('A rotina ICMS não está configurada para Padaria Pão da Ilha Ltda.')).toHaveCount(0);
+
+    await page.getByRole('tab', { name: 'Resolvidos' }).click();
+    await expect(page.getByRole('row').filter({ hasText: '98.765.432/0001-98' })).toContainText('CNPJ de empresa que não é cliente do escritório');
+    await expect(page.getByRole('row').filter({ hasText: 'Padaria' })).toContainText('Vinculada a Padaria Pão da Ilha Ltda — Simples Nacional / DAS 11/2026');
+    await print(page, '28-fiscal1-conferencia-resolvidos');
+  });
+
+  test('fiscal1: o painel e a rotina mostram as divergências abertas', async ({ page }) => {
+    await entrar(page, 'fiscal1@gcf.local');
+    const busca = page.getByPlaceholder('Razão social ou CNPJ');
+    await busca.fill('Clínica');
+    await busca.press('Enter');
+    const linha = page.getByRole('row').filter({ hasText: 'divergência(s)' }).first();
+    await expect(linha).toContainText('Atenção');
+    await print(page, '29-fiscal1-painel-com-divergencia');
+
+    await linha.getByRole('link', { name: /Clínica Bem Viver Ltda/ }).click();
+    await expect(page.getByText(/Divergências abertas \(1\)/)).toBeVisible();
+    await expect(page.getByText('Gestor atual: Concluído (informado)')).toBeVisible();
+    await expect(page.getByText('Evidência: Não localizada')).toBeVisible();
+    await print(page, '30-fiscal1-rotina-com-divergencia');
+  });
+
+  test('gestor: vê as divergências de todo o escritório (carteira não marcada)', async ({ page }) => {
+    await entrar(page, 'gestor@gcf.local');
+    await page.goto('/interno/divergencias');
+    await expect(page.getByLabel('Somente minha carteira')).not.toBeChecked();
+    await expect(page.getByRole('button', { name: /Críticas/ }).locator('span.text-2xl')).toHaveText('9');
+    await expect(page.getByRole('cell', { name: 'Bruno Fiscal' }).first()).toBeVisible();
+    await print(page, '31-gestor-divergencias-escritorio');
+  });
+});

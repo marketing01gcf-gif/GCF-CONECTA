@@ -139,6 +139,25 @@ API REST/JSON servida pelo mesmo processo Node, em `/api`. Ela é usada pela int
 | POST | `/entregas/:id/cancelar` | `entrega.cancelar`: `{ motivo }` |
 | GET | `/arquivos/:id?inline=1` | `arquivo.baixar` (download auditado) |
 
+### Gestor fiscal — demandas do gestor atual, divergências e conferência
+| Método | Rota | Capability |
+|---|---|---|
+| GET | `/demandas/importacao/modelo?formato=xlsx\|csv` | `demanda.importar` |
+| POST | `/demandas/importacao/previa` | `demanda.importar` (multipart `arquivo`): `{ resumo: { total, atualizar, semMudanca, conferencia, descartadas, erros }, linhas }` — nada é gravado |
+| POST | `/demandas/importacao/confirmar` | `demanda.importar` (multipart `arquivo`): `{ resultado, divergencias: { abertas, atualizadas, resolvidas, criticasNotificadas }, erros }` |
+| GET | `/divergencias?status=ABERTA\|RESOLVIDA&gravidade=&tipo=&responsavelId=&competencia=&minhaCarteira=&empresaId=&busca=` | `painel.visualizar`: itens + `resumo: { porGravidade, porTipo }` (abertas ordenadas da mais grave) |
+| POST | `/divergencias/:id/resolver` | `divergencia.resolver`: `{ conclusao }` (mín. 10 caracteres; Fiscal só na carteira) |
+| GET | `/conferencia?status=PENDENTE\|RESOLVIDO&origem=&motivo=&busca=&minhaCarteira=` | `conferencia.operar`: itens + `resumo` por motivo |
+| GET | `/conferencia/opcoes-vinculo?empresaId=&competencia=` | `conferencia.operar`: rotinas da empresa para o vínculo manual |
+| POST | `/conferencia/:id/vincular` | `conferencia.operar`: `{ rotinaCompetenciaId }` |
+| POST | `/conferencia/:id/descartar` | `conferencia.operar`: `{ motivo }` (mín. 5 caracteres) |
+| POST | `/conferencia/:id/reprocessar` | `conferencia.operar` → `{ resolvido, mensagem }` |
+| POST | `/conferencia/reprocessar` | `conferencia.operar`: `{ origem: 'DEMANDA' }` → reprocessa todos os pendentes da origem |
+
+Colunas da planilha de demandas: `cnpj`, `competencia` (AAAA-MM), `rotina` (código, nome ou "Nome — Descrição"), `status_gestor` (pendente/concluído); opcionais `responsavel_email` (só aviso), `data_conclusao` (dd/mm/aaaa) e `id_externo`. **Fonte plugável:** `FonteDemandas { nome, ler() }` em `server/src/modules/demandas/demandas.service.ts` — uma API futura do gestor atual só precisa devolver as linhas e chamar `importarDemandasDeFonte()`.
+
+Tipos de divergência: `CONCLUIDO_SEM_EVIDENCIA`, `EVIDENCIA_SEM_CONCLUSAO`, `DOCUMENTO_INCOMPATIVEL` (Bloco 4), `ENTREGA_ATRASADA`, `PAGAMENTO_NAO_INFORMADO` (Bloco 5). Gravidades: `CRITICA`, `ATENCAO`, `INFORMATIVA`. O detalhe interno da rotina (`GET /rotinas/:id`) traz `divergencias`, e cada linha do painel traz `divergenciasAbertas` e `divergenciaMaisGrave`.
+
 ### Documentos
 | Método | Rota | Capability |
 |---|---|---|
@@ -202,5 +221,8 @@ PROGRAMADO → AGUARDANDO_CLIENTE → DOCUMENTOS_EM_ANALISE → EM_ANDAMENTO →
 | `entrega.cancelada` | `entregaId, rotinaId, empresaId, motivo` |
 | `entrega.preparada` | `entregaId, rotinaId, empresaId, tipo, origem` (pronta para envio, invisível ao cliente) |
 | `entrega.disponibilizada` | `entregaId, rotinaId, empresaId, tipo, automatico` (pronta → visível ao cliente) |
+| `demandas.importadas` | `atualizadas, conferencia, origem` |
+| `divergencia.aberta` | `divergenciaId, rotinaId, empresaId, tipo, gravidade` |
+| `divergencia.resolvida` | `divergenciaId, rotinaId, empresaId, tipo, resolucao` (MANUAL ou AUTOMATICA) |
 | `entrega.recebimentoConfirmado` | `rotinaId, empresaId, usuarioId` |
 | `empresa.importada` | `criadas, atualizadas, origem` |

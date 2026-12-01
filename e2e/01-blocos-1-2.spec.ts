@@ -9,6 +9,11 @@ import { abrirFichaEmpresa, entrar, print } from './apoio';
 test.describe.serial('Blocos 1 e 2 — responsabilidade por grupo, evidência e rastreio', () => {
   test('admin: o grupo de exemplo aparece como "Dividido"', async ({ page }) => {
     await entrar(page, 'admin@gcf.local');
+    // Administrador abre o painel vendo todo o escritório
+    await expect(page.getByRole('heading', { name: 'Painel de apuração fiscal' })).toBeVisible();
+    await expect(page.getByLabel('Somente minha carteira')).not.toBeChecked();
+    await expect(page.getByRole('button', { name: /Prontos para envio/ }).locator('span.text-2xl')).toHaveText('4');
+    await print(page, '00-admin-painel-escritorio-inteiro');
     await page.goto('/interno/grupos');
     const linha = page.getByRole('row', { name: /Grupo Exemplo Participações/ });
     await expect(linha).toContainText('Dividido');
@@ -84,8 +89,8 @@ test.describe.serial('Blocos 1 e 2 — responsabilidade por grupo, evidência e 
   test('fiscal1: o card "Prontos para envio" mostra 3 na carteira; disponibilizar em lote funciona', async ({ page }) => {
     await entrar(page, 'fiscal1@gcf.local');
     await expect(page.getByRole('heading', { name: 'Painel de apuração fiscal' })).toBeVisible();
-    // A Ana vê toda a carteira do escritório (configuração padrão); o card conta as dela com "Somente minha carteira".
-    await page.getByLabel('Somente minha carteira').check();
+    // Perfil Fiscal: o painel já abre em "Somente minha carteira" (Administrador e Gestor veem tudo).
+    await expect(page.getByLabel('Somente minha carteira')).toBeChecked();
     const cartao = page.getByRole('button', { name: /Prontos para envio/ });
     await expect(cartao.locator('span.text-2xl')).toHaveText('3');
     await print(page, '08-fiscal1-card-prontos-para-envio');

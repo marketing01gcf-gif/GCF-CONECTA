@@ -11,6 +11,8 @@ import { transicionarAgora, transicoesManuais } from './rotinaStatus.service';
 import { solicitacoesInternas } from '../documentos/documentos.service';
 import { emitir } from '../../lib/eventos';
 import { etapaReal } from '../../../../shared/etapa';
+import { reavaliarRotinas } from '../divergencias/divergencias.service';
+import { divergenciasDaRotina } from '../divergencias/divergencias.consulta';
 
 /**
  * Carrega a rotina para a equipe, aplicando a visibilidade de carteira.
@@ -64,6 +66,7 @@ export async function detalheInterno(req: Request, id: string) {
     etapa: etapaReal({ status: r.status, entregas: r.entregas }),
     entregas: r.entregas.map((e) => ({ ...e, prontaParaEnvio: !e.canceladaEm && !e.disponibilizadaEm, arquivos: e.arquivos.map(arquivoPublico) })),
     solicitacoes: await solicitacoesInternas(id),
+    divergencias: await divergenciasDaRotina(id),
   };
 }
 
@@ -85,6 +88,7 @@ export async function atualizarRotina(
   const antes: Record<string, unknown> = {};
   for (const k of Object.keys(dados)) antes[k] = (atual as Record<string, unknown>)[k];
   await auditar({ req, acao: 'rotina.atualizada', entidade: 'RotinaCompetencia', entidadeId: id, empresaId: atual.empresaId, antes, depois: dados });
+  if (dados.prazoInterno !== undefined || dados.vencimentoFiscal !== undefined) await reavaliarRotinas([id]);
   return r;
 }
 

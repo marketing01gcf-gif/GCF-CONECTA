@@ -29,6 +29,9 @@ const Painel = lazy(() => import('./pages/interno/Painel').then((m) => ({ defaul
 const RotinaExecucao = lazy(() => import('./pages/interno/RotinaExecucao').then((m) => ({ default: m.RotinaExecucao })));
 const ConfigRotinas = lazy(() => import('./pages/interno/rotinas/ConfigRotinas').then((m) => ({ default: m.ConfigRotinas })));
 const Competencias = lazy(() => import('./pages/interno/rotinas/Competencias').then((m) => ({ default: m.Competencias })));
+const Divergencias = lazy(() => import('./pages/interno/Divergencias').then((m) => ({ default: m.Divergencias })));
+const Conferencia = lazy(() => import('./pages/interno/Conferencia').then((m) => ({ default: m.Conferencia })));
+const ImportacaoDemandas = lazy(() => import('./pages/interno/ImportacaoDemandas').then((m) => ({ default: m.ImportacaoDemandas })));
 const Grupos = lazy(() => import('./pages/interno/Grupos').then((m) => ({ default: m.Grupos })));
 const GrupoFicha = lazy(() => import('./pages/interno/GrupoFicha').then((m) => ({ default: m.GrupoFicha })));
 const ImportacaoEmpresas = lazy(() => import('./pages/interno/ImportacaoEmpresas').then((m) => ({ default: m.ImportacaoEmpresas })));
@@ -121,6 +124,9 @@ export function App() {
             <Route path="/interno" element={<SomenteInterno><Painel /></SomenteInterno>} />
             <Route path="/interno/rotinas/:id" element={<SomenteInterno><RotinaExecucao /></SomenteInterno>} />
             <Route path="/interno/documentos" element={<SomenteInterno><FilaDocumentos /></SomenteInterno>} />
+            <Route path="/interno/divergencias" element={<SomenteInterno><Divergencias /></SomenteInterno>} />
+            <Route path="/interno/conferencia" element={<SomenteInterno><Conferencia /></SomenteInterno>} />
+            <Route path="/interno/demandas/importar" element={<SomenteInterno><ImportacaoDemandas /></SomenteInterno>} />
             <Route path="/interno/calendario" element={<SomenteInterno><CalendarioInterno /></SomenteInterno>} />
             <Route path="/interno/indicadores" element={<SomenteInterno><Indicadores /></SomenteInterno>} />
             <Route path="/interno/rotinas" element={<SomenteInterno><ConfigRotinas /></SomenteInterno>} />

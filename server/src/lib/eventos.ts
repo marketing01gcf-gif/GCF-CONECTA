@@ -24,6 +24,10 @@ export interface EventosDominio {
   'entrega.disponibilizada': { entregaId: string; rotinaId: string; empresaId: string; tipo: string; automatico: boolean };
   'entrega.recebimentoConfirmado': { rotinaId: string; empresaId: string; usuarioId: string };
   'empresa.importada': { criadas: number; atualizadas: number; origem: string };
+  /** Situação informada pelo gestor atual importada (planilha hoje; API no futuro) */
+  'demandas.importadas': { atualizadas: number; conferencia: number; origem: string };
+  'divergencia.aberta': { divergenciaId: string; rotinaId: string; empresaId: string; tipo: string; gravidade: string };
+  'divergencia.resolvida': { divergenciaId: string; rotinaId: string; empresaId: string; tipo: string; resolucao: 'MANUAL' | 'AUTOMATICA' };
 }
 
 export type NomeEvento = keyof EventosDominio;
