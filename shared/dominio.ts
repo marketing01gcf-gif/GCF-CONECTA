@@ -264,3 +264,39 @@ export function chaveCompetencia(c: CompetenciaRef): string {
 export function rotuloCompetencia(c: CompetenciaRef): string {
   return `${String(c.mes).padStart(2, '0')}/${c.ano}`;
 }
+
+// ─────────────── Calendário preventivo (Bloco 6) ───────────────
+
+/** Preferência individual de entrega da empresa (antecipa a data recomendada; nunca atrasa). */
+export const PREFERENCIAS_ENTREGA = ['ATE_DIA', 'DIAS_ANTES', 'PRIMEIRO_DIA_UTIL'] as const;
+export type PreferenciaEntrega = (typeof PREFERENCIAS_ENTREGA)[number];
+
+export const ROTULO_PREFERENCIA_ENTREGA: Record<PreferenciaEntrega, string> = {
+  ATE_DIA: 'Receber até o dia X do mês do vencimento',
+  DIAS_ANTES: 'Receber N dias antes do vencimento',
+  PRIMEIRO_DIA_UTIL: 'Receber no primeiro dia útil após a apuração',
+};
+
+/** Texto curto da preferência (ex.: "até o dia 10", "7 dias antes do vencimento"). */
+export function descreverPreferencia(tipo: string | null | undefined, valor: number | null | undefined): string | null {
+  if (tipo === 'ATE_DIA' && valor) return `até o dia ${valor}`;
+  if (tipo === 'DIAS_ANTES' && valor) return `${valor} dia(s) antes do vencimento`;
+  if (tipo === 'PRIMEIRO_DIA_UTIL') return 'no primeiro dia útil após a apuração';
+  return null;
+}
+
+export const ORIGENS_DATA_RECOMENDADA = ['REGRA_GERAL', 'PREFERENCIA'] as const;
+export const ROTULO_ORIGEM_DATA_RECOMENDADA: Record<(typeof ORIGENS_DATA_RECOMENDADA)[number], string> = {
+  REGRA_GERAL: 'regra geral do escritório',
+  PREFERENCIA: 'preferência da empresa',
+};
+
+export const ABRANGENCIAS_FERIADO = ['NACIONAL', 'ESTADUAL', 'MUNICIPAL'] as const;
+export type AbrangenciaFeriado = (typeof ABRANGENCIAS_FERIADO)[number];
+export const ROTULO_ABRANGENCIA_FERIADO: Record<AbrangenciaFeriado, string> = { NACIONAL: 'Nacional', ESTADUAL: 'Estadual', MUNICIPAL: 'Municipal' };
+
+/** Alerta de conferência quando o vencimento cai em fim de semana ou feriado (sem ajuste automático). */
+export interface AlertaVencimento {
+  tipo: 'FIM_DE_SEMANA' | 'FERIADO';
+  mensagem: string;
+}

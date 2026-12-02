@@ -73,7 +73,7 @@ API REST/JSON servida pelo mesmo processo Node, em `/api`. Ela é usada pela int
 | GET | `/empresas/:empresaId/documentos?competencia=` | `documento.visualizar` | Central de Documentos |
 | POST | `/empresas/:empresaId/solicitacoes/:solicitacaoId/arquivos` | `documento.enviar` | Multipart: `arquivo`, `substituiArquivoId?` |
 | POST | `/empresas/:empresaId/documentos/avulso` | `documento.enviar` | Multipart: `arquivo`, `rotinaCompetenciaId`, `descricao` |
-| GET | `/empresas/:empresaId/calendario?de=&ate=` | `calendario.visualizar` | Vencimentos, prazos de envio e guias (máx. 120 dias) |
+| GET | `/empresas/:empresaId/calendario?de=&ate=` | `calendario.visualizar` | Vencimentos, prazos de envio e guias (máx. 120 dias), cada evento com a `etapa` na visão do cliente. Nunca traz prazo interno, data recomendada, preferência nem alerta de feriado |
 
 ## Equipe — `/api/interno`
 
@@ -103,12 +103,12 @@ API REST/JSON servida pelo mesmo processo Node, em `/api`. Ela é usada pela int
 | Método | Rota | Capability |
 |---|---|---|
 | GET | `/empresas?busca=&regime=&ativa=&grupoId=&responsavelId=&minhaCarteira=` | `empresa.visualizar` |
-| GET | `/empresas/:id` | `empresa.visualizar` (com `podeOperar`) |
+| GET | `/empresas/:id` | `empresa.visualizar` (com `podeOperar` e `preferenciasNaoAtendidas[]` — histórico do calendário preventivo) |
 | POST | `/empresas` | `empresa.gerenciar` (+ `confirmarDivisao?`, `motivoDivisao?`) |
-| PATCH | `/empresas/:id` | `empresa.gerenciar` (+ `confirmarDivisao?`, `motivoDivisao?`) |
+| PATCH | `/empresas/:id` | `empresa.gerenciar` (+ `confirmarDivisao?`, `motivoDivisao?`). Preferência de recebimento (Bloco 6): `preferenciaEntregaTipo` (`ATE_DIA` | `DIAS_ANTES` | `PRIMEIRO_DIA_UTIL` | null), `preferenciaEntregaValor` (dia 1–31 ou dias 1–60; vazio em `PRIMEIRO_DIA_UTIL`), `preferenciaEntregaObservacao`. Mudar a preferência, a UF ou o município recalcula a data recomendada das rotinas ainda não disponibilizadas. |
 | GET | `/empresas/importacao/modelo?formato=xlsx\|csv` | `empresa.importar` |
 | POST | `/empresas/importacao/previa` | `empresa.importar` (multipart `arquivo`): valida sem gravar |
-| POST | `/empresas/importacao/confirmar` | `empresa.importar` (multipart `arquivo`) |
+| POST | `/empresas/importacao/confirmar` | `empresa.importar` (multipart `arquivo`). Colunas opcionais de preferência: `receber_ate_dia`, `receber_dias_antes_vencimento`, `receber_primeiro_dia_util` (sim/não) — no máximo uma por linha; em branco não altera — e `preferencia_observacao`. |
 | GET | `/empresas/:id/historico-responsabilidade` | `empresa.visualizar` (carteira) |
 | GET | `/grupos?divididos=true` | `empresa.visualizar`: resumo com `responsavelFiscal`, `responsaveis[]`, `dividido`, `excecoes` |
 | GET | `/grupos/:id` | `empresa.visualizar`: empresas, responsáveis, `dividido` e `historico` |
@@ -130,10 +130,10 @@ API REST/JSON servida pelo mesmo processo Node, em `/api`. Ela é usada pela int
 | GET | `/empresas/:empresaId/historico` | `empresa.visualizar` |
 | GET | `/competencias` | (interno) |
 | POST | `/competencias/abrir` | `competencia.abrir`: `{ competencia, regime?, empresaIds? }` (idempotente) |
-| GET | `/painel?competencia=&tipoRotinaId=&status=&responsavelId=&regime=&minhaCarteira=&novosArquivos=&prazoDias=&atrasadas=TODAS\|CLIENTE\|INTERNO&aguardandoCliente=&prontoParaEnvio=&documentoNaoLocalizado=&comDivergencia=&busca=&ordenar=` | `painel.visualizar`. Cada linha traz `etapa`, `evidencia`, `situacaoGestor` e `prontasParaEnvio`; o resumo traz `prontosParaEnvio`, `documentoNaoLocalizado` e `comDivergencia`. |
-| GET | `/rotinas/:id` | `painel.visualizar` (com `transicoes`, `podeOperar`, `etapa`, `evidencia`, `situacaoGestor*` e, em cada entrega, `prontaParaEnvio` e o rastreio: `disponibilizadaEm/Por`, `notificadaEm`, `visualizadaEm/Por`, `baixadaEm/Por`, `downloads`, `confirmacoes`) |
+| GET | `/painel?competencia=&tipoRotinaId=&status=&responsavelId=&regime=&minhaCarteira=&novosArquivos=&prazoDias=&atrasadas=TODAS\|CLIENTE\|INTERNO&aguardandoCliente=&prontoParaEnvio=&documentoNaoLocalizado=&comDivergencia=&proximasDaRecomendada=&busca=&ordenar=` | `painel.visualizar`. Cada linha traz `etapa`, `evidencia`, `situacaoGestor`, `prontasParaEnvio` e, do calendário preventivo, `dataRecomendada`, `dataRecomendadaOrigem` (`REGRA_GERAL` | `PREFERENCIA`), `recomendadaNaoAtendida` e `alertaVencimento` (`{ tipo: FIM_DE_SEMANA | FERIADO, mensagem }` ou null); o resumo traz `prontosParaEnvio`, `documentoNaoLocalizado`, `comDivergencia` e `proximasDaRecomendada` (ainda não disponibilizadas com a data recomendada em até `alertas.diasAntecedencia` dias ou já passada). |
+| GET | `/rotinas/:id` | `painel.visualizar` (com `transicoes`, `podeOperar`, `etapa`, `evidencia`, `situacaoGestor*`, `dataRecomendada`, `dataRecomendadaOrigem`, `recomendadaNaoAtendidaEm`, `prazoInternoManual`, `alertaVencimento`, `preferenciaEntrega` (texto) e, em cada entrega, `prontaParaEnvio` e o rastreio: `disponibilizadaEm/Por`, `notificadaEm`, `visualizadaEm/Por`, `baixadaEm/Por`, `downloads`, `confirmacoes`) |
 | POST | `/rotinas/:id/status` | `rotina.alterarStatus`: `{ para, justificativa? }` |
-| PATCH | `/rotinas/:id` | `rotina.observar`: observações e datas da competência |
+| PATCH | `/rotinas/:id` | `rotina.observar`: observações e datas da competência. Mudar o `prazoInterno` o marca como manual (o recálculo não o altera mais); mudar `vencimentoFiscal` ou `inicioPrevisto` recalcula a data recomendada. Só conta a data que mudou de fato. |
 | PATCH | `/rotinas/:id/responsavel` | `carteira.redistribuir` |
 | POST | `/rotinas/:id/entregas` | `entrega.publicar` (multipart: `arquivo` ×1–10, `tipo`, `titulo`, `valorCentavos?`, `vencimento?`, `observacao?`, `prontaParaEnvio?`, `substituiEntregaId?` — guia válida da mesma rotina que esta nova guia substitui ao ficar visível). Sem `prontaParaEnvio`, exige "Em andamento" e nasce disponibilizada; com `prontaParaEnvio=true`, fica invisível ao cliente em qualquer status. |
 | PATCH | `/entregas/:id` | `entrega.publicar`: ajusta entrega **pronta** (`tipo?`, `titulo?`, `valorCentavos?`, `vencimento?`, `observacao?`, `confirmarSugestao?`, `substituiEntregaId?`). Disponibilizada → 422. |
@@ -203,7 +203,10 @@ Tipos de divergência: `CONCLUIDO_SEM_EVIDENCIA`, `EVIDENCIA_SEM_CONCLUSAO`, `DO
 ### Calendário, indicadores, auditoria e configuração
 | Método | Rota | Capability |
 |---|---|---|
-| GET | `/calendario?de=&ate=&responsavelId=&minhaCarteira=&somentePendentes=` | `calendario.visualizar` |
+| GET | `/calendario?de=&ate=&responsavelId=&minhaCarteira=&somentePendentes=` | `calendario.visualizar`. Eventos `PRAZO_INTERNO`, `DATA_RECOMENDADA` (com `origem` e `naoAtendida`) e `VENCIMENTO` (com `alerta` de fim de semana/feriado); todos com a `etapa` real. |
+| GET | `/feriados?ano=` | `config.gerenciar` |
+| POST | `/feriados` | `config.gerenciar`: `{ data, nome, abrangencia: NACIONAL|ESTADUAL|MUNICIPAL, uf?, municipio? }` (estadual exige `uf`; municipal exige `uf` e `municipio`; repetido → 409). Recalcula as datas recomendadas. |
+| DELETE | `/feriados/:id` | `config.gerenciar` (recalcula as datas recomendadas) |
 | GET | `/indicadores?competencia=&tipoRotinaId=&responsavelId=` | `indicadores.visualizar` |
 | GET | `/auditoria?usuario=&empresaId=&acao=&de=&ate=` | `auditoria.visualizar` (somente leitura) |
 | GET | `/auditoria/exportar.csv` | `auditoria.visualizar` |

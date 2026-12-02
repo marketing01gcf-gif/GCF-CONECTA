@@ -38,9 +38,14 @@ export function Configuracoes() {
         titulo="Configurações"
         subtitulo="Parâmetros gerais do portal. Todas as alterações são auditadas."
         acoes={
-          <Link to="/interno/padroes-documento">
-            <Botao variante="secundario">Padrões de nome de documentos</Botao>
-          </Link>
+          <>
+            <Link to="/interno/feriados">
+              <Botao variante="secundario">Feriados</Botao>
+            </Link>
+            <Link to="/interno/padroes-documento">
+              <Botao variante="secundario">Padrões de nome de documentos</Botao>
+            </Link>
+          </>
         }
       />
       <div className="space-y-5">

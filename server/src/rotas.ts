@@ -17,6 +17,7 @@ import { rotasIndicadores } from './modules/indicadores/indicadores.rotas';
 import { rotasGestorFiscal } from './modules/demandas/demandas.rotas';
 import { rotasLotes } from './modules/lotes/lotes.rotas';
 import { rotasPagamentosCliente, rotasPagamentosInterno } from './modules/pagamentos/pagamentos.rotas';
+import { rotasPreventivo } from './modules/preventivo/preventivo.rotas';
 
 /**
  * Mapa da API:
@@ -59,6 +60,7 @@ export function montarRotas() {
   interno.use(rotasGestorFiscal);
   interno.use(rotasLotes);
   interno.use(rotasPagamentosInterno);
+  interno.use(rotasPreventivo);
   interno.use(rotasAuditoria);
   interno.use(rotasConfig);
   api.use('/interno', interno);

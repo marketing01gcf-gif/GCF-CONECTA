@@ -2,7 +2,7 @@ import { Router, type Request } from 'express';
 import { validar, z, zBoolQuery, zCnpj, zId, zPaginacao, zTextoOpcional } from '../../lib/validacao';
 import { requireCap } from '../../middleware/autenticacao';
 import { erro } from '../../lib/erros';
-import { REGIMES, UFS } from '../../../../shared/dominio';
+import { PREFERENCIAS_ENTREGA, REGIMES, UFS } from '../../../../shared/dominio';
 import { podeOperarEmpresa } from '../acesso/acesso.service';
 import { prisma } from '../../lib/prisma';
 import * as empresas from './empresas.service';
@@ -10,6 +10,7 @@ import * as importacao from './importacao.service';
 import * as responsabilidade from './responsabilidade.service';
 import { receberArquivo } from '../arquivos/upload';
 import { sanitizarNome } from '../arquivos/upload';
+import { preferenciasNaoAtendidas } from '../preventivo/preventivo.service';
 
 export const zEmpresa = z.object({
   razaoSocial: z.string().trim().min(2).max(200),
@@ -23,6 +24,10 @@ export const zEmpresa = z.object({
   ativa: z.boolean().optional(),
   responsavelFiscalId: zId.nullable().optional(),
   grupoId: zId.nullable().optional(),
+  // Bloco 6 — preferência de entrega
+  preferenciaEntregaTipo: z.enum(PREFERENCIAS_ENTREGA).nullable().optional(),
+  preferenciaEntregaValor: z.coerce.number().int().min(1).max(60).nullable().optional(),
+  preferenciaEntregaObservacao: zTextoOpcional(500),
 });
 
 /** Confirmação de divisão de grupo entre responsáveis (somente Administrador, com motivo). */
@@ -88,7 +93,13 @@ rotasEmpresasInterno.get('/empresas/:id', requireCap('empresa.visualizar'), asyn
   const autorizadaPor = empresa.responsavelExcecaoPorId
     ? await prisma.usuario.findUnique({ where: { id: empresa.responsavelExcecaoPorId }, select: { id: true, nome: true } })
     : null;
-  res.json({ ...empresa, responsavelExcecaoPor: autorizadaPor, podeOperar: await podeOperarEmpresa(req.auth!.usuario, id) });
+  res.json({
+    ...empresa,
+    responsavelExcecaoPor: autorizadaPor,
+    podeOperar: await podeOperarEmpresa(req.auth!.usuario, id),
+    // Bloco 6.2 — histórico de "preferência não atendida"
+    preferenciasNaoAtendidas: await preferenciasNaoAtendidas(id),
+  });
 });
 
 rotasEmpresasInterno.get('/empresas/:id/historico-responsabilidade', requireCap('empresa.visualizar'), async (req, res) => {

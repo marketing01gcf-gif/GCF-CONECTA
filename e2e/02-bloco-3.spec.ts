@@ -161,7 +161,12 @@ test.describe.serial('Bloco 3 — demandas do gestor atual, divergências e conf
     await entrar(page, 'gestor@gcf.local');
     await page.goto('/interno/divergencias');
     await expect(page.getByLabel('Somente minha carteira')).not.toBeChecked();
-    await expect(page.getByRole('button', { name: /Críticas/ }).locator('span.text-2xl')).toHaveText('9');
+    // O total depende da data de hoje (itens de 11/2026 ficam críticos ao se aproximar da data de entrega):
+    // confere com a API do escritório todo, que precisa ir além da carteira da Ana (5 críticas)
+    const api = await page.request.get('/api/interno/divergencias');
+    const criticas = (await api.json()).resumo.porGravidade.CRITICA as number;
+    expect(criticas).toBeGreaterThanOrEqual(9);
+    await expect(page.getByRole('button', { name: /Críticas/ }).locator('span.text-2xl')).toHaveText(String(criticas));
     await expect(page.getByRole('cell', { name: 'Bruno Fiscal' }).first()).toBeVisible();
     await print(page, '31-gestor-divergencias-escritorio');
   });

@@ -1,13 +1,14 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarDays, ChevronLeft, ChevronRight, List } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, List, TriangleAlert } from 'lucide-react';
+import { ROTULO_ORIGEM_DATA_RECOMENDADA, type AlertaVencimento } from '@shared/dominio';
 import { formatarData, formatarMoeda } from '../lib/formato';
-import { Botao, cx, EstadoVazio } from './ui';
-import { BadgeAtrasada, BadgeStatusRotina } from './status';
+import { Badge, Botao, cx, EstadoVazio } from './ui';
+import { BadgeAtrasada, BadgeEtapa, BadgeEtapaCliente } from './status';
 
 export interface EventoCalendario {
   data: string;
-  tipo: 'VENCIMENTO' | 'PRAZO_DOCUMENTOS' | 'PRAZO_INTERNO' | 'ENTREGA_DISPONIVEL' | 'GUIA_VENCE';
+  tipo: 'VENCIMENTO' | 'PRAZO_DOCUMENTOS' | 'PRAZO_INTERNO' | 'ENTREGA_DISPONIVEL' | 'GUIA_VENCE' | 'DATA_RECOMENDADA';
   titulo: string;
   rotinaId: string;
   empresa?: { id: string; razaoSocial: string };
@@ -15,18 +16,47 @@ export interface EventoCalendario {
   concluido: boolean;
   atraso: 'CLIENTE' | 'INTERNO' | null;
   valorCentavos?: number | null;
+  /** Etapa real (equipe) ou etapa na visão do cliente */
+  etapa?: string;
+  /** Somente no calendário interno: vencimento em fim de semana/feriado */
+  alerta?: AlertaVencimento | null;
+  origem?: keyof typeof ROTULO_ORIGEM_DATA_RECOMENDADA | null;
+  naoAtendida?: boolean;
 }
 
-// Identidade do tipo de evento: marcador colorido + texto (a cor nunca carrega o significado sozinha).
+// Identidade do tipo de evento: marcador colorido + forma + texto (a cor nunca carrega o significado sozinha).
 // Três cores (slots 1–3 da paleta validada, seguros em todos os pares para daltonismo):
 // vencimento = azul · prazos = laranja · guias = verde-água.
-export const TIPOS_EVENTO: Record<EventoCalendario['tipo'], { rotulo: string; cor: string }> = {
-  VENCIMENTO: { rotulo: 'Vencimento fiscal', cor: '#257de0' },
-  PRAZO_DOCUMENTOS: { rotulo: 'Prazo para enviar documentos', cor: '#f47230' },
-  PRAZO_INTERNO: { rotulo: 'Prazo interno', cor: '#f47230' },
-  ENTREGA_DISPONIVEL: { rotulo: 'Guia disponibilizada', cor: '#00b894' },
-  GUIA_VENCE: { rotulo: 'Vencimento da guia', cor: '#00b894' },
+// A data recomendada é um prazo (laranja) e se distingue pela FORMA (losango) e pelo rótulo "Rec.:",
+// para não colocar uma 4ª cor que falharia na separação para daltonismo.
+export const TIPOS_EVENTO: Record<EventoCalendario['tipo'], { rotulo: string; cor: string; curto: string; losango?: boolean }> = {
+  VENCIMENTO: { rotulo: 'Vencimento fiscal', cor: '#257de0', curto: 'Venc.' },
+  PRAZO_DOCUMENTOS: { rotulo: 'Prazo para enviar documentos', cor: '#f47230', curto: 'Docs' },
+  PRAZO_INTERNO: { rotulo: 'Prazo interno', cor: '#f47230', curto: 'Prazo' },
+  DATA_RECOMENDADA: { rotulo: 'Data recomendada de entrega', cor: '#f47230', curto: 'Rec.', losango: true },
+  ENTREGA_DISPONIVEL: { rotulo: 'Guia disponibilizada', cor: '#00b894', curto: 'Disp.' },
+  GUIA_VENCE: { rotulo: 'Vencimento da guia', cor: '#00b894', curto: 'Guia' },
 };
+
+function Marcador({ tipo, atraso, tamanho = 'sm' }: { tipo: EventoCalendario['tipo']; atraso?: boolean; tamanho?: 'sm' | 'md' }) {
+  const t = TIPOS_EVENTO[tipo];
+  return (
+    <span
+      className={cx('shrink-0', tamanho === 'sm' ? 'h-2 w-2' : 'h-2.5 w-2.5', t.losango ? 'rotate-45 rounded-[1px]' : 'rounded-full', atraso && 'ring-2 ring-red-600')}
+      style={{ background: t.cor }}
+      aria-hidden
+    />
+  );
+}
+
+function SinalAlerta({ alerta }: { alerta?: AlertaVencimento | null }) {
+  if (!alerta) return null;
+  return (
+    <span title={alerta.mensagem} className="inline-flex shrink-0 text-amber-600" data-testid="alerta-vencimento">
+      <TriangleAlert className="h-3 w-3" aria-label={alerta.mensagem} />
+    </span>
+  );
+}
 
 const DIAS_SEMANA = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
@@ -63,6 +93,7 @@ export function Calendario({
   carregando,
   tiposVisiveis,
   extraCabecalho,
+  etapaDoCliente,
 }: {
   ano: number;
   mes: number;
@@ -73,6 +104,8 @@ export function Calendario({
   carregando?: boolean;
   tiposVisiveis: EventoCalendario['tipo'][];
   extraCabecalho?: ReactNode;
+  /** Mostra a etapa na visão do cliente ("Em preparação", "Enviado"...) em vez da etapa real interna */
+  etapaDoCliente?: boolean;
 }) {
   const [visao, setVisao] = useState<'mes' | 'lista'>(() => (typeof window !== 'undefined' && window.innerWidth < 768 ? 'lista' : 'mes'));
   const { inicio, fim } = periodoDaGrade(ano, mes);
@@ -121,15 +154,23 @@ export function Calendario({
       </div>
 
       <ul className="flex flex-wrap gap-x-4 gap-y-1 border-b border-slate-100 px-4 py-2 text-xs text-slate-600" aria-label="Legenda">
-        {[...new Set(tiposVisiveis.map((t) => TIPOS_EVENTO[t].cor))].map((cor) => (
-          <li key={cor} className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full" style={{ background: cor }} aria-hidden />
-            {tiposVisiveis.filter((t) => TIPOS_EVENTO[t].cor === cor).map((t) => TIPOS_EVENTO[t].rotulo).join(' / ')}
-          </li>
-        ))}
+        {[...new Set(tiposVisiveis.map((t) => `${TIPOS_EVENTO[t].cor}|${TIPOS_EVENTO[t].losango ? 1 : 0}`))].map((grupo) => {
+          const tipos = tiposVisiveis.filter((t) => `${TIPOS_EVENTO[t].cor}|${TIPOS_EVENTO[t].losango ? 1 : 0}` === grupo);
+          return (
+            <li key={grupo} className="inline-flex items-center gap-1.5">
+              <Marcador tipo={tipos[0]} tamanho="md" />
+              {tipos.map((t) => TIPOS_EVENTO[t].rotulo).join(' / ')}
+            </li>
+          );
+        })}
         <li className="inline-flex items-center gap-1.5">
           <span className="h-2.5 w-2.5 rounded-full border-2 border-red-600" aria-hidden /> Atrasado
         </li>
+        {tiposVisiveis.includes('DATA_RECOMENDADA') && (
+          <li className="inline-flex items-center gap-1.5">
+            <TriangleAlert className="h-3 w-3 text-amber-600" aria-hidden /> Vencimento em fim de semana ou feriado (conferir)
+          </li>
+        )}
       </ul>
 
       {visao === 'mes' ? (
@@ -152,11 +193,12 @@ export function Calendario({
                       <li key={`${e.rotinaId}-${e.tipo}-${i}`}>
                         <Link
                           to={linkDoEvento(e)}
-                          title={`${TIPOS_EVENTO[e.tipo].rotulo}: ${e.empresa ? `${e.empresa.razaoSocial} — ` : ''}${e.titulo}`}
+                          title={[`${TIPOS_EVENTO[e.tipo].rotulo}: ${e.empresa ? `${e.empresa.razaoSocial} — ` : ''}${e.titulo}`, e.alerta?.mensagem].filter(Boolean).join('\n')}
                           className={cx('flex items-center gap-1 truncate rounded px-1 py-0.5 text-[11px] leading-tight text-slate-700 hover:bg-slate-100', e.concluido && 'text-slate-400 line-through')}
                         >
-                          <span className={cx('h-2 w-2 shrink-0 rounded-full', e.atraso && 'ring-2 ring-red-600')} style={{ background: TIPOS_EVENTO[e.tipo].cor }} aria-hidden />
-                          <span className="truncate">{e.empresa ? `${e.tipo === 'PRAZO_INTERNO' ? 'Prazo: ' : 'Venc.: '}${e.empresa.razaoSocial}` : e.titulo}</span>
+                          <Marcador tipo={e.tipo} atraso={!!e.atraso} />
+                          <span className="truncate">{e.empresa ? `${TIPOS_EVENTO[e.tipo].curto}: ${e.empresa.razaoSocial}` : e.titulo}</span>
+                          <SinalAlerta alerta={e.alerta} />
                         </Link>
                       </li>
                     ))}
@@ -178,16 +220,23 @@ export function Calendario({
               </p>
               <ul className="space-y-1">
                 {porDia.get(dia)!.map((e, i) => (
-                  <li key={`${e.rotinaId}-${e.tipo}-${i}`} className="flex flex-wrap items-center gap-2 text-sm">
-                    <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: TIPOS_EVENTO[e.tipo].cor }} aria-hidden />
+                  <li key={`${e.rotinaId}-${e.tipo}-${i}`} className="flex flex-wrap items-center gap-2 text-sm" data-testid="evento-calendario">
+                    <Marcador tipo={e.tipo} tamanho="md" />
                     <span className="text-xs text-slate-500">{TIPOS_EVENTO[e.tipo].rotulo}</span>
                     <Link to={linkDoEvento(e)} className={cx('link', e.concluido && 'text-slate-400 line-through')}>
                       {e.empresa ? `${e.empresa.razaoSocial} — ` : ''}
                       {e.titulo}
                     </Link>
                     {e.valorCentavos != null && <span className="text-xs text-slate-600">{formatarMoeda(e.valorCentavos)}</span>}
-                    <BadgeStatusRotina status={e.status} />
+                    {etapaDoCliente ? <BadgeEtapaCliente etapa={e.etapa} /> : <BadgeEtapa etapa={e.etapa} />}
+                    {e.tipo === 'DATA_RECOMENDADA' && e.origem && <span className="text-xs text-slate-500">({ROTULO_ORIGEM_DATA_RECOMENDADA[e.origem]})</span>}
+                    {e.naoAtendida && <Badge cor="ambar">Preferência não atendida</Badge>}
                     <BadgeAtrasada motivo={e.atraso} />
+                    {e.alerta && (
+                      <span className="inline-flex items-center gap-1 text-xs text-amber-700" data-testid="alerta-vencimento">
+                        <TriangleAlert className="h-3.5 w-3.5" aria-hidden /> {e.alerta.mensagem}
+                      </span>
+                    )}
                   </li>
                 ))}
               </ul>

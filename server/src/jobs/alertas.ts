@@ -7,6 +7,7 @@ import type { TipoNotificacao } from '../modules/notificacoes/templates';
 import { filtroAtrasadas } from '../modules/rotinas/atraso';
 import { sincronizarDivergencias } from '../modules/divergencias/divergencias.service';
 import { alertarGuiasVencidas } from '../modules/pagamentos/pagamentos.service';
+import { alertarDatasRecomendadas } from '../modules/preventivo/preventivo.service';
 
 /**
  * Alertas diários (dias de antecedência configuráveis em "alertas.diasAntecedencia").
@@ -112,5 +113,8 @@ export async function executarAlertasDiarios(dataHoje: Date = hoje()) {
   // ── Cliente e equipe: guias vencidas sem pagamento informado (uma vez por guia) ──
   const guiasVencidas = await alertarGuiasVencidas(dataHoje);
 
-  return { ...resultado, guiasVencidas };
+  // ── Equipe: entregas perto da data recomendada (calendário preventivo, uma vez por rotina/data) ──
+  const datasRecomendadas = await alertarDatasRecomendadas(dataHoje);
+
+  return { ...resultado, guiasVencidas, datasRecomendadas };
 }

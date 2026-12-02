@@ -5,7 +5,7 @@ import { ArrowLeft, Pencil, Ticket } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useAuth } from '../../auth/AuthContext';
 import { formatarCnpj, formatarData, formatarDataHora } from '../../lib/formato';
-import { ROTULO_PERFIL_EXTERNO, ROTULO_REGIME, type PerfilExterno } from '@shared/dominio';
+import { descreverPreferencia, ROTULO_ORIGEM_DATA_RECOMENDADA, ROTULO_PERFIL_EXTERNO, ROTULO_REGIME, type PerfilExterno } from '@shared/dominio';
 import { Abas, Alerta, Badge, Botao, CabecalhoPagina, Cartao, Carregando, EstadoErro, EstadoVazio, ItemDefinicao, TabelaResponsiva, useToast } from '../../components/ui';
 import { BadgeStatusVinculo } from '../../components/status';
 import { FormEmpresa, type EmpresaInterna } from './Empresas';
@@ -21,6 +21,7 @@ interface Ficha extends EmpresaInterna {
   responsavelExcecaoPor: { id: string; nome: string } | null;
   criadoEm: string;
   vinculos: (Omit<VinculoInterno, 'empresa' | 'aprovadoPor'> & { usuario: VinculoInterno['usuario'] & { ultimoAcesso: string | null } })[];
+  preferenciasNaoAtendidas: { rotinaId: string; rotina: string; dataRecomendada: string | null; origem: keyof typeof ROTULO_ORIGEM_DATA_RECOMENDADA | null; disponibilizadaEm: string }[];
 }
 
 type Aba = 'dados' | 'usuarios' | 'rotinas' | 'historico' | 'arquivos' | 'auditoria';
@@ -110,6 +111,7 @@ export function EmpresaFicha() {
             </Alerta>
           )}
         </Cartao>
+        <PreferenciaEntregaEmpresa empresa={e} podeEditar={tem('empresa.gerenciar')} aoEditar={() => setEditando(true)} />
         <HistoricoResponsabilidadeEmpresa empresaId={e.id} />
         </div>
       )}
@@ -128,6 +130,50 @@ export function EmpresaFicha() {
         />
       )}
     </>
+  );
+}
+
+/** Preferência de recebimento (calendário preventivo) e histórico de "preferência não atendida". Uso interno. */
+function PreferenciaEntregaEmpresa({ empresa: e, podeEditar, aoEditar }: { empresa: Ficha; podeEditar: boolean; aoEditar: () => void }) {
+  const descricao = descreverPreferencia(e.preferenciaEntregaTipo, e.preferenciaEntregaValor);
+  return (
+    <Cartao
+      titulo="Preferência de recebimento das entregas"
+      acoes={
+        podeEditar && (
+          <Botao tamanho="sm" variante="fantasma" icone={<Pencil className="h-3.5 w-3.5" />} onClick={aoEditar}>
+            Alterar
+          </Botao>
+        )
+      }
+    >
+      <div data-testid="ficha-preferencia">
+        <p className="font-medium text-slate-800">{descricao ? `Receber ${descricao}` : 'Sem preferência — vale a regra geral do escritório'}</p>
+        {e.preferenciaEntregaObservacao && <p className="mt-1 text-sm text-slate-600">{e.preferenciaEntregaObservacao}</p>}
+        {e.preferenciaAtualizadaEm && <p className="mt-1 text-xs text-slate-400">Atualizada em {formatarDataHora(e.preferenciaAtualizadaEm)}</p>}
+        <p className="mt-2 text-xs text-slate-500">
+          A data recomendada de entrega de cada rotina é a mais cedo entre a regra geral e esta preferência. Alterar a preferência recalcula as rotinas ainda não disponibilizadas. O cliente não vê esta informação.
+        </p>
+      </div>
+      <h3 className="mt-4 mb-2 text-sm font-semibold text-slate-700">Preferências não atendidas ({e.preferenciasNaoAtendidas.length})</h3>
+      {e.preferenciasNaoAtendidas.length === 0 ? (
+        <p className="text-sm text-slate-500">Nenhuma entrega disponibilizada depois da data recomendada.</p>
+      ) : (
+        <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200" data-testid="preferencias-nao-atendidas">
+          {e.preferenciasNaoAtendidas.map((p) => (
+            <li key={p.rotinaId} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
+              <Link to={`/interno/rotinas/${p.rotinaId}`} className="link">
+                {p.rotina}
+              </Link>
+              <span className="text-xs text-slate-600">
+                recomendada {formatarData(p.dataRecomendada)}
+                {p.origem && ` (${ROTULO_ORIGEM_DATA_RECOMENDADA[p.origem]})`} · disponibilizada {formatarDataHora(p.disponibilizadaEm)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Cartao>
   );
 }
 

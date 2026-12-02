@@ -22,6 +22,10 @@ rotasConfig.put('/configuracoes/:chave', requireCap('config.gerenciar'), async (
   const antes = await obterConfig(chave);
   await definirConfig(chave, valor, req.auth!.usuario.id);
   await auditar({ req, acao: 'config.alterada', entidade: 'Configuracao', entidadeId: chave, antes: { valor: antes }, depois: { valor } });
+  if (chave === 'entrega.diasAntesVencimento' && antes !== valor) {
+    const { recalcularDatasRecomendadas } = await import('../preventivo/preventivo.service');
+    await recalcularDatasRecomendadas({});
+  }
   res.json(await listarConfig());
 });
 

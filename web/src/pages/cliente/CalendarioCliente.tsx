@@ -39,6 +39,7 @@ export function CalendarioCliente() {
           aoMover={m.mover}
           aoHoje={m.hoje}
           tiposVisiveis={tipos}
+          etapaDoCliente
           linkDoEvento={(e) => (e.tipo === 'PRAZO_DOCUMENTOS' && !e.concluido ? `/empresas/${empresaId}/documentos` : `/empresas/${empresaId}/rotinas/${e.rotinaId}`)}
         />
       )}

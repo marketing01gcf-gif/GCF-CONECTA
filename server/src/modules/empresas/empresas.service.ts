@@ -9,6 +9,8 @@ import { auditar } from '../auditoria/auditoria.service';
 import { filtroCarteira } from '../acesso/acesso.service';
 import { vincularSolicitacoesOrfas } from '../vinculos/vinculos.service';
 import { avaliarConflitos, exigirAutorizacaoDivisao, registrarMudancaEmpresa, resumoGrupos, type PedidoDivisao } from './responsabilidade.service';
+import { recalcularDatasRecomendadas } from '../preventivo/preventivo.service';
+import type { PreferenciaEntrega } from '../../../../shared/dominio';
 
 export interface DadosEmpresa {
   razaoSocial: string;
@@ -22,7 +24,21 @@ export interface DadosEmpresa {
   ativa?: boolean;
   responsavelFiscalId?: string | null;
   grupoId?: string | null;
+  /** Bloco 6 — preferência de entrega (antecipa a data recomendada) */
+  preferenciaEntregaTipo?: PreferenciaEntrega | null;
+  preferenciaEntregaValor?: number | null;
+  preferenciaEntregaObservacao?: string | null;
 }
+
+/** Valida a combinação tipo/valor da preferência de entrega. Retorna os campos normalizados. */
+export function normalizarPreferencia(tipo: string | null | undefined, valor: number | null | undefined) {
+  if (!tipo) return { preferenciaEntregaTipo: null, preferenciaEntregaValor: null };
+  if (tipo === 'ATE_DIA' && (!valor || valor < 1 || valor > 31)) throw erro.requisicao('Preferência "receber até o dia": informe um dia entre 1 e 31.');
+  if (tipo === 'DIAS_ANTES' && (!valor || valor < 1 || valor > 60)) throw erro.requisicao('Preferência "dias antes do vencimento": informe de 1 a 60 dias.');
+  return { preferenciaEntregaTipo: tipo as PreferenciaEntrega, preferenciaEntregaValor: tipo === 'PRIMEIRO_DIA_UTIL' ? null : (valor ?? null) };
+}
+
+const CAMPOS_PREFERENCIA = ['preferenciaEntregaTipo', 'preferenciaEntregaValor', 'preferenciaEntregaObservacao'] as const;
 
 export function montarBusca(e: { razaoSocial: string; nomeFantasia?: string | null; cnpj: string }) {
   return [normalizarBusca(e.razaoSocial), normalizarBusca(e.nomeFantasia), e.cnpj.toLowerCase()].filter(Boolean).join(' ');
@@ -117,10 +133,13 @@ export async function criarEmpresa(req: Request | undefined, dados: DadosEmpresa
     { empresaId: null, razaoSocial: dados.razaoSocial, responsavelAtualId: null, grupoAtualId: null, novoResponsavelId: dados.responsavelFiscalId ?? null, novoGrupoId: dados.grupoId ?? null },
   ]);
   const motivoDivisao = exigirAutorizacaoDivisao(req, conflitos, divisao);
+  const preferencia = normalizarPreferencia(dados.preferenciaEntregaTipo, dados.preferenciaEntregaValor);
   const empresa = await prisma.$transaction(async (tx) => {
     const e = await tx.empresa.create({
       data: {
         ...dados,
+        ...preferencia,
+        preferenciaAtualizadaEm: preferencia.preferenciaEntregaTipo ? new Date() : null,
         cnpj,
         uf: dados.uf.toUpperCase(),
         ativa: dados.ativa ?? true,
@@ -159,11 +178,24 @@ export async function atualizarEmpresa(req: Request | undefined, id: string, dad
   ]);
   const motivoDivisao = exigirAutorizacaoDivisao(req, conflitos, divisao);
   const mesclado = { ...atual, ...dados };
+  // Preferência de entrega (Bloco 6): tipo e valor validados em conjunto
+  // (a tela envia o formulário inteiro: só conta o que mudou de fato)
+  const mexeuPreferencia = CAMPOS_PREFERENCIA.some((k) => dados[k] !== undefined && (dados[k] ?? null) !== (atual[k] ?? null));
+  const mudouLocal =
+    (dados.uf !== undefined && dados.uf.toUpperCase() !== atual.uf) || (dados.municipio !== undefined && dados.municipio.trim() !== atual.municipio);
+  const preferencia = mexeuPreferencia
+    ? {
+        ...normalizarPreferencia(mesclado.preferenciaEntregaTipo, mesclado.preferenciaEntregaValor),
+        ...(dados.preferenciaEntregaObservacao !== undefined ? { preferenciaEntregaObservacao: dados.preferenciaEntregaObservacao } : {}),
+        preferenciaAtualizadaEm: new Date(),
+      }
+    : {};
   const empresa = await prisma.$transaction(async (tx) => {
     await tx.empresa.update({
       where: { id },
       data: {
         ...dados,
+        ...preferencia,
         ...(dados.uf ? { uf: dados.uf.toUpperCase() } : {}),
         busca: montarBusca(mesclado),
       },
@@ -174,6 +206,8 @@ export async function atualizarEmpresa(req: Request | undefined, id: string, dad
   const antes: Record<string, unknown> = {};
   for (const k of Object.keys(dados)) antes[k] = (atual as Record<string, unknown>)[k];
   await auditar({ req, acao: 'empresa.atualizada', entidade: 'Empresa', entidadeId: id, empresaId: id, antes, depois: dados });
+  // Preferência ou localidade (feriados) mudou → recalcula a data recomendada das rotinas ainda não disponibilizadas
+  if (mexeuPreferencia || mudouLocal) await recalcularDatasRecomendadas({ empresaId: id });
   return empresa;
 }
 

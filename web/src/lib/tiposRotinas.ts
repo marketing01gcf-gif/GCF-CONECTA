@@ -88,6 +88,11 @@ export interface LinhaPainel {
   inicioPrevisto: string | null;
   prazoInterno: string | null;
   vencimentoFiscal: string | null;
+  /** Calendário preventivo (meta interna) */
+  dataRecomendada: string | null;
+  dataRecomendadaOrigem: 'REGRA_GERAL' | 'PREFERENCIA' | null;
+  recomendadaNaoAtendida: boolean;
+  alertaVencimento: { tipo: 'FIM_DE_SEMANA' | 'FERIADO'; mensagem: string } | null;
   disponibilizadoEm: string | null;
   confirmadoEm: string | null;
   atraso: MotivoAtraso;

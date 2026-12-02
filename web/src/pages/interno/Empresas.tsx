@@ -5,9 +5,9 @@ import { Building2, FileUp, Plus, Search, Users2 } from 'lucide-react';
 import { api, mensagemErro, qs } from '../../lib/api';
 import { useAuth } from '../../auth/AuthContext';
 import { cnpjValido, formatarCnpj, mascararCnpj } from '../../lib/formato';
-import { REGIMES, ROTULO_REGIME, UFS, type Regime } from '@shared/dominio';
+import { PREFERENCIAS_ENTREGA, REGIMES, ROTULO_PREFERENCIA_ENTREGA, ROTULO_REGIME, UFS, type PreferenciaEntrega, type Regime } from '@shared/dominio';
 import type { Paginado } from '../../lib/tipos';
-import { Alerta, Badge, Botao, CabecalhoPagina, Campo, CampoSelect, Carregando, Checkbox, EstadoErro, EstadoVazio, Modal, Paginacao, TabelaResponsiva, useToast } from '../../components/ui';
+import { Alerta, Badge, Botao, CabecalhoPagina, Campo, CampoSelect, CampoTexto, Carregando, Checkbox, EstadoErro, EstadoVazio, Modal, Paginacao, TabelaResponsiva, useToast } from '../../components/ui';
 import { extrairConflito, ModalConflitoResponsabilidade, type DadosConflito } from '../../components/responsabilidade';
 
 export interface EmpresaInterna {
@@ -28,6 +28,11 @@ export interface EmpresaInterna {
   responsavelExcecao?: boolean;
   responsavelExcecaoMotivo?: string | null;
   responsavelExcecaoEm?: string | null;
+  /** Preferência de recebimento das entregas (calendário preventivo) */
+  preferenciaEntregaTipo?: PreferenciaEntrega | null;
+  preferenciaEntregaValor?: number | null;
+  preferenciaEntregaObservacao?: string | null;
+  preferenciaAtualizadaEm?: string | null;
   _count?: { vinculos: number };
 }
 
@@ -300,6 +305,9 @@ export function FormEmpresa({ empresa, aoFechar }: { empresa?: EmpresaInterna; a
     ativa: empresa?.ativa ?? true,
     responsavelFiscalId: empresa?.responsavelFiscalId ?? '',
     grupoId: empresa?.grupoId ?? '',
+    preferenciaEntregaTipo: (empresa?.preferenciaEntregaTipo ?? '') as PreferenciaEntrega | '',
+    preferenciaEntregaValor: empresa?.preferenciaEntregaValor ? String(empresa.preferenciaEntregaValor) : '',
+    preferenciaEntregaObservacao: empresa?.preferenciaEntregaObservacao ?? '',
   });
   const equipe = useEquipe();
   const grupos = useGrupos();
@@ -315,6 +323,9 @@ export function FormEmpresa({ empresa, aoFechar }: { empresa?: EmpresaInterna; a
         inscricaoMunicipal: f.inscricaoMunicipal || null,
         responsavelFiscalId: f.responsavelFiscalId || null,
         grupoId: f.grupoId || null,
+        preferenciaEntregaTipo: f.preferenciaEntregaTipo || null,
+        preferenciaEntregaValor: f.preferenciaEntregaTipo && f.preferenciaEntregaTipo !== 'PRIMEIRO_DIA_UTIL' && f.preferenciaEntregaValor ? Number(f.preferenciaEntregaValor) : null,
+        preferenciaEntregaObservacao: f.preferenciaEntregaObservacao.trim() || null,
         ...(motivoDivisao ? { confirmarDivisao: true, motivoDivisao } : {}),
       };
       return empresa ? api.patch(`/interno/empresas/${empresa.id}`, corpo) : api.post('/interno/empresas', corpo);
@@ -326,8 +337,12 @@ export function FormEmpresa({ empresa, aoFechar }: { empresa?: EmpresaInterna; a
     },
     onError: (e) => setConflito((atual) => extrairConflito(e) ?? atual),
   });
-  const s = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: k === 'cnpj' ? mascararCnpj(e.target.value) : e.target.value });
+  const s = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setF({ ...f, [k]: k === 'cnpj' ? mascararCnpj(e.target.value) : e.target.value });
   const cnpjOk = cnpjValido(f.cnpj);
+  const valorPref = Number(f.preferenciaEntregaValor);
+  const maxPref = f.preferenciaEntregaTipo === 'ATE_DIA' ? 31 : 60;
+  const precisaValor = f.preferenciaEntregaTipo === 'ATE_DIA' || f.preferenciaEntregaTipo === 'DIAS_ANTES';
+  const prefOk = !precisaValor || (Number.isInteger(valorPref) && valorPref >= 1 && valorPref <= maxPref);
   const grupoSel = (grupos.data ?? []).find((g) => g.id === f.grupoId);
   const respGrupo = grupoSel?.responsavelFiscal ?? null;
   const jaAutorizada = !!empresa?.responsavelExcecao && f.responsavelFiscalId === (empresa.responsavelFiscalId ?? '') && f.grupoId === (empresa.grupoId ?? '');
@@ -356,7 +371,7 @@ export function FormEmpresa({ empresa, aoFechar }: { empresa?: EmpresaInterna; a
           <Botao variante="secundario" onClick={aoFechar}>
             Cancelar
           </Botao>
-          <Botao carregando={m.isPending} disabled={!cnpjOk || !f.razaoSocial || !f.municipio} onClick={() => m.mutate(undefined)}>
+          <Botao carregando={m.isPending} disabled={!cnpjOk || !f.razaoSocial || !f.municipio || !prefOk} onClick={() => m.mutate(undefined)}>
             Salvar
           </Botao>
         </>
@@ -410,6 +425,42 @@ export function FormEmpresa({ empresa, aoFechar }: { empresa?: EmpresaInterna; a
           ))}
         </CampoSelect>
         <Checkbox rotulo="Empresa ativa" checked={f.ativa} onChange={(e) => setF({ ...f, ativa: e.target.checked })} />
+        <fieldset className="rounded-lg border border-slate-200 p-3 sm:col-span-2" data-testid="preferencia-entrega">
+          <legend className="px-1 text-sm font-medium text-slate-700">Preferência de recebimento das entregas</legend>
+          <p className="mb-2 text-xs text-slate-500">
+            Uso interno: a data recomendada de entrega é a mais cedo entre a regra geral do escritório e esta preferência (a preferência pode antecipar, nunca atrasar). O cliente não vê esta data.
+          </p>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <CampoSelect rotulo="Preferência" value={f.preferenciaEntregaTipo} onChange={s('preferenciaEntregaTipo')}>
+              <option value="">Sem preferência (regra geral)</option>
+              {PREFERENCIAS_ENTREGA.map((p) => (
+                <option key={p} value={p}>
+                  {ROTULO_PREFERENCIA_ENTREGA[p]}
+                </option>
+              ))}
+            </CampoSelect>
+            {precisaValor && (
+              <Campo
+                rotulo={f.preferenciaEntregaTipo === 'ATE_DIA' ? 'Dia do mês (1 a 31)' : 'Dias antes do vencimento (1 a 60)'}
+                type="number"
+                min={1}
+                max={maxPref}
+                value={f.preferenciaEntregaValor}
+                onChange={s('preferenciaEntregaValor')}
+                erro={f.preferenciaEntregaValor && !prefOk ? `Informe um número de 1 a ${maxPref}.` : null}
+                obrigatorio
+              />
+            )}
+            <CampoTexto
+              rotulo="Observação"
+              rows={2}
+              maxLength={500}
+              value={f.preferenciaEntregaObservacao}
+              onChange={s('preferenciaEntregaObservacao')}
+              className={precisaValor ? '' : 'sm:col-span-2'}
+            />
+          </div>
+        </fieldset>
         {divergeDoGrupo && (
           <Alerta tipo="aviso" className="sm:col-span-2">
             O responsável escolhido é diferente do responsável do grupo ({respGrupo!.nome}). Isso divide o grupo e só pode ser confirmado pelo Administrador, com motivo.

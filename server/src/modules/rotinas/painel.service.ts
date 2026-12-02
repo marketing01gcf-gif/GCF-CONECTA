@@ -7,6 +7,9 @@ import { filtroAtrasadas, filtroPrazoProximo, motivoAtraso } from './atraso';
 import { competenciaMaisRecente } from './competencias.service';
 import { etapaReal } from '../../../../shared/etapa';
 import { paraEtapa } from '../pagamentos/pagamentos.regras';
+import { obterConfig } from '../config/config.service';
+import { calendariosPara, filtroProximasDaRecomendada } from '../preventivo/preventivo.service';
+import type { CalendarioUtil, LocalEmpresa } from '../preventivo/regras';
 
 /** Rotinas visíveis a quem NÃO vê toda a carteira: as suas ou de empresas sob sua responsabilidade. */
 export function filtroCarteiraRotina(usuarioId: string): Prisma.RotinaCompetenciaWhereInput {
@@ -30,6 +33,8 @@ export interface FiltrosPainel {
   documentoNaoLocalizado?: boolean;
   /** Com divergência aberta */
   comDivergencia?: boolean;
+  /** Ainda não disponibilizadas, com a data recomendada próxima (até "alertas.diasAntecedencia" dias) ou já passada */
+  proximasDaRecomendada?: boolean;
   busca?: string;
   ordenar?: 'empresa' | 'prazo' | 'vencimento';
   pagina: number;
@@ -43,6 +48,7 @@ export async function painel(usuarioId: string, visualizaTudo: boolean, f: Filtr
   if (!competencia) return { competencia: null, resumo: null, itens: [], total: 0, pagina: f.pagina, porPagina: f.porPagina };
 
   const dataHoje = hoje();
+  const proximas = filtroProximasDaRecomendada(dataHoje, await obterConfig('alertas.diasAntecedencia'));
   // Filtro "base": competência + carteira + busca + filtros que não são de status (os cartões usam esta base)
   const base: Prisma.RotinaCompetenciaWhereInput = {
     AND: [
@@ -65,6 +71,7 @@ export async function painel(usuarioId: string, visualizaTudo: boolean, f: Filtr
       f.prontoParaEnvio ? filtroProntoParaEnvio() : {},
       f.documentoNaoLocalizado ? { evidencia: 'NAO_LOCALIZADA' } : {},
       f.comDivergencia ? { divergencias: { some: { status: 'ABERTA' } } } : {},
+      f.proximasDaRecomendada ? proximas : {},
     ],
   };
 
@@ -75,7 +82,7 @@ export async function painel(usuarioId: string, visualizaTudo: boolean, f: Filtr
         ? [{ vencimentoFiscal: 'asc' }, { empresa: { razaoSocial: 'asc' } }]
         : [{ empresa: { razaoSocial: 'asc' } }, { tipoRotina: { ordem: 'asc' } }];
 
-  const [itens, total, porStatus, empresasDistintas, atrasadasCliente, atrasadasInterno, novos, prontos, naoLocalizados, comDivergencia] = await Promise.all([
+  const [itens, total, porStatus, empresasDistintas, atrasadasCliente, atrasadasInterno, novos, prontos, naoLocalizados, comDivergencia, proximasDaRecomendada] = await Promise.all([
     prisma.rotinaCompetencia.findMany({
       where,
       include: incluirLinhaPainel,
@@ -92,7 +99,9 @@ export async function painel(usuarioId: string, visualizaTudo: boolean, f: Filtr
     prisma.rotinaCompetencia.count({ where: { AND: [base, filtroProntoParaEnvio()] } }),
     prisma.rotinaCompetencia.count({ where: { AND: [base, { evidencia: 'NAO_LOCALIZADA' }] } }),
     prisma.rotinaCompetencia.count({ where: { AND: [base, { divergencias: { some: { status: 'ABERTA' } } }] } }),
+    prisma.rotinaCompetencia.count({ where: { AND: [base, proximas] } }),
   ]);
+  const calendario = await calendariosPara(itens.map((r) => r.vencimentoFiscal));
 
   const contagem: Record<string, number> = {};
   for (const g of porStatus) contagem[g.status] = g._count._all;
@@ -109,8 +118,9 @@ export async function painel(usuarioId: string, visualizaTudo: boolean, f: Filtr
       prontosParaEnvio: prontos,
       documentoNaoLocalizado: naoLocalizados,
       comDivergencia,
+      proximasDaRecomendada,
     },
-    itens: itens.map((r) => linhaPainel(r, dataHoje)),
+    itens: itens.map((r) => linhaPainel(r, dataHoje, calendario)),
     total,
     pagina: f.pagina,
     porPagina: f.porPagina,
@@ -128,7 +138,7 @@ export function filtroNovosArquivos(): Prisma.RotinaCompetenciaWhereInput {
 }
 
 export const incluirLinhaPainel = {
-  empresa: { select: { id: true, razaoSocial: true, nomeFantasia: true, cnpj: true, regime: true } },
+  empresa: { select: { id: true, razaoSocial: true, nomeFantasia: true, cnpj: true, regime: true, uf: true, municipio: true } },
   tipoRotina: { select: { id: true, nome: true, codigo: true } },
   rotinaEmpresa: { select: { descricao: true } },
   responsavel: { select: { id: true, nome: true } },
@@ -140,17 +150,23 @@ export const incluirLinhaPainel = {
 
 type LinhaBruta = Prisma.RotinaCompetenciaGetPayload<{ include: typeof incluirLinhaPainel }>;
 
-export function linhaPainel(r: LinhaBruta, dataHoje: Date) {
+export function linhaPainel(r: LinhaBruta, dataHoje: Date, calendario?: (local: LocalEmpresa | null) => CalendarioUtil) {
+  const { uf: _uf, municipio: _municipio, ...empresa } = r.empresa;
   return {
     id: r.id,
     status: r.status,
-    empresa: r.empresa,
+    empresa,
     rotina: { id: r.tipoRotina.id, nome: r.rotinaEmpresa.descricao ? `${r.tipoRotina.nome} — ${r.rotinaEmpresa.descricao}` : r.tipoRotina.nome, codigo: r.tipoRotina.codigo },
     competencia: rotuloCompetencia(r.competencia),
     responsavel: r.responsavel,
     inicioPrevisto: r.inicioPrevisto,
     prazoInterno: r.prazoInterno,
     vencimentoFiscal: r.vencimentoFiscal,
+    /** Meta interna (calendário preventivo); nunca exibida ao cliente */
+    dataRecomendada: r.dataRecomendada,
+    dataRecomendadaOrigem: r.dataRecomendadaOrigem,
+    recomendadaNaoAtendida: !!r.recomendadaNaoAtendidaEm,
+    alertaVencimento: calendario ? calendario(r.empresa).alertaVencimento(r.vencimentoFiscal) : null,
     disponibilizadoEm: r.disponibilizadoEm,
     confirmadoEm: r.confirmadoEm,
     atraso: motivoAtraso(r, dataHoje),

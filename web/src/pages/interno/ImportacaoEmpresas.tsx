@@ -117,7 +117,7 @@ export function ImportacaoEmpresas() {
               2. Validar e pré-visualizar
             </Botao>
             {erro && <Alerta tipo="erro">{erro}</Alerta>}
-            <p className="text-xs text-slate-500">Colunas obrigatórias: cnpj, razao_social, regime, uf, municipio. Opcionais: nome_fantasia, inscrições, responsavel_email, grupo, ativa.</p>
+            <p className="text-xs text-slate-500">Colunas obrigatórias: cnpj, razao_social, regime, uf, municipio. Opcionais: nome_fantasia, inscrições, responsavel_email, grupo, ativa e a preferência de recebimento (receber_ate_dia, receber_dias_antes_vencimento ou receber_primeiro_dia_util, e preferencia_observacao — em branco não altera).</p>
           </div>
         </Cartao>
 

@@ -5,15 +5,22 @@ import { problemasSenha } from '../../shared/dominio';
 import { garantirCatalogoPadrao } from './modules/rotinas/catalogo';
 import { garantirTiposDocumentoPadrao } from './modules/documentos/catalogo';
 import { garantirPadroesIniciais } from './modules/lotes/padroes.service';
+import { garantirFeriadosNacionais, recalcularDatasRecomendadas } from './modules/preventivo/preventivo.service';
+import { hoje } from './lib/datas';
 
 /**
  * Executado ao iniciar o servidor:
- * - cria o administrador inicial (ADMIN_EMAIL/ADMIN_SENHA_INICIAL) se não houver nenhum.
+ * - cria o administrador inicial (ADMIN_EMAIL/ADMIN_SENHA_INICIAL) se não houver nenhum;
+ * - cria os feriados nacionais do ano atual e do próximo (uma vez por ano) e preenche a data recomendada
+ *   das rotinas abertas antes do calendário preventivo.
  */
 export async function bootstrap() {
   await garantirCatalogoPadrao();
   await garantirTiposDocumentoPadrao();
   await garantirPadroesIniciais();
+  const ano = hoje().getUTCFullYear();
+  await garantirFeriadosNacionais([ano, ano + 1]);
+  await recalcularDatasRecomendadas({ somenteSemData: true });
   await criarAdminInicial();
 }
 

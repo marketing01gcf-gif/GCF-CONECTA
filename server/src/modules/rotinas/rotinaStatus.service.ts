@@ -4,6 +4,7 @@ import { prisma, type Tx } from '../../lib/prisma';
 import { erro } from '../../lib/erros';
 import { STATUS_ROTINA, ROTULO_STATUS_ROTINA, type StatusRotina } from '../../../../shared/dominio';
 import { auditar } from '../auditoria/auditoria.service';
+import { registrarDisponibilizacaoPreventiva } from '../preventivo/registro';
 
 /**
  * Máquina de estados das rotinas — ÚNICO ponto do sistema que altera
@@ -123,6 +124,7 @@ export async function transicionar(tx: Tx, p: ParametrosTransicao): Promise<Roti
   await tx.historicoStatus.create({
     data: { rotinaCompetenciaId: atual.id, de, para: p.para, ator: p.ator, usuarioId: p.usuarioId ?? null, justificativa },
   });
+  if (p.para === 'DISPONIVEL') await registrarDisponibilizacaoPreventiva(tx, atual, agora, p.req);
   await auditar(
     {
       req: p.req,

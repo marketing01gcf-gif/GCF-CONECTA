@@ -99,6 +99,9 @@ Tudo vem do catálogo (`TipoRotina`, `TipoDocumento`, `DocumentoPadraoRotina`), 
 ### 10. Pagamento de guias e pedidos do cliente
 `server/src/modules/pagamentos/`: `pagamentos.regras.ts` (regras puras: guia vencida, bloqueio do download do cliente, etapa) e `pagamentos.service.ts` (informar, anexar, conferir/confirmar/recusar, substituição de guia, pedidos e alerta diário). O `PedidoCliente` tem `tipo` (hoje só `NOVA_GUIA`), pronto para outros pedidos do cliente.
 
+### 11. Calendário preventivo e feriados
+`server/src/modules/preventivo/`: `regras.ts` (puro: Páscoa e feriados nacionais móveis, `CalendarioUtil` com dias úteis por localidade, data recomendada e alerta de conferência do vencimento), `preventivo.service.ts` (feriados, recálculo das datas recomendadas, alerta diário) e `registro.ts` ("preferência não atendida", chamado pela máquina de estados ao disponibilizar). O recálculo (`recalcularDatasRecomendadas`) é o único lugar que grava `dataRecomendada` e o prazo interno derivado; outras regras de antecipação (ex.: um calendário de feriados de uma API pública) entram carregando mais `Feriado` — nenhum vencimento é ajustado automaticamente por feriado.
+
 ## Migração para PostgreSQL
 
 1. Crie o banco e o usuário no PostgreSQL.

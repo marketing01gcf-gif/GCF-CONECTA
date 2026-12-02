@@ -49,9 +49,19 @@ export interface RotinaParaAvaliacao {
   }[];
 }
 
-/** Meta de entrega ao cliente: a data recomendada (Bloco 6) ou, enquanto não houver, o prazo interno. */
+/**
+ * Meta de entrega ao cliente: a MAIS CEDO entre o prazo interno e a data recomendada (Bloco 6, D113).
+ * Normalmente é o próprio prazo interno (que já nasce como o menor dos dois); se a equipe adiar o prazo
+ * interno à mão, a data recomendada continua valendo como meta.
+ */
 export function dataMeta(r: Pick<RotinaParaAvaliacao, 'dataRecomendada' | 'prazoInterno'>): Date | null {
-  return r.dataRecomendada ?? r.prazoInterno ?? null;
+  const datas = [r.dataRecomendada, r.prazoInterno].filter((d): d is Date => !!d);
+  return datas.length ? datas.reduce((a, b) => (b.getTime() < a.getTime() ? b : a)) : null;
+}
+
+/** Nome da meta para as mensagens ("data recomendada de entrega" ou "prazo interno"). */
+function nomeMeta(r: Pick<RotinaParaAvaliacao, 'dataRecomendada' | 'prazoInterno'>, meta: Date): string {
+  return r.dataRecomendada && r.dataRecomendada.getTime() === meta.getTime() ? 'data recomendada de entrega' : 'prazo interno de entrega';
 }
 
 export const MENSAGEM_CONCLUIDO_SEM_EVIDENCIA =
@@ -69,7 +79,7 @@ export function avaliarRotina(r: RotinaParaAvaliacao, dataHoje: Date, diasAntece
     esperadas.push({
       tipo: 'CONCLUIDO_SEM_EVIDENCIA',
       gravidade: proximaOuVencida ? 'CRITICA' : 'ATENCAO',
-      mensagem: meta ? `${MENSAGEM_CONCLUIDO_SEM_EVIDENCIA.slice(0, -1)} (data recomendada de entrega: ${formatarData(meta)}).` : MENSAGEM_CONCLUIDO_SEM_EVIDENCIA,
+      mensagem: meta ? `${MENSAGEM_CONCLUIDO_SEM_EVIDENCIA.slice(0, -1)} (${nomeMeta(r, meta)}: ${formatarData(meta)}).` : MENSAGEM_CONCLUIDO_SEM_EVIDENCIA,
     });
   }
   // 2. Há documento identificado, mas o gestor ainda está pendente
@@ -80,12 +90,12 @@ export function avaliarRotina(r: RotinaParaAvaliacao, dataHoje: Date, diasAntece
       mensagem: 'O documento já foi identificado no novo gestor, mas o gestor atual ainda informa a demanda como pendente. Atualize a demanda no gestor atual.',
     });
   }
-  // 4. Data recomendada vencida sem documento disponibilizado
+  // 4. Meta de entrega (prazo interno / data recomendada) vencida sem documento disponibilizado
   if (meta && meta.getTime() < dataHoje.getTime() && !disponibilizada) {
     esperadas.push({
       tipo: 'ENTREGA_ATRASADA',
       gravidade: 'CRITICA',
-      mensagem: `A data recomendada de entrega ao cliente (${formatarData(meta)}) venceu sem documento disponibilizado.${r.status === 'AGUARDANDO_CLIENTE' ? ' A rotina ainda aguarda documentos do cliente.' : ''}`,
+      mensagem: `A ${nomeMeta(r, meta)} ao cliente (${formatarData(meta)}) venceu sem documento disponibilizado.${r.status === 'AGUARDANDO_CLIENTE' ? ' A rotina ainda aguarda documentos do cliente.' : ''}`,
     });
   }
   // 5. Guia vencida sem pagamento informado (Bloco 5)

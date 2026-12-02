@@ -25,6 +25,7 @@ const Vinculos = lazy(() => import('./pages/interno/Vinculos').then((m) => ({ de
 const Usuarios = lazy(() => import('./pages/interno/Usuarios').then((m) => ({ default: m.Usuarios })));
 const Auditoria = lazy(() => import('./pages/interno/Auditoria').then((m) => ({ default: m.Auditoria })));
 const Configuracoes = lazy(() => import('./pages/interno/Configuracoes').then((m) => ({ default: m.Configuracoes })));
+const Feriados = lazy(() => import('./pages/interno/Feriados').then((m) => ({ default: m.Feriados })));
 const Painel = lazy(() => import('./pages/interno/Painel').then((m) => ({ default: m.Painel })));
 const RotinaExecucao = lazy(() => import('./pages/interno/RotinaExecucao').then((m) => ({ default: m.RotinaExecucao })));
 const ConfigRotinas = lazy(() => import('./pages/interno/rotinas/ConfigRotinas').then((m) => ({ default: m.ConfigRotinas })));
@@ -144,6 +145,7 @@ export function App() {
             <Route path="/interno/usuarios" element={<SomenteInterno><Usuarios /></SomenteInterno>} />
             <Route path="/interno/auditoria" element={<SomenteInterno><Auditoria /></SomenteInterno>} />
             <Route path="/interno/configuracoes" element={<SomenteInterno><Configuracoes /></SomenteInterno>} />
+            <Route path="/interno/feriados" element={<SomenteInterno><Feriados /></SomenteInterno>} />
             <Route path="*" element={<NaoEncontrada />} />
           </Route>
         </Routes>

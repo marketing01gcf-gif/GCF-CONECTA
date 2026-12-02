@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { AlarmClock, Building2, CheckCircle2, ClipboardCheck, FileSearch, FileUp, FolderInput, Hourglass, PackageCheck, Search, Send } from 'lucide-react';
+import { AlarmClock, Building2, CheckCircle2, ClipboardCheck, FileSearch, FileUp, FolderInput, Hourglass, PackageCheck, Search, Send, TriangleAlert } from 'lucide-react';
 import { api, qs } from '../../lib/api';
 import { useAuth } from '../../auth/AuthContext';
 import { formatarCnpj, formatarData } from '../../lib/formato';
@@ -17,12 +17,12 @@ import { useEquipe } from './Empresas';
 
 interface RespostaPainel {
   competencia: { id: string; ano: number; mes: number; rotulo: string } | null;
-  resumo: { empresas: number; rotinas: number; porStatus: Record<string, number>; atrasadasCliente: number; atrasadasInterno: number; novosArquivos: number; prontosParaEnvio: number; documentoNaoLocalizado: number; comDivergencia: number } | null;
+  resumo: { empresas: number; rotinas: number; porStatus: Record<string, number>; atrasadasCliente: number; atrasadasInterno: number; novosArquivos: number; prontosParaEnvio: number; documentoNaoLocalizado: number; comDivergencia: number; proximasDaRecomendada: number } | null;
   itens: LinhaPainel[];
   total: number;
 }
 
-const PARAMS = ['competencia', 'tipoRotinaId', 'status', 'responsavelId', 'regime', 'minhaCarteira', 'novosArquivos', 'prazoDias', 'atrasadas', 'aguardandoCliente', 'prontoParaEnvio', 'documentoNaoLocalizado', 'comDivergencia', 'busca', 'ordenar'] as const;
+const PARAMS = ['competencia', 'tipoRotinaId', 'status', 'responsavelId', 'regime', 'minhaCarteira', 'novosArquivos', 'prazoDias', 'atrasadas', 'aguardandoCliente', 'prontoParaEnvio', 'documentoNaoLocalizado', 'comDivergencia', 'proximasDaRecomendada', 'busca', 'ordenar'] as const;
 
 export function Painel() {
   const [sp, setSp] = useSearchParams();
@@ -56,7 +56,7 @@ export function Painel() {
   };
   /** Cartões funcionam como filtro rápido (limpam os outros filtros de situação). */
   const filtroRapido = (m: Partial<Record<(typeof PARAMS)[number], string>>) =>
-    definir({ status: '', atrasadas: '', aguardandoCliente: '', novosArquivos: '', prazoDias: '', prontoParaEnvio: '', documentoNaoLocalizado: '', comDivergencia: '', ...m });
+    definir({ status: '', atrasadas: '', aguardandoCliente: '', novosArquivos: '', prazoDias: '', prontoParaEnvio: '', documentoNaoLocalizado: '', comDivergencia: '', proximasDaRecomendada: '', ...m });
   const ativo = (m: Partial<Record<string, string>>) => Object.entries(m).every(([k, v]) => f[k as (typeof PARAMS)[number]] === v);
 
   const r = data?.resumo;
@@ -146,6 +146,12 @@ export function Painel() {
         <Checkbox rotulo="Pronto para envio" checked={f.prontoParaEnvio === 'true'} onChange={(e) => definir({ prontoParaEnvio: e.target.checked ? 'true' : '' })} />
         <Checkbox rotulo={`Documento não localizado${r ? ` (${r.documentoNaoLocalizado})` : ''}`} checked={f.documentoNaoLocalizado === 'true'} onChange={(e) => definir({ documentoNaoLocalizado: e.target.checked ? 'true' : '' })} />
         <Checkbox rotulo={`Com divergência${r ? ` (${r.comDivergencia})` : ''}`} checked={f.comDivergencia === 'true'} onChange={(e) => definir({ comDivergencia: e.target.checked ? 'true' : '' })} />
+        <Checkbox
+          rotulo={`Perto da data recomendada${r ? ` (${r.proximasDaRecomendada})` : ''}`}
+          title="Ainda não disponibilizadas, com a data recomendada de entrega próxima ou já passada"
+          checked={f.proximasDaRecomendada === 'true'}
+          onChange={(e) => definir({ proximasDaRecomendada: e.target.checked ? 'true' : '' })}
+        />
         <label className="inline-flex items-center gap-2 text-sm text-slate-700">
           Atrasadas
           <select className="campo-input w-40 py-1" value={f.atrasadas} onChange={(e) => definir({ atrasadas: e.target.value })}>
@@ -271,8 +277,24 @@ export function Painel() {
                           {!!l.documentosEmAnalise && <p className="text-xs font-medium text-blue-700">{l.documentosEmAnalise} para analisar</p>}
                         </td>
                         <td>{l.responsavel?.nome ?? <span className="text-slate-400">—</span>}</td>
-                        <td className="whitespace-nowrap">{formatarData(l.prazoInterno)}</td>
-                        <td className="whitespace-nowrap">{formatarData(l.vencimentoFiscal)}</td>
+                        <td className="whitespace-nowrap">
+                          {formatarData(l.prazoInterno)}
+                          {l.dataRecomendada && (
+                            <p className="text-xs text-slate-500" title={l.dataRecomendadaOrigem === 'PREFERENCIA' ? 'Data recomendada pela preferência da empresa' : 'Data recomendada pela regra geral do escritório'}>
+                              Rec.: {formatarData(l.dataRecomendada)}
+                              {l.dataRecomendadaOrigem === 'PREFERENCIA' && ' (preferência)'}
+                            </p>
+                          )}
+                          {l.recomendadaNaoAtendida && <Badge cor="ambar">Preferência não atendida</Badge>}
+                        </td>
+                        <td className="whitespace-nowrap">
+                          {formatarData(l.vencimentoFiscal)}
+                          {l.alertaVencimento && (
+                            <span title={l.alertaVencimento.mensagem} className="ml-1 inline-flex align-middle text-amber-600" data-testid="alerta-vencimento">
+                              <TriangleAlert className="h-3.5 w-3.5" aria-label={l.alertaVencimento.mensagem} />
+                            </span>
+                          )}
+                        </td>
                         <td>
                           <div className="flex flex-col items-start gap-1">
                             <BadgeStatusRotina status={l.status} />

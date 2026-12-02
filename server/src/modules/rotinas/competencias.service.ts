@@ -1,33 +1,17 @@
 import type { Request } from 'express';
-import type { Prisma, RotinaEmpresa, TipoRotina } from '@prisma/client';
+import type { Prisma } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
-import { ajustarDiaUtil, diaAposCompetencia, formatarData } from '../../lib/datas';
+import { formatarData } from '../../lib/datas';
 import { rotuloCompetencia, type Regime } from '../../../../shared/dominio';
 import { auditar } from '../auditoria/auditoria.service';
 import { gerarSolicitacoes } from '../documentos/documentos.service';
 import { emitir } from '../../lib/eventos';
 import { notificar, usuariosClienteComCapacidade } from '../notificacoes/notificacoes.service';
 
-export function aplicaNoMes(periodicidade: string, mes: number): boolean {
-  if (periodicidade === 'TRIMESTRAL') return mes % 3 === 0;
-  if (periodicidade === 'ANUAL') return mes === 12;
-  return true;
-}
-
-/**
- * Datas da rotina numa competência. Os dias da RotinaEmpresa sobrescrevem os do tipo.
- * - início previsto (= prazo para o cliente enviar documentos): fim de semana → próximo dia útil;
- * - prazo interno: fim de semana → dia útil anterior (mais seguro);
- * - vencimento fiscal: conforme o ajuste configurado no tipo de rotina.
- */
-export function calcularDatas(tipo: TipoRotina, re: Pick<RotinaEmpresa, 'diaInicio' | 'diaPrazoInterno' | 'diaVencimento'>, ano: number, mes: number) {
-  const d = (dia: number) => diaAposCompetencia(ano, mes, dia, tipo.mesesDefasagem);
-  return {
-    inicioPrevisto: ajustarDiaUtil(d(re.diaInicio ?? tipo.diaInicio), 'POSTERGAR'),
-    prazoInterno: ajustarDiaUtil(d(re.diaPrazoInterno ?? tipo.diaPrazoInterno), 'ANTECIPAR'),
-    vencimentoFiscal: ajustarDiaUtil(d(re.diaVencimento ?? tipo.diaVencimento), tipo.ajusteDiaUtil),
-  };
-}
+// Cálculo das datas em módulo próprio (usado também pelo calendário preventivo, sem ciclo de importação)
+export { aplicaNoMes, calcularDatas } from './datasRotina';
+import { aplicaNoMes, calcularDatas } from './datasRotina';
+import { recalcularDatasRecomendadas } from '../preventivo/preventivo.service';
 
 export interface FiltroAbertura {
   ano: number;
@@ -111,6 +95,9 @@ export async function abrirCompetencia(req: Request | null, f: FiltroAbertura, u
       throw e;
     }
   }
+
+  // Bloco 6: data recomendada (regra geral × preferência da empresa) e prazo interno = o menor dos dois
+  await recalcularDatasRecomendadas({ rotinaIds: criadasIds });
 
   const resultado = {
     competencia: { id: competencia.id, ano: f.ano, mes: f.mes, rotulo: rotuloCompetencia(f) },

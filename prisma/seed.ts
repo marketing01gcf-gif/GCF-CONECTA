@@ -25,6 +25,8 @@ import { importarDeFonteDocumentos, type ArquivoDoLote } from '../server/src/mod
 import { importarDemandasDeFonte, type LinhaDemandaBruta } from '../server/src/modules/demandas/demandas.service';
 import { sincronizarDivergencias } from '../server/src/modules/divergencias/divergencias.service';
 import { formatarCnpj } from '../shared/cnpj';
+import { garantirFeriadosNacionais } from '../server/src/modules/preventivo/preventivo.service';
+import { naoAtendeuRecomendada } from '../server/src/modules/preventivo/regras';
 
 export const SENHA_DEMO = 'Gcf@2026Teste';
 const rnd = aleatorio(2026);
@@ -67,6 +69,7 @@ async function limpar() {
   await prisma.grupoEmpresarial.deleteMany();
   await prisma.usuario.deleteMany();
   await prisma.configuracao.deleteMany();
+  await prisma.feriado.deleteMany();
   // Remove arquivos antigos do armazenamento — apenas se a pasta estiver dentro do projeto
   const raiz = path.resolve(process.cwd());
   if (env.STORAGE_DIR.startsWith(raiz + path.sep) && fs.existsSync(env.STORAGE_DIR)) fs.rmSync(env.STORAGE_DIR, { recursive: true, force: true });
@@ -474,6 +477,40 @@ async function demonstrarPagamentos(p: { alfa: { id: string }; beta: { id: strin
   return { alfaVencida: alfaVencida?.titulo, betaComprovante: betaComprovante?.titulo, gamaPedido: gamaPedido?.titulo, deltaSubstituida: deltaSubstituida?.titulo };
 }
 
+/**
+ * Bloco 6 — calendário preventivo. Força UM caso de "preferência não atendida" (DAS 10/2026 da Alfa:
+ * recomendada até o dia 10 pela preferência, disponibilizada dois dias depois) e recalcula a marcação de
+ * todas as rotinas a partir das datas retroagidas (o seed avança os status "agora", o que marcaria tudo).
+ */
+async function demonstrarPreventivo(alfaId: string) {
+  const das = await prisma.rotinaCompetencia.findFirstOrThrow({
+    where: { empresaId: alfaId, competencia: { ano: 2026, mes: 10 }, tipoRotina: { codigo: 'SIMPLES_DAS' } },
+  });
+  if (das.disponibilizadoEm && das.dataRecomendada) {
+    const disp = new Date(somarDias(das.dataRecomendada, 2).getTime() + 15 * 3600e3);
+    const conf = das.confirmadoEm ? new Date(disp.getTime() + 20 * 3600e3) : null;
+    await prisma.rotinaCompetencia.update({ where: { id: das.id }, data: { disponibilizadoEm: disp, confirmadoEm: conf, evidenciaAtualizadaEm: disp } });
+    await prisma.entrega.updateMany({ where: { rotinaCompetenciaId: das.id, disponibilizadaEm: { not: null } }, data: { publicadoEm: disp, disponibilizadaEm: disp } });
+    await prisma.historicoStatus.updateMany({ where: { rotinaCompetenciaId: das.id, para: 'DISPONIVEL' }, data: { criadoEm: disp } });
+    if (conf) {
+      await prisma.historicoStatus.updateMany({ where: { rotinaCompetenciaId: das.id, para: 'RECEBIMENTO_CONFIRMADO' }, data: { criadoEm: conf } });
+      await prisma.confirmacaoRecebimento.updateMany({ where: { entrega: { rotinaCompetenciaId: das.id } }, data: { criadoEm: conf } });
+    }
+    await retroagirRastreio(das.id, das.empresaId, disp, conf);
+  }
+  const disponibilizadas = await prisma.rotinaCompetencia.findMany({
+    where: { disponibilizadoEm: { not: null }, dataRecomendada: { not: null } },
+    select: { id: true, disponibilizadoEm: true, dataRecomendada: true },
+  });
+  let naoAtendidas = 0;
+  for (const r of disponibilizadas) {
+    const naoAtendeu = naoAtendeuRecomendada(r.dataRecomendada, hoje(r.disponibilizadoEm!));
+    if (naoAtendeu) naoAtendidas++;
+    await prisma.rotinaCompetencia.update({ where: { id: r.id }, data: { recomendadaNaoAtendidaEm: naoAtendeu ? r.disponibilizadoEm : null } });
+  }
+  return { naoAtendidas };
+}
+
 const padariaId = (outras: { id: string; razaoSocial: string }[]) => outras.find((e) => e.razaoSocial.startsWith('Padaria'))!.id;
 
 /**
@@ -688,6 +725,18 @@ async function main() {
   const relatorio = await prisma.tipoDocumento.findUniqueOrThrow({ where: { nome: 'Relatório de operações interestaduais' } });
   await prisma.documentoExigido.create({ data: { rotinaEmpresaId: dasAlfa.id, tipoDocumentoId: relatorio.id, obrigatorio: true, instrucoes: 'Compras e vendas com outros estados no mês, com CFOP.' } });
 
+  // ─── Bloco 6: feriados nacionais (com os móveis) e preferências de recebimento, ANTES de abrir as competências ───
+  await garantirFeriadosNacionais([2026, 2027], { forcar: true });
+  await prisma.empresa.update({
+    where: { id: alfa.id },
+    data: { preferenciaEntregaTipo: 'ATE_DIA', preferenciaEntregaValor: 10, preferenciaEntregaObservacao: 'O financeiro programa os pagamentos no dia 10; enviar as guias até essa data.', preferenciaAtualizadaEm: new Date() },
+  });
+  await prisma.empresa.update({
+    where: { id: beta.id },
+    data: { preferenciaEntregaTipo: 'DIAS_ANTES', preferenciaEntregaValor: 7, preferenciaEntregaObservacao: 'Prefere receber com uma semana de antecedência.', preferenciaAtualizadaEm: new Date() },
+  });
+  await prisma.empresa.update({ where: { id: padariaId(outras) }, data: { preferenciaEntregaTipo: 'PRIMEIRO_DIA_UTIL', preferenciaAtualizadaEm: new Date() } });
+
   // ─── Competências: 09/2026 e 10/2026 (passadas) e 11/2026 (atual) ───
   const clienteDe = (empresaId: string) =>
     ({ [alfa.id]: respAlfa.id, [beta.id]: respBeta.id, [gama.id]: carlos.id, [delta.id]: carlos.id })[empresaId] ?? clientesOutras[empresaId] ?? null;
@@ -740,6 +789,15 @@ async function main() {
   for (const r of [...emApuracao, ...(programada ? [programada] : [])]) await publicar(r.id, fiscalDe(r), { pronta: true });
 
   await retroagirAtual(dasAlfa11.competenciaId);
+
+  // ─── Bloco 6: "preferência não atendida" coerente com as datas retroagidas ───
+  console.log('Calendário preventivo (demonstração):', await demonstrarPreventivo(alfa.id));
+  // As competências passadas foram abertas "hoje": o recálculo da data recomendada reavaliou divergências
+  // de atraso que o próprio seed resolveu em seguida. Descarta esse ruído; a sincronização do Bloco 3 (abaixo)
+  // abre as divergências e os avisos reais do cenário de demonstração.
+  await prisma.divergencia.deleteMany();
+  await prisma.notificacao.deleteMany({ where: { tipo: 'DIVERGENCIA_CRITICA' } });
+  await prisma.alertaEnviado.deleteMany({ where: { chave: { startsWith: 'divergencia-critica:' } } });
 
   // ─── Bloco 5: pagamento de guias (antes da sincronização de divergências) ───
   const pagamentosDemo = await demonstrarPagamentos({ alfa, beta, gama, delta, respBeta: respBeta.id, carlos: carlos.id });

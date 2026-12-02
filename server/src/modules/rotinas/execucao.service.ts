@@ -2,7 +2,7 @@ import type { Request } from 'express';
 import { prisma } from '../../lib/prisma';
 import { erro } from '../../lib/erros';
 import { hoje } from '../../lib/datas';
-import { rotuloCompetencia, type StatusRotina } from '../../../../shared/dominio';
+import { descreverPreferencia, rotuloCompetencia, type StatusRotina } from '../../../../shared/dominio';
 import { podeOperarEmpresa } from '../acesso/acesso.service';
 import { auditar } from '../auditoria/auditoria.service';
 import { arquivoPublico } from '../arquivos/arquivos.service';
@@ -14,6 +14,7 @@ import { etapaReal } from '../../../../shared/etapa';
 import { guiaVencida, paraEtapa } from '../pagamentos/pagamentos.regras';
 import { reavaliarRotinas } from '../divergencias/divergencias.service';
 import { divergenciasDaRotina } from '../divergencias/divergencias.consulta';
+import { calendariosPara, recalcularDatasRecomendadas } from '../preventivo/preventivo.service';
 
 /**
  * Carrega a rotina para a equipe, aplicando a visibilidade de carteira.
@@ -39,7 +40,21 @@ export async function detalheInterno(req: Request, id: string) {
   const r = await prisma.rotinaCompetencia.findUniqueOrThrow({
     where: { id },
     include: {
-      empresa: { select: { id: true, razaoSocial: true, nomeFantasia: true, cnpj: true, regime: true, responsavelFiscal: { select: { id: true, nome: true } } } },
+      empresa: {
+        select: {
+          id: true,
+          razaoSocial: true,
+          nomeFantasia: true,
+          cnpj: true,
+          regime: true,
+          uf: true,
+          municipio: true,
+          preferenciaEntregaTipo: true,
+          preferenciaEntregaValor: true,
+          preferenciaEntregaObservacao: true,
+          responsavelFiscal: { select: { id: true, nome: true } },
+        },
+      },
       tipoRotina: true,
       rotinaEmpresa: { select: { id: true, descricao: true } },
       competencia: true,
@@ -71,6 +86,8 @@ export async function detalheInterno(req: Request, id: string) {
     podeOperar,
     transicoes: podeOperar ? transicoesManuais(r.status as StatusRotina) : [],
     etapa: etapaReal({ status: r.status, entregas: r.entregas.map(paraEtapa) }),
+    alertaVencimento: (await calendariosPara([r.vencimentoFiscal]))(r.empresa).alertaVencimento(r.vencimentoFiscal),
+    preferenciaEntrega: descreverPreferencia(r.empresa.preferenciaEntregaTipo, r.empresa.preferenciaEntregaValor),
     entregas: r.entregas.map((e) => ({
       ...e,
       prontaParaEnvio: !e.canceladaEm && !e.disponibilizadaEm,
@@ -97,12 +114,16 @@ export async function atualizarRotina(
 ) {
   await exigirOperacao(req, id);
   const atual = await prisma.rotinaCompetencia.findUniqueOrThrow({ where: { id } });
-  const r = await prisma.rotinaCompetencia.update({ where: { id }, data: dados });
+  // A tela envia as três datas juntas: só conta como alterada a data que mudou de fato
+  const mudou = (k: 'prazoInterno' | 'vencimentoFiscal' | 'inicioPrevisto') => dados[k] !== undefined && (dados[k]?.getTime() ?? null) !== (atual[k]?.getTime() ?? null);
+  // Prazo interno editado à mão: o recálculo da data recomendada não o altera mais (D112)
+  await prisma.rotinaCompetencia.update({ where: { id }, data: { ...dados, ...(mudou('prazoInterno') ? { prazoInternoManual: true } : {}) } });
   const antes: Record<string, unknown> = {};
   for (const k of Object.keys(dados)) antes[k] = (atual as Record<string, unknown>)[k];
   await auditar({ req, acao: 'rotina.atualizada', entidade: 'RotinaCompetencia', entidadeId: id, empresaId: atual.empresaId, antes, depois: dados });
+  if (mudou('vencimentoFiscal') || mudou('inicioPrevisto')) await recalcularDatasRecomendadas({ rotinaIds: [id] });
   if (dados.prazoInterno !== undefined || dados.vencimentoFiscal !== undefined) await reavaliarRotinas([id]);
-  return r;
+  return prisma.rotinaCompetencia.findUniqueOrThrow({ where: { id } });
 }
 
 export async function alterarResponsavel(req: Request, id: string, responsavelId: string | null) {

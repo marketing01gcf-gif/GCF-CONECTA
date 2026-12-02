@@ -22,6 +22,7 @@ export const TIPOS_NOTIFICACAO = {
   COMPROVANTE_ANEXADO: 'Um cliente anexou o comprovante de pagamento de uma guia.',
   PEDIDO_NOVA_GUIA: 'Um cliente pediu uma nova guia (a anterior venceu sem pagamento).',
   DIVERGENCIA_CRITICA: 'Há divergência crítica entre o que o gestor atual informa e as evidências do portal.',
+  DATA_RECOMENDADA: 'Há entregas perto da data recomendada sem documento identificado ou disponibilizado.',
   // Conta
   SENHA_RECUPERACAO: 'Recebemos um pedido para redefinir sua senha.',
   SENHA_DEFINICAO: 'Uma conta foi criada para você no Portal Fiscal GCF.',

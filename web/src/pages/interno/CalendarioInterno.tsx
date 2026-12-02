@@ -20,7 +20,7 @@ export function CalendarioInterno() {
 
   return (
     <>
-      <CabecalhoPagina titulo="Calendário interno" subtitulo="Prazos internos e vencimentos fiscais de toda a carteira." />
+      <CabecalhoPagina titulo="Calendário interno" subtitulo="Prazos internos, datas recomendadas de entrega e vencimentos fiscais da carteira, com a etapa real de cada item. O alerta ⚠ marca vencimentos em fim de semana ou feriado." />
       {error ? (
         <EstadoErro erro={error} tentarNovamente={refetch} />
       ) : (
@@ -31,7 +31,7 @@ export function CalendarioInterno() {
           carregando={isFetching}
           aoMover={m.mover}
           aoHoje={m.hoje}
-          tiposVisiveis={['PRAZO_INTERNO', 'VENCIMENTO']}
+          tiposVisiveis={['PRAZO_INTERNO', 'DATA_RECOMENDADA', 'VENCIMENTO']}
           linkDoEvento={(e) => `/interno/rotinas/${e.rotinaId}`}
           extraCabecalho={
             <>

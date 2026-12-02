@@ -11,6 +11,8 @@ import { montarBusca } from './empresas.service';
 import { vincularSolicitacoesOrfas } from '../vinculos/vinculos.service';
 import { emitir } from '../../lib/eventos';
 import { avaliarConflitos, mensagemConflito, podeDividir, registrarMudancaEmpresa, type MudancaResponsavel, type PedidoDivisao } from './responsabilidade.service';
+import { recalcularDatasRecomendadas } from '../preventivo/preventivo.service';
+import type { PreferenciaEntrega } from '../../../../shared/dominio';
 
 /**
  * Importação em massa de empresas (CSV ou XLSX).
@@ -30,6 +32,11 @@ export const COLUNAS = [
   { chave: 'responsavelEmail', titulo: 'responsavel_email', obrigatoria: false, exemplo: 'fiscal@gcf.com.br' },
   { chave: 'grupo', titulo: 'grupo', obrigatoria: false, exemplo: 'Grupo Exemplo' },
   { chave: 'ativa', titulo: 'ativa', obrigatoria: false, exemplo: 'sim' },
+  // Bloco 6 — preferência de entrega (preencha no máximo UMA das três; em branco = não altera)
+  { chave: 'preferenciaAteDia', titulo: 'receber_ate_dia', obrigatoria: false, exemplo: '' },
+  { chave: 'preferenciaDiasAntes', titulo: 'receber_dias_antes_vencimento', obrigatoria: false, exemplo: '' },
+  { chave: 'preferenciaPrimeiroDiaUtil', titulo: 'receber_primeiro_dia_util', obrigatoria: false, exemplo: '' },
+  { chave: 'preferenciaObservacao', titulo: 'preferencia_observacao', obrigatoria: false, exemplo: '' },
 ] as const;
 
 type Chave = (typeof COLUNAS)[number]['chave'];
@@ -73,7 +80,38 @@ export interface LinhaValidada {
     responsavelFiscalId: string | null;
     grupoNome: string | null;
     ativa: boolean;
+    /** Preferência de entrega: ausente = não altera */
+    preferencia?: { preferenciaEntregaTipo: PreferenciaEntrega; preferenciaEntregaValor: number | null };
+    preferenciaObservacao?: string;
   };
+}
+
+const SIM = ['sim', 's', 'x', 'true', '1'];
+
+/** Colunas de preferência da planilha → tipo/valor (no máximo uma preenchida). */
+function lerPreferencia(l: LinhaBruta, erros: string[]): { preferenciaEntregaTipo: PreferenciaEntrega; preferenciaEntregaValor: number | null } | undefined {
+  const ateDia = (l.preferenciaAteDia ?? '').trim();
+  const diasAntes = (l.preferenciaDiasAntes ?? '').trim();
+  const primeiro = normalizarBusca(l.preferenciaPrimeiroDiaUtil ?? '');
+  const marcadas = [ateDia, diasAntes, SIM.includes(primeiro) ? 'x' : ''].filter(Boolean).length;
+  if (marcadas === 0) return undefined;
+  if (marcadas > 1) {
+    erros.push('Preferência de entrega: preencha só uma das colunas (receber_ate_dia, receber_dias_antes_vencimento ou receber_primeiro_dia_util)');
+    return undefined;
+  }
+  if (ateDia) {
+    const n = Number(ateDia);
+    if (!Number.isInteger(n) || n < 1 || n > 31) erros.push(`receber_ate_dia inválido: "${ateDia}" (use um dia de 1 a 31)`);
+    else return { preferenciaEntregaTipo: 'ATE_DIA', preferenciaEntregaValor: n };
+    return undefined;
+  }
+  if (diasAntes) {
+    const n = Number(diasAntes);
+    if (!Number.isInteger(n) || n < 1 || n > 60) erros.push(`receber_dias_antes_vencimento inválido: "${diasAntes}" (use de 1 a 60)`);
+    else return { preferenciaEntregaTipo: 'DIAS_ANTES', preferenciaEntregaValor: n };
+    return undefined;
+  }
+  return { preferenciaEntregaTipo: 'PRIMEIRO_DIA_UTIL', preferenciaEntregaValor: null };
 }
 
 const MAPA_REGIME: Record<string, Regime> = {
@@ -158,6 +196,8 @@ export async function validarLinhas(linhas: LinhaBruta[], ctx: ContextoImportaca
     }
     const ativaTexto = normalizarBusca(l.ativa ?? '');
     const ativa = !['nao', 'n', 'false', '0', 'inativa', 'inativo'].includes(ativaTexto);
+    const preferencia = lerPreferencia(l, erros);
+    const preferenciaObservacao = (l.preferenciaObservacao ?? '').trim().slice(0, 500) || undefined;
 
     const acao: LinhaValidada['acao'] = erros.length ? 'ERRO' : existentes.has(cnpj) ? 'ATUALIZAR' : 'CRIAR';
     return {
@@ -183,6 +223,8 @@ export async function validarLinhas(linhas: LinhaBruta[], ctx: ContextoImportaca
               responsavelFiscalId,
               grupoNome: (l.grupo ?? '').trim() || null,
               ativa,
+              ...(preferencia ? { preferencia } : {}),
+              ...(preferenciaObservacao ? { preferenciaObservacao } : {}),
             },
     };
   });
@@ -269,15 +311,24 @@ export async function importarDeFonte(req: Request | undefined, fonte: FonteEmpr
 
   let criadas = 0;
   let atualizadas = 0;
+  const comPreferencia = new Set<string>();
   for (const l of validas) {
-    const { grupoNome, ...d } = l.dados!;
+    const { grupoNome, preferencia, preferenciaObservacao, ...d } = l.dados!;
     let grupoId: string | null | undefined = undefined;
     if (grupoNome) {
       const chave = normalizarBusca(grupoNome);
       if (!grupos.has(chave)) grupos.set(chave, (await prisma.grupoEmpresarial.create({ data: { nome: grupoNome } })).id);
       grupoId = grupos.get(chave);
     }
-    const dados = { ...d, busca: montarBusca(d), ...(grupoId !== undefined ? { grupoId } : {}) };
+    const dados = {
+      ...d,
+      busca: montarBusca(d),
+      ...(grupoId !== undefined ? { grupoId } : {}),
+      ...(preferencia ?? {}),
+      ...(preferenciaObservacao ? { preferenciaEntregaObservacao: preferenciaObservacao } : {}),
+      ...(preferencia || preferenciaObservacao ? { preferenciaAtualizadaEm: new Date() } : {}),
+    };
+    if (preferencia || preferenciaObservacao) comPreferencia.add(d.cnpj);
     const existente = await prisma.empresa.findUnique({ where: { cnpj: d.cnpj }, select: { id: true, responsavelFiscalId: true } });
     const motivoLinha = l.conflito ? motivoDivisao : null;
     if (existente) {
@@ -298,6 +349,8 @@ export async function importarDeFonte(req: Request | undefined, fonte: FonteEmpr
       criadas++;
     }
   }
+  // Preferência de entrega mudou → recalcula a data recomendada das rotinas ainda não disponibilizadas
+  for (const e of await prisma.empresa.findMany({ where: { cnpj: { in: [...comPreferencia] } }, select: { id: true } })) await recalcularDatasRecomendadas({ empresaId: e.id });
   const resultado = { ...resumir(linhas), conflitos: comConflito.length, criadas, atualizadas, ignoradas: linhas.length - validas.length, divisoesAutorizadas: motivoDivisao ? comConflito.length : 0 };
   await auditar({ req, acao: 'empresa.importacao', entidade: 'Empresa', depois: { origem: nome, ...resultado, motivoDivisao } });
   emitir('empresa.importada', { criadas, atualizadas, origem: nome });
@@ -325,6 +378,8 @@ export async function gerarModelo(formato: 'xlsx' | 'csv'): Promise<Buffer> {
     ['• responsavel_email: e-mail de um usuário da equipe GCF (opcional).'],
     ['• grupo: nome do grupo empresarial (criado automaticamente se não existir).'],
     ['• ativa: sim/não (padrão: sim).'],
+    ['• Preferência de entrega (opcional, no máximo uma): receber_ate_dia (1 a 31), receber_dias_antes_vencimento (1 a 60) ou receber_primeiro_dia_util (sim). Em branco = não altera a preferência atual.'],
+    ['• preferencia_observacao: observação livre sobre a preferência de entrega.'],
     ['• Empresas com CNPJ já cadastrado são ATUALIZADAS.'],
   ]);
   instr.getColumn(1).width = 90;

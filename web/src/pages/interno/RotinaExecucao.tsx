@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Ban, Lock, Send, Upload } from 'lucide-react';
+import { ArrowLeft, Ban, Lock, Send, TriangleAlert, Upload } from 'lucide-react';
 import { api, mensagemErro } from '../../lib/api';
 import { useAuth } from '../../auth/AuthContext';
 import { formatarCnpj, formatarData, formatarDataHora, formatarMoeda, parseMoeda } from '../../lib/formato';
-import { ROTULO_STATUS_ROTINA, ROTULO_TIPO_ENTREGA, TIPOS_ENTREGA, type StatusRotina, type TipoEntrega } from '@shared/dominio';
+import { ROTULO_ORIGEM_DATA_RECOMENDADA, ROTULO_STATUS_ROTINA, ROTULO_TIPO_ENTREGA, TIPOS_ENTREGA, type AlertaVencimento, type StatusRotina, type TipoEntrega } from '@shared/dominio';
 import { ROTULO_ETAPA, type Etapa } from '@shared/etapa';
 import { Alerta, Badge, Botao, CabecalhoPagina, Campo, CampoSelect, CampoTexto, Cartao, Carregando, Checkbox, EstadoErro, EstadoVazio, ItemDefinicao, Modal, TabelaResponsiva, useToast } from '../../components/ui';
 import { BadgeAtrasada, BadgeEtapa, BadgeEvidencia, BadgeSituacaoGestor, BadgeStatusRotina } from '../../components/status';
@@ -26,7 +26,7 @@ interface Transicao {
 export interface DetalheInterno {
   id: string;
   status: StatusRotina;
-  empresa: { id: string; razaoSocial: string; cnpj: string; regime: string; responsavelFiscal: { nome: string } | null };
+  empresa: { id: string; razaoSocial: string; cnpj: string; regime: string; responsavelFiscal: { nome: string } | null; preferenciaEntregaObservacao: string | null };
   tipoRotina: { nome: string; codigo: string };
   rotinaEmpresa: { descricao: string | null };
   competenciaRotulo: string;
@@ -51,6 +51,11 @@ export interface DetalheInterno {
   situacaoGestorAtualizadaEm: string | null;
   idExternoGestor: string | null;
   dataRecomendada: string | null;
+  dataRecomendadaOrigem: keyof typeof ROTULO_ORIGEM_DATA_RECOMENDADA | null;
+  recomendadaNaoAtendidaEm: string | null;
+  prazoInternoManual: boolean;
+  alertaVencimento: AlertaVencimento | null;
+  preferenciaEntrega: string | null;
   divergencias: Divergencia[];
   historico: { id: string; de: string | null; para: string; ator: string; justificativa: string | null; criadoEm: string; usuario: { nome: string } | null }[];
   entregas: (RastreioEntrega &
@@ -293,8 +298,32 @@ export function RotinaExecucao() {
               </ItemDefinicao>
               <ItemDefinicao rotulo="Responsável fiscal da empresa">{r.empresa.responsavelFiscal?.nome ?? '—'}</ItemDefinicao>
               <ItemDefinicao rotulo="Início previsto (prazo do cliente)">{formatarData(r.inicioPrevisto)}</ItemDefinicao>
-              <ItemDefinicao rotulo="Prazo interno">{formatarData(r.prazoInterno)}</ItemDefinicao>
-              <ItemDefinicao rotulo="Vencimento fiscal">{formatarData(r.vencimentoFiscal)}</ItemDefinicao>
+              <ItemDefinicao rotulo="Data recomendada de entrega (interna)">
+                <span data-testid="data-recomendada">{formatarData(r.dataRecomendada)}</span>
+                {r.dataRecomendadaOrigem && <span className="ml-1 text-xs text-slate-500">({ROTULO_ORIGEM_DATA_RECOMENDADA[r.dataRecomendadaOrigem]})</span>}
+                {r.recomendadaNaoAtendidaEm && (
+                  <Badge cor="ambar" className="ml-1" titulo={`Disponibilizada em ${formatarDataHora(r.recomendadaNaoAtendidaEm)}`}>
+                    Preferência não atendida
+                  </Badge>
+                )}
+                <p className="mt-1 text-xs text-slate-500">Meta para disponibilizar ao cliente; o cliente não vê esta data.</p>
+              </ItemDefinicao>
+              <ItemDefinicao rotulo="Preferência de recebimento da empresa">
+                {r.preferenciaEntrega ? `Receber ${r.preferenciaEntrega}` : 'Sem preferência (vale a regra geral)'}
+                {r.empresa.preferenciaEntregaObservacao && <p className="mt-0.5 text-xs text-slate-500">{r.empresa.preferenciaEntregaObservacao}</p>}
+              </ItemDefinicao>
+              <ItemDefinicao rotulo="Prazo interno">
+                {formatarData(r.prazoInterno)}
+                {r.prazoInternoManual && <span className="ml-1 text-xs text-slate-500">(definido manualmente)</span>}
+              </ItemDefinicao>
+              <ItemDefinicao rotulo="Vencimento fiscal">
+                {formatarData(r.vencimentoFiscal)}
+                {r.alertaVencimento && (
+                  <p className="mt-1 flex items-start gap-1 text-xs text-amber-700" data-testid="alerta-vencimento">
+                    <TriangleAlert className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden /> {r.alertaVencimento.mensagem}
+                  </p>
+                )}
+              </ItemDefinicao>
               <ItemDefinicao rotulo="Disponibilizado em">{formatarDataHora(r.disponibilizadoEm)}</ItemDefinicao>
               <ItemDefinicao rotulo="Confirmado pelo cliente em">{formatarDataHora(r.confirmadoEm)}</ItemDefinicao>
             </dl>

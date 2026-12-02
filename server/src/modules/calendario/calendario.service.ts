@@ -2,12 +2,17 @@ import type { Prisma } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
 import { erro } from '../../lib/erros';
 import { diasEntre, hoje, somarDias } from '../../lib/datas';
-import { rotuloCompetencia, STATUS_CONCLUIDOS } from '../../../../shared/dominio';
+import { rotuloCompetencia, STATUS_CONCLUIDOS, type AlertaVencimento } from '../../../../shared/dominio';
+import { etapaParaCliente, etapaReal, type Etapa, type EtapaCliente } from '../../../../shared/etapa';
 import type { CapacidadeExterna } from '../acesso/capacidades';
 import { motivoAtraso } from '../rotinas/atraso';
 import { filtroCarteiraRotina } from '../rotinas/painel.service';
+import { ENTREGA_VISIVEL_AO_CLIENTE } from '../entregas/entregas.service';
+import { paraEtapa } from '../pagamentos/pagamentos.regras';
+import { calendariosPara } from '../preventivo/preventivo.service';
 
-export type TipoEvento = 'VENCIMENTO' | 'PRAZO_DOCUMENTOS' | 'PRAZO_INTERNO' | 'ENTREGA_DISPONIVEL' | 'GUIA_VENCE';
+/** DATA_RECOMENDADA: meta interna do calendário preventivo (Bloco 6) — nunca aparece para o cliente. */
+export type TipoEvento = 'VENCIMENTO' | 'PRAZO_DOCUMENTOS' | 'PRAZO_INTERNO' | 'ENTREGA_DISPONIVEL' | 'GUIA_VENCE' | 'DATA_RECOMENDADA';
 
 export interface Evento {
   data: Date;
@@ -19,7 +24,16 @@ export interface Evento {
   concluido: boolean;
   atraso: 'CLIENTE' | 'INTERNO' | null;
   valorCentavos?: number | null;
+  /** Etapa real da rotina (equipe) ou a etapa na visão do cliente */
+  etapa: Etapa | EtapaCliente;
+  /** Somente no calendário interno: vencimento em fim de semana/feriado (conferência; a data NÃO é ajustada) */
+  alerta?: AlertaVencimento | null;
+  /** Somente em DATA_RECOMENDADA: de onde veio a data e se foi disponibilizada depois dela */
+  origem?: string | null;
+  naoAtendida?: boolean;
 }
+
+const SELECAO_ETAPA = { tipo: true, disponibilizadaEm: true, visualizadaEm: true, baixadaEm: true, canceladaEm: true, substituidaEm: true, pagamentoStatus: true, controlePagamento: true } as const;
 
 const MAX_DIAS = 120;
 
@@ -55,11 +69,12 @@ export async function calendarioCliente(empresaId: string, caps: Set<CapacidadeE
       empresaId,
       OR: [{ vencimentoFiscal: { gte: de, lt: fimExclusivo } }, { inicioPrevisto: { gte: de, lt: fimExclusivo } }],
     },
-    include: { ...incluir, _count: { select: { solicitacoes: true } } },
+    include: { ...incluir, entregas: { where: ENTREGA_VISIVEL_AO_CLIENTE, select: SELECAO_ETAPA }, _count: { select: { solicitacoes: true } } },
   });
   for (const r of rotinas) {
     const concluido = (STATUS_CONCLUIDOS as readonly string[]).includes(r.status);
-    const base = { rotinaId: r.id, status: r.status, concluido, atraso: motivoAtraso(r, dataHoje) };
+    const etapa = etapaParaCliente(etapaReal({ status: r.status, entregas: r.entregas.map(paraEtapa) }));
+    const base = { rotinaId: r.id, status: r.status, concluido, atraso: motivoAtraso(r, dataHoje), etapa };
     if (r.vencimentoFiscal && r.vencimentoFiscal >= de && r.vencimentoFiscal < fimExclusivo) {
       eventos.push({ ...base, data: r.vencimentoFiscal, tipo: 'VENCIMENTO', titulo: `Vencimento — ${nome(r)}` });
     }
@@ -77,11 +92,12 @@ export async function calendarioCliente(empresaId: string, caps: Set<CapacidadeE
         disponibilizadaEm: { not: null },
         OR: [{ vencimento: { gte: de, lt: fimExclusivo } }, { disponibilizadaEm: { gte: de, lt: fimExclusivo } }],
       },
-      include: { rotinaCompetencia: { include: incluir } },
+      include: { rotinaCompetencia: { include: { ...incluir, entregas: { where: ENTREGA_VISIVEL_AO_CLIENTE, select: SELECAO_ETAPA } } } },
     });
     for (const e of entregas) {
       const r = e.rotinaCompetencia;
-      const base = { rotinaId: r.id, status: r.status, concluido: r.status === 'RECEBIMENTO_CONFIRMADO', atraso: null, valorCentavos: e.valorCentavos };
+      const etapa = etapaParaCliente(etapaReal({ status: r.status, entregas: r.entregas.map(paraEtapa) }));
+      const base = { rotinaId: r.id, status: r.status, concluido: r.status === 'RECEBIMENTO_CONFIRMADO', atraso: null, valorCentavos: e.valorCentavos, etapa };
       const disp = e.disponibilizadaEm!;
       if (disp >= de && disp < fimExclusivo) eventos.push({ ...base, data: disp, tipo: 'ENTREGA_DISPONIVEL', titulo: `Disponível — ${e.titulo}` });
       if (e.vencimento && e.vencimento >= de && e.vencimento < fimExclusivo) eventos.push({ ...base, data: e.vencimento, tipo: 'GUIA_VENCE', titulo: `Guia vence — ${e.titulo}` });
@@ -90,7 +106,10 @@ export async function calendarioCliente(empresaId: string, caps: Set<CapacidadeE
   return eventos.sort((a, b) => a.data.getTime() - b.data.getTime());
 }
 
-/** Calendário INTERNO: prazos internos e vencimentos da carteira. */
+/**
+ * Calendário INTERNO: prazos internos, datas recomendadas (calendário preventivo) e vencimentos da carteira.
+ * Vencimentos em fim de semana ou feriado aplicável à empresa vêm marcados com alerta de conferência.
+ */
 export async function calendarioInterno(usuarioId: string, visualizaTudo: boolean, f: { de: Date; ate: Date; responsavelId?: string; minhaCarteira?: boolean; somentePendentes?: boolean }) {
   validarPeriodo(f.de, f.ate);
   const dataHoje = hoje();
@@ -101,18 +120,45 @@ export async function calendarioInterno(usuarioId: string, visualizaTudo: boolea
         !visualizaTudo || f.minhaCarteira ? filtroCarteiraRotina(usuarioId) : {},
         f.responsavelId ? { responsavelId: f.responsavelId } : {},
         f.somentePendentes ? { status: { notIn: [...STATUS_CONCLUIDOS] } } : {},
-        { OR: [{ vencimentoFiscal: { gte: f.de, lt: fimExclusivo } }, { prazoInterno: { gte: f.de, lt: fimExclusivo } }] },
+        {
+          OR: [
+            { vencimentoFiscal: { gte: f.de, lt: fimExclusivo } },
+            { prazoInterno: { gte: f.de, lt: fimExclusivo } },
+            { dataRecomendada: { gte: f.de, lt: fimExclusivo } },
+          ],
+        },
       ],
     },
-    include: incluir,
+    include: {
+      ...incluir,
+      empresa: { select: { id: true, razaoSocial: true, uf: true, municipio: true } },
+      entregas: { where: { canceladaEm: null }, select: SELECAO_ETAPA },
+    },
     take: 5000,
   });
+  const calendario = await calendariosPara(rotinas.map((r) => r.vencimentoFiscal));
+  const dentro = (d: Date | null): d is Date => !!d && d >= f.de && d < fimExclusivo;
   const eventos: Evento[] = [];
   for (const r of rotinas) {
     const concluido = (STATUS_CONCLUIDOS as readonly string[]).includes(r.status);
-    const base = { rotinaId: r.id, status: r.status, concluido, atraso: motivoAtraso(r, dataHoje), empresa: r.empresa };
-    if (r.prazoInterno && r.prazoInterno >= f.de && r.prazoInterno < fimExclusivo) eventos.push({ ...base, data: r.prazoInterno, tipo: 'PRAZO_INTERNO', titulo: nome(r) });
-    if (r.vencimentoFiscal && r.vencimentoFiscal >= f.de && r.vencimentoFiscal < fimExclusivo) eventos.push({ ...base, data: r.vencimentoFiscal, tipo: 'VENCIMENTO', titulo: nome(r) });
+    const empresa = { id: r.empresa.id, razaoSocial: r.empresa.razaoSocial };
+    const etapa = etapaReal({ status: r.status, entregas: r.entregas.map(paraEtapa) });
+    const base = { rotinaId: r.id, status: r.status, concluido, atraso: motivoAtraso(r, dataHoje), empresa, etapa };
+    if (dentro(r.prazoInterno)) eventos.push({ ...base, data: r.prazoInterno, tipo: 'PRAZO_INTERNO', titulo: nome(r) });
+    if (dentro(r.dataRecomendada)) {
+      eventos.push({
+        ...base,
+        data: r.dataRecomendada,
+        tipo: 'DATA_RECOMENDADA',
+        titulo: nome(r),
+        concluido: !!r.disponibilizadoEm || concluido,
+        origem: r.dataRecomendadaOrigem,
+        naoAtendida: !!r.recomendadaNaoAtendidaEm,
+      });
+    }
+    if (dentro(r.vencimentoFiscal)) {
+      eventos.push({ ...base, data: r.vencimentoFiscal, tipo: 'VENCIMENTO', titulo: nome(r), alerta: calendario(r.empresa).alertaVencimento(r.vencimentoFiscal) });
+    }
   }
   return eventos.sort((a, b) => a.data.getTime() - b.data.getTime() || (a.empresa?.razaoSocial ?? '').localeCompare(b.empresa?.razaoSocial ?? ''));
 }

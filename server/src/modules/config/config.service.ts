@@ -16,6 +16,8 @@ export const CONFIG_PADRAO = {
   'retencao.exclusaoAutomatica': false,
   /** Documentos identificados (conferidos pelo conteúdo, sem divergência) ficam visíveis ao cliente sem ação do fiscal */
   'entrega.disponibilizarAutomaticamente': false,
+  /** Regra geral da data recomendada de entrega: dias antes do vencimento (Bloco 6) */
+  'entrega.diasAntesVencimento': 4,
 } as const;
 
 export type ChaveConfig = keyof typeof CONFIG_PADRAO;
@@ -29,6 +31,7 @@ export const DESCRICAO_CONFIG: Record<ChaveConfig, string> = {
   'retencao.anosArquivos': 'Prazo de guarda dos arquivos (anos)',
   'retencao.exclusaoAutomatica': 'Excluir automaticamente arquivos após o prazo de guarda',
   'entrega.disponibilizarAutomaticamente': 'Disponibilizar ao cliente, sem ação do fiscal, os documentos identificados pelo conteúdo e sem divergência',
+  'entrega.diasAntesVencimento': 'Data recomendada de entrega ao cliente: pelo menos N dias antes do vencimento (regra geral do escritório; a preferência da empresa pode antecipar)',
 };
 
 let cache: Map<string, unknown> | null = null;
