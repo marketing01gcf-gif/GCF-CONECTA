@@ -1,7 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
 import { erro } from '../../lib/erros';
-import { hoje } from '../../lib/datas';
+import { hoje, somarDias } from '../../lib/datas';
 import { DESCRICAO_STATUS_ROTINA, rotuloCompetencia, chaveCompetencia, type StatusRotina } from '../../../../shared/dominio';
 import type { CapacidadeExterna } from '../acesso/capacidades';
 import { arquivoPublico } from '../arquivos/arquivos.service';
@@ -128,7 +128,8 @@ export async function dashboard(empresaId: string, caps: Set<CapacidadeExterna>,
       )?.competencia;
   const competencias = await competenciasDaEmpresa(empresaId);
   const pagamentos = await pagamentosDaEmpresa(empresaId, caps, hoje());
-  if (!comp) return { competencia: null, competencias, resumo: { concluidas: 0, emAndamento: 0, aguardandoCliente: 0, atrasadas: 0, total: 0, ...pagamentos.resumo }, rotinas: [], pagamentos: pagamentos.lista };
+  const painel = await painelCliente(empresaId, caps, hoje());
+  if (!comp) return { competencia: null, competencias, resumo: { concluidas: 0, emAndamento: 0, aguardandoCliente: 0, atrasadas: 0, total: 0, ...pagamentos.resumo }, rotinas: [], pagamentos: pagamentos.lista, painel };
 
   const rotinas = await prisma.rotinaCompetencia.findMany({
     where: { empresaId, competenciaId: comp.id },
@@ -147,7 +148,116 @@ export async function dashboard(empresaId: string, caps: Set<CapacidadeExterna>,
     // Bloco 5.6 — pagamentos (todas as competências: uma guia vencida de outro mês continua pendente)
     ...pagamentos.resumo,
   };
-  return { competencia: { chave: chaveCompetencia(comp), rotulo: rotuloCompetencia(comp) }, competencias, resumo, rotinas: lista, pagamentos: pagamentos.lista };
+  return { competencia: { chave: chaveCompetencia(comp), rotulo: rotuloCompetencia(comp) }, competencias, resumo, rotinas: lista, pagamentos: pagamentos.lista, painel };
+}
+
+const DIAS_PRAZOS = 30;
+const nomeDaRotina = (r: { tipoRotina: { nome: string }; rotinaEmpresa: { descricao: string | null } }) =>
+  r.rotinaEmpresa.descricao ? `${r.tipoRotina.nome} — ${r.rotinaEmpresa.descricao}` : r.tipoRotina.nome;
+const selecaoRotina = { id: true, competencia: true, tipoRotina: { select: { nome: true } }, rotinaEmpresa: { select: { descricao: true } } } as const;
+
+/**
+ * Bloco 7 — painel do cliente (todas as competências), sempre respeitando o perfil:
+ * documentos recentes e pedidos de nova guia (quem vê entregas), próximos prazos (vencimentos; envio de
+ * documentos para quem vê documentos; guias para quem vê entregas), pendências de documentos e envios avulsos.
+ * Nada interno (prazo interno, data recomendada, preferência) entra aqui.
+ */
+async function painelCliente(empresaId: string, caps: Set<CapacidadeExterna>, dataHoje: Date) {
+  const veEntregas = caps.has('entrega.visualizar');
+  const veDocumentos = caps.has('documento.visualizar');
+  const limite = somarDias(dataHoje, DIAS_PRAZOS);
+  const rotulo = (r: { competencia: { ano: number; mes: number }; tipoRotina: { nome: string }; rotinaEmpresa: { descricao: string | null }; id: string }) => ({
+    id: r.id,
+    nome: nomeDaRotina(r),
+    competencia: rotuloCompetencia(r.competencia),
+  });
+
+  const [recentes, vencimentos, prazosDocs, guias, pedidos, avulsos, pendentes] = await Promise.all([
+    veEntregas
+      ? prisma.entrega.findMany({
+          where: { empresaId, ...ENTREGA_VISIVEL_AO_CLIENTE },
+          select: { id: true, titulo: true, tipo: true, disponibilizadaEm: true, vencimento: true, valorCentavos: true, visualizadaEm: true, substituidaEm: true, rotinaCompetencia: { select: selecaoRotina } },
+          orderBy: { disponibilizadaEm: 'desc' },
+          take: 6,
+        })
+      : Promise.resolve([]),
+    prisma.rotinaCompetencia.findMany({
+      where: { empresaId, vencimentoFiscal: { gte: dataHoje, lte: limite } },
+      select: { ...selecaoRotina, vencimentoFiscal: true, status: true },
+      orderBy: { vencimentoFiscal: 'asc' },
+      take: 20,
+    }),
+    veDocumentos
+      ? prisma.rotinaCompetencia.findMany({
+          where: { empresaId, status: 'AGUARDANDO_CLIENTE', inicioPrevisto: { gte: dataHoje, lte: limite } },
+          select: { ...selecaoRotina, inicioPrevisto: true },
+          orderBy: { inicioPrevisto: 'asc' },
+          take: 20,
+        })
+      : Promise.resolve([]),
+    veEntregas
+      ? prisma.entrega.findMany({
+          where: { empresaId, tipo: 'GUIA', substituidaEm: null, pagamentoStatus: 'NAO_INFORMADO', vencimento: { gte: dataHoje, lte: limite }, ...ENTREGA_VISIVEL_AO_CLIENTE },
+          select: { id: true, titulo: true, vencimento: true, valorCentavos: true, rotinaCompetencia: { select: selecaoRotina } },
+          orderBy: { vencimento: 'asc' },
+          take: 20,
+        })
+      : Promise.resolve([]),
+    veEntregas
+      ? prisma.pedidoCliente.findMany({
+          where: { empresaId, OR: [{ status: 'ABERTO' }, { criadoEm: { gte: somarDias(dataHoje, -60) } }] },
+          select: { id: true, tipo: true, status: true, criadoEm: true, atendidoEm: true, resposta: true, rotinaCompetenciaId: true, entrega: { select: { titulo: true } } },
+          orderBy: { criadoEm: 'desc' },
+          take: 6,
+        })
+      : Promise.resolve([]),
+    veDocumentos
+      ? prisma.solicitacaoDocumento.findMany({
+          where: { empresaId, avulsa: true },
+          select: { id: true, titulo: true, status: true, criadoEm: true, rotinaCompetencia: { select: selecaoRotina } },
+          orderBy: { criadoEm: 'desc' },
+          take: 6,
+        })
+      : Promise.resolve([]),
+    veDocumentos
+      ? prisma.solicitacaoDocumento.groupBy({ by: ['status'], where: { empresaId, status: { in: ['PENDENTE', 'COMPLEMENTO_SOLICITADO'] } }, _count: { _all: true } })
+      : Promise.resolve([] as { status: string; _count: { _all: number } }[]),
+  ]);
+
+  const rotinasPedidos = pedidos.length
+    ? await prisma.rotinaCompetencia.findMany({ where: { empresaId, id: { in: pedidos.map((p) => p.rotinaCompetenciaId) } }, select: selecaoRotina })
+    : [];
+  const rotinaDoPedido = new Map(rotinasPedidos.map((r) => [r.id, rotulo(r)]));
+
+  const prazos = [
+    ...vencimentos.map((r) => ({ data: r.vencimentoFiscal!, tipo: 'VENCIMENTO' as const, titulo: `Vencimento — ${nomeDaRotina(r)} ${rotuloCompetencia(r.competencia)}`, rotinaId: r.id, concluido: r.status === 'RECEBIMENTO_CONFIRMADO', valorCentavos: null as number | null })),
+    ...prazosDocs.map((r) => ({ data: r.inicioPrevisto!, tipo: 'PRAZO_DOCUMENTOS' as const, titulo: `Enviar documentos — ${nomeDaRotina(r)} ${rotuloCompetencia(r.competencia)}`, rotinaId: r.id, concluido: false, valorCentavos: null as number | null })),
+    ...guias.map((g) => ({ data: g.vencimento!, tipo: 'GUIA_VENCE' as const, titulo: `Guia vence — ${g.titulo}`, rotinaId: g.rotinaCompetencia.id, concluido: false, valorCentavos: g.valorCentavos })),
+  ]
+    .sort((a, b) => a.data.getTime() - b.data.getTime())
+    .slice(0, 8);
+
+  return {
+    documentosRecentes: recentes.map((e) => ({
+      id: e.id,
+      titulo: e.titulo,
+      tipo: e.tipo,
+      disponibilizadaEm: e.disponibilizadaEm,
+      vencimento: e.vencimento,
+      valorCentavos: e.valorCentavos,
+      visualizada: !!e.visualizadaEm,
+      substituida: !!e.substituidaEm,
+      rotina: rotulo(e.rotinaCompetencia),
+    })),
+    prazos,
+    pendencias: veDocumentos
+      ? { documentosPendentes: pendentes.find((p) => p.status === 'PENDENTE')?._count._all ?? 0, complementosSolicitados: pendentes.find((p) => p.status === 'COMPLEMENTO_SOLICITADO')?._count._all ?? 0 }
+      : null,
+    solicitacoes: {
+      pedidos: pedidos.map((p) => ({ id: p.id, tipo: p.tipo, status: p.status, criadoEm: p.criadoEm, atendidoEm: p.atendidoEm, resposta: p.resposta, guia: p.entrega?.titulo ?? null, rotina: rotinaDoPedido.get(p.rotinaCompetenciaId) ?? null })),
+      enviosAvulsos: avulsos.map((s) => ({ id: s.id, titulo: s.titulo, status: s.status, criadoEm: s.criadoEm, rotina: rotulo(s.rotinaCompetencia) })),
+    },
+  };
 }
 
 /**

@@ -15,6 +15,17 @@ import { motivoAtraso } from '../rotinas/atraso';
  *   quando não há documentos) até a disponibilização.
  * - Taxa de confirmação: confirmadas ÷ (disponíveis + confirmadas).
  * - Solicitações resolvidas: aceitas ÷ solicitadas.
+ *
+ * Bloco 7 — o processo real (evidência → disponibilização → visualização → pagamento):
+ * - Taxa de evidência identificada: rotinas com o documento identificado no novo gestor ÷ rotinas da competência.
+ * - Divergências por tipo: abertas e resolvidas das rotinas da competência.
+ * - Tempo entre identificação e disponibilização: do registro da entrega no portal (documento identificado,
+ *   "Em preparação") até a disponibilização ao cliente (dias, média).
+ * - % de visualização: entregas disponibilizadas (não substituídas) que o cliente abriu ou baixou.
+ * - % de pagamentos informados até o vencimento: guias com controle de pagamento já vencidas ou com pagamento
+ *   informado; conta como "no prazo" quando o cliente informou até o dia do vencimento.
+ * - Preferências não atendidas: rotinas disponibilizadas depois da data recomendada (separando as que vieram
+ *   da preferência da empresa das que seguem a regra geral).
  */
 
 export interface Filtros {
@@ -46,6 +57,10 @@ async function calcular(competenciaId: string, f: Filtros) {
       emAndamentoEm: true,
       disponibilizadoEm: true,
       confirmadoEm: true,
+      evidencia: true,
+      dataRecomendada: true,
+      dataRecomendadaOrigem: true,
+      recomendadaNaoAtendidaEm: true,
       solicitacoes: {
         // Avulsas enviadas espontaneamente pelo cliente não entram nos indicadores de solicitação
         where: { origem: 'ESCRITORIO' },
@@ -54,6 +69,13 @@ async function calcular(competenciaId: string, f: Filtros) {
     },
   });
   const dataHoje = hoje();
+  const [entregas, divergencias] = await Promise.all([
+    prisma.entrega.findMany({
+      where: { rotinaCompetencia: where, canceladaEm: null, disponibilizadaEm: { not: null } },
+      select: { tipo: true, publicadoEm: true, disponibilizadaEm: true, visualizadaEm: true, substituidaEm: true, controlePagamento: true, vencimento: true, pagamentoStatus: true, pagamentoInformadoEm: true },
+    }),
+    prisma.divergencia.groupBy({ by: ['tipo', 'status'], where: { rotinaCompetencia: where }, _count: { _all: true } }),
+  ]);
 
   const porStatus: Record<string, number> = {};
   let viaPortal = 0;
@@ -104,6 +126,7 @@ async function calcular(competenciaId: string, f: Filtros) {
 
   const disponiveis = porStatus.DISPONIVEL ?? 0;
   const confirmadas = porStatus.RECEBIMENTO_CONFIRMADO ?? 0;
+  const processo = indicadoresDoProcesso(rotinas, entregas, divergencias, dataHoje);
   return {
     rotinas: rotinas.length,
     porStatus,
@@ -125,7 +148,97 @@ async function calcular(competenciaId: string, f: Filtros) {
     solicitacoesResolvidas: aceitas,
     percentualResolvidas: razao(aceitas, solicitadas),
     complementosPendentes: complementos,
+    ...processo,
     _linhas: rotinas,
+  };
+}
+
+type RotinaProcesso = { evidencia: string; disponibilizadoEm: Date | null; dataRecomendada: Date | null; dataRecomendadaOrigem: string | null; recomendadaNaoAtendidaEm: Date | null };
+type EntregaProcesso = {
+  tipo: string;
+  publicadoEm: Date;
+  disponibilizadaEm: Date | null;
+  visualizadaEm: Date | null;
+  substituidaEm: Date | null;
+  controlePagamento: boolean;
+  vencimento: Date | null;
+  pagamentoStatus: string;
+  pagamentoInformadoEm: Date | null;
+};
+
+/** Bloco 7 — indicadores do processo real (ver o cabeçalho do arquivo). */
+export function indicadoresDoProcesso(
+  rotinas: RotinaProcesso[],
+  entregas: EntregaProcesso[],
+  divergencias: { tipo: string; status: string; _count: { _all: number } }[],
+  dataHoje: Date,
+) {
+  const evidencias: Record<string, number> = {};
+  let comRecomendada = 0;
+  let recomendadasNaoAtendidas = 0;
+  let comPreferencia = 0;
+  let preferenciasNaoAtendidas = 0;
+  for (const r of rotinas) {
+    evidencias[r.evidencia] = (evidencias[r.evidencia] ?? 0) + 1;
+    if (!r.disponibilizadoEm || !r.dataRecomendada) continue;
+    comRecomendada++;
+    const preferencia = r.dataRecomendadaOrigem === 'PREFERENCIA';
+    if (preferencia) comPreferencia++;
+    if (r.recomendadaNaoAtendidaEm) {
+      recomendadasNaoAtendidas++;
+      if (preferencia) preferenciasNaoAtendidas++;
+    }
+  }
+
+  const tempos: number[] = [];
+  let disponibilizadas = 0;
+  let visualizadas = 0;
+  let guiasDevidas = 0;
+  let pagamentosNoPrazo = 0;
+  let pagamentosAposVencimento = 0;
+  let guiasVencidasSemPagamento = 0;
+  for (const e of entregas) {
+    if (!e.disponibilizadaEm) continue;
+    tempos.push(Math.max(0, diasEntre(e.publicadoEm, e.disponibilizadaEm)));
+    if (e.substituidaEm) continue; // a guia/documento substituto é que conta daqui em diante
+    disponibilizadas++;
+    if (e.visualizadaEm) visualizadas++;
+    if (e.tipo !== 'GUIA' || !e.controlePagamento || !e.vencimento) continue;
+    const informadoEm = e.pagamentoStatus !== 'NAO_INFORMADO' ? e.pagamentoInformadoEm : null;
+    if (!informadoEm && e.vencimento.getTime() >= dataHoje.getTime()) continue; // ainda no prazo
+    guiasDevidas++;
+    if (!informadoEm) guiasVencidasSemPagamento++;
+    else if (hoje(informadoEm).getTime() <= e.vencimento.getTime()) pagamentosNoPrazo++;
+    else pagamentosAposVencimento++;
+  }
+
+  const divergenciasPorTipo: Record<string, { abertas: number; resolvidas: number }> = {};
+  for (const d of divergencias) {
+    const t = (divergenciasPorTipo[d.tipo] ??= { abertas: 0, resolvidas: 0 });
+    if (d.status === 'ABERTA') t.abertas += d._count._all;
+    else t.resolvidas += d._count._all;
+  }
+  const identificadas = evidencias.IDENTIFICADA ?? 0;
+  return {
+    evidencias,
+    evidenciasIdentificadas: identificadas,
+    taxaEvidenciaIdentificada: razao(identificadas, rotinas.length),
+    divergenciasTotal: divergencias.reduce((s, d) => s + d._count._all, 0),
+    divergenciasPorTipo,
+    entregasDisponibilizadas: disponibilizadas,
+    tempoMedioIdentificacaoDisponibilizacaoDias: media(tempos),
+    entregasVisualizadas: visualizadas,
+    percentualVisualizacao: razao(visualizadas, disponibilizadas),
+    guiasComPagamentoDevido: guiasDevidas,
+    pagamentosNoPrazo,
+    pagamentosAposVencimento,
+    guiasVencidasSemPagamento,
+    percentualPagamentosNoPrazo: razao(pagamentosNoPrazo, guiasDevidas),
+    rotinasComDataRecomendada: comRecomendada,
+    recomendadasNaoAtendidas,
+    percentualRecomendadaAtendida: razao(comRecomendada - recomendadasNaoAtendidas, comRecomendada),
+    rotinasComPreferencia: comPreferencia,
+    preferenciasNaoAtendidas,
   };
 }
 
@@ -141,7 +254,7 @@ export async function indicadores(f: Filtros) {
   for (const c of janela) {
     const r = await calcular(c.id, f);
     if (c.id === selecionada.id) atual = r;
-    const { _linhas, porStatus: _ps, ...resumo } = r;
+    const { _linhas, porStatus: _ps, evidencias: _ev, divergenciasPorTipo: _dt, ...resumo } = r;
     serie.push({ competencia: rotuloCompetencia(c), chave: chaveCompetencia(c), ...resumo });
   }
 

@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlarmClock, CheckCircle2, ChevronRight, CircleAlert, FileUp, FileWarning, Hourglass, ListChecks, Wallet } from 'lucide-react';
+import { AlarmClock, CalendarClock, CheckCircle2, ChevronRight, CircleAlert, FileText, FileUp, FileWarning, Hourglass, ListChecks, MessageSquareText, Wallet } from 'lucide-react';
 import { api, mensagemErro, qs } from '../../lib/api';
 import { useAuth } from '../../auth/AuthContext';
 import { formatarCnpj, formatarData, formatarMoeda } from '../../lib/formato';
 import { ROTULO_TIPO_ENTREGA } from '@shared/dominio';
-import type { Dashboard as DadosDashboard, RotinaCliente } from '../../lib/tiposRotinas';
-import { Alerta, Botao, CabecalhoPagina, Carregando, cx, EstadoErro, EstadoVazio, useToast } from '../../components/ui';
-import { BadgeAtrasada, BadgeEtapaCliente, BadgeStatusRotina } from '../../components/status';
+import type { Dashboard as DadosDashboard, PainelCliente, RotinaCliente } from '../../lib/tiposRotinas';
+import { Alerta, Badge, Botao, CabecalhoPagina, Carregando, cx, EstadoErro, EstadoVazio, useToast } from '../../components/ui';
+import { BadgeAtrasada, BadgeEtapaCliente, BadgeStatusRotina, BadgeStatusSolicitacao } from '../../components/status';
 import { ArquivosEntregaCliente, BadgeGuiaVencida, PagamentoGuiaCliente } from '../../components/pagamentos';
 import type { GuiaPendente } from '../../lib/tiposRotinas';
 
@@ -137,6 +137,15 @@ export function Dashboard() {
 
           <PagamentosPendentes empresaId={empresaId} guias={data.pagamentos ?? []} pendentes={data.resumo.pagamentosPendentes ?? 0} vencidas={data.resumo.guiasVencidas ?? 0} />
 
+          {data.painel && (
+            <PainelDoCliente
+              empresaId={empresaId}
+              painel={data.painel}
+              veEntregas={!!empresa.capacidades.includes('entrega.visualizar')}
+              veDocumentos={!!empresa.capacidades.includes('documento.visualizar')}
+            />
+          )}
+
           <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
             <CartaoResumo rotulo="Concluídas" valor={data.resumo.concluidas} icone={<CheckCircle2 />} cor="verde" ativo={filtro === 'concluidas'} aoClicar={() => setFiltro(filtro === 'concluidas' ? null : 'concluidas')} />
             <CartaoResumo rotulo="Em andamento" valor={data.resumo.emAndamento} icone={<Hourglass />} cor="indigo" ativo={filtro === 'emAndamento'} aoClicar={() => setFiltro(filtro === 'emAndamento' ? null : 'emAndamento')} />
@@ -207,6 +216,161 @@ function PagamentosPendentes({ empresaId, guias, pendentes, vencidas }: { empres
           ))}
         </ul>
       )}
+    </section>
+  );
+}
+
+const ROTULO_PEDIDO = { ABERTO: 'Aguardando o escritório', ATENDIDO: 'Atendido', ENCERRADO: 'Encerrado' } as const;
+const COR_PEDIDO = { ABERTO: 'ambar', ATENDIDO: 'verde', ENCERRADO: 'cinza' } as const;
+const ROTULO_PRAZO = { VENCIMENTO: 'Vencimento fiscal', PRAZO_DOCUMENTOS: 'Envio de documentos', GUIA_VENCE: 'Vencimento da guia' } as const;
+
+/**
+ * Bloco 7 — documentos recentes, próximos prazos (30 dias), pendências e solicitações (todas as competências).
+ * Cada bloco só aparece para quem pode vê-lo (ex.: o perfil Administrativo não vê documentos nem guias).
+ */
+function PainelDoCliente({ empresaId, painel, veEntregas, veDocumentos }: { empresaId: string; painel: PainelCliente; veEntregas: boolean; veDocumentos: boolean }) {
+  const { documentosRecentes, prazos, pendencias, solicitacoes } = painel;
+  const pendentes = (pendencias?.documentosPendentes ?? 0) + (pendencias?.complementosSolicitados ?? 0);
+  return (
+    <div className="mb-5 grid gap-4 lg:grid-cols-3" data-testid="painel-cliente">
+      {veEntregas && (
+        <BlocoPainel titulo="Documentos recentes" icone={<FileText />} testid="documentos-recentes">
+          {documentosRecentes.length === 0 ? (
+            <p className="px-4 py-5 text-sm text-slate-500">Nenhum documento disponibilizado ainda.</p>
+          ) : (
+            <ul className="divide-y divide-slate-100">
+              {documentosRecentes.map((d) => (
+                <li key={d.id} className={cx('px-4 py-2.5', d.substituida && 'opacity-60')}>
+                  <div className="flex items-start justify-between gap-2">
+                    <Link to={`/empresas/${empresaId}/rotinas/${d.rotina.id}`} className="min-w-0 font-medium text-slate-900 hover:text-marca-700">
+                      {d.titulo}
+                    </Link>
+                    {!d.visualizada && !d.substituida && <Badge cor="azul">Novo</Badge>}
+                    {d.substituida && <span className="text-xs text-slate-500">(substituído)</span>}
+                  </div>
+                  <p className="text-xs text-slate-500">
+                    {ROTULO_TIPO_ENTREGA[d.tipo]} · {d.rotina.nome} {d.rotina.competencia}
+                    {d.disponibilizadaEm && ` · disponível em ${formatarData(d.disponibilizadaEm)}`}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </BlocoPainel>
+      )}
+
+      <BlocoPainel titulo="Próximos prazos (30 dias)" icone={<CalendarClock />} testid="proximos-prazos" acao={<Link to={`/empresas/${empresaId}/calendario`} className="text-xs link">Calendário</Link>}>
+        {prazos.length === 0 ? (
+          <p className="px-4 py-5 text-sm text-slate-500">Nenhum prazo nos próximos 30 dias.</p>
+        ) : (
+          <ul className="divide-y divide-slate-100">
+            {prazos.map((p, i) => (
+              <li key={`${p.tipo}-${p.rotinaId}-${i}`} className="flex items-start gap-3 px-4 py-2.5">
+                <span className={cx('w-12 shrink-0 rounded-md py-1 text-center text-xs font-semibold tabular-nums ring-1', p.concluido ? 'bg-slate-50 text-slate-500 ring-slate-200' : 'bg-marca-50 text-marca-800 ring-marca-200')}>
+                  {formatarData(p.data).slice(0, 5)}
+                </span>
+                <span className="min-w-0">
+                  <Link to={`/empresas/${empresaId}/rotinas/${p.rotinaId}`} className="block text-sm font-medium text-slate-800 hover:text-marca-700">
+                    {p.titulo}
+                  </Link>
+                  <span className="text-xs text-slate-500">
+                    {ROTULO_PRAZO[p.tipo]}
+                    {p.valorCentavos !== null && ` · ${formatarMoeda(p.valorCentavos)}`}
+                    {p.concluido && ' · concluído'}
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </BlocoPainel>
+
+      {(veDocumentos || veEntregas) && (
+        <BlocoPainel titulo="Pendências e solicitações" icone={<MessageSquareText />} testid="pendencias-solicitacoes">
+          <div className="space-y-3 px-4 py-3">
+            {pendencias && (
+              <div className={cx('rounded-lg px-3 py-2 text-sm', pendentes > 0 ? 'bg-amber-50 text-amber-900' : 'bg-slate-50 text-slate-600')}>
+                {pendentes > 0 ? (
+                  <>
+                    <strong>{pendencias.documentosPendentes}</strong> documento(s) a enviar
+                    {pendencias.complementosSolicitados > 0 && (
+                      <>
+                        {' '}
+                        · <strong>{pendencias.complementosSolicitados}</strong> complemento(s) solicitado(s)
+                      </>
+                    )}
+                    <Link to={`/empresas/${empresaId}/documentos`} className="ml-1 link">
+                      Enviar
+                    </Link>
+                  </>
+                ) : (
+                  'Nenhum documento pendente de envio.'
+                )}
+              </div>
+            )}
+            {veEntregas && (
+              <div>
+                <p className="mb-1 text-xs font-semibold text-slate-500 uppercase">Pedidos de nova guia</p>
+                {solicitacoes.pedidos.length === 0 ? (
+                  <p className="text-sm text-slate-500">Nenhum pedido recente.</p>
+                ) : (
+                  <ul className="space-y-1.5">
+                    {solicitacoes.pedidos.map((p) => (
+                      <li key={p.id} className="text-sm" data-testid="pedido-nova-guia">
+                        <span className="flex flex-wrap items-center justify-between gap-1">
+                          <span className="font-medium text-slate-800">{p.guia ?? 'Nova guia'}</span>
+                          <Badge cor={COR_PEDIDO[p.status]}>{ROTULO_PEDIDO[p.status]}</Badge>
+                        </span>
+                        <span className="block text-xs text-slate-500">
+                          Pedido em {formatarData(p.criadoEm)}
+                          {p.rotina && ` · ${p.rotina.nome} ${p.rotina.competencia}`}
+                        </span>
+                        {p.resposta && <span className="block text-xs text-slate-600 italic">Resposta: {p.resposta}</span>}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+            {veDocumentos && (
+              <div>
+                <p className="mb-1 text-xs font-semibold text-slate-500 uppercase">Envios avulsos</p>
+                {solicitacoes.enviosAvulsos.length === 0 ? (
+                  <p className="text-sm text-slate-500">Nenhum envio avulso.</p>
+                ) : (
+                  <ul className="space-y-1.5">
+                    {solicitacoes.enviosAvulsos.map((s) => (
+                      <li key={s.id} className="text-sm" data-testid="envio-avulso">
+                        <span className="flex flex-wrap items-center justify-between gap-1">
+                          <span className="font-medium text-slate-800">{s.titulo}</span>
+                          <BadgeStatusSolicitacao status={s.status} />
+                        </span>
+                        <span className="block text-xs text-slate-500">
+                          Enviado em {formatarData(s.criadoEm)} · {s.rotina.nome} {s.rotina.competencia}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+          </div>
+        </BlocoPainel>
+      )}
+    </div>
+  );
+}
+
+function BlocoPainel({ titulo, icone, testid, acao, children }: { titulo: string; icone: React.ReactNode; testid: string; acao?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <section className="rounded-xl border border-slate-200 bg-white shadow-xs" data-testid={testid} aria-label={titulo}>
+      <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-2.5">
+        <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-800 [&_svg]:h-4 [&_svg]:w-4 [&_svg]:text-slate-400">
+          {icone} {titulo}
+        </h2>
+        {acao}
+      </div>
+      {children}
     </section>
   );
 }

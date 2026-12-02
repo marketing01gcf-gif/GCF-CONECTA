@@ -102,6 +102,9 @@ Tudo vem do catálogo (`TipoRotina`, `TipoDocumento`, `DocumentoPadraoRotina`), 
 ### 11. Calendário preventivo e feriados
 `server/src/modules/preventivo/`: `regras.ts` (puro: Páscoa e feriados nacionais móveis, `CalendarioUtil` com dias úteis por localidade, data recomendada e alerta de conferência do vencimento), `preventivo.service.ts` (feriados, recálculo das datas recomendadas, alerta diário) e `registro.ts` ("preferência não atendida", chamado pela máquina de estados ao disponibilizar). O recálculo (`recalcularDatasRecomendadas`) é o único lugar que grava `dataRecomendada` e o prazo interno derivado; outras regras de antecipação (ex.: um calendário de feriados de uma API pública) entram carregando mais `Feriado` — nenhum vencimento é ajustado automaticamente por feriado.
 
+### 12. Visão geral e indicadores do processo
+`server/src/modules/visaoGeral/visaoGeral.service.ts` monta a visão geral só com **leituras** e reaproveita os filtros já existentes (`filtroCarteiraRotina`, `filtroProntoParaEnvio`, `filtroAtrasadas`, `filtroProximasDaRecomendada`, `resumoGrupos`, `etapaReal`), para os números baterem com o painel, as divergências e a conferência. Os indicadores do processo ficam em `indicadoresDoProcesso()` (`indicadores.service.ts`, função pura testada sem banco). O painel do cliente é calculado em `painelCliente()` (`cliente.service.ts`), filtrado pelas capabilities do perfil antes de consultar o banco.
+
 ## Migração para PostgreSQL
 
 1. Crie o banco e o usuário no PostgreSQL.

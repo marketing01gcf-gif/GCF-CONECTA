@@ -75,9 +75,10 @@ test.describe.serial('Blocos 1 e 2 — responsabilidade por grupo, evidência e 
 
   test('cliente7: antes de disponibilizar, a guia não aparece', async ({ page }) => {
     await entrar(page, 'cliente7@cliente.local');
-    await expect(page.getByRole('link', { name: 'Simples Nacional / DAS' })).toBeVisible();
+    // exact: o painel do cliente (Bloco 7) também lista documentos e prazos com o nome da rotina
+    await expect(page.getByRole('link', { name: 'Simples Nacional / DAS', exact: true })).toBeVisible();
     await print(page, '06-cliente7-dashboard-antes');
-    await page.getByRole('link', { name: 'Simples Nacional / DAS' }).click();
+    await page.getByRole('link', { name: 'Simples Nacional / DAS', exact: true }).click();
     await expect(page.getByText('Nenhuma entrega publicada ainda')).toBeVisible();
     await expect(page.getByTitle(/^Baixar /)).toHaveCount(0);
     await print(page, '07-cliente7-detalhe-sem-guia');
@@ -117,7 +118,7 @@ test.describe.serial('Blocos 1 e 2 — responsabilidade por grupo, evidência e 
     await print(page, '11-cliente7-notificacao');
 
     await page.goto('/');
-    await page.getByRole('link', { name: 'Simples Nacional / DAS' }).click();
+    await page.getByRole('link', { name: 'Simples Nacional / DAS', exact: true }).click();
     await expect(page.getByText('Simples Nacional / DAS 11/2026', { exact: true })).toBeVisible();
     await print(page, '12-cliente7-guia-disponivel');
 

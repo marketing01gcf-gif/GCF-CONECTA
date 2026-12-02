@@ -64,6 +64,7 @@ export function Layout() {
   const i = 'h-4 w-4';
   const itens: ItemMenu[] = [];
   if (interno) {
+    if (tem('painel.visualizar')) itens.push({ para: '/interno/visao-geral', rotulo: 'Visão geral', icone: <LayoutDashboard className={i} /> });
     if (tem('painel.visualizar')) itens.push({ para: '/interno', rotulo: 'Painel de apuração', icone: <Gauge className={i} />, fim: true });
     if (tem('painel.visualizar')) itens.push({ para: '/interno/divergencias', rotulo: 'Divergências', icone: <TriangleAlert className={i} /> });
     if (tem('conferencia.operar')) itens.push({ para: '/interno/conferencia', rotulo: 'Conferência', icone: <Inbox className={i} /> });

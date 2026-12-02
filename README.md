@@ -7,6 +7,17 @@ Portal web do **Grupo Conceito Fiscal** para centralizar a comunicação operaci
 
 O cliente **nunca** altera status internos. O portal **não** calcula impostos nem gera guias: ele acompanha as rotinas e publica os arquivos produzidos em outros sistemas.
 
+**Atualização "Gestor Fiscal / Portal do Cliente"** (Blocos 1 a 7, sem refazer o que existia):
+1. responsabilidade por grupo empresarial (com exceções e grupos "divididos");
+2. evidência do documento no novo gestor, preparação e rastreio da entrega (etapa real);
+3. demandas do gestor atual (planilha), divergências com gravidade e área de conferência;
+4. importação de documentos em lote, com identificação pelo nome/conteúdo (inclusive leitura do DAS);
+5. pagamento de guias, guia vencida (download bloqueado), substituição e pedido de nova guia;
+6. calendário preventivo: data recomendada, preferência de recebimento da empresa e feriados;
+7. painéis e indicadores: visão geral da equipe (Fiscal × Administrador/Gestor), indicadores do processo e painel do cliente.
+
+Fora do escopo desta atualização: PWA, envio por WhatsApp, integração direta com o gestor/Domínio, parcelamentos detalhados (ver a recomendação no fim do `DECISOES.md`), monitor de consistência fiscal, ISS municipal com credenciais e rotinas de Lucro Presumido/Real.
+
 > Decisões de projeto: [`DECISOES.md`](DECISOES.md) · API: [`docs/API.md`](docs/API.md) · Arquitetura e integrações: [`docs/ARQUITETURA.md`](docs/ARQUITETURA.md)
 
 ## Tecnologias
@@ -39,20 +50,33 @@ Abra **http://localhost:5173**. O Vite encaminha `/api` para a porta 3000.
 - competências 09/2026 e 10/2026 (encerradas, algumas atrasadas) e 11/2026 (em andamento);
 - documentos em todos os status, entregas publicadas e confirmadas.
 
+O que cada bloco da atualização deixa pronto para ver nas telas (todos os dados são fictícios — nenhum dado real de cliente, nem dos DAS de `amostras-das/`, entra no seed):
+
+| Bloco | Onde ver | O que o seed monta |
+|---|---|---|
+| 1. Grupos | Empresas → Grupos | Grupo Exemplo "Dividido": responsável Ana; Gama e Delta com o Bruno como exceção autorizada |
+| 2. Evidência e rastreio | Painel, rotina | Evidência identificada / não localizada; etapas reais (Documento pronto, Disponibilizado, Visualizado, Baixado...) |
+| 3. Gestor atual e divergências | Importar demandas, Divergências, Conferência | Planilha simulada do gestor atual (10 e 11/2026), divergências críticas/atenção/informativas, linhas sem correspondência na conferência |
+| 4. Lote de documentos | Importar documentos | Lote com DAS **sintético** lido pelo conteúdo, nomes fora do padrão e itens para conferência |
+| 5. Pagamentos | Rotina (equipe) e painel do cliente | Pagamento informado, comprovante a conferir, guia vencida sem pagamento, substituição e pedido de nova guia |
+| 6. Calendário preventivo | Configurações → Feriados, Painel, Calendário, ficha da empresa | Preferências (Alfa: até o dia 10; Beta: 7 dias antes; Padaria: primeiro dia útil), feriados nacionais 2026–2027, DAS 10/2026 da Alfa vencendo em 20/11 (Consciência Negra) e "preferência não atendida" |
+| 7. Painéis e indicadores | Visão geral, Indicadores, painel do cliente | Tudo acima alimenta os cartões; um envio avulso da Alfa (extrato da maquininha) aparece no painel do cliente e na fila da equipe |
+
 **Senha de todos os usuários: `Gcf@2026Teste`**
 
 | Perfil | E-mail |
 |---|---|
 | Administrador do sistema | `admin@gcf.local` |
 | Gestor/Supervisor | `gestor@gcf.local` |
-| Fiscal (carteira Alfa, Beta...) | `fiscal1@gcf.local` |
-| Fiscal (carteira Gama, Delta...) | `fiscal2@gcf.local` |
+| Fiscal — Ana (carteira Alfa, Beta...) | `fiscal1@gcf.local` |
+| Fiscal — Bruno (carteira Gama, Delta...) | `fiscal2@gcf.local` |
 | Cliente: Administrador do grupo (Alfa, Beta, Gama, Delta) | `grupo@cliente.local` |
 | Cliente: Responsável (Alfa) | `responsavel@alfa.local` |
 | Cliente: Financeiro (Alfa e Beta) | `financeiro@alfa.local` |
 | Cliente: Administrativo (Alfa) | `administrativo@alfa.local` |
 | Cliente: Responsável (Beta) | `responsavel@beta.local` |
 | Cliente sem acesso (solicitação pendente) | `novo@cliente.local` |
+| Clientes das demais empresas (Responsável) | `cliente1@cliente.local` … `cliente8@cliente.local` |
 
 CNPJs do grupo, com dígitos verificadores corrigidos (ver D25 em `DECISOES.md`):
 
@@ -81,6 +105,7 @@ O caso da especificação já vem montado: a Empresa Alfa, na competência 11/20
 | `npm test` | Testes automatizados (banco SQLite próprio em `prisma/test.db`) |
 | `npm run e2e` | Testes de ponta a ponta (Playwright): build + banco próprio `prisma/e2e.db` com o seed + servidor na porta 3100. Prints em `e2e/prints/` |
 | `npm run typecheck` | Verificação de tipos do servidor e da interface |
+| `npm run das:diagnostico` | Mostra (mascarados) os campos que a leitura do DAS extrai dos PDFs da pasta local `amostras-das/` (fora do git); não grava nada |
 | `npm run pacote` | Build + ZIP de deploy em `pacote/` |
 | `npm run db:migrate` | Cria uma nova migration (desenvolvimento) |
 
@@ -90,7 +115,7 @@ O caso da especificação já vem montado: a Empresa Alfa, na competência 11/20
 npm test
 ```
 
-São 10 arquivos e mais de 80 testes. Cobrem:
+São 20 arquivos e 172 testes (Vitest + Supertest, banco próprio). Cobrem:
 - autenticação: cadastro, bloqueio por tentativas, CSRF, sessões, recuperação de senha e MFA;
 - vínculos e convites;
 - **isolamento multiempresa**: a Alfa não lista, baixa, envia nem confirma nada da Beta por nenhuma rota, mesmo trocando IDs na URL ou no corpo;
@@ -98,7 +123,10 @@ São 10 arquivos e mais de 80 testes. Cobrem:
 - máquina de estados;
 - abertura de competência idempotente;
 - documentos: o exemplo da Alfa, complemento e versionamento;
-- importação, calendário, indicadores e eventos.
+- importação, calendário, indicadores e eventos;
+- Blocos 1–7: responsabilidade por grupo, evidência e rastreio, demandas/divergências/conferência, lote de documentos (DAS sintético), pagamentos e guia vencida, calendário preventivo e feriados, visão geral, indicadores do processo e painel do cliente por perfil.
+
+Testes de ponta a ponta (Playwright, `npm run e2e`): 6 roteiros e 36 cenários com os usuários do seed, um por bloco, com prints de cada etapa em `e2e/prints/` (fora do git).
 
 ## Deploy na Hostinger (Web App Node.js, upload de ZIP)
 

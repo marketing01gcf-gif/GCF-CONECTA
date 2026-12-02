@@ -2,7 +2,9 @@ import { useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Bar, BarChart, CartesianGrid, LabelList, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { LineChart as IconeGrafico } from 'lucide-react';
+import { ROTULO_EVIDENCIA, type Evidencia } from '@shared/dominio';
 import { api, qs } from '../../lib/api';
+import { rotuloTipoDivergencia } from '../../components/divergencias';
 import { formatarDias, formatarPercentual } from '../../lib/formato';
 import { CabecalhoPagina, Cartao, Carregando, EstadoErro, EstadoVazio, TabelaResponsiva } from '../../components/ui';
 import { useEquipe } from './Empresas';
@@ -28,6 +30,26 @@ interface Resumo {
   solicitacoesResolvidas: number;
   percentualResolvidas: number | null;
   complementosPendentes: number;
+  // Bloco 7 — processo real
+  evidencias?: Record<string, number>;
+  evidenciasIdentificadas: number;
+  taxaEvidenciaIdentificada: number | null;
+  divergenciasTotal: number;
+  divergenciasPorTipo?: Record<string, { abertas: number; resolvidas: number }>;
+  entregasDisponibilizadas: number;
+  tempoMedioIdentificacaoDisponibilizacaoDias: number | null;
+  entregasVisualizadas: number;
+  percentualVisualizacao: number | null;
+  guiasComPagamentoDevido: number;
+  pagamentosNoPrazo: number;
+  pagamentosAposVencimento: number;
+  guiasVencidasSemPagamento: number;
+  percentualPagamentosNoPrazo: number | null;
+  rotinasComDataRecomendada: number;
+  recomendadasNaoAtendidas: number;
+  percentualRecomendadaAtendida: number | null;
+  rotinasComPreferencia: number;
+  preferenciasNaoAtendidas: number;
 }
 
 interface Resposta {
@@ -65,6 +87,10 @@ export function Indicadores() {
     envio: s.tempoMedioEnvioDias === null ? null : Math.round(s.tempoMedioEnvioDias * 10) / 10,
     publicacao: s.tempoMedioDocumentacaoAtePublicacaoDias === null ? null : Math.round(s.tempoMedioDocumentacaoAtePublicacaoDias * 10) / 10,
     atrasoDocs: s.atrasoDocumentacao,
+    evidencia: pct(s.taxaEvidenciaIdentificada),
+    visualizacao: pct(s.percentualVisualizacao),
+    pagamentoPrazo: pct(s.percentualPagamentosNoPrazo),
+    disponibilizacao: s.tempoMedioIdentificacaoDisponibilizacaoDias === null ? null : Math.round(s.tempoMedioIdentificacaoDisponibilizacaoDias * 10) / 10,
   }));
   const a = data?.atual;
 
@@ -198,6 +224,8 @@ export function Indicadores() {
             </Cartao>
           </div>
 
+          <ProcessoReal a={a} serie={serie} />
+
           <div className="grid gap-5 xl:grid-cols-2">
             <TabelaQuebra titulo={`Por responsável — ${data?.competencia?.rotulo}`} linhas={data!.porResponsavel} />
             <TabelaQuebra titulo={`Por rotina — ${data?.competencia?.rotulo}`} linhas={data!.porRotina} />
@@ -205,6 +233,112 @@ export function Indicadores() {
         </div>
       )}
     </>
+  );
+}
+
+const pctTexto = (v: number | null) => (v === null ? '—' : `${String(v).replace('.', ',')}%`);
+
+/** Bloco 7 — evidência → disponibilização → visualização → pagamento, divergências e data recomendada. */
+function ProcessoReal({ a, serie }: { a: Resumo; serie: { competencia: string; evidencia: number | null; visualizacao: number | null; pagamentoPrazo: number | null; disponibilizacao: number | null }[] }) {
+  const ev = a.evidencias ?? {};
+  const tipos = Object.entries(a.divergenciasPorTipo ?? {}).sort((x, y) => y[1].abertas + y[1].resolvidas - (x[1].abertas + x[1].resolvidas));
+  return (
+    <section aria-labelledby="titulo-processo" className="space-y-4" data-testid="indicadores-processo">
+      <div className="border-t border-slate-200 pt-4">
+        <h2 id="titulo-processo" className="text-lg font-semibold text-slate-900">
+          Processo: evidência, entrega e pagamento
+        </h2>
+        <p className="text-sm text-slate-500">Da identificação do documento no novo gestor até o pagamento informado pelo cliente.</p>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <Indicador
+          rotulo="Evidência identificada"
+          valor={formatarPercentual(a.taxaEvidenciaIdentificada)}
+          contexto={`${a.evidenciasIdentificadas} de ${a.rotinas} rotinas · ${(['NAO_LOCALIZADA', 'EM_CONFERENCIA', 'DIVERGENTE'] as Evidencia[]).map((k) => `${ev[k] ?? 0} ${ROTULO_EVIDENCIA[k].toLowerCase()}`).join(' · ')}`}
+        />
+        <Indicador rotulo="Identificação → disponibilização" valor={formatarDias(a.tempoMedioIdentificacaoDisponibilizacaoDias)} contexto={`Do registro do documento no portal até ficar disponível ao cliente · ${a.entregasDisponibilizadas} entrega(s)`} />
+        <Indicador rotulo="Visualização pelo cliente" valor={formatarPercentual(a.percentualVisualizacao)} contexto={`${a.entregasVisualizadas} de ${a.entregasDisponibilizadas} entregas disponibilizadas foram abertas ou baixadas`} />
+        <Indicador
+          rotulo="Pagamentos informados até o vencimento"
+          valor={formatarPercentual(a.percentualPagamentosNoPrazo)}
+          contexto={`${a.pagamentosNoPrazo} no prazo · ${a.pagamentosAposVencimento} depois do vencimento · ${a.guiasVencidasSemPagamento} vencida(s) sem pagamento informado`}
+        />
+        <Indicador
+          rotulo="Data recomendada atendida"
+          valor={formatarPercentual(a.percentualRecomendadaAtendida)}
+          contexto={`${a.recomendadasNaoAtendidas} não atendida(s) de ${a.rotinasComDataRecomendada} · preferências da empresa não atendidas: ${a.preferenciasNaoAtendidas} de ${a.rotinasComPreferencia}`}
+        />
+        <Indicador rotulo="Divergências na competência" valor={String(a.divergenciasTotal)} contexto={`${tipos.reduce((s, [, v]) => s + v.abertas, 0)} aberta(s) · ${tipos.reduce((s, [, v]) => s + v.resolvidas, 0)} resolvida(s)`} />
+      </div>
+
+      <div className="grid gap-5 xl:grid-cols-2">
+        <Cartao titulo="Evidência, visualização e pagamento no prazo (%)">
+          <Grafico altura={260}>
+            <LineChart data={serie} margin={{ top: 16, right: 56, bottom: 4, left: -8 }}>
+              <CartesianGrid vertical={false} stroke={GRADE} />
+              <XAxis dataKey="competencia" tick={{ fontSize: 12, fill: TINTA_SECUNDARIA }} axisLine={{ stroke: EIXO }} tickLine={false} />
+              <YAxis domain={[0, 100]} tickFormatter={(v) => `${v}%`} tick={{ fontSize: 12, fill: TINTA_SECUNDARIA }} axisLine={false} tickLine={false} />
+              <Tooltip formatter={(v) => (v === null || v === undefined ? '—' : `${String(v).replace('.', ',')}%`)} />
+              <Legend wrapperStyle={{ fontSize: 12, color: TINTA_SECUNDARIA }} />
+              {linha({ chave: 'evidencia', nome: 'Evidência identificada', cor: SERIE[0], total: serie.length, sufixo: '%' })}
+              {linha({ chave: 'visualizacao', nome: 'Visualização pelo cliente', cor: SERIE[1], total: serie.length, sufixo: '%' })}
+              {linha({ chave: 'pagamentoPrazo', nome: 'Pagamento informado no prazo', cor: SERIE[2], total: serie.length, sufixo: '%' })}
+            </LineChart>
+          </Grafico>
+          <TabelaResponsiva>
+            <table className="tabela mt-3 tabular-nums">
+              <thead>
+                <tr>
+                  <th>Competência</th>
+                  <th>Evidência</th>
+                  <th>Visualização</th>
+                  <th>Pagamento no prazo</th>
+                  <th>Identificação → disponível (dias)</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {serie.map((s) => (
+                  <tr key={s.competencia}>
+                    <td className="font-medium">{s.competencia}</td>
+                    <td>{pctTexto(s.evidencia)}</td>
+                    <td>{pctTexto(s.visualizacao)}</td>
+                    <td>{pctTexto(s.pagamentoPrazo)}</td>
+                    <td>{s.disponibilizacao === null ? '—' : String(s.disponibilizacao).replace('.', ',')}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TabelaResponsiva>
+        </Cartao>
+
+        <Cartao titulo="Divergências por tipo (competência)" semPadding>
+          {tipos.length === 0 ? (
+            <p className="px-4 py-6 text-sm text-slate-500">Nenhuma divergência nas rotinas desta competência.</p>
+          ) : (
+            <TabelaResponsiva>
+              <table className="tabela tabular-nums" data-testid="divergencias-por-tipo">
+                <thead>
+                  <tr>
+                    <th>Tipo</th>
+                    <th className="text-right">Abertas</th>
+                    <th className="text-right">Resolvidas</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {tipos.map(([tipo, v]) => (
+                    <tr key={tipo}>
+                      <td>{rotuloTipoDivergencia(tipo)}</td>
+                      <td className={v.abertas ? 'text-right font-semibold text-slate-900' : 'text-right'}>{v.abertas}</td>
+                      <td className="text-right">{v.resolvidas}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </TabelaResponsiva>
+          )}
+        </Cartao>
+      </div>
+    </section>
   );
 }
 

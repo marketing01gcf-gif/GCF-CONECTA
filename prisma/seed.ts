@@ -14,7 +14,7 @@ import { montarBusca } from '../server/src/modules/empresas/empresas.service';
 import { abrirCompetencia } from '../server/src/modules/rotinas/competencias.service';
 import { transicionar } from '../server/src/modules/rotinas/rotinaStatus.service';
 import { gravarArquivo } from '../server/src/modules/arquivos/arquivos.service';
-import { garantirTiposDocumentoPadrao } from '../server/src/modules/documentos/catalogo';
+import { garantirTiposDocumentoPadrao, NOME_OUTRO_DOCUMENTO } from '../server/src/modules/documentos/catalogo';
 import { copiarPadroes } from '../server/src/modules/documentos/configuracao.service';
 import { reavaliarRotina } from '../server/src/modules/documentos/documentos.service';
 import { codigoLegivel, normalizarCodigo, sha256 } from '../server/src/lib/cripto';
@@ -511,6 +511,25 @@ async function demonstrarPreventivo(alfaId: string) {
   return { naoAtendidas };
 }
 
+/** Bloco 7 — o cliente envia um documento por conta própria (sem solicitação), aguardando análise da equipe. */
+async function demonstrarEnvioAvulso(alfaId: string, clienteId: string) {
+  const rc = await prisma.rotinaCompetencia.findFirstOrThrow({ where: { empresaId: alfaId, tipoRotina: { codigo: 'SIMPLES_DAS' }, competencia: { ano: 2026, mes: 11 } } });
+  const outro = await prisma.tipoDocumento.findUniqueOrThrow({ where: { nome: NOME_OUTRO_DOCUMENTO } });
+  const titulo = 'Extrato da maquininha de cartão (novembro)';
+  const conteudo = pdfDemo(`${titulo} — 11/2026`, ['Empresa: Empresa Alfa Comércio Ltda', 'Enviado pelo cliente sem solicitação do escritório (demonstração).']);
+  const agora = new Date();
+  await prisma.$transaction(async (tx) => {
+    const sol = await tx.solicitacaoDocumento.create({
+      data: { rotinaCompetenciaId: rc.id, empresaId: alfaId, competenciaId: rc.competenciaId, tipoDocumentoId: outro.id, titulo, obrigatorio: false, avulsa: true, origem: 'CLIENTE', status: 'EM_ANALISE', primeiroEnvioEm: agora, ultimoEnvioEm: agora, criadoPorId: clienteId },
+    });
+    await gravarArquivo(
+      { nomeOriginal: 'extrato-maquininha-11-2026.pdf', extensao: 'pdf', mime: 'application/pdf', tamanho: conteudo.length, sha256: crypto.createHash('sha256').update(conteudo).digest('hex'), conteudo },
+      { empresaId: alfaId, competenciaId: rc.competenciaId, rotinaCompetenciaId: rc.id, solicitacaoId: sol.id, tipoDocumentoId: outro.id, origem: 'CLIENTE', enviadoPorId: clienteId },
+      tx,
+    );
+  });
+}
+
 const padariaId = (outras: { id: string; razaoSocial: string }[]) => outras.find((e) => e.razaoSocial.startsWith('Padaria'))!.id;
 
 /**
@@ -809,6 +828,9 @@ async function main() {
   // ─── Bloco 4: lote de documentos (padrões de nome + identificação + conferência) ───
   await garantirPadroesIniciais();
   await demonstrarLote(bruno.id);
+
+  // ─── Bloco 7: envio avulso do cliente (painel do cliente e visão geral da equipe) ───
+  await demonstrarEnvioAvulso(alfa.id, respAlfa.id);
 
   await prisma.auditLog.deleteMany(); // a auditoria começa limpa no ambiente de demonstração
 

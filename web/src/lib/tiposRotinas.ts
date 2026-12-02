@@ -76,6 +76,28 @@ export interface Dashboard {
   resumo: { concluidas: number; emAndamento: number; aguardandoCliente: number; atrasadas: number; paraConfirmar?: number; total: number; pagamentosPendentes?: number; guiasVencidas?: number };
   rotinas: RotinaCliente[];
   pagamentos?: GuiaPendente[];
+  painel?: PainelCliente;
+}
+
+/** Bloco 7 — painel do cliente (todas as competências; cada parte respeita o perfil do usuário). */
+export interface PainelCliente {
+  documentosRecentes: {
+    id: string;
+    titulo: string;
+    tipo: TipoEntrega;
+    disponibilizadaEm: string | null;
+    vencimento: string | null;
+    valorCentavos: number | null;
+    visualizada: boolean;
+    substituida: boolean;
+    rotina: { id: string; nome: string; competencia: string };
+  }[];
+  prazos: { data: string; tipo: 'VENCIMENTO' | 'PRAZO_DOCUMENTOS' | 'GUIA_VENCE'; titulo: string; rotinaId: string; concluido: boolean; valorCentavos: number | null }[];
+  pendencias: { documentosPendentes: number; complementosSolicitados: number } | null;
+  solicitacoes: {
+    pedidos: { id: string; tipo: string; status: 'ABERTO' | 'ATENDIDO' | 'ENCERRADO'; criadoEm: string; atendidoEm: string | null; resposta: string | null; guia: string | null; rotina: { id: string; nome: string; competencia: string } | null }[];
+    enviosAvulsos: { id: string; titulo: string; status: string; criadoEm: string; rotina: { id: string; nome: string; competencia: string } }[];
+  };
 }
 
 export interface LinhaPainel {

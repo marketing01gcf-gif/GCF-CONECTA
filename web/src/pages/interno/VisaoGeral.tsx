@@ -1,0 +1,474 @@
+import type { ReactNode } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import {
+  AlarmClock,
+  Building2,
+  CalendarClock,
+  CheckCircle2,
+  FileQuestion,
+  FileSearch,
+  FileUp,
+  Hourglass,
+  Inbox,
+  Receipt,
+  Send,
+  ShieldAlert,
+  Users,
+} from 'lucide-react';
+import { ROTULO_ORIGEM_DATA_RECOMENDADA, ROTULO_STATUS_PAGAMENTO, type StatusPagamento } from '@shared/dominio';
+import { api, qs } from '../../lib/api';
+import { useAuth } from '../../auth/AuthContext';
+import { formatarData, formatarMoeda, formatarPercentual } from '../../lib/formato';
+import { Badge, CabecalhoPagina, Carregando, Cartao, Checkbox, cx, EstadoErro, TabelaResponsiva } from '../../components/ui';
+import { BadgeAtrasada, BadgeEvidencia } from '../../components/status';
+import { rotuloTipoDivergencia } from '../../components/divergencias';
+
+type Gravidades = { CRITICA: number; ATENCAO: number; INFORMATIVA: number };
+interface RotinaRef {
+  id: string;
+  nome: string;
+  competencia: string;
+}
+interface Resposta {
+  operacao: {
+    escopo: 'CARTEIRA' | 'ESCRITORIO';
+    competencia: { chave: string; rotulo: string } | null;
+    cartoes: {
+      empresas: number;
+      apuracoesPendentes: number;
+      documentoNaoLocalizado: number;
+      prontosParaEnvio: number;
+      divergencias: Gravidades;
+      proximasDaRecomendada: number;
+      solicitacoesClientes: { novasGuias: number; enviosAvulsos: number };
+      pagamentos: { aConferir: number; vencidosSemPagamento: number; pendentesNoPrazo: number };
+      conferencia: number;
+    };
+    anteriores: { chave: string; rotulo: string; pendentes: number }[];
+    proximas: { id: string; empresa: { id: string; razaoSocial: string }; rotina: string; dataRecomendada: string; origem: 'REGRA_GERAL' | 'PREFERENCIA' | null; evidencia: string }[];
+    pedidos: { id: string; tipo: string; mensagem: string | null; criadoEm: string; guia: string | null; solicitadoPor: string | null; empresa: { id: string; razaoSocial: string }; rotina: RotinaRef }[];
+    pagamentosAConferir: { id: string; titulo: string; valorCentavos: number | null; vencimento: string | null; pagamentoStatus: StatusPagamento; informadoEm: string | null; empresa: { id: string; razaoSocial: string }; rotina: RotinaRef }[];
+  };
+  gestao: null | {
+    visaoGeral: { empresasAtivas: number; rotinas: number; concluidas: number; percentualConcluidas: number | null; aguardandoCliente: number };
+    empresasPorSituacao: Record<'ATRASADA' | 'DIVERGENCIA_CRITICA' | 'AGUARDANDO_CLIENTE' | 'EM_ANDAMENTO' | 'CONCLUIDA', number>;
+    divergencias: { porGravidade: Gravidades; porTipo: Record<string, number> };
+    entregasAtrasadas: {
+      total: number;
+      cliente: number;
+      interno: number;
+      lista: { id: string; empresa: { id: string; razaoSocial: string }; rotina: string; motivo: 'CLIENTE' | 'INTERNO' | null; prazoInterno: string | null; vencimentoFiscal: string | null; responsavel: string | null }[];
+    };
+    inadimplencia: { guias: number; empresas: number; valorCentavos: number; porEmpresa: { empresaId: string; razaoSocial: string; guias: number; valorCentavos: number; maisAntiga: string | null }[] };
+    cargaPorFiscal: { usuario: { id: string; nome: string; perfil: string | null } | null; empresas: number; rotinas: number; pendentes: number; atrasadas: number; etapaDocumentoPronto: number; divergenciasAbertas: number }[];
+    gruposDivididos: { id: string; nome: string; empresas: number; responsaveis: { id: string | null; nome: string; empresas: number }[]; excecoes: number }[];
+  };
+}
+
+const SITUACOES = [
+  { chave: 'ATRASADA', rotulo: 'Com atraso', cor: 'vermelho', icone: <AlarmClock /> },
+  { chave: 'DIVERGENCIA_CRITICA', rotulo: 'Com divergência crítica', cor: 'vermelho', icone: <ShieldAlert /> },
+  { chave: 'AGUARDANDO_CLIENTE', rotulo: 'Aguardando cliente', cor: 'ambar', icone: <FileUp /> },
+  { chave: 'EM_ANDAMENTO', rotulo: 'Em andamento', cor: 'indigo', icone: <Hourglass /> },
+  { chave: 'CONCLUIDA', rotulo: 'Concluídas', cor: 'verde', icone: <CheckCircle2 /> },
+] as const;
+
+/**
+ * Bloco 7 — Visão geral. Fiscal: a operação da carteira. Administrador/Gestor: a mesma operação
+ * (do escritório todo, ou só da própria carteira) e os painéis de gestão.
+ */
+export function VisaoGeral() {
+  const [sp, setSp] = useSearchParams();
+  const { tem, sessao } = useAuth();
+  const visualizaTudo = tem('carteira.visualizarTudo');
+  const competencia = sp.get('competencia') ?? '';
+  const minhaCarteira = sp.get('minhaCarteira') ? sp.get('minhaCarteira') === 'true' : sessao?.usuario.perfilInterno === 'FISCAL';
+  const { data, isLoading, error, refetch } = useQuery({
+    queryKey: ['interno', 'visao-geral', competencia, minhaCarteira],
+    queryFn: () => api.get<Resposta>(`/interno/visao-geral${qs({ competencia, minhaCarteira: minhaCarteira ? 'true' : '' })}`),
+    placeholderData: (a) => a,
+  });
+  const competencias = useQuery({ queryKey: ['interno', 'competencias'], queryFn: () => api.get<{ ano: number; mes: number; rotulo: string }[]>('/interno/competencias'), staleTime: 60_000 });
+  const definir = (mudancas: Record<string, string>) => {
+    const novo = new URLSearchParams(sp);
+    for (const [k, v] of Object.entries(mudancas)) if (v) novo.set(k, v);
+    setSp(novo, { replace: true });
+  };
+
+  if (isLoading) return <Carregando />;
+  if (error || !data) return <EstadoErro erro={error} tentarNovamente={refetch} />;
+  const { operacao: o, gestao: g } = data;
+  const c = o.cartoes;
+  const comp = o.competencia?.chave ?? '';
+  const painel = (extra: Record<string, string> = {}) => `/interno${qs({ competencia: comp, ...extra, ...(visualizaTudo ? { minhaCarteira: minhaCarteira ? 'true' : 'false' } : {}) })}`;
+  const carteira = visualizaTudo ? `minhaCarteira=${minhaCarteira ? 'true' : 'false'}` : '';
+
+  return (
+    <>
+      <CabecalhoPagina
+        titulo="Visão geral"
+        subtitulo={`${o.escopo === 'CARTEIRA' ? 'Sua carteira' : 'Todo o escritório'}${o.competencia ? ` · competência ${o.competencia.rotulo}` : ''}`}
+        acoes={
+          <div className="flex flex-wrap items-center gap-3">
+            {visualizaTudo && <Checkbox rotulo="Somente minha carteira" checked={minhaCarteira} onChange={(e) => definir({ minhaCarteira: e.target.checked ? 'true' : 'false', competencia: comp })} />}
+            <select className="campo-input w-32" aria-label="Competência" value={comp} onChange={(e) => definir({ competencia: e.target.value })}>
+              {(competencias.data ?? []).map((x) => {
+                const ch = `${x.ano}-${String(x.mes).padStart(2, '0')}`;
+                return (
+                  <option key={ch} value={ch}>
+                    {x.rotulo}
+                  </option>
+                );
+              })}
+            </select>
+          </div>
+        }
+      />
+
+      <section aria-labelledby="titulo-operacao" className="space-y-5" data-testid="visao-operacao">
+        <h2 id="titulo-operacao" className="sr-only">
+          Operação
+        </h2>
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+          <CartaoNumero rotulo={o.escopo === 'CARTEIRA' ? 'Empresas da carteira' : 'Empresas ativas'} valor={c.empresas} icone={<Building2 />} cor="cinza" para="/interno/empresas" />
+          <CartaoNumero rotulo="Apurações pendentes" valor={c.apuracoesPendentes} icone={<Hourglass />} cor="indigo" para={painel()} ajuda="Programadas, aguardando cliente, documentos em análise ou em andamento na competência" />
+          <CartaoNumero rotulo="Documento não localizado" valor={c.documentoNaoLocalizado} icone={<FileSearch />} cor="ambar" para={painel({ documentoNaoLocalizado: 'true' })} />
+          <CartaoNumero rotulo="Prontos para envio" valor={c.prontosParaEnvio} icone={<Send />} cor="azul" para={painel({ prontoParaEnvio: 'true' })} ajuda="Documento identificado e ainda não disponibilizado ao cliente" />
+          <CartaoNumero rotulo="Perto da data recomendada" valor={c.proximasDaRecomendada} icone={<CalendarClock />} cor="ambar" para="#proximas" ajuda="Entregas ainda não disponibilizadas com a data recomendada vencida ou próxima (todas as competências)" />
+          <CartaoNumero rotulo="Itens na conferência" valor={c.conferencia} icone={<Inbox />} cor="cinza" para={`/interno/conferencia${carteira ? `?${carteira}` : ''}`} />
+        </div>
+
+        <div className="grid gap-5 lg:grid-cols-3">
+          <Cartao titulo="Divergências abertas">
+            <div className="grid grid-cols-3 gap-2">
+              <Mini rotulo="Críticas" valor={c.divergencias.CRITICA} cor="vermelho" para={`/interno/divergencias?gravidade=CRITICA${carteira ? `&${carteira}` : ''}`} />
+              <Mini rotulo="Atenção" valor={c.divergencias.ATENCAO} cor="ambar" para={`/interno/divergencias?gravidade=ATENCAO${carteira ? `&${carteira}` : ''}`} />
+              <Mini rotulo="Informativas" valor={c.divergencias.INFORMATIVA} cor="azul" para={`/interno/divergencias?gravidade=INFORMATIVA${carteira ? `&${carteira}` : ''}`} />
+            </div>
+          </Cartao>
+          <Cartao titulo="Solicitações dos clientes">
+            <div className="grid grid-cols-2 gap-2">
+              <Mini rotulo="Pedidos de nova guia" valor={c.solicitacoesClientes.novasGuias} cor="ambar" para="#pedidos" />
+              <Mini rotulo="Envios avulsos em análise" valor={c.solicitacoesClientes.enviosAvulsos} cor="indigo" para="/interno/documentos" />
+            </div>
+          </Cartao>
+          <Cartao titulo="Pagamentos de guias">
+            <div className="grid grid-cols-3 gap-2">
+              <Mini rotulo="A conferir" valor={c.pagamentos.aConferir} cor="indigo" para="#pagamentos" />
+              <Mini rotulo="Vencidas sem pagamento" valor={c.pagamentos.vencidosSemPagamento} cor="vermelho" />
+              <Mini rotulo="Pendentes no prazo" valor={c.pagamentos.pendentesNoPrazo} cor="cinza" />
+            </div>
+          </Cartao>
+        </div>
+
+        {o.anteriores.length > 0 && (
+          <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" data-testid="competencias-anteriores">
+            <strong>Pendências em competências anteriores:</strong>{' '}
+            {o.anteriores.map((a, i) => (
+              <span key={a.chave}>
+                {i > 0 && ' · '}
+                <Link className="link" to={`/interno${qs({ competencia: a.chave, ...(visualizaTudo ? { minhaCarteira: minhaCarteira ? 'true' : 'false' } : {}) })}`}>
+                  {a.rotulo}: {a.pendentes} apuração(ões)
+                </Link>
+              </span>
+            ))}
+          </div>
+        )}
+
+        <div className="grid gap-5 xl:grid-cols-3">
+          <Cartao titulo={`Entregas próximas da data recomendada (${c.proximasDaRecomendada})`} semPadding className="scroll-mt-20" >
+            <div id="proximas" />
+            <Lista vazia="Nenhuma entrega perto da data recomendada.">
+              {o.proximas.map((p) => (
+                <li key={p.id} className="px-4 py-2.5" data-testid="proxima-recomendada">
+                  <Link to={`/interno/rotinas/${p.id}`} className="font-medium text-slate-900 hover:text-marca-700">
+                    {p.empresa.razaoSocial}
+                  </Link>
+                  <p className="text-xs text-slate-500">{p.rotina}</p>
+                  <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-600">
+                    Recomendada: <strong>{formatarData(p.dataRecomendada)}</strong>
+                    {p.origem && <span className="text-slate-400">({ROTULO_ORIGEM_DATA_RECOMENDADA[p.origem]})</span>}
+                    <BadgeEvidencia evidencia={p.evidencia} />
+                  </p>
+                </li>
+              ))}
+            </Lista>
+          </Cartao>
+          <Cartao titulo={`Pedidos de nova guia (${c.solicitacoesClientes.novasGuias})`} semPadding className="scroll-mt-20">
+            <div id="pedidos" />
+            <Lista vazia="Nenhum pedido de nova guia em aberto.">
+              {o.pedidos.map((p) => (
+                <li key={p.id} className="px-4 py-2.5" data-testid="pedido-cliente">
+                  <Link to={`/interno/rotinas/${p.rotina.id}`} className="font-medium text-slate-900 hover:text-marca-700">
+                    {p.empresa.razaoSocial}
+                  </Link>
+                  <p className="text-xs text-slate-500">
+                    {p.rotina.nome} {p.rotina.competencia}
+                    {p.guia && ` · ${p.guia}`}
+                  </p>
+                  <p className="mt-0.5 text-xs text-slate-600">
+                    Pedido em {formatarData(p.criadoEm)}
+                    {p.solicitadoPor && ` por ${p.solicitadoPor}`}
+                    {p.mensagem && <span className="block italic text-slate-500">“{p.mensagem}”</span>}
+                  </p>
+                </li>
+              ))}
+            </Lista>
+          </Cartao>
+          <Cartao titulo={`Pagamentos a conferir (${c.pagamentos.aConferir})`} semPadding className="scroll-mt-20">
+            <div id="pagamentos" />
+            <Lista vazia="Nenhum pagamento informado aguardando conferência.">
+              {o.pagamentosAConferir.map((p) => (
+                <li key={p.id} className="px-4 py-2.5" data-testid="pagamento-a-conferir">
+                  <Link to={`/interno/rotinas/${p.rotina.id}`} className="font-medium text-slate-900 hover:text-marca-700">
+                    {p.empresa.razaoSocial}
+                  </Link>
+                  <p className="text-xs text-slate-500">
+                    {p.titulo}
+                    {p.valorCentavos !== null && ` · ${formatarMoeda(p.valorCentavos)}`}
+                    {p.vencimento && ` · vence ${formatarData(p.vencimento)}`}
+                  </p>
+                  <p className="mt-0.5 text-xs text-slate-600">
+                    {ROTULO_STATUS_PAGAMENTO[p.pagamentoStatus] ?? p.pagamentoStatus}
+                    {p.informadoEm && ` em ${formatarData(p.informadoEm)}`}
+                  </p>
+                </li>
+              ))}
+            </Lista>
+          </Cartao>
+        </div>
+      </section>
+
+      {g && <Gestao g={g} competencia={o.competencia?.rotulo ?? ''} />}
+    </>
+  );
+}
+
+function Gestao({ g, competencia }: { g: NonNullable<Resposta['gestao']>; competencia: string }) {
+  const tipos = Object.entries(g.divergencias.porTipo).sort((a, b) => b[1] - a[1]);
+  return (
+    <section aria-labelledby="titulo-gestao" className="mt-8 space-y-5" data-testid="visao-gestao">
+      <div className="border-t border-slate-200 pt-5">
+        <h2 id="titulo-gestao" className="text-lg font-semibold text-slate-900">
+          Gestão do escritório
+        </h2>
+        <p className="text-sm text-slate-500">Sempre o escritório todo{competencia ? ` · competência ${competencia}` : ''}. Divergências, atrasos e inadimplência valem para todas as competências.</p>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <CartaoNumero rotulo="Empresas ativas" valor={g.visaoGeral.empresasAtivas} icone={<Building2 />} cor="cinza" />
+        <CartaoNumero rotulo="Rotinas na competência" valor={g.visaoGeral.rotinas} icone={<Receipt />} cor="indigo" />
+        <CartaoNumero rotulo={`Concluídas (${formatarPercentual(g.visaoGeral.percentualConcluidas)})`} valor={g.visaoGeral.concluidas} icone={<CheckCircle2 />} cor="verde" />
+        <CartaoNumero rotulo="Aguardando cliente" valor={g.visaoGeral.aguardandoCliente} icone={<FileUp />} cor="ambar" />
+      </div>
+
+      <Cartao titulo="Empresas por situação na competência" className="scroll-mt-20">
+        <p className="mb-3 text-xs text-slate-500">Cada empresa entra uma vez, pela situação mais grave entre as suas rotinas (atraso &gt; divergência crítica &gt; aguardando cliente &gt; em andamento &gt; concluída).</p>
+        <div className="grid grid-cols-2 gap-2 md:grid-cols-5" data-testid="empresas-por-situacao">
+          {SITUACOES.map((s) => (
+            <div key={s.chave} className="flex items-center gap-3 rounded-lg border border-slate-200 p-3">
+              <span className={cx('flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ring-1 [&_svg]:h-4 [&_svg]:w-4', CORES[s.cor])}>{s.icone}</span>
+              <span>
+                <span className="block text-xl leading-tight font-bold text-slate-900">{g.empresasPorSituacao[s.chave]}</span>
+                <span className="block text-xs text-slate-500">{s.rotulo}</span>
+              </span>
+            </div>
+          ))}
+        </div>
+      </Cartao>
+
+      <div className="grid gap-5 xl:grid-cols-2">
+        <Cartao titulo={`Entregas atrasadas (${g.entregasAtrasadas.total})`} semPadding>
+          <p className="px-4 pt-3 text-xs text-slate-500">
+            {g.entregasAtrasadas.cliente} por documentação do cliente · {g.entregasAtrasadas.interno} internas
+          </p>
+          <Lista vazia="Nenhuma entrega atrasada.">
+            {g.entregasAtrasadas.lista.map((r) => (
+              <li key={r.id} className="flex flex-wrap items-start justify-between gap-2 px-4 py-2.5" data-testid="entrega-atrasada">
+                <div className="min-w-0">
+                  <Link to={`/interno/rotinas/${r.id}`} className="font-medium text-slate-900 hover:text-marca-700">
+                    {r.empresa.razaoSocial}
+                  </Link>
+                  <p className="text-xs text-slate-500">
+                    {r.rotina} · prazo interno {formatarData(r.prazoInterno)}
+                    {r.responsavel && ` · ${r.responsavel}`}
+                  </p>
+                </div>
+                <BadgeAtrasada motivo={r.motivo} />
+              </li>
+            ))}
+          </Lista>
+        </Cartao>
+
+        <Cartao titulo="Inadimplência (guias vencidas sem pagamento informado)" semPadding>
+          <div className="grid grid-cols-3 gap-2 px-4 pt-3">
+            <Mini rotulo="Guias" valor={g.inadimplencia.guias} cor="vermelho" />
+            <Mini rotulo="Empresas" valor={g.inadimplencia.empresas} cor="vermelho" />
+            <Mini rotulo="Valor" valor={formatarMoeda(g.inadimplencia.valorCentavos)} cor="vermelho" />
+          </div>
+          <Lista vazia="Nenhuma guia vencida sem pagamento informado.">
+            {g.inadimplencia.porEmpresa.map((e) => (
+              <li key={e.empresaId} className="flex items-center justify-between gap-2 px-4 py-2.5" data-testid="inadimplencia-empresa">
+                <div className="min-w-0">
+                  <Link to={`/interno/empresas/${e.empresaId}`} className="font-medium text-slate-900 hover:text-marca-700">
+                    {e.razaoSocial}
+                  </Link>
+                  <p className="text-xs text-slate-500">
+                    {e.guias} guia(s){e.maisAntiga && ` · mais antiga vencida em ${formatarData(e.maisAntiga)}`}
+                  </p>
+                </div>
+                <span className="font-semibold text-slate-900 tabular-nums">{formatarMoeda(e.valorCentavos)}</span>
+              </li>
+            ))}
+          </Lista>
+        </Cartao>
+      </div>
+
+      <Cartao titulo={`Carga por fiscal — competência ${competencia}`} semPadding>
+        <TabelaResponsiva>
+          <table className="tabela tabular-nums" data-testid="carga-por-fiscal">
+            <thead>
+              <tr>
+                <th>Responsável</th>
+                <th className="text-right">Empresas</th>
+                <th className="text-right">Rotinas</th>
+                <th className="text-right">Pendentes</th>
+                <th className="text-right">Atrasadas</th>
+                <th className="text-right" title="Documento pronto (identificado) ainda não disponibilizado">Prontas p/ envio</th>
+                <th className="text-right">Divergências abertas</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {g.cargaPorFiscal.map((l) => (
+                <tr key={l.usuario?.id ?? 'sem'}>
+                  <td className={l.usuario ? 'font-medium text-slate-800' : 'text-slate-500 italic'}>
+                    {l.usuario ? (
+                      <Link className="hover:text-marca-700" to={`/interno?responsavelId=${l.usuario.id}`}>
+                        {l.usuario.nome}
+                      </Link>
+                    ) : (
+                      'Sem responsável'
+                    )}
+                  </td>
+                  <td className="text-right">{l.empresas}</td>
+                  <td className="text-right">{l.rotinas}</td>
+                  <td className="text-right">{l.pendentes}</td>
+                  <td className={l.atrasadas ? 'text-right font-semibold text-red-700' : 'text-right'}>{l.atrasadas}</td>
+                  <td className="text-right">{l.etapaDocumentoPronto}</td>
+                  <td className="text-right">{l.divergenciasAbertas}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </TabelaResponsiva>
+      </Cartao>
+
+      <div className="grid gap-5 xl:grid-cols-2">
+        <Cartao titulo="Divergências abertas por tipo" semPadding>
+          <div className="grid grid-cols-3 gap-2 px-4 pt-3">
+            <Mini rotulo="Críticas" valor={g.divergencias.porGravidade.CRITICA} cor="vermelho" para="/interno/divergencias?gravidade=CRITICA&minhaCarteira=false" />
+            <Mini rotulo="Atenção" valor={g.divergencias.porGravidade.ATENCAO} cor="ambar" para="/interno/divergencias?gravidade=ATENCAO&minhaCarteira=false" />
+            <Mini rotulo="Informativas" valor={g.divergencias.porGravidade.INFORMATIVA} cor="azul" para="/interno/divergencias?gravidade=INFORMATIVA&minhaCarteira=false" />
+          </div>
+          <Lista vazia="Nenhuma divergência aberta.">
+            {tipos.map(([tipo, n]) => (
+              <li key={tipo} className="flex items-center justify-between px-4 py-2 text-sm">
+                <Link className="text-slate-700 hover:text-marca-700" to={`/interno/divergencias?tipo=${tipo}&minhaCarteira=false`}>
+                  {rotuloTipoDivergencia(tipo)}
+                </Link>
+                <span className="font-semibold tabular-nums">{n}</span>
+              </li>
+            ))}
+          </Lista>
+        </Cartao>
+
+        <Cartao titulo={`Grupos com responsabilidade dividida (${g.gruposDivididos.length})`} semPadding>
+          <Lista vazia="Nenhum grupo dividido entre responsáveis.">
+            {g.gruposDivididos.map((gr) => (
+              <li key={gr.id} className="px-4 py-2.5" data-testid="grupo-dividido">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Link to={`/interno/grupos/${gr.id}`} className="font-medium text-slate-900 hover:text-marca-700">
+                    {gr.nome}
+                  </Link>
+                  <span className="flex items-center gap-1.5">
+                    <Badge cor="ambar">
+                      <Users className="h-3 w-3" /> Dividido
+                    </Badge>
+                    {gr.excecoes > 0 && <Badge cor="cinza">{gr.excecoes} exceção(ões)</Badge>}
+                  </span>
+                </div>
+                <p className="text-xs text-slate-500">
+                  {gr.empresas} empresa(s): {gr.responsaveis.map((r) => `${r.nome} (${r.empresas})`).join(' · ')}
+                </p>
+              </li>
+            ))}
+          </Lista>
+        </Cartao>
+      </div>
+    </section>
+  );
+}
+
+const CORES = {
+  verde: 'text-emerald-700 bg-emerald-50 ring-emerald-200',
+  indigo: 'text-indigo-700 bg-indigo-50 ring-indigo-200',
+  ambar: 'text-amber-700 bg-amber-50 ring-amber-200',
+  vermelho: 'text-red-700 bg-red-50 ring-red-200',
+  azul: 'text-blue-700 bg-blue-50 ring-blue-200',
+  cinza: 'text-slate-700 bg-slate-50 ring-slate-200',
+} as const;
+
+/** Cartão de número com atalho para a lista correspondente. */
+function CartaoNumero({ rotulo, valor, icone, cor, para, ajuda }: { rotulo: string; valor: number | string; icone: ReactNode; cor: keyof typeof CORES; para?: string; ajuda?: string }) {
+  const conteudo = (
+    <>
+      <span className={cx('flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ring-1 [&_svg]:h-5 [&_svg]:w-5', CORES[cor])}>{icone}</span>
+      <span className="min-w-0">
+        <span className="block text-2xl leading-tight font-bold text-slate-900 tabular-nums">{valor}</span>
+        <span className="block text-xs font-medium text-slate-500">{rotulo}</span>
+      </span>
+    </>
+  );
+  const classe = 'flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-4 text-left shadow-xs';
+  if (!para) return <div className={classe} title={ajuda} data-testid="cartao-numero">{conteudo}</div>;
+  if (para.startsWith('#'))
+    return (
+      <a href={para} className={cx(classe, 'transition hover:shadow-md')} title={ajuda} data-testid="cartao-numero">
+        {conteudo}
+      </a>
+    );
+  return (
+    <Link to={para} className={cx(classe, 'transition hover:shadow-md')} title={ajuda} data-testid="cartao-numero">
+      {conteudo}
+    </Link>
+  );
+}
+
+function Mini({ rotulo, valor, cor, para }: { rotulo: string; valor: number | string; cor: keyof typeof CORES; para?: string }) {
+  const corpo = (
+    <>
+      <span className={cx('block text-xl leading-tight font-bold tabular-nums', Number(valor) === 0 ? 'text-slate-400' : CORES[cor].split(' ')[0])}>{valor}</span>
+      <span className="block text-xs text-slate-500">{rotulo}</span>
+    </>
+  );
+  const classe = 'block rounded-lg border border-slate-100 bg-slate-50/60 px-3 py-2';
+  if (!para) return <div className={classe}>{corpo}</div>;
+  if (para.startsWith('#'))
+    return (
+      <a href={para} className={cx(classe, 'hover:border-marca-200 hover:bg-marca-50/40')}>
+        {corpo}
+      </a>
+    );
+  return (
+    <Link to={para} className={cx(classe, 'hover:border-marca-200 hover:bg-marca-50/40')}>
+      {corpo}
+    </Link>
+  );
+}
+
+function Lista({ vazia, children }: { vazia: string; children: ReactNode[] }) {
+  if (children.length === 0) return <p className="flex items-center gap-2 px-4 py-6 text-sm text-slate-500"><FileQuestion className="h-4 w-4" /> {vazia}</p>;
+  return <ul className="divide-y divide-slate-100">{children}</ul>;
+}
+
