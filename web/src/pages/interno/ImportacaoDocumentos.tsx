@@ -159,9 +159,9 @@ export function ImportacaoDocumentos() {
             }}
           />
           <div className="space-y-3">
-            <label className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 px-4 py-6 text-center hover:border-marca-400">
-              {modo === 'pasta' ? <FolderOpen className="h-8 w-8 text-marca-600" /> : modo === 'zip' ? <FileArchive className="h-8 w-8 text-marca-600" /> : <Files className="h-8 w-8 text-marca-600" />}
-              <span className="text-sm font-medium text-slate-700">
+            <label className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed border-borda-forte bg-superficie-elevada px-4 py-6 text-center hover:border-destaque/60">
+              {modo === 'pasta' ? <FolderOpen className="h-8 w-8 text-destaque" /> : modo === 'zip' ? <FileArchive className="h-8 w-8 text-destaque" /> : <Files className="h-8 w-8 text-destaque" />}
+              <span className="text-sm font-medium text-texto">
                 {modo === 'zip'
                   ? (zip?.name ?? 'Selecionar arquivo .zip')
                   : arquivos.length
@@ -214,16 +214,16 @@ export function ImportacaoDocumentos() {
             </Botao>
             {progresso && (
               <div aria-label="Progresso do envio">
-                <div className="h-2 overflow-hidden rounded-full bg-slate-200">
-                  <div className="h-full bg-marca-600 transition-all" style={{ width: `${progresso.percentual}%` }} />
+                <div className="h-2 overflow-hidden rounded-full bg-borda">
+                  <div className="h-full bg-destaque transition-all" style={{ width: `${progresso.percentual}%` }} />
                 </div>
-                <p className="mt-1 text-xs text-slate-500">
+                <p className="mt-1 text-xs text-texto-secundario">
                   {modo === 'zip' ? `Enviando o ZIP: ${progresso.percentual}%` : `${progresso.enviados} de ${progresso.total} arquivo(s) processado(s)`}
                 </p>
               </div>
             )}
             {erro && <Alerta tipo="erro">{erro}</Alerta>}
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-texto-secundario">
               Nome esperado: <span className="font-mono">PREFIXO_CNPJ_AAAA-MM.pdf</span> (prefixos em <Link to="/interno/padroes-documento" className="link">Padrões de nome</Link>). Arquivos não identificados, inválidos, duplicados ou incompatíveis vão para a <Link to="/interno/conferencia?origem=DOCUMENTO" className="link">Conferência</Link>.
             </p>
           </div>
@@ -263,22 +263,22 @@ export function ImportacaoDocumentos() {
                         <th>Detalhe</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100">
+                    <tbody className="divide-y divide-borda">
                       {visiveis.slice(0, 500).map((r, i) => (
-                        <tr key={`${r.caminho}-${i}`} className={cx(r.resultado === 'INCOMPATIVEL' && 'bg-red-50/60', r.resultado === 'CONFERENCIA' && 'bg-amber-50/60')}>
+                        <tr key={`${r.caminho}-${i}`} className={cx(r.resultado === 'INCOMPATIVEL' && 'bg-perigo-fundo/50', r.resultado === 'CONFERENCIA' && 'bg-atencao-fundo/45')}>
                           <td className="max-w-xs">
-                            <p className="font-medium break-all text-slate-800">{r.nome}</p>
-                            <p className="text-xs break-all text-slate-500">{r.caminho}</p>
+                            <p className="font-medium break-all text-texto">{r.nome}</p>
+                            <p className="text-xs break-all text-texto-secundario">{r.caminho}</p>
                           </td>
                           <td>
                             <Badge cor={ROTULO[r.resultado][1]}>{ROTULO[r.resultado][0]}</Badge>
-                            {r.conferencia && <p className="mt-1 text-xs text-slate-500">{CONFERENCIA_ROTULO[r.conferencia] ?? r.conferencia}</p>}
-                            {r.disponibilizada && <p className="mt-1 text-xs text-emerald-700">disponibilizada automaticamente</p>}
+                            {r.conferencia && <p className="mt-1 text-xs text-texto-secundario">{CONFERENCIA_ROTULO[r.conferencia] ?? r.conferencia}</p>}
+                            {r.disponibilizada && <p className="mt-1 text-xs text-sucesso">disponibilizada automaticamente</p>}
                           </td>
                           <td className="text-sm">
                             {r.empresa && <p className="font-medium">{r.empresa}</p>}
-                            {r.rotina && <p className="text-xs text-slate-500">{r.rotina}</p>}
-                            <p className="text-xs text-slate-600">{r.mensagem}</p>
+                            {r.rotina && <p className="text-xs text-texto-secundario">{r.rotina}</p>}
+                            <p className="text-xs text-texto-secundario">{r.mensagem}</p>
                           </td>
                         </tr>
                       ))}
@@ -290,7 +290,7 @@ export function ImportacaoDocumentos() {
           )}
           <Cartao titulo="Lotes recentes" semPadding>
             {(lotes.data?.itens ?? []).length === 0 ? (
-              <p className="px-4 py-6 text-center text-sm text-slate-500">Nenhum lote enviado ainda.</p>
+              <p className="px-4 py-6 text-center text-sm text-texto-secundario">Nenhum lote enviado ainda.</p>
             ) : (
               <TabelaResponsiva>
                 <table className="tabela">
@@ -305,7 +305,7 @@ export function ImportacaoDocumentos() {
                       <th>Duplicados</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-borda">
                     {lotes.data!.itens.map((l) => (
                       <tr key={l.id}>
                         <td className="text-xs whitespace-nowrap">{formatarDataHora(l.criadoEm)}</td>

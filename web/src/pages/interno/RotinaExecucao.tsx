@@ -157,8 +157,8 @@ export function RotinaExecucao() {
                 )}
               </div>
               {r.transicoes.some((t) => t.retrocesso) && (
-                <div className="mt-3 border-t border-slate-100 pt-3">
-                  <p className="mb-2 text-xs font-medium tracking-wide text-slate-500 uppercase">Reabrir / retroceder (exige justificativa)</p>
+                <div className="mt-3 border-t border-borda pt-3">
+                  <p className="mb-2 text-xs font-medium tracking-wide text-texto-secundario uppercase">Reabrir / retroceder (exige justificativa)</p>
                   <div className="flex flex-wrap gap-2">
                     {r.transicoes
                       .filter((t) => t.retrocesso)
@@ -170,7 +170,7 @@ export function RotinaExecucao() {
                   </div>
                 </div>
               )}
-              {r.status === 'AGUARDANDO_CLIENTE' && <p className="mt-3 text-xs text-slate-500">A rotina avança sozinha para “Documentos em análise” quando o cliente envia todos os documentos obrigatórios.</p>}
+              {r.status === 'AGUARDANDO_CLIENTE' && <p className="mt-3 text-xs text-texto-secundario">A rotina avança sozinha para “Documentos em análise” quando o cliente envia todos os documentos obrigatórios.</p>}
             </Cartao>
           )}
           {r.podeOperar && !r.transicoes.length && podePublicar && (
@@ -187,7 +187,7 @@ export function RotinaExecucao() {
             acoes={podePublicar && <Botao tamanho="sm" variante="sucesso" icone={<Upload className="h-4 w-4" />} onClick={() => setPublicar(true)}>Publicar entrega</Botao>}
           >
             {prontas.length > 0 && (
-              <div className="border-b border-slate-100 px-4 py-2">
+              <div className="border-b border-borda px-4 py-2">
                 <Alerta tipo="info">
                   {prontas.length} entrega(s) <strong>pronta(s) para envio</strong>: identificada(s), mas ainda não visível(is) ao cliente.
                 </Alerta>
@@ -196,15 +196,15 @@ export function RotinaExecucao() {
             {r.entregas.length === 0 ? (
               <EstadoVazio titulo="Nenhuma entrega" descricao={r.status === 'EM_ANDAMENTO' ? 'Publique a guia, o cálculo ou o recibo quando estiver pronto.' : 'Inicie a apuração para publicar ao cliente, ou salve a entrega como pronta para envio.'} />
             ) : (
-              <ul className="divide-y divide-slate-100">
+              <ul className="divide-y divide-borda">
                 {r.entregas.map((e) => (
-                  <li key={e.id} className={e.canceladaEm || e.substituidaEm ? 'bg-slate-50 px-4 py-3 opacity-70' : 'px-4 py-3'}>
+                  <li key={e.id} className={e.canceladaEm || e.substituidaEm ? 'bg-superficie-elevada px-4 py-3 opacity-70' : 'px-4 py-3'}>
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div>
-                        <p className="font-medium text-slate-800">
-                          {e.titulo} <span className="text-xs font-normal text-slate-500">({ROTULO_TIPO_ENTREGA[e.tipo]})</span>
+                        <p className="font-medium text-texto">
+                          {e.titulo} <span className="text-xs font-normal text-texto-secundario">({ROTULO_TIPO_ENTREGA[e.tipo]})</span>
                         </p>
-                        <p className="text-xs text-slate-500">
+                        <p className="text-xs text-texto-secundario">
                           {e.valorCentavos !== null && formatarMoeda(e.valorCentavos)}
                           {e.vencimento && ` · vence ${formatarData(e.vencimento)}`}
                           {e.origem !== 'MANUAL' && ` · origem: ${e.origem === 'LOTE' ? 'importação em lote' : 'conferência'}`}
@@ -242,7 +242,7 @@ export function RotinaExecucao() {
                     </div>
                     <div className="mt-1 flex flex-wrap gap-2">
                       {e.arquivos.map((a) => (
-                        <span key={a.id} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white pl-2 text-xs">
+                        <span key={a.id} className="inline-flex items-center gap-1 rounded-lg border border-borda bg-superficie pl-2 text-xs">
                           {a.nome}
                           <AcoesArquivo url={`/api/interno/arquivos/${a.id}`} nome={a.nome} compacto />
                         </span>
@@ -264,16 +264,16 @@ export function RotinaExecucao() {
             <dl className="space-y-3">
               <ItemDefinicao rotulo="Etapa real">
                 <BadgeEtapa etapa={r.etapa} />
-                <p className="mt-1 text-xs text-slate-500">{ROTULO_ETAPA[r.etapa]}: calculada pela evidência, entrega e pagamento — não pelo "concluído" de outro sistema.</p>
+                <p className="mt-1 text-xs text-texto-secundario">{ROTULO_ETAPA[r.etapa]}: calculada pela evidência, entrega e pagamento — não pelo "concluído" de outro sistema.</p>
               </ItemDefinicao>
               <ItemDefinicao rotulo="Evidência (documento)">
                 <BadgeEvidencia evidencia={r.evidencia} />
-                {r.evidenciaAtualizadaEm && <span className="ml-1 text-xs text-slate-500">desde {formatarDataHora(r.evidenciaAtualizadaEm)}</span>}
+                {r.evidenciaAtualizadaEm && <span className="ml-1 text-xs text-texto-secundario">desde {formatarDataHora(r.evidenciaAtualizadaEm)}</span>}
               </ItemDefinicao>
               <ItemDefinicao rotulo="Situação no gestor atual">
                 <BadgeSituacaoGestor situacao={r.situacaoGestor} />
-                {r.situacaoGestorData && <span className="ml-1 text-xs text-slate-500">informada para {formatarData(r.situacaoGestorData)}</span>}
-                {r.situacaoGestorOrigem && <p className="mt-1 text-xs text-slate-500">Origem: {r.situacaoGestorOrigem}{r.situacaoGestorAtualizadaEm && ` (${formatarDataHora(r.situacaoGestorAtualizadaEm)})`}{r.idExternoGestor && ` · id ${r.idExternoGestor}`}</p>}
+                {r.situacaoGestorData && <span className="ml-1 text-xs text-texto-secundario">informada para {formatarData(r.situacaoGestorData)}</span>}
+                {r.situacaoGestorOrigem && <p className="mt-1 text-xs text-texto-secundario">Origem: {r.situacaoGestorOrigem}{r.situacaoGestorAtualizadaEm && ` (${formatarDataHora(r.situacaoGestorAtualizadaEm)})`}{r.idExternoGestor && ` · id ${r.idExternoGestor}`}</p>}
               </ItemDefinicao>
               <ItemDefinicao rotulo={`Divergências abertas (${r.divergencias.filter((d) => d.status === 'ABERTA').length})`}>
                 <ListaDivergenciasRotina itens={r.divergencias} podeResolver={r.podeOperar && tem('divergencia.resolver')} aoMudar={() => refetch()} />
@@ -300,26 +300,26 @@ export function RotinaExecucao() {
               <ItemDefinicao rotulo="Início previsto (prazo do cliente)">{formatarData(r.inicioPrevisto)}</ItemDefinicao>
               <ItemDefinicao rotulo="Data recomendada de entrega (interna)">
                 <span data-testid="data-recomendada">{formatarData(r.dataRecomendada)}</span>
-                {r.dataRecomendadaOrigem && <span className="ml-1 text-xs text-slate-500">({ROTULO_ORIGEM_DATA_RECOMENDADA[r.dataRecomendadaOrigem]})</span>}
+                {r.dataRecomendadaOrigem && <span className="ml-1 text-xs text-texto-secundario">({ROTULO_ORIGEM_DATA_RECOMENDADA[r.dataRecomendadaOrigem]})</span>}
                 {r.recomendadaNaoAtendidaEm && (
                   <Badge cor="ambar" className="ml-1" titulo={`Disponibilizada em ${formatarDataHora(r.recomendadaNaoAtendidaEm)}`}>
                     Preferência não atendida
                   </Badge>
                 )}
-                <p className="mt-1 text-xs text-slate-500">Meta para disponibilizar ao cliente; o cliente não vê esta data.</p>
+                <p className="mt-1 text-xs text-texto-secundario">Meta para disponibilizar ao cliente; o cliente não vê esta data.</p>
               </ItemDefinicao>
               <ItemDefinicao rotulo="Preferência de recebimento da empresa">
                 {r.preferenciaEntrega ? `Receber ${r.preferenciaEntrega}` : 'Sem preferência (vale a regra geral)'}
-                {r.empresa.preferenciaEntregaObservacao && <p className="mt-0.5 text-xs text-slate-500">{r.empresa.preferenciaEntregaObservacao}</p>}
+                {r.empresa.preferenciaEntregaObservacao && <p className="mt-0.5 text-xs text-texto-secundario">{r.empresa.preferenciaEntregaObservacao}</p>}
               </ItemDefinicao>
               <ItemDefinicao rotulo="Prazo interno">
                 {formatarData(r.prazoInterno)}
-                {r.prazoInternoManual && <span className="ml-1 text-xs text-slate-500">(definido manualmente)</span>}
+                {r.prazoInternoManual && <span className="ml-1 text-xs text-texto-secundario">(definido manualmente)</span>}
               </ItemDefinicao>
               <ItemDefinicao rotulo="Vencimento fiscal">
                 {formatarData(r.vencimentoFiscal)}
                 {r.alertaVencimento && (
-                  <p className="mt-1 flex items-start gap-1 text-xs text-amber-700" data-testid="alerta-vencimento">
+                  <p className="mt-1 flex items-start gap-1 text-xs text-atencao" data-testid="alerta-vencimento">
                     <TriangleAlert className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden /> {r.alertaVencimento.mensagem}
                   </p>
                 )}
@@ -331,18 +331,18 @@ export function RotinaExecucao() {
 
           <Cartao titulo="Histórico de status" semPadding>
             <TabelaResponsiva>
-              <ul className="divide-y divide-slate-100 text-sm">
+              <ul className="divide-y divide-borda text-sm">
                 {[...r.historico].reverse().map((h) => (
                   <li key={h.id} className="px-4 py-2">
-                    <p className="font-medium text-slate-800">
+                    <p className="font-medium text-texto">
                       {h.de ? `${ROTULO_STATUS_ROTINA[h.de as StatusRotina]} → ` : ''}
                       {ROTULO_STATUS_ROTINA[h.para as StatusRotina]}
                     </p>
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-texto-secundario">
                       {formatarDataHora(h.criadoEm)} · {ROTULO_ATOR[h.ator]}
                       {h.usuario && ` (${h.usuario.nome})`}
                     </p>
-                    {h.justificativa && <p className="mt-0.5 text-xs text-slate-600 italic">“{h.justificativa}”</p>}
+                    {h.justificativa && <p className="mt-0.5 text-xs text-texto-secundario italic">“{h.justificativa}”</p>}
                   </li>
                 ))}
               </ul>
@@ -379,7 +379,7 @@ function ResumoLeitura({ json }: { json: string | null }) {
   } catch {
     return null;
   }
-  if (!l.textoDisponivel) return <p className="mt-1 text-xs text-slate-500">PDF sem texto legível: identificado apenas pelo nome do arquivo.</p>;
+  if (!l.textoDisponivel) return <p className="mt-1 text-xs text-texto-secundario">PDF sem texto legível: identificado apenas pelo nome do arquivo.</p>;
   const c = l.campos;
   const partes = [
     l.confirmados.length ? `confirmado: ${l.confirmados.join(', ')}` : null,
@@ -388,7 +388,7 @@ function ResumoLeitura({ json }: { json: string | null }) {
     c.valorCentavos !== null ? `valor ${formatarMoeda(c.valorCentavos)}` : null,
     c.numeroDocumento ? `nº ${c.numeroDocumento}` : null,
   ].filter(Boolean);
-  return <p className="mt-1 text-xs text-slate-500">Lido do documento — {partes.join(' · ')}</p>;
+  return <p className="mt-1 text-xs text-texto-secundario">Lido do documento — {partes.join(' · ')}</p>;
 }
 
 function ModalTransicao({ rotinaId, transicao, aoFechar, aoConcluir }: { rotinaId: string; transicao: Transicao; aoFechar: () => void; aoConcluir: (d: DetalheInterno) => void }) {
@@ -424,7 +424,7 @@ function ModalTransicao({ rotinaId, transicao, aoFechar, aoConcluir }: { rotinaI
         {transicao.exigeJustificativa ? (
           <CampoTexto rotulo="Justificativa (interna)" value={justificativa} onChange={(e) => setJustificativa(e.target.value)} obrigatorio ajuda="Mínimo de 5 caracteres. Não é exibida ao cliente." />
         ) : (
-          <p className="text-sm text-slate-600">Confirma a mudança de status?</p>
+          <p className="text-sm text-texto-secundario">Confirma a mudança de status?</p>
         )}
       </div>
     </Modal>
@@ -505,7 +505,7 @@ function ModalPublicar({ rotina, guiasValidas, aoFechar, aoConcluir }: { rotina:
             disabled={!statusPermitePublicar}
             onChange={(e) => setPronta(e.target.checked)}
           />
-          {!statusPermitePublicar && <p className="mt-1 text-xs text-slate-500">A rotina ainda não está "Em andamento": a entrega fica pronta para envio e é disponibilizada depois.</p>}
+          {!statusPermitePublicar && <p className="mt-1 text-xs text-texto-secundario">A rotina ainda não está "Em andamento": a entrega fica pronta para envio e é disponibilizada depois.</p>}
         </div>
         <div className="sm:col-span-2">
           <AreaUpload multiplo compacto aoSelecionar={(l) => setArquivos((a) => [...a, ...l].slice(0, 10))} texto="Arraste a guia, o cálculo ou o recibo" />
@@ -532,7 +532,7 @@ function ModalDatas({ r, aoFechar, aoConcluir }: { r: DetalheInterno; aoFechar: 
         <Campo rotulo="Início previsto (prazo para o cliente enviar documentos)" type="date" value={f.inicioPrevisto} onChange={(e) => setF({ ...f, inicioPrevisto: e.target.value })} />
         <Campo rotulo="Prazo interno" type="date" value={f.prazoInterno} onChange={(e) => setF({ ...f, prazoInterno: e.target.value })} />
         <Campo rotulo="Vencimento fiscal" type="date" value={f.vencimentoFiscal} onChange={(e) => setF({ ...f, vencimentoFiscal: e.target.value })} />
-        <p className="text-xs text-slate-500">Altera apenas esta competência. Para mudar o padrão, edite a rotina na ficha da empresa.</p>
+        <p className="text-xs text-texto-secundario">Altera apenas esta competência. Para mudar o padrão, edite a rotina na ficha da empresa.</p>
       </div>
     </Modal>
   );

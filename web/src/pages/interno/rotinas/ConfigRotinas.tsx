@@ -53,19 +53,19 @@ function Catalogo() {
               <th />
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-borda">
             {data!.map((t) => (
               <tr key={t.id}>
                 <td>
-                  <p className="font-medium text-slate-800">
+                  <p className="font-medium text-texto">
                     {t.nome} {!t.ativo && <Badge>Inativa</Badge>} {t.sistema && <Badge cor="marca">Padrão</Badge>}
                   </p>
-                  {t.descricao && <p className="text-xs text-slate-500">{t.descricao}</p>}
+                  {t.descricao && <p className="text-xs text-texto-secundario">{t.descricao}</p>}
                 </td>
                 <td>{ROTULO_PERIODICIDADE[t.periodicidade as keyof typeof ROTULO_PERIODICIDADE]}</td>
                 <td className="whitespace-nowrap">
                   dia {t.diaInicio} / {t.diaPrazoInterno} / {t.diaVencimento}
-                  <p className="text-xs text-slate-500">{t.mesesDefasagem === 0 ? 'no próprio mês' : `${t.mesesDefasagem} mês(es) após a competência`}</p>
+                  <p className="text-xs text-texto-secundario">{t.mesesDefasagem === 0 ? 'no próprio mês' : `${t.mesesDefasagem} mês(es) após a competência`}</p>
                 </td>
                 <td className="text-xs">{ROTULO_AJUSTE_DIA_UTIL[t.ajusteDiaUtil as keyof typeof ROTULO_AJUSTE_DIA_UTIL]}</td>
                 <td className="text-center">{t._count?.rotinasEmpresa ?? 0}</td>
@@ -132,7 +132,7 @@ function FormTipoRotina({ tipo, aoFechar }: { tipo?: TipoRotina; aoFechar: () =>
         </CampoSelect>
         <Campo rotulo="Ordem de exibição" type="number" value={f.ordem} onChange={num('ordem')} />
         <Checkbox rotulo="Rotina ativa" checked={f.ativo} onChange={(e) => setF({ ...f, ativo: e.target.checked })} className="self-end pb-2" />
-        <p className="text-xs text-slate-500 sm:col-span-2">Feriados não são considerados no ajuste automático — ajuste as datas da competência quando necessário.</p>
+        <p className="text-xs text-texto-secundario sm:col-span-2">Feriados não são considerados no ajuste automático — ajuste as datas da competência quando necessário.</p>
       </div>
     </Modal>
   );
@@ -194,13 +194,13 @@ function AtribuicaoLote() {
         ) : (
           <div className="sm:col-span-2">
             <input className="campo-input mb-2" placeholder="Buscar empresa por nome ou CNPJ" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar empresa" />
-            <ul className="max-h-64 divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-200">
+            <ul className="max-h-64 divide-y divide-borda overflow-y-auto rounded-lg border border-borda">
               {(empresas.data?.itens ?? []).map((e) => (
                 <li key={e.id} className="px-3 py-1.5">
                   <Checkbox
                     rotulo={
                       <>
-                        {e.razaoSocial} <span className="font-mono text-xs text-slate-500">{formatarCnpj(e.cnpj)}</span> <span className="text-xs text-slate-400">· {ROTULO_REGIME[e.regime]}</span>
+                        {e.razaoSocial} <span className="font-mono text-xs text-texto-secundario">{formatarCnpj(e.cnpj)}</span> <span className="text-xs text-texto-terciario">· {ROTULO_REGIME[e.regime]}</span>
                       </>
                     }
                     checked={selecionadas.has(e.id)}
@@ -215,9 +215,9 @@ function AtribuicaoLote() {
                   />
                 </li>
               ))}
-              {empresas.data?.itens.length === 0 && <li className="px-3 py-3 text-center text-sm text-slate-500">Nenhuma empresa encontrada.</li>}
+              {empresas.data?.itens.length === 0 && <li className="px-3 py-3 text-center text-sm text-texto-secundario">Nenhuma empresa encontrada.</li>}
             </ul>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-texto-secundario">
               {selecionadas.size} selecionada(s){selecionadas.size > 0 && `: ${[...selecionadas.values()].slice(0, 4).join(', ')}${selecionadas.size > 4 ? '…' : ''}`}
             </p>
           </div>
@@ -235,7 +235,7 @@ function AtribuicaoLote() {
           <Botao carregando={m.isPending} disabled={!f.tipoRotinaId || (modo === 'regime' ? !f.regime : selecionadas.size === 0)} onClick={() => m.mutate()}>
             Atribuir
           </Botao>
-          <p className="mt-2 text-xs text-slate-500">Somente empresas ativas. Empresas que já têm a rotina ativa são ignoradas. Os documentos padrão da rotina são copiados para cada empresa.</p>
+          <p className="mt-2 text-xs text-texto-secundario">Somente empresas ativas. Empresas que já têm a rotina ativa são ignoradas. Os documentos padrão da rotina são copiados para cada empresa.</p>
         </div>
       </div>
     </Cartao>

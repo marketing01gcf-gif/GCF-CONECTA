@@ -112,9 +112,9 @@ export function ImportacaoDemandas() {
                 </Botao>
               </a>
             </div>
-            <label className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 px-4 py-6 text-center hover:border-marca-400">
-              <FileSpreadsheet className="h-8 w-8 text-marca-600" />
-              <span className="text-sm font-medium text-slate-700">{arquivo ? arquivo.name : 'Selecionar planilha (.xlsx ou .csv)'}</span>
+            <label className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed border-borda-forte bg-superficie-elevada px-4 py-6 text-center hover:border-destaque/60">
+              <FileSpreadsheet className="h-8 w-8 text-destaque" />
+              <span className="text-sm font-medium text-texto">{arquivo ? arquivo.name : 'Selecionar planilha (.xlsx ou .csv)'}</span>
               <input
                 type="file"
                 accept=".xlsx,.csv"
@@ -131,7 +131,7 @@ export function ImportacaoDemandas() {
               2. Validar e pré-visualizar
             </Botao>
             {erro && <Alerta tipo="erro">{erro}</Alerta>}
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-texto-secundario">
               Colunas: cnpj, competencia (AAAA-MM), rotina (código ou nome), status_gestor (pendente/concluído). Opcionais: responsavel_email, data_conclusao, id_externo. Reimportar o mesmo arquivo não duplica nada.
             </p>
           </div>
@@ -190,13 +190,13 @@ export function ImportacaoDemandas() {
                         <th>Observações</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100">
+                    <tbody className="divide-y divide-borda">
                       {linhas.slice(0, 500).map((l) => (
-                        <tr key={l.linha} className={l.acao === 'ERRO' ? 'bg-red-50/60' : l.acao === 'CONFERENCIA' ? 'bg-amber-50/60' : ''}>
+                        <tr key={l.linha} className={l.acao === 'ERRO' ? 'bg-perigo-fundo/50' : l.acao === 'CONFERENCIA' ? 'bg-atencao-fundo/45' : ''}>
                           <td>{l.linha}</td>
                           <td>
-                            {l.empresa?.razaoSocial ?? <span className="text-slate-400">—</span>}
-                            <p className="font-mono text-xs text-slate-500">{l.cnpj || '—'}</p>
+                            {l.empresa?.razaoSocial ?? <span className="text-texto-terciario">—</span>}
+                            <p className="font-mono text-xs text-texto-secundario">{l.cnpj || '—'}</p>
                           </td>
                           <td className="text-sm">
                             {l.rotinaCompetencia?.nome ?? `${l.rotina} · ${l.competencia}`}
@@ -207,11 +207,11 @@ export function ImportacaoDemandas() {
                           </td>
                           <td className="text-xs">
                             {l.erros.map((e) => (
-                              <p key={e} className="text-red-700">{e}</p>
+                              <p key={e} className="text-perigo">{e}</p>
                             ))}
-                            {l.conferencia && <p className="text-amber-800">{l.conferencia}</p>}
+                            {l.conferencia && <p className="text-atencao">{l.conferencia}</p>}
                             {l.avisos.map((a) => (
-                              <p key={a} className="text-slate-600">{a}</p>
+                              <p key={a} className="text-texto-secundario">{a}</p>
                             ))}
                           </td>
                         </tr>
@@ -219,7 +219,7 @@ export function ImportacaoDemandas() {
                     </tbody>
                   </table>
                 </TabelaResponsiva>
-                {linhas.length > 500 && <p className="px-4 py-2 text-xs text-slate-500">Exibindo as primeiras 500 linhas.</p>}
+                {linhas.length > 500 && <p className="px-4 py-2 text-xs text-texto-secundario">Exibindo as primeiras 500 linhas.</p>}
               </Cartao>
             </>
           )}

@@ -101,7 +101,7 @@ export function Layout() {
           to={item.para}
           end={item.fim}
           className={({ isActive }) =>
-            cx('flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium', isActive ? 'bg-marca-700 text-white' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900')
+            cx('flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium', isActive ? 'bg-destaque-suave text-destaque ring-1 ring-destaque/30 ring-inset' : 'text-texto-secundario hover:bg-superficie-elevada hover:text-texto')
           }
         >
           {item.icone}
@@ -114,7 +114,7 @@ export function Layout() {
           await sair();
           navigate('/login');
         }}
-        className="mt-auto flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100"
+        className="mt-auto flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-texto-secundario hover:bg-superficie-elevada"
       >
         <LogOut className={i} /> Sair
       </button>
@@ -124,19 +124,22 @@ export function Layout() {
   return (
     <div className="min-h-screen lg:flex">
       {/* Menu lateral — desktop */}
-      <aside className="hidden w-64 shrink-0 flex-col border-r border-slate-200 bg-white lg:sticky lg:top-0 lg:flex lg:h-screen">
-        <Marca interno={interno} />
-        {menu}
-      </aside>
+      {/* A coluna ocupa a altura toda da página; o menu fica fixo dentro dela */}
+      <div className="hidden w-64 shrink-0 border-r border-borda bg-superficie lg:block">
+        <aside className="sticky top-0 flex h-screen flex-col">
+          <Marca interno={interno} />
+          {menu}
+        </aside>
+      </div>
 
       {/* Menu lateral — mobile */}
       {menuAberto && (
         <div className="fixed inset-0 z-40 lg:hidden">
-          <div className="absolute inset-0 bg-slate-900/40" onClick={() => setMenuAberto(false)} />
-          <aside className="absolute inset-y-0 left-0 flex w-72 max-w-[85%] flex-col overflow-y-auto bg-white shadow-xl">
+          <div className="absolute inset-0 bg-black/40" onClick={() => setMenuAberto(false)} />
+          <aside className="absolute inset-y-0 left-0 flex w-72 max-w-[85%] flex-col overflow-y-auto bg-superficie shadow-xl">
             <div className="flex items-center justify-between pr-3">
               <Marca interno={interno} />
-              <button type="button" onClick={() => setMenuAberto(false)} className="rounded-md p-2 text-slate-500 hover:bg-slate-100" aria-label="Fechar menu">
+              <button type="button" onClick={() => setMenuAberto(false)} className="rounded-md p-2 text-texto-secundario hover:bg-superficie-elevada" aria-label="Fechar menu">
                 <X className="h-5 w-5" />
               </button>
             </div>
@@ -146,16 +149,16 @@ export function Layout() {
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-slate-200 bg-white/95 px-3 backdrop-blur sm:px-5">
-          <button type="button" onClick={() => setMenuAberto(true)} className="rounded-md p-2 text-slate-600 hover:bg-slate-100 lg:hidden" aria-label="Abrir menu">
+        <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-borda bg-superficie/95 px-3 backdrop-blur sm:px-5">
+          <button type="button" onClick={() => setMenuAberto(true)} className="rounded-md p-2 text-texto-secundario hover:bg-superficie-elevada lg:hidden" aria-label="Abrir menu">
             <Menu className="h-5 w-5" />
           </button>
           {!interno && empresas.length > 0 && <SeletorEmpresa empresas={empresas} atual={empresaAtual} />}
-          {interno && <span className="hidden text-sm font-medium text-slate-500 sm:inline">Área da equipe GCF</span>}
+          {interno && <span className="hidden text-sm font-medium text-texto-secundario sm:inline">Área da equipe GCF</span>}
           <div className="ml-auto flex items-center gap-1">
             <SinoNotificacoes />
-            <Link to="/perfil" className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-slate-700 hover:bg-slate-100">
-              <UserCircle className="h-5 w-5 text-slate-400" />
+            <Link to="/perfil" className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-texto hover:bg-superficie-elevada">
+              <UserCircle className="h-5 w-5 text-texto-terciario" />
               <span className="hidden max-w-40 truncate sm:inline">{sessao?.usuario.nome}</span>
             </Link>
           </div>
@@ -163,7 +166,7 @@ export function Layout() {
         <main className="mx-auto w-full max-w-7xl flex-1 px-3 py-5 sm:px-6">
           <Outlet />
         </main>
-        <footer className="px-6 py-4 text-center text-xs text-slate-400">
+        <footer className="px-6 py-4 text-center text-xs text-texto-terciario">
           Portal de Acompanhamento Fiscal · Grupo Conceito Fiscal ·{' '}
           <Link to="/termos" className="hover:underline">
             Termo de uso e privacidade
@@ -179,8 +182,8 @@ function Marca({ interno }: { interno: boolean }) {
     <Link to={interno ? '/interno' : '/'} className="flex items-center gap-3 px-5 py-4">
       <img src="/logo.svg" alt="" className="h-9 w-9" />
       <div className="leading-tight">
-        <p className="text-sm font-bold text-marca-800">Portal Fiscal</p>
-        <p className="text-xs text-slate-500">Grupo Conceito Fiscal</p>
+        <p className="text-sm font-bold text-destaque">Portal Fiscal</p>
+        <p className="text-xs text-texto-secundario">Grupo Conceito Fiscal</p>
       </div>
     </Link>
   );
@@ -201,21 +204,21 @@ function SeletorEmpresa({ empresas, atual }: { empresas: EmpresaAcesso[]; atual:
       <button
         type="button"
         onClick={() => setAberto((a) => !a)}
-        className="flex max-w-[60vw] items-center gap-2 rounded-lg border border-slate-200 px-3 py-1.5 text-left text-sm hover:bg-slate-50 sm:max-w-md"
+        className="flex max-w-[60vw] items-center gap-2 rounded-lg border border-borda px-3 py-1.5 text-left text-sm hover:bg-superficie-elevada sm:max-w-md"
         aria-haspopup="listbox"
         aria-expanded={aberto}
       >
-        <Building2 className="h-4 w-4 shrink-0 text-marca-700" />
+        <Building2 className="h-4 w-4 shrink-0 text-destaque" />
         <span className="min-w-0">
-          <span className="block truncate font-medium text-slate-800">{atual ? atual.nomeFantasia || atual.razaoSocial : 'Selecione a empresa'}</span>
-          {atual && <span className="block text-xs text-slate-500">{formatarCnpj(atual.cnpj)}</span>}
+          <span className="block truncate font-medium text-texto">{atual ? atual.nomeFantasia || atual.razaoSocial : 'Selecione a empresa'}</span>
+          {atual && <span className="block text-xs text-texto-secundario">{formatarCnpj(atual.cnpj)}</span>}
         </span>
-        <ChevronDown className="h-4 w-4 shrink-0 text-slate-400" />
+        <ChevronDown className="h-4 w-4 shrink-0 text-texto-terciario" />
       </button>
       {aberto && (
-        <div className="absolute left-0 z-40 mt-1 max-h-96 w-80 max-w-[90vw] overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-lg" role="listbox">
+        <div className="absolute left-0 z-40 mt-1 max-h-96 w-80 max-w-[90vw] overflow-y-auto rounded-xl border border-borda bg-superficie p-1 shadow-lg" role="listbox">
           {empresas.length > 1 && (
-            <button type="button" className="w-full rounded-lg px-3 py-2 text-left text-sm font-medium text-marca-700 hover:bg-marca-50" onClick={() => { setAberto(false); navigate('/empresas'); }}>
+            <button type="button" className="w-full rounded-lg px-3 py-2 text-left text-sm font-medium text-destaque hover:bg-destaque-suave" onClick={() => { setAberto(false); navigate('/empresas'); }}>
               Ver todas as empresas ({empresas.length})
             </button>
           )}
@@ -229,10 +232,10 @@ function SeletorEmpresa({ empresas, atual }: { empresas: EmpresaAcesso[]; atual:
                 setAberto(false);
                 navigate(`/empresas/${e.id}`);
               }}
-              className={cx('w-full rounded-lg px-3 py-2 text-left hover:bg-slate-50', e.id === atual?.id && 'bg-slate-100')}
+              className={cx('w-full rounded-lg px-3 py-2 text-left hover:bg-superficie-elevada', e.id === atual?.id && 'bg-superficie-elevada')}
             >
-              <span className="block truncate text-sm font-medium text-slate-800">{e.razaoSocial}</span>
-              <span className="block text-xs text-slate-500">{formatarCnpj(e.cnpj)}</span>
+              <span className="block truncate text-sm font-medium text-texto">{e.razaoSocial}</span>
+              <span className="block text-xs text-texto-secundario">{formatarCnpj(e.cnpj)}</span>
             </button>
           ))}
         </div>
@@ -257,12 +260,12 @@ function SinoNotificacoes() {
     <Link
       to="/notificacoes"
       onClick={() => qc.invalidateQueries({ queryKey: ['notificacoes'] })}
-      className="relative rounded-lg p-2 text-slate-600 hover:bg-slate-100"
+      className="relative rounded-lg p-2 text-texto-secundario hover:bg-superficie-elevada"
       aria-label={n > 0 ? `${n} notificações não lidas` : 'Notificações'}
     >
       <Bell className="h-5 w-5" />
       {n > 0 && (
-        <span className="absolute top-0.5 right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white">
+        <span className="absolute top-0.5 right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-perigo-solido px-1 text-[10px] font-bold text-sobre-destaque">
           {n > 99 ? '99+' : n}
         </span>
       )}

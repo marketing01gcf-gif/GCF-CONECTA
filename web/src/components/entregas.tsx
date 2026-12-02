@@ -69,7 +69,7 @@ export function ModalDisponibilizarLote({ rotinaIds, aoFechar, aoConcluir }: { r
           </>
         ) : (
           <>
-            <p className="text-sm text-slate-700">
+            <p className="text-sm text-texto">
               As entregas <strong>prontas para envio</strong> das rotinas selecionadas passam a ser visíveis ao cliente, que recebe a notificação. Rotinas que aguardam documentos do cliente não são alteradas.
             </p>
             <Checkbox
@@ -108,7 +108,7 @@ export function OpcaoSubstituirGuia({ guias, valor, aoMudar }: { guias: GuiaVali
   if (guias.length === 0) return null;
   const rotulo = (g: GuiaValida) => `${g.titulo}${g.vencimento ? ` (vencimento ${formatarData(g.vencimento)})` : ''}`;
   return (
-    <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 sm:col-span-2">
+    <div className="rounded-lg border border-borda bg-superficie-elevada p-3 sm:col-span-2">
       <Checkbox
         rotulo={guias.length === 1 ? <>Substituir a guia anterior: <strong>{rotulo(guias[0])}</strong></> : 'Substituir uma guia anterior'}
         checked={!!valor}
@@ -123,7 +123,7 @@ export function OpcaoSubstituirGuia({ guias, valor, aoMudar }: { guias: GuiaVali
           ))}
         </select>
       )}
-      <p className="mt-1 text-xs text-slate-500">A guia anterior fica no histórico como “substituída” (nunca é apagada) e deixa de aparecer como a guia válida para o cliente. Pedidos de nova guia são atendidos.</p>
+      <p className="mt-1 text-xs text-texto-secundario">A guia anterior fica no histórico como “substituída” (nunca é apagada) e deixa de aparecer como a guia válida para o cliente. Pedidos de nova guia são atendidos.</p>
     </div>
   );
 }
@@ -236,12 +236,12 @@ export function LinhaDoTempoEntrega({ e }: { e: RastreioEntrega }) {
   return (
     <ol className="mt-2 grid gap-x-4 gap-y-1 text-xs sm:grid-cols-2 lg:grid-cols-3">
       {passos.map((p) => (
-        <li key={p.rotulo} className={cx('flex items-start gap-1.5', !p.data && 'text-slate-400')}>
-          {p.data ? <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" aria-hidden /> : <Circle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />}
+        <li key={p.rotulo} className={cx('flex items-start gap-1.5', !p.data && 'text-texto-terciario')}>
+          {p.data ? <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sucesso" aria-hidden /> : <Circle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />}
           <span>
-            <span className={cx('font-medium', p.data ? 'text-slate-700' : '')}>{p.rotulo}</span>
+            <span className={cx('font-medium', p.data ? 'text-texto' : '')}>{p.rotulo}</span>
             {p.data ? (
-              <span className="block text-slate-500">
+              <span className="block text-texto-secundario">
                 {formatarDataHora(p.data)}
                 {p.quem ? ` · ${p.quem}` : ''}
                 {p.extra ? ` · ${p.extra}` : ''}

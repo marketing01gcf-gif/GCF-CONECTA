@@ -99,7 +99,7 @@ export function ConfigurarMfa({ aoConcluir }: { aoConcluir: () => void }) {
     return (
       <div className="space-y-3">
         {erro && <Alerta tipo="erro">{erro}</Alerta>}
-        <p className="text-sm text-slate-600">
+        <p className="text-sm text-texto-secundario">
           Use um aplicativo autenticador (Google Authenticator, Microsoft Authenticator, Authy etc.) para gerar códigos temporários a cada login.
         </p>
         <Botao onClick={iniciar} carregando={carregando}>
@@ -112,14 +112,14 @@ export function ConfigurarMfa({ aoConcluir }: { aoConcluir: () => void }) {
   return (
     <form onSubmit={ativar} className="space-y-4">
       {erro && <Alerta tipo="erro">{erro}</Alerta>}
-      <ol className="list-decimal space-y-1 pl-5 text-sm text-slate-600">
+      <ol className="list-decimal space-y-1 pl-5 text-sm text-texto-secundario">
         <li>Abra o aplicativo autenticador e escaneie o QR Code abaixo.</li>
         <li>Digite o código de 6 dígitos gerado pelo aplicativo.</li>
       </ol>
       <div className="flex flex-col items-center gap-2">
-        <img src={dados.qrCode} alt="QR Code para o aplicativo autenticador" className="h-48 w-48 rounded-lg border border-slate-200" />
-        <p className="text-xs text-slate-500">
-          Sem câmera? Digite a chave: <code className="rounded bg-slate-100 px-1 font-mono">{dados.segredo.match(/.{1,4}/g)?.join(' ')}</code>
+        <img src={dados.qrCode} alt="QR Code para o aplicativo autenticador" className="h-48 w-48 rounded-lg border border-borda" />
+        <p className="text-xs text-texto-secundario">
+          Sem câmera? Digite a chave: <code className="rounded bg-superficie-elevada px-1 font-mono">{dados.segredo.match(/.{1,4}/g)?.join(' ')}</code>
         </p>
       </div>
       <Campo rotulo="Código" inputMode="numeric" maxLength={6} value={codigo} onChange={(e) => setCodigo(e.target.value.replace(/\D/g, ''))} />

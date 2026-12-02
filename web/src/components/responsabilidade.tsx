@@ -50,7 +50,7 @@ export function ModalConflitoResponsabilidade({
       aberto
       aoFechar={aoCancelar}
       titulo={
-        <span className="inline-flex items-center gap-2 text-red-800">
+        <span className="inline-flex items-center gap-2 text-perigo">
           <ShieldAlert className="h-5 w-5" /> Possível conflito de responsabilidade
         </span>
       }
@@ -73,7 +73,7 @@ export function ModalConflitoResponsabilidade({
       <div className="space-y-3">
         <Alerta tipo="erro">{conflito.mensagem}</Alerta>
         {conflito.conflitos.length > 1 && (
-          <ul className="max-h-48 list-disc space-y-1 overflow-y-auto pl-5 text-sm text-slate-700">
+          <ul className="max-h-48 list-disc space-y-1 overflow-y-auto pl-5 text-sm text-texto">
             {conflito.conflitos.map((c, i) => (
               <li key={c.empresaId ?? i}>
                 <strong>{c.razaoSocial}</strong> — grupo {c.grupo.nome} (responsável: {c.responsavelGrupo.nome}) → {c.novoResponsavel?.nome ?? 'sem responsável'}
@@ -84,13 +84,13 @@ export function ModalConflitoResponsabilidade({
         {erro && <Alerta tipo="erro">{erro}</Alerta>}
         {conflito.podeConfirmar ? (
           <>
-            <p className="text-sm text-slate-600">
+            <p className="text-sm text-texto-secundario">
               Como Administrador, você pode autorizar a divisão. A empresa passará a ser uma <strong>exceção autorizada</strong>, registrada no histórico de responsabilidade e na auditoria.
             </p>
             <CampoTexto rotulo="Motivo da divisão" obrigatorio value={motivo} onChange={(e) => setMotivo(e.target.value)} ajuda="Mínimo de 10 caracteres." maxLength={500} />
           </>
         ) : (
-          <p className="text-sm text-slate-600">Peça ao Administrador para autorizar a divisão, ou atribua o responsável do grupo.</p>
+          <p className="text-sm text-texto-secundario">Peça ao Administrador para autorizar a divisão, ou atribua o responsável do grupo.</p>
         )}
       </div>
     </Modal>
@@ -134,13 +134,13 @@ export function TabelaHistoricoResponsabilidade({ itens, mostrarEmpresa }: { ite
             <th>Motivo</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-100">
+        <tbody className="divide-y divide-borda">
           {itens.map((h) => (
             <tr key={h.id}>
               <td className="text-xs whitespace-nowrap">{formatarDataHora(h.criadoEm)}</td>
               {mostrarEmpresa && <td>{h.alvo === 'GRUPO' ? <Badge cor="marca">Grupo</Badge> : h.empresa?.razaoSocial}</td>}
-              <td>{h.anterior?.nome ?? <span className="text-slate-400">—</span>}</td>
-              <td>{h.novo?.nome ?? <span className="text-slate-400">—</span>}</td>
+              <td>{h.anterior?.nome ?? <span className="text-texto-terciario">—</span>}</td>
+              <td>{h.novo?.nome ?? <span className="text-texto-terciario">—</span>}</td>
               <td className="text-xs">{ROTULO_ORIGEM[h.origem] ?? h.origem}</td>
               <td className="text-xs">{h.alteradoPor?.nome ?? 'Sistema'}</td>
               <td className="text-xs">

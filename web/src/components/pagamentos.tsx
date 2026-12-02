@@ -53,7 +53,7 @@ function useAcaoCliente(sucesso: string, aoConcluir: () => void) {
 export function ArquivosEntregaCliente({ empresaId, entrega, compacto }: { empresaId: string; entrega: EntregaCliente; compacto?: boolean }) {
   if (entrega.bloqueio) {
     return (
-      <span className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2 py-1 text-xs text-red-800" title={entrega.bloqueio.mensagem}>
+      <span className="inline-flex items-center gap-1 rounded-lg border border-perigo-borda bg-perigo-fundo px-2 py-1 text-xs text-perigo" title={entrega.bloqueio.mensagem}>
         <Lock className="h-3.5 w-3.5" /> {entrega.bloqueio.codigo === 'GUIA_VENCIDA' ? 'Download bloqueado: guia vencida' : 'Guia substituída'}
       </span>
     );
@@ -62,7 +62,7 @@ export function ArquivosEntregaCliente({ empresaId, entrega, compacto }: { empre
     <>
       {entrega.arquivos.map((a) =>
         compacto ? (
-          <span key={a.id} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white pl-2 text-xs text-slate-700">
+          <span key={a.id} className="inline-flex items-center gap-1 rounded-lg border border-borda bg-superficie pl-2 text-xs text-texto">
             {a.nome}
             <AcoesArquivo url={`/api/cliente/empresas/${empresaId}/arquivos/${a.id}`} nome={a.nome} compacto />
           </span>
@@ -80,7 +80,7 @@ export function PagamentoGuiaCliente({ empresaId, entrega }: { empresaId: string
   const p = entrega.pagamento;
   if (!p) return null;
   if (entrega.substituida) {
-    return <p className="mt-1 text-xs text-slate-500">Esta guia foi substituída por uma guia atualizada e fica apenas no histórico.</p>;
+    return <p className="mt-1 text-xs text-texto-secundario">Esta guia foi substituída por uma guia atualizada e fica apenas no histórico.</p>;
   }
   const vencidaSemPagamento = entrega.bloqueio?.codigo === 'GUIA_VENCIDA';
   return (
@@ -102,7 +102,7 @@ export function PagamentoGuiaCliente({ empresaId, entrega }: { empresaId: string
         </Alerta>
       )}
       {p.controle && (
-        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-texto-secundario">
           <BadgePagamento status={p.status} />
           {entrega.vencida && !vencidaSemPagamento && <BadgeGuiaVencida />}
           {p.data && <span>Pago em {formatarData(p.data)}</span>}
@@ -133,12 +133,12 @@ export function PagamentoGuiaCliente({ empresaId, entrega }: { empresaId: string
 
 function ListaComprovantes({ arquivos, url }: { arquivos: ArquivoInfo[]; url: (a: ArquivoInfo) => string }) {
   return (
-    <ul className="space-y-0.5 text-xs text-slate-600">
+    <ul className="space-y-0.5 text-xs text-texto-secundario">
       {arquivos.map((a) => (
         <li key={a.id} className="flex flex-wrap items-center gap-1">
-          <Paperclip className="h-3.5 w-3.5 text-slate-400" /> Comprovante: {a.nome}
-          {a.criadoEm && <span className="text-slate-400">· {formatarDataHora(a.criadoEm)}</span>}
-          {a.enviadoPor && <span className="text-slate-400">· {a.enviadoPor}</span>}
+          <Paperclip className="h-3.5 w-3.5 text-texto-terciario" /> Comprovante: {a.nome}
+          {a.criadoEm && <span className="text-texto-terciario">· {formatarDataHora(a.criadoEm)}</span>}
+          {a.enviadoPor && <span className="text-texto-terciario">· {a.enviadoPor}</span>}
           <AcoesArquivo url={url(a)} nome={a.nome} compacto />
         </li>
       ))}
@@ -149,9 +149,9 @@ function ListaComprovantes({ arquivos, url }: { arquivos: ArquivoInfo[]; url: (a
 function SeletorComprovante({ arquivo, aoMudar, obrigatorio }: { arquivo: File | null; aoMudar: (f: File | null) => void; obrigatorio?: boolean }) {
   return (
     <label className="block text-sm">
-      <span className="font-medium text-slate-700">Comprovante {obrigatorio ? '' : '(opcional)'}</span>
+      <span className="font-medium text-texto">Comprovante {obrigatorio ? '' : '(opcional)'}</span>
       <input type="file" accept={ACEITA_COMPROVANTE} className="mt-1 block w-full text-sm" aria-label="Comprovante" onChange={(e) => aoMudar(e.target.files?.[0] ?? null)} />
-      <span className="mt-0.5 block text-xs text-slate-500">PDF ou imagem (PNG/JPG).{arquivo ? ` Selecionado: ${arquivo.name}` : ''}</span>
+      <span className="mt-0.5 block text-xs text-texto-secundario">PDF ou imagem (PNG/JPG).{arquivo ? ` Selecionado: ${arquivo.name}` : ''}</span>
     </label>
   );
 }
@@ -183,14 +183,14 @@ function ModalInformarPagamento({ aberto, aoFechar, empresaId, entrega }: { aber
         </>
       }
     >
-      <p className="mb-3 text-sm text-slate-600">
+      <p className="mb-3 text-sm text-texto-secundario">
         <strong>{entrega.titulo}</strong>
         {entrega.vencimento && ` · vencimento ${formatarData(entrega.vencimento)}`}
       </p>
       <div className="space-y-3">
         <Campo rotulo="Data do pagamento" type="date" max={hojeIso()} value={data} onChange={(e) => setData(e.target.value)} obrigatorio />
         <SeletorComprovante arquivo={arquivo} aoMudar={setArquivo} />
-        <p className="text-xs text-slate-500">O escritório confere o comprovante e confirma o pagamento. Você pode anexar o comprovante depois.</p>
+        <p className="text-xs text-texto-secundario">O escritório confere o comprovante e confirma o pagamento. Você pode anexar o comprovante depois.</p>
       </div>
     </Modal>
   );
@@ -221,7 +221,7 @@ function ModalAnexarComprovante({ aberto, aoFechar, empresaId, entrega }: { aber
         </>
       }
     >
-      <p className="mb-3 text-sm text-slate-600">
+      <p className="mb-3 text-sm text-texto-secundario">
         <strong>{entrega.titulo}</strong>
       </p>
       <SeletorComprovante arquivo={arquivo} aoMudar={setArquivo} obrigatorio />
@@ -248,7 +248,7 @@ function ModalSolicitarNovaGuia({ aberto, aoFechar, empresaId, entrega }: { aber
         </>
       }
     >
-      <p className="mb-3 text-sm text-slate-600">
+      <p className="mb-3 text-sm text-texto-secundario">
         A guia <strong>{entrega.titulo}</strong> venceu em {formatarData(entrega.vencimento)}. O escritório será avisado para preparar uma guia atualizada.
       </p>
       <CampoTexto rotulo="Mensagem ao escritório (opcional)" rows={3} maxLength={1000} value={mensagem} onChange={(e) => setMensagem(e.target.value)} />
@@ -309,13 +309,13 @@ export function PagamentoGuiaInterno({ entrega, podeOperar, aoAtualizar }: { ent
   const pedidosAbertos = entrega.pedidos.filter((p) => p.status === 'ABERTO');
 
   return (
-    <div className="mt-2 rounded-lg border border-slate-200 bg-slate-50/60 p-3 text-sm" data-testid="pagamento-guia">
+    <div className="mt-2 rounded-lg border border-borda bg-superficie-elevada/60 p-3 text-sm" data-testid="pagamento-guia">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs font-semibold tracking-wide text-slate-500 uppercase">Pagamento</span>
+        <span className="text-xs font-semibold tracking-wide text-texto-secundario uppercase">Pagamento</span>
         {entrega.substituidaEm ? (
           <Badge cor="cinza">Substituída em {formatarData(entrega.substituidaEm)}</Badge>
         ) : !entrega.controlePagamento ? (
-          <span className="text-xs text-slate-500">Sem controle de pagamento (guia anterior ao controle).</span>
+          <span className="text-xs text-texto-secundario">Sem controle de pagamento (guia anterior ao controle).</span>
         ) : (
           <>
             <BadgePagamento status={s} />
@@ -324,7 +324,7 @@ export function PagamentoGuiaInterno({ entrega, podeOperar, aoAtualizar }: { ent
         )}
       </div>
       {entrega.controlePagamento && (
-        <dl className="mt-2 grid gap-x-4 gap-y-1 text-xs text-slate-600 sm:grid-cols-2">
+        <dl className="mt-2 grid gap-x-4 gap-y-1 text-xs text-texto-secundario sm:grid-cols-2">
           {entrega.pagamentoData && (
             <div>
               Pago em <strong>{formatarData(entrega.pagamentoData)}</strong>
@@ -343,7 +343,7 @@ export function PagamentoGuiaInterno({ entrega, podeOperar, aoAtualizar }: { ent
               {entrega.pagamentoConfirmadoPor && ` por ${entrega.pagamentoConfirmadoPor.nome}`}
             </div>
           )}
-          {s === 'NAO_INFORMADO' && entrega.pagamentoRecusaMotivo && <div className="text-amber-800">Última recusa: {entrega.pagamentoRecusaMotivo}</div>}
+          {s === 'NAO_INFORMADO' && entrega.pagamentoRecusaMotivo && <div className="text-atencao">Última recusa: {entrega.pagamentoRecusaMotivo}</div>}
         </dl>
       )}
       {entrega.comprovantes.length > 0 && (
@@ -383,7 +383,7 @@ export function PagamentoGuiaInterno({ entrega, podeOperar, aoAtualizar }: { ent
         </Alerta>
       ))}
       {entrega.historicoPagamento.length > 0 && (
-        <details className="mt-2 text-xs text-slate-500">
+        <details className="mt-2 text-xs text-texto-secundario">
           <summary className="cursor-pointer">Histórico do pagamento ({entrega.historicoPagamento.length})</summary>
           <ol className="mt-1 space-y-0.5">
             {entrega.historicoPagamento.map((h) => (
@@ -413,7 +413,7 @@ export function PagamentoGuiaInterno({ entrega, podeOperar, aoAtualizar }: { ent
           </>
         }
       >
-        <p className="mb-3 text-sm text-slate-600">O pagamento volta para “não informado” e o cliente é notificado com o motivo.</p>
+        <p className="mb-3 text-sm text-texto-secundario">O pagamento volta para “não informado” e o cliente é notificado com o motivo.</p>
         <CampoTexto rotulo="Motivo" obrigatorio rows={3} value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Ex.: o comprovante enviado é de outra guia." />
       </Modal>
       <Modal

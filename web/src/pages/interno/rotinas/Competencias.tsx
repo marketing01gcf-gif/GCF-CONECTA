@@ -62,7 +62,7 @@ export function Competencias() {
             <Botao className="w-full" icone={<FolderInput className="h-4 w-4" />} carregando={m.isPending} onClick={() => m.mutate()}>
               Abrir {rotuloDeChave(competencia)}
             </Botao>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-texto-secundario">
               Pode ser executado mais de uma vez: só cria o que ainda não existe (por exemplo, rotinas de empresas cadastradas depois). A abertura automática no dia 1º pode ser ligada em Configurações.
             </p>
           </div>
@@ -84,7 +84,7 @@ export function Competencias() {
                     <th>Aberta em</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-borda">
                   {comps.data.map((c) => (
                     <tr key={c.id}>
                       <td>
@@ -94,11 +94,11 @@ export function Competencias() {
                       </td>
                       <td>{c.total}</td>
                       <td>
-                        <div className="flex h-3 w-full max-w-xs overflow-hidden rounded-full bg-slate-100" title={STATUS_ROTINA.map((s) => `${ROTULO_STATUS_ROTINA[s]}: ${c.porStatus[s] ?? 0}`).join('\n')}>
+                        <div className="flex h-3 w-full max-w-xs overflow-hidden rounded-full bg-superficie-elevada" title={STATUS_ROTINA.map((s) => `${ROTULO_STATUS_ROTINA[s]}: ${c.porStatus[s] ?? 0}`).join('\n')}>
                           {STATUS_ROTINA.map((s) => {
                             const n = c.porStatus[s] ?? 0;
                             if (!n || !c.total) return null;
-                            const cor = { cinza: 'bg-slate-400', ambar: 'bg-amber-400', azul: 'bg-blue-500', indigo: 'bg-indigo-500', verde: 'bg-green-500', verdeEscuro: 'bg-emerald-700' }[COR_STATUS_ROTINA[s] as string];
+                            const cor = { cinza: 'bg-texto-terciario', ambar: 'bg-atencao-solido', azul: 'bg-info-solido', indigo: 'bg-andamento-solido', verde: 'bg-sucesso-solido/55', verdeEscuro: 'bg-sucesso-solido' }[COR_STATUS_ROTINA[s] as string];
                             return <span key={s} className={cor} style={{ width: `${(n / c.total) * 100}%` }} />;
                           })}
                         </div>

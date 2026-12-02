@@ -94,10 +94,10 @@ export function Divergencias() {
         </select>
         <div className="flex items-center gap-3">
           <Checkbox rotulo="Somente minha carteira" checked={minhaCarteira} onChange={(e) => definir({ minhaCarteira: e.target.checked ? 'true' : 'false' })} />
-          {isFetching && <span className="text-xs text-slate-400">atualizando...</span>}
+          {isFetching && <span className="text-xs text-texto-terciario">atualizando...</span>}
         </div>
       </div>
-      <div className="rounded-xl border border-slate-200 bg-white">
+      <div className="rounded-xl border border-borda bg-superficie">
         {isLoading ? (
           <Carregando />
         ) : error ? (
@@ -118,7 +118,7 @@ export function Divergencias() {
                     {status === 'ABERTA' && <th />}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-borda">
                   {data!.itens.map((d) => (
                     <tr key={d.id}>
                       <td>
@@ -128,14 +128,14 @@ export function Divergencias() {
                         <Link to={`/interno/rotinas/${d.rotina.id}`} className="link">
                           {d.empresa.razaoSocial}
                         </Link>
-                        <p className="text-xs text-slate-500">
+                        <p className="text-xs text-texto-secundario">
                           {d.rotina.nome} · {d.rotina.competencia} · <span className="font-mono">{formatarCnpj(d.empresa.cnpj)}</span>
                         </p>
                       </td>
-                      <td className="text-sm">{d.responsavel?.nome ?? <span className="text-slate-400">—</span>}</td>
+                      <td className="text-sm">{d.responsavel?.nome ?? <span className="text-texto-terciario">—</span>}</td>
                       <td className="max-w-md">
-                        <p className="text-sm font-medium text-slate-800">{rotuloTipoDivergencia(d.tipo)}</p>
-                        <p className="text-xs text-slate-600">{d.mensagem}</p>
+                        <p className="text-sm font-medium text-texto">{rotuloTipoDivergencia(d.tipo)}</p>
+                        <p className="text-xs text-texto-secundario">{d.mensagem}</p>
                       </td>
                       <td className="text-xs">
                         {status === 'ABERTA' ? (
@@ -143,8 +143,8 @@ export function Divergencias() {
                         ) : (
                           <>
                             <p className="font-medium">{d.resolucao === 'AUTOMATICA' ? 'Resolvida automaticamente' : `Resolvida por ${d.resolvidaPor ?? '—'}`}</p>
-                            <p className="text-slate-500">{formatarDataHora(d.resolvidaEm)}</p>
-                            {d.resolucao === 'MANUAL' && d.conclusao && <p className="mt-1 text-slate-700">“{d.conclusao}”</p>}
+                            <p className="text-texto-secundario">{formatarDataHora(d.resolvidaEm)}</p>
+                            {d.resolucao === 'MANUAL' && d.conclusao && <p className="mt-1 text-texto">“{d.conclusao}”</p>}
                           </>
                         )}
                       </td>

@@ -234,3 +234,85 @@ O controle detalhado de parcelamentos **não foi implementado** (pedido da espec
   3. Regras de risco como **divergências novas** no motor existente (ex.: parcelas consecutivas sem pagamento informado, próximo da rescisão), com gravidade e alerta pelo mesmo mecanismo do Bloco 3.
   4. Cadastro manual ou por planilha (como a importação de empresas), **sem integração direta** com e-CAC/PGFN/SEFAZ, mantendo a linha das demais importações.
 - Os indicadores (D130) e a inadimplência (D126) já passariam a enxergar as parcelas sem mudança, porque partem da `Entrega` do tipo GUIA.
+
+## Bloco 8 — Ajustes para a apresentação e o piloto
+
+| # | Decisão | Motivo |
+|---|---|---|
+| D134 | **Tema escuro único (8.1)**, em todas as telas (login e telas públicas, menu, painéis, tabelas, modais, formulários, selos, avisos, calendário e gráficos). As telas usam só **tokens semânticos** do `@theme` em `web/src/index.css`: `fundo` (#0b1220, azul-marinho), `superficie` (#111b2e, cartões e menus), `superficie-elevada` (#1a2740, cabeçalhos de tabela, áreas internas, hover), `borda` (#26354f), `borda-forte` (#5d73a0, campos e botões secundários), `texto` (#f1f5fb, títulos), `texto-secundario` (#a9b7cd), `texto-terciario` (#8798b3), `destaque` (#5cb6ff, botões, seleção, links e ações), `destaque-hover` (#8ccdff), `destaque-suave` (#12304f, item de menu ativo e seleção) e `sobre-destaque` (#061325, texto sobre cores sólidas). A troca foi feita por um mapeamento revisado das classes antigas (slate/marca/white → tokens), sem mudar o layout: os prints antes/depois têm as mesmas dimensões. Não há alternância claro/escuro. Ficaram **iguais**: os modelos de e-mail, o PDF de demonstração, o logo provisório e o `theme-color` do `index.html` (ligado ao PWA, que está com outra pessoa). | Pedido 8.1 (visual limpo: fundos azul-marinho/grafite, cartões e menus em azul-escuro, azul-claro para destaque). Tokens em um só lugar facilitam ajustar a identidade depois. |
+| D135 | **Cores de status no escuro** mantêm o significado — sucesso = verde, atenção = âmbar, perigo = vermelho, informação = azul, em andamento = índigo — em quatro papéis cada: texto/ícone (`sucesso`), fundo (`sucesso-fundo`), borda (`sucesso-borda`) e sólido (`sucesso-solido`). Selos e avisos usam fundo escuro + texto claro da mesma família; botões "perigo"/"sucesso", avisos rápidos (toasts) e o selo "verde-escuro" (recebimento confirmado, pago, pagamento confirmado) usam o sólido com texto escuro (`sobre-destaque`), como o botão principal. O texto dos avisos é `texto` e só o ícone leva a cor do status. Botões desabilitados ficam com 50% de opacidade. | Significado consistente com o tema claro; a cor nunca é o único sinal (selos têm texto e os avisos têm ícone). |
+| D136 | **Gráficos (Indicadores) e calendário no escuro**: as mesmas três cores (azul, laranja, verde-água; slots 1–3 da paleta categórica validada) nos degraus para fundo escuro — `#338ced`, `#e76624`, `#00a888` (`web/src/lib/tema.ts`). Validação na superfície dos cartões (#111b2e), todos os pares: faixa de luminosidade, croma, separação para daltonismo (pior par ΔE 12,8), visão normal (pior par ΔE 19,4) e contraste ≥ 3:1 — todas aprovadas; também ≥ 3:1 sobre `fundo` e `superficie-elevada`. Grade = `borda`, eixo = `borda-forte`; rótulos de eixo, legenda, rótulo do último ponto e dicas (tooltip) usam as tintas do tema, nunca a cor da série; o miolo dos marcadores das linhas é a cor da superfície. | Gráficos legíveis no escuro sem criar uma paleta nova (D50 continua valendo: três cores e a forma de losango para a data recomendada). |
+| D137 | **Validação de contraste automatizada**: `npm run contraste` (`scripts/contraste.ts`) lê os tokens do `index.css` e as séries do `tema.ts` e confere 66 pares — texto ≥ 4,5:1 (WCAG AA) e bordas de campo, contorno de foco, marcadores e séries ≥ 3:1 — e falha se algum ficar abaixo; o mesmo teste roda no vitest (`server/tests/contraste.test.ts`). Os prints antes/depois ficam em `e2e/prints/visual/` (fora do git): o roteiro `e2e/07-visual.spec.ts` grava a etapa de `VISUAL_ETAPA` (padrão "depois") e o preparo do e2e preserva essa pasta. Pares validados na tabela abaixo. | Pedido 8.1: contraste AA validado por script, com os pares registrados. |
+
+### Pares de contraste validados (8.1)
+
+| Frente | Fundo | Razão | Mínimo | Uso |
+|---|---|---|---|---|
+| texto `#f1f5fb` | fundo `#0b1220` | 17,11:1 | 4,5:1 | títulos e texto principal |
+| texto-secundario `#a9b7cd` | fundo `#0b1220` | 9,22:1 | 4,5:1 | texto secundário, cabeçalho de tabela |
+| texto-terciario `#8798b3` | fundo `#0b1220` | 6,39:1 | 4,5:1 | texto de apoio, placeholder, "—" |
+| destaque `#5cb6ff` | fundo `#0b1220` | 8,55:1 | 4,5:1 | links e ações |
+| texto `#f1f5fb` | superficie `#111b2e` | 15,73:1 | 4,5:1 | títulos e texto principal |
+| texto-secundario `#a9b7cd` | superficie `#111b2e` | 8,48:1 | 4,5:1 | texto secundário, cabeçalho de tabela |
+| texto-terciario `#8798b3` | superficie `#111b2e` | 5,88:1 | 4,5:1 | texto de apoio, placeholder, "—" |
+| destaque `#5cb6ff` | superficie `#111b2e` | 7,86:1 | 4,5:1 | links e ações |
+| texto `#f1f5fb` | superficie-elevada `#1a2740` | 13,63:1 | 4,5:1 | títulos e texto principal |
+| texto-secundario `#a9b7cd` | superficie-elevada `#1a2740` | 7,34:1 | 4,5:1 | texto secundário, cabeçalho de tabela |
+| texto-terciario `#8798b3` | superficie-elevada `#1a2740` | 5,09:1 | 4,5:1 | texto de apoio, placeholder, "—" |
+| destaque `#5cb6ff` | superficie-elevada `#1a2740` | 6,81:1 | 4,5:1 | links e ações |
+| destaque-hover `#8ccdff` | superficie `#111b2e` | 10,07:1 | 4,5:1 | link em foco/hover |
+| destaque `#5cb6ff` | destaque-suave `#12304f` | 6,14:1 | 4,5:1 | item de menu ativo, selo da marca |
+| texto `#f1f5fb` | destaque-suave `#12304f` | 12,29:1 | 4,5:1 | linha/opção selecionada |
+| texto-secundario `#a9b7cd` | destaque-suave `#12304f` | 6,62:1 | 4,5:1 | texto secundário em seleção |
+| sobre-destaque `#061325` | destaque `#5cb6ff` | 8,50:1 | 4,5:1 | botão primário, dia de hoje |
+| sobre-destaque `#061325` | destaque-hover `#8ccdff` | 10,90:1 | 4,5:1 | botão primário (hover) |
+| sucesso `#5fd9a0` | sucesso-fundo `#0e2b24` | 8,58:1 | 4,5:1 | selo e ícone de sucesso |
+| sucesso `#5fd9a0` | superficie `#111b2e` | 9,77:1 | 4,5:1 | texto de sucesso em cartão |
+| sucesso `#5fd9a0` | superficie-elevada `#1a2740` | 8,46:1 | 4,5:1 | texto de sucesso em área elevada |
+| texto `#f1f5fb` | sucesso-fundo `#0e2b24` | 13,81:1 | 4,5:1 | texto de aviso (sucesso) |
+| texto-secundario `#a9b7cd` | sucesso-fundo `#0e2b24` | 7,44:1 | 4,5:1 | texto secundário em linha de sucesso |
+| sobre-destaque `#061325` | sucesso-solido `#3ccf8e` | 9,32:1 | 4,5:1 | botão/aviso sólido (sucesso) |
+| sucesso-solido `#3ccf8e` | superficie `#111b2e` | 8,61:1 | 3:1 | marcador de sucesso |
+| atencao `#f6c560` | atencao-fundo `#2c230e` | 9,66:1 | 4,5:1 | selo e ícone de atencao |
+| atencao `#f6c560` | superficie `#111b2e` | 10,72:1 | 4,5:1 | texto de atencao em cartão |
+| atencao `#f6c560` | superficie-elevada `#1a2740` | 9,28:1 | 4,5:1 | texto de atencao em área elevada |
+| texto `#f1f5fb` | atencao-fundo `#2c230e` | 14,18:1 | 4,5:1 | texto de aviso (atencao) |
+| texto-secundario `#a9b7cd` | atencao-fundo `#2c230e` | 7,64:1 | 4,5:1 | texto secundário em linha de atencao |
+| sobre-destaque `#061325` | atencao-solido `#f2b53a` | 10,15:1 | 4,5:1 | botão/aviso sólido (atencao) |
+| atencao-solido `#f2b53a` | superficie `#111b2e` | 9,38:1 | 3:1 | marcador de atencao |
+| perigo `#ff8f8f` | perigo-fundo `#36161b` | 7,44:1 | 4,5:1 | selo e ícone de perigo |
+| perigo `#ff8f8f` | superficie `#111b2e` | 7,85:1 | 4,5:1 | texto de perigo em cartão |
+| perigo `#ff8f8f` | superficie-elevada `#1a2740` | 6,80:1 | 4,5:1 | texto de perigo em área elevada |
+| texto `#f1f5fb` | perigo-fundo `#36161b` | 14,91:1 | 4,5:1 | texto de aviso (perigo) |
+| texto-secundario `#a9b7cd` | perigo-fundo `#36161b` | 8,03:1 | 4,5:1 | texto secundário em linha de perigo |
+| sobre-destaque `#061325` | perigo-solido `#ff7a7a` | 7,38:1 | 4,5:1 | botão/aviso sólido (perigo) |
+| perigo-solido `#ff7a7a` | superficie `#111b2e` | 6,82:1 | 3:1 | marcador de perigo |
+| info `#82c8ff` | info-fundo `#0f2748` | 8,30:1 | 4,5:1 | selo e ícone de info |
+| info `#82c8ff` | superficie `#111b2e` | 9,55:1 | 4,5:1 | texto de info em cartão |
+| info `#82c8ff` | superficie-elevada `#1a2740` | 8,28:1 | 4,5:1 | texto de info em área elevada |
+| texto `#f1f5fb` | info-fundo `#0f2748` | 13,67:1 | 4,5:1 | texto de aviso (info) |
+| texto-secundario `#a9b7cd` | info-fundo `#0f2748` | 7,37:1 | 4,5:1 | texto secundário em linha de info |
+| sobre-destaque `#061325` | info-solido `#5aa9f0` | 7,42:1 | 4,5:1 | botão/aviso sólido (info) |
+| info-solido `#5aa9f0` | superficie `#111b2e` | 6,86:1 | 3:1 | marcador de info |
+| andamento `#b4b2ff` | andamento-fundo `#1f1e4b` | 7,99:1 | 4,5:1 | selo e ícone de andamento |
+| andamento `#b4b2ff` | superficie `#111b2e` | 8,81:1 | 4,5:1 | texto de andamento em cartão |
+| andamento `#b4b2ff` | superficie-elevada `#1a2740` | 7,64:1 | 4,5:1 | texto de andamento em área elevada |
+| texto `#f1f5fb` | andamento-fundo `#1f1e4b` | 14,26:1 | 4,5:1 | texto de aviso (andamento) |
+| texto-secundario `#a9b7cd` | andamento-fundo `#1f1e4b` | 7,69:1 | 4,5:1 | texto secundário em linha de andamento |
+| sobre-destaque `#061325` | andamento-solido `#8f8cf5` | 6,42:1 | 4,5:1 | botão/aviso sólido (andamento) |
+| andamento-solido `#8f8cf5` | superficie `#111b2e` | 5,93:1 | 3:1 | marcador de andamento |
+| borda-forte `#5d73a0` | fundo `#0b1220` | 3,95:1 | 3:1 | borda de campo, chave liga/desliga |
+| borda-forte `#5d73a0` | superficie `#111b2e` | 3,63:1 | 3:1 | borda de campo, chave liga/desliga |
+| borda-forte `#5d73a0` | superficie-elevada `#1a2740` | 3,14:1 | 3:1 | borda de campo, chave liga/desliga |
+| destaque `#5cb6ff` | superficie `#111b2e` | 7,86:1 | 3:1 | contorno de foco |
+| #338ced | fundo `#0b1220` | 5,45:1 | 3:1 | série 1 (gráficos e calendário) |
+| #338ced | superficie `#111b2e` | 5,01:1 | 3:1 | série 1 (gráficos e calendário) |
+| #338ced | superficie-elevada `#1a2740` | 4,34:1 | 3:1 | série 1 (gráficos e calendário) |
+| #e76624 | fundo `#0b1220` | 5,64:1 | 3:1 | série 2 (gráficos e calendário) |
+| #e76624 | superficie `#111b2e` | 5,18:1 | 3:1 | série 2 (gráficos e calendário) |
+| #e76624 | superficie-elevada `#1a2740` | 4,49:1 | 3:1 | série 2 (gráficos e calendário) |
+| #00a888 | fundo `#0b1220` | 6,20:1 | 3:1 | série 3 (gráficos e calendário) |
+| #00a888 | superficie `#111b2e` | 5,70:1 | 3:1 | série 3 (gráficos e calendário) |
+| #00a888 | superficie-elevada `#1a2740` | 4,94:1 | 3:1 | série 3 (gráficos e calendário) |
+
+66 pares verificados por `npm run contraste`; nenhum abaixo do mínimo.

@@ -63,7 +63,7 @@ export function SolicitarAcesso() {
             {resultado && (
               <Alerta tipo={resultado.tipo}>
                 {resultado.texto}
-                {resultado.aviso && <p className="mt-1 text-amber-800">{resultado.aviso}</p>}
+                {resultado.aviso && <p className="mt-1 text-atencao">{resultado.aviso}</p>}
                 {resultado.empresaId && (
                   <Botao tamanho="sm" className="mt-2" onClick={() => navigate(`/empresas/${resultado.empresaId}`)}>
                     Abrir empresa
@@ -115,13 +115,13 @@ export function SolicitarAcesso() {
                     <th>Data</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-borda">
                   {vinculos.data!.map((v) => (
                     <tr key={v.id}>
                       <td>
                         <p className="font-mono text-xs">{formatarCnpj(v.cnpj)}</p>
-                        {v.empresa && <p className="font-medium text-slate-800">{v.empresa.razaoSocial}</p>}
-                        {v.motivo && <p className="text-xs text-red-700">Motivo: {v.motivo}</p>}
+                        {v.empresa && <p className="font-medium text-texto">{v.empresa.razaoSocial}</p>}
+                        {v.motivo && <p className="text-xs text-perigo">Motivo: {v.motivo}</p>}
                       </td>
                       <td>{ROTULO_PERFIL_EXTERNO[v.perfil]}</td>
                       <td>

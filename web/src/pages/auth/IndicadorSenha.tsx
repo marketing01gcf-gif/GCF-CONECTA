@@ -13,7 +13,7 @@ export function IndicadorSenha({ senha }: { senha: string }) {
       {REGRAS.map((r) => {
         const ok = r.ok(senha);
         return (
-          <li key={r.texto} className={ok ? 'flex items-center gap-1 text-emerald-700' : 'flex items-center gap-1 text-slate-500'}>
+          <li key={r.texto} className={ok ? 'flex items-center gap-1 text-sucesso' : 'flex items-center gap-1 text-texto-secundario'}>
             {ok ? <Check className="h-3 w-3" /> : <Circle className="h-3 w-3" />} {r.texto}
           </li>
         );

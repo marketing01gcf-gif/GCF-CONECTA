@@ -1,21 +1,58 @@
 @import "tailwindcss";
 
 /*
- * Tema do portal. Para aplicar a identidade visual do GCF, ajuste apenas as
- * variáveis "--color-marca-*" (cor principal) e, se quiser, a fonte.
- * As cores de status ficam fixas para manter o significado consistente.
+ * Tema do portal (Bloco 8.1 — tema escuro).
+ * As telas usam só estes tokens semânticos (bg-superficie, text-texto-secundario, border-borda,
+ * bg-destaque...). Para ajustar a identidade visual, mude os valores aqui e rode
+ * `npm run contraste`: o script confere os pares de texto (AA, 4,5:1) e de bordas e
+ * marcadores (3:1) e falha se algum ficar abaixo.
+ * As cores de status mantêm o significado (sucesso = verde, atenção = âmbar, perigo = vermelho,
+ * informação = azul, em andamento = índigo) e vêm em quatro papéis: texto/ícone, fundo, borda e sólido.
  */
 @theme {
-  --color-marca-50: #eef5fb;
-  --color-marca-100: #d6e7f5;
-  --color-marca-200: #aecfeb;
-  --color-marca-300: #7cb0dc;
-  --color-marca-400: #4a8dc9;
-  --color-marca-500: #2a70b0;
-  --color-marca-600: #1b5a95;
-  --color-marca-700: #0f4c81;
-  --color-marca-800: #0c3b64;
-  --color-marca-900: #0a2e4e;
+  /* Planos */
+  --color-fundo: #0b1220;
+  --color-superficie: #111b2e;
+  --color-superficie-elevada: #1a2740;
+  --color-borda: #26354f;
+  --color-borda-forte: #5d73a0;
+
+  /* Texto */
+  --color-texto: #f1f5fb;
+  --color-texto-secundario: #a9b7cd;
+  --color-texto-terciario: #8798b3;
+
+  /* Destaque (botões, seleção, links e ações) */
+  --color-destaque: #5cb6ff;
+  --color-destaque-hover: #8ccdff;
+  --color-destaque-suave: #12304f;
+  --color-sobre-destaque: #061325;
+
+  /* Status: texto/ícone, fundo, borda e sólido (marcadores, botões e avisos) */
+  --color-sucesso: #5fd9a0;
+  --color-sucesso-fundo: #0e2b24;
+  --color-sucesso-borda: #1f5a46;
+  --color-sucesso-solido: #3ccf8e;
+
+  --color-atencao: #f6c560;
+  --color-atencao-fundo: #2c230e;
+  --color-atencao-borda: #6b531f;
+  --color-atencao-solido: #f2b53a;
+
+  --color-perigo: #ff8f8f;
+  --color-perigo-fundo: #36161b;
+  --color-perigo-borda: #6e2b33;
+  --color-perigo-solido: #ff7a7a;
+
+  --color-info: #82c8ff;
+  --color-info-fundo: #0f2748;
+  --color-info-borda: #24497a;
+  --color-info-solido: #5aa9f0;
+
+  --color-andamento: #b4b2ff;
+  --color-andamento-fundo: #1f1e4b;
+  --color-andamento-borda: #3d3b86;
+  --color-andamento-solido: #8f8cf5;
 
   --font-sans: "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
 }
@@ -23,32 +60,36 @@
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
+    color-scheme: dark;
   }
   body {
-    @apply bg-slate-50 text-slate-800 antialiased;
+    @apply bg-fundo text-texto antialiased;
   }
   :focus-visible {
-    @apply outline-2 outline-offset-2 outline-marca-500;
+    @apply outline-2 outline-offset-2 outline-destaque;
+  }
+  ::selection {
+    @apply bg-destaque text-sobre-destaque;
   }
 }
 
 @layer components {
   .campo-input {
-    @apply block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-xs placeholder:text-slate-400 focus:border-marca-500 focus:ring-2 focus:ring-marca-200 focus:outline-none disabled:bg-slate-100 disabled:text-slate-500;
+    @apply block w-full rounded-lg border border-borda-forte bg-fundo px-3 py-2 text-sm text-texto shadow-xs placeholder:text-texto-terciario focus:border-destaque focus:ring-2 focus:ring-destaque/30 focus:outline-none disabled:bg-superficie-elevada disabled:text-texto-terciario;
   }
   .tabela {
-    @apply min-w-full divide-y divide-slate-200 text-sm;
+    @apply min-w-full divide-y divide-borda text-sm;
   }
   .tabela th {
-    @apply bg-slate-50 px-3 py-2 text-left text-xs font-semibold tracking-wide text-slate-600 uppercase;
+    @apply bg-superficie-elevada px-3 py-2 text-left text-xs font-semibold tracking-wide text-texto-secundario uppercase;
   }
   .tabela td {
-    @apply px-3 py-2.5 align-top text-slate-700;
+    @apply px-3 py-2.5 align-top text-texto;
   }
   .tabela tbody tr {
-    @apply hover:bg-slate-50;
+    @apply hover:bg-superficie-elevada/60;
   }
   .link {
-    @apply font-medium text-marca-700 hover:text-marca-900 hover:underline;
+    @apply font-medium text-destaque hover:text-destaque-hover hover:underline;
   }
 }

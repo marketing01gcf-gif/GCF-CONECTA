@@ -55,20 +55,20 @@ export function Configuracoes() {
           ) : error ? (
             <EstadoErro erro={error} tentarNovamente={refetch} />
           ) : (
-            <ul className="divide-y divide-slate-100">
+            <ul className="divide-y divide-borda">
               {data!.map((c) => (
                 <li key={c.chave} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
                   <div className="min-w-0">
-                    <p className="font-medium text-slate-800">{c.descricao}</p>
-                    <p className="text-xs text-slate-400">
+                    <p className="font-medium text-texto">{c.descricao}</p>
+                    <p className="text-xs text-texto-terciario">
                       <code>{c.chave}</code> · padrão: {String(c.padrao)}
                     </p>
                   </div>
                   {c.tipo === 'boolean' ? (
                     <label className="inline-flex cursor-pointer items-center gap-2">
                       <input type="checkbox" className="peer sr-only" checked={c.valor as boolean} onChange={(e) => salvar.mutate({ chave: c.chave, valor: e.target.checked })} />
-                      <span className="relative h-6 w-11 rounded-full bg-slate-300 transition peer-checked:bg-marca-700 after:absolute after:top-0.5 after:left-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:transition peer-checked:after:translate-x-5" />
-                      <span className="w-14 text-sm text-slate-600">{c.valor ? 'Sim' : 'Não'}</span>
+                      <span className="relative h-6 w-11 rounded-full bg-borda-forte transition peer-checked:bg-destaque after:absolute after:top-0.5 after:left-0.5 after:h-5 after:w-5 after:rounded-full after:bg-texto after:transition peer-checked:after:translate-x-5" />
+                      <span className="w-14 text-sm text-texto-secundario">{c.valor ? 'Sim' : 'Não'}</span>
                     </label>
                   ) : (
                     <input
@@ -90,12 +90,12 @@ export function Configuracoes() {
         </Cartao>
 
         <Cartao semPadding titulo="Rotinas automáticas">
-          <ul className="divide-y divide-slate-100">
+          <ul className="divide-y divide-borda">
             {(tarefas.data ?? []).map((t) => (
               <li key={t.nome} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
                 <div>
-                  <p className="font-medium text-slate-800">{t.descricao}</p>
-                  <p className="text-xs text-slate-400">
+                  <p className="font-medium text-texto">{t.descricao}</p>
+                  <p className="text-xs text-texto-terciario">
                     <code>{t.nome}</code> · agendamento (cron): <code>{t.expressao}</code>
                   </p>
                 </div>
@@ -105,7 +105,7 @@ export function Configuracoes() {
               </li>
             ))}
           </ul>
-          <p className="px-4 py-3 text-xs text-slate-500">Os agendamentos rodam no fuso America/Fortaleza quando JOBS_ATIVOS=true. Os alertas nunca são enviados duas vezes para o mesmo evento.</p>
+          <p className="px-4 py-3 text-xs text-texto-secundario">Os agendamentos rodam no fuso America/Fortaleza quando JOBS_ATIVOS=true. Os alertas nunca são enviados duas vezes para o mesmo evento.</p>
         </Cartao>
       </div>
     </>

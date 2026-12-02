@@ -148,24 +148,24 @@ function PreferenciaEntregaEmpresa({ empresa: e, podeEditar, aoEditar }: { empre
       }
     >
       <div data-testid="ficha-preferencia">
-        <p className="font-medium text-slate-800">{descricao ? `Receber ${descricao}` : 'Sem preferência — vale a regra geral do escritório'}</p>
-        {e.preferenciaEntregaObservacao && <p className="mt-1 text-sm text-slate-600">{e.preferenciaEntregaObservacao}</p>}
-        {e.preferenciaAtualizadaEm && <p className="mt-1 text-xs text-slate-400">Atualizada em {formatarDataHora(e.preferenciaAtualizadaEm)}</p>}
-        <p className="mt-2 text-xs text-slate-500">
+        <p className="font-medium text-texto">{descricao ? `Receber ${descricao}` : 'Sem preferência — vale a regra geral do escritório'}</p>
+        {e.preferenciaEntregaObservacao && <p className="mt-1 text-sm text-texto-secundario">{e.preferenciaEntregaObservacao}</p>}
+        {e.preferenciaAtualizadaEm && <p className="mt-1 text-xs text-texto-terciario">Atualizada em {formatarDataHora(e.preferenciaAtualizadaEm)}</p>}
+        <p className="mt-2 text-xs text-texto-secundario">
           A data recomendada de entrega de cada rotina é a mais cedo entre a regra geral e esta preferência. Alterar a preferência recalcula as rotinas ainda não disponibilizadas. O cliente não vê esta informação.
         </p>
       </div>
-      <h3 className="mt-4 mb-2 text-sm font-semibold text-slate-700">Preferências não atendidas ({e.preferenciasNaoAtendidas.length})</h3>
+      <h3 className="mt-4 mb-2 text-sm font-semibold text-texto">Preferências não atendidas ({e.preferenciasNaoAtendidas.length})</h3>
       {e.preferenciasNaoAtendidas.length === 0 ? (
-        <p className="text-sm text-slate-500">Nenhuma entrega disponibilizada depois da data recomendada.</p>
+        <p className="text-sm text-texto-secundario">Nenhuma entrega disponibilizada depois da data recomendada.</p>
       ) : (
-        <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200" data-testid="preferencias-nao-atendidas">
+        <ul className="divide-y divide-borda rounded-lg border border-borda" data-testid="preferencias-nao-atendidas">
           {e.preferenciasNaoAtendidas.map((p) => (
             <li key={p.rotinaId} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
               <Link to={`/interno/rotinas/${p.rotinaId}`} className="link">
                 {p.rotina}
               </Link>
-              <span className="text-xs text-slate-600">
+              <span className="text-xs text-texto-secundario">
                 recomendada {formatarData(p.dataRecomendada)}
                 {p.origem && ` (${ROTULO_ORIGEM_DATA_RECOMENDADA[p.origem]})`} · disponibilizada {formatarDataHora(p.disponibilizadaEm)}
               </span>
@@ -237,12 +237,12 @@ function AbaUsuarios({ empresa }: { empresa: Ficha }) {
                   <th className="text-right">Ações</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-borda">
                 {empresa.vinculos.map((v) => (
                   <tr key={v.id}>
                     <td>
                       <p className="font-medium">{v.usuario.nome}</p>
-                      <p className="text-xs text-slate-500">{v.usuario.email}</p>
+                      <p className="text-xs text-texto-secundario">{v.usuario.email}</p>
                     </td>
                     <td>{ROTULO_PERFIL_EXTERNO[v.perfil]}</td>
                     <td>
@@ -296,7 +296,7 @@ function AbaUsuarios({ empresa }: { empresa: Ficha }) {
                     <th />
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-borda">
                   {convites.data!.map((c) => (
                     <tr key={c.id}>
                       <td className="font-mono text-xs">GCF-••••-{c.codigoFinal}</td>

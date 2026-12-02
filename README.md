@@ -105,6 +105,7 @@ O caso da especificação já vem montado: a Empresa Alfa, na competência 11/20
 | `npm test` | Testes automatizados (banco SQLite próprio em `prisma/test.db`) |
 | `npm run e2e` | Testes de ponta a ponta (Playwright): build + banco próprio `prisma/e2e.db` com o seed + servidor na porta 3100. Prints em `e2e/prints/` |
 | `npm run typecheck` | Verificação de tipos do servidor e da interface |
+| `npm run contraste` | Confere o contraste do tema (texto AA 4,5:1; bordas, foco, marcadores e séries 3:1) a partir dos tokens de `web/src/index.css`; falha se algum par ficar abaixo |
 | `npm run das:diagnostico` | Mostra (mascarados) os campos que a leitura do DAS extrai dos PDFs da pasta local `amostras-das/` (fora do git); não grava nada |
 | `npm run pacote` | Build + ZIP de deploy em `pacote/` |
 | `npm run db:migrate` | Cria uma nova migration (desenvolvimento) |
@@ -115,7 +116,7 @@ O caso da especificação já vem montado: a Empresa Alfa, na competência 11/20
 npm test
 ```
 
-São 20 arquivos e 172 testes (Vitest + Supertest, banco próprio). Cobrem:
+São 21 arquivos e 176 testes (Vitest + Supertest, banco próprio). Cobrem:
 - autenticação: cadastro, bloqueio por tentativas, CSRF, sessões, recuperação de senha e MFA;
 - vínculos e convites;
 - **isolamento multiempresa**: a Alfa não lista, baixa, envia nem confirma nada da Beta por nenhuma rota, mesmo trocando IDs na URL ou no corpo;
@@ -124,9 +125,10 @@ São 20 arquivos e 172 testes (Vitest + Supertest, banco próprio). Cobrem:
 - abertura de competência idempotente;
 - documentos: o exemplo da Alfa, complemento e versionamento;
 - importação, calendário, indicadores e eventos;
-- Blocos 1–7: responsabilidade por grupo, evidência e rastreio, demandas/divergências/conferência, lote de documentos (DAS sintético), pagamentos e guia vencida, calendário preventivo e feriados, visão geral, indicadores do processo e painel do cliente por perfil.
+- Blocos 1–7: responsabilidade por grupo, evidência e rastreio, demandas/divergências/conferência, lote de documentos (DAS sintético), pagamentos e guia vencida, calendário preventivo e feriados, visão geral, indicadores do processo e painel do cliente por perfil;
+- Bloco 8: contraste do tema escuro (todos os pares de cor usados nas telas).
 
-Testes de ponta a ponta (Playwright, `npm run e2e`): 6 roteiros e 36 cenários com os usuários do seed, um por bloco, com prints de cada etapa em `e2e/prints/` (fora do git).
+Testes de ponta a ponta (Playwright, `npm run e2e`): 7 roteiros e 41 cenários com os usuários do seed, um por bloco, com prints de cada etapa em `e2e/prints/` (fora do git). O roteiro `07-visual` grava os prints da identidade visual em `e2e/prints/visual/` (`VISUAL_ETAPA=antes` ou `depois`, padrão "depois").
 
 ## Deploy na Hostinger (Web App Node.js, upload de ZIP)
 
@@ -205,11 +207,11 @@ Todas podem ser executadas manualmente em *Configurações → Rotinas automáti
 - [ ] Banco e `STORAGE_DIR` fora da pasta da aplicação, com **backup diário** de ambos
 - [ ] `ADMIN_SENHA_INICIAL` removida após o primeiro acesso; MFA ativo para os administradores (ou *MFA obrigatório para a equipe* ligado)
 - [ ] Texto do **termo de uso e política de privacidade** revisado pelo jurídico/DPO (em `web/src/pages/auth/Termos.tsx`; ao alterar, atualize `TERMO_VERSAO_ATUAL`)
-- [ ] Logo oficial em `web/public/logo.svg` e cores em `web/src/index.css` (variáveis `--color-marca-*`)
+- [ ] Logo oficial em `web/public/logo.svg` e, se a marca pedir, cores ajustadas nos tokens de `web/src/index.css` (rode `npm run contraste`)
 - [ ] SMTP configurado e testado (recuperação de senha e convites)
 
 ## Identidade visual
 
-- **Cores:** variáveis `--color-marca-50…900` em `web/src/index.css`. As cores de status são fixas, para manter o significado.
+- **Cores (tema escuro):** tokens semânticos no `@theme` de `web/src/index.css` — `fundo`, `superficie`, `superficie-elevada`, `borda`, `texto`, `texto-secundario`, `destaque`, `destaque-hover` e outros (D134). As cores de status (sucesso, atenção, perigo, informação, em andamento) mantêm o significado (D135). As cores dos gráficos e do calendário ficam em `web/src/lib/tema.ts` (D136). Depois de mudar qualquer cor, rode `npm run contraste`.
 - **Logo:** substitua `web/public/logo.svg`.
 - **Nome nos e-mails:** `server/src/modules/notificacoes/templates.ts`.

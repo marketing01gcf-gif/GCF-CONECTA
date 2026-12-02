@@ -33,10 +33,10 @@ export function Usuarios() {
       />
       <Abas abas={[{ id: 'INTERNO', rotulo: 'Equipe GCF' }, { id: 'EXTERNO', rotulo: 'Clientes' }]} ativa={tipo} aoMudar={(t) => { setTipo(t); setPagina(1); }} />
       <div className="relative mb-3 max-w-md">
-        <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-slate-400" />
+        <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-texto-terciario" />
         <input className="campo-input pl-9" placeholder="Buscar por nome ou e-mail" value={busca} onChange={(e) => { setBusca(e.target.value); setPagina(1); }} />
       </div>
-      <div className="rounded-xl border border-slate-200 bg-white">
+      <div className="rounded-xl border border-borda bg-superficie">
         {isLoading ? (
           <Carregando />
         ) : error ? (
@@ -56,12 +56,12 @@ export function Usuarios() {
                     <th>Último acesso</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-borda">
                   {data!.itens.map((u) => (
                     <tr key={u.id} className="cursor-pointer" onClick={() => setDetalhe(u.id)}>
                       <td>
-                        <p className="font-medium text-marca-800">{u.nome}</p>
-                        <p className="text-xs text-slate-500">{u.email}</p>
+                        <p className="font-medium text-destaque">{u.nome}</p>
+                        <p className="text-xs text-texto-secundario">{u.email}</p>
                       </td>
                       <td>{tipo === 'INTERNO' ? ROTULO_PERFIL_INTERNO[u.perfilInterno!] : `${u.vinculosAprovados} empresa(s)`}</td>
                       <td>
@@ -128,7 +128,7 @@ function ModalNovoUsuario({ aoFechar }: { aoFechar: () => void }) {
               </option>
             ))}
           </CampoSelect>
-          <p className="text-xs text-slate-500">O usuário receberá um link para definir a própria senha (válido por 72 horas).</p>
+          <p className="text-xs text-texto-secundario">O usuário receberá um link para definir a própria senha (válido por 72 horas).</p>
         </div>
       )}
     </Modal>
@@ -195,7 +195,7 @@ function ModalDetalheUsuario({ id, aoFechar }: { id: string; aoFechar: () => voi
           {link && <LinkUnico link={link} />}
 
           {gerenciar && (
-            <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-4">
+            <div className="flex flex-wrap gap-2 border-t border-borda pt-4">
               {u.tipo === 'INTERNO' && (
                 <CampoSelect aria-label="Perfil" value={u.perfilInterno ?? ''} onChange={(e) => atualizar.mutate({ perfilInterno: e.target.value })} disabled={euMesmo} className="w-56">
                   {PERFIS_INTERNOS.map((p) => (
@@ -224,21 +224,21 @@ function ModalDetalheUsuario({ id, aoFechar }: { id: string; aoFechar: () => voi
 
           {u.tipo === 'EXTERNO' && (
             <div>
-              <h3 className="mb-2 text-sm font-semibold text-slate-800">Vínculos com empresas</h3>
-              <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
+              <h3 className="mb-2 text-sm font-semibold text-texto">Vínculos com empresas</h3>
+              <ul className="divide-y divide-borda rounded-lg border border-borda">
                 {u.vinculos.map((v) => (
                   <li key={v.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
                     <span>
                       {v.empresa ? <Link to={`/interno/empresas/${v.empresa.id}`} className="link">{v.empresa.razaoSocial}</Link> : 'CNPJ não cadastrado'}{' '}
-                      <span className="font-mono text-xs text-slate-500">{formatarCnpj(v.cnpj)}</span>
+                      <span className="font-mono text-xs text-texto-secundario">{formatarCnpj(v.cnpj)}</span>
                     </span>
                     <span className="flex items-center gap-2">
-                      <span className="text-xs text-slate-500">{ROTULO_PERFIL_EXTERNO[v.perfil]}</span>
+                      <span className="text-xs text-texto-secundario">{ROTULO_PERFIL_EXTERNO[v.perfil]}</span>
                       <BadgeStatusVinculo status={v.status} />
                     </span>
                   </li>
                 ))}
-                {u.vinculos.length === 0 && <li className="px-3 py-4 text-center text-sm text-slate-500">Nenhum vínculo.</li>}
+                {u.vinculos.length === 0 && <li className="px-3 py-4 text-center text-sm text-texto-secundario">Nenhum vínculo.</li>}
               </ul>
             </div>
           )}

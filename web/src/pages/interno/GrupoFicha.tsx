@@ -80,7 +80,7 @@ export function GrupoFicha() {
                   <th>Situação</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-borda">
                 {g.empresas.map((e) => {
                   const diverge = !!g.responsavelFiscalId && e.responsavelFiscal?.id !== g.responsavelFiscalId;
                   return (
@@ -92,12 +92,12 @@ export function GrupoFicha() {
                         {!e.ativa && <Badge className="ml-1">Inativa</Badge>}
                       </td>
                       <td className="font-mono text-xs whitespace-nowrap">{formatarCnpj(e.cnpj)}</td>
-                      <td>{e.responsavelFiscal?.nome ?? <span className="text-slate-400">—</span>}</td>
+                      <td>{e.responsavelFiscal?.nome ?? <span className="text-texto-terciario">—</span>}</td>
                       <td className="text-xs">
                         {e.responsavelExcecao ? (
                           <>
                             <Badge cor="ambar">Exceção autorizada</Badge>
-                            <p className="mt-1 text-slate-600">
+                            <p className="mt-1 text-texto-secundario">
                               {e.responsavelExcecaoMotivo} {e.responsavelExcecaoEm && `(${formatarData(e.responsavelExcecaoEm)})`}
                             </p>
                           </>

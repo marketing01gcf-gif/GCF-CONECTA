@@ -103,7 +103,7 @@ export function Painel() {
 
       <div className="mb-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-6">
         <div className="relative lg:col-span-2">
-          <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-slate-400" />
+          <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-texto-terciario" />
           <input className="campo-input pl-9" placeholder="Razão social ou CNPJ" defaultValue={f.busca} onKeyDown={(e) => e.key === 'Enter' && definir({ busca: (e.target as HTMLInputElement).value })} onBlur={(e) => e.target.value !== f.busca && definir({ busca: e.target.value })} />
         </div>
         <select className="campo-input" aria-label="Rotina" value={f.tipoRotinaId} onChange={(e) => definir({ tipoRotinaId: e.target.value })}>
@@ -152,7 +152,7 @@ export function Painel() {
           checked={f.proximasDaRecomendada === 'true'}
           onChange={(e) => definir({ proximasDaRecomendada: e.target.checked ? 'true' : '' })}
         />
-        <label className="inline-flex items-center gap-2 text-sm text-slate-700">
+        <label className="inline-flex items-center gap-2 text-sm text-texto">
           Atrasadas
           <select className="campo-input w-40 py-1" value={f.atrasadas} onChange={(e) => definir({ atrasadas: e.target.value })}>
             <option value="">—</option>
@@ -161,7 +161,7 @@ export function Painel() {
             <option value="INTERNO">Internamente</option>
           </select>
         </label>
-        <label className="inline-flex items-center gap-2 text-sm text-slate-700">
+        <label className="inline-flex items-center gap-2 text-sm text-texto">
           Prazo nos próximos
           <select className="campo-input w-24 py-1" value={f.prazoDias} onChange={(e) => definir({ prazoDias: e.target.value })}>
             <option value="">—</option>
@@ -172,7 +172,7 @@ export function Painel() {
             ))}
           </select>
         </label>
-        <label className="inline-flex items-center gap-2 text-sm text-slate-700">
+        <label className="inline-flex items-center gap-2 text-sm text-texto">
           Ordenar por
           <select className="campo-input w-36 py-1" value={f.ordenar} onChange={(e) => definir({ ordenar: e.target.value })}>
             <option value="">Empresa</option>
@@ -180,12 +180,12 @@ export function Painel() {
             <option value="vencimento">Vencimento</option>
           </select>
         </label>
-        {isFetching && <span className="text-xs text-slate-400">atualizando...</span>}
+        {isFetching && <span className="text-xs text-texto-terciario">atualizando...</span>}
       </div>
 
       {podeDisponibilizar && selecionadas.size > 0 && (
-        <div className="mb-3 flex flex-wrap items-center gap-3 rounded-lg border border-marca-200 bg-marca-50 px-4 py-2 text-sm">
-          <span className="font-medium text-marca-900">{selecionadas.size} rotina(s) com documento pronto selecionada(s)</span>
+        <div className="mb-3 flex flex-wrap items-center gap-3 rounded-lg border border-destaque/40 bg-destaque-suave px-4 py-2 text-sm">
+          <span className="font-medium text-destaque">{selecionadas.size} rotina(s) com documento pronto selecionada(s)</span>
           <Botao tamanho="sm" variante="sucesso" icone={<Send className="h-4 w-4" />} onClick={() => setDisponibilizar(true)}>
             Disponibilizar selecionados
           </Botao>
@@ -194,7 +194,7 @@ export function Painel() {
           </Botao>
         </div>
       )}
-      <div className="rounded-xl border border-slate-200 bg-white">
+      <div className="rounded-xl border border-borda bg-superficie">
         {isLoading ? (
           <Carregando />
         ) : error ? (
@@ -241,11 +241,11 @@ export function Painel() {
                     <th>Status</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-borda">
                   {data.itens.map((l) => {
                     const dependeCliente = l.status === 'AGUARDANDO_CLIENTE';
                     return (
-                      <tr key={l.id} className={cx(dependeCliente && 'bg-amber-50/70 hover:bg-amber-50', l.atraso && 'border-l-4 border-l-red-500')}>
+                      <tr key={l.id} className={cx(dependeCliente && 'bg-atencao-fundo/45 hover:bg-atencao-fundo/70', l.atraso && 'border-l-4 border-l-perigo-solido')}>
                         {podeDisponibilizar && (
                           <td>
                             {l.prontasParaEnvio > 0 && (
@@ -269,18 +269,18 @@ export function Painel() {
                           <Link to={`/interno/rotinas/${l.id}`} className="link">
                             {l.empresa.razaoSocial}
                           </Link>
-                          <p className="font-mono text-xs text-slate-500">{formatarCnpj(l.empresa.cnpj)}</p>
+                          <p className="font-mono text-xs text-texto-secundario">{formatarCnpj(l.empresa.cnpj)}</p>
                         </td>
                         <td>
                           {l.rotina.nome}
-                          {!!l.documentosPendentes && <p className="text-xs font-medium text-amber-700">{l.documentosPendentes} documento(s) pendente(s)</p>}
-                          {!!l.documentosEmAnalise && <p className="text-xs font-medium text-blue-700">{l.documentosEmAnalise} para analisar</p>}
+                          {!!l.documentosPendentes && <p className="text-xs font-medium text-atencao">{l.documentosPendentes} documento(s) pendente(s)</p>}
+                          {!!l.documentosEmAnalise && <p className="text-xs font-medium text-info">{l.documentosEmAnalise} para analisar</p>}
                         </td>
-                        <td>{l.responsavel?.nome ?? <span className="text-slate-400">—</span>}</td>
+                        <td>{l.responsavel?.nome ?? <span className="text-texto-terciario">—</span>}</td>
                         <td className="whitespace-nowrap">
                           {formatarData(l.prazoInterno)}
                           {l.dataRecomendada && (
-                            <p className="text-xs text-slate-500" title={l.dataRecomendadaOrigem === 'PREFERENCIA' ? 'Data recomendada pela preferência da empresa' : 'Data recomendada pela regra geral do escritório'}>
+                            <p className="text-xs text-texto-secundario" title={l.dataRecomendadaOrigem === 'PREFERENCIA' ? 'Data recomendada pela preferência da empresa' : 'Data recomendada pela regra geral do escritório'}>
                               Rec.: {formatarData(l.dataRecomendada)}
                               {l.dataRecomendadaOrigem === 'PREFERENCIA' && ' (preferência)'}
                             </p>
@@ -290,7 +290,7 @@ export function Painel() {
                         <td className="whitespace-nowrap">
                           {formatarData(l.vencimentoFiscal)}
                           {l.alertaVencimento && (
-                            <span title={l.alertaVencimento.mensagem} className="ml-1 inline-flex align-middle text-amber-600" data-testid="alerta-vencimento">
+                            <span title={l.alertaVencimento.mensagem} className="ml-1 inline-flex align-middle text-atencao" data-testid="alerta-vencimento">
                               <TriangleAlert className="h-3.5 w-3.5" aria-label={l.alertaVencimento.mensagem} />
                             </span>
                           )}
@@ -302,7 +302,7 @@ export function Painel() {
                             {l.divergenciasAbertas > 0 && (
                               <Link to={`/interno/rotinas/${l.id}`} title="Divergências abertas" className="inline-flex items-center gap-1">
                                 <BadgeGravidade gravidade={l.divergenciaMaisGrave} />
-                                <span className="text-xs text-slate-600">{l.divergenciasAbertas} divergência(s)</span>
+                                <span className="text-xs text-texto-secundario">{l.divergenciasAbertas} divergência(s)</span>
                               </Link>
                             )}
                             <BadgeAtrasada motivo={l.atraso} />

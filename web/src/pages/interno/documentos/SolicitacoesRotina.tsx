@@ -56,17 +56,17 @@ export function SolicitacoesRotina({ rotina }: { rotina: DetalheInterno & { soli
       {sols.length === 0 ? (
         <EstadoVazio titulo="Nenhum documento solicitado nesta rotina" />
       ) : (
-        <ul className="divide-y divide-slate-100">
+        <ul className="divide-y divide-borda">
           {sols.map((s) => (
             <li key={s.id} className="px-4 py-3">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
-                  <p className="font-medium text-slate-800">
-                    {s.titulo} {!s.obrigatorio && <span className="text-xs font-normal text-slate-500">(opcional)</span>} {s.avulsa && <Badge>{s.origem === 'CLIENTE' ? 'enviado pelo cliente' : 'avulso'}</Badge>}
+                  <p className="font-medium text-texto">
+                    {s.titulo} {!s.obrigatorio && <span className="text-xs font-normal text-texto-secundario">(opcional)</span>} {s.avulsa && <Badge>{s.origem === 'CLIENTE' ? 'enviado pelo cliente' : 'avulso'}</Badge>}
                   </p>
-                  {s.motivoRecusa && s.status === 'COMPLEMENTO_SOLICITADO' && <p className="text-xs text-red-700">Complemento pedido: {s.motivoRecusa}</p>}
+                  {s.motivoRecusa && s.status === 'COMPLEMENTO_SOLICITADO' && <p className="text-xs text-perigo">Complemento pedido: {s.motivoRecusa}</p>}
                   {s.analisadoPor && (
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-texto-secundario">
                       Analisado por {s.analisadoPor.nome} em {formatarDataHora(s.analisadoEm)}
                       {s.recebidoForaPortal && ' · recebido fora do portal'}
                     </p>
@@ -77,7 +77,7 @@ export function SolicitacoesRotina({ rotina }: { rotina: DetalheInterno & { soli
               {s.arquivos.length > 0 && (
                 <ul className="mt-1 space-y-0.5">
                   {s.arquivos.map((a) => (
-                    <li key={a.id} className={a.substituido ? 'flex items-center gap-2 text-xs text-slate-400 line-through' : 'flex items-center gap-2 text-xs text-slate-600'}>
+                    <li key={a.id} className={a.substituido ? 'flex items-center gap-2 text-xs text-texto-terciario line-through' : 'flex items-center gap-2 text-xs text-texto-secundario'}>
                       {a.nome} · {a.enviadoPor} · {formatarDataHora(a.criadoEm)}
                       {!a.removido && <AcoesArquivo url={`/api/interno/arquivos/${a.id}`} nome={a.nome} compacto />}
                     </li>
@@ -139,7 +139,7 @@ function ModalNovaSolicitacao({ rotinaId, aoFechar }: { rotinaId: string; aoFech
         <Campo rotulo="Título (opcional)" value={f.titulo} onChange={(e) => setF({ ...f, titulo: e.target.value })} placeholder="Padrão: nome do tipo de documento" />
         <CampoTexto rotulo="Instruções ao cliente" value={f.instrucoes} onChange={(e) => setF({ ...f, instrucoes: e.target.value })} />
         <Checkbox rotulo="Obrigatório (a rotina aguardará o cliente)" checked={f.obrigatorio} onChange={(e) => setF({ ...f, obrigatorio: e.target.checked })} />
-        <p className="text-xs text-slate-500">O cliente será notificado.</p>
+        <p className="text-xs text-texto-secundario">O cliente será notificado.</p>
       </div>
     </Modal>
   );

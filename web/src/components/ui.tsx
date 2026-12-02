@@ -21,11 +21,11 @@ export function cx(...c: (string | false | null | undefined)[]) {
 // ─────────── Botão ───────────
 type Variante = 'primario' | 'secundario' | 'perigo' | 'fantasma' | 'sucesso';
 const VARIANTES: Record<Variante, string> = {
-  primario: 'bg-marca-700 text-white hover:bg-marca-800 disabled:bg-marca-300',
-  secundario: 'bg-white text-slate-700 border border-slate-300 hover:bg-slate-50 disabled:text-slate-400',
-  perigo: 'bg-red-600 text-white hover:bg-red-700 disabled:bg-red-300',
-  sucesso: 'bg-emerald-600 text-white hover:bg-emerald-700 disabled:bg-emerald-300',
-  fantasma: 'text-slate-600 hover:bg-slate-100 disabled:text-slate-300',
+  primario: 'bg-destaque text-sobre-destaque hover:bg-destaque-hover',
+  secundario: 'bg-superficie-elevada text-texto border border-borda-forte hover:bg-borda',
+  perigo: 'bg-perigo-solido text-sobre-destaque hover:brightness-110',
+  sucesso: 'bg-sucesso-solido text-sobre-destaque hover:brightness-110',
+  fantasma: 'text-texto-secundario hover:bg-superficie-elevada hover:text-texto',
 };
 
 export function Botao({
@@ -44,7 +44,7 @@ export function Botao({
       {...props}
       disabled={disabled || carregando}
       className={cx(
-        'inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-colors disabled:cursor-not-allowed',
+        'inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50',
         tamanho === 'sm' ? 'px-2.5 py-1.5 text-xs' : tamanho === 'lg' ? 'px-5 py-3 text-base' : 'px-4 py-2 text-sm',
         VARIANTES[variante],
         className,
@@ -66,16 +66,16 @@ interface BaseCampo {
 
 function Rotulo({ htmlFor, children, obrigatorio }: { htmlFor: string; children: ReactNode; obrigatorio?: boolean }) {
   return (
-    <label htmlFor={htmlFor} className="mb-1 block text-sm font-medium text-slate-700">
+    <label htmlFor={htmlFor} className="mb-1 block text-sm font-medium text-texto">
       {children}
-      {obrigatorio && <span className="ml-0.5 text-red-600">*</span>}
+      {obrigatorio && <span className="ml-0.5 text-perigo">*</span>}
     </label>
   );
 }
 
 function Rodape({ id, erro, ajuda }: { id: string; erro?: string | null; ajuda?: ReactNode }) {
-  if (erro) return <p id={`${id}-erro`} className="mt-1 text-xs text-red-600">{erro}</p>;
-  if (ajuda) return <p className="mt-1 text-xs text-slate-500">{ajuda}</p>;
+  if (erro) return <p id={`${id}-erro`} className="mt-1 text-xs text-perigo">{erro}</p>;
+  if (ajuda) return <p className="mt-1 text-xs text-texto-secundario">{ajuda}</p>;
   return null;
 }
 
@@ -119,8 +119,8 @@ export function CampoTexto({ rotulo, erro, ajuda, obrigatorio, id, className, ..
 
 export function Checkbox({ rotulo, className, ...props }: InputHTMLAttributes<HTMLInputElement> & { rotulo: ReactNode }) {
   return (
-    <label className={cx('inline-flex items-start gap-2 text-sm text-slate-700', className)}>
-      <input type="checkbox" className="mt-0.5 h-4 w-4 rounded border-slate-300 text-marca-700 focus:ring-marca-500" {...props} />
+    <label className={cx('inline-flex items-start gap-2 text-sm text-texto', className)}>
+      <input type="checkbox" className="mt-0.5 h-4 w-4 rounded border-borda-forte accent-destaque focus:ring-destaque" {...props} />
       <span>{rotulo}</span>
     </label>
   );
@@ -129,10 +129,10 @@ export function Checkbox({ rotulo, className, ...props }: InputHTMLAttributes<HT
 // ─────────── Estrutura ───────────
 export function Cartao({ titulo, acoes, children, className, semPadding }: { titulo?: ReactNode; acoes?: ReactNode; children: ReactNode; className?: string; semPadding?: boolean }) {
   return (
-    <section className={cx('rounded-xl border border-slate-200 bg-white shadow-xs', className)}>
+    <section className={cx('rounded-xl border border-borda bg-superficie shadow-xs', className)}>
       {(titulo || acoes) && (
-        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
-          {typeof titulo === 'string' ? <h2 className="text-base font-semibold text-slate-800">{titulo}</h2> : titulo}
+        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-borda px-4 py-3">
+          {typeof titulo === 'string' ? <h2 className="text-base font-semibold text-texto">{titulo}</h2> : titulo}
           {acoes && <div className="flex flex-wrap items-center gap-2">{acoes}</div>}
         </header>
       )}
@@ -147,8 +147,8 @@ export function CabecalhoPagina({ titulo, subtitulo, acoes, voltar }: { titulo: 
       {voltar && <div className="mb-2">{voltar}</div>}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-xl font-bold text-slate-900 sm:text-2xl">{titulo}</h1>
-          {subtitulo && <div className="mt-1 text-sm text-slate-500">{subtitulo}</div>}
+          <h1 className="text-xl font-bold text-texto sm:text-2xl">{titulo}</h1>
+          {subtitulo && <div className="mt-1 text-sm text-texto-secundario">{subtitulo}</div>}
         </div>
         {acoes && <div className="flex flex-wrap items-center gap-2">{acoes}</div>}
       </div>
@@ -157,14 +157,14 @@ export function CabecalhoPagina({ titulo, subtitulo, acoes, voltar }: { titulo: 
 }
 
 const CORES_BADGE = {
-  cinza: 'bg-slate-100 text-slate-700 ring-slate-300',
-  ambar: 'bg-amber-100 text-amber-800 ring-amber-300',
-  azul: 'bg-blue-100 text-blue-800 ring-blue-300',
-  indigo: 'bg-indigo-100 text-indigo-800 ring-indigo-300',
-  verde: 'bg-green-100 text-green-800 ring-green-300',
-  verdeEscuro: 'bg-emerald-700 text-white ring-emerald-800',
-  vermelho: 'bg-red-100 text-red-800 ring-red-300',
-  marca: 'bg-marca-100 text-marca-800 ring-marca-300',
+  cinza: 'bg-superficie-elevada text-texto-secundario ring-borda-forte',
+  ambar: 'bg-atencao-fundo text-atencao ring-atencao-borda',
+  azul: 'bg-info-fundo text-info ring-info-borda',
+  indigo: 'bg-andamento-fundo text-andamento ring-andamento-borda',
+  verde: 'bg-sucesso-fundo text-sucesso ring-sucesso-borda',
+  verdeEscuro: 'bg-sucesso-solido text-sobre-destaque ring-sucesso-solido',
+  vermelho: 'bg-perigo-fundo text-perigo ring-perigo-borda',
+  marca: 'bg-destaque-suave text-destaque ring-destaque/40',
 } as const;
 export type CorBadge = keyof typeof CORES_BADGE;
 
@@ -179,7 +179,7 @@ export function Badge({ cor = 'cinza', children, className, titulo }: { cor?: Co
 // ─────────── Estados ───────────
 export function Carregando({ texto = 'Carregando...' }: { texto?: string }) {
   return (
-    <div role="status" className="flex items-center justify-center gap-2 py-10 text-sm text-slate-500">
+    <div role="status" className="flex items-center justify-center gap-2 py-10 text-sm text-texto-secundario">
       <Loader2 className="h-5 w-5 animate-spin" aria-hidden /> {texto}
     </div>
   );
@@ -188,9 +188,9 @@ export function Carregando({ texto = 'Carregando...' }: { texto?: string }) {
 export function EstadoVazio({ titulo, descricao, icone, acao }: { titulo: string; descricao?: ReactNode; icone?: ReactNode; acao?: ReactNode }) {
   return (
     <div className="flex flex-col items-center justify-center px-4 py-10 text-center">
-      {icone && <div className="mb-3 text-slate-300">{icone}</div>}
-      <p className="font-medium text-slate-700">{titulo}</p>
-      {descricao && <p className="mt-1 max-w-md text-sm text-slate-500">{descricao}</p>}
+      {icone && <div className="mb-3 text-texto-terciario">{icone}</div>}
+      <p className="font-medium text-texto">{titulo}</p>
+      {descricao && <p className="mt-1 max-w-md text-sm text-texto-secundario">{descricao}</p>}
       {acao && <div className="mt-4">{acao}</div>}
     </div>
   );
@@ -200,9 +200,9 @@ export function EstadoErro({ erro, tentarNovamente }: { erro: unknown; tentarNov
   const msg = erro instanceof Error ? erro.message : 'Não foi possível carregar as informações.';
   return (
     <div role="alert" className="flex flex-col items-center justify-center px-4 py-10 text-center">
-      <AlertCircle className="mb-2 h-8 w-8 text-red-400" aria-hidden />
-      <p className="font-medium text-slate-700">Não foi possível carregar</p>
-      <p className="mt-1 text-sm text-slate-500">{msg}</p>
+      <AlertCircle className="mb-2 h-8 w-8 text-perigo" aria-hidden />
+      <p className="font-medium text-texto">Não foi possível carregar</p>
+      <p className="mt-1 text-sm text-texto-secundario">{msg}</p>
       {tentarNovamente && (
         <Botao variante="secundario" className="mt-4" onClick={tentarNovamente}>
           Tentar novamente
@@ -213,17 +213,17 @@ export function EstadoErro({ erro, tentarNovamente }: { erro: unknown; tentarNov
 }
 
 const ESTILO_ALERTA = {
-  info: { cls: 'border-blue-200 bg-blue-50 text-blue-900', Icone: Info },
-  sucesso: { cls: 'border-green-200 bg-green-50 text-green-900', Icone: CheckCircle2 },
-  aviso: { cls: 'border-amber-200 bg-amber-50 text-amber-900', Icone: TriangleAlert },
-  erro: { cls: 'border-red-200 bg-red-50 text-red-900', Icone: AlertCircle },
+  info: { cls: 'border-info-borda bg-info-fundo text-texto', icone: 'text-info', Icone: Info },
+  sucesso: { cls: 'border-sucesso-borda bg-sucesso-fundo text-texto', icone: 'text-sucesso', Icone: CheckCircle2 },
+  aviso: { cls: 'border-atencao-borda bg-atencao-fundo text-texto', icone: 'text-atencao', Icone: TriangleAlert },
+  erro: { cls: 'border-perigo-borda bg-perigo-fundo text-texto', icone: 'text-perigo', Icone: AlertCircle },
 };
 
 export function Alerta({ tipo = 'info', titulo, children, className }: { tipo?: keyof typeof ESTILO_ALERTA; titulo?: ReactNode; children?: ReactNode; className?: string }) {
-  const { cls, Icone } = ESTILO_ALERTA[tipo];
+  const { cls, icone, Icone } = ESTILO_ALERTA[tipo];
   return (
     <div role={tipo === 'erro' ? 'alert' : 'status'} className={cx('flex gap-3 rounded-lg border p-3 text-sm', cls, className)}>
-      <Icone className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+      <Icone className={cx('mt-0.5 h-4 w-4 shrink-0', icone)} aria-hidden />
       <div className="min-w-0">
         {titulo && <p className="font-semibold">{titulo}</p>}
         {children && <div className={titulo ? 'mt-0.5' : ''}>{children}</div>}
@@ -239,7 +239,7 @@ export function Paginacao({ pagina, porPagina, total, aoMudar }: { pagina: numbe
   const inicio = (pagina - 1) * porPagina + 1;
   const fim = Math.min(total, pagina * porPagina);
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 px-4 py-3 text-sm text-slate-600">
+    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-borda px-4 py-3 text-sm text-texto-secundario">
       <span>
         {inicio}–{fim} de {total}
       </span>
@@ -273,16 +273,16 @@ export function Modal({ aberto, aoFechar, titulo, children, rodape, largura = 'm
   if (!aberto) return null;
   const larg = { sm: 'max-w-sm', md: 'max-w-lg', lg: 'max-w-2xl', xl: 'max-w-5xl' }[largura];
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 p-0 sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && aoFechar()}>
-      <div ref={ref} role="dialog" aria-modal="true" className={cx('flex max-h-[92vh] w-full flex-col rounded-t-2xl bg-white shadow-xl sm:rounded-2xl', larg)}>
-        <header className="flex items-center justify-between gap-4 border-b border-slate-100 px-5 py-3">
-          <h2 className="text-base font-semibold text-slate-900">{titulo}</h2>
-          <button type="button" onClick={aoFechar} className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600" aria-label="Fechar">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-0 sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && aoFechar()}>
+      <div ref={ref} role="dialog" aria-modal="true" className={cx('flex max-h-[92vh] w-full flex-col rounded-t-2xl border border-borda bg-superficie shadow-xl shadow-black/40 sm:rounded-2xl', larg)}>
+        <header className="flex items-center justify-between gap-4 border-b border-borda px-5 py-3">
+          <h2 className="text-base font-semibold text-texto">{titulo}</h2>
+          <button type="button" onClick={aoFechar} className="rounded-md p-1 text-texto-terciario hover:bg-superficie-elevada hover:text-texto" aria-label="Fechar">
             <X className="h-5 w-5" />
           </button>
         </header>
         <div className="overflow-y-auto px-5 py-4">{children}</div>
-        {rodape && <footer className="flex flex-wrap justify-end gap-2 border-t border-slate-100 px-5 py-3">{rodape}</footer>}
+        {rodape && <footer className="flex flex-wrap justify-end gap-2 border-t border-borda px-5 py-3">{rodape}</footer>}
       </div>
     </div>
   );
@@ -291,7 +291,7 @@ export function Modal({ aberto, aoFechar, titulo, children, rodape, largura = 'm
 // ─────────── Abas ───────────
 export function Abas<T extends string>({ abas, ativa, aoMudar }: { abas: { id: T; rotulo: ReactNode }[]; ativa: T; aoMudar: (id: T) => void }) {
   return (
-    <div className="mb-4 overflow-x-auto border-b border-slate-200">
+    <div className="mb-4 overflow-x-auto border-b border-borda">
       <nav className="-mb-px flex gap-1" role="tablist">
         {abas.map((a) => (
           <button
@@ -302,7 +302,7 @@ export function Abas<T extends string>({ abas, ativa, aoMudar }: { abas: { id: T
             onClick={() => aoMudar(a.id)}
             className={cx(
               'border-b-2 px-3 py-2 text-sm font-medium whitespace-nowrap',
-              a.id === ativa ? 'border-marca-700 text-marca-800' : 'border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-700',
+              a.id === ativa ? 'border-destaque text-destaque' : 'border-transparent text-texto-secundario hover:border-borda-forte hover:text-texto',
             )}
           >
             {a.rotulo}
@@ -336,8 +336,8 @@ export function ProvedorToast({ children }: { children: ReactNode }) {
           <div
             key={t.id}
             className={cx(
-              'pointer-events-auto flex max-w-md items-start gap-2 rounded-lg px-4 py-3 text-sm text-white shadow-lg',
-              t.tipo === 'sucesso' ? 'bg-emerald-700' : t.tipo === 'erro' ? 'bg-red-700' : 'bg-slate-800',
+              'pointer-events-auto flex max-w-md items-start gap-2 rounded-lg px-4 py-3 text-sm font-medium shadow-lg shadow-black/40',
+              t.tipo === 'sucesso' ? 'bg-sucesso-solido text-sobre-destaque' : t.tipo === 'erro' ? 'bg-perigo-solido text-sobre-destaque' : 'border border-borda-forte bg-superficie-elevada text-texto',
             )}
           >
             {t.tipo === 'sucesso' ? <CheckCircle2 className="h-4 w-4 shrink-0" /> : t.tipo === 'erro' ? <AlertCircle className="h-4 w-4 shrink-0" /> : <Info className="h-4 w-4 shrink-0" />}
@@ -357,8 +357,8 @@ export function useToast() {
 export function ItemDefinicao({ rotulo, children }: { rotulo: ReactNode; children: ReactNode }) {
   return (
     <div>
-      <dt className="text-xs font-medium tracking-wide text-slate-500 uppercase">{rotulo}</dt>
-      <dd className="mt-0.5 text-sm text-slate-800">{children}</dd>
+      <dt className="text-xs font-medium tracking-wide text-texto-secundario uppercase">{rotulo}</dt>
+      <dd className="mt-0.5 text-sm text-texto">{children}</dd>
     </div>
   );
 }

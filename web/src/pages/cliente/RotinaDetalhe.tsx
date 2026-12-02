@@ -63,9 +63,9 @@ export function RotinaDetalhe() {
       <div className="grid gap-5 lg:grid-cols-3">
         <div className="space-y-5 lg:col-span-2">
           <Cartao titulo="Situação">
-            <p className="text-sm text-slate-700">{r.etapa}</p>
+            <p className="text-sm text-texto">{r.etapa}</p>
             {r.observacoesCliente && (
-              <div className="mt-3 rounded-lg bg-marca-50 p-3 text-sm text-marca-900">
+              <div className="mt-3 rounded-lg bg-destaque-suave p-3 text-sm text-destaque">
                 <p className="font-medium">Recado do escritório</p>
                 <p className="mt-1 whitespace-pre-line">{r.observacoesCliente}</p>
               </div>
@@ -95,19 +95,19 @@ export function RotinaDetalhe() {
               {r.solicitacoes.length === 0 ? (
                 <EstadoVazio titulo="Nenhum documento solicitado para esta rotina" />
               ) : (
-                <ul className="divide-y divide-slate-100">
+                <ul className="divide-y divide-borda">
                   {r.solicitacoes.map((s) => (
                     <li key={s.id} className="px-4 py-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="font-medium text-slate-800">
-                          {s.titulo} {!s.obrigatorio && <span className="text-xs font-normal text-slate-500">(opcional)</span>}
+                        <p className="font-medium text-texto">
+                          {s.titulo} {!s.obrigatorio && <span className="text-xs font-normal text-texto-secundario">(opcional)</span>}
                         </p>
                         <BadgeStatusSolicitacao status={s.status} />
                       </div>
-                      {s.instrucoes && <p className="mt-1 text-sm text-slate-500">{s.instrucoes}</p>}
-                      {s.status === 'COMPLEMENTO_SOLICITADO' && s.motivoRecusa && <p className="mt-1 text-sm text-red-700">Motivo: {s.motivoRecusa}</p>}
+                      {s.instrucoes && <p className="mt-1 text-sm text-texto-secundario">{s.instrucoes}</p>}
+                      {s.status === 'COMPLEMENTO_SOLICITADO' && s.motivoRecusa && <p className="mt-1 text-sm text-perigo">Motivo: {s.motivoRecusa}</p>}
                       {s.arquivos.length > 0 && (
-                        <ul className="mt-1 space-y-0.5 text-xs text-slate-500">
+                        <ul className="mt-1 space-y-0.5 text-xs text-texto-secundario">
                           {s.arquivos.map((a) => (
                             <li key={a.id}>
                               {a.nome} · enviado em {formatarDataHora(a.criadoEm)}
@@ -127,27 +127,27 @@ export function RotinaDetalhe() {
               {r.entregas.length === 0 ? (
                 <EstadoVazio titulo="Nenhuma entrega publicada ainda" descricao="Quando a guia ou o cálculo estiver pronto, ele aparecerá aqui e você será avisado." />
               ) : (
-                <ul className="divide-y divide-slate-100">
+                <ul className="divide-y divide-borda">
                   {r.entregas.map((e) => (
-                    <li key={e.id} className={cx('px-4 py-3', e.substituida && 'bg-slate-50 opacity-75')} data-testid="entrega-cliente">
+                    <li key={e.id} className={cx('px-4 py-3', e.substituida && 'bg-superficie-elevada opacity-75')} data-testid="entrega-cliente">
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <div>
-                          <p className="flex flex-wrap items-center gap-2 font-medium text-slate-800">
+                          <p className="flex flex-wrap items-center gap-2 font-medium text-texto">
                             {e.titulo}
                             {e.substituida && <Badge cor="cinza">Substituída</Badge>}
                             {e.bloqueio?.codigo === 'GUIA_VENCIDA' && <BadgeGuiaVencida />}
                           </p>
-                          <p className="text-xs text-slate-500">
+                          <p className="text-xs text-texto-secundario">
                             {ROTULO_TIPO_ENTREGA[e.tipo]} · publicado em {formatarDataHora(e.publicadoEm)}
                             {e.confirmadaEm && ` · recebimento confirmado em ${formatarDataHora(e.confirmadaEm)}`}
                           </p>
                         </div>
                         <div className="text-right text-sm">
-                          {e.valorCentavos !== null && <p className="font-semibold text-slate-900">{formatarMoeda(e.valorCentavos)}</p>}
-                          {e.vencimento && <p className="text-xs text-slate-500">Vencimento {formatarData(e.vencimento)}</p>}
+                          {e.valorCentavos !== null && <p className="font-semibold text-texto">{formatarMoeda(e.valorCentavos)}</p>}
+                          {e.vencimento && <p className="text-xs text-texto-secundario">Vencimento {formatarData(e.vencimento)}</p>}
                         </div>
                       </div>
-                      {e.observacao && <p className="mt-1 text-sm text-slate-600">{e.observacao}</p>}
+                      {e.observacao && <p className="mt-1 text-sm text-texto-secundario">{e.observacao}</p>}
                       <div className="mt-2 flex flex-wrap gap-2">
                         <ArquivosEntregaCliente empresaId={empresaId} entrega={e} compacto />
                       </div>
@@ -161,7 +161,7 @@ export function RotinaDetalhe() {
         </div>
 
         <Cartao titulo="Linha do tempo">
-          <ol className="relative space-y-4 border-l-2 border-slate-200 pl-5">
+          <ol className="relative space-y-4 border-l-2 border-borda pl-5">
             {STATUS_ROTINA.map((s, i) => {
               const data = atingido.get(s);
               const feito = i <= indiceAtual && !!data;
@@ -171,11 +171,11 @@ export function RotinaDetalhe() {
                   <span
                     className={cx(
                       'absolute top-1 -left-[27px] h-3.5 w-3.5 rounded-full border-2',
-                      atual ? 'border-marca-700 bg-marca-700' : feito ? 'border-emerald-600 bg-emerald-600' : 'border-slate-300 bg-white',
+                      atual ? 'border-destaque bg-destaque' : feito ? 'border-sucesso-solido bg-sucesso-solido' : 'border-borda-forte bg-superficie',
                     )}
                   />
-                  <p className={cx('text-sm', atual ? 'font-semibold text-marca-800' : feito ? 'text-slate-800' : 'text-slate-400')}>{ROTULO_STATUS_ROTINA[s]}</p>
-                  {feito && <p className="text-xs text-slate-500">{formatarDataHora(data)}</p>}
+                  <p className={cx('text-sm', atual ? 'font-semibold text-destaque' : feito ? 'text-texto' : 'text-texto-terciario')}>{ROTULO_STATUS_ROTINA[s]}</p>
+                  {feito && <p className="text-xs text-texto-secundario">{formatarDataHora(data)}</p>}
                 </li>
               );
             })}

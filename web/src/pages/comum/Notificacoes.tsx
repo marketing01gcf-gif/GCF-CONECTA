@@ -39,7 +39,7 @@ export function Notificacoes() {
           </>
         }
       />
-      <div className="rounded-xl border border-slate-200 bg-white">
+      <div className="rounded-xl border border-borda bg-superficie">
         {isLoading ? (
           <Carregando />
         ) : error ? (
@@ -48,10 +48,10 @@ export function Notificacoes() {
           <EstadoVazio icone={<Bell className="h-10 w-10" />} titulo="Nenhuma notificação" descricao="Avisos sobre documentos, guias e prazos aparecerão aqui." />
         ) : (
           <>
-            <ul className="divide-y divide-slate-100">
+            <ul className="divide-y divide-borda">
               {data!.itens.map((n) => (
-                <li key={n.id} className={cx('flex gap-3 px-4 py-3', !n.lidaEm && 'bg-marca-50/60')}>
-                  <span className={cx('mt-1.5 h-2 w-2 shrink-0 rounded-full', n.lidaEm ? 'bg-transparent' : 'bg-marca-600')} aria-hidden />
+                <li key={n.id} className={cx('flex gap-3 px-4 py-3', !n.lidaEm && 'bg-destaque-suave/60')}>
+                  <span className={cx('mt-1.5 h-2 w-2 shrink-0 rounded-full', n.lidaEm ? 'bg-transparent' : 'bg-destaque')} aria-hidden />
                   <div className="min-w-0 flex-1">
                     <button
                       type="button"
@@ -61,10 +61,10 @@ export function Notificacoes() {
                         if (n.link) navigate(n.link);
                       }}
                     >
-                      <p className="font-medium text-slate-900">{n.titulo}</p>
-                      <p className="text-sm whitespace-pre-line text-slate-600">{n.mensagem}</p>
+                      <p className="font-medium text-texto">{n.titulo}</p>
+                      <p className="text-sm whitespace-pre-line text-texto-secundario">{n.mensagem}</p>
                     </button>
-                    <p className="mt-1 text-xs text-slate-400">{formatarDataHora(n.criadoEm)}</p>
+                    <p className="mt-1 text-xs text-texto-terciario">{formatarDataHora(n.criadoEm)}</p>
                   </div>
                   {!n.lidaEm && (
                     <Botao variante="fantasma" tamanho="sm" onClick={() => marcar.mutate(n.id)}>

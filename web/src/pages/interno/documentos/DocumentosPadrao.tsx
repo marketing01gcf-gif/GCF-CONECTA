@@ -20,14 +20,14 @@ export function DocumentosPadrao() {
         ) : (
           <TabelaResponsiva>
             <table className="tabela">
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-borda">
                 {(tipos.data ?? []).map((t) => (
                   <tr key={t.id}>
                     <td>
                       <p className="font-medium">
                         {t.nome} {!t.ativo && <Badge>Inativo</Badge>}
                       </p>
-                      {t.descricao && <p className="text-xs text-slate-500">{t.descricao}</p>}
+                      {t.descricao && <p className="text-xs text-texto-secundario">{t.descricao}</p>}
                     </td>
                     <td className="text-right">
                       <Botao tamanho="sm" variante="fantasma" icone={<Pencil className="h-3.5 w-3.5" />} onClick={() => setEditando(t)}>
@@ -109,9 +109,9 @@ function PadroesPorRotina() {
             </option>
           ))}
         </CampoSelect>
-        <p className="text-xs text-slate-500">Ao atribuir esta rotina a uma empresa, estes documentos são copiados como “documentos exigidos” (e podem ser ajustados por empresa).</p>
+        <p className="text-xs text-texto-secundario">Ao atribuir esta rotina a uma empresa, estes documentos são copiados como “documentos exigidos” (e podem ser ajustados por empresa).</p>
         {itens.map((i, idx) => (
-          <div key={idx} className="rounded-lg border border-slate-200 p-3">
+          <div key={idx} className="rounded-lg border border-borda p-3">
             <div className="flex items-center gap-2">
               <select className="campo-input" value={i.tipoDocumentoId} onChange={(e) => setItens(itens.map((x, j) => (j === idx ? { ...x, tipoDocumentoId: e.target.value } : x)))} aria-label="Documento">
                 <option value="">Selecione...</option>
@@ -121,7 +121,7 @@ function PadroesPorRotina() {
                   </option>
                 ))}
               </select>
-              <button type="button" className="rounded p-2 text-slate-400 hover:bg-red-50 hover:text-red-600" aria-label={`Remover ${nomeDoc(i.tipoDocumentoId)}`} onClick={() => setItens(itens.filter((_, j) => j !== idx))}>
+              <button type="button" className="rounded p-2 text-texto-terciario hover:bg-perigo-fundo hover:text-perigo" aria-label={`Remover ${nomeDoc(i.tipoDocumentoId)}`} onClick={() => setItens(itens.filter((_, j) => j !== idx))}>
                 <Trash2 className="h-4 w-4" />
               </button>
             </div>

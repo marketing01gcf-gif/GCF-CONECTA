@@ -62,12 +62,12 @@ export function Dashboard() {
         titulo="Meu Acompanhamento Fiscal"
         subtitulo={
           <>
-            <span className="font-medium text-slate-700">{empresa.razaoSocial}</span> · <span className="font-mono">{formatarCnpj(empresa.cnpj)}</span>
+            <span className="font-medium text-texto">{empresa.razaoSocial}</span> · <span className="font-mono">{formatarCnpj(empresa.cnpj)}</span>
           </>
         }
         acoes={
           data.competencias.length > 0 && (
-            <label className="flex items-center gap-2 text-sm text-slate-600">
+            <label className="flex items-center gap-2 text-sm text-texto-secundario">
               Competência
               <select
                 className="campo-input w-32"
@@ -89,27 +89,27 @@ export function Dashboard() {
       />
 
       {!data.competencia ? (
-        <div className="rounded-xl border border-slate-200 bg-white">
+        <div className="rounded-xl border border-borda bg-superficie">
           <EstadoVazio icone={<ListChecks className="h-10 w-10" />} titulo="Ainda não há rotinas para esta empresa" descricao="Assim que o escritório programar as rotinas da competência, elas aparecerão aqui." />
         </div>
       ) : (
         <>
           {dependentes.length > 0 && (
-            <div className="mb-5 rounded-xl border-2 border-amber-300 bg-amber-50 p-4">
-              <div className="flex items-center gap-2 text-amber-900">
+            <div className="mb-5 rounded-xl border-2 border-atencao-borda bg-atencao-fundo p-4">
+              <div className="flex items-center gap-2 text-atencao">
                 <CircleAlert className="h-5 w-5" />
                 <h2 className="font-semibold">Depende de você ({dependentes.length})</h2>
               </div>
               <ul className="mt-3 space-y-2">
                 {dependentes.map((r) => (
-                  <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white px-3 py-2 shadow-xs">
+                  <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-superficie px-3 py-2 shadow-xs">
                     <div className="min-w-0">
-                      <p className="font-medium text-slate-900">{r.nome}</p>
-                      <p className="text-sm text-slate-600">
+                      <p className="font-medium text-texto">{r.nome}</p>
+                      <p className="text-sm text-texto-secundario">
                         {r.status === 'AGUARDANDO_CLIENTE'
                           ? `Envie os documentos solicitados${r.inicioPrevisto ? ` até ${formatarData(r.inicioPrevisto)}` : ''}.`
                           : 'Guia disponível — baixe e confirme o recebimento.'}
-                        {r.documentosEmAtraso && <span className="ml-1 font-medium text-red-700">Prazo de envio vencido.</span>}
+                        {r.documentosEmAtraso && <span className="ml-1 font-medium text-perigo">Prazo de envio vencido.</span>}
                       </p>
                     </div>
                     {r.status === 'AGUARDANDO_CLIENTE' ? (
@@ -154,9 +154,9 @@ export function Dashboard() {
           </div>
 
           <div className="mb-2 flex items-center justify-between">
-            <h2 className="font-semibold text-slate-800">
+            <h2 className="font-semibold text-texto">
               Rotinas da competência {data.competencia.rotulo}
-              {filtro && <span className="ml-2 text-sm font-normal text-slate-500">(filtradas)</span>}
+              {filtro && <span className="ml-2 text-sm font-normal text-texto-secundario">(filtradas)</span>}
             </h2>
             {filtro && (
               <button type="button" className="text-sm link" onClick={() => setFiltro(null)}>
@@ -165,7 +165,7 @@ export function Dashboard() {
             )}
           </div>
           {lista.length === 0 ? (
-            <div className="rounded-xl border border-slate-200 bg-white">
+            <div className="rounded-xl border border-borda bg-superficie">
               <EstadoVazio titulo="Nenhuma rotina neste filtro" />
             </div>
           ) : (
@@ -195,17 +195,17 @@ function PagamentosPendentes({ empresaId, guias, pendentes, vencidas }: { empres
       {lista.length > 0 && (
         <ul className="mt-3 space-y-2">
           {lista.map((g) => (
-            <li key={g.id} className={cx('rounded-xl border bg-white p-3 shadow-xs', g.vencida ? 'border-red-200' : 'border-amber-200')} data-testid="guia-pendente">
+            <li key={g.id} className={cx('rounded-xl border bg-superficie p-3 shadow-xs', g.vencida ? 'border-perigo-borda' : 'border-atencao-borda')} data-testid="guia-pendente">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="font-medium text-slate-900">{g.titulo}</p>
+                  <p className="font-medium text-texto">{g.titulo}</p>
                   <Link to={`/empresas/${empresaId}/rotinas/${g.rotina.id}`} className="text-xs link">
                     {g.rotina.nome} · {g.rotina.competencia}
                   </Link>
                 </div>
                 <div className="text-right text-sm">
-                  {g.valorCentavos !== null && <p className="font-semibold text-slate-900">{formatarMoeda(g.valorCentavos)}</p>}
-                  {g.vencimento && <p className={cx('text-xs', g.vencida ? 'font-medium text-red-700' : 'text-slate-500')}>Vencimento {formatarData(g.vencimento)}</p>}
+                  {g.valorCentavos !== null && <p className="font-semibold text-texto">{formatarMoeda(g.valorCentavos)}</p>}
+                  {g.vencimento && <p className={cx('text-xs', g.vencida ? 'font-medium text-perigo' : 'text-texto-secundario')}>Vencimento {formatarData(g.vencimento)}</p>}
                 </div>
               </div>
               <div className="mt-1 flex flex-wrap gap-1">
@@ -236,19 +236,19 @@ function PainelDoCliente({ empresaId, painel, veEntregas, veDocumentos }: { empr
       {veEntregas && (
         <BlocoPainel titulo="Documentos recentes" icone={<FileText />} testid="documentos-recentes">
           {documentosRecentes.length === 0 ? (
-            <p className="px-4 py-5 text-sm text-slate-500">Nenhum documento disponibilizado ainda.</p>
+            <p className="px-4 py-5 text-sm text-texto-secundario">Nenhum documento disponibilizado ainda.</p>
           ) : (
-            <ul className="divide-y divide-slate-100">
+            <ul className="divide-y divide-borda">
               {documentosRecentes.map((d) => (
                 <li key={d.id} className={cx('px-4 py-2.5', d.substituida && 'opacity-60')}>
                   <div className="flex items-start justify-between gap-2">
-                    <Link to={`/empresas/${empresaId}/rotinas/${d.rotina.id}`} className="min-w-0 font-medium text-slate-900 hover:text-marca-700">
+                    <Link to={`/empresas/${empresaId}/rotinas/${d.rotina.id}`} className="min-w-0 font-medium text-texto hover:text-destaque-hover">
                       {d.titulo}
                     </Link>
                     {!d.visualizada && !d.substituida && <Badge cor="azul">Novo</Badge>}
-                    {d.substituida && <span className="text-xs text-slate-500">(substituído)</span>}
+                    {d.substituida && <span className="text-xs text-texto-secundario">(substituído)</span>}
                   </div>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-texto-secundario">
                     {ROTULO_TIPO_ENTREGA[d.tipo]} · {d.rotina.nome} {d.rotina.competencia}
                     {d.disponibilizadaEm && ` · disponível em ${formatarData(d.disponibilizadaEm)}`}
                   </p>
@@ -261,19 +261,19 @@ function PainelDoCliente({ empresaId, painel, veEntregas, veDocumentos }: { empr
 
       <BlocoPainel titulo="Próximos prazos (30 dias)" icone={<CalendarClock />} testid="proximos-prazos" acao={<Link to={`/empresas/${empresaId}/calendario`} className="text-xs link">Calendário</Link>}>
         {prazos.length === 0 ? (
-          <p className="px-4 py-5 text-sm text-slate-500">Nenhum prazo nos próximos 30 dias.</p>
+          <p className="px-4 py-5 text-sm text-texto-secundario">Nenhum prazo nos próximos 30 dias.</p>
         ) : (
-          <ul className="divide-y divide-slate-100">
+          <ul className="divide-y divide-borda">
             {prazos.map((p, i) => (
               <li key={`${p.tipo}-${p.rotinaId}-${i}`} className="flex items-start gap-3 px-4 py-2.5">
-                <span className={cx('w-12 shrink-0 rounded-md py-1 text-center text-xs font-semibold tabular-nums ring-1', p.concluido ? 'bg-slate-50 text-slate-500 ring-slate-200' : 'bg-marca-50 text-marca-800 ring-marca-200')}>
+                <span className={cx('w-12 shrink-0 rounded-md py-1 text-center text-xs font-semibold tabular-nums ring-1', p.concluido ? 'bg-superficie-elevada text-texto-secundario ring-borda' : 'bg-destaque-suave text-destaque ring-destaque/40')}>
                   {formatarData(p.data).slice(0, 5)}
                 </span>
                 <span className="min-w-0">
-                  <Link to={`/empresas/${empresaId}/rotinas/${p.rotinaId}`} className="block text-sm font-medium text-slate-800 hover:text-marca-700">
+                  <Link to={`/empresas/${empresaId}/rotinas/${p.rotinaId}`} className="block text-sm font-medium text-texto hover:text-destaque-hover">
                     {p.titulo}
                   </Link>
-                  <span className="text-xs text-slate-500">
+                  <span className="text-xs text-texto-secundario">
                     {ROTULO_PRAZO[p.tipo]}
                     {p.valorCentavos !== null && ` · ${formatarMoeda(p.valorCentavos)}`}
                     {p.concluido && ' · concluído'}
@@ -289,7 +289,7 @@ function PainelDoCliente({ empresaId, painel, veEntregas, veDocumentos }: { empr
         <BlocoPainel titulo="Pendências e solicitações" icone={<MessageSquareText />} testid="pendencias-solicitacoes">
           <div className="space-y-3 px-4 py-3">
             {pendencias && (
-              <div className={cx('rounded-lg px-3 py-2 text-sm', pendentes > 0 ? 'bg-amber-50 text-amber-900' : 'bg-slate-50 text-slate-600')}>
+              <div className={cx('rounded-lg px-3 py-2 text-sm', pendentes > 0 ? 'bg-atencao-fundo text-atencao' : 'bg-superficie-elevada text-texto-secundario')}>
                 {pendentes > 0 ? (
                   <>
                     <strong>{pendencias.documentosPendentes}</strong> documento(s) a enviar
@@ -310,22 +310,22 @@ function PainelDoCliente({ empresaId, painel, veEntregas, veDocumentos }: { empr
             )}
             {veEntregas && (
               <div>
-                <p className="mb-1 text-xs font-semibold text-slate-500 uppercase">Pedidos de nova guia</p>
+                <p className="mb-1 text-xs font-semibold text-texto-secundario uppercase">Pedidos de nova guia</p>
                 {solicitacoes.pedidos.length === 0 ? (
-                  <p className="text-sm text-slate-500">Nenhum pedido recente.</p>
+                  <p className="text-sm text-texto-secundario">Nenhum pedido recente.</p>
                 ) : (
                   <ul className="space-y-1.5">
                     {solicitacoes.pedidos.map((p) => (
                       <li key={p.id} className="text-sm" data-testid="pedido-nova-guia">
                         <span className="flex flex-wrap items-center justify-between gap-1">
-                          <span className="font-medium text-slate-800">{p.guia ?? 'Nova guia'}</span>
+                          <span className="font-medium text-texto">{p.guia ?? 'Nova guia'}</span>
                           <Badge cor={COR_PEDIDO[p.status]}>{ROTULO_PEDIDO[p.status]}</Badge>
                         </span>
-                        <span className="block text-xs text-slate-500">
+                        <span className="block text-xs text-texto-secundario">
                           Pedido em {formatarData(p.criadoEm)}
                           {p.rotina && ` · ${p.rotina.nome} ${p.rotina.competencia}`}
                         </span>
-                        {p.resposta && <span className="block text-xs text-slate-600 italic">Resposta: {p.resposta}</span>}
+                        {p.resposta && <span className="block text-xs text-texto-secundario italic">Resposta: {p.resposta}</span>}
                       </li>
                     ))}
                   </ul>
@@ -334,18 +334,18 @@ function PainelDoCliente({ empresaId, painel, veEntregas, veDocumentos }: { empr
             )}
             {veDocumentos && (
               <div>
-                <p className="mb-1 text-xs font-semibold text-slate-500 uppercase">Envios avulsos</p>
+                <p className="mb-1 text-xs font-semibold text-texto-secundario uppercase">Envios avulsos</p>
                 {solicitacoes.enviosAvulsos.length === 0 ? (
-                  <p className="text-sm text-slate-500">Nenhum envio avulso.</p>
+                  <p className="text-sm text-texto-secundario">Nenhum envio avulso.</p>
                 ) : (
                   <ul className="space-y-1.5">
                     {solicitacoes.enviosAvulsos.map((s) => (
                       <li key={s.id} className="text-sm" data-testid="envio-avulso">
                         <span className="flex flex-wrap items-center justify-between gap-1">
-                          <span className="font-medium text-slate-800">{s.titulo}</span>
+                          <span className="font-medium text-texto">{s.titulo}</span>
                           <BadgeStatusSolicitacao status={s.status} />
                         </span>
-                        <span className="block text-xs text-slate-500">
+                        <span className="block text-xs text-texto-secundario">
                           Enviado em {formatarData(s.criadoEm)} · {s.rotina.nome} {s.rotina.competencia}
                         </span>
                       </li>
@@ -363,9 +363,9 @@ function PainelDoCliente({ empresaId, painel, veEntregas, veDocumentos }: { empr
 
 function BlocoPainel({ titulo, icone, testid, acao, children }: { titulo: string; icone: React.ReactNode; testid: string; acao?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <section className="rounded-xl border border-slate-200 bg-white shadow-xs" data-testid={testid} aria-label={titulo}>
-      <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-2.5">
-        <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-800 [&_svg]:h-4 [&_svg]:w-4 [&_svg]:text-slate-400">
+    <section className="rounded-xl border border-borda bg-superficie shadow-xs" data-testid={testid} aria-label={titulo}>
+      <div className="flex items-center justify-between gap-2 border-b border-borda px-4 py-2.5">
+        <h2 className="flex items-center gap-2 text-sm font-semibold text-texto [&_svg]:h-4 [&_svg]:w-4 [&_svg]:text-texto-terciario">
           {icone} {titulo}
         </h2>
         {acao}
@@ -376,13 +376,13 @@ function BlocoPainel({ titulo, icone, testid, acao, children }: { titulo: string
 }
 
 const CORES_CARTAO = {
-  verde: 'text-emerald-700 bg-emerald-50 ring-emerald-200',
-  indigo: 'text-indigo-700 bg-indigo-50 ring-indigo-200',
-  ambar: 'text-amber-700 bg-amber-50 ring-amber-200',
-  vermelho: 'text-red-700 bg-red-50 ring-red-200',
-  azul: 'text-blue-700 bg-blue-50 ring-blue-200',
-  cinza: 'text-slate-700 bg-slate-50 ring-slate-200',
-  marca: 'text-marca-700 bg-marca-50 ring-marca-200',
+  verde: 'text-sucesso bg-sucesso-fundo ring-sucesso-borda',
+  indigo: 'text-andamento bg-andamento-fundo ring-andamento-borda',
+  ambar: 'text-atencao bg-atencao-fundo ring-atencao-borda',
+  vermelho: 'text-perigo bg-perigo-fundo ring-perigo-borda',
+  azul: 'text-info bg-info-fundo ring-info-borda',
+  cinza: 'text-texto bg-superficie-elevada ring-borda',
+  marca: 'text-destaque bg-destaque-suave ring-destaque/40',
 };
 
 export function CartaoResumo({ rotulo, valor, icone, cor, ativo, aoClicar, ajuda }: { rotulo: string; valor: number | string; icone: React.ReactNode; cor: keyof typeof CORES_CARTAO; ativo?: boolean; aoClicar?: () => void; ajuda?: string }) {
@@ -393,12 +393,12 @@ export function CartaoResumo({ rotulo, valor, icone, cor, ativo, aoClicar, ajuda
       disabled={!aoClicar}
       aria-pressed={ativo}
       title={ajuda}
-      className={cx('flex items-center gap-3 rounded-xl border bg-white p-4 text-left shadow-xs transition enabled:hover:shadow-md', ativo ? 'border-marca-600 ring-2 ring-marca-200' : 'border-slate-200')}
+      className={cx('flex items-center gap-3 rounded-xl border bg-superficie p-4 text-left shadow-xs transition enabled:hover:shadow-md', ativo ? 'border-destaque ring-2 ring-destaque/40' : 'border-borda')}
     >
       <span className={cx('flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ring-1 [&_svg]:h-5 [&_svg]:w-5', CORES_CARTAO[cor])}>{icone}</span>
       <span>
-        <span className="block text-2xl leading-tight font-bold text-slate-900">{valor}</span>
-        <span className="block text-xs font-medium text-slate-500">{rotulo}</span>
+        <span className="block text-2xl leading-tight font-bold text-texto">{valor}</span>
+        <span className="block text-xs font-medium text-texto-secundario">{rotulo}</span>
       </span>
     </button>
   );
@@ -406,15 +406,15 @@ export function CartaoResumo({ rotulo, valor, icone, cor, ativo, aoClicar, ajuda
 
 function CartaoRotina({ r, empresaId, confirmando, aoConfirmar }: { r: RotinaCliente; empresaId: string; confirmando: boolean; aoConfirmar: () => void }) {
   return (
-    <li className={cx('rounded-xl border bg-white p-4 shadow-xs', r.dependeDoCliente ? 'border-amber-300 border-l-4 border-l-amber-500' : 'border-slate-200')}>
+    <li className={cx('rounded-xl border bg-superficie p-4 shadow-xs', r.dependeDoCliente ? 'border-atencao-borda border-l-4 border-l-atencao-solido' : 'border-borda')}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <Link to={`/empresas/${empresaId}/rotinas/${r.id}`} className="font-semibold text-slate-900 hover:text-marca-700">
+          <Link to={`/empresas/${empresaId}/rotinas/${r.id}`} className="font-semibold text-texto hover:text-destaque-hover">
             {r.nome}
           </Link>
-          <p className="text-sm text-slate-500">{r.etapa}</p>
+          <p className="text-sm text-texto-secundario">{r.etapa}</p>
           {!!r.documentosPendentes && (
-            <Link to={`/empresas/${empresaId}/documentos`} className="text-sm font-medium text-amber-700 hover:underline">
+            <Link to={`/empresas/${empresaId}/documentos`} className="text-sm font-medium text-atencao hover:underline">
               {r.documentosPendentes} documento(s) pendente(s) — enviar
             </Link>
           )}
@@ -429,37 +429,37 @@ function CartaoRotina({ r, empresaId, confirmando, aoConfirmar }: { r: RotinaCli
       <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-4">
         {r.status === 'AGUARDANDO_CLIENTE' && r.inicioPrevisto && (
           <div>
-            <dt className="text-xs text-slate-500">Enviar documentos até</dt>
-            <dd className={cx('font-medium', r.documentosEmAtraso ? 'text-red-700' : 'text-slate-800')}>{formatarData(r.inicioPrevisto)}</dd>
+            <dt className="text-xs text-texto-secundario">Enviar documentos até</dt>
+            <dd className={cx('font-medium', r.documentosEmAtraso ? 'text-perigo' : 'text-texto')}>{formatarData(r.inicioPrevisto)}</dd>
           </div>
         )}
         <div>
-          <dt className="text-xs text-slate-500">Vencimento fiscal</dt>
-          <dd className="font-medium text-slate-800">{formatarData(r.vencimentoFiscal)}</dd>
+          <dt className="text-xs text-texto-secundario">Vencimento fiscal</dt>
+          <dd className="font-medium text-texto">{formatarData(r.vencimentoFiscal)}</dd>
         </div>
         {r.disponibilizadoEm && (
           <div>
-            <dt className="text-xs text-slate-500">Disponível em</dt>
-            <dd className="font-medium text-slate-800">{formatarData(r.disponibilizadoEm)}</dd>
+            <dt className="text-xs text-texto-secundario">Disponível em</dt>
+            <dd className="font-medium text-texto">{formatarData(r.disponibilizadoEm)}</dd>
           </div>
         )}
         {r.confirmadoEm && (
           <div>
-            <dt className="text-xs text-slate-500">Recebimento confirmado</dt>
-            <dd className="font-medium text-slate-800">{formatarData(r.confirmadoEm)}</dd>
+            <dt className="text-xs text-texto-secundario">Recebimento confirmado</dt>
+            <dd className="font-medium text-texto">{formatarData(r.confirmadoEm)}</dd>
           </div>
         )}
       </dl>
 
       {r.entregas.length > 0 && (
-        <ul className="mt-3 divide-y divide-slate-100 rounded-lg border border-slate-100 bg-slate-50/60">
+        <ul className="mt-3 divide-y divide-borda rounded-lg border border-borda bg-superficie-elevada/60">
           {r.entregas.map((e) => (
             <li key={e.id} className={cx('flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm', e.substituida && 'opacity-60')}>
               <span className="min-w-0">
-                <span className="font-medium text-slate-800">{e.titulo}</span>
-                {e.substituida && <span className="ml-2 text-xs text-slate-500">(substituída)</span>}
+                <span className="font-medium text-texto">{e.titulo}</span>
+                {e.substituida && <span className="ml-2 text-xs text-texto-secundario">(substituída)</span>}
                 {e.bloqueio?.codigo === 'GUIA_VENCIDA' && <BadgeGuiaVencida />}
-                <span className="ml-2 text-xs text-slate-500">
+                <span className="ml-2 text-xs text-texto-secundario">
                   {ROTULO_TIPO_ENTREGA[e.tipo]}
                   {e.valorCentavos !== null && ` · ${formatarMoeda(e.valorCentavos)}`}
                   {e.vencimento && ` · vence ${formatarData(e.vencimento)}`}

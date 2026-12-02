@@ -68,7 +68,7 @@ export function SeletorEmpresas() {
         }
       />
       {empresas.length === 0 ? (
-        <div className="rounded-xl border border-slate-200 bg-white">
+        <div className="rounded-xl border border-borda bg-superficie">
           <EstadoVazio
             icone={<Building2 className="h-10 w-10" />}
             titulo="Você ainda não tem empresas liberadas"
@@ -84,14 +84,14 @@ export function SeletorEmpresas() {
         <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {empresas.map((e) => (
             <li key={e.id}>
-              <Link to={`/empresas/${e.id}`} className="group flex h-full flex-col rounded-xl border border-slate-200 bg-white p-4 shadow-xs transition hover:border-marca-300 hover:shadow-md">
+              <Link to={`/empresas/${e.id}`} className="group flex h-full flex-col rounded-xl border border-borda bg-superficie p-4 shadow-xs transition hover:border-destaque/60 hover:shadow-md">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="truncate font-semibold text-slate-900">{e.nomeFantasia || e.razaoSocial}</p>
-                    {e.nomeFantasia && <p className="truncate text-xs text-slate-500">{e.razaoSocial}</p>}
-                    <p className="mt-0.5 font-mono text-xs text-slate-500">{formatarCnpj(e.cnpj)}</p>
+                    <p className="truncate font-semibold text-texto">{e.nomeFantasia || e.razaoSocial}</p>
+                    {e.nomeFantasia && <p className="truncate text-xs text-texto-secundario">{e.razaoSocial}</p>}
+                    <p className="mt-0.5 font-mono text-xs text-texto-secundario">{formatarCnpj(e.cnpj)}</p>
                   </div>
-                  <ChevronRight className="h-5 w-5 shrink-0 text-slate-300 group-hover:text-marca-600" />
+                  <ChevronRight className="h-5 w-5 shrink-0 text-texto-terciario group-hover:text-destaque-hover" />
                 </div>
                 <div className="mt-3 flex flex-wrap gap-1.5">
                   {resumoTexto(e.resumo).map((r) => (
@@ -100,7 +100,7 @@ export function SeletorEmpresas() {
                     </Badge>
                   ))}
                 </div>
-                <p className="mt-auto pt-3 text-xs text-slate-400">{e.perfis.map((p) => ROTULO_PERFIL_EXTERNO[p]).join(', ')}</p>
+                <p className="mt-auto pt-3 text-xs text-texto-terciario">{e.perfis.map((p) => ROTULO_PERFIL_EXTERNO[p]).join(', ')}</p>
               </Link>
             </li>
           ))}

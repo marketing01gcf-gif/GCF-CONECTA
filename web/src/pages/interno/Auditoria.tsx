@@ -65,7 +65,7 @@ export function Auditoria({ empresaId }: { empresaId?: string }) {
           </a>
         </div>
       </form>
-      <div className="rounded-xl border border-slate-200 bg-white">
+      <div className="rounded-xl border border-borda bg-superficie">
         {isLoading ? (
           <Carregando />
         ) : error ? (
@@ -85,13 +85,13 @@ export function Auditoria({ empresaId }: { empresaId?: string }) {
                     <th>IP</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-borda">
                   {data!.itens.map((r) => (
                     <tr key={r.id} className="cursor-pointer" onClick={() => setAberto(r)}>
                       <td className="text-xs whitespace-nowrap">{formatarDataHora(r.criadoEm)}</td>
                       <td className="text-xs">{r.usuarioEmail ?? 'sistema'}</td>
                       <td>
-                        <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs">{r.acao}</code>
+                        <code className="rounded bg-superficie-elevada px-1.5 py-0.5 text-xs">{r.acao}</code>
                       </td>
                       <td className="text-xs">{r.empresa ? `${r.empresa.razaoSocial} (${formatarCnpj(r.empresa.cnpj)})` : '—'}</td>
                       <td className="font-mono text-xs">{r.ip ?? '—'}</td>
@@ -110,15 +110,15 @@ export function Auditoria({ empresaId }: { empresaId?: string }) {
             <p><strong>Data/hora:</strong> {formatarDataHora(aberto.criadoEm)}</p>
             <p><strong>Usuário:</strong> {aberto.usuarioEmail ?? 'sistema'}</p>
             <p><strong>Entidade:</strong> {aberto.entidade ?? '—'} {aberto.entidadeId && <code className="text-xs">{aberto.entidadeId}</code>}</p>
-            <p><strong>IP / navegador:</strong> {aberto.ip ?? '—'} · <span className="text-xs text-slate-500">{aberto.userAgent ?? '—'}</span></p>
+            <p><strong>IP / navegador:</strong> {aberto.ip ?? '—'} · <span className="text-xs text-texto-secundario">{aberto.userAgent ?? '—'}</span></p>
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
                 <p className="font-semibold">Antes</p>
-                <pre className="mt-1 max-h-72 overflow-auto rounded-lg bg-slate-50 p-2 text-xs">{json(aberto.antes)}</pre>
+                <pre className="mt-1 max-h-72 overflow-auto rounded-lg bg-superficie-elevada p-2 text-xs">{json(aberto.antes)}</pre>
               </div>
               <div>
                 <p className="font-semibold">Depois</p>
-                <pre className="mt-1 max-h-72 overflow-auto rounded-lg bg-slate-50 p-2 text-xs">{json(aberto.depois)}</pre>
+                <pre className="mt-1 max-h-72 overflow-auto rounded-lg bg-superficie-elevada p-2 text-xs">{json(aberto.depois)}</pre>
               </div>
             </div>
           </dl>

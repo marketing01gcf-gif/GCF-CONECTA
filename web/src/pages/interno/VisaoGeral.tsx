@@ -163,7 +163,7 @@ export function VisaoGeral() {
         </div>
 
         {o.anteriores.length > 0 && (
-          <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" data-testid="competencias-anteriores">
+          <div className="rounded-xl border border-atencao-borda bg-atencao-fundo px-4 py-3 text-sm text-atencao" data-testid="competencias-anteriores">
             <strong>Pendências em competências anteriores:</strong>{' '}
             {o.anteriores.map((a, i) => (
               <span key={a.chave}>
@@ -182,13 +182,13 @@ export function VisaoGeral() {
             <Lista vazia="Nenhuma entrega perto da data recomendada.">
               {o.proximas.map((p) => (
                 <li key={p.id} className="px-4 py-2.5" data-testid="proxima-recomendada">
-                  <Link to={`/interno/rotinas/${p.id}`} className="font-medium text-slate-900 hover:text-marca-700">
+                  <Link to={`/interno/rotinas/${p.id}`} className="font-medium text-texto hover:text-destaque-hover">
                     {p.empresa.razaoSocial}
                   </Link>
-                  <p className="text-xs text-slate-500">{p.rotina}</p>
-                  <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-600">
+                  <p className="text-xs text-texto-secundario">{p.rotina}</p>
+                  <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-texto-secundario">
                     Recomendada: <strong>{formatarData(p.dataRecomendada)}</strong>
-                    {p.origem && <span className="text-slate-400">({ROTULO_ORIGEM_DATA_RECOMENDADA[p.origem]})</span>}
+                    {p.origem && <span className="text-texto-terciario">({ROTULO_ORIGEM_DATA_RECOMENDADA[p.origem]})</span>}
                     <BadgeEvidencia evidencia={p.evidencia} />
                   </p>
                 </li>
@@ -200,17 +200,17 @@ export function VisaoGeral() {
             <Lista vazia="Nenhum pedido de nova guia em aberto.">
               {o.pedidos.map((p) => (
                 <li key={p.id} className="px-4 py-2.5" data-testid="pedido-cliente">
-                  <Link to={`/interno/rotinas/${p.rotina.id}`} className="font-medium text-slate-900 hover:text-marca-700">
+                  <Link to={`/interno/rotinas/${p.rotina.id}`} className="font-medium text-texto hover:text-destaque-hover">
                     {p.empresa.razaoSocial}
                   </Link>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-texto-secundario">
                     {p.rotina.nome} {p.rotina.competencia}
                     {p.guia && ` · ${p.guia}`}
                   </p>
-                  <p className="mt-0.5 text-xs text-slate-600">
+                  <p className="mt-0.5 text-xs text-texto-secundario">
                     Pedido em {formatarData(p.criadoEm)}
                     {p.solicitadoPor && ` por ${p.solicitadoPor}`}
-                    {p.mensagem && <span className="block italic text-slate-500">“{p.mensagem}”</span>}
+                    {p.mensagem && <span className="block italic text-texto-secundario">“{p.mensagem}”</span>}
                   </p>
                 </li>
               ))}
@@ -221,15 +221,15 @@ export function VisaoGeral() {
             <Lista vazia="Nenhum pagamento informado aguardando conferência.">
               {o.pagamentosAConferir.map((p) => (
                 <li key={p.id} className="px-4 py-2.5" data-testid="pagamento-a-conferir">
-                  <Link to={`/interno/rotinas/${p.rotina.id}`} className="font-medium text-slate-900 hover:text-marca-700">
+                  <Link to={`/interno/rotinas/${p.rotina.id}`} className="font-medium text-texto hover:text-destaque-hover">
                     {p.empresa.razaoSocial}
                   </Link>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-texto-secundario">
                     {p.titulo}
                     {p.valorCentavos !== null && ` · ${formatarMoeda(p.valorCentavos)}`}
                     {p.vencimento && ` · vence ${formatarData(p.vencimento)}`}
                   </p>
-                  <p className="mt-0.5 text-xs text-slate-600">
+                  <p className="mt-0.5 text-xs text-texto-secundario">
                     {ROTULO_STATUS_PAGAMENTO[p.pagamentoStatus] ?? p.pagamentoStatus}
                     {p.informadoEm && ` em ${formatarData(p.informadoEm)}`}
                   </p>
@@ -249,11 +249,11 @@ function Gestao({ g, competencia }: { g: NonNullable<Resposta['gestao']>; compet
   const tipos = Object.entries(g.divergencias.porTipo).sort((a, b) => b[1] - a[1]);
   return (
     <section aria-labelledby="titulo-gestao" className="mt-8 space-y-5" data-testid="visao-gestao">
-      <div className="border-t border-slate-200 pt-5">
-        <h2 id="titulo-gestao" className="text-lg font-semibold text-slate-900">
+      <div className="border-t border-borda pt-5">
+        <h2 id="titulo-gestao" className="text-lg font-semibold text-texto">
           Gestão do escritório
         </h2>
-        <p className="text-sm text-slate-500">Sempre o escritório todo{competencia ? ` · competência ${competencia}` : ''}. Divergências, atrasos e inadimplência valem para todas as competências.</p>
+        <p className="text-sm text-texto-secundario">Sempre o escritório todo{competencia ? ` · competência ${competencia}` : ''}. Divergências, atrasos e inadimplência valem para todas as competências.</p>
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -264,14 +264,14 @@ function Gestao({ g, competencia }: { g: NonNullable<Resposta['gestao']>; compet
       </div>
 
       <Cartao titulo="Empresas por situação na competência" className="scroll-mt-20">
-        <p className="mb-3 text-xs text-slate-500">Cada empresa entra uma vez, pela situação mais grave entre as suas rotinas (atraso &gt; divergência crítica &gt; aguardando cliente &gt; em andamento &gt; concluída).</p>
+        <p className="mb-3 text-xs text-texto-secundario">Cada empresa entra uma vez, pela situação mais grave entre as suas rotinas (atraso &gt; divergência crítica &gt; aguardando cliente &gt; em andamento &gt; concluída).</p>
         <div className="grid grid-cols-2 gap-2 md:grid-cols-5" data-testid="empresas-por-situacao">
           {SITUACOES.map((s) => (
-            <div key={s.chave} className="flex items-center gap-3 rounded-lg border border-slate-200 p-3">
+            <div key={s.chave} className="flex items-center gap-3 rounded-lg border border-borda p-3">
               <span className={cx('flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ring-1 [&_svg]:h-4 [&_svg]:w-4', CORES[s.cor])}>{s.icone}</span>
               <span>
-                <span className="block text-xl leading-tight font-bold text-slate-900">{g.empresasPorSituacao[s.chave]}</span>
-                <span className="block text-xs text-slate-500">{s.rotulo}</span>
+                <span className="block text-xl leading-tight font-bold text-texto">{g.empresasPorSituacao[s.chave]}</span>
+                <span className="block text-xs text-texto-secundario">{s.rotulo}</span>
               </span>
             </div>
           ))}
@@ -280,17 +280,17 @@ function Gestao({ g, competencia }: { g: NonNullable<Resposta['gestao']>; compet
 
       <div className="grid gap-5 xl:grid-cols-2">
         <Cartao titulo={`Entregas atrasadas (${g.entregasAtrasadas.total})`} semPadding>
-          <p className="px-4 pt-3 text-xs text-slate-500">
+          <p className="px-4 pt-3 text-xs text-texto-secundario">
             {g.entregasAtrasadas.cliente} por documentação do cliente · {g.entregasAtrasadas.interno} internas
           </p>
           <Lista vazia="Nenhuma entrega atrasada.">
             {g.entregasAtrasadas.lista.map((r) => (
               <li key={r.id} className="flex flex-wrap items-start justify-between gap-2 px-4 py-2.5" data-testid="entrega-atrasada">
                 <div className="min-w-0">
-                  <Link to={`/interno/rotinas/${r.id}`} className="font-medium text-slate-900 hover:text-marca-700">
+                  <Link to={`/interno/rotinas/${r.id}`} className="font-medium text-texto hover:text-destaque-hover">
                     {r.empresa.razaoSocial}
                   </Link>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-texto-secundario">
                     {r.rotina} · prazo interno {formatarData(r.prazoInterno)}
                     {r.responsavel && ` · ${r.responsavel}`}
                   </p>
@@ -311,14 +311,14 @@ function Gestao({ g, competencia }: { g: NonNullable<Resposta['gestao']>; compet
             {g.inadimplencia.porEmpresa.map((e) => (
               <li key={e.empresaId} className="flex items-center justify-between gap-2 px-4 py-2.5" data-testid="inadimplencia-empresa">
                 <div className="min-w-0">
-                  <Link to={`/interno/empresas/${e.empresaId}`} className="font-medium text-slate-900 hover:text-marca-700">
+                  <Link to={`/interno/empresas/${e.empresaId}`} className="font-medium text-texto hover:text-destaque-hover">
                     {e.razaoSocial}
                   </Link>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-texto-secundario">
                     {e.guias} guia(s){e.maisAntiga && ` · mais antiga vencida em ${formatarData(e.maisAntiga)}`}
                   </p>
                 </div>
-                <span className="font-semibold text-slate-900 tabular-nums">{formatarMoeda(e.valorCentavos)}</span>
+                <span className="font-semibold text-texto tabular-nums">{formatarMoeda(e.valorCentavos)}</span>
               </li>
             ))}
           </Lista>
@@ -339,12 +339,12 @@ function Gestao({ g, competencia }: { g: NonNullable<Resposta['gestao']>; compet
                 <th className="text-right">Divergências abertas</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-borda">
               {g.cargaPorFiscal.map((l) => (
                 <tr key={l.usuario?.id ?? 'sem'}>
-                  <td className={l.usuario ? 'font-medium text-slate-800' : 'text-slate-500 italic'}>
+                  <td className={l.usuario ? 'font-medium text-texto' : 'text-texto-secundario italic'}>
                     {l.usuario ? (
-                      <Link className="hover:text-marca-700" to={`/interno?responsavelId=${l.usuario.id}`}>
+                      <Link className="hover:text-destaque-hover" to={`/interno?responsavelId=${l.usuario.id}`}>
                         {l.usuario.nome}
                       </Link>
                     ) : (
@@ -354,7 +354,7 @@ function Gestao({ g, competencia }: { g: NonNullable<Resposta['gestao']>; compet
                   <td className="text-right">{l.empresas}</td>
                   <td className="text-right">{l.rotinas}</td>
                   <td className="text-right">{l.pendentes}</td>
-                  <td className={l.atrasadas ? 'text-right font-semibold text-red-700' : 'text-right'}>{l.atrasadas}</td>
+                  <td className={l.atrasadas ? 'text-right font-semibold text-perigo' : 'text-right'}>{l.atrasadas}</td>
                   <td className="text-right">{l.etapaDocumentoPronto}</td>
                   <td className="text-right">{l.divergenciasAbertas}</td>
                 </tr>
@@ -374,7 +374,7 @@ function Gestao({ g, competencia }: { g: NonNullable<Resposta['gestao']>; compet
           <Lista vazia="Nenhuma divergência aberta.">
             {tipos.map(([tipo, n]) => (
               <li key={tipo} className="flex items-center justify-between px-4 py-2 text-sm">
-                <Link className="text-slate-700 hover:text-marca-700" to={`/interno/divergencias?tipo=${tipo}&minhaCarteira=false`}>
+                <Link className="text-texto hover:text-destaque-hover" to={`/interno/divergencias?tipo=${tipo}&minhaCarteira=false`}>
                   {rotuloTipoDivergencia(tipo)}
                 </Link>
                 <span className="font-semibold tabular-nums">{n}</span>
@@ -388,7 +388,7 @@ function Gestao({ g, competencia }: { g: NonNullable<Resposta['gestao']>; compet
             {g.gruposDivididos.map((gr) => (
               <li key={gr.id} className="px-4 py-2.5" data-testid="grupo-dividido">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <Link to={`/interno/grupos/${gr.id}`} className="font-medium text-slate-900 hover:text-marca-700">
+                  <Link to={`/interno/grupos/${gr.id}`} className="font-medium text-texto hover:text-destaque-hover">
                     {gr.nome}
                   </Link>
                   <span className="flex items-center gap-1.5">
@@ -398,7 +398,7 @@ function Gestao({ g, competencia }: { g: NonNullable<Resposta['gestao']>; compet
                     {gr.excecoes > 0 && <Badge cor="cinza">{gr.excecoes} exceção(ões)</Badge>}
                   </span>
                 </div>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-texto-secundario">
                   {gr.empresas} empresa(s): {gr.responsaveis.map((r) => `${r.nome} (${r.empresas})`).join(' · ')}
                 </p>
               </li>
@@ -411,12 +411,12 @@ function Gestao({ g, competencia }: { g: NonNullable<Resposta['gestao']>; compet
 }
 
 const CORES = {
-  verde: 'text-emerald-700 bg-emerald-50 ring-emerald-200',
-  indigo: 'text-indigo-700 bg-indigo-50 ring-indigo-200',
-  ambar: 'text-amber-700 bg-amber-50 ring-amber-200',
-  vermelho: 'text-red-700 bg-red-50 ring-red-200',
-  azul: 'text-blue-700 bg-blue-50 ring-blue-200',
-  cinza: 'text-slate-700 bg-slate-50 ring-slate-200',
+  verde: 'text-sucesso bg-sucesso-fundo ring-sucesso-borda',
+  indigo: 'text-andamento bg-andamento-fundo ring-andamento-borda',
+  ambar: 'text-atencao bg-atencao-fundo ring-atencao-borda',
+  vermelho: 'text-perigo bg-perigo-fundo ring-perigo-borda',
+  azul: 'text-info bg-info-fundo ring-info-borda',
+  cinza: 'text-texto bg-superficie-elevada ring-borda',
 } as const;
 
 /** Cartão de número com atalho para a lista correspondente. */
@@ -425,12 +425,12 @@ function CartaoNumero({ rotulo, valor, icone, cor, para, ajuda }: { rotulo: stri
     <>
       <span className={cx('flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ring-1 [&_svg]:h-5 [&_svg]:w-5', CORES[cor])}>{icone}</span>
       <span className="min-w-0">
-        <span className="block text-2xl leading-tight font-bold text-slate-900 tabular-nums">{valor}</span>
-        <span className="block text-xs font-medium text-slate-500">{rotulo}</span>
+        <span className="block text-2xl leading-tight font-bold text-texto tabular-nums">{valor}</span>
+        <span className="block text-xs font-medium text-texto-secundario">{rotulo}</span>
       </span>
     </>
   );
-  const classe = 'flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-4 text-left shadow-xs';
+  const classe = 'flex items-center gap-3 rounded-xl border border-borda bg-superficie p-4 text-left shadow-xs';
   if (!para) return <div className={classe} title={ajuda} data-testid="cartao-numero">{conteudo}</div>;
   if (para.startsWith('#'))
     return (
@@ -448,27 +448,27 @@ function CartaoNumero({ rotulo, valor, icone, cor, para, ajuda }: { rotulo: stri
 function Mini({ rotulo, valor, cor, para }: { rotulo: string; valor: number | string; cor: keyof typeof CORES; para?: string }) {
   const corpo = (
     <>
-      <span className={cx('block text-xl leading-tight font-bold tabular-nums', Number(valor) === 0 ? 'text-slate-400' : CORES[cor].split(' ')[0])}>{valor}</span>
-      <span className="block text-xs text-slate-500">{rotulo}</span>
+      <span className={cx('block text-xl leading-tight font-bold tabular-nums', Number(valor) === 0 ? 'text-texto-terciario' : CORES[cor].split(' ')[0])}>{valor}</span>
+      <span className="block text-xs text-texto-secundario">{rotulo}</span>
     </>
   );
-  const classe = 'block rounded-lg border border-slate-100 bg-slate-50/60 px-3 py-2';
+  const classe = 'block rounded-lg border border-borda bg-superficie-elevada/60 px-3 py-2';
   if (!para) return <div className={classe}>{corpo}</div>;
   if (para.startsWith('#'))
     return (
-      <a href={para} className={cx(classe, 'hover:border-marca-200 hover:bg-marca-50/40')}>
+      <a href={para} className={cx(classe, 'hover:border-destaque/60 hover:bg-destaque-suave/40')}>
         {corpo}
       </a>
     );
   return (
-    <Link to={para} className={cx(classe, 'hover:border-marca-200 hover:bg-marca-50/40')}>
+    <Link to={para} className={cx(classe, 'hover:border-destaque/60 hover:bg-destaque-suave/40')}>
       {corpo}
     </Link>
   );
 }
 
 function Lista({ vazia, children }: { vazia: string; children: ReactNode[] }) {
-  if (children.length === 0) return <p className="flex items-center gap-2 px-4 py-6 text-sm text-slate-500"><FileQuestion className="h-4 w-4" /> {vazia}</p>;
-  return <ul className="divide-y divide-slate-100">{children}</ul>;
+  if (children.length === 0) return <p className="flex items-center gap-2 px-4 py-6 text-sm text-texto-secundario"><FileQuestion className="h-4 w-4" /> {vazia}</p>;
+  return <ul className="divide-y divide-borda">{children}</ul>;
 }
 

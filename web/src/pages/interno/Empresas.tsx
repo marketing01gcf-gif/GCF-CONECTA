@@ -116,8 +116,8 @@ export function Empresas() {
         }
       />
       {podeRedistribuir && selecionadas.size > 0 && (
-        <div className="mb-3 flex flex-wrap items-center gap-3 rounded-lg border border-marca-200 bg-marca-50 px-4 py-2 text-sm">
-          <span className="font-medium text-marca-900">{selecionadas.size} empresa(s) selecionada(s)</span>
+        <div className="mb-3 flex flex-wrap items-center gap-3 rounded-lg border border-destaque/40 bg-destaque-suave px-4 py-2 text-sm">
+          <span className="font-medium text-destaque">{selecionadas.size} empresa(s) selecionada(s)</span>
           <Botao tamanho="sm" onClick={() => setRedistribuir(true)}>
             Redistribuir responsável
           </Botao>
@@ -128,7 +128,7 @@ export function Empresas() {
       )}
       <div className="mb-3 flex flex-wrap items-end gap-3">
         <div className="relative w-full max-w-sm">
-          <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-slate-400" />
+          <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-texto-terciario" />
           <input className="campo-input pl-9" placeholder="Razão social, fantasia ou CNPJ" value={f.busca} onChange={(e) => set('busca', e.target.value)} />
         </div>
         <CampoSelect aria-label="Regime" value={f.regime} onChange={(e) => set('regime', e.target.value)} className="w-48">
@@ -146,7 +146,7 @@ export function Empresas() {
         </CampoSelect>
         <Checkbox rotulo="Somente minha carteira" checked={f.minhaCarteira} onChange={(e) => set('minhaCarteira', e.target.checked)} className="pb-2" />
       </div>
-      <div className="rounded-xl border border-slate-200 bg-white">
+      <div className="rounded-xl border border-borda bg-superficie">
         {isLoading ? (
           <Carregando />
         ) : error ? (
@@ -187,7 +187,7 @@ export function Empresas() {
                     <th>Usuários</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-borda">
                   {data!.itens.map((e) => (
                     <tr key={e.id}>
                       {podeRedistribuir && (
@@ -199,7 +199,7 @@ export function Empresas() {
                         <Link to={`/interno/empresas/${e.id}`} className="link">
                           {e.razaoSocial}
                         </Link>
-                        {e.nomeFantasia && <p className="text-xs text-slate-500">{e.nomeFantasia}</p>}
+                        {e.nomeFantasia && <p className="text-xs text-texto-secundario">{e.nomeFantasia}</p>}
                         {!e.ativa && <Badge cor="cinza">Inativa</Badge>}
                       </td>
                       <td className="font-mono text-xs whitespace-nowrap">{formatarCnpj(e.cnpj)}</td>
@@ -208,14 +208,14 @@ export function Empresas() {
                         {e.municipio}/{e.uf}
                       </td>
                       <td>
-                        {e.responsavelFiscal?.nome ?? <span className="text-slate-400">—</span>}
+                        {e.responsavelFiscal?.nome ?? <span className="text-texto-terciario">—</span>}
                         {e.responsavelExcecao && (
                           <Badge cor="ambar" className="ml-1" titulo={e.responsavelExcecaoMotivo ?? undefined}>
                             Exceção
                           </Badge>
                         )}
                       </td>
-                      <td>{e.grupo?.nome ?? <span className="text-slate-400">—</span>}</td>
+                      <td>{e.grupo?.nome ?? <span className="text-texto-terciario">—</span>}</td>
                       <td className="text-center">{e._count?.vinculos ?? 0}</td>
                     </tr>
                   ))}
@@ -284,7 +284,7 @@ function ModalRedistribuir({ empresaIds, aoFechar, aoConcluir }: { empresaIds: s
             </option>
           ))}
         </CampoSelect>
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-texto-secundario">
           Altera o responsável fiscal das empresas. Rotinas com responsável próprio mantêm o responsável definido na rotina. Empresas de grupo com responsável definido só podem ficar com outro fiscal como exceção autorizada pelo Administrador.
         </p>
       </div>
@@ -425,9 +425,9 @@ export function FormEmpresa({ empresa, aoFechar }: { empresa?: EmpresaInterna; a
           ))}
         </CampoSelect>
         <Checkbox rotulo="Empresa ativa" checked={f.ativa} onChange={(e) => setF({ ...f, ativa: e.target.checked })} />
-        <fieldset className="rounded-lg border border-slate-200 p-3 sm:col-span-2" data-testid="preferencia-entrega">
-          <legend className="px-1 text-sm font-medium text-slate-700">Preferência de recebimento das entregas</legend>
-          <p className="mb-2 text-xs text-slate-500">
+        <fieldset className="rounded-lg border border-borda p-3 sm:col-span-2" data-testid="preferencia-entrega">
+          <legend className="px-1 text-sm font-medium text-texto">Preferência de recebimento das entregas</legend>
+          <p className="mb-2 text-xs text-texto-secundario">
             Uso interno: a data recomendada de entrega é a mais cedo entre a regra geral do escritório e esta preferência (a preferência pode antecipar, nunca atrasar). O cliente não vê esta data.
           </p>
           <div className="grid gap-3 sm:grid-cols-3">

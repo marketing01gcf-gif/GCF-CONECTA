@@ -23,6 +23,7 @@
     "e2e": "npm run build && playwright test",
     "seed": "tsx prisma/seed.ts",
     "das:diagnostico": "tsx scripts/diagnostico-das.ts",
+    "contraste": "tsx scripts/contraste.ts",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:reset": "prisma migrate reset --force",

@@ -122,7 +122,7 @@ export function Conferencia() {
         </select>
         <Checkbox rotulo="Somente minha carteira" checked={minhaCarteira} onChange={(e) => definir({ minhaCarteira: e.target.checked ? 'true' : 'false' })} className="pt-2" />
       </div>
-      <div className="rounded-xl border border-slate-200 bg-white">
+      <div className="rounded-xl border border-borda bg-superficie">
         {isLoading ? (
           <Carregando />
         ) : error ? (
@@ -141,16 +141,16 @@ export function Conferencia() {
                     {status === 'PENDENTE' && <th className="text-right">Ações</th>}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-borda">
                   {data!.itens.map((i) => (
                     <tr key={i.id}>
                       <td className="max-w-lg">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <Badge cor="marca">{ROTULO_ORIGEM_CONFERENCIA[i.origem]}</Badge>
-                          <span className="font-medium text-slate-800">{i.titulo}</span>
+                          <span className="font-medium text-texto">{i.titulo}</span>
                         </div>
-                        {i.empresa && <p className="text-xs text-slate-500">Empresa{i.origem === 'DOCUMENTO' && !i.rotina ? ' (pelo conteúdo do PDF)' : ''}: {i.empresa.razaoSocial}</p>}
-                        <p className="mt-1 text-sm text-slate-600">{i.mensagem}</p>
+                        {i.empresa && <p className="text-xs text-texto-secundario">Empresa{i.origem === 'DOCUMENTO' && !i.rotina ? ' (pelo conteúdo do PDF)' : ''}: {i.empresa.razaoSocial}</p>}
+                        <p className="mt-1 text-sm text-texto-secundario">{i.mensagem}</p>
                         {i.arquivo?.disponivel && (
                           <a href={`/api/interno/conferencia/${i.id}/arquivo?inline=1`} target="_blank" rel="noopener noreferrer" className="link mt-1 inline-flex items-center gap-1 text-xs">
                             <Eye className="h-3.5 w-3.5" /> Ver arquivo
@@ -168,8 +168,8 @@ export function Conferencia() {
                       ) : (
                         <td className="max-w-sm text-xs">
                           <Badge cor={i.status === 'DESCARTADO' ? 'cinza' : 'verde'}>{ROTULO_STATUS_CONFERENCIA[i.status]}</Badge>
-                          <p className="mt-1 text-slate-700">{i.resolucao}</p>
-                          <p className="text-slate-500">
+                          <p className="mt-1 text-texto">{i.resolucao}</p>
+                          <p className="text-texto-secundario">
                             {i.resolvidoPor ? `${i.resolvidoPor} · ` : ''}
                             {formatarDataHora(i.resolvidoEm)}
                           </p>
@@ -209,7 +209,7 @@ export function Conferencia() {
 function LidoDoPdf({ dados }: { dados: Record<string, unknown> | null }) {
   const l = dados?.leitura as { textoDisponivel: boolean; campos: { cnpj: string | null; periodo: { ano: number; mes: number } | null; vencimento: string | null; valorCentavos: number | null } } | undefined;
   if (!l) return null;
-  if (!l.textoDisponivel) return <p className="mt-1 text-xs text-slate-500">PDF sem texto legível.</p>;
+  if (!l.textoDisponivel) return <p className="mt-1 text-xs text-texto-secundario">PDF sem texto legível.</p>;
   const c = l.campos;
   const partes = [
     c.cnpj ? `CNPJ ${formatarCnpj(c.cnpj)}` : null,
@@ -217,7 +217,7 @@ function LidoDoPdf({ dados }: { dados: Record<string, unknown> | null }) {
     c.vencimento ? `vencimento ${formatarData(c.vencimento)}` : null,
     c.valorCentavos !== null ? formatarMoeda(c.valorCentavos) : null,
   ].filter(Boolean);
-  return partes.length ? <p className="mt-1 text-xs text-slate-500">Lido do PDF: {partes.join(' · ')}</p> : null;
+  return partes.length ? <p className="mt-1 text-xs text-texto-secundario">Lido do PDF: {partes.join(' · ')}</p> : null;
 }
 
 function ModalDescartar({ item, aoFechar, aoConcluir }: { item: ItemConferencia; aoFechar: () => void; aoConcluir: () => void }) {
@@ -249,8 +249,8 @@ function ModalDescartar({ item, aoFechar, aoConcluir }: { item: ItemConferencia;
     >
       <div className="space-y-3">
         {m.error && <Alerta tipo="erro">{mensagemErro(m.error)}</Alerta>}
-        <p className="text-sm font-medium text-slate-800">{item.titulo}</p>
-        <p className="text-sm text-slate-600">{item.mensagem}</p>
+        <p className="text-sm font-medium text-texto">{item.titulo}</p>
+        <p className="text-sm text-texto-secundario">{item.mensagem}</p>
         <CampoTexto rotulo="Motivo do descarte" obrigatorio value={motivo} onChange={(e) => setMotivo(e.target.value)} ajuda="Fica registrado na auditoria. Se a mesma linha vier de novo numa importação, ela aparece como descartada." maxLength={1000} />
       </div>
     </Modal>
@@ -308,13 +308,13 @@ function ModalVincular({ item, aoFechar, aoConcluir }: { item: ItemConferencia; 
       <div className="space-y-3">
         {m.error && <Alerta tipo="erro">{mensagemErro(m.error)}</Alerta>}
         <div>
-          <p className="text-sm font-medium text-slate-800">{item.titulo}</p>
-          <p className="text-sm text-slate-600">{item.mensagem}</p>
+          <p className="text-sm font-medium text-texto">{item.titulo}</p>
+          <p className="text-sm text-texto-secundario">{item.mensagem}</p>
         </div>
         {empresa ? (
-          <div className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm">
+          <div className="flex items-center justify-between gap-2 rounded-lg border border-borda px-3 py-2 text-sm">
             <span>
-              <strong>{empresa.razaoSocial}</strong> <span className="font-mono text-xs text-slate-500">{formatarCnpj(empresa.cnpj)}</span>
+              <strong>{empresa.razaoSocial}</strong> <span className="font-mono text-xs text-texto-secundario">{formatarCnpj(empresa.cnpj)}</span>
             </span>
             <Botao tamanho="sm" variante="fantasma" onClick={() => { setEmpresa(null); setRotinaId(''); }}>
               Trocar
@@ -323,15 +323,15 @@ function ModalVincular({ item, aoFechar, aoConcluir }: { item: ItemConferencia; 
         ) : (
           <div>
             <input className="campo-input" placeholder="Buscar empresa por razão social ou CNPJ" value={busca} onChange={(e) => setBusca(e.target.value)} autoFocus />
-            <ul className="mt-1 max-h-48 divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-200">
+            <ul className="mt-1 max-h-48 divide-y divide-borda overflow-y-auto rounded-lg border border-borda">
               {(candidatas.data?.itens ?? []).map((e) => (
                 <li key={e.id}>
-                  <button type="button" className="w-full px-3 py-2 text-left text-sm hover:bg-slate-50" onClick={() => setEmpresa({ id: e.id, razaoSocial: e.razaoSocial, cnpj: e.cnpj })}>
-                    {e.razaoSocial} <span className="font-mono text-xs text-slate-500">{formatarCnpj(e.cnpj)}</span>
+                  <button type="button" className="w-full px-3 py-2 text-left text-sm hover:bg-superficie-elevada" onClick={() => setEmpresa({ id: e.id, razaoSocial: e.razaoSocial, cnpj: e.cnpj })}>
+                    {e.razaoSocial} <span className="font-mono text-xs text-texto-secundario">{formatarCnpj(e.cnpj)}</span>
                   </button>
                 </li>
               ))}
-              {busca.trim().length >= 2 && candidatas.data?.itens.length === 0 && <li className="px-3 py-2 text-sm text-slate-500">Nenhuma empresa encontrada.</li>}
+              {busca.trim().length >= 2 && candidatas.data?.itens.length === 0 && <li className="px-3 py-2 text-sm text-texto-secundario">Nenhuma empresa encontrada.</li>}
             </ul>
           </div>
         )}
@@ -368,7 +368,7 @@ function ModalVincular({ item, aoFechar, aoConcluir }: { item: ItemConferencia; 
             )}
           </div>
         )}
-        {ehDocumento && empresa && <p className="text-xs text-slate-500">O documento vira uma entrega <strong>pronta para envio</strong> (o cliente só vê depois que você disponibilizar).</p>}
+        {ehDocumento && empresa && <p className="text-xs text-texto-secundario">O documento vira uma entrega <strong>pronta para envio</strong> (o cliente só vê depois que você disponibilizar).</p>}
       </div>
     </Modal>
   );

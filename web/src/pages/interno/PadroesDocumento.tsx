@@ -36,7 +36,7 @@ export function PadroesDocumento() {
           )
         }
       />
-      <div className="rounded-xl border border-slate-200 bg-white">
+      <div className="rounded-xl border border-borda bg-superficie">
         {isLoading ? (
           <Carregando />
         ) : error ? (
@@ -54,7 +54,7 @@ export function PadroesDocumento() {
                   {podeEditar && <th />}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-borda">
                 {data!.map((p) => (
                   <tr key={p.id}>
                     <td className="font-mono text-sm">{p.prefixo}_…</td>

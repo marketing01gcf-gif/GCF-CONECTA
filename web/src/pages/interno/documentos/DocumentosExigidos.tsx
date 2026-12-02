@@ -49,11 +49,11 @@ export function DocumentosExigidos({ rotina, podeEditar, aoFechar }: { rotina: R
           {(data ?? []).length === 0 ? (
             <EstadoVazio titulo="Nenhum documento exigido" descricao="Sem documentos obrigatórios, a rotina começa como “Programado”." />
           ) : (
-            <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
+            <ul className="divide-y divide-borda rounded-lg border border-borda">
               {data!.map((d) => (
                 <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
-                  <span className={d.ativo ? 'font-medium' : 'text-slate-400 line-through'}>
-                    {d.tipoDocumento.nome} {d.instrucoes && <span className="block text-xs font-normal text-slate-500">{d.instrucoes}</span>}
+                  <span className={d.ativo ? 'font-medium' : 'text-texto-terciario line-through'}>
+                    {d.tipoDocumento.nome} {d.instrucoes && <span className="block text-xs font-normal text-texto-secundario">{d.instrucoes}</span>}
                   </span>
                   {podeEditar ? (
                     <span className="flex items-center gap-3">

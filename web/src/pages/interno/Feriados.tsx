@@ -92,13 +92,13 @@ export function Feriados() {
                 {data!.map((f) => (
                   <tr key={f.id} data-testid="feriado">
                     <td className="whitespace-nowrap">
-                      {formatarData(f.data)} <span className="text-xs text-slate-400">({DIAS_SEMANA[new Date(f.data).getUTCDay()]})</span>
+                      {formatarData(f.data)} <span className="text-xs text-texto-terciario">({DIAS_SEMANA[new Date(f.data).getUTCDay()]})</span>
                     </td>
-                    <td className="font-medium text-slate-800">{f.nome}</td>
+                    <td className="font-medium text-texto">{f.nome}</td>
                     <td>
                       <Badge cor={COR_ABRANGENCIA[f.abrangencia]}>{ROTULO_ABRANGENCIA_FERIADO[f.abrangencia]}</Badge>
                     </td>
-                    <td className="text-slate-600">{f.abrangencia === 'NACIONAL' ? 'Todo o país' : f.abrangencia === 'ESTADUAL' ? f.uf : `${f.municipio}/${f.uf}`}</td>
+                    <td className="text-texto-secundario">{f.abrangencia === 'NACIONAL' ? 'Todo o país' : f.abrangencia === 'ESTADUAL' ? f.uf : `${f.municipio}/${f.uf}`}</td>
                     <td className="text-right">
                       <Botao
                         tamanho="sm"

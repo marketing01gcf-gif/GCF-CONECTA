@@ -9,6 +9,7 @@ import { formatarDias, formatarPercentual } from '../../lib/formato';
 import { CabecalhoPagina, Cartao, Carregando, EstadoErro, EstadoVazio, TabelaResponsiva } from '../../components/ui';
 import { useEquipe } from './Empresas';
 import { useTiposRotina } from './rotinas/ConfigRotinas';
+import { CORES_GRAFICO, DICA_GRAFICO, SERIE } from '../../lib/tema';
 
 interface Resumo {
   rotinas: number;
@@ -61,11 +62,12 @@ interface Resposta {
   porRotina: { id: string; nome: string; total: number; concluidas: number; atrasadas: number; aguardandoCliente: number }[];
 }
 
-// Paleta categórica (slots 1–3) validada para daltonismo; tinta de texto separada da cor das séries.
-const SERIE = ['#257de0', '#f47230', '#00b894'];
-const GRADE = '#e7e7e7';
-const EIXO = '#c2c2c2';
-const TINTA_SECUNDARIA = '#666666';
+// Paleta categórica (slots 1–3) validada para daltonismo no fundo escuro (lib/tema.ts);
+// o texto (eixos, legenda, rótulos e dicas) usa as tintas do tema, separadas da cor das séries.
+const GRADE = CORES_GRAFICO.grade;
+const EIXO = CORES_GRAFICO.eixo;
+const TINTA_SECUNDARIA = CORES_GRAFICO.tintaSecundaria;
+const legendaTexto = (valor: string) => <span style={{ color: CORES_GRAFICO.tintaSecundaria }}>{valor}</span>;
 
 const pct = (v: number | null) => (v === null ? null : Math.round(v * 1000) / 10);
 
@@ -130,7 +132,7 @@ export function Indicadores() {
       ) : error ? (
         <EstadoErro erro={error} tentarNovamente={refetch} />
       ) : !a ? (
-        <div className="rounded-xl border border-slate-200 bg-white">
+        <div className="rounded-xl border border-borda bg-superficie">
           <EstadoVazio icone={<IconeGrafico className="h-10 w-10" />} titulo="Sem dados ainda" descricao="Os indicadores aparecem depois que a primeira competência é aberta." />
         </div>
       ) : (
@@ -155,8 +157,8 @@ export function Indicadores() {
                   <CartesianGrid vertical={false} stroke={GRADE} />
                   <XAxis dataKey="competencia" tick={{ fontSize: 12, fill: TINTA_SECUNDARIA }} axisLine={{ stroke: EIXO }} tickLine={false} />
                   <YAxis domain={[0, 100]} tickFormatter={(v) => `${v}%`} tick={{ fontSize: 12, fill: TINTA_SECUNDARIA }} axisLine={false} tickLine={false} />
-                  <Tooltip formatter={(v) => (v === null || v === undefined ? '—' : `${String(v).replace('.', ',')}%`)} />
-                  <Legend wrapperStyle={{ fontSize: 12, color: TINTA_SECUNDARIA }} />
+                  <Tooltip {...DICA_GRAFICO} cursor={{ stroke: EIXO }} formatter={(v) => (v === null || v === undefined ? '—' : `${String(v).replace('.', ',')}%`)} />
+                  <Legend wrapperStyle={{ fontSize: 12, color: TINTA_SECUNDARIA }} formatter={legendaTexto} />
                   {linha({ chave: 'portal', nome: 'Recebidos pelo portal', cor: SERIE[0], total: serie.length, sufixo: '%', })}
                   {linha({ chave: 'confirmacao', nome: 'Confirmação de recebimento', cor: SERIE[1], total: serie.length, sufixo: '%', })}
                   {linha({ chave: 'resolvidas', nome: 'Solicitações resolvidas', cor: SERIE[2], total: serie.length, sufixo: '%', })}
@@ -170,8 +172,8 @@ export function Indicadores() {
                   <CartesianGrid vertical={false} stroke={GRADE} />
                   <XAxis dataKey="competencia" tick={{ fontSize: 12, fill: TINTA_SECUNDARIA }} axisLine={{ stroke: EIXO }} tickLine={false} />
                   <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: TINTA_SECUNDARIA }} axisLine={false} tickLine={false} />
-                  <Tooltip formatter={(v) => (v === null || v === undefined ? '—' : `${String(v).replace('.', ',')} dia(s)`)} />
-                  <Legend wrapperStyle={{ fontSize: 12, color: TINTA_SECUNDARIA }} />
+                  <Tooltip {...DICA_GRAFICO} cursor={{ stroke: EIXO }} formatter={(v) => (v === null || v === undefined ? '—' : `${String(v).replace('.', ',')} dia(s)`)} />
+                  <Legend wrapperStyle={{ fontSize: 12, color: TINTA_SECUNDARIA }} formatter={legendaTexto} />
                   {linha({ chave: 'envio', nome: 'Envio pelo cliente', cor: SERIE[0], total: serie.length, sufixo: 'd', })}
                   {linha({ chave: 'publicacao', nome: 'Documentação completa → publicação', cor: SERIE[1], total: serie.length, sufixo: 'd', })}
                 </LineChart>
@@ -184,7 +186,7 @@ export function Indicadores() {
                   <CartesianGrid vertical={false} stroke={GRADE} />
                   <XAxis dataKey="competencia" tick={{ fontSize: 12, fill: TINTA_SECUNDARIA }} axisLine={{ stroke: EIXO }} tickLine={false} />
                   <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: TINTA_SECUNDARIA }} axisLine={false} tickLine={false} />
-                  <Tooltip cursor={{ fill: 'rgba(11,11,11,0.04)' }} formatter={(v) => [`${v} rotina(s)`, 'Documentação após o prazo']} />
+                  <Tooltip {...DICA_GRAFICO} cursor={{ fill: 'rgba(255,255,255,0.05)' }} formatter={(v) => [`${v} rotina(s)`, 'Documentação após o prazo']} />
                   <Bar dataKey="atrasoDocs" name="Documentação após o prazo" fill={SERIE[0]} radius={[4, 4, 0, 0]} maxBarSize={36}>
                     <LabelList dataKey="atrasoDocs" position="top" style={{ fontSize: 11, fill: TINTA_SECUNDARIA }} />
                   </Bar>
@@ -206,7 +208,7 @@ export function Indicadores() {
                       <th>Docs após prazo</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-borda">
                     {serie.map((s) => (
                       <tr key={s.competencia}>
                         <td className="font-medium">{s.competencia}</td>
@@ -244,11 +246,11 @@ function ProcessoReal({ a, serie }: { a: Resumo; serie: { competencia: string; e
   const tipos = Object.entries(a.divergenciasPorTipo ?? {}).sort((x, y) => y[1].abertas + y[1].resolvidas - (x[1].abertas + x[1].resolvidas));
   return (
     <section aria-labelledby="titulo-processo" className="space-y-4" data-testid="indicadores-processo">
-      <div className="border-t border-slate-200 pt-4">
-        <h2 id="titulo-processo" className="text-lg font-semibold text-slate-900">
+      <div className="border-t border-borda pt-4">
+        <h2 id="titulo-processo" className="text-lg font-semibold text-texto">
           Processo: evidência, entrega e pagamento
         </h2>
-        <p className="text-sm text-slate-500">Da identificação do documento no novo gestor até o pagamento informado pelo cliente.</p>
+        <p className="text-sm text-texto-secundario">Da identificação do documento no novo gestor até o pagamento informado pelo cliente.</p>
       </div>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <Indicador
@@ -278,8 +280,8 @@ function ProcessoReal({ a, serie }: { a: Resumo; serie: { competencia: string; e
               <CartesianGrid vertical={false} stroke={GRADE} />
               <XAxis dataKey="competencia" tick={{ fontSize: 12, fill: TINTA_SECUNDARIA }} axisLine={{ stroke: EIXO }} tickLine={false} />
               <YAxis domain={[0, 100]} tickFormatter={(v) => `${v}%`} tick={{ fontSize: 12, fill: TINTA_SECUNDARIA }} axisLine={false} tickLine={false} />
-              <Tooltip formatter={(v) => (v === null || v === undefined ? '—' : `${String(v).replace('.', ',')}%`)} />
-              <Legend wrapperStyle={{ fontSize: 12, color: TINTA_SECUNDARIA }} />
+              <Tooltip {...DICA_GRAFICO} cursor={{ stroke: EIXO }} formatter={(v) => (v === null || v === undefined ? '—' : `${String(v).replace('.', ',')}%`)} />
+              <Legend wrapperStyle={{ fontSize: 12, color: TINTA_SECUNDARIA }} formatter={legendaTexto} />
               {linha({ chave: 'evidencia', nome: 'Evidência identificada', cor: SERIE[0], total: serie.length, sufixo: '%' })}
               {linha({ chave: 'visualizacao', nome: 'Visualização pelo cliente', cor: SERIE[1], total: serie.length, sufixo: '%' })}
               {linha({ chave: 'pagamentoPrazo', nome: 'Pagamento informado no prazo', cor: SERIE[2], total: serie.length, sufixo: '%' })}
@@ -296,7 +298,7 @@ function ProcessoReal({ a, serie }: { a: Resumo; serie: { competencia: string; e
                   <th>Identificação → disponível (dias)</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-borda">
                 {serie.map((s) => (
                   <tr key={s.competencia}>
                     <td className="font-medium">{s.competencia}</td>
@@ -313,7 +315,7 @@ function ProcessoReal({ a, serie }: { a: Resumo; serie: { competencia: string; e
 
         <Cartao titulo="Divergências por tipo (competência)" semPadding>
           {tipos.length === 0 ? (
-            <p className="px-4 py-6 text-sm text-slate-500">Nenhuma divergência nas rotinas desta competência.</p>
+            <p className="px-4 py-6 text-sm text-texto-secundario">Nenhuma divergência nas rotinas desta competência.</p>
           ) : (
             <TabelaResponsiva>
               <table className="tabela tabular-nums" data-testid="divergencias-por-tipo">
@@ -324,11 +326,11 @@ function ProcessoReal({ a, serie }: { a: Resumo; serie: { competencia: string; e
                     <th className="text-right">Resolvidas</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-borda">
                   {tipos.map(([tipo, v]) => (
                     <tr key={tipo}>
                       <td>{rotuloTipoDivergencia(tipo)}</td>
-                      <td className={v.abertas ? 'text-right font-semibold text-slate-900' : 'text-right'}>{v.abertas}</td>
+                      <td className={v.abertas ? 'text-right font-semibold text-texto' : 'text-right'}>{v.abertas}</td>
                       <td className="text-right">{v.resolvidas}</td>
                     </tr>
                   ))}
@@ -344,10 +346,10 @@ function ProcessoReal({ a, serie }: { a: Resumo; serie: { competencia: string; e
 
 function Indicador({ rotulo, valor, contexto }: { rotulo: string; valor: string; contexto: string }) {
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
-      <p className="text-sm font-medium text-slate-600">{rotulo}</p>
-      <p className="mt-1 text-3xl font-bold text-slate-900">{valor}</p>
-      <p className="mt-1 text-xs text-slate-500">{contexto}</p>
+    <div className="rounded-xl border border-borda bg-superficie p-4 shadow-xs">
+      <p className="text-sm font-medium text-texto-secundario">{rotulo}</p>
+      <p className="mt-1 text-3xl font-bold text-texto">{valor}</p>
+      <p className="mt-1 text-xs text-texto-secundario">{contexto}</p>
     </div>
   );
 }
@@ -365,14 +367,14 @@ function Grafico({ altura, children }: { altura: number; children: ReactNode }) 
 /** Linha de 2px com marcadores de 8px e rótulo direto apenas no último ponto. */
 function linha({ chave, nome, cor, total, sufixo }: { chave: string; nome: string; cor: string; total: number; sufixo: string }) {
   return (
-    <Line type="monotone" dataKey={chave} name={nome} stroke={cor} strokeWidth={2} dot={{ r: 4, strokeWidth: 2, fill: '#ffffff' }} activeDot={{ r: 6 }} connectNulls isAnimationActive={false}>
+    <Line type="monotone" dataKey={chave} name={nome} stroke={cor} strokeWidth={2} dot={{ r: 4, strokeWidth: 2, fill: CORES_GRAFICO.superficie }} activeDot={{ r: 6 }} connectNulls isAnimationActive={false}>
       <LabelList
         dataKey={chave}
         content={(p) => {
           const { x, y, value, index } = p as { x?: number; y?: number; value?: number | null; index?: number };
           if (index !== total - 1 || value === null || value === undefined || x === undefined || y === undefined) return null;
           return (
-            <text x={Number(x) + 8} y={Number(y) + 4} fontSize={11} fill="#191919">
+            <text x={Number(x) + 8} y={Number(y) + 4} fontSize={11} fill={CORES_GRAFICO.tinta}>
               {`${String(value).replace('.', ',')}${sufixo === '%' ? '%' : 'd'}`}
             </text>
           );
@@ -396,16 +398,16 @@ function TabelaQuebra({ titulo, linhas }: { titulo: string; linhas: Resposta['po
               <th className="text-right">Atrasadas</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-borda">
             {linhas.map((l) => (
               <tr key={l.id}>
                 <td>{l.nome}</td>
                 <td className="text-right">{l.total}</td>
                 <td className="text-right">
-                  {l.concluidas} <span className="text-xs text-slate-400">({formatarPercentual(l.total ? l.concluidas / l.total : null)})</span>
+                  {l.concluidas} <span className="text-xs text-texto-terciario">({formatarPercentual(l.total ? l.concluidas / l.total : null)})</span>
                 </td>
                 <td className="text-right">{l.aguardandoCliente}</td>
-                <td className={l.atrasadas ? 'text-right font-semibold text-red-700' : 'text-right'}>{l.atrasadas}</td>
+                <td className={l.atrasadas ? 'text-right font-semibold text-perigo' : 'text-right'}>{l.atrasadas}</td>
               </tr>
             ))}
           </tbody>

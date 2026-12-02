@@ -50,7 +50,7 @@ export function Grupos() {
           </div>
         )}
       </div>
-      <div className="rounded-xl border border-slate-200 bg-white">
+      <div className="rounded-xl border border-borda bg-superficie">
         {grupos.isLoading ? (
           <Carregando />
         ) : grupos.error ? (
@@ -69,7 +69,7 @@ export function Grupos() {
                   <th>Situação</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-borda">
                 {lista.map((g) => (
                   <tr key={g.id}>
                     <td>
@@ -77,7 +77,7 @@ export function Grupos() {
                         {g.nome}
                       </Link>
                     </td>
-                    <td>{g.responsavelFiscal?.nome ?? <span className="text-slate-400">Não definido</span>}</td>
+                    <td>{g.responsavelFiscal?.nome ?? <span className="text-texto-terciario">Não definido</span>}</td>
                     <td className="text-center">{g.empresas}</td>
                     <td className="text-xs">
                       {g.responsaveis.map((r) => (

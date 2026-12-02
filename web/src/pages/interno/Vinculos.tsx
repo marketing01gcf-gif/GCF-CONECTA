@@ -53,11 +53,11 @@ export function Vinculos() {
       />
       <div className="mb-3 max-w-md">
         <div className="relative">
-          <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-slate-400" />
+          <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-texto-terciario" />
           <input className="campo-input pl-9" placeholder="Buscar por CNPJ, empresa ou e-mail" value={busca} onChange={(e) => { setBusca(e.target.value); setPagina(1); }} />
         </div>
       </div>
-      <div className="rounded-xl border border-slate-200 bg-white">
+      <div className="rounded-xl border border-borda bg-superficie">
         {isLoading ? (
           <Carregando />
         ) : error ? (
@@ -79,12 +79,12 @@ export function Vinculos() {
                     <th className="text-right">Ações</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-borda">
                   {data!.itens.map((v) => (
                     <tr key={v.id}>
                       <td>
-                        <p className="font-medium text-slate-800">{v.usuario.nome}</p>
-                        <p className="text-xs text-slate-500">{v.usuario.email}</p>
+                        <p className="font-medium text-texto">{v.usuario.nome}</p>
+                        <p className="text-xs text-texto-secundario">{v.usuario.email}</p>
                       </td>
                       <td>
                         <p className="font-mono text-xs">{formatarCnpj(v.cnpj)}</p>
@@ -99,7 +99,7 @@ export function Vinculos() {
                       <td>{ROTULO_PERFIL_EXTERNO[v.perfil]}</td>
                       <td>
                         <BadgeStatusVinculo status={v.status} />
-                        {v.motivo && <p className="mt-1 max-w-48 text-xs text-slate-500">{v.motivo}</p>}
+                        {v.motivo && <p className="mt-1 max-w-48 text-xs text-texto-secundario">{v.motivo}</p>}
                       </td>
                       <td className="text-xs">{ROTULO_ORIGEM_VINCULO[v.origem]}</td>
                       <td className="text-xs whitespace-nowrap">{formatarDataHora(v.criadoEm)}</td>
@@ -221,13 +221,13 @@ export function ModalConvite({ empresaId, aoFechar }: { empresaId: string; aoFec
     <Modal aberto aoFechar={aoFechar} titulo="Gerar código de convite" rodape={gerado ? <Botao onClick={aoFechar}>Fechar</Botao> : <><Botao variante="secundario" onClick={aoFechar}>Cancelar</Botao><Botao carregando={m.isPending} onClick={() => m.mutate()}>Gerar código</Botao></>}>
       {gerado ? (
         <div className="space-y-3 text-center">
-          <p className="text-sm text-slate-600">Envie este código ao cliente. Ele é exibido <strong>somente agora</strong>.</p>
-          <p className="rounded-xl bg-marca-50 py-4 font-mono text-2xl font-bold tracking-widest text-marca-800 select-all">{gerado.codigo}</p>
+          <p className="text-sm text-texto-secundario">Envie este código ao cliente. Ele é exibido <strong>somente agora</strong>.</p>
+          <p className="rounded-xl bg-destaque-suave py-4 font-mono text-2xl font-bold tracking-widest text-destaque select-all">{gerado.codigo}</p>
           <Botao variante="secundario" tamanho="sm" onClick={() => navigator.clipboard?.writeText(gerado.codigo)}>
             Copiar código
           </Botao>
           {gerado.emailEnviado && <Alerta tipo="sucesso">O convite também foi enviado por e-mail.</Alerta>}
-          <p className="text-xs text-slate-500">O cliente deve criar a conta, ir em “Solicitar acesso” e informar o CNPJ e o código.</p>
+          <p className="text-xs text-texto-secundario">O cliente deve criar a conta, ir em “Solicitar acesso” e informar o CNPJ e o código.</p>
         </div>
       ) : (
         <div className="space-y-3">

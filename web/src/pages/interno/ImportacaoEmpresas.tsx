@@ -97,9 +97,9 @@ export function ImportacaoEmpresas() {
                 </Botao>
               </a>
             </div>
-            <label className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 px-4 py-6 text-center hover:border-marca-400">
-              <FileSpreadsheet className="h-8 w-8 text-marca-600" />
-              <span className="text-sm font-medium text-slate-700">{arquivo ? arquivo.name : 'Selecionar planilha (.xlsx ou .csv)'}</span>
+            <label className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed border-borda-forte bg-superficie-elevada px-4 py-6 text-center hover:border-destaque/60">
+              <FileSpreadsheet className="h-8 w-8 text-destaque" />
+              <span className="text-sm font-medium text-texto">{arquivo ? arquivo.name : 'Selecionar planilha (.xlsx ou .csv)'}</span>
               <input
                 type="file"
                 accept=".xlsx,.csv"
@@ -117,7 +117,7 @@ export function ImportacaoEmpresas() {
               2. Validar e pré-visualizar
             </Botao>
             {erro && <Alerta tipo="erro">{erro}</Alerta>}
-            <p className="text-xs text-slate-500">Colunas obrigatórias: cnpj, razao_social, regime, uf, municipio. Opcionais: nome_fantasia, inscrições, responsavel_email, grupo, ativa e a preferência de recebimento (receber_ate_dia, receber_dias_antes_vencimento ou receber_primeiro_dia_util, e preferencia_observacao — em branco não altera).</p>
+            <p className="text-xs text-texto-secundario">Colunas obrigatórias: cnpj, razao_social, regime, uf, municipio. Opcionais: nome_fantasia, inscrições, responsavel_email, grupo, ativa e a preferência de recebimento (receber_ate_dia, receber_dias_antes_vencimento ou receber_primeiro_dia_util, e preferencia_observacao — em branco não altera).</p>
           </div>
         </Cartao>
 
@@ -175,28 +175,28 @@ export function ImportacaoEmpresas() {
                         <th>Observações</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100">
+                    <tbody className="divide-y divide-borda">
                       {linhas.slice(0, 500).map((l) => (
-                        <tr key={l.linha} className={l.acao === 'ERRO' ? 'bg-red-50/60' : ''}>
+                        <tr key={l.linha} className={l.acao === 'ERRO' ? 'bg-perigo-fundo/50' : ''}>
                           <td>{l.linha}</td>
                           <td className="font-mono text-xs whitespace-nowrap">{l.cnpj || '—'}</td>
                           <td>{l.razaoSocial || '—'}</td>
                           <td>{l.acao === 'CRIAR' ? <Badge cor="verde">Criar</Badge> : l.acao === 'ATUALIZAR' ? <Badge cor="azul">Atualizar</Badge> : <Badge cor="vermelho">Erro</Badge>}</td>
                           <td className="text-xs">
                             {l.erros.map((e) => (
-                              <p key={e} className="text-red-700">{e}</p>
+                              <p key={e} className="text-perigo">{e}</p>
                             ))}
                             {l.avisos.map((a) => (
-                              <p key={a} className="text-amber-700">{a}</p>
+                              <p key={a} className="text-atencao">{a}</p>
                             ))}
-                            {l.conflito && l.acao !== 'ERRO' && <p className="font-medium text-amber-800">{l.conflito} Requer confirmação do Administrador.</p>}
+                            {l.conflito && l.acao !== 'ERRO' && <p className="font-medium text-atencao">{l.conflito} Requer confirmação do Administrador.</p>}
                           </td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
                 </TabelaResponsiva>
-                {linhas.length > 500 && <p className="px-4 py-2 text-xs text-slate-500">Exibindo as primeiras 500 linhas.</p>}
+                {linhas.length > 500 && <p className="px-4 py-2 text-xs text-texto-secundario">Exibindo as primeiras 500 linhas.</p>}
               </Cartao>
             </>
           )}

@@ -47,14 +47,14 @@ export function AbaRotinasEmpresa({ empresaId }: { empresaId: string; regime: st
                   <th />
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-borda">
                 {data!.map((r) => (
                   <tr key={r.id}>
                     <td className="font-medium">
                       {r.tipoRotina.nome}
-                      {r.descricao && <span className="text-slate-500"> — {r.descricao}</span>}
+                      {r.descricao && <span className="text-texto-secundario"> — {r.descricao}</span>}
                     </td>
-                    <td>{r.responsavel?.nome ?? <span className="text-slate-400">Responsável da empresa</span>}</td>
+                    <td>{r.responsavel?.nome ?? <span className="text-texto-terciario">Responsável da empresa</span>}</td>
                     <td className="whitespace-nowrap">
                       dia {r.diaInicio ?? r.tipoRotina.diaInicio} / {r.diaPrazoInterno ?? r.tipoRotina.diaPrazoInterno} / {r.diaVencimento ?? r.tipoRotina.diaVencimento}
                       {(r.diaInicio || r.diaPrazoInterno || r.diaVencimento) && <Badge cor="marca" className="ml-1">personalizado</Badge>}
@@ -140,7 +140,7 @@ function FormRotinaEmpresa({ empresaId, rotina, aoFechar }: { empresaId: string;
         <Campo rotulo="Dia do prazo interno" type="number" min={1} max={31} placeholder={tipo ? `padrão ${tipo.diaPrazoInterno}` : ''} value={f.diaPrazoInterno} onChange={(e) => setF({ ...f, diaPrazoInterno: e.target.value })} />
         <Campo rotulo="Dia do vencimento" type="number" min={1} max={31} placeholder={tipo ? `padrão ${tipo.diaVencimento}` : ''} value={f.diaVencimento} onChange={(e) => setF({ ...f, diaVencimento: e.target.value })} />
         <Checkbox rotulo="Rotina ativa" checked={f.ativa} onChange={(e) => setF({ ...f, ativa: e.target.checked })} className="self-end pb-2" />
-        <p className="text-xs text-slate-500 sm:col-span-2">Deixe os dias em branco para usar o padrão do catálogo. As alterações valem para as próximas competências abertas.</p>
+        <p className="text-xs text-texto-secundario sm:col-span-2">Deixe os dias em branco para usar o padrão do catálogo. As alterações valem para as próximas competências abertas.</p>
       </div>
     </Modal>
   );

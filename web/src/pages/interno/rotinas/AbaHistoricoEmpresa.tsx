@@ -38,7 +38,7 @@ export function AbaHistoricoEmpresa({ empresaId }: { empresaId: string }) {
               <th>Confirmada</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-borda">
             {data.map((h) => (
               <tr key={h.id}>
                 <td className="font-medium">{h.competencia}</td>

@@ -43,19 +43,19 @@ export function AreaUpload({
       className={cx(
         'flex flex-col items-center justify-center rounded-xl border-2 border-dashed text-center transition',
         compacto ? 'gap-2 px-3 py-4' : 'gap-3 px-4 py-8',
-        arrastando ? 'border-marca-500 bg-marca-50' : 'border-slate-300 bg-slate-50',
+        arrastando ? 'border-destaque bg-destaque-suave' : 'border-borda-forte bg-superficie-elevada',
         desabilitado && 'opacity-60',
       )}
     >
-      <UploadCloud className={cx('text-marca-600', compacto ? 'h-6 w-6' : 'h-9 w-9')} aria-hidden />
+      <UploadCloud className={cx('text-destaque', compacto ? 'h-6 w-6' : 'h-9 w-9')} aria-hidden />
       <div>
-        <p className="text-sm font-medium text-slate-700">{texto}</p>
-        <p className="text-xs text-slate-500">ou</p>
+        <p className="text-sm font-medium text-texto">{texto}</p>
+        <p className="text-xs text-texto-secundario">ou</p>
       </div>
       <Botao variante="secundario" tamanho={compacto ? 'sm' : 'md'} disabled={desabilitado} onClick={() => input.current?.click()}>
         Selecionar arquivo{multiplo ? 's' : ''}
       </Botao>
-      <p className="text-xs text-slate-400">{TIPOS_DESCRICAO}</p>
+      <p className="text-xs text-texto-terciario">{TIPOS_DESCRICAO}</p>
       <input
         ref={input}
         type="file"
@@ -77,13 +77,13 @@ export function ListaArquivosSelecionados({ arquivos, aoRemover }: { arquivos: F
   return (
     <ul className="mt-2 space-y-1">
       {arquivos.map((a, i) => (
-        <li key={`${a.name}-${i}`} className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-1.5 text-sm">
+        <li key={`${a.name}-${i}`} className="flex items-center justify-between gap-2 rounded-lg bg-superficie-elevada px-3 py-1.5 text-sm">
           <span className="flex min-w-0 items-center gap-2">
-            <FileText className="h-4 w-4 shrink-0 text-slate-400" />
+            <FileText className="h-4 w-4 shrink-0 text-texto-terciario" />
             <span className="truncate">{a.name}</span>
-            <span className="shrink-0 text-xs text-slate-400">{formatarTamanho(a.size)}</span>
+            <span className="shrink-0 text-xs text-texto-terciario">{formatarTamanho(a.size)}</span>
           </span>
-          <button type="button" onClick={() => aoRemover(i)} className="rounded p-1 text-slate-400 hover:bg-slate-200" aria-label={`Remover ${a.name}`}>
+          <button type="button" onClick={() => aoRemover(i)} className="rounded p-1 text-texto-terciario hover:bg-borda" aria-label={`Remover ${a.name}`}>
             <X className="h-4 w-4" />
           </button>
         </li>
@@ -107,11 +107,11 @@ export function AcoesArquivo({ url, nome, previa = true, compacto }: { url: stri
   return (
     <span className="inline-flex items-center gap-1">
       {podePrevia && (
-        <a href={`${url}?inline=1`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-marca-700 hover:bg-marca-50" title={`Visualizar ${nome}`}>
+        <a href={`${url}?inline=1`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-destaque hover:bg-destaque-suave" title={`Visualizar ${nome}`}>
           <Eye className="h-3.5 w-3.5" /> {!compacto && 'Ver'}
         </a>
       )}
-      <a href={url} className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-marca-700 hover:bg-marca-50" title={`Baixar ${nome}`} download>
+      <a href={url} className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-destaque hover:bg-destaque-suave" title={`Baixar ${nome}`} download>
         <Download className="h-3.5 w-3.5" /> {!compacto && 'Baixar'}
       </a>
     </span>

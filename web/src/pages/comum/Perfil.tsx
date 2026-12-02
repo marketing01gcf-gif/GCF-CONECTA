@@ -42,16 +42,16 @@ export function Perfil() {
               </Link>
             </ItemDefinicao>
           </dl>
-          <p className="mt-4 text-xs text-slate-500">Para alterar nome, e-mail ou telefone, fale com o escritório.</p>
+          <p className="mt-4 text-xs text-texto-secundario">Para alterar nome, e-mail ou telefone, fale com o escritório.</p>
         </Cartao>
 
         <Cartao titulo="Segurança">
           <TrocarSenha />
-          <div className="mt-6 border-t border-slate-100 pt-4">
+          <div className="mt-6 border-t border-borda pt-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <ShieldCheck className="h-5 w-5 text-marca-700" />
-                <span className="font-medium text-slate-800">Verificação em duas etapas</span>
+                <ShieldCheck className="h-5 w-5 text-destaque" />
+                <span className="font-medium text-texto">Verificação em duas etapas</span>
                 {u.mfaAtivo ? <Badge cor="verde">Ativa</Badge> : <Badge>Inativa</Badge>}
               </div>
               {u.mfaAtivo ? (
@@ -64,7 +64,7 @@ export function Perfil() {
                 </Botao>
               )}
             </div>
-            <p className="mt-1 text-xs text-slate-500">Protege sua conta pedindo um código do celular além da senha.</p>
+            <p className="mt-1 text-xs text-texto-secundario">Protege sua conta pedindo um código do celular além da senha.</p>
           </div>
         </Cartao>
 
@@ -80,7 +80,7 @@ export function Perfil() {
                     <th>Desde</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-borda">
                   {(vinculos.data ?? []).map((v) => (
                     <tr key={v.id}>
                       <td>
@@ -96,7 +96,7 @@ export function Perfil() {
                   ))}
                   {vinculos.data?.length === 0 && (
                     <tr>
-                      <td colSpan={4} className="py-6 text-center text-slate-500">
+                      <td colSpan={4} className="py-6 text-center text-texto-secundario">
                         Nenhum vínculo.
                       </td>
                     </tr>
@@ -144,7 +144,7 @@ function TrocarSenha() {
 
   return (
     <form onSubmit={enviar} className="space-y-3">
-      <p className="font-medium text-slate-800">Trocar senha</p>
+      <p className="font-medium text-texto">Trocar senha</p>
       {erro && <Alerta tipo="erro">{erro}</Alerta>}
       <Campo rotulo="Senha atual" type="password" autoComplete="current-password" value={f.atual} onChange={(e) => setF({ ...f, atual: e.target.value })} />
       <div>
@@ -155,7 +155,7 @@ function TrocarSenha() {
       <Botao type="submit" carregando={enviando} disabled={!f.atual || problemasSenha(f.nova).length > 0 || f.nova !== f.confirmacao}>
         Alterar senha
       </Botao>
-      <p className="text-xs text-slate-500">Ao trocar a senha, outras sessões abertas em outros dispositivos serão encerradas.</p>
+      <p className="text-xs text-texto-secundario">Ao trocar a senha, outras sessões abertas em outros dispositivos serão encerradas.</p>
     </form>
   );
 }

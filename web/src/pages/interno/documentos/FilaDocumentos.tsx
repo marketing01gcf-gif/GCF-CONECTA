@@ -47,7 +47,7 @@ export function FilaDocumentos() {
       <CabecalhoPagina titulo="Análise de documentos" subtitulo={data ? `${data.total} documento(s) aguardando validação` : undefined} />
       <div className="mb-3 flex flex-wrap items-center gap-3">
         <div className="relative w-full max-w-sm">
-          <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-slate-400" />
+          <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-texto-terciario" />
           <input className="campo-input pl-9" placeholder="Empresa ou CNPJ" value={busca} onChange={(e) => { setBusca(e.target.value); setPagina(1); }} />
         </div>
         <Checkbox rotulo="Somente minha carteira" checked={minha} onChange={(e) => { setMinha(e.target.checked); setPagina(1); }} />
@@ -57,21 +57,21 @@ export function FilaDocumentos() {
       ) : error ? (
         <EstadoErro erro={error} tentarNovamente={refetch} />
       ) : itens.length === 0 ? (
-        <div className="rounded-xl border border-slate-200 bg-white">
+        <div className="rounded-xl border border-borda bg-superficie">
           <EstadoVazio icone={<ClipboardCheck className="h-10 w-10" />} titulo="Nenhum documento aguardando análise" descricao="Quando um cliente enviar arquivos, eles aparecerão aqui." />
         </div>
       ) : (
         <div className="grid gap-4 lg:grid-cols-5">
-          <div className="rounded-xl border border-slate-200 bg-white lg:col-span-2">
-            <ul className="max-h-[70vh] divide-y divide-slate-100 overflow-y-auto">
+          <div className="rounded-xl border border-borda bg-superficie lg:col-span-2">
+            <ul className="max-h-[70vh] divide-y divide-borda overflow-y-auto">
               {itens.map((i) => (
                 <li key={i.id}>
-                  <button type="button" onClick={() => setSelecionado(i.id)} className={cx('w-full px-4 py-3 text-left hover:bg-slate-50', atual?.id === i.id && 'bg-marca-50 hover:bg-marca-50')}>
-                    <p className="truncate font-medium text-slate-900">{i.empresa.razaoSocial}</p>
-                    <p className="text-sm text-slate-700">
-                      {i.titulo} {i.avulsa && <Badge cor="cinza">avulso</Badge>} {!i.obrigatorio && <span className="text-xs text-slate-400">(opcional)</span>}
+                  <button type="button" onClick={() => setSelecionado(i.id)} className={cx('w-full px-4 py-3 text-left hover:bg-superficie-elevada', atual?.id === i.id && 'bg-destaque-suave hover:bg-destaque-suave')}>
+                    <p className="truncate font-medium text-texto">{i.empresa.razaoSocial}</p>
+                    <p className="text-sm text-texto">
+                      {i.titulo} {i.avulsa && <Badge cor="cinza">avulso</Badge>} {!i.obrigatorio && <span className="text-xs text-texto-terciario">(opcional)</span>}
                     </p>
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-texto-secundario">
                       {i.rotina.nome} {i.competencia} · enviado {formatarDataHora(i.ultimoEnvioEm)}
                     </p>
                   </button>
@@ -104,29 +104,29 @@ function PainelAnalise({ item }: { item: ItemFila }) {
   const arquivoPrevia = atuais.find((a) => a.id === previa);
 
   return (
-    <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4">
+    <div className="space-y-3 rounded-xl border border-borda bg-superficie p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <Link to={`/interno/empresas/${item.empresa.id}`} className="font-semibold link">
             {item.empresa.razaoSocial}
           </Link>
-          <p className="font-mono text-xs text-slate-500">{formatarCnpj(item.empresa.cnpj)}</p>
+          <p className="font-mono text-xs text-texto-secundario">{formatarCnpj(item.empresa.cnpj)}</p>
           <p className="mt-1 text-sm">
             <strong>{item.titulo}</strong> — <Link to={`/interno/rotinas/${item.rotina.id}`} className="link">{item.rotina.nome} {item.competencia}</Link>
           </p>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-texto-secundario">
             Responsável: {item.responsavel ?? '—'} · Prazo interno: {formatarData(item.rotina.prazoInterno)}
           </p>
         </div>
         <BadgeStatusRotina status={item.rotina.status} />
       </div>
-      {item.instrucoes && <p className="rounded-lg bg-slate-50 p-2 text-xs text-slate-600">Instruções ao cliente: {item.instrucoes}</p>}
+      {item.instrucoes && <p className="rounded-lg bg-superficie-elevada p-2 text-xs text-texto-secundario">Instruções ao cliente: {item.instrucoes}</p>}
 
       <ul className="space-y-1">
         {item.arquivos.map((a) => (
-          <li key={a.id} className={cx('flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-1.5 text-sm', a.id === previa ? 'border-marca-300 bg-marca-50' : 'border-slate-200', a.substituido && 'opacity-60')}>
+          <li key={a.id} className={cx('flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-1.5 text-sm', a.id === previa ? 'border-destaque/40 bg-destaque-suave' : 'border-borda', a.substituido && 'opacity-60')}>
             <button type="button" className="min-w-0 truncate text-left" onClick={() => setPrevia(a.id)} disabled={a.substituido}>
-              {a.nome} <span className="text-xs text-slate-400">({formatarTamanho(a.tamanho)}) · {a.enviadoPor} · {formatarDataHora(a.criadoEm)}</span>
+              {a.nome} <span className="text-xs text-texto-terciario">({formatarTamanho(a.tamanho)}) · {a.enviadoPor} · {formatarDataHora(a.criadoEm)}</span>
               {a.substituido && <Badge className="ml-1">versão anterior</Badge>}
             </button>
             {!a.removido && <AcoesArquivo url={`/api/interno/arquivos/${a.id}`} nome={a.nome} compacto />}
@@ -134,7 +134,7 @@ function PainelAnalise({ item }: { item: ItemFila }) {
         ))}
       </ul>
 
-      <div className="h-[55vh] overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
+      <div className="h-[55vh] overflow-hidden rounded-lg border border-borda bg-superficie-elevada">
         {arquivoPrevia && PREVIA.test(arquivoPrevia.nome) ? (
           /\.pdf$/i.test(arquivoPrevia.nome) ? (
             <iframe title={`Pré-visualização de ${arquivoPrevia.nome}`} src={`/api/interno/arquivos/${arquivoPrevia.id}?inline=1`} className="h-full w-full" />
@@ -190,7 +190,7 @@ export function ModalComplemento({ solicitacaoId, titulo, aoFechar }: { solicita
       <div className="space-y-3">
         {m.error && <Alerta tipo="erro">{mensagemErro(m.error)}</Alerta>}
         <CampoTexto rotulo="Motivo (o cliente verá este texto)" rows={4} value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="ex.: Falta o extrato da conta poupança de outubro." obrigatorio />
-        <p className="text-xs text-slate-500">Se o documento for obrigatório, a rotina volta para “Aguardando cliente”.</p>
+        <p className="text-xs text-texto-secundario">Se o documento for obrigatório, a rotina volta para “Aguardando cliente”.</p>
       </div>
     </Modal>
   );

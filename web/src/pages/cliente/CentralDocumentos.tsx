@@ -77,7 +77,7 @@ export function CentralDocumentos() {
       />
 
       {!data.competencia ? (
-        <div className="rounded-xl border border-slate-200 bg-white">
+        <div className="rounded-xl border border-borda bg-superficie">
           <EstadoVazio icone={<FileStack className="h-10 w-10" />} titulo="Nenhum documento solicitado ainda" />
         </div>
       ) : (
@@ -94,7 +94,7 @@ export function CentralDocumentos() {
             {data.solicitacoes.length === 0 ? (
               <EstadoVazio titulo="Nenhum documento solicitado nesta competência" />
             ) : (
-              <ul className="divide-y divide-slate-100">
+              <ul className="divide-y divide-borda">
                 {[...pendentes, ...outras].map((s) => (
                   <ItemSolicitacao key={s.id} s={s} empresaId={empresaId} podeEnviar={podeEnviar} />
                 ))}
@@ -118,11 +118,11 @@ export function CentralDocumentos() {
                       <th />
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-borda">
                     {data.historico.map((a) => (
                       <tr key={a.id}>
                         <td className="max-w-56 truncate" title={a.nome}>
-                          {a.nome} <span className="text-xs text-slate-400">({formatarTamanho(a.tamanho)})</span>
+                          {a.nome} <span className="text-xs text-texto-terciario">({formatarTamanho(a.tamanho)})</span>
                         </td>
                         <td>{a.solicitacao ?? '—'}</td>
                         <td>{a.enviadoPor ?? '—'}</td>
@@ -170,14 +170,14 @@ function ItemSolicitacao({ s, empresaId, podeEnviar }: { s: Solicitacao; empresa
   }
 
   return (
-    <li className={cx('px-4 py-4', pendente && 'border-l-4 border-l-amber-500 bg-amber-50/40')}>
+    <li className={cx('px-4 py-4', pendente && 'border-l-4 border-l-atencao-solido bg-atencao-fundo/40')}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="font-semibold text-slate-900">
-            {s.titulo} {!s.obrigatorio && <span className="text-xs font-normal text-slate-500">(opcional)</span>}
+          <p className="font-semibold text-texto">
+            {s.titulo} {!s.obrigatorio && <span className="text-xs font-normal text-texto-secundario">(opcional)</span>}
           </p>
-          <p className="text-xs text-slate-500">{s.rotina.nome}</p>
-          {s.instrucoes && <p className="mt-1 text-sm text-slate-600">{s.instrucoes}</p>}
+          <p className="text-xs text-texto-secundario">{s.rotina.nome}</p>
+          {s.instrucoes && <p className="mt-1 text-sm text-texto-secundario">{s.instrucoes}</p>}
         </div>
         <BadgeStatusSolicitacao status={s.status} />
       </div>
@@ -190,12 +190,12 @@ function ItemSolicitacao({ s, empresaId, podeEnviar }: { s: Solicitacao; empresa
         <ul className="mt-2 space-y-1">
           {atuais.map((a) => (
             <li key={a.id} className="flex flex-wrap items-center gap-2 text-sm">
-              <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+              <CheckCircle2 className="h-4 w-4 text-sucesso" />
               <span className="truncate">{a.nome}</span>
-              <span className="text-xs text-slate-400">{formatarDataHora(a.criadoEm)} · {a.enviadoPor}</span>
+              <span className="text-xs text-texto-terciario">{formatarDataHora(a.criadoEm)} · {a.enviadoPor}</span>
               <AcoesArquivo url={`/api/cliente/empresas/${empresaId}/arquivos/${a.id}`} nome={a.nome} compacto />
               {podeEnviar && s.podeEnviar && (
-                <button type="button" className={cx('inline-flex items-center gap-1 text-xs', substituir === a.id ? 'font-semibold text-marca-800' : 'text-marca-700 hover:underline')} onClick={() => setSubstituir(substituir === a.id ? null : a.id)}>
+                <button type="button" className={cx('inline-flex items-center gap-1 text-xs', substituir === a.id ? 'font-semibold text-destaque' : 'text-destaque hover:underline')} onClick={() => setSubstituir(substituir === a.id ? null : a.id)}>
                   <RefreshCcw className="h-3 w-3" /> {substituir === a.id ? 'Substituindo...' : 'Substituir'}
                 </button>
               )}
@@ -207,10 +207,10 @@ function ItemSolicitacao({ s, empresaId, podeEnviar }: { s: Solicitacao; empresa
         <div className="mt-3">
           {erro && <Alerta tipo="erro" className="mb-2">{erro}</Alerta>}
           {progresso !== null ? (
-            <div className="rounded-lg bg-slate-100 p-3">
-              <p className="mb-1 text-xs text-slate-600">Enviando... {progresso}%</p>
-              <div className="h-2 overflow-hidden rounded-full bg-slate-200">
-                <div className="h-full bg-marca-600 transition-all" style={{ width: `${progresso}%` }} />
+            <div className="rounded-lg bg-superficie-elevada p-3">
+              <p className="mb-1 text-xs text-texto-secundario">Enviando... {progresso}%</p>
+              <div className="h-2 overflow-hidden rounded-full bg-borda">
+                <div className="h-full bg-destaque transition-all" style={{ width: `${progresso}%` }} />
               </div>
             </div>
           ) : (
@@ -274,7 +274,7 @@ function ModalAvulso({ empresaId, rotinas, aoFechar }: { empresaId: string; roti
         </CampoSelect>
         <Campo rotulo="Do que se trata?" placeholder="ex.: Contrato de locação, nota fiscal extra..." value={descricao} onChange={(e) => setDescricao(e.target.value)} obrigatorio />
         {arquivo ? (
-          <div className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-sm">
+          <div className="flex items-center justify-between rounded-lg bg-superficie-elevada px-3 py-2 text-sm">
             <span className="truncate">{arquivo.name}</span>
             <Botao tamanho="sm" variante="fantasma" onClick={() => setArquivo(null)}>
               Trocar
@@ -283,7 +283,7 @@ function ModalAvulso({ empresaId, rotinas, aoFechar }: { empresaId: string; roti
         ) : (
           <AreaUpload compacto aoSelecionar={(l) => setArquivo(l[0])} />
         )}
-        {progresso !== null && <p className="text-xs text-slate-500">Enviando... {progresso}%</p>}
+        {progresso !== null && <p className="text-xs text-texto-secundario">Enviando... {progresso}%</p>}
       </div>
     </Modal>
   );

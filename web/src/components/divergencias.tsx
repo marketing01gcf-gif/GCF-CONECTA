@@ -66,9 +66,9 @@ export function ModalResolverDivergencia({ divergencia, aoFechar, aoConcluir }: 
         {m.error && <Alerta tipo="erro">{mensagemErro(m.error)}</Alerta>}
         <div className="flex flex-wrap items-center gap-2">
           <BadgeGravidade gravidade={divergencia.gravidade} />
-          <span className="text-sm font-medium text-slate-800">{rotuloTipoDivergencia(divergencia.tipo)}</span>
+          <span className="text-sm font-medium text-texto">{rotuloTipoDivergencia(divergencia.tipo)}</span>
         </div>
-        <p className="text-sm text-slate-700">{divergencia.mensagem}</p>
+        <p className="text-sm text-texto">{divergencia.mensagem}</p>
         <CampoTexto
           rotulo="Conclusão da verificação"
           obrigatorio
@@ -87,15 +87,15 @@ export function ListaDivergenciasRotina({ itens, podeResolver, aoMudar }: { iten
   const [resolver, setResolver] = useState<Divergencia | null>(null);
   const abertas = itens.filter((d) => d.status === 'ABERTA');
   const resolvidas = itens.filter((d) => d.status === 'RESOLVIDA').slice(0, 5);
-  if (itens.length === 0) return <p className="text-xs text-slate-500">Nenhuma divergência registrada.</p>;
+  if (itens.length === 0) return <p className="text-xs text-texto-secundario">Nenhuma divergência registrada.</p>;
   return (
     <div className="space-y-2">
       {abertas.map((d) => (
-        <div key={d.id} className="rounded-lg border border-slate-200 p-2">
+        <div key={d.id} className="rounded-lg border border-borda p-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="flex items-center gap-1.5">
               <BadgeGravidade gravidade={d.gravidade} />
-              <span className="text-xs font-medium text-slate-800">{rotuloTipoDivergencia(d.tipo)}</span>
+              <span className="text-xs font-medium text-texto">{rotuloTipoDivergencia(d.tipo)}</span>
             </span>
             {podeResolver && (
               <Botao tamanho="sm" variante="secundario" onClick={() => setResolver(d)}>
@@ -103,11 +103,11 @@ export function ListaDivergenciasRotina({ itens, podeResolver, aoMudar }: { iten
               </Botao>
             )}
           </div>
-          <p className="mt-1 text-xs text-slate-600">{d.mensagem}</p>
+          <p className="mt-1 text-xs text-texto-secundario">{d.mensagem}</p>
         </div>
       ))}
       {resolvidas.length > 0 && (
-        <details className="text-xs text-slate-500">
+        <details className="text-xs text-texto-secundario">
           <summary className="cursor-pointer">Resolvidas recentemente ({resolvidas.length})</summary>
           <ul className="mt-1 space-y-1">
             {resolvidas.map((d) => (
