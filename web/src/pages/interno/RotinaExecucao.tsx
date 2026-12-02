@@ -9,7 +9,8 @@ import { ROTULO_STATUS_ROTINA, ROTULO_TIPO_ENTREGA, TIPOS_ENTREGA, type StatusRo
 import { ROTULO_ETAPA, type Etapa } from '@shared/etapa';
 import { Alerta, Badge, Botao, CabecalhoPagina, Campo, CampoSelect, CampoTexto, Cartao, Carregando, Checkbox, EstadoErro, EstadoVazio, ItemDefinicao, Modal, TabelaResponsiva, useToast } from '../../components/ui';
 import { BadgeAtrasada, BadgeEtapa, BadgeEvidencia, BadgeSituacaoGestor, BadgeStatusRotina } from '../../components/status';
-import { LinhaDoTempoEntrega, ModalDisponibilizarEntrega, type EntregaPronta, type RastreioEntrega } from '../../components/entregas';
+import { LinhaDoTempoEntrega, ModalDisponibilizarEntrega, OpcaoSubstituirGuia, type EntregaPronta, type GuiaValida, type RastreioEntrega } from '../../components/entregas';
+import { PagamentoGuiaInterno, type PagamentoInterno } from '../../components/pagamentos';
 import { ListaDivergenciasRotina, type Divergencia } from '../../components/divergencias';
 import { AcoesArquivo, AreaUpload, ListaArquivosSelecionados, type ArquivoInfo } from '../../components/arquivos';
 import { useEquipe } from './Empresas';
@@ -53,7 +54,8 @@ export interface DetalheInterno {
   divergencias: Divergencia[];
   historico: { id: string; de: string | null; para: string; ator: string; justificativa: string | null; criadoEm: string; usuario: { nome: string } | null }[];
   entregas: (RastreioEntrega &
-    EntregaPronta & {
+    EntregaPronta &
+    Omit<PagamentoInterno, keyof RastreioEntrega | keyof EntregaPronta> & {
       observacao: string | null;
       motivoCancelamento: string | null;
       origem: string;
@@ -98,6 +100,7 @@ export function RotinaExecucao() {
   // Publicar direto ao cliente exige "Em andamento"; preparar (pronta para envio) é possível em qualquer status.
   const podePublicar = r.podeOperar && tem('entrega.publicar');
   const prontas = r.entregas.filter((e) => e.prontaParaEnvio);
+  const guiasValidas: GuiaValida[] = r.entregas.filter((e) => e.tipo === 'GUIA' && e.disponibilizadaEm && !e.canceladaEm && !e.substituidaEm);
 
   return (
     <>
@@ -190,7 +193,7 @@ export function RotinaExecucao() {
             ) : (
               <ul className="divide-y divide-slate-100">
                 {r.entregas.map((e) => (
-                  <li key={e.id} className={e.canceladaEm ? 'bg-slate-50 px-4 py-3 opacity-70' : 'px-4 py-3'}>
+                  <li key={e.id} className={e.canceladaEm || e.substituidaEm ? 'bg-slate-50 px-4 py-3 opacity-70' : 'px-4 py-3'}>
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div>
                         <p className="font-medium text-slate-800">
@@ -204,6 +207,8 @@ export function RotinaExecucao() {
                         <div className="mt-1 flex flex-wrap gap-1">
                           {e.canceladaEm ? (
                             <Badge cor="vermelho">Cancelada: {e.motivoCancelamento}</Badge>
+                          ) : e.substituidaEm ? (
+                            <Badge cor="cinza">Substituída por guia atualizada</Badge>
                           ) : e.prontaParaEnvio ? (
                             <Badge cor="marca">Pronta para envio (não visível ao cliente)</Badge>
                           ) : (
@@ -213,6 +218,7 @@ export function RotinaExecucao() {
                           {e.conferencia === 'APENAS_NOME' && <Badge cor="ambar">Conferido apenas pelo nome</Badge>}
                           {e.conferencia === 'CONTEUDO' && <Badge cor="verde">Conferido pelo conteúdo</Badge>}
                           {e.conferencia === 'PARCIAL' && <Badge cor="ambar">Conferido parcialmente</Badge>}
+                          {e.prontaParaEnvio && e.substituiEntregaId && <Badge cor="indigo">Substituirá a guia anterior ao ser disponibilizada</Badge>}
                         </div>
                         <ResumoLeitura json={e.leituraDocumento} />
                       </div>
@@ -238,6 +244,7 @@ export function RotinaExecucao() {
                       ))}
                     </div>
                     {!e.canceladaEm && <LinhaDoTempoEntrega e={e} />}
+                    <PagamentoGuiaInterno entrega={e} podeOperar={r.podeOperar && tem('pagamento.conferir')} aoAtualizar={() => refetch()} />
                   </li>
                 ))}
               </ul>
@@ -316,12 +323,13 @@ export function RotinaExecucao() {
       </div>
 
       {transicao && <ModalTransicao rotinaId={r.id} transicao={transicao} aoFechar={() => setTransicao(null)} aoConcluir={atualizar} />}
-      {publicar && <ModalPublicar rotina={r} aoFechar={() => setPublicar(false)} aoConcluir={() => refetch()} />}
+      {publicar && <ModalPublicar rotina={r} guiasValidas={guiasValidas} aoFechar={() => setPublicar(false)} aoConcluir={() => refetch()} />}
       {editarDatas && <ModalDatas r={r} aoFechar={() => setEditarDatas(false)} aoConcluir={atualizar} />}
       {cancelar && <ModalCancelarEntrega entregaId={cancelar} aoFechar={() => setCancelar(null)} aoConcluir={() => refetch()} />}
       {disponibilizar && (
         <ModalDisponibilizarEntrega
           entrega={disponibilizar}
+          guiasValidas={guiasValidas}
           aoFechar={() => setDisponibilizar(null)}
           aoConcluir={() => {
             refetch();
@@ -394,7 +402,9 @@ function ModalTransicao({ rotinaId, transicao, aoFechar, aoConcluir }: { rotinaI
   );
 }
 
-function ModalPublicar({ rotina, aoFechar, aoConcluir }: { rotina: DetalheInterno; aoFechar: () => void; aoConcluir: () => void }) {
+function ModalPublicar({ rotina, guiasValidas, aoFechar, aoConcluir }: { rotina: DetalheInterno; guiasValidas: GuiaValida[]; aoFechar: () => void; aoConcluir: () => void }) {
+  // Bloco 5.4: nova guia na mesma rotina substitui a anterior (marcado por padrão)
+  const [substitui, setSubstitui] = useState<string | null>(guiasValidas[0]?.id ?? null);
   const [f, setF] = useState({ tipo: 'GUIA' as TipoEntrega, titulo: `${rotina.tipoRotina.nome} ${rotina.competenciaRotulo}`, valor: '', vencimento: rotina.vencimentoFiscal?.slice(0, 10) ?? '', observacao: '' });
   const [arquivos, setArquivos] = useState<File[]>([]);
   const statusPermitePublicar = ['EM_ANDAMENTO', 'DISPONIVEL', 'RECEBIMENTO_CONFIRMADO'].includes(rotina.status);
@@ -415,6 +425,7 @@ function ModalPublicar({ rotina, aoFechar, aoConcluir }: { rotina: DetalheIntern
       if (f.vencimento) dados.append('vencimento', f.vencimento);
       if (f.observacao) dados.append('observacao', f.observacao);
       if (pronta) dados.append('prontaParaEnvio', 'true');
+      if (f.tipo === 'GUIA' && substitui) dados.append('substituiEntregaId', substitui);
       for (const a of arquivos) dados.append('arquivo', a);
       await api.form(`/interno/rotinas/${rotina.id}/entregas`, dados);
       toast('sucesso', pronta ? 'Entrega salva como pronta para envio (ainda não visível ao cliente).' : 'Entrega publicada. O cliente foi notificado.');
@@ -457,6 +468,7 @@ function ModalPublicar({ rotina, aoFechar, aoConcluir }: { rotina: DetalheIntern
         <Campo rotulo="Valor (opcional)" inputMode="decimal" placeholder="0,00" value={f.valor} onChange={(e) => setF({ ...f, valor: e.target.value })} ajuda={parseMoeda(f.valor) !== null ? formatarMoeda(parseMoeda(f.valor)) : undefined} />
         <Campo rotulo="Vencimento (opcional)" type="date" value={f.vencimento} onChange={(e) => setF({ ...f, vencimento: e.target.value })} />
         <CampoTexto rotulo="Observação ao cliente (opcional)" className="sm:col-span-2" value={f.observacao} onChange={(e) => setF({ ...f, observacao: e.target.value })} />
+        {f.tipo === 'GUIA' && <OpcaoSubstituirGuia guias={guiasValidas} valor={substitui} aoMudar={setSubstitui} />}
         <div className="sm:col-span-2">
           <Checkbox
             rotulo="Salvar como pronta para envio (o cliente só vê depois que você disponibilizar)"

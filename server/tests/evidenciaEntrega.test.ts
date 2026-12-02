@@ -161,16 +161,17 @@ describe('Evidência, preparação e rastreio da entrega', () => {
     expect(painel.body.itens.find((l: { id: string }) => l.id === rotinaAlfa).etapa).toBe('VISUALIZADO');
   });
 
-  it('confirmação explícita leva a etapa a "Recebido"; a tela interna mostra a linha do tempo completa', async () => {
+  it('confirmação explícita: guia recebida sem pagamento informado = "Pagamento pendente" (Bloco 5); a tela interna mostra a linha do tempo completa', async () => {
     expect((await cliAlfa.post(`/api/cliente/empresas/${alfa.id}/rotinas/${rotinaAlfa}/confirmar`)).status).toBe(200);
     const det = await ana.get(`/api/interno/rotinas/${rotinaAlfa}`);
-    expect(det.body.etapa).toBe('RECEBIDO');
+    // Sem guia (só recibo/cálculo) a etapa seria "Recebido" — ver shared/etapa.test.ts
+    expect(det.body.etapa).toBe('PAGAMENTO_PENDENTE');
     const e = det.body.entregas[0];
     expect(e).toMatchObject({ prontaParaEnvio: false, downloads: 2, visualizadaPor: { nome: 'Renata' }, baixadaPor: { nome: 'Renata' }, disponibilizadaPor: { nome: 'Ana' } });
     expect(e.notificadaEm).toBeTruthy();
     expect(e.confirmacoes).toHaveLength(1);
     const cli = await cliAlfa.get(`/api/cliente/empresas/${alfa.id}/dashboard`);
-    expect(cli.body.rotinas[0].etapaReal).toBe('RECEBIDO');
+    expect(cli.body.rotinas[0].etapaReal).toBe('PAGAMENTO_PENDENTE');
   });
 
   it('publicação manual continua nascendo disponibilizada; cancelar recalcula a evidência', async () => {

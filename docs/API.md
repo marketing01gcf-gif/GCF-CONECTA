@@ -63,10 +63,13 @@ API REST/JSON servida pelo mesmo processo Node, em `/api`. Ela é usada pela int
 | GET | `/empresas` | — | Empresas autorizadas + resumo da competência mais recente |
 | GET | `/empresas/:empresaId` | `empresa.visualizar` | Dados da empresa e perfis |
 | GET | `/empresas/:empresaId/competencias` | `empresa.visualizar` | Competências com rotinas |
-| GET | `/empresas/:empresaId/dashboard?competencia=` | `rotina.visualizar` | Cartões e rotinas (sem dados internos) |
-| GET | `/empresas/:empresaId/rotinas/:rotinaId` | `rotina.visualizar` | Detalhe, linha do tempo, solicitações e entregas **disponibilizadas**; `etapaReal` (EM_PREPARACAO, ENVIADO, VISUALIZADO, RECEBIDO...). Abrir o detalhe registra "visualizado" (perfis com `entrega.visualizar`). |
+| GET | `/empresas/:empresaId/dashboard?competencia=` | `rotina.visualizar` | Cartões e rotinas (sem dados internos); `resumo.pagamentosPendentes` e `resumo.guiasVencidas` e a lista `pagamentos` (guias sem pagamento informado de todas as competências) |
+| GET | `/empresas/:empresaId/rotinas/:rotinaId` | `rotina.visualizar` | Detalhe, linha do tempo, solicitações e entregas **disponibilizadas**; `etapaReal` (EM_PREPARACAO, ENVIADO, VISUALIZADO, RECEBIDO, PAGAMENTO_PENDENTE, PAGO). Cada entrega traz `substituida`, `vencida`, `bloqueio` e, nas guias, `pagamento` (`status`, `data`, `recusaMotivo`, `podeInformar`, `podeAnexar`, `podePedirNovaGuia`, `pedidoNovaGuiaEm`, `comprovantes`). Abrir o detalhe registra "visualizado" (perfis com `entrega.visualizar`). |
 | POST | `/empresas/:empresaId/rotinas/:rotinaId/confirmar` | `entrega.confirmar` | Confirma o recebimento (todas as entregas ativas) |
-| GET | `/empresas/:empresaId/arquivos/:arquivoId?inline=1` | `entrega.visualizar` (guias) / `documento.visualizar` (documentos) | Download auditado; `inline` só para PDF e imagem. Arquivo de entrega **pronta para envio** → 404. Registra o rastreio: `inline` = visualizado; download = baixado (+ contador). **Download não confirma o recebimento.** |
+| GET | `/empresas/:empresaId/arquivos/:arquivoId?inline=1` | `entrega.visualizar` (guias) / `documento.visualizar` (documentos) | Download auditado; `inline` só para PDF e imagem. Arquivo de entrega **pronta para envio** → 404. Registra o rastreio: `inline` = visualizado; download = baixado (+ contador). **Download não confirma o recebimento.** Guia vencida sem pagamento informado → **422 `GUIA_VENCIDA`**; guia substituída sem pagamento → **422 `GUIA_SUBSTITUIDA`** (bloqueio no servidor, auditado). Comprovantes de pagamento: `entrega.visualizar`. |
+| POST | `/empresas/:empresaId/entregas/:entregaId/pagamento` | `pagamento.informar` | Multipart: `dataPagamento` (AAAA-MM-DD, não futura) e `arquivo?` (comprovante PDF/imagem) → `{ status: INFORMADO \| COMPROVANTE_ANEXADO }`; já informado → 422 `PAGAMENTO_JA_INFORMADO` |
+| POST | `/empresas/:empresaId/entregas/:entregaId/comprovante` | `pagamento.informar` | Multipart `arquivo`: anexa o comprovante depois (não após conferido) |
+| POST | `/empresas/:empresaId/entregas/:entregaId/nova-guia` | `entrega.visualizar` | `{ mensagem? }`: pedido de nova guia (só guia vencida sem pagamento; 422 `GUIA_VALIDA` caso contrário). 201 criado; 200 `{ jaExistia: true }` se já havia pedido aberto |
 | GET | `/empresas/:empresaId/documentos?competencia=` | `documento.visualizar` | Central de Documentos |
 | POST | `/empresas/:empresaId/solicitacoes/:solicitacaoId/arquivos` | `documento.enviar` | Multipart: `arquivo`, `substituiArquivoId?` |
 | POST | `/empresas/:empresaId/documentos/avulso` | `documento.enviar` | Multipart: `arquivo`, `rotinaCompetenciaId`, `descricao` |
@@ -132,12 +135,23 @@ API REST/JSON servida pelo mesmo processo Node, em `/api`. Ela é usada pela int
 | POST | `/rotinas/:id/status` | `rotina.alterarStatus`: `{ para, justificativa? }` |
 | PATCH | `/rotinas/:id` | `rotina.observar`: observações e datas da competência |
 | PATCH | `/rotinas/:id/responsavel` | `carteira.redistribuir` |
-| POST | `/rotinas/:id/entregas` | `entrega.publicar` (multipart: `arquivo` ×1–10, `tipo`, `titulo`, `valorCentavos?`, `vencimento?`, `observacao?`, `prontaParaEnvio?`). Sem `prontaParaEnvio`, exige "Em andamento" e nasce disponibilizada; com `prontaParaEnvio=true`, fica invisível ao cliente em qualquer status. |
-| PATCH | `/entregas/:id` | `entrega.publicar`: ajusta entrega **pronta** (`tipo?`, `titulo?`, `valorCentavos?`, `vencimento?`, `observacao?`, `confirmarSugestao?`). Disponibilizada → 422. |
+| POST | `/rotinas/:id/entregas` | `entrega.publicar` (multipart: `arquivo` ×1–10, `tipo`, `titulo`, `valorCentavos?`, `vencimento?`, `observacao?`, `prontaParaEnvio?`, `substituiEntregaId?` — guia válida da mesma rotina que esta nova guia substitui ao ficar visível). Sem `prontaParaEnvio`, exige "Em andamento" e nasce disponibilizada; com `prontaParaEnvio=true`, fica invisível ao cliente em qualquer status. |
+| PATCH | `/entregas/:id` | `entrega.publicar`: ajusta entrega **pronta** (`tipo?`, `titulo?`, `valorCentavos?`, `vencimento?`, `observacao?`, `confirmarSugestao?`, `substituiEntregaId?`). Disponibilizada → 422. |
 | POST | `/entregas/disponibilizar` | `entrega.publicar`: `{ entregaIds? , rotinaIds?, confirmarSugestoes? }` → `{ disponibilizadas, ignoradas: [{ entregaId, titulo, empresa, motivo }] }` |
 | POST | `/entregas/:id/disponibilizar` | `entrega.publicar`: `{ confirmarSugestao? }` (422 `NAO_DISPONIBILIZADA` com o motivo, se não for possível) |
 | POST | `/entregas/:id/cancelar` | `entrega.cancelar`: `{ motivo }` |
-| GET | `/arquivos/:id?inline=1` | `arquivo.baixar` (download auditado) |
+| GET | `/arquivos/:id?inline=1` | `arquivo.baixar` (download auditado; a equipe baixa inclusive guias vencidas e substituídas) |
+
+### Pagamento de guias
+| Método | Rota | Capability |
+|---|---|---|
+| POST | `/entregas/:id/pagamento/conferir` | `pagamento.conferir` (Fiscal só na carteira): COMPROVANTE_ANEXADO → CONFERIDO |
+| POST | `/entregas/:id/pagamento/confirmar` | `pagamento.conferir`: INFORMADO/COMPROVANTE_ANEXADO/CONFERIDO → CONFIRMADO |
+| POST | `/entregas/:id/pagamento/recusar` | `pagamento.conferir`: `{ motivo }` (≥ 5) → NAO_INFORMADO; notifica o cliente. Transição inválida → 422 `TRANSICAO_PAGAMENTO_INVALIDA` |
+| GET | `/pedidos-cliente?status=ABERTO\|TODOS&minhaCarteira=` | `painel.visualizar`: pedidos de nova guia (o Fiscal sem "visualizar todas" vê só a carteira) |
+| POST | `/pedidos-cliente/:id/encerrar` | `pagamento.conferir`: `{ resposta }` — encerra sem nova guia (publicar a guia substituindo a anterior atende o pedido automaticamente) |
+
+O detalhe `GET /rotinas/:id` traz, em cada guia: `pagamentoStatus`, `pagamentoData`, `pagamentoInformado/Conferido/ConfirmadoEm/Por`, `pagamentoRecusaMotivo`, `controlePagamento`, `vencida`, `substituidaEm/PorId`, `substituiEntregaId`, `comprovantes`, `historicoPagamento` e `pedidos`.
 
 ### Gestor fiscal — demandas do gestor atual, divergências e conferência
 | Método | Rota | Capability |
@@ -241,4 +255,7 @@ PROGRAMADO → AGUARDANDO_CLIENTE → DOCUMENTOS_EM_ANALISE → EM_ANDAMENTO →
 | `divergencia.aberta` | `divergenciaId, rotinaId, empresaId, tipo, gravidade` |
 | `divergencia.resolvida` | `divergenciaId, rotinaId, empresaId, tipo, resolucao` (MANUAL ou AUTOMATICA) |
 | `entrega.recebimentoConfirmado` | `rotinaId, empresaId, usuarioId` |
+| `pagamento.informado` | `entregaId, rotinaId, empresaId, comprovante` |
+| `pagamento.atualizado` | `entregaId, rotinaId, empresaId, de, para` (conferir, confirmar, recusar) |
+| `pedido.novaGuia` | `pedidoId, entregaId, rotinaId, empresaId` |
 | `empresa.importada` | `criadas, atualizadas, origem` |

@@ -73,6 +73,7 @@ export async function calendarioCliente(empresaId: string, caps: Set<CapacidadeE
       where: {
         empresaId,
         canceladaEm: null,
+        substituidaEm: null,
         disponibilizadaEm: { not: null },
         OR: [{ vencimento: { gte: de, lt: fimExclusivo } }, { disponibilizadaEm: { gte: de, lt: fimExclusivo } }],
       },

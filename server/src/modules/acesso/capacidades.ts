@@ -12,6 +12,8 @@ export const CAPACIDADES_EXTERNAS = [
   'documento.enviar',
   'entrega.visualizar',
   'entrega.confirmar',
+  /** Informar o pagamento de uma guia e anexar o comprovante */
+  'pagamento.informar',
   'calendario.visualizar',
 ] as const;
 
@@ -44,6 +46,8 @@ export const CAPACIDADES_INTERNAS = [
   'conferencia.operar',
   /** Importar documentos em lote (pasta, arquivos ou ZIP) */
   'lote.importar',
+  /** Conferir comprovante, confirmar ou recusar a informação de pagamento (o Fiscal, só na própria carteira) */
+  'pagamento.conferir',
   'vinculo.visualizar',
   'vinculo.aprovar',
   'vinculo.revogar',
@@ -65,7 +69,7 @@ const CLIENTE_COMPLETO: CapacidadeExterna[] = [...CAPACIDADES_EXTERNAS];
 export const CAPACIDADES_POR_PERFIL_EXTERNO: Record<PerfilExterno, readonly CapacidadeExterna[]> = {
   ADMIN_GRUPO: CLIENTE_COMPLETO,
   RESPONSAVEL: CLIENTE_COMPLETO,
-  FINANCEIRO: ['empresa.visualizar', 'rotina.visualizar', 'entrega.visualizar', 'entrega.confirmar', 'calendario.visualizar'],
+  FINANCEIRO: ['empresa.visualizar', 'rotina.visualizar', 'entrega.visualizar', 'entrega.confirmar', 'pagamento.informar', 'calendario.visualizar'],
   ADMINISTRATIVO: ['empresa.visualizar', 'rotina.visualizar', 'documento.visualizar', 'documento.enviar', 'calendario.visualizar'],
 };
 
@@ -84,6 +88,7 @@ const OPERACAO_FISCAL: CapacidadeInterna[] = [
   'divergencia.resolver',
   'conferencia.operar',
   'lote.importar',
+  'pagamento.conferir',
   'vinculo.visualizar',
   'usuario.visualizar',
   'calendario.visualizar',

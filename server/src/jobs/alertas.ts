@@ -6,6 +6,7 @@ import { notificar, usuariosClienteComCapacidade, usuariosInternosComCapacidade 
 import type { TipoNotificacao } from '../modules/notificacoes/templates';
 import { filtroAtrasadas } from '../modules/rotinas/atraso';
 import { sincronizarDivergencias } from '../modules/divergencias/divergencias.service';
+import { alertarGuiasVencidas } from '../modules/pagamentos/pagamentos.service';
 
 /**
  * Alertas diários (dias de antecedência configuráveis em "alertas.diasAntecedencia").
@@ -108,5 +109,8 @@ export async function executarAlertasDiarios(dataHoje: Date = hoje()) {
   }
   await enviarAgrupado(atr, 'ROTINA_ATRASADA', (n) => `${n} rotina(s) atrasada(s)`, () => '/interno?atrasadas=TODAS');
 
-  return resultado;
+  // ── Cliente e equipe: guias vencidas sem pagamento informado (uma vez por guia) ──
+  const guiasVencidas = await alertarGuiasVencidas(dataHoje);
+
+  return { ...resultado, guiasVencidas };
 }

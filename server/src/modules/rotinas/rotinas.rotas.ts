@@ -164,6 +164,7 @@ rotasRotinasInterno.post('/rotinas/:id/entregas', requireCap('entrega.publicar')
       vencimento: zDataDia.optional().nullable(),
       observacao: zTextoOpcional(1000),
       prontaParaEnvio: zBoolQuery,
+      substituiEntregaId: zId.optional().nullable().transform((v) => v || null),
     }),
     req.body,
   );
@@ -183,6 +184,7 @@ rotasRotinasInterno.patch('/entregas/:id', requireCap('entrega.publicar'), async
       vencimento: zDataDia.nullable().optional(),
       observacao: zTextoOpcional(1000),
       confirmarSugestao: z.boolean().optional(),
+      substituiEntregaId: zId.nullable().optional(),
     }),
     req.body,
   );

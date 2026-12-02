@@ -6,6 +6,7 @@ import { filtroBuscaEmpresa } from '../empresas/empresas.service';
 import { filtroAtrasadas, filtroPrazoProximo, motivoAtraso } from './atraso';
 import { competenciaMaisRecente } from './competencias.service';
 import { etapaReal } from '../../../../shared/etapa';
+import { paraEtapa } from '../pagamentos/pagamentos.regras';
 
 /** Rotinas visíveis a quem NÃO vê toda a carteira: as suas ou de empresas sob sua responsabilidade. */
 export function filtroCarteiraRotina(usuarioId: string): Prisma.RotinaCompetenciaWhereInput {
@@ -133,7 +134,7 @@ export const incluirLinhaPainel = {
   responsavel: { select: { id: true, nome: true } },
   competencia: true,
   solicitacoes: { select: { status: true } },
-  entregas: { where: { canceladaEm: null }, select: { tipo: true, disponibilizadaEm: true, visualizadaEm: true, baixadaEm: true, canceladaEm: true } },
+  entregas: { where: { canceladaEm: null }, select: { tipo: true, disponibilizadaEm: true, visualizadaEm: true, baixadaEm: true, canceladaEm: true, substituidaEm: true, pagamentoStatus: true, controlePagamento: true } },
   divergencias: { where: { status: 'ABERTA' }, select: { gravidade: true } },
 } satisfies Prisma.RotinaCompetenciaInclude;
 
@@ -155,7 +156,7 @@ export function linhaPainel(r: LinhaBruta, dataHoje: Date) {
     atraso: motivoAtraso(r, dataHoje),
     entregas: r.entregas.length,
     prontasParaEnvio: r.entregas.filter((e) => !e.disponibilizadaEm).length,
-    etapa: etapaReal({ status: r.status, entregas: r.entregas }),
+    etapa: etapaReal({ status: r.status, entregas: r.entregas.map(paraEtapa) }),
     evidencia: r.evidencia,
     situacaoGestor: r.situacaoGestor,
     divergenciasAbertas: r.divergencias.length,

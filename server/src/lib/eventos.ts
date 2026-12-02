@@ -28,6 +28,11 @@ export interface EventosDominio {
   'demandas.importadas': { atualizadas: number; conferencia: number; origem: string };
   /** Lote de documentos concluído (tela, ZIP ou, no futuro, agente local/Domínio) */
   'lote.concluido': { loteId: string; total: number; identificados: number; conferencia: number; duplicados: number };
+  /** Cliente informou o pagamento de uma guia */
+  'pagamento.informado': { entregaId: string; rotinaId: string; empresaId: string; comprovante: boolean };
+  /** Equipe conferiu, confirmou ou recusou a informação de pagamento */
+  'pagamento.atualizado': { entregaId: string; rotinaId: string; empresaId: string; de: string; para: string };
+  'pedido.novaGuia': { pedidoId: string; entregaId: string; rotinaId: string; empresaId: string };
   'divergencia.aberta': { divergenciaId: string; rotinaId: string; empresaId: string; tipo: string; gravidade: string };
   'divergencia.resolvida': { divergenciaId: string; rotinaId: string; empresaId: string; tipo: string; resolucao: 'MANUAL' | 'AUTOMATICA' };
 }

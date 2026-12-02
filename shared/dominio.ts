@@ -72,6 +72,23 @@ export const ROTULO_EVIDENCIA: Record<Evidencia, string> = {
   DIVERGENTE: 'Divergente',
 };
 
+// ─────────────── Pagamento de guias ───────────────
+
+export const STATUS_PAGAMENTO = ['NAO_INFORMADO', 'INFORMADO', 'COMPROVANTE_ANEXADO', 'CONFERIDO', 'CONFIRMADO'] as const;
+export type StatusPagamento = (typeof STATUS_PAGAMENTO)[number];
+
+export const ROTULO_STATUS_PAGAMENTO: Record<StatusPagamento, string> = {
+  NAO_INFORMADO: 'Pagamento não informado',
+  INFORMADO: 'Pagamento informado',
+  COMPROVANTE_ANEXADO: 'Comprovante anexado',
+  CONFERIDO: 'Comprovante conferido',
+  CONFIRMADO: 'Pagamento confirmado',
+};
+
+/** Mensagem exibida ao cliente quando a guia venceu sem pagamento informado (download bloqueado). */
+export const MENSAGEM_GUIA_VENCIDA =
+  'Guia vencida — Atenção. Esta guia ultrapassou a data de vencimento e não deve mais ser utilizada. Solicite ao escritório uma nova guia atualizada.';
+
 // ─────────────── Divergências (motor de verificação independente) ───────────────
 
 export const TIPOS_DIVERGENCIA = ['CONCLUIDO_SEM_EVIDENCIA', 'EVIDENCIA_SEM_CONCLUSAO', 'DOCUMENTO_INCOMPATIVEL', 'ENTREGA_ATRASADA', 'PAGAMENTO_NAO_INFORMADO'] as const;

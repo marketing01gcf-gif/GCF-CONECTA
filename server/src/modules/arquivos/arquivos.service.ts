@@ -12,6 +12,8 @@ export interface DadosNovoArquivo {
   rotinaCompetenciaId?: string | null;
   entregaId?: string | null;
   solicitacaoId?: string | null;
+  /** Comprovante de pagamento de uma guia */
+  comprovanteEntregaId?: string | null;
   tipoDocumentoId?: string | null;
   origem: 'CLIENTE' | 'ESCRITORIO';
   /** Nulo quando o arquivo vem de um processo automático (ex.: fonte de documentos futura) */

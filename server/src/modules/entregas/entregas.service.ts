@@ -14,6 +14,7 @@ import { carregarRotinaInterna, exigirOperacao } from '../rotinas/execucao.servi
 import { recalcularEvidencia } from '../evidencia/evidencia.service';
 import { emitir } from '../../lib/eventos';
 import { reavaliarRotinas } from '../divergencias/divergencias.service';
+import { substituirGuia, validarGuiaSubstituivel } from '../pagamentos/pagamentos.service';
 
 export interface DadosEntrega {
   tipo: TipoEntrega;
@@ -21,6 +22,8 @@ export interface DadosEntrega {
   valorCentavos?: number | null;
   vencimento?: Date | null;
   observacao?: string | null;
+  /** Guia válida desta rotina que a nova guia substitui (aplicado quando a nova fica visível ao cliente) */
+  substituiEntregaId?: string | null;
 }
 
 const STATUS_QUE_PERMITEM_PUBLICAR = ['EM_ANDAMENTO', 'DISPONIVEL', 'RECEBIMENTO_CONFIRMADO'];
@@ -56,9 +59,11 @@ export async function publicarEntrega(req: Request, rotinaId: string, dados: Dad
   const agora = new Date();
 
   const chavesGravadas: string[] = [];
+  if (dados.substituiEntregaId && dados.tipo !== 'GUIA') throw erro.requisicao('Só uma guia pode substituir outra guia.');
   const entrega = await prisma
     .$transaction(
       async (tx) => {
+        if (dados.substituiEntregaId) await validarGuiaSubstituivel(tx, rc.id, dados.substituiEntregaId);
         const e = await tx.entrega.create({
           data: {
             ...dados,
@@ -79,7 +84,10 @@ export async function publicarEntrega(req: Request, rotinaId: string, dados: Dad
           );
           chavesGravadas.push(salvo.chaveArmazenamento);
         }
-        if (!pronta) await levarParaDisponivel(tx, rc.id, usuarioId, req);
+        if (!pronta) {
+          await levarParaDisponivel(tx, rc.id, usuarioId, req);
+          if (dados.substituiEntregaId) await substituirGuia(tx, dados.substituiEntregaId, e.id, usuarioId, req);
+        }
         await recalcularEvidencia(tx, rc.id);
         await auditar(
           {
@@ -213,6 +221,7 @@ export async function disponibilizarEntregas(
           data: { disponibilizadaEm: agora, disponibilizadaPorId: usuarioId, sugestaoPendente: false },
         });
         await levarParaDisponivel(tx, rotinaId, usuarioId, req ?? undefined);
+        for (const e of liberadas) if (e.substituiEntregaId) await substituirGuia(tx, e.substituiEntregaId, e.id, usuarioId, req ?? undefined);
         await recalcularEvidencia(tx, rotinaId);
         for (const e of liberadas) {
           await auditar(
@@ -254,6 +263,7 @@ export async function atualizarEntregaPronta(
   if (e.canceladaEm) throw erro.regra('A entrega foi cancelada.');
   if (e.disponibilizadaEm) throw erro.regra('A entrega já está disponível ao cliente e não pode ser alterada. Cancele e publique uma nova.');
   const { confirmarSugestao, ...campos } = dados;
+  if (campos.substituiEntregaId) await validarGuiaSubstituivel(prisma, e.rotinaCompetenciaId, campos.substituiEntregaId);
   const atualizada = await prisma.entrega.update({
     where: { id: entregaId },
     data: { ...campos, ...(confirmarSugestao || campos.valorCentavos !== undefined || campos.vencimento !== undefined ? { sugestaoPendente: false } : {}) },
@@ -270,6 +280,8 @@ export async function cancelarEntrega(req: Request, entregaId: string, motivo: s
   if (entrega.canceladaEm) return;
   await prisma.$transaction(async (tx) => {
     await tx.entrega.update({ where: { id: entregaId }, data: { canceladaEm: new Date(), canceladaPorId: req.auth!.usuario.id, motivoCancelamento: motivo } });
+    // A guia que esta substituíra volta a ser a válida
+    await tx.entrega.updateMany({ where: { substituidaPorId: entregaId }, data: { substituidaEm: null, substituidaPorId: null } });
     const visiveis = await tx.entrega.count({ where: { rotinaCompetenciaId: entrega.rotinaCompetenciaId, ...ENTREGA_VISIVEL_AO_CLIENTE } });
     if (visiveis === 0) {
       await transicionar(tx, {
@@ -298,7 +310,7 @@ export async function confirmarRecebimento(req: Request, empresaId: string, roti
   const rc = await prisma.rotinaCompetencia.findFirst({
     where: { id: rotinaId, empresaId },
     include: {
-      entregas: { where: ENTREGA_VISIVEL_AO_CLIENTE, select: { id: true } },
+      entregas: { where: { ...ENTREGA_VISIVEL_AO_CLIENTE, substituidaEm: null }, select: { id: true } },
       tipoRotina: { select: { nome: true } },
       rotinaEmpresa: { select: { descricao: true } },
       competencia: true,

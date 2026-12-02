@@ -92,16 +92,51 @@ export interface EntregaPronta {
   vencimento: string | null;
   sugestaoPendente: boolean;
   conferencia: string | null;
+  /** Bloco 5: guia válida que esta nova guia substituirá ao ser disponibilizada */
+  substituiEntregaId?: string | null;
+}
+
+/** Guia válida (disponível ao cliente, não substituída) — candidata a ser substituída por uma guia atualizada. */
+export interface GuiaValida {
+  id: string;
+  titulo: string;
+  vencimento: string | null;
+}
+
+/** "Substituir a guia anterior" (marcado por padrão quando há uma guia válida). */
+export function OpcaoSubstituirGuia({ guias, valor, aoMudar }: { guias: GuiaValida[]; valor: string | null; aoMudar: (id: string | null) => void }) {
+  if (guias.length === 0) return null;
+  const rotulo = (g: GuiaValida) => `${g.titulo}${g.vencimento ? ` (vencimento ${formatarData(g.vencimento)})` : ''}`;
+  return (
+    <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 sm:col-span-2">
+      <Checkbox
+        rotulo={guias.length === 1 ? <>Substituir a guia anterior: <strong>{rotulo(guias[0])}</strong></> : 'Substituir uma guia anterior'}
+        checked={!!valor}
+        onChange={(e) => aoMudar(e.target.checked ? guias[0].id : null)}
+      />
+      {guias.length > 1 && valor && (
+        <select className="campo-input mt-2" aria-label="Guia a substituir" value={valor} onChange={(e) => aoMudar(e.target.value)}>
+          {guias.map((g) => (
+            <option key={g.id} value={g.id}>
+              {rotulo(g)}
+            </option>
+          ))}
+        </select>
+      )}
+      <p className="mt-1 text-xs text-slate-500">A guia anterior fica no histórico como “substituída” (nunca é apagada) e deixa de aparecer como a guia válida para o cliente. Pedidos de nova guia são atendidos.</p>
+    </div>
+  );
 }
 
 /** Revisão e disponibilização de UMA entrega pronta (confirma a sugestão de valor/vencimento). */
-export function ModalDisponibilizarEntrega({ entrega, aoFechar, aoConcluir }: { entrega: EntregaPronta; aoFechar: () => void; aoConcluir: () => void }) {
+export function ModalDisponibilizarEntrega({ entrega, guiasValidas = [], aoFechar, aoConcluir }: { entrega: EntregaPronta; guiasValidas?: GuiaValida[]; aoFechar: () => void; aoConcluir: () => void }) {
   const [f, setF] = useState({
     tipo: entrega.tipo,
     titulo: entrega.titulo,
     valor: entrega.valorCentavos !== null ? (entrega.valorCentavos / 100).toFixed(2).replace('.', ',') : '',
     vencimento: entrega.vencimento?.slice(0, 10) ?? '',
   });
+  const [substitui, setSubstitui] = useState<string | null>(entrega.substituiEntregaId ?? null);
   const toast = useToast();
   const m = useMutation({
     mutationFn: async () => {
@@ -111,6 +146,7 @@ export function ModalDisponibilizarEntrega({ entrega, aoFechar, aoConcluir }: { 
         valorCentavos: parseMoeda(f.valor),
         vencimento: f.vencimento || null,
         confirmarSugestao: true,
+        substituiEntregaId: f.tipo === 'GUIA' ? substitui : null,
       });
       return api.post<ResultadoDisponibilizacao>(`/interno/entregas/${entrega.id}/disponibilizar`, { confirmarSugestao: true });
     },
@@ -158,6 +194,7 @@ export function ModalDisponibilizarEntrega({ entrega, aoFechar, aoConcluir }: { 
         <Campo rotulo="Título" value={f.titulo} onChange={(e) => setF({ ...f, titulo: e.target.value })} obrigatorio />
         <Campo rotulo="Valor" inputMode="decimal" placeholder="0,00" value={f.valor} onChange={(e) => setF({ ...f, valor: e.target.value })} ajuda={parseMoeda(f.valor) !== null ? formatarMoeda(parseMoeda(f.valor)) : undefined} />
         <Campo rotulo="Vencimento" type="date" value={f.vencimento} onChange={(e) => setF({ ...f, vencimento: e.target.value })} />
+        {f.tipo === 'GUIA' && <OpcaoSubstituirGuia guias={guiasValidas} valor={substitui} aoMudar={setSubstitui} />}
       </div>
     </Modal>
   );

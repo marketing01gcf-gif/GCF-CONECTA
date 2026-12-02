@@ -9,6 +9,7 @@ import { documentosEmAtraso, motivoAtraso } from './atraso';
 import { solicitacoesParaCliente } from '../documentos/documentos.service';
 import { ENTREGA_VISIVEL_AO_CLIENTE, registrarVisualizacao } from '../entregas/entregas.service';
 import { etapaParaCliente, etapaReal } from '../../../../shared/etapa';
+import { bloqueioDownloadCliente, guiaVencida, paraEtapa } from '../pagamentos/pagamentos.regras';
 
 /**
  * Visão do CLIENTE. Regras de privacidade:
@@ -26,13 +27,22 @@ export async function competenciasDaEmpresa(empresaId: string) {
   return comps.map((c) => ({ chave: chaveCompetencia(c), rotulo: rotuloCompetencia(c) }));
 }
 
+const incluirEntregaCliente = {
+  arquivos: { where: { removidoEm: null } },
+  comprovantes: { where: { removidoEm: null }, include: { enviadoPor: { select: { nome: true } } } },
+  confirmacoes: { select: { criadoEm: true }, orderBy: { criadoEm: 'asc' as const } },
+  pedidos: { where: { status: 'ABERTO' }, select: { criadoEm: true } },
+} satisfies Prisma.EntregaInclude;
+
+type EntregaDoCliente = Prisma.EntregaGetPayload<{ include: typeof incluirEntregaCliente }>;
+
 const incluirCliente = {
   tipoRotina: { select: { nome: true, descricao: true } },
   rotinaEmpresa: { select: { descricao: true } },
   competencia: true,
   entregas: {
     where: ENTREGA_VISIVEL_AO_CLIENTE,
-    include: { arquivos: { where: { removidoEm: null } }, confirmacoes: { select: { criadoEm: true }, orderBy: { criadoEm: 'asc' as const } } },
+    include: incluirEntregaCliente,
     orderBy: { publicadoEm: 'desc' as const },
   },
   solicitacoes: { select: { status: true, obrigatorio: true } },
@@ -43,7 +53,9 @@ type RotinaCliente = Prisma.RotinaCompetenciaGetPayload<{ include: typeof inclui
 function rotinaParaCliente(r: RotinaCliente, caps: Set<CapacidadeExterna>, dataHoje: Date) {
   // Perfis sem 'entrega.visualizar' (ex.: Administrativo) não recebem entregas nem arquivos.
   const podeVerEntregas = caps.has('entrega.visualizar');
-  const entregas = podeVerEntregas ? r.entregas : [];
+  // Guias substituídas ficam no histórico, depois das válidas
+  const entregas = podeVerEntregas ? [...r.entregas].sort((a, b) => Number(!!a.substituidaEm) - Number(!!b.substituidaEm)) : [];
+  const validas = entregas.filter((e) => !e.substituidaEm);
   return {
     id: r.id,
     nome: r.rotinaEmpresa.descricao ? `${r.tipoRotina.nome} — ${r.rotinaEmpresa.descricao}` : r.tipoRotina.nome,
@@ -52,7 +64,7 @@ function rotinaParaCliente(r: RotinaCliente, caps: Set<CapacidadeExterna>, dataH
     status: r.status,
     etapa: DESCRICAO_STATUS_ROTINA[r.status as StatusRotina],
     /** Etapa real na visão do cliente (Bloco 2.5) — a preparação interna aparece como "Em preparação" */
-    etapaReal: etapaParaCliente(etapaReal({ status: r.status, entregas: r.entregas })),
+    etapaReal: etapaParaCliente(etapaReal({ status: r.status, entregas: r.entregas.map(paraEtapa) })),
     inicioPrevisto: r.inicioPrevisto,
     prazoInterno: null, // prazo interno é informação da equipe
     vencimentoFiscal: r.vencimentoFiscal,
@@ -62,20 +74,45 @@ function rotinaParaCliente(r: RotinaCliente, caps: Set<CapacidadeExterna>, dataH
     atraso: motivoAtraso(r, dataHoje),
     documentosEmAtraso: documentosEmAtraso(r, dataHoje),
     dependeDoCliente: r.status === 'AGUARDANDO_CLIENTE' || (r.status === 'DISPONIVEL' && caps.has('entrega.confirmar')),
-    podeConfirmar: r.status === 'DISPONIVEL' && caps.has('entrega.confirmar') && entregas.length > 0,
+    podeConfirmar: r.status === 'DISPONIVEL' && caps.has('entrega.confirmar') && validas.length > 0,
     documentosPendentes: r.solicitacoes.filter((s) => s.status === 'PENDENTE' || s.status === 'COMPLEMENTO_SOLICITADO').length,
-    entregas: entregas.map((e) => ({
-      id: e.id,
-      tipo: e.tipo,
-      titulo: e.titulo,
-      valorCentavos: e.valorCentavos,
-      vencimento: e.vencimento,
-      observacao: e.observacao,
-      // Para o cliente, "publicado" = quando ficou disponível (a preparação interna não é exposta)
-      publicadoEm: e.disponibilizadaEm ?? e.publicadoEm,
-      confirmadaEm: e.confirmacoes[0]?.criadoEm ?? null,
-      arquivos: e.arquivos.map(arquivoPublico),
-    })),
+    entregas: entregas.map((e) => entregaParaCliente(e, caps, dataHoje)),
+  };
+}
+
+function entregaParaCliente(e: EntregaDoCliente, caps: Set<CapacidadeExterna>, dataHoje: Date) {
+  const bloqueio = bloqueioDownloadCliente(e, dataHoje);
+  return {
+    id: e.id,
+    tipo: e.tipo,
+    titulo: e.titulo,
+    valorCentavos: e.valorCentavos,
+    vencimento: e.vencimento,
+    observacao: e.observacao,
+    // Para o cliente, "publicado" = quando ficou disponível (a preparação interna não é exposta)
+    publicadoEm: e.disponibilizadaEm ?? e.publicadoEm,
+    confirmadaEm: e.confirmacoes[0]?.criadoEm ?? null,
+    arquivos: e.arquivos.map(arquivoPublico),
+    // ── Pagamento (Bloco 5; somente guias) ──
+    substituida: !!e.substituidaEm,
+    vencida: guiaVencida(e, dataHoje),
+    /** Download bloqueado para o cliente (também bloqueado no servidor) */
+    bloqueio,
+    pagamento:
+      e.tipo === 'GUIA'
+        ? {
+            status: e.pagamentoStatus,
+            controle: e.controlePagamento,
+            data: e.pagamentoData,
+            informadoEm: e.pagamentoInformadoEm,
+            recusaMotivo: e.pagamentoStatus === 'NAO_INFORMADO' ? e.pagamentoRecusaMotivo : null,
+            podeInformar: caps.has('pagamento.informar') && e.pagamentoStatus === 'NAO_INFORMADO' && !e.substituidaEm,
+            podeAnexar: caps.has('pagamento.informar') && (e.pagamentoStatus === 'INFORMADO' || e.pagamentoStatus === 'COMPROVANTE_ANEXADO'),
+            podePedirNovaGuia: bloqueio?.codigo === 'GUIA_VENCIDA',
+            pedidoNovaGuiaEm: e.pedidos[0]?.criadoEm ?? null,
+            comprovantes: e.comprovantes.map(arquivoPublico),
+          }
+        : null,
   };
 }
 
@@ -90,7 +127,8 @@ export async function dashboard(empresaId: string, caps: Set<CapacidadeExterna>,
         })
       )?.competencia;
   const competencias = await competenciasDaEmpresa(empresaId);
-  if (!comp) return { competencia: null, competencias, resumo: { concluidas: 0, emAndamento: 0, aguardandoCliente: 0, atrasadas: 0, total: 0 }, rotinas: [] };
+  const pagamentos = await pagamentosDaEmpresa(empresaId, caps, hoje());
+  if (!comp) return { competencia: null, competencias, resumo: { concluidas: 0, emAndamento: 0, aguardandoCliente: 0, atrasadas: 0, total: 0, ...pagamentos.resumo }, rotinas: [], pagamentos: pagamentos.lista };
 
   const rotinas = await prisma.rotinaCompetencia.findMany({
     where: { empresaId, competenciaId: comp.id },
@@ -106,8 +144,36 @@ export async function dashboard(empresaId: string, caps: Set<CapacidadeExterna>,
     atrasadas: lista.filter((r) => r.atraso).length,
     paraConfirmar: lista.filter((r) => r.podeConfirmar).length,
     total: lista.length,
+    // Bloco 5.6 — pagamentos (todas as competências: uma guia vencida de outro mês continua pendente)
+    ...pagamentos.resumo,
   };
-  return { competencia: { chave: chaveCompetencia(comp), rotulo: rotuloCompetencia(comp) }, competencias, resumo, rotinas: lista };
+  return { competencia: { chave: chaveCompetencia(comp), rotulo: rotuloCompetencia(comp) }, competencias, resumo, rotinas: lista, pagamentos: pagamentos.lista };
+}
+
+/**
+ * Guias válidas da empresa sem pagamento informado, de QUALQUER competência
+ * (ainda no prazo = "pendentes de informação"; vencimento passado = "vencidas").
+ */
+async function pagamentosDaEmpresa(empresaId: string, caps: Set<CapacidadeExterna>, dataHoje: Date) {
+  if (!caps.has('entrega.visualizar')) return { resumo: { pagamentosPendentes: 0, guiasVencidas: 0 }, lista: [] };
+  const guias = await prisma.entrega.findMany({
+    where: { empresaId, tipo: 'GUIA', controlePagamento: true, pagamentoStatus: 'NAO_INFORMADO', substituidaEm: null, ...ENTREGA_VISIVEL_AO_CLIENTE },
+    include: {
+      ...incluirEntregaCliente,
+      rotinaCompetencia: { select: { id: true, competencia: true, tipoRotina: { select: { nome: true } }, rotinaEmpresa: { select: { descricao: true } } } },
+    },
+    orderBy: [{ vencimento: 'asc' }, { publicadoEm: 'asc' }],
+  });
+  const lista = guias.map((g) => ({
+    ...entregaParaCliente(g, caps, dataHoje),
+    rotina: {
+      id: g.rotinaCompetencia.id,
+      nome: g.rotinaCompetencia.rotinaEmpresa.descricao ? `${g.rotinaCompetencia.tipoRotina.nome} — ${g.rotinaCompetencia.rotinaEmpresa.descricao}` : g.rotinaCompetencia.tipoRotina.nome,
+      competencia: rotuloCompetencia(g.rotinaCompetencia.competencia),
+    },
+  }));
+  const vencidas = lista.filter((g) => g.vencida).length;
+  return { resumo: { pagamentosPendentes: lista.length - vencidas, guiasVencidas: vencidas }, lista: lista.slice(0, 50) };
 }
 
 export async function detalheCliente(empresaId: string, rotinaId: string, caps: Set<CapacidadeExterna>, usuarioId?: string) {

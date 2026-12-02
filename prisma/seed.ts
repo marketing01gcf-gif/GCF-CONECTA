@@ -18,7 +18,7 @@ import { garantirTiposDocumentoPadrao } from '../server/src/modules/documentos/c
 import { copiarPadroes } from '../server/src/modules/documentos/configuracao.service';
 import { reavaliarRotina } from '../server/src/modules/documentos/documentos.service';
 import { codigoLegivel, normalizarCodigo, sha256 } from '../server/src/lib/cripto';
-import { formatarData, somarDias } from '../server/src/lib/datas';
+import { formatarData, hoje, somarDias } from '../server/src/lib/datas';
 import { pdfDemo, pdfDasSintetico, pdfSemTexto, aleatorio } from './seed-util';
 import { garantirPadroesIniciais } from '../server/src/modules/lotes/padroes.service';
 import { importarDeFonteDocumentos, type ArquivoDoLote } from '../server/src/modules/lotes/lotes.service';
@@ -36,6 +36,8 @@ function cnpj(base8: string) {
 }
 
 async function limpar() {
+  await prisma.historicoPagamento.deleteMany();
+  await prisma.pedidoCliente.deleteMany();
   await prisma.divergencia.deleteMany();
   await prisma.itemConferencia.deleteMany();
   await prisma.historicoResponsabilidade.deleteMany();
@@ -329,6 +331,149 @@ async function retroagirAtual(competenciaId: string) {
   await prisma.competencia.update({ where: { id: competenciaId }, data: { abertaEm: abertura } });
 }
 
+/**
+ * Bloco 5 — pagamento de guias. Guias de competências passadas: pagas (a maioria confirmada pela equipe,
+ * algumas só informadas pelo cliente). Casos de demonstração (os mais recentes de cada empresa):
+ * - Alfa: guia VENCIDA sem pagamento → download bloqueado e "Solicitar nova guia";
+ * - Beta: comprovante anexado pela cliente → Ana confere e confirma;
+ * - Gama: guia vencida com pedido de NOVA GUIA aberto (Carlos) → Bruno vê o pedido na rotina;
+ * - Delta: guia vencida SUBSTITUÍDA por uma guia atualizada (pedido atendido).
+ * Guias da competência corrente (vencimento futuro) ficam "pagamento não informado" (pendentes de informação).
+ */
+async function demonstrarPagamentos(p: { alfa: { id: string }; beta: { id: string }; gama: { id: string }; delta: { id: string }; respBeta: string; carlos: string }) {
+  const dataHoje = hoje();
+  const agora = Date.now();
+  const vencidas = await prisma.entrega.findMany({
+    where: { tipo: 'GUIA', disponibilizadaEm: { not: null }, canceladaEm: null, vencimento: { lt: dataHoje } },
+    include: { rotinaCompetencia: { select: { responsavelId: true, empresa: { select: { responsavelFiscalId: true } } } } },
+    orderBy: [{ vencimento: 'desc' }, { publicadoEm: 'desc' }],
+  });
+  const ultimaDa = (empresaId: string) => vencidas.find((e) => e.empresaId === empresaId) ?? null;
+  const alfaVencida = ultimaDa(p.alfa.id);
+  const betaComprovante = ultimaDa(p.beta.id);
+  const gamaPedido = ultimaDa(p.gama.id);
+  const deltaSubstituida = ultimaDa(p.delta.id);
+  const especiais = new Set([alfaVencida, betaComprovante, gamaPedido, deltaSubstituida].filter((e) => !!e).map((e) => e!.id));
+  const clienteDaEmpresa = new Map<string, string | null>();
+  const clienteQuePaga = async (empresaId: string) => {
+    if (!clienteDaEmpresa.has(empresaId)) {
+      const v = await prisma.vinculoUsuarioEmpresa.findFirst({ where: { empresaId, status: 'APROVADO', perfil: { in: ['RESPONSAVEL', 'FINANCEIRO', 'ADMIN_GRUPO'] } }, orderBy: { perfil: 'asc' } });
+      clienteDaEmpresa.set(empresaId, v?.usuarioId ?? null);
+    }
+    return clienteDaEmpresa.get(empresaId)!;
+  };
+  const momento = (base: Date, horas: number) => new Date(Math.min(agora - 3600e3, base.getTime() + horas * 3600e3));
+
+  for (const e of vencidas) {
+    if (especiais.has(e.id)) continue;
+    const fiscal = e.rotinaCompetencia.responsavelId ?? e.rotinaCompetencia.empresa.responsavelFiscalId;
+    const cliente = await clienteQuePaga(e.empresaId);
+    const pago = somarDias(e.vencimento!, -Math.floor(rnd() * 4));
+    const informado = momento(pago, 10 + rnd() * 30);
+    // Sem cliente no portal: o escritório confirma pelo extrato do e-CAC
+    const soInformado = !!cliente && rnd() < 0.12;
+    const confirmado = soInformado ? null : momento(informado, 20 + rnd() * 40);
+    await prisma.entrega.update({
+      where: { id: e.id },
+      data: {
+        pagamentoStatus: soInformado ? 'INFORMADO' : 'CONFIRMADO',
+        pagamentoData: pago,
+        pagamentoInformadoEm: cliente ? informado : null,
+        pagamentoInformadoPorId: cliente,
+        pagamentoConfirmadoEm: confirmado,
+        pagamentoConfirmadoPorId: confirmado ? fiscal : null,
+      },
+    });
+    if (cliente) await prisma.historicoPagamento.create({ data: { entregaId: e.id, de: 'NAO_INFORMADO', para: 'INFORMADO', ator: 'CLIENTE', usuarioId: cliente, dataPagamento: pago, criadoEm: informado } });
+    if (confirmado) await prisma.historicoPagamento.create({ data: { entregaId: e.id, de: cliente ? 'INFORMADO' : 'NAO_INFORMADO', para: 'CONFIRMADO', ator: 'INTERNO', usuarioId: fiscal, criadoEm: confirmado } });
+  }
+
+  // Beta: pagamento informado com comprovante (aguarda a conferência da Ana)
+  if (betaComprovante) {
+    const pago = somarDias(betaComprovante.vencimento!, -1);
+    const informado = momento(pago, 26);
+    const conteudo = pdfDemo('Comprovante de pagamento (DEMONSTRAÇÃO)', [
+      'Documento fictício gerado pelo seed — não é um comprovante real.',
+      `Guia: ${betaComprovante.titulo}`,
+      `Pago em: ${formatarData(pago)}`,
+      `Valor: R$ ${((betaComprovante.valorCentavos ?? 0) / 100).toFixed(2).replace('.', ',')}`,
+    ]);
+    const arquivo = await gravarArquivo(
+      { nomeOriginal: 'comprovante-pagamento.pdf', extensao: 'pdf', mime: 'application/pdf', tamanho: conteudo.length, sha256: crypto.createHash('sha256').update(conteudo).digest('hex'), conteudo },
+      { empresaId: betaComprovante.empresaId, competenciaId: betaComprovante.competenciaId, rotinaCompetenciaId: betaComprovante.rotinaCompetenciaId, comprovanteEntregaId: betaComprovante.id, origem: 'CLIENTE', enviadoPorId: p.respBeta },
+    );
+    await prisma.arquivo.update({ where: { id: arquivo.id }, data: { criadoEm: informado } });
+    await prisma.entrega.update({
+      where: { id: betaComprovante.id },
+      data: { pagamentoStatus: 'COMPROVANTE_ANEXADO', pagamentoData: pago, pagamentoInformadoEm: informado, pagamentoInformadoPorId: p.respBeta },
+    });
+    await prisma.historicoPagamento.create({ data: { entregaId: betaComprovante.id, de: 'NAO_INFORMADO', para: 'COMPROVANTE_ANEXADO', ator: 'CLIENTE', usuarioId: p.respBeta, dataPagamento: pago, arquivoId: arquivo.id, criadoEm: informado } });
+  }
+
+  // Gama: guia vencida sem pagamento + pedido de nova guia aberto
+  if (gamaPedido) {
+    await prisma.pedidoCliente.create({
+      data: {
+        tipo: 'NOVA_GUIA',
+        empresaId: gamaPedido.empresaId,
+        rotinaCompetenciaId: gamaPedido.rotinaCompetenciaId,
+        entregaId: gamaPedido.id,
+        solicitadoPorId: p.carlos,
+        mensagem: 'Não conseguimos pagar no vencimento. Podem emitir a guia atualizada para pagamento nesta semana?',
+        chaveAberta: `NOVA_GUIA:${gamaPedido.id}`,
+        criadoEm: new Date(agora - 20 * 3600e3),
+      },
+    });
+  }
+
+  // Delta: guia vencida substituída por uma guia atualizada (o pedido do cliente foi atendido)
+  if (deltaSubstituida) {
+    const fiscal = deltaSubstituida.rotinaCompetencia.responsavelId ?? deltaSubstituida.rotinaCompetencia.empresa.responsavelFiscalId;
+    const disponivel = new Date(agora - 26 * 3600e3);
+    const valor = Math.round((deltaSubstituida.valorCentavos ?? 100000) * 1.0233);
+    const conteudo = pdfDemo(`${deltaSubstituida.titulo} — guia atualizada`, ['Guia recalculada com multa e juros (DEMONSTRAÇÃO).', `Valor: R$ ${(valor / 100).toFixed(2).replace('.', ',')}`, `Vencimento: ${formatarData(somarDias(dataHoje, 5))}`]);
+    const nova = await prisma.entrega.create({
+      data: {
+        rotinaCompetenciaId: deltaSubstituida.rotinaCompetenciaId,
+        empresaId: deltaSubstituida.empresaId,
+        competenciaId: deltaSubstituida.competenciaId,
+        tipo: 'GUIA',
+        titulo: `${deltaSubstituida.titulo} (atualizada)`,
+        valorCentavos: valor,
+        vencimento: somarDias(dataHoje, 5),
+        publicadoPorId: fiscal,
+        publicadoEm: disponivel,
+        origem: 'MANUAL',
+        conferencia: 'MANUAL',
+        disponibilizadaEm: disponivel,
+        disponibilizadaPorId: fiscal,
+        notificadaEm: disponivel,
+        substituiEntregaId: deltaSubstituida.id,
+      },
+    });
+    await gravarArquivo(
+      { nomeOriginal: 'guia-atualizada.pdf', extensao: 'pdf', mime: 'application/pdf', tamanho: conteudo.length, sha256: crypto.createHash('sha256').update(conteudo).digest('hex'), conteudo },
+      { empresaId: nova.empresaId, competenciaId: nova.competenciaId, rotinaCompetenciaId: nova.rotinaCompetenciaId, entregaId: nova.id, origem: 'ESCRITORIO', enviadoPorId: fiscal },
+    );
+    await prisma.entrega.update({ where: { id: deltaSubstituida.id }, data: { substituidaEm: disponivel, substituidaPorId: nova.id } });
+    await prisma.pedidoCliente.create({
+      data: {
+        tipo: 'NOVA_GUIA',
+        empresaId: deltaSubstituida.empresaId,
+        rotinaCompetenciaId: deltaSubstituida.rotinaCompetenciaId,
+        entregaId: deltaSubstituida.id,
+        solicitadoPorId: p.carlos,
+        status: 'ATENDIDO',
+        atendidoEm: disponivel,
+        atendidoPorId: fiscal,
+        resposta: 'Nova guia disponibilizada.',
+        criadoEm: new Date(disponivel.getTime() - 30 * 3600e3),
+      },
+    });
+  }
+  return { alfaVencida: alfaVencida?.titulo, betaComprovante: betaComprovante?.titulo, gamaPedido: gamaPedido?.titulo, deltaSubstituida: deltaSubstituida?.titulo };
+}
+
 const padariaId = (outras: { id: string; razaoSocial: string }[]) => outras.find((e) => e.razaoSocial.startsWith('Padaria'))!.id;
 
 /**
@@ -595,6 +740,10 @@ async function main() {
   for (const r of [...emApuracao, ...(programada ? [programada] : [])]) await publicar(r.id, fiscalDe(r), { pronta: true });
 
   await retroagirAtual(dasAlfa11.competenciaId);
+
+  // ─── Bloco 5: pagamento de guias (antes da sincronização de divergências) ───
+  const pagamentosDemo = await demonstrarPagamentos({ alfa, beta, gama, delta, respBeta: respBeta.id, carlos: carlos.id });
+  console.log('Pagamentos (demonstração):', pagamentosDemo);
 
   // ─── Bloco 3: situação informada pelo GESTOR ATUAL (importação de demandas) e divergências ───
   await demonstrarDemandas(alfa, padariaId(outras));

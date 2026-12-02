@@ -143,6 +143,11 @@ model Usuario {
   histRespAlteradoPor HistoricoResponsabilidade[] @relation("HistRespAlteradoPor")
   divergenciasResolvidas Divergencia[]         @relation("DivergenciaResolvidaPor")
   lotesEnviados       LoteDocumentos[]        @relation("LoteEnviadoPor")
+  pagamentosInformados Entrega[]              @relation("PagamentoInformadoPor")
+  pagamentosConferidos Entrega[]              @relation("PagamentoConferidoPor")
+  pagamentosConfirmados Entrega[]             @relation("PagamentoConfirmadoPor")
+  historicoPagamentos HistoricoPagamento[]
+  pedidosCliente      PedidoCliente[]         @relation("PedidoSolicitadoPor")
   itensConferenciaResolvidos ItemConferencia[] @relation("ItemConferenciaResolvidoPor")
   convitesCriados     Convite[]               @relation("ConviteCriador")
   convitesUsados      Convite[]               @relation("ConviteUsuario")
@@ -568,6 +573,9 @@ model Arquivo {
   substituiId         String?            @unique
   substitui           Arquivo?           @relation("Versao", fields: [substituiId], references: [id], onDelete: SetNull)
   substituidoPor      Arquivo?           @relation("Versao")
+  /// Comprovante de pagamento de uma guia (enviado pelo cliente)
+  comprovanteEntregaId String?
+  comprovanteEntrega   Entrega?          @relation("ComprovantesPagamento", fields: [comprovanteEntregaId], references: [id], onDelete: SetNull)
   /// Retenção: data de exclusão física (registro mantido para histórico)
   removidoEm          DateTime?
   criadoEm            DateTime           @default(now())
@@ -611,6 +619,33 @@ model Entrega {
   lote                LoteDocumentos?   @relation(fields: [loteId], references: [id], onDelete: SetNull)
   /// Resultado da leitura do documento (JSON: campos encontrados, conferência do CNPJ/período)
   leituraDocumento    String?
+  // ── Pagamento (somente guias) — separado do status da rotina e do rastreio ──
+  /// NAO_INFORMADO | INFORMADO | COMPROVANTE_ANEXADO | CONFERIDO | CONFIRMADO
+  pagamentoStatus          String    @default("NAO_INFORMADO")
+  /// Falso para guias anteriores ao controle de pagamento (já vencidas na migração): sem bloqueio nem alertas
+  controlePagamento        Boolean   @default(true)
+  /// Data do pagamento informada pelo cliente
+  pagamentoData            DateTime?
+  pagamentoInformadoEm     DateTime?
+  pagamentoInformadoPorId  String?
+  pagamentoInformadoPor    Usuario?  @relation("PagamentoInformadoPor", fields: [pagamentoInformadoPorId], references: [id], onDelete: SetNull)
+  pagamentoConferidoEm     DateTime?
+  pagamentoConferidoPorId  String?
+  pagamentoConferidoPor    Usuario?  @relation("PagamentoConferidoPor", fields: [pagamentoConferidoPorId], references: [id], onDelete: SetNull)
+  pagamentoConfirmadoEm    DateTime?
+  pagamentoConfirmadoPorId String?
+  pagamentoConfirmadoPor   Usuario?  @relation("PagamentoConfirmadoPor", fields: [pagamentoConfirmadoPorId], references: [id], onDelete: SetNull)
+  pagamentoRecusadoEm      DateTime?
+  pagamentoRecusaMotivo    String?
+  // ── Substituição de guia ──
+  /// Guia que esta entrega substitui (aplicado quando esta fica visível ao cliente)
+  substituiEntregaId       String?
+  /// Esta guia foi substituída por outra (fica no histórico, não é mais a guia válida)
+  substituidaEm            DateTime?
+  substituidaPorId         String?
+  comprovantes             Arquivo[] @relation("ComprovantesPagamento")
+  historicoPagamento       HistoricoPagamento[]
+  pedidos                  PedidoCliente[]
   // ── Rastreio da entrega (estados distintos; download NÃO é confirmação) ──
   /// Visível ao cliente a partir desta data. Nulo = "pronta para envio" (identificada, ainda não visível)
   disponibilizadaEm    DateTime?
@@ -635,6 +670,51 @@ model Entrega {
   @@index([empresaId, competenciaId])
   @@index([vencimento])
   @@index([disponibilizadaEm])
+  @@index([tipo, pagamentoStatus])
+}
+
+/** Histórico do pagamento de uma guia (cliente informa/anexa; equipe confere, confirma ou recusa). */
+model HistoricoPagamento {
+  id             String   @id @default(cuid())
+  entregaId      String
+  entrega        Entrega  @relation(fields: [entregaId], references: [id], onDelete: Cascade)
+  de             String?
+  para           String
+  /// CLIENTE | INTERNO | SISTEMA
+  ator           String
+  usuarioId      String?
+  usuario        Usuario? @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
+  dataPagamento  DateTime?
+  motivo         String?
+  arquivoId      String?
+  criadoEm       DateTime @default(now())
+
+  @@index([entregaId, criadoEm])
+}
+
+/** Pedido do cliente ao escritório (hoje: nova guia, quando a guia venceu sem pagamento). */
+model PedidoCliente {
+  id                  String    @id @default(cuid())
+  /// NOVA_GUIA
+  tipo                String
+  empresaId           String
+  rotinaCompetenciaId String
+  entregaId           String?
+  entrega             Entrega?  @relation(fields: [entregaId], references: [id], onDelete: SetNull)
+  solicitadoPorId     String?
+  solicitadoPor       Usuario?  @relation("PedidoSolicitadoPor", fields: [solicitadoPorId], references: [id], onDelete: SetNull)
+  mensagem            String?
+  /// ABERTO | ATENDIDO | ENCERRADO
+  status              String    @default("ABERTO")
+  /// Um pedido aberto por guia (nulo depois de atendido/encerrado)
+  chaveAberta         String?   @unique
+  atendidoEm          DateTime?
+  atendidoPorId       String?
+  resposta            String?
+  criadoEm            DateTime  @default(now())
+
+  @@index([status, criadoEm])
+  @@index([empresaId])
 }
 
 /// Ciência do cliente (distinta da conclusão técnica)

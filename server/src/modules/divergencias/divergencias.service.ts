@@ -36,7 +36,17 @@ export interface RotinaParaAvaliacao {
   dataRecomendada: Date | null;
   prazoInterno: Date | null;
   vencimentoFiscal: Date | null;
-  entregas: { id: string; tipo: string; disponibilizadaEm: Date | null; canceladaEm: Date | null; vencimento: Date | null }[];
+  entregas: {
+    id: string;
+    tipo: string;
+    disponibilizadaEm: Date | null;
+    canceladaEm: Date | null;
+    vencimento: Date | null;
+    titulo?: string;
+    pagamentoStatus?: string;
+    controlePagamento?: boolean;
+    substituidaEm?: Date | null;
+  }[];
 }
 
 /** Meta de entrega ao cliente: a data recomendada (Bloco 6) ou, enquanto não houver, o prazo interno. */
@@ -77,6 +87,18 @@ export function avaliarRotina(r: RotinaParaAvaliacao, dataHoje: Date, diasAntece
       gravidade: 'CRITICA',
       mensagem: `A data recomendada de entrega ao cliente (${formatarData(meta)}) venceu sem documento disponibilizado.${r.status === 'AGUARDANDO_CLIENTE' ? ' A rotina ainda aguarda documentos do cliente.' : ''}`,
     });
+  }
+  // 5. Guia vencida sem pagamento informado (Bloco 5)
+  for (const e of r.entregas) {
+    const vencida = e.tipo === 'GUIA' && e.controlePagamento !== false && !!e.disponibilizadaEm && !e.canceladaEm && !e.substituidaEm && !!e.vencimento && e.vencimento.getTime() < dataHoje.getTime();
+    if (vencida && (e.pagamentoStatus ?? 'NAO_INFORMADO') === 'NAO_INFORMADO') {
+      esperadas.push({
+        tipo: 'PAGAMENTO_NAO_INFORMADO',
+        gravidade: 'ATENCAO',
+        referencia: e.id,
+        mensagem: `A guia "${e.titulo ?? 'guia'}" venceu em ${formatarData(e.vencimento)} sem pagamento informado pelo cliente.`,
+      });
+    }
   }
   return esperadas;
 }
@@ -142,7 +164,7 @@ export async function sincronizarDivergencias(alvo: { rotinaIds?: string[] } = {
       tipoRotina: { select: { nome: true } },
       rotinaEmpresa: { select: { descricao: true } },
       empresa: { select: { razaoSocial: true, responsavelFiscalId: true } },
-      entregas: { select: { id: true, tipo: true, disponibilizadaEm: true, canceladaEm: true, vencimento: true } },
+      entregas: { select: { id: true, tipo: true, titulo: true, disponibilizadaEm: true, canceladaEm: true, vencimento: true, pagamentoStatus: true, controlePagamento: true, substituidaEm: true } },
       divergencias: {
         where: { OR: [{ status: 'ABERTA' }, { status: 'RESOLVIDA', resolucao: 'MANUAL' }] },
         select: { id: true, tipo: true, referencia: true, status: true, gravidade: true, mensagem: true },

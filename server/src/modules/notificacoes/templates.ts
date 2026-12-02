@@ -11,12 +11,16 @@ export const TIPOS_NOTIFICACAO = {
   PRAZO_DOCUMENTOS_PROXIMO: 'O prazo para envio de documentos está se aproximando.',
   VINCULO_APROVADO: 'Seu acesso a uma empresa foi aprovado.',
   VINCULO_RECUSADO: 'Sua solicitação de acesso foi analisada.',
+  GUIA_VENCIDA: 'Uma guia venceu sem pagamento informado.',
+  PAGAMENTO_RECUSADO: 'O escritório não pôde confirmar a informação de pagamento.',
   // Equipe
   ARQUIVO_RECEBIDO: 'Um cliente enviou um novo arquivo.',
   VINCULO_SOLICITADO: 'Há uma nova solicitação de acesso ao portal.',
   PRAZO_INTERNO_PROXIMO: 'Um prazo interno está se aproximando.',
   ROTINA_ATRASADA: 'Uma rotina está atrasada.',
   RECEBIMENTO_CONFIRMADO: 'Um cliente confirmou o recebimento de uma entrega.',
+  COMPROVANTE_ANEXADO: 'Um cliente anexou o comprovante de pagamento de uma guia.',
+  PEDIDO_NOVA_GUIA: 'Um cliente pediu uma nova guia (a anterior venceu sem pagamento).',
   DIVERGENCIA_CRITICA: 'Há divergência crítica entre o que o gestor atual informa e as evidências do portal.',
   // Conta
   SENHA_RECUPERACAO: 'Recebemos um pedido para redefinir sua senha.',

@@ -16,6 +16,8 @@ export async function entrar(page: Page, email: string) {
 /** Print de página inteira em e2e/prints/<nome>.png */
 export async function print(page: Page, nome: string) {
   await page.waitForLoadState('networkidle').catch(() => undefined);
+  // Rolagem no topo: o print de página inteira com a página rolada desenha o menu fixo no meio
+  await page.evaluate('window.scrollTo(0, 0)');
   await page.screenshot({ path: path.resolve(process.cwd(), 'e2e', 'prints', `${nome}.png`), fullPage: true });
 }
 

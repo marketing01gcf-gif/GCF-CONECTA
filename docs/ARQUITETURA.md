@@ -94,7 +94,10 @@ Tudo vem do catálogo (`TipoRotina`, `TipoDocumento`, `DocumentoPadraoRotina`), 
 `server/src/modules/lotes/lotes.service.ts`: `FonteDocumentos { nome, origem, listar(): AsyncIterable<{ caminho, conteudo }> }` e `importarDeFonteDocumentos()`. Hoje: envio pela tela (pasta/arquivos) e ZIP (`fonteZip`). Futuro: agente local que sincroniza as pastas do escritório, ou integração com o Domínio. O agente pode usar os endpoints REST do lote (`docs/API.md`), mas precisará de autenticação de máquina (token de API), que ainda não existe.
 
 ### 9. Regras de evidência e de divergência
-`registrarVerificadorEvidencia()` (`evidencia.service.ts`) e `registrarFonteDivergencias()` (`divergencias.service.ts`) permitem que novos módulos acrescentem regras sem alterar o motor (ex.: o lote de documentos registra "documento incompatível"; o pagamento de guias registrará "pagamento não informado").
+`registrarVerificadorEvidencia()` (`evidencia.service.ts`) e `registrarFonteDivergencias()` (`divergencias.service.ts`) permitem que novos módulos acrescentem regras sem alterar o motor (ex.: o lote de documentos registra "documento incompatível"). A regra "pagamento não informado" (guia vencida sem pagamento, Bloco 5) faz parte do próprio motor (`avaliarRotina`).
+
+### 10. Pagamento de guias e pedidos do cliente
+`server/src/modules/pagamentos/`: `pagamentos.regras.ts` (regras puras: guia vencida, bloqueio do download do cliente, etapa) e `pagamentos.service.ts` (informar, anexar, conferir/confirmar/recusar, substituição de guia, pedidos e alerta diário). O `PedidoCliente` tem `tipo` (hoje só `NOVA_GUIA`), pronto para outros pedidos do cliente.
 
 ## Migração para PostgreSQL
 

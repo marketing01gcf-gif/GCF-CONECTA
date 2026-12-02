@@ -11,6 +11,7 @@ import { transicionarAgora, transicoesManuais } from './rotinaStatus.service';
 import { solicitacoesInternas } from '../documentos/documentos.service';
 import { emitir } from '../../lib/eventos';
 import { etapaReal } from '../../../../shared/etapa';
+import { guiaVencida, paraEtapa } from '../pagamentos/pagamentos.regras';
 import { reavaliarRotinas } from '../divergencias/divergencias.service';
 import { divergenciasDaRotina } from '../divergencias/divergencias.consulta';
 
@@ -51,6 +52,12 @@ export async function detalheInterno(req: Request, id: string) {
           disponibilizadaPor: { select: { nome: true } },
           visualizadaPor: { select: { nome: true } },
           baixadaPor: { select: { nome: true } },
+          pagamentoInformadoPor: { select: { nome: true } },
+          pagamentoConferidoPor: { select: { nome: true } },
+          pagamentoConfirmadoPor: { select: { nome: true } },
+          comprovantes: { where: { removidoEm: null }, include: { enviadoPor: { select: { nome: true } } }, orderBy: { criadoEm: 'asc' } },
+          historicoPagamento: { include: { usuario: { select: { nome: true } } }, orderBy: { criadoEm: 'asc' } },
+          pedidos: { orderBy: { criadoEm: 'desc' }, include: { solicitadoPor: { select: { nome: true } } } },
           confirmacoes: { include: { usuario: { select: { nome: true, email: true } } }, orderBy: { criadoEm: 'asc' } },
         },
         orderBy: { publicadoEm: 'desc' },
@@ -63,8 +70,14 @@ export async function detalheInterno(req: Request, id: string) {
     atraso: motivoAtraso(r, hoje()),
     podeOperar,
     transicoes: podeOperar ? transicoesManuais(r.status as StatusRotina) : [],
-    etapa: etapaReal({ status: r.status, entregas: r.entregas }),
-    entregas: r.entregas.map((e) => ({ ...e, prontaParaEnvio: !e.canceladaEm && !e.disponibilizadaEm, arquivos: e.arquivos.map(arquivoPublico) })),
+    etapa: etapaReal({ status: r.status, entregas: r.entregas.map(paraEtapa) }),
+    entregas: r.entregas.map((e) => ({
+      ...e,
+      prontaParaEnvio: !e.canceladaEm && !e.disponibilizadaEm,
+      vencida: guiaVencida(e),
+      arquivos: e.arquivos.map(arquivoPublico),
+      comprovantes: e.comprovantes.map(arquivoPublico),
+    })),
     solicitacoes: await solicitacoesInternas(id),
     divergencias: await divergenciasDaRotina(id),
   };

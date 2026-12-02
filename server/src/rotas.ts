@@ -16,6 +16,7 @@ import { rotasCalendarioCliente, rotasCalendarioInterno } from './modules/calend
 import { rotasIndicadores } from './modules/indicadores/indicadores.rotas';
 import { rotasGestorFiscal } from './modules/demandas/demandas.rotas';
 import { rotasLotes } from './modules/lotes/lotes.rotas';
+import { rotasPagamentosCliente, rotasPagamentosInterno } from './modules/pagamentos/pagamentos.rotas';
 
 /**
  * Mapa da API:
@@ -42,6 +43,7 @@ export function montarRotas() {
   cliente.use(rotasArquivosCliente);
   cliente.use(rotasDocumentosCliente);
   cliente.use(rotasCalendarioCliente);
+  cliente.use(rotasPagamentosCliente);
   api.use('/cliente', cliente);
 
   const interno = Router();
@@ -56,6 +58,7 @@ export function montarRotas() {
   interno.use(rotasIndicadores);
   interno.use(rotasGestorFiscal);
   interno.use(rotasLotes);
+  interno.use(rotasPagamentosInterno);
   interno.use(rotasAuditoria);
   interno.use(rotasConfig);
   api.use('/interno', interno);

@@ -1,0 +1,276 @@
+import type { Request } from 'express';
+import type { Prisma } from '@prisma/client';
+import { prisma, type Tx } from '../../lib/prisma';
+import { erro } from '../../lib/erros';
+import { formatarData, hoje } from '../../lib/datas';
+import { ROTULO_STATUS_PAGAMENTO, rotuloCompetencia, type StatusPagamento } from '../../../../shared/dominio';
+import { auditar } from '../auditoria/auditoria.service';
+import { gravarArquivo } from '../arquivos/arquivos.service';
+import type { ArquivoValidado } from '../arquivos/upload';
+import { notificar, usuariosClienteComCapacidade } from '../notificacoes/notificacoes.service';
+import { reavaliarRotinas } from '../divergencias/divergencias.service';
+import { exigirOperacao, carregarRotinaInterna } from '../rotinas/execucao.service';
+import { filtroCarteiraRotina } from '../rotinas/painel.service';
+import { emitir } from '../../lib/eventos';
+
+/**
+ * Pagamento de guias (Bloco 5) — separado do status da rotina e do rastreio da entrega.
+ *
+ *   NAO_INFORMADO → INFORMADO → COMPROVANTE_ANEXADO → CONFERIDO → CONFIRMADO
+ *
+ * Cliente (capability 'pagamento.informar'): informa a data (com ou sem comprovante) e pode anexar depois.
+ * Equipe ('pagamento.conferir', Fiscal só na carteira): confere o comprovante, confirma ou recusa (com motivo).
+ * Guia vencida sem pagamento informado: download BLOQUEADO para o cliente (422 GUIA_VENCIDA) e "Solicitar nova guia".
+ */
+
+export { guiaVencida, bloqueioDownloadCliente, paraEtapa, type GuiaParaRegras } from './pagamentos.regras';
+import { bloqueioDownloadCliente } from './pagamentos.regras';
+
+const nomeRotina = (r: { tipoRotina: { nome: string }; rotinaEmpresa: { descricao: string | null }; competencia: { ano: number; mes: number } }) =>
+  `${r.rotinaEmpresa.descricao ? `${r.tipoRotina.nome} — ${r.rotinaEmpresa.descricao}` : r.tipoRotina.nome} ${rotuloCompetencia(r.competencia)}`;
+
+const incluirGuia = {
+  rotinaCompetencia: {
+    select: { id: true, responsavelId: true, competencia: true, tipoRotina: { select: { nome: true } }, rotinaEmpresa: { select: { descricao: true } }, empresa: { select: { razaoSocial: true, responsavelFiscalId: true } } },
+  },
+} satisfies Prisma.EntregaInclude;
+
+/** Guia visível ao cliente da empresa (empresaId SEMPRE no filtro: trocar IDs não alcança outra empresa). */
+async function guiaDoCliente(empresaId: string, entregaId: string) {
+  const e = await prisma.entrega.findFirst({ where: { id: entregaId, empresaId, tipo: 'GUIA', canceladaEm: null, disponibilizadaEm: { not: null } }, include: incluirGuia });
+  if (!e) throw erro.naoEncontrado('Guia não encontrada.');
+  return e;
+}
+
+async function registrarHistorico(tx: Tx, d: { entregaId: string; de: string | null; para: string; ator: 'CLIENTE' | 'INTERNO' | 'SISTEMA'; usuarioId: string | null; dataPagamento?: Date | null; motivo?: string | null; arquivoId?: string | null }) {
+  await tx.historicoPagamento.create({ data: d });
+}
+
+const equipeDa = (r: { responsavelId: string | null; empresa: { responsavelFiscalId: string | null } }) => [...new Set([r.responsavelId, r.empresa.responsavelFiscalId].filter((x): x is string => !!x))];
+
+// ─────────── Cliente ───────────
+
+export async function informarPagamento(req: Request, empresaId: string, entregaId: string, dataPagamento: Date, comprovante?: ArquivoValidado | null) {
+  const e = await guiaDoCliente(empresaId, entregaId);
+  if (e.pagamentoStatus !== 'NAO_INFORMADO') throw erro.regra('O pagamento desta guia já foi informado.', 'PAGAMENTO_JA_INFORMADO');
+  if (dataPagamento.getTime() > hoje().getTime()) throw erro.requisicao('A data do pagamento não pode ser futura.');
+  const usuario = req.auth!.usuario;
+  const para: StatusPagamento = comprovante ? 'COMPROVANTE_ANEXADO' : 'INFORMADO';
+  await prisma.$transaction(async (tx) => {
+    const r = await tx.entrega.updateMany({
+      where: { id: e.id, pagamentoStatus: 'NAO_INFORMADO' },
+      data: { pagamentoStatus: para, pagamentoData: dataPagamento, pagamentoInformadoEm: new Date(), pagamentoInformadoPorId: usuario.id, pagamentoRecusadoEm: null, pagamentoRecusaMotivo: null },
+    });
+    if (r.count === 0) throw erro.conflito('O pagamento foi informado por outra pessoa. Atualize a página.');
+    const arquivo = comprovante
+      ? await gravarArquivo(comprovante, { empresaId, competenciaId: e.competenciaId, rotinaCompetenciaId: e.rotinaCompetenciaId, comprovanteEntregaId: e.id, origem: 'CLIENTE', enviadoPorId: usuario.id }, tx)
+      : null;
+    await registrarHistorico(tx, { entregaId: e.id, de: 'NAO_INFORMADO', para, ator: 'CLIENTE', usuarioId: usuario.id, dataPagamento, arquivoId: arquivo?.id ?? null });
+    await auditar({ req, acao: 'pagamento.informado', entidade: 'Entrega', entidadeId: e.id, empresaId, depois: { dataPagamento, comprovante: comprovante?.nomeOriginal ?? null } }, tx);
+  });
+  emitir('pagamento.informado', { entregaId: e.id, rotinaId: e.rotinaCompetenciaId, empresaId, comprovante: !!comprovante });
+  await reavaliarRotinas([e.rotinaCompetenciaId]);
+  if (comprovante) await avisarComprovante(e, usuario.nome);
+  return { status: para };
+}
+
+export async function anexarComprovante(req: Request, empresaId: string, entregaId: string, comprovante: ArquivoValidado) {
+  const e = await guiaDoCliente(empresaId, entregaId);
+  if (e.pagamentoStatus === 'NAO_INFORMADO') throw erro.regra('Informe primeiro a data do pagamento.', 'PAGAMENTO_NAO_INFORMADO');
+  if (e.pagamentoStatus === 'CONFERIDO' || e.pagamentoStatus === 'CONFIRMADO') throw erro.regra('O pagamento desta guia já foi conferido pelo escritório.', 'PAGAMENTO_JA_CONFERIDO');
+  const usuario = req.auth!.usuario;
+  await prisma.$transaction(async (tx) => {
+    const arquivo = await gravarArquivo(comprovante, { empresaId, competenciaId: e.competenciaId, rotinaCompetenciaId: e.rotinaCompetenciaId, comprovanteEntregaId: e.id, origem: 'CLIENTE', enviadoPorId: usuario.id }, tx);
+    await tx.entrega.update({ where: { id: e.id }, data: { pagamentoStatus: 'COMPROVANTE_ANEXADO' } });
+    await registrarHistorico(tx, { entregaId: e.id, de: e.pagamentoStatus, para: 'COMPROVANTE_ANEXADO', ator: 'CLIENTE', usuarioId: usuario.id, arquivoId: arquivo.id });
+    await auditar({ req, acao: 'pagamento.comprovante_anexado', entidade: 'Entrega', entidadeId: e.id, empresaId, depois: { arquivo: comprovante.nomeOriginal, sha256: comprovante.sha256 } }, tx);
+  });
+  await avisarComprovante(e, usuario.nome);
+  return { status: 'COMPROVANTE_ANEXADO' as const };
+}
+
+async function avisarComprovante(e: Awaited<ReturnType<typeof guiaDoCliente>>, nome: string) {
+  await notificar(equipeDa(e.rotinaCompetencia), {
+    tipo: 'COMPROVANTE_ANEXADO',
+    titulo: `Comprovante de pagamento — ${e.rotinaCompetencia.empresa.razaoSocial}`,
+    mensagem: `${nome} anexou o comprovante de pagamento de "${e.titulo}" (${nomeRotina(e.rotinaCompetencia)}). Confira e confirme o pagamento.`,
+    link: `/interno/rotinas/${e.rotinaCompetenciaId}`,
+    empresaId: e.empresaId,
+  });
+}
+
+/** "Solicitar nova guia": só para guia vencida sem pagamento informado. Um pedido aberto por guia. */
+export async function solicitarNovaGuia(req: Request, empresaId: string, entregaId: string, mensagem?: string | null) {
+  const e = await guiaDoCliente(empresaId, entregaId);
+  if (bloqueioDownloadCliente(e)?.codigo !== 'GUIA_VENCIDA') throw erro.regra('Esta guia ainda pode ser usada: não é preciso pedir uma nova.', 'GUIA_VALIDA');
+  const usuario = req.auth!.usuario;
+  let pedido;
+  try {
+    pedido = await prisma.pedidoCliente.create({
+      data: { tipo: 'NOVA_GUIA', empresaId, rotinaCompetenciaId: e.rotinaCompetenciaId, entregaId: e.id, solicitadoPorId: usuario.id, mensagem: mensagem?.trim() || null, chaveAberta: `NOVA_GUIA:${e.id}` },
+    });
+  } catch (err) {
+    if ((err as { code?: string }).code !== 'P2002') throw err;
+    return { pedido: await prisma.pedidoCliente.findUniqueOrThrow({ where: { chaveAberta: `NOVA_GUIA:${e.id}` } }), jaExistia: true };
+  }
+  await auditar({ req, acao: 'pedido.nova_guia', entidade: 'PedidoCliente', entidadeId: pedido.id, empresaId, depois: { entregaId: e.id, titulo: e.titulo, mensagem: pedido.mensagem } });
+  await notificar(equipeDa(e.rotinaCompetencia), {
+    tipo: 'PEDIDO_NOVA_GUIA',
+    titulo: `Pedido de nova guia — ${e.rotinaCompetencia.empresa.razaoSocial}`,
+    mensagem: `${usuario.nome} pediu uma nova guia para "${e.titulo}" (${nomeRotina(e.rotinaCompetencia)}), vencida em ${formatarData(e.vencimento)} sem pagamento.${pedido.mensagem ? `\nMensagem: ${pedido.mensagem}` : ''}`,
+    link: `/interno/rotinas/${e.rotinaCompetenciaId}`,
+    empresaId,
+  });
+  emitir('pedido.novaGuia', { pedidoId: pedido.id, entregaId: e.id, rotinaId: e.rotinaCompetenciaId, empresaId });
+  return { pedido, jaExistia: false };
+}
+
+// ─────────── Equipe ───────────
+
+type AcaoEquipe = 'CONFERIR' | 'CONFIRMAR' | 'RECUSAR';
+const REGRAS: Record<AcaoEquipe, { de: StatusPagamento[]; para: StatusPagamento }> = {
+  CONFERIR: { de: ['COMPROVANTE_ANEXADO'], para: 'CONFERIDO' },
+  CONFIRMAR: { de: ['INFORMADO', 'COMPROVANTE_ANEXADO', 'CONFERIDO'], para: 'CONFIRMADO' },
+  RECUSAR: { de: ['INFORMADO', 'COMPROVANTE_ANEXADO', 'CONFERIDO'], para: 'NAO_INFORMADO' },
+};
+
+export async function acaoEquipe(req: Request, entregaId: string, acao: AcaoEquipe, motivo?: string | null) {
+  const e = await prisma.entrega.findUnique({ where: { id: entregaId }, include: incluirGuia });
+  if (!e || e.tipo !== 'GUIA') throw erro.naoEncontrado('Guia não encontrada.');
+  await exigirOperacao(req, e.rotinaCompetenciaId);
+  const regra = REGRAS[acao];
+  if (!regra.de.includes(e.pagamentoStatus as StatusPagamento)) {
+    throw erro.regra(`Não é possível ${acao === 'CONFERIR' ? 'conferir' : acao === 'CONFIRMAR' ? 'confirmar' : 'recusar'} um pagamento com a situação "${ROTULO_STATUS_PAGAMENTO[e.pagamentoStatus as StatusPagamento] ?? e.pagamentoStatus}".`, 'TRANSICAO_PAGAMENTO_INVALIDA');
+  }
+  const texto = motivo?.trim() ?? '';
+  if (acao === 'RECUSAR' && texto.length < 5) throw erro.requisicao('Informe o motivo da recusa (mínimo de 5 caracteres).');
+  const usuarioId = req.auth!.usuario.id;
+  const agora = new Date();
+  const dados: Prisma.EntregaUncheckedUpdateManyInput =
+    acao === 'CONFERIR'
+      ? { pagamentoStatus: 'CONFERIDO', pagamentoConferidoEm: agora, pagamentoConferidoPorId: usuarioId }
+      : acao === 'CONFIRMAR'
+        ? { pagamentoStatus: 'CONFIRMADO', pagamentoConfirmadoEm: agora, pagamentoConfirmadoPorId: usuarioId }
+        : { pagamentoStatus: 'NAO_INFORMADO', pagamentoRecusadoEm: agora, pagamentoRecusaMotivo: texto, pagamentoData: null, pagamentoConferidoEm: null, pagamentoConferidoPorId: null };
+  await prisma.$transaction(async (tx) => {
+    const r = await tx.entrega.updateMany({ where: { id: e.id, pagamentoStatus: e.pagamentoStatus }, data: dados });
+    if (r.count === 0) throw erro.conflito('O pagamento foi alterado por outra pessoa. Atualize a página.');
+    await registrarHistorico(tx, { entregaId: e.id, de: e.pagamentoStatus, para: regra.para, ator: 'INTERNO', usuarioId, motivo: acao === 'RECUSAR' ? texto : null });
+    await auditar({ req, acao: `pagamento.${acao.toLowerCase()}`, entidade: 'Entrega', entidadeId: e.id, empresaId: e.empresaId, antes: { pagamentoStatus: e.pagamentoStatus }, depois: { pagamentoStatus: regra.para, motivo: texto || null } }, tx);
+  });
+  emitir('pagamento.atualizado', { entregaId: e.id, rotinaId: e.rotinaCompetenciaId, empresaId: e.empresaId, de: e.pagamentoStatus, para: regra.para });
+  await reavaliarRotinas([e.rotinaCompetenciaId]);
+  if (acao === 'RECUSAR') {
+    await notificar(await usuariosClienteComCapacidade(e.empresaId, 'pagamento.informar'), {
+      tipo: 'PAGAMENTO_RECUSADO',
+      titulo: `Informação de pagamento não aceita — ${e.titulo}`,
+      mensagem: `O escritório não pôde confirmar o pagamento de "${e.titulo}" (${nomeRotina(e.rotinaCompetencia)}). Motivo: ${texto}. Confira e informe o pagamento novamente.`,
+      link: `/empresas/${e.empresaId}/rotinas/${e.rotinaCompetenciaId}`,
+      empresaId: e.empresaId,
+    });
+  }
+  return { status: regra.para };
+}
+
+// ─────────── Substituição de guia ───────────
+
+/** Guia válida (visível, não cancelada, não substituída) de uma rotina que pode ser substituída. */
+export async function validarGuiaSubstituivel(tx: Tx, rotinaId: string, entregaId: string) {
+  const antiga = await tx.entrega.findFirst({ where: { id: entregaId, rotinaCompetenciaId: rotinaId, tipo: 'GUIA', canceladaEm: null, substituidaEm: null, disponibilizadaEm: { not: null } } });
+  if (!antiga) throw erro.requisicao('A guia a substituir não é uma guia válida desta rotina.');
+  return antiga;
+}
+
+/** A guia antiga deixa de ser a válida (fica no histórico, nunca é apagada); pedidos de nova guia são atendidos. */
+export async function substituirGuia(tx: Tx, antigaId: string, novaId: string, usuarioId: string | null, req?: Request) {
+  const r = await tx.entrega.updateMany({ where: { id: antigaId, substituidaEm: null, canceladaEm: null }, data: { substituidaEm: new Date(), substituidaPorId: novaId } });
+  if (r.count === 0) return;
+  const antiga = await tx.entrega.findUniqueOrThrow({ where: { id: antigaId }, select: { empresaId: true, titulo: true } });
+  await tx.pedidoCliente.updateMany({ where: { entregaId: antigaId, status: 'ABERTO' }, data: { status: 'ATENDIDO', chaveAberta: null, atendidoEm: new Date(), atendidoPorId: usuarioId, resposta: 'Nova guia disponibilizada.' } });
+  await auditar({ req, usuarioId, acao: 'entrega.substituida', entidade: 'Entrega', entidadeId: antigaId, empresaId: antiga.empresaId, depois: { substituidaPor: novaId, titulo: antiga.titulo } }, tx);
+}
+
+/** Guia válida única da rotina (para sugerir a substituição na importação em lote). */
+export async function guiaValidaUnica(rotinaId: string) {
+  const guias = await prisma.entrega.findMany({ where: { rotinaCompetenciaId: rotinaId, tipo: 'GUIA', canceladaEm: null, substituidaEm: null, disponibilizadaEm: { not: null } }, select: { id: true } });
+  return guias.length === 1 ? guias[0].id : null;
+}
+
+// ─────────── Pedidos dos clientes (equipe) ───────────
+
+export async function listarPedidos(req: Request, f: { status: 'ABERTO' | 'TODOS'; minhaCarteira?: boolean }) {
+  const visualizaTudo = req.auth!.capacidades.has('carteira.visualizarTudo');
+  const restringir = !visualizaTudo || f.minhaCarteira;
+  const pedidos = await prisma.pedidoCliente.findMany({
+    where: { ...(f.status === 'ABERTO' ? { status: 'ABERTO' } : {}) },
+    include: { entrega: { select: { id: true, titulo: true, vencimento: true } }, solicitadoPor: { select: { nome: true } } },
+    orderBy: { criadoEm: 'desc' },
+    take: 200,
+  });
+  const rotinas = await prisma.rotinaCompetencia.findMany({
+    where: { id: { in: pedidos.map((p) => p.rotinaCompetenciaId) }, ...(restringir ? filtroCarteiraRotina(req.auth!.usuario.id) : {}) },
+    select: { id: true, competencia: true, tipoRotina: { select: { nome: true } }, rotinaEmpresa: { select: { descricao: true } }, empresa: { select: { id: true, razaoSocial: true } } },
+  });
+  const porId = new Map(rotinas.map((r) => [r.id, r]));
+  return pedidos
+    .filter((p) => porId.has(p.rotinaCompetenciaId))
+    .map((p) => {
+      const r = porId.get(p.rotinaCompetenciaId)!;
+      return { id: p.id, tipo: p.tipo, status: p.status, mensagem: p.mensagem, criadoEm: p.criadoEm, atendidoEm: p.atendidoEm, resposta: p.resposta, solicitadoPor: p.solicitadoPor?.nome ?? null, entrega: p.entrega, rotina: { id: r.id, nome: nomeRotina(r) }, empresa: r.empresa };
+    });
+}
+
+export async function encerrarPedido(req: Request, id: string, resposta: string) {
+  const p = await prisma.pedidoCliente.findUnique({ where: { id } });
+  if (!p) throw erro.naoEncontrado('Pedido não encontrado.');
+  const acesso = await carregarRotinaInterna(req, p.rotinaCompetenciaId);
+  if (!acesso.podeOperar) throw erro.proibido('Este pedido é de uma rotina fora da sua carteira.');
+  if (p.status !== 'ABERTO') throw erro.regra('Este pedido já foi encerrado.');
+  await prisma.pedidoCliente.update({ where: { id }, data: { status: 'ENCERRADO', chaveAberta: null, atendidoEm: new Date(), atendidoPorId: req.auth!.usuario.id, resposta: resposta.trim() } });
+  await auditar({ req, acao: 'pedido.encerrado', entidade: 'PedidoCliente', entidadeId: id, empresaId: p.empresaId, depois: { resposta } });
+}
+
+// ─────────── Alerta diário: guia vencida sem pagamento ───────────
+
+/** Uma única vez por guia: aviso ao cliente (quem vê guias) e à equipe responsável, agrupados por destinatário. */
+export async function alertarGuiasVencidas(dataHoje: Date = hoje()) {
+  const guias = await prisma.entrega.findMany({
+    where: { tipo: 'GUIA', controlePagamento: true, canceladaEm: null, substituidaEm: null, disponibilizadaEm: { not: null }, pagamentoStatus: 'NAO_INFORMADO', vencimento: { lt: dataHoje } },
+    include: incluirGuia,
+  });
+  const porUsuario = new Map<string, { linhas: string[]; cliente: boolean; empresaId?: string }>();
+  let avisadas = 0;
+  for (const g of guias) {
+    try {
+      await prisma.alertaEnviado.create({ data: { chave: `guia-vencida:${g.id}` } });
+    } catch {
+      continue;
+    }
+    avisadas++;
+    const linha = `• ${g.titulo} — ${g.rotinaCompetencia.empresa.razaoSocial} — venceu em ${formatarData(g.vencimento)}`;
+    for (const u of await usuariosClienteComCapacidade(g.empresaId, 'entrega.visualizar')) {
+      const atual = porUsuario.get(u) ?? { linhas: [], cliente: true, empresaId: g.empresaId };
+      if (atual.empresaId !== g.empresaId) atual.empresaId = undefined;
+      atual.linhas.push(linha);
+      porUsuario.set(u, atual);
+    }
+    for (const u of equipeDa(g.rotinaCompetencia)) {
+      const atual = porUsuario.get(u) ?? { linhas: [], cliente: false };
+      atual.linhas.push(linha);
+      porUsuario.set(u, atual);
+    }
+  }
+  for (const [usuarioId, { linhas, cliente, empresaId }] of porUsuario) {
+    await notificar([usuarioId], {
+      tipo: 'GUIA_VENCIDA',
+      titulo: linhas.length === 1 ? 'Guia vencida sem pagamento informado' : `${linhas.length} guias vencidas sem pagamento informado`,
+      mensagem:
+        linhas.slice(0, 20).join('\n') +
+        (linhas.length > 20 ? `\n… e mais ${linhas.length - 20}.` : '') +
+        (cliente ? '\nSe já pagou, informe o pagamento no portal; se não, solicite uma nova guia ao escritório.' : '\nO cliente ainda não informou o pagamento.'),
+      link: cliente ? (empresaId ? `/empresas/${empresaId}` : '/') : '/interno/divergencias?tipo=PAGAMENTO_NAO_INFORMADO',
+      empresaId: cliente ? (empresaId ?? null) : null,
+    });
+  }
+  return avisadas;
+}

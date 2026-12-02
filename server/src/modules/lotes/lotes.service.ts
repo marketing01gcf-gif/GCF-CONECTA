@@ -18,6 +18,7 @@ import { reavaliarRotinas, registrarFonteDivergencias } from '../divergencias/di
 import { disponibilizarEntregas } from '../entregas/entregas.service';
 import { registrarItemConferencia, registrarTratadorConferencia, type ItemConferenciaDb } from '../conferencia/conferencia.service';
 import { exigirOperacao } from '../rotinas/execucao.service';
+import { guiaValidaUnica } from '../pagamentos/pagamentos.service';
 import { conferirConteudo, lerDocumento, type Conferencia, type LeituraDocumento } from './leituraDocumento';
 
 /**
@@ -285,6 +286,8 @@ async function criarEntregaPronta(p: {
   const vencimento = p.leitura?.vencimento ? new Date(`${p.leitura.vencimento}T00:00:00.000Z`) : null;
   const sugestao = valorCentavos !== null || vencimento !== null;
   const conferencia = p.origem === 'CONFERENCIA' ? 'MANUAL' : (p.conferencia?.resultado ?? 'APENAS_NOME');
+  // Guia nova numa rotina que já tem uma guia válida: sugere a substituição (o fiscal pode desfazer antes de disponibilizar)
+  const substituiEntregaId = p.tipo === 'GUIA' ? await guiaValidaUnica(p.rotina.id) : null;
   const chavesNovas: string[] = [];
   const entrega = await prisma
     .$transaction(
@@ -303,6 +306,7 @@ async function criarEntregaPronta(p: {
             conferencia,
             loteId: p.loteId,
             leituraDocumento: p.leitura ? JSON.stringify(resumoLeitura(p.leitura, p.conferencia ?? undefined)) : null,
+            substituiEntregaId,
             publicadoPorId: p.usuarioId,
           },
         });

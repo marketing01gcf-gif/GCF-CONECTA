@@ -1,4 +1,4 @@
-import type { StatusRotina, TipoEntrega } from '@shared/dominio';
+import type { StatusPagamento, StatusRotina, TipoEntrega } from '@shared/dominio';
 import type { ArquivoInfo } from '../components/arquivos';
 
 export type MotivoAtraso = 'CLIENTE' | 'INTERNO' | null;
@@ -13,7 +13,29 @@ export interface EntregaCliente {
   publicadoEm: string;
   confirmadaEm: string | null;
   arquivos: ArquivoInfo[];
+  /** Bloco 5 — guia substituída por uma atualizada (fica no histórico) */
+  substituida?: boolean;
+  vencida?: boolean;
+  /** Download bloqueado para o cliente (o servidor também bloqueia, HTTP 422) */
+  bloqueio?: { codigo: 'GUIA_VENCIDA' | 'GUIA_SUBSTITUIDA'; mensagem: string } | null;
+  pagamento?: PagamentoCliente | null;
 }
+
+export interface PagamentoCliente {
+  status: StatusPagamento;
+  controle: boolean;
+  data: string | null;
+  informadoEm: string | null;
+  recusaMotivo: string | null;
+  podeInformar: boolean;
+  podeAnexar: boolean;
+  podePedirNovaGuia: boolean;
+  pedidoNovaGuiaEm: string | null;
+  comprovantes: ArquivoInfo[];
+}
+
+/** Guia pendente de pagamento (dashboard do cliente, todas as competências) */
+export type GuiaPendente = EntregaCliente & { rotina: { id: string; nome: string; competencia: string } };
 
 export interface SolicitacaoCliente {
   id: string;
@@ -51,8 +73,9 @@ export interface RotinaCliente {
 export interface Dashboard {
   competencia: { chave: string; rotulo: string } | null;
   competencias: { chave: string; rotulo: string }[];
-  resumo: { concluidas: number; emAndamento: number; aguardandoCliente: number; atrasadas: number; paraConfirmar?: number; total: number };
+  resumo: { concluidas: number; emAndamento: number; aguardandoCliente: number; atrasadas: number; paraConfirmar?: number; total: number; pagamentosPendentes?: number; guiasVencidas?: number };
   rotinas: RotinaCliente[];
+  pagamentos?: GuiaPendente[];
 }
 
 export interface LinhaPainel {

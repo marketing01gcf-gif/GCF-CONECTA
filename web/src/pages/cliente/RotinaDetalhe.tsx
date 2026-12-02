@@ -6,9 +6,9 @@ import { useAuth } from '../../auth/AuthContext';
 import { formatarData, formatarDataHora, formatarMoeda } from '../../lib/formato';
 import { ROTULO_STATUS_ROTINA, ROTULO_TIPO_ENTREGA, STATUS_ROTINA, type StatusRotina } from '@shared/dominio';
 import type { RotinaCliente } from '../../lib/tiposRotinas';
-import { Alerta, Botao, CabecalhoPagina, Cartao, Carregando, cx, EstadoErro, EstadoVazio, ItemDefinicao } from '../../components/ui';
+import { Alerta, Badge, Botao, CabecalhoPagina, Cartao, Carregando, cx, EstadoErro, EstadoVazio, ItemDefinicao } from '../../components/ui';
 import { BadgeAtrasada, BadgeEtapaCliente, BadgeStatusRotina, BadgeStatusSolicitacao } from '../../components/status';
-import { AcoesArquivo } from '../../components/arquivos';
+import { ArquivosEntregaCliente, BadgeGuiaVencida, PagamentoGuiaCliente } from '../../components/pagamentos';
 import { useConfirmarRecebimento } from './Dashboard';
 
 type Detalhe = RotinaCliente & { linhaDoTempo: { status: StatusRotina; data: string }[] };
@@ -129,10 +129,14 @@ export function RotinaDetalhe() {
               ) : (
                 <ul className="divide-y divide-slate-100">
                   {r.entregas.map((e) => (
-                    <li key={e.id} className="px-4 py-3">
+                    <li key={e.id} className={cx('px-4 py-3', e.substituida && 'bg-slate-50 opacity-75')} data-testid="entrega-cliente">
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <div>
-                          <p className="font-medium text-slate-800">{e.titulo}</p>
+                          <p className="flex flex-wrap items-center gap-2 font-medium text-slate-800">
+                            {e.titulo}
+                            {e.substituida && <Badge cor="cinza">Substituída</Badge>}
+                            {e.bloqueio?.codigo === 'GUIA_VENCIDA' && <BadgeGuiaVencida />}
+                          </p>
                           <p className="text-xs text-slate-500">
                             {ROTULO_TIPO_ENTREGA[e.tipo]} · publicado em {formatarDataHora(e.publicadoEm)}
                             {e.confirmadaEm && ` · recebimento confirmado em ${formatarDataHora(e.confirmadaEm)}`}
@@ -145,13 +149,9 @@ export function RotinaDetalhe() {
                       </div>
                       {e.observacao && <p className="mt-1 text-sm text-slate-600">{e.observacao}</p>}
                       <div className="mt-2 flex flex-wrap gap-2">
-                        {e.arquivos.map((a) => (
-                          <span key={a.id} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white pl-2 text-xs text-slate-700">
-                            {a.nome}
-                            <AcoesArquivo url={`/api/cliente/empresas/${empresaId}/arquivos/${a.id}`} nome={a.nome} compacto />
-                          </span>
-                        ))}
+                        <ArquivosEntregaCliente empresaId={empresaId} entrega={e} compacto />
                       </div>
+                      <PagamentoGuiaCliente empresaId={empresaId} entrega={e} />
                     </li>
                   ))}
                 </ul>

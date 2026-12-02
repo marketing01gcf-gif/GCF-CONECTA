@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlarmClock, CheckCircle2, ChevronRight, CircleAlert, FileUp, Hourglass, ListChecks } from 'lucide-react';
+import { AlarmClock, CheckCircle2, ChevronRight, CircleAlert, FileUp, FileWarning, Hourglass, ListChecks, Wallet } from 'lucide-react';
 import { api, mensagemErro, qs } from '../../lib/api';
 import { useAuth } from '../../auth/AuthContext';
 import { formatarCnpj, formatarData, formatarMoeda } from '../../lib/formato';
@@ -9,7 +9,8 @@ import { ROTULO_TIPO_ENTREGA } from '@shared/dominio';
 import type { Dashboard as DadosDashboard, RotinaCliente } from '../../lib/tiposRotinas';
 import { Alerta, Botao, CabecalhoPagina, Carregando, cx, EstadoErro, EstadoVazio, useToast } from '../../components/ui';
 import { BadgeAtrasada, BadgeEtapaCliente, BadgeStatusRotina } from '../../components/status';
-import { AcoesArquivo } from '../../components/arquivos';
+import { ArquivosEntregaCliente, BadgeGuiaVencida, PagamentoGuiaCliente } from '../../components/pagamentos';
+import type { GuiaPendente } from '../../lib/tiposRotinas';
 
 type Filtro = 'concluidas' | 'emAndamento' | 'aguardandoCliente' | 'atrasadas' | null;
 
@@ -134,6 +135,8 @@ export function Dashboard() {
             </div>
           )}
 
+          <PagamentosPendentes empresaId={empresaId} guias={data.pagamentos ?? []} pendentes={data.resumo.pagamentosPendentes ?? 0} vencidas={data.resumo.guiasVencidas ?? 0} />
+
           <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
             <CartaoResumo rotulo="Concluídas" valor={data.resumo.concluidas} icone={<CheckCircle2 />} cor="verde" ativo={filtro === 'concluidas'} aoClicar={() => setFiltro(filtro === 'concluidas' ? null : 'concluidas')} />
             <CartaoResumo rotulo="Em andamento" valor={data.resumo.emAndamento} icone={<Hourglass />} cor="indigo" ativo={filtro === 'emAndamento'} aoClicar={() => setFiltro(filtro === 'emAndamento' ? null : 'emAndamento')} />
@@ -166,6 +169,45 @@ export function Dashboard() {
         </>
       )}
     </>
+  );
+}
+
+/** Bloco 5.6 — destaque para pagamentos pendentes de informação e guias vencidas (todas as competências). */
+function PagamentosPendentes({ empresaId, guias, pendentes, vencidas }: { empresaId: string; guias: GuiaPendente[]; pendentes: number; vencidas: number }) {
+  const [aberto, setAberto] = useState<'pendentes' | 'vencidas' | null>(vencidas > 0 ? 'vencidas' : null);
+  if (pendentes + vencidas === 0) return null;
+  const lista = aberto === 'vencidas' ? guias.filter((g) => g.vencida) : aberto === 'pendentes' ? guias.filter((g) => !g.vencida) : [];
+  return (
+    <section className="mb-5" aria-label="Pagamentos">
+      <div className="grid grid-cols-2 gap-3">
+        <CartaoResumo rotulo="Pagamentos pendentes de informação" valor={pendentes} icone={<Wallet />} cor="ambar" ativo={aberto === 'pendentes'} aoClicar={() => setAberto(aberto === 'pendentes' ? null : 'pendentes')} />
+        <CartaoResumo rotulo="Guias vencidas" valor={vencidas} icone={<FileWarning />} cor="vermelho" ativo={aberto === 'vencidas'} aoClicar={() => setAberto(aberto === 'vencidas' ? null : 'vencidas')} />
+      </div>
+      {lista.length > 0 && (
+        <ul className="mt-3 space-y-2">
+          {lista.map((g) => (
+            <li key={g.id} className={cx('rounded-xl border bg-white p-3 shadow-xs', g.vencida ? 'border-red-200' : 'border-amber-200')} data-testid="guia-pendente">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="font-medium text-slate-900">{g.titulo}</p>
+                  <Link to={`/empresas/${empresaId}/rotinas/${g.rotina.id}`} className="text-xs link">
+                    {g.rotina.nome} · {g.rotina.competencia}
+                  </Link>
+                </div>
+                <div className="text-right text-sm">
+                  {g.valorCentavos !== null && <p className="font-semibold text-slate-900">{formatarMoeda(g.valorCentavos)}</p>}
+                  {g.vencimento && <p className={cx('text-xs', g.vencida ? 'font-medium text-red-700' : 'text-slate-500')}>Vencimento {formatarData(g.vencimento)}</p>}
+                </div>
+              </div>
+              <div className="mt-1 flex flex-wrap gap-1">
+                <ArquivosEntregaCliente empresaId={empresaId} entrega={g} />
+              </div>
+              <PagamentoGuiaCliente empresaId={empresaId} entrega={g} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
@@ -248,9 +290,11 @@ function CartaoRotina({ r, empresaId, confirmando, aoConfirmar }: { r: RotinaCli
       {r.entregas.length > 0 && (
         <ul className="mt-3 divide-y divide-slate-100 rounded-lg border border-slate-100 bg-slate-50/60">
           {r.entregas.map((e) => (
-            <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
+            <li key={e.id} className={cx('flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm', e.substituida && 'opacity-60')}>
               <span className="min-w-0">
                 <span className="font-medium text-slate-800">{e.titulo}</span>
+                {e.substituida && <span className="ml-2 text-xs text-slate-500">(substituída)</span>}
+                {e.bloqueio?.codigo === 'GUIA_VENCIDA' && <BadgeGuiaVencida />}
                 <span className="ml-2 text-xs text-slate-500">
                   {ROTULO_TIPO_ENTREGA[e.tipo]}
                   {e.valorCentavos !== null && ` · ${formatarMoeda(e.valorCentavos)}`}
@@ -258,9 +302,7 @@ function CartaoRotina({ r, empresaId, confirmando, aoConfirmar }: { r: RotinaCli
                 </span>
               </span>
               <span className="flex flex-wrap gap-1">
-                {e.arquivos.map((a) => (
-                  <AcoesArquivo key={a.id} url={`/api/cliente/empresas/${empresaId}/arquivos/${a.id}`} nome={a.nome} />
-                ))}
+                <ArquivosEntregaCliente empresaId={empresaId} entrega={e} />
               </span>
             </li>
           ))}
