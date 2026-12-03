@@ -36,6 +36,26 @@ function dataDos(d) {
 }
 
 const arquivos = incluir.flatMap(listar).filter((r) => !ignorar(r));
+
+// Trava de segurança (8.10): o pacote nunca leva dados reais, segredos, bancos, arquivos enviados, prints nem backups.
+// Se algum caminho bater aqui, o pacote NÃO é gerado.
+const PROIBIDOS = [
+  [/(^|\/)amostras-das(\/|$)/i, 'pasta amostras-das (guias reais)'],
+  [/(^|\/)\.env(\.(?!example$)[^/]*)?$/i, 'arquivo .env (segredos)'],
+  [/\.(db|sqlite|sqlite3)(-journal|-wal|-shm)?$/i, 'banco de dados'],
+  [/\.antes-restauracao-/i, 'banco/pasta guardado por uma restauração'],
+  [/(^|\/)storage[^/]*\//i, 'pasta de arquivos enviados (storage)'],
+  [/(^|\/)backups?[^/]*\//i, 'pasta de backups'],
+  [/(^|\/)(e2e|prints|resultados|test-results|playwright-report)\//i, 'prints/resultados de testes'],
+  [/(^|\/)node_modules\//i, 'node_modules'],
+  [/\.pdf$/i, 'PDF (o pacote não leva documentos)'],
+];
+const barrados = arquivos.flatMap((rel) => PROIBIDOS.filter(([re]) => re.test(rel)).map(([, motivo]) => `${rel} — ${motivo}`));
+if (barrados.length) {
+  console.error(`Pacote NÃO gerado: ${barrados.length} arquivo(s) que não podem ir para o servidor:\n - ${barrados.join('\n - ')}`);
+  process.exit(1);
+}
+
 const partes = [];
 const central = [];
 let deslocamento = 0;
@@ -91,3 +111,4 @@ fim.writeUInt32LE(deslocamento, 16);
 fs.mkdirSync(destinoDir, { recursive: true });
 fs.writeFileSync(destino, Buffer.concat([...partes, ...central, fim]));
 console.log(`Pacote gerado: ${path.relative(raiz, destino)} (${arquivos.length} arquivos, ${(fs.statSync(destino).size / 1024).toFixed(0)} KB)`);
+console.log('Conferido: sem amostras-das, .env, bancos, storage, backups, prints, node_modules nem PDFs.');

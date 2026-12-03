@@ -77,6 +77,24 @@ const dentroDe = (filho: string, pai: string) => {
   return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
 };
 
+/**
+ * No Windows, uma pasta com arquivos recém-gravados pode ficar presa por alguns instantes (antivírus, indexação):
+ * `rename` falha com EPERM/EACCES/EBUSY. Tenta de novo por até ~3 s antes de desistir.
+ */
+async function renomearComNovasTentativas(de: string, para: string) {
+  const esperas = [50, 100, 200, 400, 800, 1500];
+  for (let i = 0; ; i++) {
+    try {
+      fs.renameSync(de, para);
+      return;
+    } catch (e) {
+      const codigo = (e as NodeJS.ErrnoException).code;
+      if (i >= esperas.length || !['EPERM', 'EACCES', 'EBUSY'].includes(codigo ?? '')) throw e;
+      await new Promise((r) => setTimeout(r, esperas[i]));
+    }
+  }
+}
+
 function carimbo(d = new Date()) {
   const p = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
@@ -124,7 +142,7 @@ export async function fazerBackup(op: OpcoesBackup = {}): Promise<Manifesto & { 
     };
     fs.writeFileSync(path.join(parcial, NOME_MANIFESTO), JSON.stringify(manifesto, null, 2));
     const final = path.join(base, nome);
-    fs.renameSync(parcial, final);
+    await renomearComNovasTentativas(parcial, final);
 
     const removidos = aplicarRetencao(base, op.manter ?? env.BACKUP_MANTER);
     return { ...manifesto, caminho: final, removidos };

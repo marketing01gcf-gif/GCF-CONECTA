@@ -18,7 +18,9 @@ O cliente **nunca** altera status internos. O portal **não** calcula impostos n
 
 Fora do escopo desta atualização: PWA, envio por WhatsApp, integração direta com o gestor/Domínio, parcelamentos detalhados (ver a recomendação no fim do `DECISOES.md`) e monitor de consistência fiscal (os dois aparecem no menu do Administrador e do Gestor como "Em breve", D144), ISS municipal com credenciais e rotinas de Lucro Presumido/Real.
 
-> Decisões de projeto: [`DECISOES.md`](DECISOES.md) · API: [`docs/API.md`](docs/API.md) · Arquitetura e integrações: [`docs/ARQUITETURA.md`](docs/ARQUITETURA.md)
+Depois vieram o Bloco 8 (identidade visual, responsividade, isolamento entre empresas, grupo dividido, guias da automação com conferência, e-mails de contato e alerta de empresa sem movimento) e o Bloco 9 (garantia antes da entrega: chave de e-mails, Saúde do sistema, backup, testes de falha, volume e roteiro de verificação).
+
+> Decisões de projeto: [`DECISOES.md`](DECISOES.md) · API: [`docs/API.md`](docs/API.md) · Arquitetura e integrações: [`docs/ARQUITETURA.md`](docs/ARQUITETURA.md) · **Piloto:** [`docs/PILOTO.md`](docs/PILOTO.md) · Roteiro de verificação da equipe: [`docs/ROTEIRO_VERIFICACAO.md`](docs/ROTEIRO_VERIFICACAO.md)
 
 ## Tecnologias
 
@@ -63,6 +65,10 @@ O que cada bloco da atualização deixa pronto para ver nas telas (todos os dado
 | 7. Painéis e indicadores | Visão geral, Indicadores, painel do cliente | Tudo acima alimenta os cartões; um envio avulso da Alfa (extrato da maquininha) aparece no painel do cliente e na fila da equipe |
 | 8.3 Reconciliação | Visão geral → Gestão do escritório (Administrador e Gestor) | Simples Nacional 11/2026: empresas esperadas divididas em divergências, aguardando documento, identificados e sem evidência; cada número abre o painel filtrado (D149–D152) |
 | 8.6 Documentos novos | Painel do cliente, rotina, Central de documentos | A Parcelamento 11/2026 da Alfa disponibilizada e ainda não aberta: contador no cabeçalho, selo "Novo" e a seção "Disponibilizados pelo escritório" (D153–D154) |
+| 8.8 Guias da automação | Conferir guias | As guias do lote de demonstração (carteira do Bruno) "Aguardando conferência", invisíveis ao cliente até a conferência (D177–D184) |
+| 8.4 E-mails de contato | Acessos de clientes, ficha da Gama | Pedido do Nelson (`novo@cliente.local`) com "E-mail confere com o cadastro"; e-mails de contato da Alfa e da Gama (D185–D189) |
+| 8.11 Sem movimento | Visão geral, Painel, ficha da empresa | Gráfica Ilha Bela sem movimento em 09, 10 e 11/2026 (em alerta) e Academia Corpo em Forma em 10 e 11/2026 (sem alerta) (D195) |
+| 9. Garantia | Topo das telas e Saúde do sistema (só Administrador) | Aviso "Envio de e-mails: DESLIGADO", banco, disco, backup e erros (D196–D209) |
 
 **Senha de todos os usuários: `Gcf@2026Teste`** · A equipe entra por **`/equipe/login`** ("GCF Conecta — Equipe GCF") e os clientes por **`/login`** (D145). A tela do cliente não tem link para o acesso da equipe: divulgue o endereço `/equipe/login` só internamente.
 
@@ -97,7 +103,24 @@ O caso da especificação já vem montado: a Empresa Alfa, na competência 11/20
 
 ## Roteiro de apresentação
 
-> Em construção: o roteiro completo (passo a passo da apresentação de 11/12/2026) entra no Bloco 8.10.
+Apresentação de **10 minutos** (11/12/2026), só com os dados fictícios do seed. Senha de todos: `Gcf@2026Teste`.
+
+**Antes de começar (5 min de preparação)**
+- Use um banco **de demonstração** recém-criado (`npm run seed` apaga o banco configurado — nunca rode no banco do piloto) e `ENVIO_EMAILS=desligado`.
+- Suba o portal (`npm run dev:reiniciar -- -NovaJanela` no desenvolvimento, ou o build com `npm start`) e confira `http://localhost:5173/login`.
+- Deixe abertas duas janelas: uma normal (equipe) e uma anônima (cliente). Opcional: o celular, ou o modo dispositivo do navegador em 390 px, para mostrar a versão móvel.
+
+| Tempo | Quem (login) | Tela | O que mostrar |
+|---|---|---|---|
+| 0:00–1:00 | — | `/login` e `/equipe/login` | O portal "GCF Conecta": entrada separada para clientes e equipe, tema escuro, funciona no celular (☰). |
+| 1:00–3:00 | Gestor — `gestor@gcf.local` | **Visão geral → Gestão do escritório** | Reconciliação do Simples Nacional 11/2026 (cada número abre o painel filtrado); empresas sem movimento há 3+ meses (Gráfica Ilha Bela). Depois o **Painel de apuração** com os filtros e a carteira de cada fiscal. |
+| 3:00–5:00 | Fiscal Bruno — `fiscal2@gcf.local` | **Conferir guias** | Guias que vieram da automação ficam "Aguardando conferência" e o cliente ainda não vê: abrir uma, mostrar o PDF ao lado dos dados (CNPJ mascarado) e **Conferir e publicar**. Abrir a rotina e mostrar o rastreio (documento pronto → disponibilizado → visualizado → baixado). |
+| 5:00–7:00 | Cliente Responsável — `responsavel@alfa.local` (janela anônima) | **Meu Acompanhamento Fiscal** e **Central de documentos** | Contador e selo "Novo" no que o escritório disponibilizou; documentos pedidos × enviados (o extrato já enviado e o relatório pendente); enviar um documento; calendário de vencimentos. |
+| 7:00–8:00 | Cliente Financeiro — `financeiro@alfa.local` | Painel e Central de documentos | Vê só guias e documentos disponibilizados, baixa a guia e informa o pagamento. Comentar: o Administrativo vê só os documentos pedidos; nenhum cliente vê dados de outra empresa. |
+| 8:00–9:30 | Administrador — `admin@gcf.local` | **Acessos de clientes** e **Saúde do sistema** | Pedido do Nelson (`novo@cliente.local`) com "E-mail confere com o cadastro" → **Aprovar como Responsável** (um clique). No topo, o aviso "Envio de e-mails: DESLIGADO". Saúde do sistema: banco, disco, último backup, chave de e-mail e erros das últimas 24 h. |
+| 9:30–10:00 | — | — | Segurança e garantia: isolamento entre empresas, auditoria de tudo, backup com restauração testada, roteiro de verificação da equipe ([docs/ROTEIRO_VERIFICACAO.md](docs/ROTEIRO_VERIFICACAO.md)) e próximos passos do piloto ([docs/PILOTO.md](docs/PILOTO.md)). |
+
+Se sobrar tempo: **Importar documentos** (o lote de demonstração do Bruno, com um resultado de cada tipo: identificado, "Já importado", incompatível, sem padrão, inválido), **Indicadores** e o grupo dividido (*Empresas → Grupos*). Nunca use guias reais na apresentação. Para repetir a apresentação, rode `npm run seed` de novo no banco de demonstração.
 
 **Endereços de acesso** (troque `https://<seu-domínio>` pelo endereço publicado; no desenvolvimento, `http://localhost:5173`):
 
@@ -336,7 +359,7 @@ Em desenvolvimento, sem build: `npx tsx server/src/cli/backup.ts backup | listar
    npm install
    npm run pacote      # → pacote/gcf-conecta-<versão>-<data>.zip
    ```
-   O ZIP traz `dist/` pronto, `prisma/` (schema e migrations), `package.json`, `package-lock.json`, `.env.example` e a documentação. Ele **não** traz `node_modules`, `.env`, banco de dados nem arquivos enviados.
+   O ZIP traz `dist/` pronto (inclusive `dist/server/backup.js`), `prisma/` (schema e migrations), `package.json`, `package-lock.json`, `.env.example` e a documentação. Ele **não** traz `node_modules`, `.env`, bancos `.db`, `storage/`, backups, prints, PDFs nem nada de `amostras-das/`: o script confere a lista e **para com erro** se algum desses entrar. Verificado em 03/12/2026: o ZIP extraído subiu em produção com banco novo, tema novo, login e backup/restauração funcionando (D212–D213; prints `e2e/prints/230` e `231`).
 2. No hPanel, crie (ou abra) o site do tipo **aplicação Node.js** e escolha o envio por **arquivo ZIP**. Os nomes dos campos podem variar conforme a versão do painel.
    - **Versão do Node:** 22.x (ou 20.x).
    - **Comando de instalação:** `npm install --omit=dev` (ou o padrão do painel).
