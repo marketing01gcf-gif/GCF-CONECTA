@@ -1,5 +1,5 @@
 // Gera o pacote de deploy (ZIP) com o build pronto — usado para upload na Hostinger.
-// Uso: npm run pacote   →   pacote/portal-fiscal-gcf-<versão>-<data>.zip
+// Uso: npm run pacote   →   pacote/gcf-conecta-<versão>-<data>.zip
 //
 // Conteúdo: dist/ (servidor + interface), prisma/ (schema e migrations — sem bancos .db),
 // package.json, package-lock.json, ecosystem.config.cjs, .env.example e documentação.
@@ -12,7 +12,7 @@ const raiz = process.cwd();
 const pkg = JSON.parse(fs.readFileSync(path.join(raiz, 'package.json'), 'utf8'));
 const hoje = new Date().toISOString().slice(0, 10);
 const destinoDir = path.join(raiz, 'pacote');
-const destino = path.join(destinoDir, `portal-fiscal-gcf-${pkg.version}-${hoje}.zip`);
+const destino = path.join(destinoDir, `gcf-conecta-${pkg.version}-${hoje}.zip`);
 
 const incluir = ['dist', 'prisma/schema.prisma', 'prisma/migrations', 'package.json', 'package-lock.json', 'ecosystem.config.cjs', '.env.example', 'README.md', 'DECISOES.md', 'docs'];
 const ignorar = (rel) => /\.(db|db-journal)$/i.test(rel) || rel.endsWith('.map');

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { TERMO_VERSAO_ATUAL } from '@shared/dominio';
+import { NOME_SISTEMA, TERMO_VERSAO_ATUAL } from '@shared/dominio';
 import { useAuth } from '../../auth/AuthContext';
 import { api, mensagemErro } from '../../lib/api';
 import { Alerta, Botao } from '../../components/ui';
@@ -22,7 +22,7 @@ export function Termos() {
       <article className="mx-auto max-w-3xl rounded-2xl border border-borda bg-superficie p-6 shadow-sm sm:p-10">
         <Link to="/" className="mb-6 flex items-center gap-3">
           <img src="/logo.svg" alt="" className="h-10 w-10" />
-          <span className="font-semibold text-destaque">Portal Fiscal GCF</span>
+          <span className="font-semibold tracking-wide text-destaque uppercase">{NOME_SISTEMA}</span>
         </Link>
         <h1 className="text-2xl font-bold text-texto">Termo de uso e política de privacidade</h1>
         <p className="mt-1 text-sm text-texto-secundario">Versão {TERMO_VERSAO_ATUAL}</p>
@@ -30,7 +30,7 @@ export function Termos() {
         <div className="mt-6 space-y-4 text-sm leading-relaxed text-texto">
           <h2 className="text-base font-semibold text-texto">1. Finalidade do portal</h2>
           <p>
-            O Portal de Acompanhamento Fiscal é disponibilizado pelo Grupo Conceito Fiscal (GCF) para que seus clientes acompanhem as rotinas fiscais das
+            O {NOME_SISTEMA} é disponibilizado pelo Grupo Conceito Fiscal (GCF) para que seus clientes acompanhem as rotinas fiscais das
             empresas atendidas, enviem documentos solicitados, consultem e baixem guias e entregas, e confirmem o recebimento.
           </p>
           <h2 className="text-base font-semibold text-texto">2. Acesso e responsabilidades</h2>

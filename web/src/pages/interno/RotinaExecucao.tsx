@@ -56,6 +56,7 @@ export interface DetalheInterno {
   prazoInternoManual: boolean;
   alertaVencimento: AlertaVencimento | null;
   preferenciaEntrega: string | null;
+  alertaPreferencia: string | null;
   divergencias: Divergencia[];
   historico: { id: string; de: string | null; para: string; ator: string; justificativa: string | null; criadoEm: string; usuario: { nome: string } | null }[];
   entregas: (RastreioEntrega &
@@ -132,6 +133,13 @@ export function RotinaExecucao() {
           </div>
         }
       />
+      {r.alertaPreferencia && (
+        <div data-testid="alerta-preferencia">
+          <Alerta tipo="aviso" className="mb-4" titulo="Prazo personalizado da empresa">
+            {r.alertaPreferencia}
+          </Alerta>
+        </div>
+      )}
       {!r.podeOperar && (
         <Alerta tipo="aviso" className="mb-4" titulo="Somente leitura">
           Esta rotina não está na sua carteira. Você pode consultá-la, mas não alterá-la.

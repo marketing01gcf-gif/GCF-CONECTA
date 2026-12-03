@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { NOME_SISTEMA } from '../../../../shared/dominio';
 
 // TOTP (RFC 6238) — compatível com Google Authenticator, Microsoft Authenticator, Authy etc.
 
@@ -74,7 +75,7 @@ export function verificarTotp(segredo: string, codigo: string, ultimoPassoUsado?
   return null;
 }
 
-export function urlOtpAuth(segredo: string, conta: string, emissor = 'Portal Fiscal GCF'): string {
+export function urlOtpAuth(segredo: string, conta: string, emissor = NOME_SISTEMA): string {
   const rotulo = encodeURIComponent(`${emissor}:${conta}`);
   return `otpauth://totp/${rotulo}?secret=${segredo}&issuer=${encodeURIComponent(emissor)}&algorithm=SHA1&digits=${DIGITOS}&period=${PASSO_SEGUNDOS}`;
 }

@@ -5,6 +5,7 @@ import { garantirTiposDocumentoPadrao } from '../src/modules/documentos/catalogo
 import { dataDia, hoje, somarDias, somarMeses } from '../src/lib/datas';
 import { alertarDatasRecomendadas, garantirFeriadosNacionais } from '../src/modules/preventivo/preventivo.service';
 import { CalendarioUtil, calcularDataRecomendada, feriadosNacionais, naoAtendeuRecomendada, pascoa, type FeriadoRegra } from '../src/modules/preventivo/regras';
+import { CONFIG_PADRAO } from '../src/modules/config/config.service';
 import { formatarCnpj } from '../../shared/cnpj';
 import { ClienteHttp, PDF, criarEmpresa, criarUsuario, limparBanco, logar, vincular } from './helpers';
 
@@ -55,6 +56,14 @@ describe('Bloco 6 — regras puras do calendário preventivo', () => {
     // Disponibilizar no próprio dia recomendado ainda atende
     expect(naoAtendeuRecomendada(dataDia(2026, 12, 10), dataDia(2026, 12, 10))).toBe(false);
     expect(naoAtendeuRecomendada(dataDia(2026, 12, 10), dataDia(2026, 12, 11))).toBe(true);
+  });
+
+  it('regra geral do documento (8.7): vencimento no dia 20 → data recomendada no dia 16 (20/04/2027 → 16/04/2027)', () => {
+    const dias = CONFIG_PADRAO['entrega.diasAntesVencimento'];
+    expect(dias).toBe(4);
+    const cal = new CalendarioUtil(nacionais(2027), SAO_LUIS);
+    const e = { vencimento: dataDia(2027, 4, 20), inicioPrevisto: dataDia(2027, 4, 1), competencia: { ano: 2027, mes: 3 } };
+    expect(calcularDataRecomendada(e, dias, null, cal)).toEqual({ data: dataDia(2027, 4, 16), origem: 'REGRA_GERAL' });
   });
 });
 
@@ -190,6 +199,11 @@ describe('Bloco 6 — calendário preventivo, preferências e feriados', () => {
     expect(avisos.map((n) => n.usuarioId)).toEqual([ids.anaId]);
     expect(avisos[0].mensagem).toContain('Empresa Alfa');
     expect(avisos[0].mensagem).toContain('sem documento identificado');
+    // Data recomendada vinda da preferência: o aviso usa o texto do documento (8.7)
+    expect(pgfn.dataRecomendadaOrigem).toBe('PREFERENCIA');
+    expect(avisos[0].mensagem).toContain(
+      `Empresa Alfa possui preferência cadastrada para recebimento das guias 8 dia(s) antes do vencimento. A guia da competência ${String(comp.mes).padStart(2, '0')}/${comp.ano} ainda não foi disponibilizada. Atenção ao prazo personalizado.`,
+    );
     expect(await alertarDatasRecomendadas(agora)).toBe(0);
 
     await ana.post(`/api/interno/rotinas/${ids.pgfnAlfa}/status`, { para: 'EM_ANDAMENTO', justificativa: 'Documentos recebidos por e-mail.' });
@@ -315,5 +329,25 @@ describe('Bloco 6 — calendário preventivo, preferências e feriados', () => {
     await admin.delete(`/api/interno/feriados/${umNacional.id}`);
     expect(await garantirFeriadosNacionais([ano])).toBe(0);
     expect(await garantirFeriadosNacionais([ano], { forcar: true })).toBe(1);
+  });
+
+  it('alerta de preferência na tela da rotina (8.7): só quando a data vem da preferência e a guia ainda não foi disponibilizada', async () => {
+    const rotulo = `${String(comp.mes).padStart(2, '0')}/${comp.ano}`;
+    // Gama sem preferência: regra geral, sem alerta
+    expect((await rotina(ids.dasGama)).dataRecomendadaOrigem).toBe('REGRA_GERAL');
+    expect((await ana.get(`/api/interno/rotinas/${ids.dasGama}`)).body.alertaPreferencia).toBeNull();
+
+    await admin.patch(`/api/interno/empresas/${ids.gama}`, { preferenciaEntregaTipo: 'DIAS_ANTES', preferenciaEntregaValor: 10 });
+    expect((await rotina(ids.dasGama)).dataRecomendadaOrigem).toBe('PREFERENCIA');
+    expect((await ana.get(`/api/interno/rotinas/${ids.dasGama}`)).body.alertaPreferencia).toBe(
+      `Empresa Gama possui preferência cadastrada para recebimento das guias 10 dia(s) antes do vencimento. A guia da competência ${rotulo} ainda não foi disponibilizada. Atenção ao prazo personalizado.`,
+    );
+
+    // Disponibilizada: o alerta some
+    await ana.post(`/api/interno/rotinas/${ids.dasGama}/status`, { para: 'EM_ANDAMENTO', justificativa: 'Documentos recebidos por e-mail.' });
+    expect((await ana.upload(`/api/interno/rotinas/${ids.dasGama}/entregas`, { nome: 'das.pdf', conteudo: PDF }, { tipo: 'GUIA', titulo: 'DAS Gama' })).status).toBe(201);
+    expect((await ana.get(`/api/interno/rotinas/${ids.dasGama}`)).body.alertaPreferencia).toBeNull();
+    // Nunca chega ao cliente (a rotina da Alfa tem preferência e não foi disponibilizada)
+    expect(JSON.stringify((await resp.get(`/api/cliente/empresas/${ids.alfa}/rotinas/${ids.dasAlfa}`)).body)).not.toMatch(/alertaPreferencia|prazo personalizado/i);
   });
 });

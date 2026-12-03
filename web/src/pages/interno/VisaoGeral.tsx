@@ -156,7 +156,7 @@ export function VisaoGeral() {
           <Cartao titulo="Pagamentos de guias">
             <div className="grid grid-cols-3 gap-2">
               <Mini rotulo="A conferir" valor={c.pagamentos.aConferir} cor="indigo" para="#pagamentos" />
-              <Mini rotulo="Vencidas sem pagamento" valor={c.pagamentos.vencidosSemPagamento} cor="vermelho" />
+              <Mini rotulo="Vencidas sem informação" valor={c.pagamentos.vencidosSemPagamento} cor="vermelho" />
               <Mini rotulo="Pendentes no prazo" valor={c.pagamentos.pendentesNoPrazo} cor="cinza" />
             </div>
           </Cartao>
@@ -253,7 +253,7 @@ function Gestao({ g, competencia }: { g: NonNullable<Resposta['gestao']>; compet
         <h2 id="titulo-gestao" className="text-lg font-semibold text-texto">
           Gestão do escritório
         </h2>
-        <p className="text-sm text-texto-secundario">Sempre o escritório todo{competencia ? ` · competência ${competencia}` : ''}. Divergências, atrasos e inadimplência valem para todas as competências.</p>
+        <p className="text-sm text-texto-secundario">Sempre o escritório todo{competencia ? ` · competência ${competencia}` : ''}. Divergências, atrasos e guias vencidas sem informação de pagamento valem para todas as competências.</p>
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -301,13 +301,16 @@ function Gestao({ g, competencia }: { g: NonNullable<Resposta['gestao']>; compet
           </Lista>
         </Cartao>
 
-        <Cartao titulo="Inadimplência (guias vencidas sem pagamento informado)" semPadding>
+        <Cartao titulo="Guias vencidas sem informação de pagamento" semPadding>
           <div className="grid grid-cols-3 gap-2 px-4 pt-3">
             <Mini rotulo="Guias" valor={g.inadimplencia.guias} cor="vermelho" />
             <Mini rotulo="Empresas" valor={g.inadimplencia.empresas} cor="vermelho" />
             <Mini rotulo="Valor" valor={formatarMoeda(g.inadimplencia.valorCentavos)} cor="vermelho" />
           </div>
-          <Lista vazia="Nenhuma guia vencida sem pagamento informado.">
+          <p className="px-4 pt-2 text-xs text-texto-secundario" data-testid="aviso-sem-informacao">
+            O cliente ainda não informou o pagamento destas guias. A falta de informação não comprova que a guia não foi paga.
+          </p>
+          <Lista vazia="Nenhuma guia vencida sem informação de pagamento.">
             {g.inadimplencia.porEmpresa.map((e) => (
               <li key={e.empresaId} className="flex items-center justify-between gap-2 px-4 py-2.5" data-testid="inadimplencia-empresa">
                 <div className="min-w-0">

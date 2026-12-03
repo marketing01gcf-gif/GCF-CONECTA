@@ -1,4 +1,4 @@
-// Portal de Acompanhamento Fiscal — GCF
+// GCF Conecta — Grupo Conceito Fiscal
 //
 // Regras de portabilidade (SQLite no piloto → PostgreSQL/MySQL em produção):
 // - Sem enums nativos: valores de domínio são String validados pela aplicação

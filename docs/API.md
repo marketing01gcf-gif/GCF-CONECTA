@@ -1,4 +1,4 @@
-# API interna — Portal de Acompanhamento Fiscal
+# API interna — GCF Conecta
 
 API REST/JSON servida pelo mesmo processo Node, em `/api`. Ela é usada pela interface web e foi organizada para servir também a integrações futuras.
 

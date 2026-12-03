@@ -90,7 +90,7 @@ test.describe.serial('Bloco 4 — importação de documentos em lote e conferên
     await expect(entrega).toContainText('Valor/vencimento sugeridos — confirmar');
     await expect(entrega).toContainText('Lido do documento — confirmado: CNPJ, período de apuração');
     await expect(entrega).toContainText('nº 07.20.26335.1234567-8');
-    await expect(page.getByText('Evidência: Identificada')).toBeVisible();
+    await expect(page.getByText('Documento: Identificado')).toBeVisible();
     await print(page, '42-fiscal1-entrega-pronta-lida-do-pdf');
 
     // Se a rotina ainda aguarda o cliente, o fiscal inicia a apuração (com justificativa) antes de disponibilizar

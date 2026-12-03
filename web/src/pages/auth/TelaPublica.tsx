@@ -1,6 +1,7 @@
 import { useRef, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { FundoParticulas } from '../../components/FundoParticulas';
+import { NOME_SISTEMA } from '@shared/dominio';
 
 /**
  * Moldura das telas públicas (login, cadastro, recuperar/definir senha e MFA): fundo azul-marinho
@@ -15,8 +16,8 @@ export function TelaPublica({ titulo, subtitulo, children, rodape }: { titulo: s
       <div ref={conteudo} className="relative w-full max-w-md">
         <div className="mb-6 flex flex-col items-center text-center">
           <img src="/logo.svg" alt="GCF" className="mb-3 h-14 w-14" />
-          <p className="text-sm font-semibold tracking-wide text-destaque uppercase">Portal de Acompanhamento Fiscal</p>
-          <p className="text-xs text-texto-secundario">Grupo Conceito Fiscal</p>
+          <p className="text-base font-bold tracking-wide text-destaque uppercase">{NOME_SISTEMA}</p>
+          <p className="text-xs text-texto-secundario">Acompanhamento fiscal · Grupo Conceito Fiscal</p>
         </div>
         <div className="rounded-2xl border border-borda bg-superficie p-6 shadow-lg shadow-black/30 sm:p-8">
           <h1 className="text-xl font-bold text-texto">{titulo}</h1>

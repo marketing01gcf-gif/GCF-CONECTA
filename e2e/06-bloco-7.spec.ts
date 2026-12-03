@@ -38,7 +38,7 @@ test.describe.serial('Bloco 7 — painéis e indicadores', () => {
     await print(page, '91-fiscal1-atalho-documento-nao-localizado');
   });
 
-  test('gestor: operação do escritório todo e painéis de gestão (situação, atrasos, inadimplência, carga e grupos)', async ({ page }) => {
+  test('gestor: operação do escritório todo e painéis de gestão (situação, atrasos, guias vencidas sem informação de pagamento, carga e grupos)', async ({ page }) => {
     await entrar(page, 'gestor@gcf.local');
     await page.goto('/interno/visao-geral');
     await expect(page.getByLabel('Somente minha carteira')).not.toBeChecked();

@@ -73,7 +73,7 @@ export function criarApp(): Express {
     });
   } else if (!env.teste) {
     app.get('/', (_req, res) => {
-      res.type('text').send('API do Portal Fiscal GCF em execução. Rode "npm run build" para servir a interface, ou use "npm run dev".');
+      res.type('text').send('API do GCF Conecta em execução. Rode "npm run build" para servir a interface, ou use "npm run dev".');
     });
   }
 

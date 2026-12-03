@@ -152,8 +152,8 @@ test.describe.serial('Bloco 3 — demandas do gestor atual, divergências e conf
 
     await linha.getByRole('link', { name: /Clínica Bem Viver Ltda/ }).click();
     await expect(page.getByText(/Divergências abertas \(1\)/)).toBeVisible();
-    await expect(page.getByText('Gestor atual: Concluído (informado)')).toBeVisible();
-    await expect(page.getByText('Evidência: Não localizada')).toBeVisible();
+    await expect(page.getByText('Gestor atual: Informado pelo fiscal')).toBeVisible();
+    await expect(page.getByText('Documento: Não localizado')).toBeVisible();
     await print(page, '30-fiscal1-rotina-com-divergencia');
   });
 

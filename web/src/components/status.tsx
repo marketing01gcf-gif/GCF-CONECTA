@@ -62,7 +62,7 @@ const COR_EVIDENCIA: Record<Evidencia, CorBadge> = { NAO_LOCALIZADA: 'cinza', EM
 
 export function BadgeEvidencia({ evidencia }: { evidencia?: string | null }) {
   if (!evidencia) return null;
-  return <Badge cor={COR_EVIDENCIA[evidencia as Evidencia] ?? 'cinza'}>Evidência: {ROTULO_EVIDENCIA[evidencia as Evidencia] ?? evidencia}</Badge>;
+  return <Badge cor={COR_EVIDENCIA[evidencia as Evidencia] ?? 'cinza'}>Documento: {ROTULO_EVIDENCIA[evidencia as Evidencia] ?? evidencia}</Badge>;
 }
 
 const COR_SITUACAO_GESTOR: Record<SituacaoGestor, CorBadge> = { NAO_INFORMADO: 'cinza', PENDENTE: 'ambar', CONCLUIDO_INFORMADO: 'azul' };

@@ -2,7 +2,7 @@ import type { Request } from 'express';
 import { prisma } from '../../lib/prisma';
 import { erro } from '../../lib/erros';
 import { dataDia, formatarData, hoje, somarDias } from '../../lib/datas';
-import { rotuloCompetencia, type AbrangenciaFeriado } from '../../../../shared/dominio';
+import { rotuloCompetencia, textoAlertaPreferencia, type AbrangenciaFeriado } from '../../../../shared/dominio';
 import { obterConfig } from '../config/config.service';
 import { auditar } from '../auditoria/auditoria.service';
 import { notificar } from '../notificacoes/notificacoes.service';
@@ -198,8 +198,9 @@ export async function alertarDatasRecomendadas(dataHoje: Date = hoje()) {
       responsavelId: true,
       competencia: true,
       tipoRotina: { select: { nome: true } },
+      dataRecomendadaOrigem: true,
       rotinaEmpresa: { select: { descricao: true } },
-      empresa: { select: { razaoSocial: true, responsavelFiscalId: true } },
+      empresa: { select: { razaoSocial: true, nomeFantasia: true, responsavelFiscalId: true, preferenciaEntregaTipo: true, preferenciaEntregaValor: true } },
     },
     orderBy: { dataRecomendada: 'asc' },
   });
@@ -216,7 +217,15 @@ export async function alertarDatasRecomendadas(dataHoje: Date = hoje()) {
     avisadas++;
     const nome = `${r.rotinaEmpresa.descricao ? `${r.tipoRotina.nome} — ${r.rotinaEmpresa.descricao}` : r.tipoRotina.nome} ${rotuloCompetencia(r.competencia)}`;
     const situacao = r.evidencia === 'IDENTIFICADA' ? 'documento pronto, ainda não disponibilizado' : 'sem documento identificado';
-    porFiscal.set(destino, [...(porFiscal.get(destino) ?? []), `• ${r.empresa.razaoSocial} — ${nome} — recomendada ${formatarData(r.dataRecomendada)} (${situacao})`]);
+    // Preferência da empresa: o texto do documento do projeto (8.7)
+    const preferencia =
+      r.dataRecomendadaOrigem === 'PREFERENCIA'
+        ? textoAlertaPreferencia(r.empresa, r.empresa.preferenciaEntregaTipo, r.empresa.preferenciaEntregaValor, rotuloCompetencia(r.competencia))
+        : null;
+    const linha = preferencia
+      ? `• ${preferencia} (${nome} — recomendada ${formatarData(r.dataRecomendada)}; ${situacao})`
+      : `• ${r.empresa.razaoSocial} — ${nome} — recomendada ${formatarData(r.dataRecomendada)} (${situacao})`;
+    porFiscal.set(destino, [...(porFiscal.get(destino) ?? []), linha]);
   }
   for (const [usuarioId, linhas] of porFiscal) {
     await notificar([usuarioId], {

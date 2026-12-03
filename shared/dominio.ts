@@ -5,6 +5,9 @@
 export const TIPOS_USUARIO = ['INTERNO', 'EXTERNO'] as const;
 export type TipoUsuario = (typeof TIPOS_USUARIO)[number];
 
+/** Nome oficial do sistema (Bloco 8.7). Em títulos e no logotipo pode aparecer em maiúsculas ("GCF CONECTA"). */
+export const NOME_SISTEMA = 'GCF Conecta';
+
 export const PERFIS_INTERNOS = ['ADMIN', 'GESTOR', 'FISCAL'] as const;
 export type PerfilInterno = (typeof PERFIS_INTERNOS)[number];
 
@@ -59,16 +62,18 @@ export type Evidencia = (typeof EVIDENCIAS)[number];
 export const ORIGENS_ENTREGA = ['MANUAL', 'LOTE', 'CONFERENCIA'] as const;
 export type OrigemEntrega = (typeof ORIGENS_ENTREGA)[number];
 
+// Rótulos com o vocabulário do documento do projeto (Bloco 8.7); os códigos internos não mudam.
 export const ROTULO_SITUACAO_GESTOR: Record<SituacaoGestor, string> = {
   NAO_INFORMADO: 'Não informado',
   PENDENTE: 'Pendente',
-  CONCLUIDO_INFORMADO: 'Concluído (informado)',
+  CONCLUIDO_INFORMADO: 'Informado pelo fiscal',
 };
 
+/** Evidência = o documento correspondente à rotina (as telas mostram "Documento: Não localizado"). */
 export const ROTULO_EVIDENCIA: Record<Evidencia, string> = {
-  NAO_LOCALIZADA: 'Não localizada',
+  NAO_LOCALIZADA: 'Não localizado',
   EM_CONFERENCIA: 'Em conferência',
-  IDENTIFICADA: 'Identificada',
+  IDENTIFICADA: 'Identificado',
   DIVERGENTE: 'Divergente',
 };
 
@@ -81,9 +86,22 @@ export const ROTULO_STATUS_PAGAMENTO: Record<StatusPagamento, string> = {
   NAO_INFORMADO: 'Pagamento não informado',
   INFORMADO: 'Pagamento informado',
   COMPROVANTE_ANEXADO: 'Comprovante anexado',
-  CONFERIDO: 'Comprovante conferido',
-  CONFIRMADO: 'Pagamento confirmado',
+  CONFERIDO: 'Pagamento conferido',
+  CONFIRMADO: 'Pagamento verificado',
 };
+
+/**
+ * Guia vencida sem nenhuma informação de pagamento. Falta de informação não é prova de não pagamento:
+ * por isso "Vencido sem informação", e não "inadimplente" (D126).
+ */
+export const ROTULO_VENCIDO_SEM_INFORMACAO = 'Vencido sem informação';
+
+/** Rótulo do pagamento de uma guia, considerando o vencimento. */
+export function rotuloPagamento(status: string | null | undefined, vencida?: boolean): string | null {
+  if (!status) return null;
+  if (status === 'NAO_INFORMADO' && vencida) return ROTULO_VENCIDO_SEM_INFORMACAO;
+  return ROTULO_STATUS_PAGAMENTO[status as StatusPagamento] ?? status;
+}
 
 /** Mensagem exibida ao cliente quando a guia venceu sem pagamento informado (download bloqueado). */
 export const MENSAGEM_GUIA_VENCIDA =
@@ -283,6 +301,25 @@ export function descreverPreferencia(tipo: string | null | undefined, valor: num
   if (tipo === 'DIAS_ANTES' && valor) return `${valor} dia(s) antes do vencimento`;
   if (tipo === 'PRIMEIRO_DIA_UTIL') return 'no primeiro dia útil após a apuração';
   return null;
+}
+
+/**
+ * Alerta de preferência da empresa (texto do documento do projeto):
+ * "Empresa ABC possui preferência cadastrada para recebimento das guias até o dia 15. A guia da
+ * competência X ainda não foi disponibilizada. Atenção ao prazo personalizado."
+ * Usa o nome fantasia quando houver; não repete "Empresa" se o nome já começa assim.
+ */
+export function textoAlertaPreferencia(
+  empresa: { razaoSocial: string; nomeFantasia?: string | null },
+  tipo: string | null | undefined,
+  valor: number | null | undefined,
+  competencia: string,
+): string | null {
+  const preferencia = descreverPreferencia(tipo, valor);
+  if (!preferencia) return null;
+  const nome = (empresa.nomeFantasia || empresa.razaoSocial).trim();
+  const sujeito = /^empresa\s/i.test(nome) ? nome : `Empresa ${nome}`;
+  return `${sujeito} possui preferência cadastrada para recebimento das guias ${preferencia}. A guia da competência ${competencia} ainda não foi disponibilizada. Atenção ao prazo personalizado.`;
 }
 
 export const ORIGENS_DATA_RECOMENDADA = ['REGRA_GERAL', 'PREFERENCIA'] as const;

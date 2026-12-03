@@ -42,6 +42,8 @@ const ImportacaoEmpresas = lazy(() => import('./pages/interno/ImportacaoEmpresas
 const FilaDocumentos = lazy(() => import('./pages/interno/documentos/FilaDocumentos').then((m) => ({ default: m.FilaDocumentos })));
 const CalendarioInterno = lazy(() => import('./pages/interno/CalendarioInterno').then((m) => ({ default: m.CalendarioInterno })));
 const Indicadores = lazy(() => import('./pages/interno/Indicadores').then((m) => ({ default: m.Indicadores })));
+const ParcelamentosEmBreve = lazy(() => import('./pages/interno/EmBreve').then((m) => ({ default: m.ParcelamentosEmBreve })));
+const MonitorConsistenciaEmBreve = lazy(() => import('./pages/interno/EmBreve').then((m) => ({ default: m.MonitorConsistenciaEmBreve })));
 
 function Privada({ children }: { children: ReactNode }) {
   const { sessao, carregando } = useAuth();
@@ -136,6 +138,8 @@ export function App() {
             <Route path="/interno/padroes-documento" element={<SomenteInterno><PadroesDocumento /></SomenteInterno>} />
             <Route path="/interno/calendario" element={<SomenteInterno><CalendarioInterno /></SomenteInterno>} />
             <Route path="/interno/indicadores" element={<SomenteInterno><Indicadores /></SomenteInterno>} />
+            <Route path="/interno/parcelamentos" element={<SomenteInterno><ParcelamentosEmBreve /></SomenteInterno>} />
+            <Route path="/interno/monitor-consistencia" element={<SomenteInterno><MonitorConsistenciaEmBreve /></SomenteInterno>} />
             <Route path="/interno/rotinas" element={<SomenteInterno><ConfigRotinas /></SomenteInterno>} />
             <Route path="/interno/competencias" element={<SomenteInterno><Competencias /></SomenteInterno>} />
             <Route path="/interno/empresas/importar" element={<SomenteInterno><ImportacaoEmpresas /></SomenteInterno>} />

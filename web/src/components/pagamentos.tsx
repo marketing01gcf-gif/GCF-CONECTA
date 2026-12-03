@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { BadgeCheck, CalendarCheck, FileWarning, Lock, Paperclip, RefreshCw, XCircle } from 'lucide-react';
-import { MENSAGEM_GUIA_VENCIDA, ROTULO_STATUS_PAGAMENTO, type StatusPagamento } from '@shared/dominio';
+import { MENSAGEM_GUIA_VENCIDA, ROTULO_STATUS_PAGAMENTO, rotuloPagamento, type StatusPagamento } from '@shared/dominio';
 import { api, mensagemErro } from '../lib/api';
 import { formatarData, formatarDataHora, hojeIso } from '../lib/formato';
 import type { EntregaCliente } from '../lib/tiposRotinas';
@@ -18,9 +18,16 @@ const COR_PAGAMENTO: Record<StatusPagamento, CorBadge> = {
   CONFIRMADO: 'verdeEscuro',
 };
 
-export function BadgePagamento({ status }: { status?: string | null }) {
+/** Situação do pagamento; guia vencida sem nenhuma informação aparece como "Vencido sem informação" (8.7). */
+export function BadgePagamento({ status, vencida }: { status?: string | null; vencida?: boolean }) {
   if (!status) return null;
-  return <Badge cor={COR_PAGAMENTO[status as StatusPagamento] ?? 'cinza'}>{ROTULO_STATUS_PAGAMENTO[status as StatusPagamento] ?? status}</Badge>;
+  const vencidoSemInformacao = status === 'NAO_INFORMADO' && !!vencida;
+  return (
+    <Badge cor={vencidoSemInformacao ? 'vermelho' : (COR_PAGAMENTO[status as StatusPagamento] ?? 'cinza')}>
+      {vencidoSemInformacao && <FileWarning className="h-3 w-3" />}
+      {rotuloPagamento(status, vencida)}
+    </Badge>
+  );
 }
 
 export function BadgeGuiaVencida() {
@@ -103,8 +110,8 @@ export function PagamentoGuiaCliente({ empresaId, entrega }: { empresaId: string
       )}
       {p.controle && (
         <div className="flex flex-wrap items-center gap-2 text-xs text-texto-secundario">
-          <BadgePagamento status={p.status} />
-          {entrega.vencida && !vencidaSemPagamento && <BadgeGuiaVencida />}
+          <BadgePagamento status={p.status} vencida={entrega.vencida} />
+          {entrega.vencida && !vencidaSemPagamento && p.status !== 'NAO_INFORMADO' && <BadgeGuiaVencida />}
           {p.data && <span>Pago em {formatarData(p.data)}</span>}
           {p.podeInformar && (
             <Botao tamanho="sm" variante="secundario" icone={<CalendarCheck className="h-4 w-4" />} onClick={() => setModal('informar')}>
@@ -294,7 +301,7 @@ export function PagamentoGuiaInterno({ entrega, podeOperar, aoAtualizar }: { ent
   const acao = useMutation({
     mutationFn: ({ caminho, corpo }: { caminho: string; corpo?: unknown }) => api.post(caminho, corpo),
     onSuccess: (_r, v) => {
-      toast('sucesso', v.caminho.endsWith('conferir') ? 'Comprovante conferido.' : v.caminho.endsWith('confirmar') ? 'Pagamento confirmado.' : v.caminho.endsWith('recusar') ? 'Informação recusada. O cliente foi avisado.' : 'Pedido encerrado.');
+      toast('sucesso', v.caminho.endsWith('conferir') ? 'Pagamento conferido.' : v.caminho.endsWith('confirmar') ? 'Pagamento verificado.' : v.caminho.endsWith('recusar') ? 'Informação recusada. O cliente foi avisado.' : 'Pedido encerrado.');
       setRecusar(false);
       setMotivo('');
       setEncerrar(null);
@@ -318,8 +325,7 @@ export function PagamentoGuiaInterno({ entrega, podeOperar, aoAtualizar }: { ent
           <span className="text-xs text-texto-secundario">Sem controle de pagamento (guia anterior ao controle).</span>
         ) : (
           <>
-            <BadgePagamento status={s} />
-            {entrega.vencida && s === 'NAO_INFORMADO' && <BadgeGuiaVencida />}
+            <BadgePagamento status={s} vencida={entrega.vencida} />
           </>
         )}
       </div>
@@ -355,13 +361,13 @@ export function PagamentoGuiaInterno({ entrega, podeOperar, aoAtualizar }: { ent
         <div className="mt-2 flex flex-wrap gap-2">
           {s === 'COMPROVANTE_ANEXADO' && (
             <Botao tamanho="sm" variante="secundario" icone={<BadgeCheck className="h-4 w-4" />} carregando={acao.isPending && acao.variables?.caminho === `${base}/conferir`} onClick={() => acao.mutate({ caminho: `${base}/conferir` })}>
-              Conferir comprovante
+              Conferir pagamento
             </Botao>
           )}
           {['INFORMADO', 'COMPROVANTE_ANEXADO', 'CONFERIDO'].includes(s) && (
             <>
               <Botao tamanho="sm" variante="sucesso" icone={<BadgeCheck className="h-4 w-4" />} carregando={acao.isPending && acao.variables?.caminho === `${base}/confirmar`} onClick={() => acao.mutate({ caminho: `${base}/confirmar` })}>
-                Confirmar pagamento
+                Verificar pagamento
               </Botao>
               <Botao tamanho="sm" variante="secundario" icone={<XCircle className="h-4 w-4" />} onClick={() => setRecusar(true)}>
                 Recusar

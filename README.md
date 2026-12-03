@@ -1,6 +1,6 @@
-# Portal de Acompanhamento Fiscal — GCF
+# GCF Conecta — Grupo Conceito Fiscal
 
-Portal web do **Grupo Conceito Fiscal** para centralizar a comunicação operacional da área fiscal com os clientes.
+O **GCF Conecta** é o portal web do **Grupo Conceito Fiscal** para centralizar a comunicação operacional da área fiscal com os clientes.
 
 - **O cliente** acompanha as rotinas fiscais de cada CNPJ, envia documentos, baixa guias e confirma o recebimento.
 - **A equipe** controla prazos, analisa documentos, executa as apurações e publica as entregas.
@@ -16,7 +16,7 @@ O cliente **nunca** altera status internos. O portal **não** calcula impostos n
 6. calendário preventivo: data recomendada, preferência de recebimento da empresa e feriados;
 7. painéis e indicadores: visão geral da equipe (Fiscal × Administrador/Gestor), indicadores do processo e painel do cliente.
 
-Fora do escopo desta atualização: PWA, envio por WhatsApp, integração direta com o gestor/Domínio, parcelamentos detalhados (ver a recomendação no fim do `DECISOES.md`), monitor de consistência fiscal, ISS municipal com credenciais e rotinas de Lucro Presumido/Real.
+Fora do escopo desta atualização: PWA, envio por WhatsApp, integração direta com o gestor/Domínio, parcelamentos detalhados (ver a recomendação no fim do `DECISOES.md`) e monitor de consistência fiscal (os dois aparecem no menu do Administrador e do Gestor como "Em breve", D144), ISS municipal com credenciais e rotinas de Lucro Presumido/Real.
 
 > Decisões de projeto: [`DECISOES.md`](DECISOES.md) · API: [`docs/API.md`](docs/API.md) · Arquitetura e integrações: [`docs/ARQUITETURA.md`](docs/ARQUITETURA.md)
 
@@ -116,7 +116,7 @@ O caso da especificação já vem montado: a Empresa Alfa, na competência 11/20
 npm test
 ```
 
-São 22 arquivos e 187 testes (Vitest + Supertest, banco próprio). Cobrem:
+São 23 arquivos e 193 testes (Vitest + Supertest, banco próprio). Cobrem:
 - autenticação: cadastro, bloqueio por tentativas, CSRF, sessões, recuperação de senha e MFA;
 - vínculos e convites;
 - **isolamento multiempresa**: a Alfa não lista, baixa, envia nem confirma nada da Beta por nenhuma rota, mesmo trocando IDs na URL ou no corpo;
@@ -126,16 +126,16 @@ São 22 arquivos e 187 testes (Vitest + Supertest, banco próprio). Cobrem:
 - documentos: o exemplo da Alfa, complemento e versionamento;
 - importação, calendário, indicadores e eventos;
 - Blocos 1–7: responsabilidade por grupo, evidência e rastreio, demandas/divergências/conferência, lote de documentos (DAS sintético), pagamentos e guia vencida, calendário preventivo e feriados, visão geral, indicadores do processo e painel do cliente por perfil;
-- Bloco 8: contraste do tema escuro (todos os pares de cor usados nas telas) e a lógica do fundo de partículas das telas públicas.
+- Bloco 8: contraste do tema escuro (todos os pares de cor usados nas telas), a lógica do fundo de partículas das telas públicas, o nome "GCF Conecta", os rótulos do documento do projeto, o alerta de preferência da empresa e a regra geral da data recomendada (20/04/2027 → 16/04/2027).
 
-Testes de ponta a ponta (Playwright, `npm run e2e`): 7 roteiros e 42 cenários com os usuários do seed, um por bloco, com prints de cada etapa em `e2e/prints/` (fora do git). O roteiro `07-visual` grava os prints da identidade visual em `e2e/prints/visual/` (`VISUAL_ETAPA=antes` ou `depois`, padrão "depois").
+Testes de ponta a ponta (Playwright, `npm run e2e`): 8 roteiros e 46 cenários com os usuários do seed, um por bloco, com prints de cada etapa em `e2e/prints/` (fora do git). O roteiro `07-visual` grava os prints da identidade visual em `e2e/prints/visual/` (`VISUAL_ETAPA=antes` ou `depois`, padrão "depois").
 
 ## Deploy na Hostinger (Web App Node.js, upload de ZIP)
 
 1. **Gere o pacote** no seu computador:
    ```bash
    npm install
-   npm run pacote      # → pacote/portal-fiscal-gcf-<versão>-<data>.zip
+   npm run pacote      # → pacote/gcf-conecta-<versão>-<data>.zip
    ```
    O ZIP traz `dist/` pronto, `prisma/` (schema e migrations), `package.json`, `package-lock.json`, `.env.example` e a documentação. Ele **não** traz `node_modules`, `.env`, banco de dados nem arquivos enviados.
 2. No hPanel, crie (ou abra) o site do tipo **aplicação Node.js** e escolha o envio por **arquivo ZIP**. Os nomes dos campos podem variar conforme a versão do painel.
@@ -213,5 +213,6 @@ Todas podem ser executadas manualmente em *Configurações → Rotinas automáti
 ## Identidade visual
 
 - **Cores (tema escuro):** tokens semânticos no `@theme` de `web/src/index.css` — `fundo`, `superficie`, `superficie-elevada`, `borda`, `texto`, `texto-secundario`, `destaque`, `destaque-hover` e outros (D134). As cores de status (sucesso, atenção, perigo, informação, em andamento) mantêm o significado (D135). As cores dos gráficos e do calendário ficam em `web/src/lib/tema.ts` (D136). O fundo das telas públicas (login, cadastro, senha e MFA) é uma rede de partículas em canvas (D138), com a lógica em `web/src/lib/redeParticulas.ts`. Depois de mudar qualquer cor, rode `npm run contraste`.
+- **Nome:** "GCF Conecta" (`NOME_SISTEMA` em `shared/dominio.ts`; em títulos e no logotipo aparece em maiúsculas). Ficaram com o nome antigo, de propósito, os modelos de e-mail e o remetente padrão (com outras pessoas da equipe), o nome do pacote npm e o do processo no PM2 (D140).
 - **Logo:** substitua `web/public/logo.svg`.
 - **Nome nos e-mails:** `server/src/modules/notificacoes/templates.ts`.

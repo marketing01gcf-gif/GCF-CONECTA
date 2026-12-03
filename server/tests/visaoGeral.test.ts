@@ -145,7 +145,7 @@ describe('Bloco 7 — visão geral (operação e gestão) e painel do cliente', 
     ids.guiaAlfa = await publicar(ana, ids.dasAlfa, 'DAS Alfa');
     ids.guiaBeta = await publicar(ana, ids.dasBeta, 'DAS Beta');
     ids.guiaGama = await publicar(bruno, ids.dasGama, 'DAS Gama');
-    // Alfa: guia vencida ontem sem pagamento (inadimplência); Beta: pagamento informado (a conferir); Gama: no prazo
+    // Alfa: guia vencida ontem sem informação de pagamento; Beta: pagamento informado (a conferir); Gama: no prazo
     await prisma.entrega.update({ where: { id: ids.guiaAlfa }, data: { vencimento: somarDias(agora, -1) } });
     await prisma.entrega.update({ where: { id: ids.guiaBeta }, data: { pagamentoStatus: 'INFORMADO', pagamentoInformadoEm: new Date(), visualizadaEm: new Date() } });
     // Divergência crítica na Gama (carteira do Bruno)

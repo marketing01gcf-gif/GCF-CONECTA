@@ -2,7 +2,7 @@ import type { Request } from 'express';
 import { prisma } from '../../lib/prisma';
 import { erro } from '../../lib/erros';
 import { hoje } from '../../lib/datas';
-import { descreverPreferencia, rotuloCompetencia, type StatusRotina } from '../../../../shared/dominio';
+import { descreverPreferencia, rotuloCompetencia, textoAlertaPreferencia, type StatusRotina } from '../../../../shared/dominio';
 import { podeOperarEmpresa } from '../acesso/acesso.service';
 import { auditar } from '../auditoria/auditoria.service';
 import { arquivoPublico } from '../arquivos/arquivos.service';
@@ -88,6 +88,11 @@ export async function detalheInterno(req: Request, id: string) {
     etapa: etapaReal({ status: r.status, entregas: r.entregas.map(paraEtapa) }),
     alertaVencimento: (await calendariosPara([r.vencimentoFiscal]))(r.empresa).alertaVencimento(r.vencimentoFiscal),
     preferenciaEntrega: descreverPreferencia(r.empresa.preferenciaEntregaTipo, r.empresa.preferenciaEntregaValor),
+    // Data recomendada vinda da preferência da empresa e guia ainda não disponibilizada (texto do documento, 8.7)
+    alertaPreferencia:
+      r.dataRecomendadaOrigem === 'PREFERENCIA' && !r.disponibilizadoEm
+        ? textoAlertaPreferencia(r.empresa, r.empresa.preferenciaEntregaTipo, r.empresa.preferenciaEntregaValor, rotuloCompetencia(r.competencia))
+        : null,
     entregas: r.entregas.map((e) => ({
       ...e,
       prontaParaEnvio: !e.canceladaEm && !e.disponibilizadaEm,

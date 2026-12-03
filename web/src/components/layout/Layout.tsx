@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation, useMatch, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  Activity,
   Bell,
   Building2,
   CalendarDays,
@@ -14,6 +15,7 @@ import {
   Gauge,
   Inbox,
   KeyRound,
+  Landmark,
   LayoutDashboard,
   LineChart,
   ListChecks,
@@ -32,12 +34,15 @@ import { formatarCnpj } from '../../lib/formato';
 import { cx } from '../ui';
 import { lerEmpresaAtual, salvarEmpresaAtual } from '../../lib/empresaAtual';
 import type { EmpresaAcesso } from '../../lib/tipos';
+import { podeVerEmBreve } from '../../pages/interno/EmBreve';
+import { NOME_SISTEMA } from '@shared/dominio';
 
 interface ItemMenu {
   para: string;
   rotulo: string;
   icone: ReactNode;
   fim?: boolean;
+  emBreve?: boolean;
 }
 
 function useEmpresaDaRota(empresas: EmpresaAcesso[]): EmpresaAcesso | null {
@@ -78,6 +83,11 @@ export function Layout() {
     if (tem('vinculo.visualizar')) itens.push({ para: '/interno/vinculos', rotulo: 'Acessos de clientes', icone: <KeyRound className={i} /> });
     if (tem('usuario.visualizar')) itens.push({ para: '/interno/usuarios', rotulo: 'Usuários', icone: <Users className={i} /> });
     if (tem('indicadores.visualizar')) itens.push({ para: '/interno/indicadores', rotulo: 'Indicadores', icone: <LineChart className={i} /> });
+    // Módulos "Em breve" (8.9): só Administrador e Gestor
+    if (podeVerEmBreve(sessao?.usuario.perfilInterno)) {
+      itens.push({ para: '/interno/parcelamentos', rotulo: 'Parcelamentos', icone: <Landmark className={i} />, emBreve: true });
+      itens.push({ para: '/interno/monitor-consistencia', rotulo: 'Monitor de consistência', icone: <Activity className={i} />, emBreve: true });
+    }
     if (tem('auditoria.visualizar')) itens.push({ para: '/interno/auditoria', rotulo: 'Auditoria', icone: <ShieldCheck className={i} /> });
     if (tem('config.gerenciar')) itens.push({ para: '/interno/configuracoes', rotulo: 'Configurações', icone: <Settings className={i} /> });
   } else {
@@ -106,6 +116,7 @@ export function Layout() {
         >
           {item.icone}
           {item.rotulo}
+          {item.emBreve && <span className="ml-auto shrink-0 rounded-full bg-superficie-elevada px-1.5 py-0.5 whitespace-nowrap text-[10px] font-semibold tracking-wide text-texto-secundario uppercase ring-1 ring-borda-forte ring-inset">Em breve</span>}
         </NavLink>
       ))}
       <button
@@ -167,7 +178,7 @@ export function Layout() {
           <Outlet />
         </main>
         <footer className="px-6 py-4 text-center text-xs text-texto-terciario">
-          Portal de Acompanhamento Fiscal · Grupo Conceito Fiscal ·{' '}
+          {NOME_SISTEMA} · Grupo Conceito Fiscal ·{' '}
           <Link to="/termos" className="hover:underline">
             Termo de uso e privacidade
           </Link>
@@ -182,7 +193,7 @@ function Marca({ interno }: { interno: boolean }) {
     <Link to={interno ? '/interno' : '/'} className="flex items-center gap-3 px-5 py-4">
       <img src="/logo.svg" alt="" className="h-9 w-9" />
       <div className="leading-tight">
-        <p className="text-sm font-bold text-destaque">Portal Fiscal</p>
+        <p className="text-sm font-bold tracking-wide text-destaque uppercase">{NOME_SISTEMA}</p>
         <p className="text-xs text-texto-secundario">Grupo Conceito Fiscal</p>
       </div>
     </Link>
@@ -254,7 +265,7 @@ function SinoNotificacoes() {
   });
   const n = data?.naoLidas ?? 0;
   useEffect(() => {
-    document.title = n > 0 ? `(${n}) Portal Fiscal GCF` : 'Portal Fiscal GCF';
+    document.title = n > 0 ? `(${n}) ${NOME_SISTEMA}` : NOME_SISTEMA;
   }, [n]);
   return (
     <Link

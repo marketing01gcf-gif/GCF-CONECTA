@@ -96,16 +96,16 @@ test.describe.serial('Bloco 5 — pagamento de guias e guia vencida', () => {
     await print(page, '53-financeiro-pagamento-informado');
   });
 
-  test('fiscal1: confere e confirma o comprovante da Beta; recusa a informação da Alfa com motivo', async ({ page }) => {
+  test('fiscal1: confere e verifica o pagamento da Beta; recusa a informação da Alfa com motivo', async ({ page }) => {
     await entrar(page, 'fiscal1@gcf.local');
     await page.goto(`/interno/rotinas/${await rotinaInterna(page, '2026-10', 'Empresa Beta', 'SIMPLES_DAS')}`);
     const pagamento = page.getByTestId('pagamento-guia').filter({ hasText: 'Comprovante anexado' }).first();
     await expect(pagamento).toContainText('comprovante-pagamento.pdf');
     await print(page, '54-fiscal1-comprovante-anexado');
-    await pagamento.getByRole('button', { name: 'Conferir comprovante' }).click();
-    await expect(page.getByTestId('pagamento-guia').first()).toContainText('Comprovante conferido');
-    await page.getByTestId('pagamento-guia').first().getByRole('button', { name: 'Confirmar pagamento' }).click();
-    await expect(page.getByTestId('pagamento-guia').first()).toContainText('Pagamento confirmado');
+    await pagamento.getByRole('button', { name: 'Conferir pagamento' }).click();
+    await expect(page.getByTestId('pagamento-guia').first()).toContainText('Pagamento conferido');
+    await page.getByTestId('pagamento-guia').first().getByRole('button', { name: 'Verificar pagamento' }).click();
+    await expect(page.getByTestId('pagamento-guia').first()).toContainText('Pagamento verificado');
     await print(page, '55-fiscal1-pagamento-confirmado');
 
     await page.goto(`/interno/rotinas/${informada.rotina.id}`);
