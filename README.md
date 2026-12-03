@@ -136,7 +136,7 @@ Quem abrir a tela errada com a senha certa recebe o aviso com o link para a tela
 npm test
 ```
 
-São 27 arquivos e 233 testes (Vitest + Supertest, banco próprio). Cobrem:
+São 28 arquivos e 243 testes (Vitest + Supertest, banco próprio). Cobrem:
 - autenticação: cadastro, bloqueio por tentativas, CSRF, sessões, recuperação de senha e MFA;
 - vínculos e convites;
 - **isolamento multiempresa**: a Alfa não lista, baixa, envia nem confirma nada da Beta por nenhuma rota, mesmo trocando IDs na URL ou no corpo — com um teste que percorre **todas** as rotas `/api/cliente` (ver [Isolamento entre empresas](#isolamento-entre-empresas));
@@ -146,9 +146,9 @@ São 27 arquivos e 233 testes (Vitest + Supertest, banco próprio). Cobrem:
 - documentos: o exemplo da Alfa, complemento e versionamento;
 - importação, calendário, indicadores e eventos;
 - Blocos 1–7: responsabilidade por grupo, evidência e rastreio, demandas/divergências/conferência, lote de documentos (DAS sintético), pagamentos e guia vencida, calendário preventivo e feriados, visão geral, indicadores do processo e painel do cliente por perfil;
-- Bloco 8: contraste do tema escuro (todos os pares de cor usados nas telas), a lógica do fundo de partículas das telas públicas, o nome "GCF Conecta", o login separado da equipe e do cliente, os rótulos do documento do projeto, o alerta de preferência da empresa, a regra geral da data recomendada (20/04/2027 → 16/04/2027), a reconciliação da competência (precedência, soma que fecha, "Não classificadas" com a lista e o painel com a mesma regra) e o selo "Novo" dos documentos do cliente (antes/depois de abrir a rotina, ver ou baixar; permissão `entrega.visualizar`; isolamento), a Central de documentos por perfil (Responsável, Financeiro só com "Disponibilizados pelo escritório", Administrativo só com os pedidos) e o contraste do selo da logo.
+- Bloco 8: contraste do tema escuro (todos os pares de cor usados nas telas), a lógica do fundo de partículas das telas públicas, o nome "GCF Conecta", o login separado da equipe e do cliente, os rótulos do documento do projeto, o alerta de preferência da empresa, a regra geral da data recomendada (20/04/2027 → 16/04/2027), a reconciliação da competência (precedência, soma que fecha, "Não classificadas" com a lista e o painel com a mesma regra) e o selo "Novo" dos documentos do cliente (antes/depois de abrir a rotina, ver ou baixar; permissão `entrega.visualizar`; isolamento), a Central de documentos por perfil (Responsável, Financeiro só com "Disponibilizados pelo escritório", Administrativo só com os pedidos), o contraste do selo da logo e as três saídas do grupo dividido (manter, reorganizar, continuar mesmo assim — ver [Grupo dividido](#grupo-dividido-as-três-saídas)).
 
-Testes de ponta a ponta (Playwright, `npm run e2e`): 12 roteiros e 65 cenários com os usuários do seed, um por bloco, com prints de cada etapa em `e2e/prints/` (fora do git). O roteiro `11-responsividade` percorre as telas de cada perfil em 360 a 1920 px (e 683 px = zoom de 200%) e falha com rolagem lateral, elemento cortado na borda ou alvo de toque menor que 44x44 px (D163). O roteiro `07-visual` grava os prints da identidade visual em `e2e/prints/visual/` (`VISUAL_ETAPA=antes` ou `depois`, padrão "depois").
+Testes de ponta a ponta (Playwright, `npm run e2e`): 13 roteiros e 68 cenários com os usuários do seed, um por bloco, com prints de cada etapa em `e2e/prints/` (fora do git). O roteiro `11-responsividade` percorre as telas de cada perfil em 360 a 1920 px (e 683 px = zoom de 200%) e falha com rolagem lateral, elemento cortado na borda ou alvo de toque menor que 44x44 px (D163). O roteiro `07-visual` grava os prints da identidade visual em `e2e/prints/visual/` (`VISUAL_ETAPA=antes` ou `depois`, padrão "depois").
 
 ## Isolamento entre empresas
 
@@ -173,6 +173,25 @@ npm run build && npx playwright test e2e/12-isolamento.spec.ts   # telas: seleto
 - O teste do Vitest monta as empresas X e Y e quatro usuários: um só da X, um só da Y, um da X (Responsável) e da Y (Financeiro) e um com vínculo removido. Ele **lê as rotas realmente montadas em `/api/cliente`** e ataca cada uma com ids da Y: tudo 404, nada da Y na resposta e nada da Y alterado. **Rota ou parâmetro novo sem caso de isolamento faz o teste falhar.** Para incluir uma rota nova, acrescente-a em `CASOS` (e o parâmetro novo em `idDaY`) no próprio arquivo.
 - Também cobre: downloads, lista de empresas, painel, calendário, Central e notificações sem nada da outra empresa; perfil por empresa; avisos e "e-mails" (canal de teste) só para quem deve; alertas diários um por empresa; vínculo removido em sessão aberta; guia com CNPJ de outra empresa bloqueada (publicação e conferência); envio do cliente com confirmação.
 - Prints do e2e: `e2e/prints/150` a `157-isolamento-*.png`.
+
+## Grupo dividido: as três saídas
+
+Quando uma troca de responsável deixaria um grupo empresarial com mais de um fiscal (ficha da empresa, cadastro, redistribuição ou responsável do grupo), o portal mostra o alerta **"Possível conflito de responsabilidade"** com três opções (D171–D176 em `DECISOES.md`):
+
+| Opção | O que acontece | Quem pode |
+|---|---|---|
+| **1. Manter o grupo com o fiscal atual** | A troca é cancelada; o grupo e a empresa continuam com o fiscal atual. O restante da operação segue (outras alterações da ficha, outras empresas da redistribuição). | Quem pode fazer a operação (Gestor ou Administrador) |
+| **2. Reorganizar o grupo** | O grupo inteiro passa para o novo fiscal — o responsável do grupo e todas as empresas — e as exceções deixam de existir. Exige motivo. | Gestor ou Administrador |
+| **3. Continuar mesmo assim** | A empresa fica como exceção autorizada e o grupo fica dividido (como no Bloco 1). Exige motivo. | Só o Administrador |
+
+As três ficam no **histórico de responsabilidade** (ficha da empresa e ficha do grupo, com os selos "Grupo mantido", "Grupo reorganizado" e "Divisão autorizada") e na **auditoria** (`responsabilidade.grupo_mantido`, `responsabilidade.grupo_reorganizado`, `responsabilidade.divisao_autorizada`). "Voltar" fecha o alerta sem registrar nada, para corrigir o formulário.
+
+**Como testar**
+```bash
+npx vitest run server/tests/responsabilidade   # Bloco 1 + as três saídas (dados sintéticos)
+npm run build && npx playwright test e2e/01-blocos-1-2.spec.ts e2e/13-grupo-dividido.spec.ts
+```
+Prints do e2e: `e2e/prints/160` a `166-grupo-dividido-*.png` (e `03`/`04`/`05` para a exceção do Administrador).
 
 ## Deploy na Hostinger (Web App Node.js, upload de ZIP)
 

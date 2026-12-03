@@ -30,10 +30,16 @@ export const zEmpresa = z.object({
   preferenciaEntregaObservacao: zTextoOpcional(500),
 });
 
-/** Confirmação de divisão de grupo entre responsáveis (somente Administrador, com motivo). */
+/**
+ * Saída do alerta de conflito de responsabilidade (Bloco 1 + 8.5):
+ * `resolucaoConflito` MANTER | REORGANIZAR (+ motivoResolucao) | EXCECAO (+ motivo, só Administrador).
+ * `confirmarDivisao` + `motivoDivisao` continua valendo como EXCECAO.
+ */
 const zDivisao = z.object({
   confirmarDivisao: z.union([z.boolean(), z.enum(['true', 'false']).transform((v) => v === 'true')]).optional(),
   motivoDivisao: zTextoOpcional(500),
+  resolucaoConflito: z.enum(responsabilidade.RESOLUCOES_CONFLITO).optional(),
+  motivoResolucao: zTextoOpcional(500),
 });
 
 export const rotasEmpresasInterno = Router();

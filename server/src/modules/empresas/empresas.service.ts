@@ -8,7 +8,18 @@ import type { Regime } from '../../../../shared/dominio';
 import { auditar } from '../auditoria/auditoria.service';
 import { filtroCarteira } from '../acesso/acesso.service';
 import { vincularSolicitacoesOrfas } from '../vinculos/vinculos.service';
-import { avaliarConflitos, exigirAutorizacaoDivisao, registrarMudancaEmpresa, resumoGrupos, type PedidoDivisao } from './responsabilidade.service';
+import {
+  avaliarConflitos,
+  decidirConflito,
+  marcaReorganizacao,
+  motivoDaExcecao,
+  registrarGrupoMantido,
+  registrarMudancaEmpresa,
+  reorganizarGrupos,
+  resumoGrupos,
+  type DecisaoConflito,
+  type PedidoDivisao,
+} from './responsabilidade.service';
 import { recalcularDatasRecomendadas } from '../preventivo/preventivo.service';
 import type { PreferenciaEntrega } from '../../../../shared/dominio';
 
@@ -132,9 +143,14 @@ export async function criarEmpresa(req: Request | undefined, dados: DadosEmpresa
   const conflitos = await avaliarConflitos([
     { empresaId: null, razaoSocial: dados.razaoSocial, responsavelAtualId: null, grupoAtualId: null, novoResponsavelId: dados.responsavelFiscalId ?? null, novoGrupoId: dados.grupoId ?? null },
   ]);
-  const motivoDivisao = exigirAutorizacaoDivisao(req, conflitos, divisao);
+  const decisao = await decidirConflito(req, conflitos, divisao);
+  // 8.5 — Manter: a empresa nova segue o fiscal atual do grupo
+  if (decisao.tipo === 'MANTER') dados = { ...dados, responsavelFiscalId: conflitos[0].responsavelGrupo.id };
+  const motivoDivisao = motivoDaExcecao(decisao);
   const preferencia = normalizarPreferencia(dados.preferenciaEntregaTipo, dados.preferenciaEntregaValor);
   const empresa = await prisma.$transaction(async (tx) => {
+    // 8.5 — Reorganizar: o grupo inteiro passa para o fiscal da empresa nova (antes de gravá-la)
+    await reorganizarGrupos(tx, req, decisao, 'CADASTRO');
     const e = await tx.empresa.create({
       data: {
         ...dados,
@@ -146,7 +162,8 @@ export async function criarEmpresa(req: Request | undefined, dados: DadosEmpresa
         busca: montarBusca({ ...dados, cnpj }),
       },
     });
-    await registrarMudancaEmpresa(tx, req, { empresaId: e.id, anteriorId: null, origem: 'CADASTRO', motivoDivisao });
+    await registrarMudancaEmpresa(tx, req, { empresaId: e.id, anteriorId: null, origem: 'CADASTRO', motivoDivisao, ...marcaReorganizacao(decisao) });
+    await registrarGrupoMantido(tx, req, decisao, 'CADASTRO', e.id);
     return e;
   });
   await vincularSolicitacoesOrfas(empresa.id, cnpj);
@@ -176,7 +193,14 @@ export async function atualizarEmpresa(req: Request | undefined, id: string, dad
       novoGrupoId: dados.grupoId !== undefined ? dados.grupoId : atual.grupoId,
     },
   ]);
-  const motivoDivisao = exigirAutorizacaoDivisao(req, conflitos, divisao);
+  const decisao = await decidirConflito(req, conflitos, divisao);
+  if (decisao.tipo === 'MANTER') {
+    // 8.5 — Manter: a troca (de responsável e/ou de grupo) é cancelada; as demais alterações seguem
+    dados = { ...dados };
+    delete dados.responsavelFiscalId;
+    delete dados.grupoId;
+  }
+  const motivoDivisao = motivoDaExcecao(decisao);
   const mesclado = { ...atual, ...dados };
   // Preferência de entrega (Bloco 6): tipo e valor validados em conjunto
   // (a tela envia o formulário inteiro: só conta o que mudou de fato)
@@ -191,6 +215,7 @@ export async function atualizarEmpresa(req: Request | undefined, id: string, dad
       }
     : {};
   const empresa = await prisma.$transaction(async (tx) => {
+    await reorganizarGrupos(tx, req, decisao, 'FICHA', new Set([id]));
     await tx.empresa.update({
       where: { id },
       data: {
@@ -200,7 +225,8 @@ export async function atualizarEmpresa(req: Request | undefined, id: string, dad
         busca: montarBusca(mesclado),
       },
     });
-    await registrarMudancaEmpresa(tx, req, { empresaId: id, anteriorId: atual.responsavelFiscalId, origem: 'FICHA', motivoDivisao });
+    await registrarMudancaEmpresa(tx, req, { empresaId: id, anteriorId: atual.responsavelFiscalId, origem: 'FICHA', motivoDivisao, ...marcaReorganizacao(decisao) });
+    await registrarGrupoMantido(tx, req, decisao, 'FICHA');
     return tx.empresa.findUniqueOrThrow({ where: { id } });
   });
   const antes: Record<string, unknown> = {};
@@ -219,34 +245,47 @@ export async function listarGrupos(f: { divididos?: boolean } = {}) {
 
 /** Cria/renomeia o grupo e (opcionalmente) define as empresas que fazem parte dele. */
 export async function salvarGrupo(req: Request, id: string | null, nome: string, empresaIds?: string[], divisao: PedidoDivisao = {}) {
-  let motivoDivisao: string | null = null;
+  let decisao: DecisaoConflito = { tipo: 'NENHUM' };
   let anteriores: { id: string; responsavelFiscalId: string | null; grupoId: string | null }[] = [];
+  let emConflito = new Set<string>();
   if (id && empresaIds) {
-    const entrando = await prisma.empresa.findMany({
+    let entrando = await prisma.empresa.findMany({
       where: { id: { in: empresaIds } },
       select: { id: true, razaoSocial: true, responsavelFiscalId: true, grupoId: true },
     });
     const conflitos = await avaliarConflitos(
       entrando.map((e) => ({ empresaId: e.id, razaoSocial: e.razaoSocial, responsavelAtualId: e.responsavelFiscalId, grupoAtualId: e.grupoId, novoResponsavelId: e.responsavelFiscalId, novoGrupoId: id })),
     );
-    motivoDivisao = exigirAutorizacaoDivisao(req, conflitos, divisao);
+    decisao = await decidirConflito(req, conflitos, divisao);
+    emConflito = new Set(conflitos.map((c) => c.empresaId).filter((x): x is string => !!x));
+    if (decisao.tipo === 'MANTER') {
+      // 8.5 — Manter: as empresas em conflito não entram no grupo (cada uma segue como estava)
+      empresaIds = empresaIds.filter((x) => !emConflito.has(x));
+      entrando = entrando.filter((e) => !emConflito.has(e.id));
+    }
     anteriores = entrando;
   }
+  const motivoDivisao = motivoDaExcecao(decisao);
   const grupo = await prisma.$transaction(async (tx) => {
     const g = id ? await tx.grupoEmpresarial.update({ where: { id }, data: { nome } }) : await tx.grupoEmpresarial.create({ data: { nome } });
     if (empresaIds) {
       const saindo = await tx.empresa.findMany({ where: { grupoId: g.id, id: { notIn: empresaIds } }, select: { id: true, responsavelFiscalId: true } });
       await tx.empresa.updateMany({ where: { id: { in: saindo.map((e) => e.id) } }, data: { grupoId: null } });
       await tx.empresa.updateMany({ where: { id: { in: empresaIds } }, data: { grupoId: g.id } });
+      // 8.5 — Reorganizar: com o grupo já montado (sem quem saiu, com quem entrou), todos passam para o
+      // novo fiscal; as empresas em conflito já estão com ele e são registradas logo abaixo
+      await reorganizarGrupos(tx, req, decisao, 'GRUPO', emConflito);
       for (const e of saindo) await registrarMudancaEmpresa(tx, req, { empresaId: e.id, anteriorId: e.responsavelFiscalId, origem: 'GRUPO' });
       for (const e of anteriores) {
         if (e.grupoId === g.id) continue;
-        await registrarMudancaEmpresa(tx, req, { empresaId: e.id, anteriorId: e.responsavelFiscalId, origem: 'GRUPO', motivoDivisao });
+        if (decisao.tipo === 'REORGANIZAR' && !emConflito.has(e.id)) continue; // já registrada pela reorganização
+        await registrarMudancaEmpresa(tx, req, { empresaId: e.id, anteriorId: e.responsavelFiscalId, origem: 'GRUPO', motivoDivisao, ...(emConflito.has(e.id) ? marcaReorganizacao(decisao) : {}) });
       }
+      await registrarGrupoMantido(tx, req, decisao, 'GRUPO');
     }
     return g;
   });
-  await auditar({ req, acao: id ? 'grupo.atualizado' : 'grupo.criado', entidade: 'GrupoEmpresarial', entidadeId: grupo.id, depois: { nome, empresaIds, motivoDivisao } });
+  await auditar({ req, acao: id ? 'grupo.atualizado' : 'grupo.criado', entidade: 'GrupoEmpresarial', entidadeId: grupo.id, depois: { nome, empresaIds, decisao: decisao.tipo, motivoDivisao } });
   return grupo;
 }
 
@@ -260,17 +299,37 @@ export async function redistribuirCarteira(req: Request, empresaIds: string[], r
   const conflitos = await avaliarConflitos(
     empresas.map((e) => ({ empresaId: e.id, razaoSocial: e.razaoSocial, responsavelAtualId: e.responsavelFiscalId, grupoAtualId: e.grupoId, novoResponsavelId: responsavelId, novoGrupoId: e.grupoId })),
   );
-  const motivoDivisao = exigirAutorizacaoDivisao(req, conflitos, divisao);
+  const decisao = await decidirConflito(req, conflitos, divisao);
+  const motivoDivisao = motivoDaExcecao(decisao);
   const emConflito = new Set(conflitos.map((c) => c.empresaId));
+  // 8.5 — Manter: as empresas em conflito ficam como estão; as demais são redistribuídas
+  const aplicar = decisao.tipo === 'MANTER' ? empresas.filter((e) => !emConflito.has(e.id)) : empresas;
+  // Reorganizar: as empresas selecionadas dos grupos reorganizados também levam a marca (inclusive a exceção desfeita)
+  const gruposReorganizados = new Set(decisao.tipo === 'REORGANIZAR' ? decisao.grupos.map((g) => g.grupo.id) : []);
   await prisma.$transaction(
     async (tx) => {
-      await tx.empresa.updateMany({ where: { id: { in: empresas.map((e) => e.id) } }, data: { responsavelFiscalId: responsavelId } });
-      for (const e of empresas) {
-        await registrarMudancaEmpresa(tx, req, { empresaId: e.id, anteriorId: e.responsavelFiscalId, origem: 'REDISTRIBUICAO', motivoDivisao: emConflito.has(e.id) ? motivoDivisao : null });
+      await reorganizarGrupos(tx, req, decisao, 'REDISTRIBUICAO', new Set(aplicar.map((e) => e.id)));
+      await tx.empresa.updateMany({ where: { id: { in: aplicar.map((e) => e.id) } }, data: { responsavelFiscalId: responsavelId } });
+      for (const e of aplicar) {
+        const doGrupoReorganizado = emConflito.has(e.id) || (!!e.grupoId && gruposReorganizados.has(e.grupoId));
+        await registrarMudancaEmpresa(tx, req, {
+          empresaId: e.id,
+          anteriorId: e.responsavelFiscalId,
+          origem: 'REDISTRIBUICAO',
+          motivoDivisao: emConflito.has(e.id) ? motivoDivisao : null,
+          ...(doGrupoReorganizado ? marcaReorganizacao(decisao) : {}),
+        });
       }
+      await registrarGrupoMantido(tx, req, decisao, 'REDISTRIBUICAO');
     },
     { timeout: 60_000 },
   );
-  await auditar({ req, acao: 'carteira.redistribuida', entidade: 'Empresa', depois: { empresaIds, responsavelId, total: empresas.length, divisoes: emConflito.size, motivoDivisao } });
-  return { atualizadas: empresas.length, divisoesAutorizadas: emConflito.size };
+  const resumo = {
+    atualizadas: aplicar.length,
+    divisoesAutorizadas: decisao.tipo === 'EXCECAO' ? emConflito.size : 0,
+    mantidas: decisao.tipo === 'MANTER' ? emConflito.size : 0,
+    gruposReorganizados: decisao.tipo === 'REORGANIZAR' ? decisao.grupos.length : 0,
+  };
+  await auditar({ req, acao: 'carteira.redistribuida', entidade: 'Empresa', depois: { empresaIds, responsavelId, total: aplicar.length, decisao: decisao.tipo, divisoes: resumo.divisoesAutorizadas, mantidas: resumo.mantidas, motivoDivisao } });
+  return resumo;
 }

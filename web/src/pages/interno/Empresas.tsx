@@ -8,7 +8,7 @@ import { cnpjValido, formatarCnpj, mascararCnpj } from '../../lib/formato';
 import { PREFERENCIAS_ENTREGA, REGIMES, ROTULO_PREFERENCIA_ENTREGA, ROTULO_REGIME, UFS, type PreferenciaEntrega, type Regime } from '@shared/dominio';
 import type { Paginado } from '../../lib/tipos';
 import { Alerta, Badge, Botao, CabecalhoPagina, Campo, CampoSelect, CampoTexto, Carregando, Checkbox, EstadoErro, EstadoVazio, MenuMaisAcoes, Modal, Paginacao, TabelaResponsiva, useToast } from '../../components/ui';
-import { extrairConflito, ModalConflitoResponsabilidade, type DadosConflito } from '../../components/responsabilidade';
+import { corpoResolucao, extrairConflito, ModalConflitoResponsabilidade, type DadosConflito, type ResolucaoConflito } from '../../components/responsabilidade';
 
 export interface EmpresaInterna {
   id: string;
@@ -242,14 +242,19 @@ function ModalRedistribuir({ empresaIds, aoFechar, aoConcluir }: { empresaIds: s
   const qc = useQueryClient();
   const toast = useToast();
   const m = useMutation({
-    mutationFn: (motivoDivisao?: string) =>
-      api.post<{ atualizadas: number; divisoesAutorizadas: number }>('/interno/carteira/redistribuir', {
+    mutationFn: (resolucao?: ResolucaoConflito) =>
+      api.post<{ atualizadas: number; divisoesAutorizadas: number; mantidas: number; gruposReorganizados: number }>('/interno/carteira/redistribuir', {
         empresaIds,
         responsavelId: responsavelId || null,
-        ...(motivoDivisao ? { confirmarDivisao: true, motivoDivisao } : {}),
+        ...corpoResolucao(resolucao),
       }),
     onSuccess: (r) => {
-      toast('sucesso', `${r.atualizadas} empresa(s) redistribuída(s)${r.divisoesAutorizadas ? ` (${r.divisoesAutorizadas} exceção(ões) autorizada(s))` : ''}.`);
+      const extras = [
+        r.divisoesAutorizadas ? `${r.divisoesAutorizadas} exceção(ões) autorizada(s)` : '',
+        r.mantidas ? `${r.mantidas} mantida(s) com o fiscal do grupo` : '',
+        r.gruposReorganizados ? `${r.gruposReorganizados} grupo(s) reorganizado(s)` : '',
+      ].filter(Boolean);
+      toast('sucesso', `${r.atualizadas} empresa(s) redistribuída(s)${extras.length ? ` (${extras.join('; ')})` : ''}.`);
       qc.invalidateQueries({ queryKey: ['interno'] });
       aoConcluir();
     },
@@ -261,8 +266,9 @@ function ModalRedistribuir({ empresaIds, aoFechar, aoConcluir }: { empresaIds: s
         conflito={conflito}
         carregando={m.isPending}
         erro={m.error && !extrairConflito(m.error) ? mensagemErro(m.error) : null}
-        aoCancelar={() => setConflito(null)}
-        aoConfirmar={(motivo) => m.mutate(motivo)}
+        complementoManter="As demais empresas selecionadas são redistribuídas normalmente."
+        aoVoltar={() => setConflito(null)}
+        aoResolver={(r) => m.mutate(r)}
       />
     );
   }
@@ -279,7 +285,7 @@ function ModalRedistribuir({ empresaIds, aoFechar, aoConcluir }: { empresaIds: s
           ))}
         </CampoSelect>
         <p className="text-xs text-texto-secundario">
-          Altera o responsável fiscal das empresas. Rotinas com responsável próprio mantêm o responsável definido na rotina. Empresas de grupo com responsável definido só podem ficar com outro fiscal como exceção autorizada pelo Administrador.
+          Altera o responsável fiscal das empresas. Rotinas com responsável próprio mantêm o responsável definido na rotina. Se alguma empresa for de grupo com outro responsável, você escolhe entre manter o grupo com o fiscal atual, reorganizar o grupo inteiro ou continuar mesmo assim (exceção autorizada pelo Administrador).
         </p>
       </div>
     </Modal>
@@ -309,7 +315,7 @@ export function FormEmpresa({ empresa, aoFechar }: { empresa?: EmpresaInterna; a
   const qc = useQueryClient();
   const toast = useToast();
   const m = useMutation({
-    mutationFn: (motivoDivisao?: string) => {
+    mutationFn: (resolucao?: ResolucaoConflito) => {
       const corpo = {
         ...f,
         nomeFantasia: f.nomeFantasia || null,
@@ -320,12 +326,23 @@ export function FormEmpresa({ empresa, aoFechar }: { empresa?: EmpresaInterna; a
         preferenciaEntregaTipo: f.preferenciaEntregaTipo || null,
         preferenciaEntregaValor: f.preferenciaEntregaTipo && f.preferenciaEntregaTipo !== 'PRIMEIRO_DIA_UTIL' && f.preferenciaEntregaValor ? Number(f.preferenciaEntregaValor) : null,
         preferenciaEntregaObservacao: f.preferenciaEntregaObservacao.trim() || null,
-        ...(motivoDivisao ? { confirmarDivisao: true, motivoDivisao } : {}),
+        ...corpoResolucao(resolucao),
       };
       return empresa ? api.patch(`/interno/empresas/${empresa.id}`, corpo) : api.post('/interno/empresas', corpo);
     },
-    onSuccess: () => {
-      toast('sucesso', empresa ? 'Empresa atualizada.' : 'Empresa cadastrada.');
+    onSuccess: (_r, resolucao) => {
+      const base = empresa ? 'Empresa atualizada.' : 'Empresa cadastrada.';
+      const complemento =
+        resolucao?.tipo === 'MANTER'
+          ? empresa
+            ? ' A troca foi cancelada: o grupo continua com o fiscal atual.'
+            : ' Ela segue o fiscal atual do grupo.'
+          : resolucao?.tipo === 'REORGANIZAR'
+            ? ' O grupo inteiro passou para o novo fiscal.'
+            : resolucao?.tipo === 'EXCECAO'
+              ? ' Exceção autorizada registrada.'
+              : '';
+      toast('sucesso', base + complemento);
       qc.invalidateQueries({ queryKey: ['interno'] });
       aoFechar();
     },
@@ -348,8 +365,9 @@ export function FormEmpresa({ empresa, aoFechar }: { empresa?: EmpresaInterna; a
         conflito={conflito}
         carregando={m.isPending}
         erro={m.error && !extrairConflito(m.error) ? mensagemErro(m.error) : null}
-        aoCancelar={() => setConflito(null)}
-        aoConfirmar={(motivo) => m.mutate(motivo)}
+        complementoManter={empresa ? 'As demais alterações da ficha são salvas.' : 'A empresa nova é cadastrada com o fiscal atual do grupo.'}
+        aoVoltar={() => setConflito(null)}
+        aoResolver={(r) => m.mutate(r)}
       />
     );
   }
@@ -457,7 +475,7 @@ export function FormEmpresa({ empresa, aoFechar }: { empresa?: EmpresaInterna; a
         </fieldset>
         {divergeDoGrupo && (
           <Alerta tipo="aviso" className="sm:col-span-2">
-            O responsável escolhido é diferente do responsável do grupo ({respGrupo!.nome}). Isso divide o grupo e só pode ser confirmado pelo Administrador, com motivo.
+            O responsável escolhido é diferente do responsável do grupo ({respGrupo!.nome}). Ao salvar, você escolhe: manter o grupo com {respGrupo!.nome}, reorganizar o grupo inteiro para o novo fiscal ou continuar mesmo assim (exceção, só o Administrador).
           </Alerta>
         )}
       </div>

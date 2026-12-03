@@ -7,11 +7,13 @@ import { useAuth } from '../../auth/AuthContext';
 import { formatarCnpj, formatarData } from '../../lib/formato';
 import { Alerta, Badge, Botao, CabecalhoPagina, CampoSelect, Cartao, Carregando, Checkbox, EstadoErro, TabelaResponsiva, useToast } from '../../components/ui';
 import {
+  corpoResolucao,
   extrairConflito,
   ModalConflitoResponsabilidade,
   TabelaHistoricoResponsabilidade,
   type DadosConflito,
   type ItemHistoricoResponsabilidade,
+  type ResolucaoConflito,
 } from '../../components/responsabilidade';
 import { useEquipe } from './Empresas';
 
@@ -130,14 +132,23 @@ function FormResponsavelGrupo({ grupo, aoConcluir }: { grupo: FichaGrupo; aoConc
   const qc = useQueryClient();
   const toast = useToast();
   const m = useMutation({
-    mutationFn: (motivoDivisao?: string) =>
-      api.put<{ empresasAtualizadas: number; divisaoAutorizada: boolean }>(`/interno/grupos/${grupo.id}/responsavel`, {
+    mutationFn: (resolucao?: ResolucaoConflito) =>
+      api.put<{ empresasAtualizadas: number; divisaoAutorizada: boolean; mantido: boolean; reorganizado: boolean }>(`/interno/grupos/${grupo.id}/responsavel`, {
         responsavelFiscalId: responsavelId || null,
         aplicarEmpresas: aplicar,
-        ...(motivoDivisao ? { confirmarDivisao: true, motivoDivisao } : {}),
+        ...corpoResolucao(resolucao),
       }),
     onSuccess: (r) => {
-      toast('sucesso', r.empresasAtualizadas ? `Responsável definido e aplicado a ${r.empresasAtualizadas} empresa(s).` : 'Responsável do grupo atualizado.');
+      toast(
+        'sucesso',
+        r.mantido
+          ? 'Troca cancelada: o grupo continua com o fiscal atual.'
+          : r.reorganizado
+            ? `Grupo reorganizado: ${r.empresasAtualizadas} empresa(s) transferida(s) para o novo fiscal.`
+            : r.empresasAtualizadas
+              ? `Responsável definido e aplicado a ${r.empresasAtualizadas} empresa(s).`
+              : 'Responsável do grupo atualizado.',
+      );
       qc.invalidateQueries({ queryKey: ['interno'] });
       setConflito(null);
       aoConcluir();
@@ -160,7 +171,7 @@ function FormResponsavelGrupo({ grupo, aoConcluir }: { grupo: FichaGrupo; aoConc
         </div>
         {!aplicar && responsavelId && (
           <Alerta tipo="aviso" className="sm:col-span-2">
-            Empresas com outro responsável ficarão como exceção. Isso divide o grupo e só pode ser confirmado pelo Administrador, com motivo.
+            Empresas com outro responsável dividem o grupo. Ao salvar, você escolhe: manter o fiscal atual, reorganizar o grupo inteiro para o novo fiscal ou continuar mesmo assim (exceção, só o Administrador).
           </Alerta>
         )}
         {m.error && !extrairConflito(m.error) && (
@@ -182,8 +193,8 @@ function FormResponsavelGrupo({ grupo, aoConcluir }: { grupo: FichaGrupo; aoConc
           conflito={conflito}
           carregando={m.isPending}
           erro={m.error && !extrairConflito(m.error) ? mensagemErro(m.error) : null}
-          aoCancelar={() => setConflito(null)}
-          aoConfirmar={(motivo) => m.mutate(motivo)}
+          aoVoltar={() => setConflito(null)}
+          aoResolver={(r) => m.mutate(r)}
         />
       )}
     </Cartao>

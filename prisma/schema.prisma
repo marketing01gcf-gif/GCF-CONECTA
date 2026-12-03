@@ -55,6 +55,8 @@ model HistoricoResponsabilidade {
   motivo            String?
   /// A alteração dividiu o grupo entre responsáveis (autorizada pelo Administrador)
   divisaoAutorizada Boolean           @default(false)
+  /// 8.5 — saída escolhida no alerta de conflito: MANTIDO | REORGANIZADO | EXCECAO (nulo = alteração comum)
+  decisao           String?
   criadoEm          DateTime          @default(now())
 
   @@index([empresaId, criadoEm])

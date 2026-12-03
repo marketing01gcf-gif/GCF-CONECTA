@@ -27,7 +27,7 @@ test.describe.serial('Blocos 1 e 2 — responsabilidade por grupo, evidência e 
     await print(page, '02-admin-ficha-do-grupo');
   });
 
-  test('gestor: trocar o responsável da Beta é bloqueado, sem botão de confirmar', async ({ page }) => {
+  test('gestor: trocar o responsável da Beta não pode dividir o grupo (só manter ou reorganizar)', async ({ page }) => {
     await entrar(page, 'gestor@gcf.local');
     await abrirFichaEmpresa(page, 'Beta', 'Empresa Beta Serviços Ltda');
     await page.getByRole('button', { name: 'Editar' }).click();
@@ -39,10 +39,14 @@ test.describe.serial('Blocos 1 e 2 — responsabilidade por grupo, evidência e 
     await expect(modal.getByText('Possível conflito de responsabilidade').first()).toBeVisible();
     await expect(modal).toContainText('esta empresa pertence ao Grupo Exemplo Participações, atualmente atribuído ao fiscal Ana Fiscal');
     await expect(modal).toContainText('Somente o Administrador pode confirmar a divisão.');
-    await expect(modal.getByRole('button', { name: 'Confirmar divisão do grupo' })).toHaveCount(0);
+    // 8.5 — "continuar mesmo assim" (exceção) fica indisponível para o gestor; manter e reorganizar, não
+    await expect(modal.getByRole('radio', { name: /Continuar mesmo assim/ })).toBeDisabled();
+    await expect(modal.getByTestId('saida-excecao')).toContainText('Somente o Administrador pode autorizar a divisão do grupo.');
+    await expect(modal.getByRole('radio', { name: /Manter o grupo com o fiscal atual/ })).toBeEnabled();
+    await expect(modal.getByRole('radio', { name: /Reorganizar o grupo/ })).toBeEnabled();
     await expect(modal.getByLabel('Motivo da divisão')).toHaveCount(0);
     await print(page, '03-gestor-troca-bloqueada');
-    await modal.getByRole('button', { name: 'Entendi' }).click();
+    await modal.getByRole('button', { name: 'Voltar' }).click();
   });
 
   test('admin: a troca mostra o alerta com motivo; ao confirmar, a exceção e o histórico aparecem na ficha', async ({ page }) => {
@@ -56,7 +60,9 @@ test.describe.serial('Blocos 1 e 2 — responsabilidade por grupo, evidência e 
 
     const modal = page.getByRole('dialog');
     await expect(modal).toContainText('A atribuição a Bruno Fiscal fará com que o grupo seja dividido');
-    const confirmar = modal.getByRole('button', { name: 'Confirmar divisão do grupo' });
+    // 8.5 — terceira saída: "Continuar mesmo assim" (exceção, só o Administrador, com motivo)
+    await modal.getByRole('radio', { name: /Continuar mesmo assim/ }).check();
+    const confirmar = modal.getByRole('button', { name: 'Continuar mesmo assim' });
     await expect(confirmar).toBeDisabled();
     await modal.getByLabel('Motivo da divisão').fill(motivo);
     await expect(confirmar).toBeEnabled();

@@ -12,14 +12,52 @@ import { auditar } from '../auditoria/auditoria.service';
  * - Toda tentativa de dividir o grupo (ficha, redistribuição em massa, importação,
  *   inclusão no grupo ou definição do responsável do grupo) passa por avaliarConflitos().
  * - Toda mudança de responsável gera HistoricoResponsabilidade (além do AuditLog).
+ *
+ * 8.5 — o alerta de conflito oferece três saídas (decidirConflito):
+ * - MANTER: o grupo continua com o fiscal atual e a troca é cancelada;
+ * - REORGANIZAR: o grupo inteiro (responsável e todas as empresas) passa para o novo fiscal,
+ *   com motivo, e as exceções deixam de existir (Gestor ou Administrador: 'grupo.gerenciar');
+ * - EXCECAO: "continuar mesmo assim" — a empresa vira exceção autorizada (só o Administrador, com motivo).
+ * As três ficam no histórico de responsabilidade (campo `decisao`) e na auditoria.
  */
 
 export type OrigemResponsabilidade = 'CADASTRO' | 'FICHA' | 'REDISTRIBUICAO' | 'IMPORTACAO' | 'GRUPO';
 
+export const RESOLUCOES_CONFLITO = ['MANTER', 'REORGANIZAR', 'EXCECAO'] as const;
+export type ResolucaoConflito = (typeof RESOLUCOES_CONFLITO)[number];
+
 export interface PedidoDivisao {
+  /** Bloco 1 (continua valendo): equivale a resolucaoConflito = 'EXCECAO' com motivoDivisao */
   confirmarDivisao?: boolean;
   motivoDivisao?: string | null;
+  /** 8.5 — saída escolhida no alerta de conflito */
+  resolucaoConflito?: ResolucaoConflito;
+  motivoResolucao?: string | null;
 }
+
+type Pessoa = { id: string; nome: string };
+
+/** Grupo atingido pelo conflito: quem responde hoje e para quem a operação o levaria. */
+export interface GrupoEmConflito {
+  grupo: { id: string; nome: string };
+  atual: Pessoa | null;
+  /** Fiscal proposto pela operação (único); nulo quando não há para quem transferir o grupo */
+  proposto: Pessoa | null;
+  /** Empresas que já estão no grupo */
+  empresas: number;
+  /** Exceções autorizadas hoje no grupo */
+  excecoes: number;
+  /** Por que este grupo não pode ser reorganizado (quando não pode) */
+  semReorganizar?: string;
+}
+
+export type DecisaoConflito =
+  | { tipo: 'NENHUM' }
+  | { tipo: 'MANTER'; conflitos: ConflitoResponsabilidade[]; grupos: GrupoEmConflito[] }
+  | { tipo: 'REORGANIZAR' | 'EXCECAO'; motivo: string; conflitos: ConflitoResponsabilidade[]; grupos: GrupoEmConflito[] };
+
+/** Marca gravada no histórico para a saída escolhida. */
+export type MarcaDecisao = 'MANTIDO' | 'REORGANIZADO' | 'EXCECAO';
 
 /** Mudança pretendida (antes de gravar). `empresaId` nulo = empresa nova. */
 export interface MudancaResponsavel {
@@ -51,6 +89,11 @@ const numeral = (n: number) => NUMERAIS[n] ?? String(n);
 /** "Grupo ABC" → "ao Grupo ABC"; "ABC Participações" → "ao grupo ABC Participações" */
 function aoGrupo(nome: string) {
   return /^grupo\b/i.test(nome.trim()) ? `ao ${nome.trim()}` : `ao grupo ${nome.trim()}`;
+}
+
+/** "Grupo ABC" → "o Grupo ABC"; "ABC Participações" → "o grupo ABC Participações" */
+function oGrupo(nome: string) {
+  return /^grupo\b/i.test(nome.trim()) ? `o ${nome.trim()}` : `o grupo ${nome.trim()}`;
 }
 
 export function mensagemConflito(c: Omit<ConflitoResponsabilidade, 'mensagem'>, sujeito = 'esta empresa'): string {
@@ -124,39 +167,216 @@ export function podeDividir(req?: Request): boolean {
   return !!req?.auth?.capacidades.has('responsabilidade.dividir');
 }
 
+/** Reorganizar o grupo (transferir o grupo inteiro) é gestão de grupo: Gestor ou Administrador. */
+export function podeReorganizar(req?: Request): boolean {
+  return !!req?.auth?.capacidades.has('grupo.gerenciar');
+}
+
+/** Agrupa os conflitos por grupo: fiscal atual, fiscal proposto e o tamanho do grupo. */
+export async function gruposDosConflitos(conflitos: ConflitoResponsabilidade[], db: Tx = prisma): Promise<GrupoEmConflito[]> {
+  const porGrupo = new Map<string, ConflitoResponsabilidade[]>();
+  for (const c of conflitos) porGrupo.set(c.grupo.id, [...(porGrupo.get(c.grupo.id) ?? []), c]);
+  const ids = [...porGrupo.keys()];
+  const empresas = await db.empresa.findMany({ where: { grupoId: { in: ids } }, select: { grupoId: true, responsavelExcecao: true } });
+  return ids.map((id) => {
+    const lista = porGrupo.get(id)!;
+    const propostos = new Map(lista.map((c) => [c.novoResponsavel?.id ?? '', c.novoResponsavel]));
+    const proposto = propostos.size === 1 ? ([...propostos.values()][0] ?? null) : null;
+    const semReorganizar =
+      propostos.size > 1
+        ? 'a operação propõe fiscais diferentes para o mesmo grupo'
+        : !proposto
+          ? 'a troca deixa a empresa sem responsável, e não há para quem transferir o grupo'
+          : undefined;
+    const doGrupo = empresas.filter((e) => e.grupoId === id);
+    return {
+      grupo: lista[0].grupo,
+      atual: lista[0].responsavelGrupo,
+      proposto,
+      empresas: doGrupo.length,
+      excecoes: doGrupo.filter((e) => e.responsavelExcecao).length,
+      ...(semReorganizar ? { semReorganizar } : {}),
+    };
+  });
+}
+
+function avaliarReorganizacao(req: Request | undefined, grupos: GrupoEmConflito[]): { pode: boolean; motivo?: string; semPermissao?: boolean } {
+  if (!podeReorganizar(req)) return { pode: false, semPermissao: true, motivo: 'Somente o Gestor ou o Administrador pode reorganizar o grupo.' };
+  const bloqueado = grupos.find((g) => g.semReorganizar);
+  if (bloqueado) return { pode: false, motivo: `Não é possível reorganizar ${oGrupo(bloqueado.grupo.nome)}: ${bloqueado.semReorganizar}.` };
+  return { pode: true };
+}
+
+function exigirMotivo(texto: string | null | undefined, mensagem: string): string {
+  const motivo = texto?.trim() ?? '';
+  if (motivo.length < 10) throw erro.requisicao(mensagem);
+  return motivo;
+}
+
 /**
- * Bloqueia a operação quando há conflito sem autorização.
- * - sem confirmação → 409 CONFLITO_RESPONSABILIDADE (com a lista e se o usuário pode confirmar);
- * - confirmação por quem não é Administrador → 403;
- * - confirmação sem motivo → 400.
- * Devolve o motivo validado (ou null quando não há conflito).
+ * Decide o que fazer com o conflito (8.5).
+ * - sem resolução escolhida → 409 CONFLITO_RESPONSABILIDADE, com a lista, os grupos atingidos e o que o usuário pode escolher;
+ * - MANTER → qualquer um que possa fazer a operação (a troca é cancelada e registrada);
+ * - REORGANIZAR → 'grupo.gerenciar' + motivo; só quando cada grupo tem um único fiscal proposto;
+ * - EXCECAO (ou confirmarDivisao) → só o Administrador + motivo (como no Bloco 1).
  */
-export function exigirAutorizacaoDivisao(req: Request | undefined, conflitos: ConflitoResponsabilidade[], pedido: PedidoDivisao = {}): string | null {
-  if (conflitos.length === 0) return null;
+export async function decidirConflito(
+  req: Request | undefined,
+  conflitos: ConflitoResponsabilidade[],
+  pedido: PedidoDivisao = {},
+  opcoes: { grupos?: GrupoEmConflito[]; mensagem?: string } = {},
+): Promise<DecisaoConflito> {
+  if (conflitos.length === 0) return { tipo: 'NENHUM' };
+  const grupos = opcoes.grupos ?? (await gruposDosConflitos(conflitos));
+  const tipo = pedido.resolucaoConflito ?? (pedido.confirmarDivisao ? 'EXCECAO' : undefined);
   const pode = podeDividir(req);
-  if (!pedido.confirmarDivisao) {
+  const reorg = avaliarReorganizacao(req, grupos);
+  if (!tipo) {
     const mensagem =
-      conflitos.length === 1
+      opcoes.mensagem ??
+      (conflitos.length === 1
         ? conflitos[0].mensagem
-        : `Possível conflito de responsabilidade em ${conflitos.length} empresas: elas pertencem a grupo com responsável definido e a operação dividiria o grupo entre responsáveis.`;
-    throw new AppError(409, pode ? mensagem : `${mensagem} Somente o Administrador pode confirmar a divisão.`, 'CONFLITO_RESPONSABILIDADE', { conflitos, podeConfirmar: pode });
+        : `Possível conflito de responsabilidade em ${conflitos.length} empresas: elas pertencem a grupo com responsável definido e a operação dividiria o grupo entre responsáveis.`);
+    throw new AppError(409, pode ? mensagem : `${mensagem} Somente o Administrador pode confirmar a divisão.`, 'CONFLITO_RESPONSABILIDADE', {
+      conflitos,
+      grupos,
+      podeConfirmar: pode,
+      podeReorganizar: reorg.pode,
+      ...(reorg.motivo ? { motivoSemReorganizar: reorg.motivo } : {}),
+    });
+  }
+  if (tipo === 'MANTER') return { tipo, conflitos, grupos };
+  if (tipo === 'REORGANIZAR') {
+    if (!reorg.pode) throw new AppError(reorg.semPermissao ? 403 : 422, reorg.motivo!, 'REORGANIZACAO_NAO_PERMITIDA', { conflitos, grupos });
+    const motivo = exigirMotivo(pedido.motivoResolucao ?? pedido.motivoDivisao, 'Informe o motivo da reorganização do grupo (mínimo de 10 caracteres).');
+    return { tipo, motivo, conflitos, grupos };
   }
   if (!pode) throw new AppError(403, 'Somente o Administrador pode confirmar a divisão de um grupo entre responsáveis.', 'DIVISAO_NAO_AUTORIZADA', { conflitos });
-  const motivo = pedido.motivoDivisao?.trim() ?? '';
-  if (motivo.length < 10) throw erro.requisicao('Informe o motivo da divisão do grupo (mínimo de 10 caracteres).');
-  return motivo;
+  const motivo = exigirMotivo(pedido.motivoDivisao ?? pedido.motivoResolucao, 'Informe o motivo da divisão do grupo (mínimo de 10 caracteres).');
+  return { tipo: 'EXCECAO', motivo, conflitos, grupos };
+}
+
+/** Motivo da divisão (só quando a saída foi "continuar mesmo assim"). */
+export function motivoDaExcecao(d: DecisaoConflito): string | null {
+  return d.tipo === 'EXCECAO' ? d.motivo : null;
+}
+
+/** Para a empresa da própria operação, quando o grupo foi reorganizado: motivo e marca do histórico. */
+export function marcaReorganizacao(d: DecisaoConflito): { motivo?: string; decisao?: MarcaDecisao } {
+  return d.tipo === 'REORGANIZAR' ? { motivo: d.motivo, decisao: 'REORGANIZADO' } : {};
+}
+
+export function textoGrupoMantido(c: Pick<ConflitoResponsabilidade, 'grupo' | 'responsavelGrupo' | 'novoResponsavel'>): string {
+  const troca = c.novoResponsavel ? `Troca para ${c.novoResponsavel.nome} cancelada` : 'Retirada do responsável cancelada';
+  return `${troca}: ${oGrupo(c.grupo.nome)} continua com ${c.responsavelGrupo.nome}.`;
+}
+
+/**
+ * "Reorganizar o grupo" (8.5): o grupo inteiro passa para o fiscal proposto — o responsável do grupo
+ * e todas as empresas (ativas ou não); as exceções deixam de existir.
+ * `exceto`: empresas que a própria operação vai gravar logo em seguida (evita histórico duplicado).
+ * Chamar ANTES de gravar a operação, dentro da mesma transação.
+ */
+export async function reorganizarGrupos(tx: Tx, req: Request | undefined, d: DecisaoConflito, origem: OrigemResponsabilidade, exceto: Set<string> = new Set()) {
+  if (d.tipo !== 'REORGANIZAR') return;
+  for (const g of d.grupos) await reorganizarGrupo(tx, req, { grupoId: g.grupo.id, paraId: g.proposto!.id, motivo: d.motivo, origem, exceto });
+}
+
+async function reorganizarGrupo(
+  tx: Tx,
+  req: Request | undefined,
+  p: { grupoId: string; paraId: string; motivo: string; origem: OrigemResponsabilidade; exceto?: Set<string> },
+) {
+  const grupo = await tx.grupoEmpresarial.findUniqueOrThrow({
+    where: { id: p.grupoId },
+    select: { id: true, responsavelFiscalId: true, empresas: { select: { id: true, responsavelFiscalId: true, responsavelExcecao: true } } },
+  });
+  const usuarioId = req?.auth?.usuario.id ?? null;
+  const transferidas = grupo.empresas.filter((e) => e.responsavelFiscalId !== p.paraId).length;
+  const excecoesDesfeitas = grupo.empresas.filter((e) => e.responsavelExcecao).length;
+  await tx.grupoEmpresarial.update({ where: { id: grupo.id }, data: { responsavelFiscalId: p.paraId } });
+  await tx.historicoResponsabilidade.create({
+    data: { alvo: 'GRUPO', grupoId: grupo.id, anteriorId: grupo.responsavelFiscalId, novoId: p.paraId, alteradoPorId: usuarioId, origem: p.origem, motivo: p.motivo, decisao: 'REORGANIZADO' },
+  });
+  for (const e of grupo.empresas) {
+    if (p.exceto?.has(e.id)) continue;
+    if (e.responsavelFiscalId !== p.paraId) await tx.empresa.update({ where: { id: e.id }, data: { responsavelFiscalId: p.paraId } });
+    const atingida = e.responsavelFiscalId !== p.paraId || e.responsavelExcecao;
+    await registrarMudancaEmpresa(tx, req, { empresaId: e.id, anteriorId: e.responsavelFiscalId, origem: p.origem, ...(atingida ? { motivo: p.motivo, decisao: 'REORGANIZADO' as const } : {}) });
+  }
+  await auditar(
+    {
+      req,
+      acao: 'responsabilidade.grupo_reorganizado',
+      entidade: 'GrupoEmpresarial',
+      entidadeId: grupo.id,
+      antes: { responsavelFiscalId: grupo.responsavelFiscalId },
+      depois: { responsavelFiscalId: p.paraId, motivo: p.motivo, origem: p.origem, empresasNoGrupo: grupo.empresas.length, empresasTransferidas: transferidas, excecoesDesfeitas },
+    },
+    tx,
+  );
+}
+
+/**
+ * "Manter o grupo com o fiscal atual" (8.5): a troca foi cancelada pela operação; aqui fica o registro
+ * no histórico de cada empresa (grupo do conflito) e na auditoria. `empresaCriadaId`: empresa nova (cadastro).
+ */
+export async function registrarGrupoMantido(tx: Tx, req: Request | undefined, d: DecisaoConflito, origem: OrigemResponsabilidade, empresaCriadaId?: string) {
+  if (d.tipo !== 'MANTER') return;
+  const usuarioId = req?.auth?.usuario.id ?? null;
+  for (const c of d.conflitos) {
+    const empresaId = c.empresaId ?? empresaCriadaId ?? null;
+    if (!empresaId) continue;
+    const atual = await tx.empresa.findUnique({ where: { id: empresaId }, select: { responsavelFiscalId: true } });
+    await tx.historicoResponsabilidade.create({
+      data: {
+        alvo: 'EMPRESA',
+        empresaId,
+        grupoId: c.grupo.id,
+        anteriorId: atual?.responsavelFiscalId ?? null,
+        novoId: atual?.responsavelFiscalId ?? null,
+        alteradoPorId: usuarioId,
+        origem,
+        motivo: textoGrupoMantido(c),
+        decisao: 'MANTIDO',
+      },
+    });
+  }
+  for (const g of d.grupos) {
+    const daqui = d.conflitos.filter((c) => c.grupo.id === g.grupo.id);
+    const unica = daqui.length === 1 ? (daqui[0].empresaId ?? empresaCriadaId) : undefined;
+    await auditar(
+      {
+        req,
+        acao: 'responsabilidade.grupo_mantido',
+        entidade: 'GrupoEmpresarial',
+        entidadeId: g.grupo.id,
+        ...(unica ? { empresaId: unica } : {}),
+        depois: { origem, responsavelGrupoId: g.atual?.id ?? null, propostoId: g.proposto?.id ?? null, empresas: daqui.map((c) => c.empresaId ?? empresaCriadaId ?? c.razaoSocial) },
+      },
+      tx,
+    );
+  }
 }
 
 /**
  * Depois de gravar a empresa: atualiza a marcação de exceção e registra o histórico.
  * - responsável igual ao do grupo (ou grupo sem responsável) → remove a exceção;
  * - responsável diferente + divisão autorizada → marca a exceção com o motivo;
- * - histórico sempre que o responsável muda ou a divisão é autorizada.
+ * - histórico sempre que o responsável muda, a divisão é autorizada ou há uma decisão do alerta (8.5).
  */
 export async function registrarMudancaEmpresa(
   tx: Tx,
   req: Request | undefined,
-  p: { empresaId: string; anteriorId: string | null; origem: OrigemResponsabilidade; motivoDivisao?: string | null; motivo?: string | null },
+  p: {
+    empresaId: string;
+    anteriorId: string | null;
+    origem: OrigemResponsabilidade;
+    motivoDivisao?: string | null;
+    motivo?: string | null;
+    /** 8.5 — marca da saída escolhida no alerta (a exceção é marcada automaticamente) */
+    decisao?: MarcaDecisao | null;
+  },
 ) {
   const e = await tx.empresa.findUniqueOrThrow({
     where: { id: p.empresaId },
@@ -174,7 +394,7 @@ export async function registrarMudancaEmpresa(
     await tx.empresa.update({ where: { id: e.id }, data: { responsavelExcecao: false, responsavelExcecaoMotivo: null, responsavelExcecaoPorId: null, responsavelExcecaoEm: null } });
   }
   const divisao = divergente && !!p.motivoDivisao;
-  if (p.anteriorId !== e.responsavelFiscalId || divisao) {
+  if (p.anteriorId !== e.responsavelFiscalId || divisao || p.decisao) {
     await tx.historicoResponsabilidade.create({
       data: {
         alvo: 'EMPRESA',
@@ -186,6 +406,7 @@ export async function registrarMudancaEmpresa(
         origem: p.origem,
         motivo: (divisao ? p.motivoDivisao : p.motivo) ?? null,
         divisaoAutorizada: divisao,
+        decisao: divisao ? 'EXCECAO' : (p.decisao ?? null),
       },
     });
   }
@@ -207,7 +428,8 @@ export async function registrarMudancaEmpresa(
 /**
  * Define (ou remove) o responsável do grupo.
  * - aplicarEmpresas: todas as empresas do grupo passam para o novo responsável (sem conflito);
- * - caso contrário, empresas com outro responsável dividem o grupo → exige autorização do Administrador.
+ * - caso contrário, empresas com outro responsável dividem o grupo → alerta com as três saídas (8.5):
+ *   manter o fiscal atual (nada muda), reorganizar (= aplicar a todas, com motivo) ou exceção (Administrador).
  */
 export async function definirResponsavelGrupo(
   req: Request,
@@ -217,7 +439,10 @@ export async function definirResponsavelGrupo(
 ) {
   const grupo = await prisma.grupoEmpresarial.findUnique({
     where: { id: grupoId },
-    include: { empresas: { select: { id: true, razaoSocial: true, responsavelFiscalId: true, ativa: true } }, responsavelFiscal: { select: { id: true, nome: true } } },
+    include: {
+      empresas: { select: { id: true, razaoSocial: true, responsavelFiscalId: true, ativa: true, responsavelExcecao: true } },
+      responsavelFiscal: { select: { id: true, nome: true } },
+    },
   });
   if (!grupo) throw erro.naoEncontrado('Grupo não encontrado.');
   let novo: { id: string; nome: string } | null = null;
@@ -227,7 +452,7 @@ export async function definirResponsavelGrupo(
   }
 
   const divergentes = novoId && !opcoes.aplicarEmpresas ? grupo.empresas.filter((e) => e.responsavelFiscalId !== novoId) : [];
-  let motivoDivisao: string | null = null;
+  let decisao: DecisaoConflito = { tipo: 'NENHUM' };
   if (divergentes.length > 0 && novo) {
     const distintos = new Set([novo.id, ...grupo.empresas.filter((e) => e.ativa).map((e) => e.responsavelFiscalId).filter((x): x is string => !!x)]).size;
     const conflitos: ConflitoResponsabilidade[] = divergentes.map((e) => {
@@ -241,40 +466,84 @@ export async function definirResponsavelGrupo(
       };
       return { ...base, mensagem: `A empresa ${e.razaoSocial} continuaria com outro responsável.` };
     });
-    if (!opcoes.confirmarDivisao) {
-      const pode = podeDividir(req);
-      const mensagem = `Possível conflito de responsabilidade: ${grupo.nome} passará a ser atribuído ao fiscal ${novo.nome}, mas ${divergentes.length} empresa(s) do grupo continuam com outro responsável. O grupo ficará dividido entre ${numeral(Math.max(2, distintos))} responsáveis. Aplique o responsável a todas as empresas ou confirme a divisão.`;
-      throw new AppError(409, pode ? mensagem : `${mensagem} Somente o Administrador pode confirmar a divisão.`, 'CONFLITO_RESPONSABILIDADE', { conflitos, podeConfirmar: pode });
-    }
-    motivoDivisao = exigirAutorizacaoDivisao(req, conflitos, opcoes);
+    const mensagem = `Possível conflito de responsabilidade: ${grupo.nome} passará a ser atribuído ao fiscal ${novo.nome}, mas ${divergentes.length} empresa(s) do grupo continuam com outro responsável. O grupo ficará dividido entre ${numeral(Math.max(2, distintos))} responsáveis.`;
+    const grupos: GrupoEmConflito[] = [
+      {
+        grupo: { id: grupo.id, nome: grupo.nome },
+        atual: grupo.responsavelFiscal,
+        proposto: novo,
+        empresas: grupo.empresas.length,
+        excecoes: grupo.empresas.filter((e) => e.responsavelExcecao).length,
+      },
+    ];
+    decisao = await decidirConflito(req, conflitos, opcoes, { grupos, mensagem });
   }
 
-  await prisma.$transaction(async (tx) => {
-    await tx.grupoEmpresarial.update({ where: { id: grupoId }, data: { responsavelFiscalId: novoId } });
-    await tx.historicoResponsabilidade.create({
-      data: {
-        alvo: 'GRUPO',
-        grupoId,
-        anteriorId: grupo.responsavelFiscalId,
-        novoId,
-        alteradoPorId: req.auth!.usuario.id,
-        origem: 'GRUPO',
-        motivo: motivoDivisao,
-        divisaoAutorizada: !!motivoDivisao,
-      },
-    });
-    for (const e of grupo.empresas) {
-      if (opcoes.aplicarEmpresas && novoId && e.responsavelFiscalId !== novoId) {
-        await tx.empresa.update({ where: { id: e.id }, data: { responsavelFiscalId: novoId } });
-      }
-      const ehDivergente = divergentes.some((d) => d.id === e.id);
-      await registrarMudancaEmpresa(tx, req, {
-        empresaId: e.id,
-        anteriorId: e.responsavelFiscalId,
-        origem: 'GRUPO',
-        motivoDivisao: ehDivergente ? motivoDivisao : null,
-        motivo: opcoes.aplicarEmpresas ? `Responsável do grupo aplicado a todas as empresas` : null,
+  // Manter: a troca do responsável do grupo é cancelada (fica o registro)
+  if (decisao.tipo === 'MANTER') {
+    const atual = grupo.responsavelFiscal;
+    await prisma.$transaction(async (tx) => {
+      await tx.historicoResponsabilidade.create({
+        data: {
+          alvo: 'GRUPO',
+          grupoId,
+          anteriorId: grupo.responsavelFiscalId,
+          novoId: grupo.responsavelFiscalId,
+          alteradoPorId: req.auth!.usuario.id,
+          origem: 'GRUPO',
+          motivo: `Troca do responsável do grupo para ${novo!.nome} cancelada: ${oGrupo(grupo.nome)} continua ${atual ? `com ${atual.nome}` : 'sem responsável definido'}.`,
+          decisao: 'MANTIDO',
+        },
       });
+      await auditar(
+        {
+          req,
+          acao: 'responsabilidade.grupo_mantido',
+          entidade: 'GrupoEmpresarial',
+          entidadeId: grupoId,
+          depois: { origem: 'GRUPO', responsavelGrupoId: grupo.responsavelFiscalId, propostoId: novoId, empresasDivergentes: divergentes.length },
+        },
+        tx,
+      );
+    });
+    return { atualizado: false, mantido: true, empresasAtualizadas: 0, divisaoAutorizada: false, reorganizado: false };
+  }
+
+  const motivoDivisao = motivoDaExcecao(decisao);
+  const aplicar = !!opcoes.aplicarEmpresas || decisao.tipo === 'REORGANIZAR';
+  const atualizadas = aplicar && novoId ? grupo.empresas.filter((e) => e.responsavelFiscalId !== novoId).length : 0;
+  await prisma.$transaction(async (tx) => {
+    if (decisao.tipo === 'REORGANIZAR') {
+      // Reorganizar: o grupo inteiro passa para o novo fiscal, com motivo; as exceções deixam de existir
+      await reorganizarGrupos(tx, req, decisao, 'GRUPO');
+    } else {
+      await tx.grupoEmpresarial.update({ where: { id: grupoId }, data: { responsavelFiscalId: novoId } });
+      await tx.historicoResponsabilidade.create({
+        data: {
+          alvo: 'GRUPO',
+          grupoId,
+          anteriorId: grupo.responsavelFiscalId,
+          novoId,
+          alteradoPorId: req.auth!.usuario.id,
+          origem: 'GRUPO',
+          motivo: motivoDivisao,
+          divisaoAutorizada: !!motivoDivisao,
+          decisao: motivoDivisao ? 'EXCECAO' : null,
+        },
+      });
+      for (const e of grupo.empresas) {
+        if (aplicar && novoId && e.responsavelFiscalId !== novoId) {
+          await tx.empresa.update({ where: { id: e.id }, data: { responsavelFiscalId: novoId } });
+        }
+        const ehDivergente = divergentes.some((d) => d.id === e.id);
+        await registrarMudancaEmpresa(tx, req, {
+          empresaId: e.id,
+          anteriorId: e.responsavelFiscalId,
+          origem: 'GRUPO',
+          motivoDivisao: ehDivergente ? motivoDivisao : null,
+          motivo: aplicar ? `Responsável do grupo aplicado a todas as empresas` : null,
+        });
+      }
     }
     await auditar(
       {
@@ -283,12 +552,12 @@ export async function definirResponsavelGrupo(
         entidade: 'GrupoEmpresarial',
         entidadeId: grupoId,
         antes: { responsavelFiscalId: grupo.responsavelFiscalId },
-        depois: { responsavelFiscalId: novoId, aplicarEmpresas: !!opcoes.aplicarEmpresas, empresasDivergentes: divergentes.length, motivoDivisao },
+        depois: { responsavelFiscalId: novoId, aplicarEmpresas: aplicar, empresasDivergentes: divergentes.length, decisao: decisao.tipo, motivoDivisao },
       },
       tx,
     );
   }, { timeout: 30_000 });
-  return { atualizado: true, empresasAtualizadas: opcoes.aplicarEmpresas ? grupo.empresas.filter((e) => e.responsavelFiscalId !== novoId).length : 0, divisaoAutorizada: !!motivoDivisao };
+  return { atualizado: true, mantido: false, empresasAtualizadas: atualizadas, divisaoAutorizada: !!motivoDivisao, reorganizado: decisao.tipo === 'REORGANIZAR' };
 }
 
 // ─────────── Consultas ───────────

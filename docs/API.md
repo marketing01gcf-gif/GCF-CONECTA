@@ -108,19 +108,29 @@ Cliente (usuário externo): todas as rotas aceitam `?empresaId=` — a **empresa
 |---|---|---|
 | GET | `/empresas?busca=&regime=&ativa=&grupoId=&responsavelId=&minhaCarteira=` | `empresa.visualizar` |
 | GET | `/empresas/:id` | `empresa.visualizar` (com `podeOperar` e `preferenciasNaoAtendidas[]` — histórico do calendário preventivo) |
-| POST | `/empresas` | `empresa.gerenciar` (+ `confirmarDivisao?`, `motivoDivisao?`) |
-| PATCH | `/empresas/:id` | `empresa.gerenciar` (+ `confirmarDivisao?`, `motivoDivisao?`). Preferência de recebimento (Bloco 6): `preferenciaEntregaTipo` (`ATE_DIA` | `DIAS_ANTES` | `PRIMEIRO_DIA_UTIL` | null), `preferenciaEntregaValor` (dia 1–31 ou dias 1–60; vazio em `PRIMEIRO_DIA_UTIL`), `preferenciaEntregaObservacao`. Mudar a preferência, a UF ou o município recalcula a data recomendada das rotinas ainda não disponibilizadas. |
+| POST | `/empresas` | `empresa.gerenciar` (+ saída do conflito: `resolucaoConflito?`, `motivoResolucao?`, ou `confirmarDivisao?` + `motivoDivisao?`) |
+| PATCH | `/empresas/:id` | `empresa.gerenciar` (+ saída do conflito: `resolucaoConflito?`, `motivoResolucao?`, ou `confirmarDivisao?` + `motivoDivisao?`). Preferência de recebimento (Bloco 6): `preferenciaEntregaTipo` (`ATE_DIA` | `DIAS_ANTES` | `PRIMEIRO_DIA_UTIL` | null), `preferenciaEntregaValor` (dia 1–31 ou dias 1–60; vazio em `PRIMEIRO_DIA_UTIL`), `preferenciaEntregaObservacao`. Mudar a preferência, a UF ou o município recalcula a data recomendada das rotinas ainda não disponibilizadas. |
 | GET | `/empresas/importacao/modelo?formato=xlsx\|csv` | `empresa.importar` |
 | POST | `/empresas/importacao/previa` | `empresa.importar` (multipart `arquivo`): valida sem gravar |
 | POST | `/empresas/importacao/confirmar` | `empresa.importar` (multipart `arquivo`). Colunas opcionais de preferência: `receber_ate_dia`, `receber_dias_antes_vencimento`, `receber_primeiro_dia_util` (sim/não) — no máximo uma por linha; em branco não altera — e `preferencia_observacao`. |
 | GET | `/empresas/:id/historico-responsabilidade` | `empresa.visualizar` (carteira) |
 | GET | `/grupos?divididos=true` | `empresa.visualizar`: resumo com `responsavelFiscal`, `responsaveis[]`, `dividido`, `excecoes` |
 | GET | `/grupos/:id` | `empresa.visualizar`: empresas, responsáveis, `dividido` e `historico` |
-| POST / PATCH | `/grupos`, `/grupos/:id` | `grupo.gerenciar`: `{ nome, empresaIds?, confirmarDivisao?, motivoDivisao? }` |
-| PUT | `/grupos/:id/responsavel` | `grupo.gerenciar`: `{ responsavelFiscalId, aplicarEmpresas?, confirmarDivisao?, motivoDivisao? }` |
-| POST | `/carteira/redistribuir` | `carteira.redistribuir`: `{ empresaIds, responsavelId, confirmarDivisao?, motivoDivisao? }` |
+| POST / PATCH | `/grupos`, `/grupos/:id` | `grupo.gerenciar`: `{ nome, empresaIds?, resolucaoConflito?, motivoResolucao?, confirmarDivisao?, motivoDivisao? }` |
+| PUT | `/grupos/:id/responsavel` | `grupo.gerenciar`: `{ responsavelFiscalId, aplicarEmpresas?, resolucaoConflito?, motivoResolucao?, confirmarDivisao?, motivoDivisao? }` → `{ atualizado, mantido, reorganizado, empresasAtualizadas, divisaoAutorizada }` |
+| POST | `/carteira/redistribuir` | `carteira.redistribuir`: `{ empresaIds, responsavelId, resolucaoConflito?, motivoResolucao?, confirmarDivisao?, motivoDivisao? }` → `{ atualizadas, divisoesAutorizadas, mantidas, gruposReorganizados }` |
 
-**Responsabilidade por grupo.** Quando a operação deixaria uma empresa de grupo com responsável diferente do responsável do grupo (ficha, cadastro, redistribuição, inclusão no grupo, definição do responsável do grupo ou importação), a API responde **409 `CONFLITO_RESPONSABILIDADE`** com `detalhes: { conflitos: [{ empresaId, razaoSocial, grupo, responsavelGrupo, novoResponsavel, mensagem }], podeConfirmar }`. Somente quem tem `responsabilidade.dividir` (Administrador) reenvia com `confirmarDivisao: true` e `motivoDivisao` (mín. 10 caracteres); os demais recebem 403 `DIVISAO_NAO_AUTORIZADA`. Na importação, os campos vão no multipart da confirmação, e a prévia devolve `conflitos` e `podeConfirmarDivisao`.
+**Responsabilidade por grupo.** Quando a operação deixaria uma empresa de grupo com responsável diferente do responsável do grupo (ficha, cadastro, redistribuição, inclusão no grupo, definição do responsável do grupo ou importação), a API responde **409 `CONFLITO_RESPONSABILIDADE`** com `detalhes: { conflitos: [{ empresaId, razaoSocial, grupo, responsavelGrupo, novoResponsavel, mensagem }], grupos: [{ grupo, atual, proposto, empresas, excecoes, semReorganizar? }], podeConfirmar, podeReorganizar, motivoSemReorganizar? }`.
+
+**As três saídas (8.5).** O cliente da API reenvia o mesmo pedido com `resolucaoConflito`:
+
+| `resolucaoConflito` | Efeito | Quem | Erros |
+|---|---|---|---|
+| `MANTER` | A troca que dividiria o grupo não é gravada; o restante da operação segue (na redistribuição, só as empresas em conflito ficam como estão; no cadastro, a empresa nova recebe o fiscal do grupo; na composição do grupo, as empresas em conflito não entram). | quem pode fazer a operação | — |
+| `REORGANIZAR` + `motivoResolucao` (mín. 10) | O grupo inteiro (responsável do grupo e todas as empresas) passa para o fiscal proposto; as exceções deixam de existir. | `grupo.gerenciar` (Gestor, Administrador) | 400 sem motivo; 403 sem a capability; 422 `REORGANIZACAO_NAO_PERMITIDA` quando não há fiscal único proposto (troca para "sem responsável" ou fiscais diferentes no mesmo grupo) |
+| `EXCECAO` + `motivoResolucao` (mín. 10) | A empresa vira exceção autorizada (grupo dividido). Equivale a `confirmarDivisao: true` + `motivoDivisao`, que continuam aceitos. | `responsabilidade.dividir` (Administrador) | 400 sem motivo; 403 `DIVISAO_NAO_AUTORIZADA` |
+
+As três ficam no histórico de responsabilidade (`GET .../historico-responsabilidade` e `GET /grupos/:id` trazem `decisao`: `MANTIDO` \| `REORGANIZADO` \| `EXCECAO` \| null) e na auditoria (`responsabilidade.grupo_mantido`, `responsabilidade.grupo_reorganizado`, `responsabilidade.divisao_autorizada`). Na importação de empresas, os campos `confirmarDivisao`/`motivoDivisao` vão no multipart da confirmação, e a prévia devolve `conflitos` e `podeConfirmarDivisao` (fluxo próprio, sem as saídas 1 e 2).
 
 ### Visão geral (Bloco 7)
 | Método | Rota | Capability |
