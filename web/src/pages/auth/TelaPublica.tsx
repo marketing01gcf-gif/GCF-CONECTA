@@ -1,6 +1,7 @@
 import { useRef, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { FundoParticulas } from '../../components/FundoParticulas';
+import { LogoGCF } from '../../components/LogoGCF';
 import { NOME_SISTEMA } from '@shared/dominio';
 
 /**
@@ -16,7 +17,7 @@ export function TelaPublica({ titulo, subtitulo, children, rodape, marca = NOME_
       <FundoParticulas protegido={conteudo} />
       <div ref={conteudo} className="relative w-full max-w-md">
         <div className="mb-6 flex flex-col items-center text-center">
-          <img src="/logo.svg" alt="GCF" className="mb-3 h-14 w-14" />
+          <LogoGCF tamanho="grande" className="mb-3" />
           <p className="text-base font-bold tracking-wide text-destaque uppercase" data-testid="marca-tela-publica">{marca}</p>
           <p className="text-xs text-texto-secundario">Acompanhamento fiscal · Grupo Conceito Fiscal</p>
         </div>

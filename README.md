@@ -108,6 +108,10 @@ O caso da especificação já vem montado: a Empresa Alfa, na competência 11/20
 
 Quem abrir a tela errada com a senha certa recebe o aviso com o link para a tela certa, com o e-mail já preenchido (D145). Ao abrir um endereço da área interna sem estar logado, o portal leva ao login da equipe.
 
+**Central de documentos por perfil do cliente:** o Responsável vê os documentos pedidos à empresa e os "Disponibilizados pelo escritório"; o Administrativo, só os pedidos; o Financeiro, só os disponibilizados (guias, cálculos e recibos) (D155).
+
+**No celular:** o portal funciona de 360 px em diante; o menu abre pelo botão ☰ no canto do cabeçalho.
+
 ## Scripts
 
 | Script | O que faz |
@@ -121,6 +125,7 @@ Quem abrir a tela errada com a senha certa recebe o aviso com o link para a tela
 | `npm run e2e` | Testes de ponta a ponta (Playwright): build + banco próprio `prisma/e2e.db` com o seed + servidor na porta 3100. Prints em `e2e/prints/` |
 | `npm run typecheck` | Verificação de tipos do servidor e da interface |
 | `npm run contraste` | Confere o contraste do tema (texto AA 4,5:1; bordas, foco, marcadores e séries 3:1) a partir dos tokens de `web/src/index.css`; falha se algum par ficar abaixo |
+| `npm run favicon` | Gera `web/public/favicon.ico` (16 e 32 px) e `web/public/marca/favicon-32.png` a partir da logo apontada em `web/src/components/LogoGCF.tsx` (usa o Chromium do Playwright) |
 | `npm run das:diagnostico` | Mostra (mascarados) os campos que a leitura do DAS extrai dos PDFs da pasta local `amostras-das/` (fora do git); não grava nada |
 | `npm run pacote` | Build + ZIP de deploy em `pacote/` |
 | `npm run db:migrate` | Cria uma nova migration (desenvolvimento) |
@@ -131,7 +136,7 @@ Quem abrir a tela errada com a senha certa recebe o aviso com o link para a tela
 npm test
 ```
 
-São 26 arquivos e 216 testes (Vitest + Supertest, banco próprio). Cobrem:
+São 26 arquivos e 217 testes (Vitest + Supertest, banco próprio). Cobrem:
 - autenticação: cadastro, bloqueio por tentativas, CSRF, sessões, recuperação de senha e MFA;
 - vínculos e convites;
 - **isolamento multiempresa**: a Alfa não lista, baixa, envia nem confirma nada da Beta por nenhuma rota, mesmo trocando IDs na URL ou no corpo;
@@ -141,9 +146,9 @@ São 26 arquivos e 216 testes (Vitest + Supertest, banco próprio). Cobrem:
 - documentos: o exemplo da Alfa, complemento e versionamento;
 - importação, calendário, indicadores e eventos;
 - Blocos 1–7: responsabilidade por grupo, evidência e rastreio, demandas/divergências/conferência, lote de documentos (DAS sintético), pagamentos e guia vencida, calendário preventivo e feriados, visão geral, indicadores do processo e painel do cliente por perfil;
-- Bloco 8: contraste do tema escuro (todos os pares de cor usados nas telas), a lógica do fundo de partículas das telas públicas, o nome "GCF Conecta", o login separado da equipe e do cliente, os rótulos do documento do projeto, o alerta de preferência da empresa, a regra geral da data recomendada (20/04/2027 → 16/04/2027), a reconciliação da competência (precedência, soma que fecha, "Não classificadas" com a lista e o painel com a mesma regra) e o selo "Novo" dos documentos do cliente (antes/depois de abrir a rotina, ver ou baixar; permissão `entrega.visualizar`; isolamento).
+- Bloco 8: contraste do tema escuro (todos os pares de cor usados nas telas), a lógica do fundo de partículas das telas públicas, o nome "GCF Conecta", o login separado da equipe e do cliente, os rótulos do documento do projeto, o alerta de preferência da empresa, a regra geral da data recomendada (20/04/2027 → 16/04/2027), a reconciliação da competência (precedência, soma que fecha, "Não classificadas" com a lista e o painel com a mesma regra) e o selo "Novo" dos documentos do cliente (antes/depois de abrir a rotina, ver ou baixar; permissão `entrega.visualizar`; isolamento), a Central de documentos por perfil (Responsável, Financeiro só com "Disponibilizados pelo escritório", Administrativo só com os pedidos) e o contraste do selo da logo.
 
-Testes de ponta a ponta (Playwright, `npm run e2e`): 10 roteiros e 54 cenários com os usuários do seed, um por bloco, com prints de cada etapa em `e2e/prints/` (fora do git). O roteiro `07-visual` grava os prints da identidade visual em `e2e/prints/visual/` (`VISUAL_ETAPA=antes` ou `depois`, padrão "depois").
+Testes de ponta a ponta (Playwright, `npm run e2e`): 11 roteiros e 62 cenários com os usuários do seed, um por bloco, com prints de cada etapa em `e2e/prints/` (fora do git). O roteiro `11-responsividade` percorre as telas de cada perfil em 360 a 1920 px (e 683 px = zoom de 200%) e falha com rolagem lateral, elemento cortado na borda ou alvo de toque menor que 44x44 px (D163). O roteiro `07-visual` grava os prints da identidade visual em `e2e/prints/visual/` (`VISUAL_ETAPA=antes` ou `depois`, padrão "depois").
 
 ## Deploy na Hostinger (Web App Node.js, upload de ZIP)
 
@@ -222,12 +227,13 @@ Todas podem ser executadas manualmente em *Configurações → Rotinas automáti
 - [ ] Banco e `STORAGE_DIR` fora da pasta da aplicação, com **backup diário** de ambos
 - [ ] `ADMIN_SENHA_INICIAL` removida após o primeiro acesso; MFA ativo para os administradores (ou *MFA obrigatório para a equipe* ligado)
 - [ ] Texto do **termo de uso e política de privacidade** revisado pelo jurídico/DPO (em `web/src/pages/auth/Termos.tsx`; ao alterar, atualize `TERMO_VERSAO_ATUAL`)
-- [ ] Logo oficial em `web/public/logo.svg` e, se a marca pedir, cores ajustadas nos tokens de `web/src/index.css` (rode `npm run contraste`)
+- [ ] **Logo original (pendência):** hoje o portal usa `web/public/marca/logo-gcf.jpg` (150x150, fundo cinza próprio), dentro de um selo claro. Quando chegar o arquivo original (**PNG com fundo transparente ou SVG**), coloque-o em `web/public/marca/`, mude só `ARQUIVO_LOGO` (e `TAMANHO_ORIGINAL_LOGO`) em `web/src/components/LogoGCF.tsx` e rode `npm run favicon` — todas as telas usam esse componente. Se a marca pedir, ajuste as cores nos tokens de `web/src/index.css` (rode `npm run contraste`)
 - [ ] SMTP configurado e testado (recuperação de senha e convites)
 
 ## Identidade visual
 
 - **Cores (tema escuro):** tokens semânticos no `@theme` de `web/src/index.css` — `fundo`, `superficie`, `superficie-elevada`, `borda`, `texto`, `texto-secundario`, `destaque`, `destaque-hover` e outros (D134). As cores de status (sucesso, atenção, perigo, informação, em andamento) mantêm o significado (D135). As cores dos gráficos e do calendário ficam em `web/src/lib/tema.ts` (D136). O fundo das telas públicas (login, cadastro, senha e MFA) é uma rede de partículas em canvas (D138), com a lógica em `web/src/lib/redeParticulas.ts`. Depois de mudar qualquer cor, rode `npm run contraste`.
 - **Nome:** "GCF Conecta" (`NOME_SISTEMA` em `shared/dominio.ts`; em títulos e no logotipo aparece em maiúsculas). Ficaram com o nome antigo, de propósito, os modelos de e-mail e o remetente padrão (com outras pessoas da equipe), o nome do pacote npm e o do processo no PM2 (D140).
-- **Logo:** substitua `web/public/logo.svg`.
+- **Logo:** um componente só, `<LogoGCF>` (`web/src/components/LogoGCF.tsx`), usado nas telas de login (cliente e equipe) e demais telas públicas, no menu lateral e no cabeçalho das áreas logadas, na tela de carregamento, nas páginas de erro e no termo de uso; `alt="Grupo Conceito Fiscal"`. A imagem vai num selo claro de cantos arredondados (token `selo-marca`), sem redesenhar, recolorir, distorcer, recortar nem ampliar além do tamanho original. O favicon (`web/public/favicon.ico` e `web/public/marca/favicon-32.png`) é gerado da mesma imagem por `npm run favicon`. Para trocar a logo, veja a pendência no checklist acima (D156–D157).
+- **Telas em qualquer tamanho:** celular, tablet, notebook pequeno e desktop (360 a 1920 px, e zoom de 200%) sem rolagem lateral. Abaixo de 1024 px o menu vira gaveta; tabelas viram cartões no celular e rolam com a primeira coluna fixa no tablet; filtros e ações secundárias se agrupam em "Filtros" e "Mais ações"; modais ocupam a tela no celular; alvos de toque têm 44x44 px; explicações abrem por toque (D158–D163). O e2e `11-responsividade` confere tudo isso em cada perfil.
 - **Nome nos e-mails:** `server/src/modules/notificacoes/templates.ts`.

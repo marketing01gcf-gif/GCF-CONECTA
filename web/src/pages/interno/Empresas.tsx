@@ -7,7 +7,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { cnpjValido, formatarCnpj, mascararCnpj } from '../../lib/formato';
 import { PREFERENCIAS_ENTREGA, REGIMES, ROTULO_PREFERENCIA_ENTREGA, ROTULO_REGIME, UFS, type PreferenciaEntrega, type Regime } from '@shared/dominio';
 import type { Paginado } from '../../lib/tipos';
-import { Alerta, Badge, Botao, CabecalhoPagina, Campo, CampoSelect, CampoTexto, Carregando, Checkbox, EstadoErro, EstadoVazio, Modal, Paginacao, TabelaResponsiva, useToast } from '../../components/ui';
+import { Alerta, Badge, Botao, CabecalhoPagina, Campo, CampoSelect, CampoTexto, Carregando, Checkbox, EstadoErro, EstadoVazio, MenuMaisAcoes, Modal, Paginacao, TabelaResponsiva, useToast } from '../../components/ui';
 import { extrairConflito, ModalConflitoResponsabilidade, type DadosConflito } from '../../components/responsabilidade';
 
 export interface EmpresaInterna {
@@ -93,24 +93,18 @@ export function Empresas() {
         subtitulo={data ? `${data.total} empresa(s)` : undefined}
         acoes={
           <>
-            <Link to="/interno/grupos">
-              <Botao variante="secundario" icone={<Users2 className="h-4 w-4" />}>
-                Grupos empresariais
-              </Botao>
-            </Link>
+            {/* Ações secundárias: no celular, agrupadas em "Mais ações" */}
+            <MenuMaisAcoes
+              soNoCelular
+              acoes={[
+                { rotulo: 'Grupos empresariais', icone: <Users2 className="h-4 w-4" />, para: '/interno/grupos' },
+                ...(tem('empresa.gerenciar') && tem('empresa.importar') ? [{ rotulo: 'Importar planilha', icone: <FileUp className="h-4 w-4" />, para: '/interno/empresas/importar' }] : []),
+              ]}
+            />
             {tem('empresa.gerenciar') && (
-            <>
-              {tem('empresa.importar') && (
-                <Link to="/interno/empresas/importar">
-                  <Botao variante="secundario" icone={<FileUp className="h-4 w-4" />}>
-                    Importar planilha
-                  </Botao>
-                </Link>
-              )}
               <Botao icone={<Plus className="h-4 w-4" />} onClick={() => setNova(true)}>
                 Nova empresa
               </Botao>
-            </>
             )}
           </>
         }

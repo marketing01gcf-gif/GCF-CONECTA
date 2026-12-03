@@ -32,7 +32,7 @@ import { api, qs } from '../../lib/api';
 import { useAuth } from '../../auth/AuthContext';
 import { formatarCnpj, formatarData, formatarMoeda, formatarPercentual } from '../../lib/formato';
 import type { TipoRotina } from '../../lib/tiposRotinas';
-import { Badge, CabecalhoPagina, Carregando, Cartao, Checkbox, cx, EstadoErro, TabelaResponsiva } from '../../components/ui';
+import { Badge, CabecalhoPagina, Carregando, Cartao, Checkbox, cx, EstadoErro, TabelaResponsiva, Dica } from '../../components/ui';
 import { BadgeAtrasada, BadgeEvidencia, BadgeStatusRotina } from '../../components/status';
 import { rotuloTipoDivergencia } from '../../components/divergencias';
 
@@ -586,22 +586,31 @@ function CartaoNumero({ rotulo, valor, icone, cor, para, ajuda, testid = 'cartao
       <span className={cx('flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ring-1 [&_svg]:h-5 [&_svg]:w-5', CORES[cor])}>{icone}</span>
       <span className="min-w-0">
         <span className="block text-2xl leading-tight font-bold text-texto tabular-nums">{valor}</span>
-        <span className="block text-xs font-medium text-texto-secundario">{rotulo}</span>
+        <span className="block text-xs font-medium [overflow-wrap:anywhere] text-texto-secundario">{rotulo}</span>
       </span>
     </>
   );
-  const classe = 'flex items-center gap-3 rounded-xl border border-borda bg-superficie p-4 text-left shadow-xs';
-  if (!para) return <div className={classe} title={ajuda} data-testid={testid}>{conteudo}</div>;
-  if (para.startsWith('#'))
-    return (
-      <a href={para} className={cx(classe, 'transition hover:shadow-md')} title={ajuda} data-testid={testid}>
-        {conteudo}
-      </a>
-    );
-  return (
-    <Link to={para} className={cx(classe, 'transition hover:shadow-md')} title={ajuda} data-testid={testid}>
+  const classe = cx('flex h-full min-w-0 items-center gap-3 rounded-xl border border-borda bg-superficie p-3 text-left shadow-xs sm:p-4', ajuda && 'pr-10');
+  const cartao = !para ? (
+    <div className={classe} data-testid={testid}>
+      {conteudo}
+    </div>
+  ) : para.startsWith('#') ? (
+    <a href={para} className={cx(classe, 'transition hover:shadow-md')} data-testid={testid}>
+      {conteudo}
+    </a>
+  ) : (
+    <Link to={para} className={cx(classe, 'transition hover:shadow-md')} data-testid={testid}>
       {conteudo}
     </Link>
+  );
+  if (!ajuda) return cartao;
+  // A explicação abre por toque ou clique no "i" (não depende de passar o mouse)
+  return (
+    <div className="relative min-w-0 [&>*:first-child]:h-full">
+      {cartao}
+      <Dica texto={ajuda} rotulo="Sobre este número" className="absolute top-1 right-1 text-texto-terciario" />
+    </div>
   );
 }
 

@@ -6,6 +6,7 @@ import { ErroApi } from './lib/api';
 import { ProvedorAuth } from './auth/AuthContext';
 import { ProvedorToast } from './components/ui';
 import { App } from './App';
+import { LimiteErro } from './components/TelasSistema';
 import './index.css';
 
 const queryClient = new QueryClient({
@@ -20,14 +21,16 @@ const queryClient = new QueryClient({
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
-        <ProvedorToast>
-          <ProvedorAuth>
-            <App />
-          </ProvedorAuth>
-        </ProvedorToast>
-      </BrowserRouter>
-    </QueryClientProvider>
+    <LimiteErro>
+      <QueryClientProvider client={queryClient}>
+        <BrowserRouter>
+          <ProvedorToast>
+            <ProvedorAuth>
+              <App />
+            </ProvedorAuth>
+          </ProvedorToast>
+        </BrowserRouter>
+      </QueryClientProvider>
+    </LimiteErro>
   </StrictMode>,
 );

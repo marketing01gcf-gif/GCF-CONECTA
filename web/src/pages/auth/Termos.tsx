@@ -4,6 +4,7 @@ import { NOME_SISTEMA, TERMO_VERSAO_ATUAL } from '@shared/dominio';
 import { useAuth } from '../../auth/AuthContext';
 import { api, mensagemErro } from '../../lib/api';
 import { Alerta, Botao } from '../../components/ui';
+import { LogoGCF } from '../../components/LogoGCF';
 
 /**
  * Texto-base do termo de uso e da política de privacidade.
@@ -21,7 +22,7 @@ export function Termos() {
     <div className="min-h-screen bg-superficie-elevada px-4 py-10">
       <article className="mx-auto max-w-3xl rounded-2xl border border-borda bg-superficie p-6 shadow-sm sm:p-10">
         <Link to="/" className="mb-6 flex items-center gap-3">
-          <img src="/logo.svg" alt="" className="h-10 w-10" />
+          <LogoGCF tamanho="pequeno" />
           <span className="font-semibold tracking-wide text-destaque uppercase">{NOME_SISTEMA}</span>
         </Link>
         <h1 className="text-2xl font-bold text-texto">Termo de uso e política de privacidade</h1>

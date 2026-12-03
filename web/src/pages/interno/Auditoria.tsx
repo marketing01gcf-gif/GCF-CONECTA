@@ -45,7 +45,7 @@ export function Auditoria({ empresaId }: { empresaId?: string }) {
   const conteudo = (
     <>
       <form
-        className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5"
+        className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5"
         onSubmit={(e) => {
           e.preventDefault();
           setAplicado(f);
@@ -56,7 +56,7 @@ export function Auditoria({ empresaId }: { empresaId?: string }) {
         <Campo rotulo="Ação (prefixo)" placeholder="ex.: login, arquivo" value={f.acao} onChange={(e) => setF({ ...f, acao: e.target.value })} />
         <Campo rotulo="De" type="date" value={f.de} onChange={(e) => setF({ ...f, de: e.target.value })} />
         <Campo rotulo="Até" type="date" value={f.ate} onChange={(e) => setF({ ...f, ate: e.target.value })} />
-        <div className="flex items-end gap-2">
+        <div className="flex flex-wrap items-end gap-2">
           <Botao type="submit">Filtrar</Botao>
           <a href={`/api/interno/auditoria/exportar.csv${qs(filtros)}`}>
             <Botao variante="secundario" icone={<Download className="h-4 w-4" />}>

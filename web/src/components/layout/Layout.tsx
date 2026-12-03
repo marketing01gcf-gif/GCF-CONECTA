@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation, useMatch, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -31,7 +31,8 @@ import {
 import { useAuth } from '../../auth/AuthContext';
 import { api } from '../../lib/api';
 import { formatarCnpj } from '../../lib/formato';
-import { cx } from '../ui';
+import { Carregando, cx, Gaveta } from '../ui';
+import { LogoGCF } from '../LogoGCF';
 import { lerEmpresaAtual, salvarEmpresaAtual } from '../../lib/empresaAtual';
 import type { EmpresaAcesso } from '../../lib/tipos';
 import { podeVerEmBreve } from '../../pages/interno/EmBreve';
@@ -62,7 +63,15 @@ export function Layout() {
   const empresas = sessao?.empresas ?? [];
   const empresaAtual = useEmpresaDaRota(empresas);
 
+  const fecharMenu = useCallback(() => setMenuAberto(false), []);
+  // A gaveta fecha ao navegar e quando a tela passa a ter o menu lateral fixo (1024 px ou mais)
   useEffect(() => setMenuAberto(false), [local.pathname]);
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const f = () => mq.matches && setMenuAberto(false);
+    mq.addEventListener('change', f);
+    return () => mq.removeEventListener('change', f);
+  }, []);
   useEffect(() => {
     if (empresaAtual) salvarEmpresaAtual(empresaAtual.id);
   }, [empresaAtual]);
@@ -95,7 +104,8 @@ export function Layout() {
     if (empresas.length > 1) itens.push({ para: '/empresas', rotulo: 'Minhas empresas', icone: <Building2 className={i} />, fim: true });
     if (empresaAtual) {
       itens.push({ para: `/empresas/${empresaAtual.id}`, rotulo: 'Meu acompanhamento', icone: <LayoutDashboard className={i} />, fim: true });
-      if (empresaAtual.capacidades.includes('documento.visualizar'))
+      // Central: documentos pedidos (documento.visualizar) e/ou "Disponibilizados pelo escritório" (entrega.visualizar — Financeiro)
+      if (empresaAtual.capacidades.includes('documento.visualizar') || empresaAtual.capacidades.includes('entrega.visualizar'))
         itens.push({ para: `/empresas/${empresaAtual.id}/documentos`, rotulo: 'Central de documentos', icone: <FileStack className={i} /> });
       itens.push({ para: `/empresas/${empresaAtual.id}/calendario`, rotulo: 'Calendário', icone: <CalendarDays className={i} /> });
     }
@@ -105,18 +115,18 @@ export function Layout() {
   itens.push({ para: '/perfil', rotulo: 'Meu perfil', icone: <UserCircle className={i} /> });
 
   const menu = (
-    <nav className="flex flex-1 flex-col gap-0.5 p-3" aria-label="Menu principal">
+    <nav className="flex flex-1 flex-col gap-0.5 p-3" aria-label="Menu principal" data-testid="menu-principal">
       {itens.map((item) => (
         <NavLink
           key={item.para}
           to={item.para}
           end={item.fim}
           className={({ isActive }) =>
-            cx('flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium', isActive || item.ativoEm?.test(local.pathname) ? 'bg-destaque-suave text-destaque ring-1 ring-destaque/30 ring-inset' : 'text-texto-secundario hover:bg-superficie-elevada hover:text-texto')
+            cx('flex min-w-0 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium', isActive || item.ativoEm?.test(local.pathname) ? 'bg-destaque-suave text-destaque ring-1 ring-destaque/30 ring-inset' : 'text-texto-secundario hover:bg-superficie-elevada hover:text-texto')
           }
         >
-          {item.icone}
-          {item.rotulo}
+          <span className="shrink-0">{item.icone}</span>
+          <span className="min-w-0">{item.rotulo}</span>
           {item.emBreve && <span className="ml-auto shrink-0 rounded-full bg-superficie-elevada px-1.5 py-0.5 whitespace-nowrap text-[10px] font-semibold tracking-wide text-texto-secundario uppercase ring-1 ring-borda-forte ring-inset">Em breve</span>}
         </NavLink>
       ))}
@@ -141,39 +151,41 @@ export function Layout() {
         </aside>
       </div>
 
-      {/* Menu lateral — mobile */}
-      {menuAberto && (
-        <div className="fixed inset-0 z-40 lg:hidden">
-          <div className="absolute inset-0 bg-black/40" onClick={() => setMenuAberto(false)} />
-          <aside className="absolute inset-y-0 left-0 flex w-72 max-w-[85%] flex-col overflow-y-auto bg-superficie shadow-xl">
-            <div className="flex items-center justify-between pr-3">
-              <Marca interno={interno} />
-              <button type="button" onClick={() => setMenuAberto(false)} className="rounded-md p-2 text-texto-secundario hover:bg-superficie-elevada" aria-label="Fechar menu">
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-            {menu}
-          </aside>
+      {/* Menu em gaveta — abaixo de 1024 px (fecha com Esc, clique fora e ao navegar; foco preso enquanto aberta) */}
+      <Gaveta aberto={menuAberto} aoFechar={fecharMenu} rotulo="Menu" className="lg:hidden">
+        <div className="flex items-center justify-between pr-3">
+          <Marca interno={interno} />
+          <button type="button" onClick={fecharMenu} className="inline-flex items-center justify-center rounded-md p-2 text-texto-secundario hover:bg-superficie-elevada" aria-label="Fechar menu">
+            <X className="h-5 w-5" />
+          </button>
         </div>
-      )}
+        {menu}
+      </Gaveta>
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-borda bg-superficie/95 px-3 backdrop-blur sm:px-5">
-          <button type="button" onClick={() => setMenuAberto(true)} className="rounded-md p-2 text-texto-secundario hover:bg-superficie-elevada lg:hidden" aria-label="Abrir menu">
+          <button type="button" onClick={() => setMenuAberto(true)} className="inline-flex shrink-0 items-center justify-center rounded-md p-2 text-texto-secundario hover:bg-superficie-elevada lg:hidden" aria-label="Abrir menu" aria-expanded={menuAberto} aria-haspopup="dialog" data-testid="abrir-menu">
             <Menu className="h-5 w-5" />
           </button>
+          {/* Logo no cabeçalho quando o menu lateral está recolhido */}
+          <Link to={interno ? '/interno' : '/'} className="inline-flex shrink-0 items-center lg:hidden">
+            <LogoGCF tamanho="pequeno" className="p-0.5" />
+          </Link>
           {!interno && empresas.length > 0 && <SeletorEmpresa empresas={empresas} atual={empresaAtual} />}
           {interno && <span className="hidden text-sm font-medium text-texto-secundario sm:inline">Área da equipe GCF</span>}
-          <div className="ml-auto flex items-center gap-1">
+          <div className="ml-auto flex shrink-0 items-center gap-1">
             <SinoNotificacoes />
-            <Link to="/perfil" className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-texto hover:bg-superficie-elevada">
+            <Link to="/perfil" className="hidden items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-texto hover:bg-superficie-elevada sm:flex" aria-label="Meu perfil">
               <UserCircle className="h-5 w-5 text-texto-terciario" />
               <span className="hidden max-w-40 truncate sm:inline">{sessao?.usuario.nome}</span>
             </Link>
           </div>
         </header>
-        <main className="mx-auto w-full max-w-7xl flex-1 px-3 py-5 sm:px-6">
-          <Outlet />
+        <main className="mx-auto w-full max-w-7xl min-w-0 flex-1 px-3 py-5 sm:px-6">
+          {/* Telas carregadas sob demanda: o menu e o cabeçalho continuam à mostra */}
+          <Suspense fallback={<Carregando />}>
+            <Outlet />
+          </Suspense>
         </main>
         <footer className="px-6 py-4 text-center text-xs text-texto-terciario">
           {NOME_SISTEMA} · Grupo Conceito Fiscal ·{' '}
@@ -189,7 +201,7 @@ export function Layout() {
 function Marca({ interno }: { interno: boolean }) {
   return (
     <Link to={interno ? '/interno' : '/'} className="flex items-center gap-3 px-5 py-4">
-      <img src="/logo.svg" alt="" className="h-9 w-9" />
+      <LogoGCF tamanho="pequeno" />
       <div className="leading-tight">
         <p className="text-sm font-bold tracking-wide text-destaque uppercase">{NOME_SISTEMA}</p>
         <p className="text-xs text-texto-secundario">Grupo Conceito Fiscal</p>
@@ -209,23 +221,23 @@ function SeletorEmpresa({ empresas, atual }: { empresas: EmpresaAcesso[]; atual:
   }, []);
 
   return (
-    <div ref={ref} className="relative min-w-0">
+    <div ref={ref} className="relative min-w-0 flex-1 sm:flex-initial">
       <button
         type="button"
         onClick={() => setAberto((a) => !a)}
-        className="flex max-w-[60vw] items-center gap-2 rounded-lg border border-borda px-3 py-1.5 text-left text-sm hover:bg-superficie-elevada sm:max-w-md"
+        className="flex w-full max-w-md min-w-0 items-center gap-2 rounded-lg border border-borda px-3 py-1.5 text-left text-sm hover:bg-superficie-elevada"
         aria-haspopup="listbox"
         aria-expanded={aberto}
       >
         <Building2 className="h-4 w-4 shrink-0 text-destaque" />
         <span className="min-w-0">
           <span className="block truncate font-medium text-texto">{atual ? atual.nomeFantasia || atual.razaoSocial : 'Selecione a empresa'}</span>
-          {atual && <span className="block text-xs text-texto-secundario">{formatarCnpj(atual.cnpj)}</span>}
+          {atual && <span className="block truncate text-xs text-texto-secundario">{formatarCnpj(atual.cnpj)}</span>}
         </span>
         <ChevronDown className="h-4 w-4 shrink-0 text-texto-terciario" />
       </button>
       {aberto && (
-        <div className="absolute left-0 z-40 mt-1 max-h-96 w-80 max-w-[90vw] overflow-y-auto rounded-xl border border-borda bg-superficie p-1 shadow-lg" role="listbox">
+        <div className="absolute left-0 z-40 mt-1 max-h-96 w-80 max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-xl border border-borda bg-superficie p-1 shadow-lg" role="listbox">
           {empresas.length > 1 && (
             <button type="button" className="w-full rounded-lg px-3 py-2 text-left text-sm font-medium text-destaque hover:bg-destaque-suave" onClick={() => { setAberto(false); navigate('/empresas'); }}>
               Ver todas as empresas ({empresas.length})
@@ -269,7 +281,7 @@ function SinoNotificacoes() {
     <Link
       to="/notificacoes"
       onClick={() => qc.invalidateQueries({ queryKey: ['notificacoes'] })}
-      className="relative rounded-lg p-2 text-texto-secundario hover:bg-superficie-elevada"
+      className="relative inline-flex items-center justify-center rounded-lg p-2 text-texto-secundario hover:bg-superficie-elevada"
       aria-label={n > 0 ? `${n} notificações não lidas` : 'Notificações'}
     >
       <Bell className="h-5 w-5" />

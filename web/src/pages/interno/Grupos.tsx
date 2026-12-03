@@ -42,8 +42,8 @@ export function Grupos() {
       <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
         <Checkbox rotulo={`Somente grupos divididos (${divididos})`} checked={somenteDivididos} onChange={(e) => setSomenteDivididos(e.target.checked)} />
         {tem('grupo.gerenciar') && (
-          <div className="flex gap-2">
-            <input className="campo-input w-64" placeholder="Nome do novo grupo" value={novo} onChange={(e) => setNovo(e.target.value)} />
+          <div className="flex w-full gap-2 sm:w-auto">
+            <input className="campo-input min-w-0 flex-1 sm:w-64 sm:flex-none" aria-label="Nome do novo grupo" placeholder="Nome do novo grupo" value={novo} onChange={(e) => setNovo(e.target.value)} />
             <Botao icone={<Plus className="h-4 w-4" />} carregando={criar.isPending} disabled={novo.trim().length < 2} onClick={() => criar.mutate()}>
               Criar grupo
             </Botao>

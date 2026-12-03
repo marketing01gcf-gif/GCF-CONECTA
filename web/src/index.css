@@ -16,6 +16,8 @@
   --color-superficie-elevada: #1a2740;
   --color-borda: #26354f;
   --color-borda-forte: #5d73a0;
+  /* Selo claro atrás da logo (a imagem tem fundo cinza próprio; o selo a destaca do tema escuro) */
+  --color-selo-marca: #f3f5f8;
 
   /* Texto */
   --color-texto: #f1f5fb;
@@ -91,5 +93,133 @@
   }
   .link {
     @apply font-medium text-destaque hover:text-destaque-hover hover:underline;
+  }
+
+  /*
+   * Grade sem colunas definidas (ex.: "grid lg:grid-cols-3" abaixo de 1024 px): uma coluna que nunca passa da largura
+   * do contêiner (sem isso, um nome longo, um texto com reticências ou uma tabela larga alargava a página).
+   * Qualquer classe grid-cols-* (camada utilities) continua valendo por cima desta.
+   */
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* ── Tabelas largas (TabelaResponsiva em components/ui.tsx) ── */
+  .tabela-responsiva {
+    @apply max-w-full overflow-x-auto;
+  }
+  /* Tablet e notebook pequeno: a tabela rola dentro dela e a primeira coluna fica fixa */
+  .tabela-responsiva.rola .tabela > thead > tr > th:first-child,
+  .tabela-responsiva.rola .tabela > tbody > tr > td:first-child {
+    @apply sticky left-0 z-10;
+    box-shadow: 1px 0 0 var(--color-borda);
+  }
+  .tabela-responsiva.rola .tabela > tbody > tr > td:first-child {
+    @apply bg-superficie;
+  }
+  /* 1ª coluna é a caixa de seleção: a 2ª (o nome) também fica fixa, logo depois dela */
+  .tabela-responsiva.rola .tabela[data-fixas='2'] > thead > tr > th:nth-child(2),
+  .tabela-responsiva.rola .tabela[data-fixas='2'] > tbody > tr > td:nth-child(2) {
+    @apply sticky z-10;
+    left: var(--largura-col1, 2rem);
+    box-shadow: 1px 0 0 var(--color-borda);
+  }
+  .tabela-responsiva.rola .tabela[data-fixas='2'] > tbody > tr > td:nth-child(2) {
+    @apply bg-superficie;
+  }
+  .tabela-responsiva.rola .tabela[data-fixas='2'] > thead > tr > th:first-child,
+  .tabela-responsiva.rola .tabela[data-fixas='2'] > tbody > tr > td:first-child {
+    box-shadow: none;
+  }
+}
+
+/* Celular: cada linha da tabela vira um cartão, com o nome da coluna acima de cada valor */
+@media (max-width: 639.98px) {
+  .tabela-cartoes {
+    overflow-x: visible;
+  }
+  .tabela-cartoes .tabela,
+  .tabela-cartoes .tabela > tbody,
+  .tabela-cartoes .tabela > tfoot,
+  .tabela-cartoes .tabela > tbody > tr,
+  .tabela-cartoes .tabela > tfoot > tr {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+  .tabela-cartoes .tabela > thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .tabela-cartoes .tabela > tbody > tr,
+  .tabela-cartoes .tabela > tfoot > tr {
+    padding: 0.75rem 1rem;
+  }
+  .tabela-cartoes .tabela > tbody > tr > td,
+  .tabela-cartoes .tabela > tfoot > tr > td {
+    display: block;
+    position: static;
+    max-width: none;
+    padding: 0.25rem 0;
+    overflow: visible;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    box-shadow: none;
+  }
+  .tabela-cartoes .tabela > tbody > tr > td::before,
+  .tabela-cartoes .tabela > tfoot > tr > td::before {
+    content: attr(data-rotulo);
+    display: block;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--color-texto-secundario);
+  }
+  .tabela-cartoes .tabela td[data-rotulo='']::before {
+    content: none;
+  }
+  .tabela-cartoes .tabela td:empty {
+    display: none;
+  }
+}
+
+/*
+ * Alvos de toque com pelo menos 44x44 px em telas de toque e abaixo de 1024 px (celular, tablet, zoom de 200%).
+ * Links dentro do texto (display inline) ficam como estão: min-height não vale para elementos inline.
+ */
+@media (pointer: coarse), (max-width: 1023.98px) {
+  button,
+  a,
+  select,
+  summary,
+  [role='button'],
+  [role='tab'],
+  [role='menuitem'],
+  [role='option'],
+  .campo-input {
+    min-height: 2.75rem;
+  }
+  button,
+  a,
+  summary,
+  [role='button'] {
+    min-width: 2.75rem;
+  }
+  label:has(> input[type='checkbox']),
+  label:has(> input[type='radio']) {
+    min-height: 2.75rem;
+    align-items: center;
+  }
+  input[type='checkbox'],
+  input[type='radio'] {
+    width: 1.25rem;
+    height: 1.25rem;
+    margin-top: 0;
   }
 }

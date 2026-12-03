@@ -5,7 +5,7 @@ import { MENSAGEM_GUIA_VENCIDA, ROTULO_STATUS_PAGAMENTO, rotuloPagamento, type S
 import { api, mensagemErro } from '../lib/api';
 import { formatarData, formatarDataHora, hojeIso } from '../lib/formato';
 import type { EntregaCliente } from '../lib/tiposRotinas';
-import { Alerta, Badge, Botao, Campo, CampoTexto, Modal, useToast, type CorBadge } from './ui';
+import { Alerta, Badge, Botao, Campo, CampoTexto, Modal, useToast, type CorBadge, Dica } from './ui';
 import { AcoesArquivo, type ArquivoInfo } from './arquivos';
 
 /** Pagamento de guias (Bloco 5): componentes do cliente e da equipe. */
@@ -63,8 +63,9 @@ export function ArquivosEntregaCliente({ empresaId, entrega, compacto }: { empre
   const aoAbrir = entrega.novo ? () => window.setTimeout(() => void qc.invalidateQueries({ queryKey: ['cliente'] }), 1000) : undefined;
   if (entrega.bloqueio) {
     return (
-      <span className="inline-flex items-center gap-1 rounded-lg border border-perigo-borda bg-perigo-fundo px-2 py-1 text-xs text-perigo" title={entrega.bloqueio.mensagem}>
+      <span className="inline-flex items-center gap-1 rounded-lg border border-perigo-borda bg-perigo-fundo px-2 py-1 text-xs text-perigo">
         <Lock className="h-3.5 w-3.5" /> {entrega.bloqueio.codigo === 'GUIA_VENCIDA' ? 'Download bloqueado: guia vencida' : 'Guia substituída'}
+        <Dica texto={entrega.bloqueio.mensagem} rotulo="Por que o download está bloqueado" />
       </span>
     );
   }

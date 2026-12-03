@@ -4,15 +4,18 @@ import {
   useContext,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
   type ReactNode,
+  type RefObject,
   type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
 } from 'react';
-import { AlertCircle, CheckCircle2, ChevronLeft, ChevronRight, Info, Loader2, TriangleAlert, X } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { AlertCircle, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Info, Loader2, MoreHorizontal, SlidersHorizontal, TriangleAlert, X } from 'lucide-react';
 
 export function cx(...c: (string | false | null | undefined)[]) {
   return c.filter(Boolean).join(' ');
@@ -254,37 +257,273 @@ export function Paginacao({ pagina, porPagina, total, aoMudar }: { pagina: numbe
   );
 }
 
-// ─────────── Modal ───────────
-export function Modal({ aberto, aoFechar, titulo, children, rodape, largura = 'md' }: { aberto: boolean; aoFechar: () => void; titulo: ReactNode; children: ReactNode; rodape?: ReactNode; largura?: 'sm' | 'md' | 'lg' | 'xl' }) {
-  const ref = useRef<HTMLDivElement>(null);
+// ─────────── Foco preso (modal e gaveta) ───────────
+const FOCAVEIS = 'a[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),iframe,[tabindex]:not([tabindex="-1"])';
+
+/**
+ * Enquanto `ativo`: Tab e Shift+Tab circulam só dentro de `ref`, Esc chama `aoFechar`, a página de trás não rola
+ * e o foco vai para o primeiro campo de `[data-foco-inicial]` (ou o primeiro elemento focável). Ao fechar, o foco
+ * volta para quem abriu.
+ */
+export function useFocoPreso(ref: RefObject<HTMLElement | null>, ativo: boolean, aoFechar: () => void) {
+  const fechar = useRef(aoFechar);
+  fechar.current = aoFechar;
   useEffect(() => {
-    if (!aberto) return;
+    if (!ativo) return;
     const anterior = document.activeElement as HTMLElement | null;
-    const tecla = (e: KeyboardEvent) => e.key === 'Escape' && aoFechar();
+    const focaveis = () => [...(ref.current?.querySelectorAll<HTMLElement>(FOCAVEIS) ?? [])].filter((el) => el.getClientRects().length > 0);
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        fechar.current();
+        return;
+      }
+      if (e.key !== 'Tab') return;
+      const lista = focaveis();
+      if (lista.length === 0) return e.preventDefault();
+      const [primeiro, ultimo] = [lista[0], lista[lista.length - 1]];
+      const dentro = ref.current?.contains(document.activeElement);
+      if (e.shiftKey && (!dentro || document.activeElement === primeiro)) {
+        e.preventDefault();
+        ultimo.focus();
+      } else if (!e.shiftKey && (!dentro || document.activeElement === ultimo)) {
+        e.preventDefault();
+        primeiro.focus();
+      }
+    };
     document.addEventListener('keydown', tecla);
+    const overflowAnterior = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    setTimeout(() => ref.current?.querySelector<HTMLElement>('input,select,textarea,button')?.focus(), 0);
+    const t = setTimeout(() => {
+      const inicial = ref.current?.querySelector<HTMLElement>(`[data-foco-inicial] :is(${FOCAVEIS})`);
+      (inicial ?? focaveis()[0])?.focus();
+    }, 0);
     return () => {
+      clearTimeout(t);
       document.removeEventListener('keydown', tecla);
-      document.body.style.overflow = '';
+      document.body.style.overflow = overflowAnterior;
       anterior?.focus?.();
     };
-  }, [aberto, aoFechar]);
+  }, [ativo, ref]);
+}
+
+// ─────────── Modal ───────────
+/** Janela de diálogo: no celular ocupa a tela inteira; do tablet em diante, centralizada. */
+export function Modal({ aberto, aoFechar, titulo, children, rodape, largura = 'md' }: { aberto: boolean; aoFechar: () => void; titulo: ReactNode; children: ReactNode; rodape?: ReactNode; largura?: 'sm' | 'md' | 'lg' | 'xl' }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const idTitulo = useId();
+  useFocoPreso(ref, aberto, aoFechar);
   if (!aberto) return null;
-  const larg = { sm: 'max-w-sm', md: 'max-w-lg', lg: 'max-w-2xl', xl: 'max-w-5xl' }[largura];
+  const larg = { sm: 'sm:max-w-sm', md: 'sm:max-w-lg', lg: 'sm:max-w-2xl', xl: 'sm:max-w-5xl' }[largura];
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-0 sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && aoFechar()}>
-      <div ref={ref} role="dialog" aria-modal="true" className={cx('flex max-h-[92vh] w-full flex-col rounded-t-2xl border border-borda bg-superficie shadow-xl shadow-black/40 sm:rounded-2xl', larg)}>
+    <div className="fixed inset-0 z-50 flex items-stretch justify-center bg-black/60 sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && aoFechar()}>
+      <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={idTitulo} className={cx('flex h-dvh w-full flex-col bg-superficie shadow-xl shadow-black/40 sm:h-auto sm:max-h-[92vh] sm:rounded-2xl sm:border sm:border-borda', larg)}>
         <header className="flex items-center justify-between gap-4 border-b border-borda px-5 py-3">
-          <h2 className="text-base font-semibold text-texto">{titulo}</h2>
-          <button type="button" onClick={aoFechar} className="rounded-md p-1 text-texto-terciario hover:bg-superficie-elevada hover:text-texto" aria-label="Fechar">
+          <h2 id={idTitulo} className="min-w-0 text-base font-semibold text-texto">{titulo}</h2>
+          <button type="button" onClick={aoFechar} className="inline-flex shrink-0 items-center justify-center rounded-md p-1 text-texto-terciario hover:bg-superficie-elevada hover:text-texto" aria-label="Fechar">
             <X className="h-5 w-5" />
           </button>
         </header>
-        <div className="overflow-y-auto px-5 py-4">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 sm:flex-initial" data-foco-inicial>
+          {children}
+        </div>
         {rodape && <footer className="flex flex-wrap justify-end gap-2 border-t border-borda px-5 py-3">{rodape}</footer>}
       </div>
     </div>
+  );
+}
+
+// ─────────── Gaveta (menu lateral no celular e tablet) ───────────
+/** Painel que desliza da esquerda: fecha com Esc, clique fora e (quem usa) ao navegar; foco preso enquanto aberta. */
+export function Gaveta({ aberto, aoFechar, rotulo, children, className }: { aberto: boolean; aoFechar: () => void; rotulo: string; children: ReactNode; className?: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useFocoPreso(ref, aberto, aoFechar);
+  if (!aberto) return null;
+  return (
+    <div className={cx('fixed inset-0 z-40', className)}>
+      <div className="absolute inset-0 bg-black/60" onClick={aoFechar} aria-hidden data-testid="gaveta-fundo" />
+      <div ref={ref} role="dialog" aria-modal="true" aria-label={rotulo} className="absolute inset-y-0 left-0 flex w-72 max-w-[85%] flex-col overflow-y-auto bg-superficie shadow-xl shadow-black/40" data-testid="gaveta">
+        {children}
+      </div>
+    </div>
+  );
+}
+
+// ─────────── Filtros e ações que não cabem ───────────
+/**
+ * Filtros de uma lista: do notebook (1024 px) em diante ficam à mostra; abaixo disso viram um botão "Filtros"
+ * (com a quantidade de filtros em uso) que abre e fecha o painel com os mesmos campos.
+ */
+export function PainelFiltros({ children, ativos = 0, className }: { children: ReactNode; ativos?: number; className?: string }) {
+  const [aberto, setAberto] = useState(false);
+  const id = useId();
+  return (
+    <div className={className}>
+      <button
+        type="button"
+        className="inline-flex items-center gap-2 rounded-lg border border-borda-forte bg-superficie-elevada px-3 py-2 text-sm font-medium text-texto hover:bg-borda lg:hidden"
+        aria-expanded={aberto}
+        aria-controls={id}
+        onClick={() => setAberto((a) => !a)}
+        data-testid="botao-filtros"
+      >
+        <SlidersHorizontal className="h-4 w-4" aria-hidden />
+        Filtros
+        {ativos > 0 && <span className="rounded-full bg-destaque px-1.5 text-xs font-semibold text-sobre-destaque">{ativos}</span>}
+        <ChevronDown className={cx('h-4 w-4 transition-transform', aberto && 'rotate-180')} aria-hidden />
+      </button>
+      <div id={id} className={cx(aberto ? 'mt-3 block' : 'hidden', 'lg:mt-0 lg:block')} data-testid="painel-filtros">
+        {children}
+      </div>
+    </div>
+  );
+}
+
+export interface AcaoMenu {
+  rotulo: string;
+  icone?: ReactNode;
+  aoClicar?: () => void;
+  /** Ação que leva a outra tela do sistema. */
+  para?: string;
+  /** Ação que é um link comum (ex.: baixar uma planilha). */
+  href?: string;
+  perigo?: boolean;
+  desabilitada?: boolean;
+}
+
+/**
+ * Ações secundárias agrupadas num botão "Mais ações" (abre por clique/toque; fecha com Esc, clique fora ou ao
+ * escolher). `soNoCelular`: do tablet (640 px) em diante as ações ficam à mostra como botões.
+ */
+export function MenuMaisAcoes({ acoes, soNoCelular, rotulo = 'Mais ações' }: { acoes: AcaoMenu[]; soNoCelular?: boolean; rotulo?: string }) {
+  const [aberto, setAberto] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const id = useId();
+  useEffect(() => {
+    if (!aberto) return;
+    const fora = (e: MouseEvent | TouchEvent) => ref.current && !ref.current.contains(e.target as Node) && setAberto(false);
+    const tecla = (e: KeyboardEvent) => e.key === 'Escape' && setAberto(false);
+    document.addEventListener('mousedown', fora);
+    document.addEventListener('touchstart', fora);
+    document.addEventListener('keydown', tecla);
+    setTimeout(() => ref.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus(), 0);
+    return () => {
+      document.removeEventListener('mousedown', fora);
+      document.removeEventListener('touchstart', fora);
+      document.removeEventListener('keydown', tecla);
+    };
+  }, [aberto]);
+  const visiveis = acoes.filter(Boolean);
+  if (visiveis.length === 0) return null;
+  const classeItem = (a: AcaoMenu) => cx('flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm disabled:opacity-50', a.perigo ? 'text-perigo hover:bg-perigo-fundo' : 'text-texto hover:bg-superficie-elevada');
+  return (
+    <>
+      {soNoCelular && (
+        <div className="hidden flex-wrap items-center gap-2 sm:flex">
+          {visiveis.map((a) =>
+            a.para ? (
+              <Link key={a.rotulo} to={a.para} className="inline-flex items-center justify-center gap-2 rounded-lg border border-borda-forte bg-superficie-elevada px-4 py-2 text-sm font-medium text-texto hover:bg-borda">
+                {a.icone}
+                {a.rotulo}
+              </Link>
+            ) : a.href ? (
+              <a key={a.rotulo} href={a.href} className="inline-flex items-center justify-center gap-2 rounded-lg border border-borda-forte bg-superficie-elevada px-4 py-2 text-sm font-medium text-texto hover:bg-borda">
+                {a.icone}
+                {a.rotulo}
+              </a>
+            ) : (
+              <Botao key={a.rotulo} variante={a.perigo ? 'perigo' : 'secundario'} icone={a.icone} onClick={a.aoClicar} disabled={a.desabilitada}>
+                {a.rotulo}
+              </Botao>
+            ),
+          )}
+        </div>
+      )}
+      <div ref={ref} className={cx('relative', soNoCelular && 'sm:hidden')}>
+        <Botao variante="secundario" icone={<MoreHorizontal className="h-4 w-4" />} aria-haspopup="menu" aria-expanded={aberto} aria-controls={id} onClick={() => setAberto((a) => !a)} data-testid="mais-acoes">
+          {rotulo}
+        </Botao>
+        {aberto && (
+          <div id={id} role="menu" className="absolute right-0 z-40 mt-1 w-64 max-w-[calc(100vw-1.5rem)] rounded-xl border border-borda-forte bg-superficie p-1 shadow-lg shadow-black/40">
+            {visiveis.map((a) =>
+              a.para ? (
+                <Link key={a.rotulo} role="menuitem" to={a.para} className={classeItem(a)} onClick={() => setAberto(false)}>
+                  {a.icone}
+                  {a.rotulo}
+                </Link>
+              ) : a.href ? (
+                <a key={a.rotulo} role="menuitem" href={a.href} className={classeItem(a)} onClick={() => setAberto(false)}>
+                  {a.icone}
+                  {a.rotulo}
+                </a>
+              ) : (
+                <button
+                  key={a.rotulo}
+                  type="button"
+                  role="menuitem"
+                  disabled={a.desabilitada}
+                  className={classeItem(a)}
+                  onClick={() => {
+                    setAberto(false);
+                    a.aoClicar?.();
+                  }}
+                >
+                  {a.icone}
+                  {a.rotulo}
+                </button>
+              ),
+            )}
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
+
+// ─────────── Dica (por toque ou clique; nada depende de passar o mouse) ───────────
+/**
+ * Explicação curta atrás de um ícone: abre com clique, toque ou Enter (não depende de passar o mouse) e fecha
+ * com Esc, clique fora ou rolagem. O texto fica posicionado dentro da tela, sem criar rolagem lateral.
+ */
+export function Dica({ texto, children, rotulo = 'Mais informações', className }: { texto: ReactNode; children?: ReactNode; rotulo?: string; className?: string }) {
+  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
+  const ref = useRef<HTMLSpanElement>(null);
+  const id = useId();
+  useEffect(() => {
+    if (!pos) return;
+    const fechar = () => setPos(null);
+    const fora = (e: MouseEvent | TouchEvent) => ref.current && !ref.current.contains(e.target as Node) && fechar();
+    const tecla = (e: KeyboardEvent) => e.key === 'Escape' && fechar();
+    document.addEventListener('mousedown', fora);
+    document.addEventListener('touchstart', fora);
+    document.addEventListener('keydown', tecla);
+    window.addEventListener('scroll', fechar, true);
+    window.addEventListener('resize', fechar);
+    return () => {
+      document.removeEventListener('mousedown', fora);
+      document.removeEventListener('touchstart', fora);
+      document.removeEventListener('keydown', tecla);
+      window.removeEventListener('scroll', fechar, true);
+      window.removeEventListener('resize', fechar);
+    };
+  }, [pos]);
+  const alternar = () => {
+    if (pos) return setPos(null);
+    const r = ref.current?.getBoundingClientRect();
+    if (!r) return;
+    const largura = Math.min(256, window.innerWidth - 16);
+    setPos({ left: Math.max(8, Math.min(r.left + r.width / 2 - largura / 2, window.innerWidth - largura - 8)), top: r.bottom + 4 });
+  };
+  return (
+    <span ref={ref} className={cx('inline-flex align-middle', className)}>
+      <button type="button" aria-label={rotulo} aria-expanded={!!pos} aria-describedby={pos ? id : undefined} onClick={alternar} className="inline-flex items-center justify-center rounded-md p-0.5 text-current hover:bg-superficie-elevada" data-testid="dica">
+        {children ?? <Info className="h-4 w-4" aria-hidden />}
+      </button>
+      {pos && (
+        <span id={id} role="tooltip" style={{ left: pos.left, top: pos.top, width: Math.min(256, window.innerWidth - 16) }} className="fixed z-70 rounded-lg border border-borda-forte bg-superficie-elevada p-2.5 text-left text-xs font-normal tracking-normal text-texto normal-case shadow-lg shadow-black/40" data-testid="dica-texto">
+          {texto}
+        </span>
+      )}
+    </span>
   );
 }
 
@@ -363,6 +602,57 @@ export function ItemDefinicao({ rotulo, children }: { rotulo: ReactNode; childre
   );
 }
 
-export function TabelaResponsiva({ children }: { children: ReactNode }) {
-  return <div className="overflow-x-auto">{children}</div>;
+/**
+ * Tabela larga responsiva (todas as tabelas do sistema passam por aqui):
+ * - celular (< 640 px): cada linha vira um cartão; cada célula mostra o nome da coluna (tirado do cabeçalho,
+ *   automaticamente, em `data-rotulo`; um `<th data-rotulo="...">` troca o texto). Coluna sem título (ações)
+ *   ocupa a largura toda;
+ * - tablet e notebook pequeno: se a tabela não couber, rola só dentro dela, com a primeira coluna fixa;
+ * - `cartoes={false}`: mantém a grade também no celular (rolagem interna), para tabelas que só fazem sentido
+ *   assim (ex.: matrizes de números).
+ */
+export function TabelaResponsiva({ children, cartoes = true }: { children: ReactNode; cartoes?: boolean }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const raiz = ref.current;
+    if (!raiz) return;
+    const rotular = () => {
+      raiz.querySelectorAll('table').forEach((t) => {
+        // 1ª coluna = caixa de seleção: fixa também a 2ª (o nome), senão ele rola para fora
+        const primeira = t.querySelector<HTMLTableCellElement>('thead tr:last-child > th:first-child');
+        const fixas = primeira?.querySelector('input[type="checkbox"]') ? '2' : '1';
+        if (t.dataset.fixas !== fixas) t.dataset.fixas = fixas;
+        if (fixas === '2' && primeira) t.style.setProperty('--largura-col1', `${primeira.offsetWidth}px`);
+        const rotulos: string[] = [];
+        t.querySelectorAll<HTMLTableCellElement>('thead tr:last-child > th').forEach((th) => {
+          const texto = (th.dataset.rotulo ?? th.textContent ?? '').trim();
+          for (let i = 0; i < (th.colSpan || 1); i++) rotulos.push(texto);
+        });
+        t.querySelectorAll<HTMLTableRowElement>(':scope > tbody > tr, :scope > tfoot > tr').forEach((tr) => {
+          let coluna = 0;
+          for (const celula of Array.from(tr.cells)) {
+            // Célula que junta colunas (ex.: "nenhum registro") fica sem rótulo
+            const rotulo = celula.colSpan > 1 ? '' : (rotulos[coluna] ?? '');
+            if (celula.dataset.rotulo !== rotulo) celula.dataset.rotulo = rotulo;
+            coluna += celula.colSpan || 1;
+          }
+        });
+      });
+      raiz.classList.toggle('rola', raiz.scrollWidth > raiz.clientWidth + 1);
+    };
+    rotular();
+    const mutacoes = new MutationObserver(rotular);
+    mutacoes.observe(raiz, { childList: true, subtree: true });
+    const tamanho = new ResizeObserver(rotular);
+    tamanho.observe(raiz);
+    return () => {
+      mutacoes.disconnect();
+      tamanho.disconnect();
+    };
+  }, []);
+  return (
+    <div ref={ref} className={cx('tabela-responsiva', cartoes && 'tabela-cartoes')}>
+      {children}
+    </div>
+  );
 }

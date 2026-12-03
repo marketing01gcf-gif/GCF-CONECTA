@@ -61,7 +61,7 @@ export function Divergencias() {
         ativa={status}
         aoMudar={(s) => definir({ status: s === 'RESOLVIDA' ? 'RESOLVIDA' : '' })}
       />
-      <div className="mb-4 grid grid-cols-3 gap-3 md:max-w-2xl">
+      <div className="mb-4 grid gap-3 sm:grid-cols-3 md:max-w-2xl">
         <CartaoResumo rotulo="Críticas" valor={g.CRITICA ?? 0} icone={<CircleAlert />} cor="vermelho" ativo={f.gravidade === 'CRITICA'} aoClicar={() => definir({ gravidade: f.gravidade === 'CRITICA' ? '' : 'CRITICA' })} />
         <CartaoResumo rotulo="Atenção" valor={g.ATENCAO ?? 0} icone={<TriangleAlert />} cor="ambar" ativo={f.gravidade === 'ATENCAO'} aoClicar={() => definir({ gravidade: f.gravidade === 'ATENCAO' ? '' : 'ATENCAO' })} />
         <CartaoResumo rotulo="Informativas" valor={g.INFORMATIVA ?? 0} icone={<Info />} cor="azul" ativo={f.gravidade === 'INFORMATIVA'} aoClicar={() => definir({ gravidade: f.gravidade === 'INFORMATIVA' ? '' : 'INFORMATIVA' })} />

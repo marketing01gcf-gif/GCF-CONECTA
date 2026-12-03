@@ -33,15 +33,82 @@ interface Central {
   historico: (ArquivoInfo & { solicitacao: string | null; status: string | null })[];
 }
 
+/**
+ * Central de documentos. Duas partes, cada uma com a sua permissão:
+ * - documentos pedidos à empresa (solicitações, envio e histórico): `documento.visualizar`;
+ * - "Disponibilizados pelo escritório" (guias, cálculos, recibos): `entrega.visualizar` (Bloco 8.6).
+ * Quem só tem a segunda (Financeiro) vê a Central apenas com essa seção.
+ */
 export function CentralDocumentos() {
   const { empresaId = '' } = useParams();
+  const { temNaEmpresa } = useAuth();
+  const veSolicitacoes = temNaEmpresa(empresaId, 'documento.visualizar');
+  const veEntregas = temNaEmpresa(empresaId, 'entrega.visualizar');
+  if (veSolicitacoes) return <CentralCompleta empresaId={empresaId} veEntregas={veEntregas} />;
+  if (veEntregas) return <CentralSoDisponibilizados empresaId={empresaId} />;
+  return (
+    <>
+      <CabecalhoPagina titulo="Central de Documentos" />
+      <div className="rounded-xl border border-borda bg-superficie">
+        <EstadoVazio icone={<FileStack className="h-10 w-10" />} titulo="Seu acesso não inclui a Central de documentos desta empresa" descricao="Fale com o responsável pela empresa ou com o escritório se precisar desse acesso." />
+      </div>
+    </>
+  );
+}
+
+function SubtituloEmpresa({ empresaId }: { empresaId: string }) {
+  const { sessao } = useAuth();
+  const empresa = sessao?.empresas.find((e) => e.id === empresaId);
+  if (!empresa) return null;
+  return (
+    <>
+      {empresa.razaoSocial} · <span className="font-mono">{formatarCnpj(empresa.cnpj)}</span>
+    </>
+  );
+}
+
+function SeletorCompetencia({ competencias, valor, aoMudar }: { competencias: { chave: string; rotulo: string }[]; valor: string; aoMudar: (c: string) => void }) {
+  if (competencias.length === 0) return null;
+  return (
+    <select className="campo-input w-32" aria-label="Competência" value={valor} onChange={(e) => aoMudar(e.target.value)}>
+      {competencias.map((c) => (
+        <option key={c.chave} value={c.chave}>
+          {c.rotulo}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+/** Financeiro (entrega.visualizar sem documento.visualizar): a Central só com "Disponibilizados pelo escritório". */
+function CentralSoDisponibilizados({ empresaId }: { empresaId: string }) {
   const [params, setParams] = useSearchParams();
   const competencia = params.get('competencia') ?? undefined;
-  const { sessao, temNaEmpresa } = useAuth();
-  const empresa = sessao?.empresas.find((e) => e.id === empresaId);
+  // Mesma chave da seção: a lista e o seletor saem de uma consulta só
+  const { data } = useQuery({
+    queryKey: ['cliente', 'disponibilizados', empresaId, competencia],
+    queryFn: () => api.get<RespostaDisponibilizados>(`/cliente/empresas/${empresaId}/documentos/disponibilizados${qs({ competencia })}`),
+  });
+  return (
+    <>
+      <CabecalhoPagina
+        titulo="Central de Documentos"
+        subtitulo={<SubtituloEmpresa empresaId={empresaId} />}
+        acoes={data && <SeletorCompetencia competencias={data.competencias} valor={data.competencia?.chave ?? ''} aoMudar={(c) => setParams({ competencia: c })} />}
+      />
+      <div className="space-y-5" data-testid="central-so-disponibilizados">
+        <Alerta tipo="info">Aqui ficam as guias, cálculos e recibos que o escritório disponibilizou para a empresa. Os documentos pedidos à empresa ficam com quem cuida do envio.</Alerta>
+        <Disponibilizados empresaId={empresaId} competencia={competencia} aoTrocarCompetencia={(c) => setParams({ competencia: c })} />
+      </div>
+    </>
+  );
+}
+
+function CentralCompleta({ empresaId, veEntregas }: { empresaId: string; veEntregas: boolean }) {
+  const [params, setParams] = useSearchParams();
+  const competencia = params.get('competencia') ?? undefined;
+  const { temNaEmpresa } = useAuth();
   const podeEnviar = temNaEmpresa(empresaId, 'documento.enviar');
-  // Bloco 8.6 — a seção "Disponibilizados pelo escritório" é só para quem vê as entregas (guias, cálculos...)
-  const veEntregas = temNaEmpresa(empresaId, 'entrega.visualizar');
   const [avulso, setAvulso] = useState(false);
 
   const { data, isLoading, error, refetch } = useQuery({
@@ -60,18 +127,10 @@ export function CentralDocumentos() {
     <>
       <CabecalhoPagina
         titulo="Central de Documentos"
-        subtitulo={empresa && <>{empresa.razaoSocial} · <span className="font-mono">{formatarCnpj(empresa.cnpj)}</span></>}
+        subtitulo={<SubtituloEmpresa empresaId={empresaId} />}
         acoes={
           <>
-            {data.competencias.length > 0 && (
-              <select className="campo-input w-32" aria-label="Competência" value={data.competencia?.chave ?? ''} onChange={(e) => setParams({ competencia: e.target.value })}>
-                {data.competencias.map((c) => (
-                  <option key={c.chave} value={c.chave}>
-                    {c.rotulo}
-                  </option>
-                ))}
-              </select>
-            )}
+            <SeletorCompetencia competencias={data.competencias} valor={data.competencia?.chave ?? ''} aoMudar={(c) => setParams({ competencia: c })} />
             {podeEnviar && data.rotinas.length > 0 && (
               <Botao variante="secundario" icone={<FileUp className="h-4 w-4" />} onClick={() => setAvulso(true)}>
                 Enviar outro documento
@@ -153,6 +212,7 @@ export function CentralDocumentos() {
 type EntregaDisponibilizada = EntregaCliente & { disponibilizadaEm: string | null; rotina: { id: string; nome: string; competencia: string } };
 interface RespostaDisponibilizados {
   competencia: { chave: string; rotulo: string } | null;
+  competencias: { chave: string; rotulo: string }[];
   novos: number;
   entregas: EntregaDisponibilizada[];
   novosEmOutrasCompetencias: { chave: string; rotulo: string; novos: number }[];
@@ -163,7 +223,7 @@ interface RespostaDisponibilizados {
  * no que o cliente ainda não abriu. Ver a lista não conta como visualização: o selo some ao abrir a rotina,
  * ver ou baixar o arquivo.
  */
-function Disponibilizados({ empresaId, competencia, aoTrocarCompetencia }: { empresaId: string; competencia: string; aoTrocarCompetencia: (c: string) => void }) {
+function Disponibilizados({ empresaId, competencia, aoTrocarCompetencia }: { empresaId: string; competencia: string | undefined; aoTrocarCompetencia: (c: string) => void }) {
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['cliente', 'disponibilizados', empresaId, competencia],
     queryFn: () => api.get<RespostaDisponibilizados>(`/cliente/empresas/${empresaId}/documentos/disponibilizados${qs({ competencia })}`),

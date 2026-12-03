@@ -24,6 +24,7 @@
     "seed": "tsx prisma/seed.ts",
     "das:diagnostico": "tsx scripts/diagnostico-das.ts",
     "contraste": "tsx scripts/contraste.ts",
+    "favicon": "tsx scripts/favicon.ts",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:reset": "prisma migrate reset --force",

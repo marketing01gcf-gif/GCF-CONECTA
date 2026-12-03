@@ -59,7 +59,7 @@ test.describe.serial(`Identidade visual — prints (${ETAPA})`, () => {
     await page.goto('/login');
     await expect(fundo).toHaveAttribute('data-veu', /^-?\d+,-?\d+,\d+,\d+$/);
     const [vx, vy, vl, va] = (await fundo.getAttribute('data-veu'))!.split(',').map(Number);
-    const logo = (await page.getByRole('img', { name: 'GCF' }).boundingBox())!;
+    const logo = (await page.getByTestId('logo-gcf').boundingBox())!; // selo da <LogoGCF>
     const cartao = (await page.getByRole('heading', { name: 'Entrar' }).boundingBox())!;
     const termo = (await page.getByRole('link', { name: 'Termo de uso e política de privacidade' }).boundingBox())!;
     expect(vy).toBeLessThanOrEqual(logo.y - 80 + 1);

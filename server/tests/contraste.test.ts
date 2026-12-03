@@ -26,10 +26,10 @@ describe('Tema escuro — contraste (Bloco 8.1)', () => {
 
   it('telas públicas: textos fora do cartão passam AA mesmo com a rede opaca sob o véu', () => {
     const resultado = verificarTemaDoProjeto().filter((r) => r.uso.startsWith('tela pública'));
-    expect(resultado.map((r) => r.frente)).toEqual(['destaque', 'texto-secundario', 'texto-terciario']);
-    expect(resultado.every((r) => r.ok && r.minimo === 4.5)).toBe(true);
+    expect(resultado.map((r) => r.frente)).toEqual(['destaque', 'texto-secundario', 'texto-terciario', 'selo-marca']);
+    expect(resultado.every((r) => r.ok && r.minimo === (r.frente === 'selo-marca' ? 3 : 4.5))).toBe(true);
     // sem véu, o pior caso (destaque opaco) não daria leitura ao texto terciário: o véu é necessário
-    const semVeu = verificarContraste({ fundo: '#0b1220', destaque: '#5cb6ff', 'texto-terciario': '#8798b3', 'texto-secundario': '#a9b7cd' }, paresTelaPublica({ fundo: '#0b1220', destaque: '#5cb6ff' }, 0.05));
+    const semVeu = verificarContraste({ fundo: '#0b1220', destaque: '#5cb6ff', 'texto-terciario': '#8798b3', 'texto-secundario': '#a9b7cd', 'selo-marca': '#f3f5f8' }, paresTelaPublica({ fundo: '#0b1220', destaque: '#5cb6ff' }, 0.05));
     expect(semVeu.find((r) => r.frente === 'texto-terciario')?.ok).toBe(false);
   });
 
@@ -41,7 +41,7 @@ describe('Tema escuro — contraste (Bloco 8.1)', () => {
 
   it('todos os pares do tema atendem AA (texto 4,5:1; bordas, foco, marcadores e séries 3:1)', () => {
     const resultado = verificarTemaDoProjeto();
-    expect(resultado.length).toBe(paresDoTema(['#000000', '#000000', '#000000']).length + 3);
+    expect(resultado.length).toBe(paresDoTema(['#000000', '#000000', '#000000']).length + 4);
     expect(resultado.filter((r) => !r.ok)).toEqual([]);
     // o texto principal, secundário e terciário são lidos em todos os planos
     for (const frente of ['texto', 'texto-secundario', 'texto-terciario'])

@@ -118,6 +118,29 @@ describe('Bloco 8.6 — selo "Novo" no painel, na rotina e na Central ("Disponib
     expect(beta.body.novosEmOutrasCompetencias).toEqual([]);
   });
 
+  it('Central por perfil: Responsável vê as duas partes; Financeiro só "Disponibilizados"; Administrativo só os pedidos', async () => {
+    const central = (c: ClienteHttp) => c.get(`/api/cliente/empresas/${ids.alfa}/documentos?competencia=2026-11`);
+    // Responsável: documentos pedidos + disponibilizados
+    expect((await central(resp)).status).toBe(200);
+    expect((await disponibilizados(resp)).status).toBe(200);
+    // Financeiro: só a seção dos disponibilizados (com a lista de competências para o seletor da Central)
+    const f = await disponibilizados(fin, '2026-10');
+    expect(f.status).toBe(200);
+    expect(f.body.competencia).toEqual({ chave: '2026-10', rotulo: '10/2026' });
+    expect(f.body.competencias.map((c: { chave: string }) => c.chave)).toEqual(['2026-11', '2026-10']);
+    expect((await central(fin)).status).toBe(403); // os pedidos continuam exigindo documento.visualizar
+    const semCompetencia = await fin.get(`/api/cliente/empresas/${ids.alfa}/documentos/disponibilizados`);
+    expect(semCompetencia.body.competencia).toEqual({ chave: '2026-11', rotulo: '11/2026' }); // a mais recente
+    // Administrativo: só os pedidos
+    expect((await central(adm)).status).toBe(200);
+    expect((await disponibilizados(adm)).status).toBe(403);
+    // A sessão leva as capacidades que a tela usa para montar a Central e o menu
+    const sessaoFin = await fin.get('/api/auth/me');
+    const capsFin: string[] = sessaoFin.body.empresas.find((e: { id: string }) => e.id === ids.alfa).capacidades;
+    expect(capsFin).toContain('entrega.visualizar');
+    expect(capsFin).not.toContain('documento.visualizar');
+  });
+
   it('abrir a rotina registra a visualização: o selo aparece nesta visita e some na próxima', async () => {
     const primeira = await resp.get(`/api/cliente/empresas/${ids.alfa}/rotinas/${ids.alfa11}`);
     expect(primeira.status).toBe(200);

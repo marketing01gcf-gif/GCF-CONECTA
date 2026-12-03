@@ -7,7 +7,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { formatarCnpj, formatarData, formatarMoeda } from '../../lib/formato';
 import { ROTULO_TIPO_ENTREGA, textoDocumentosNovos } from '@shared/dominio';
 import type { Dashboard as DadosDashboard, PainelCliente, RotinaCliente } from '../../lib/tiposRotinas';
-import { Alerta, Badge, Botao, CabecalhoPagina, Carregando, cx, EstadoErro, EstadoVazio, useToast } from '../../components/ui';
+import { Alerta, Badge, Botao, CabecalhoPagina, Carregando, cx, EstadoErro, EstadoVazio, useToast, Dica } from '../../components/ui';
 import { BadgeAtrasada, BadgeEtapaCliente, BadgeNovo, BadgeStatusRotina, BadgeStatusSolicitacao } from '../../components/status';
 import { ArquivosEntregaCliente, BadgeGuiaVencida, PagamentoGuiaCliente } from '../../components/pagamentos';
 import type { GuiaPendente } from '../../lib/tiposRotinas';
@@ -394,22 +394,29 @@ const CORES_CARTAO = {
   marca: 'text-destaque bg-destaque-suave ring-destaque/40',
 };
 
+/** Cartão de resumo (também filtro rápido). A explicação (`ajuda`) abre por toque ou clique no "i" — não depende de passar o mouse. */
 export function CartaoResumo({ rotulo, valor, icone, cor, ativo, aoClicar, ajuda }: { rotulo: string; valor: number | string; icone: React.ReactNode; cor: keyof typeof CORES_CARTAO; ativo?: boolean; aoClicar?: () => void; ajuda?: string }) {
-  return (
+  const cartao = (
     <button
       type="button"
       onClick={aoClicar}
       disabled={!aoClicar}
       aria-pressed={ativo}
-      title={ajuda}
-      className={cx('flex items-center gap-3 rounded-xl border bg-superficie p-4 text-left shadow-xs transition enabled:hover:shadow-md', ativo ? 'border-destaque ring-2 ring-destaque/40' : 'border-borda')}
+      className={cx('flex h-full w-full min-w-0 items-center gap-3 rounded-xl border bg-superficie p-3 text-left shadow-xs transition enabled:hover:shadow-md sm:p-4', ajuda && 'pr-10', ativo ? 'border-destaque ring-2 ring-destaque/40' : 'border-borda')}
     >
       <span className={cx('flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ring-1 [&_svg]:h-5 [&_svg]:w-5', CORES_CARTAO[cor])}>{icone}</span>
-      <span>
+      <span className="min-w-0">
         <span className="block text-2xl leading-tight font-bold text-texto">{valor}</span>
-        <span className="block text-xs font-medium text-texto-secundario">{rotulo}</span>
+        <span className="block text-xs font-medium [overflow-wrap:anywhere] text-texto-secundario">{rotulo}</span>
       </span>
     </button>
+  );
+  if (!ajuda) return cartao;
+  return (
+    <div className="relative min-w-0">
+      {cartao}
+      <Dica texto={ajuda} rotulo="Sobre este número" className="absolute top-1 right-1 text-texto-terciario" />
+    </div>
   );
 }
 

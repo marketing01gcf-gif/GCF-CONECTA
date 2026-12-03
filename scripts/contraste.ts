@@ -77,6 +77,7 @@ export function paresTelaPublica(tokens: Record<string, string>, veu: number): P
     { frente: 'destaque', fundo: piorCaso, minimo: 4.5, uso: `${uso} — nome do portal, links` },
     { frente: 'texto-secundario', fundo: piorCaso, minimo: 4.5, uso: `${uso} — subtítulo e rodapé` },
     { frente: 'texto-terciario', fundo: piorCaso, minimo: 4.5, uso: `${uso} — termo de uso` },
+    { frente: 'selo-marca', fundo: piorCaso, minimo: 3, uso: `${uso} — selo claro da logo` },
   ];
 }
 
@@ -113,6 +114,8 @@ export function paresDoTema(series: string[]): Par[] {
     pares.push({ frente: `${s}-solido`, fundo: 'superficie', minimo: 3, uso: `marcador de ${s}` });
   }
   for (const fundo of PLANOS) pares.push({ frente: 'borda-forte', fundo, minimo: 3, uso: 'borda de campo, chave liga/desliga' });
+  // Selo claro atrás da logo (<LogoGCF>): elemento gráfico, destaca a marca do tema escuro
+  for (const fundo of PLANOS) pares.push({ frente: 'selo-marca', fundo, minimo: 3, uso: 'selo claro da logo (menu, cabeçalho, carregamento, erro)' });
   pares.push({ frente: 'destaque', fundo: 'superficie', minimo: 3, uso: 'contorno de foco' });
   series.forEach((cor, i) => {
     for (const fundo of PLANOS) pares.push({ frente: cor, fundo, minimo: 3, uso: `série ${i + 1} (gráficos e calendário)` });

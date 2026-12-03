@@ -1,9 +1,9 @@
 import { lazy, Suspense, useEffect, type ReactNode } from 'react';
-import { Navigate, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from './auth/AuthContext';
 import { EVENTO_SESSAO_EXPIRADA } from './lib/api';
 import { destinoAposLogin, rotaLoginPara } from '@shared/dominio';
-import { Carregando, EstadoVazio } from './components/ui';
+import { PaginaErro, TelaCarregamento } from './components/TelasSistema';
 import { Layout } from './components/layout/Layout';
 import { Login } from './pages/auth/Login';
 import { Cadastro } from './pages/auth/Cadastro';
@@ -49,7 +49,7 @@ const MonitorConsistenciaEmBreve = lazy(() => import('./pages/interno/EmBreve').
 function Privada({ children }: { children: ReactNode }) {
   const { sessao, carregando, destinoSaida } = useAuth();
   const local = useLocation();
-  if (carregando) return <Carregando texto="Verificando sessão..." />;
+  if (carregando) return <TelaCarregamento texto="Verificando sessão..." />;
   // Área interna → login da equipe; o resto → login do cliente (8.2)
   // Saída voluntária: direto à tela de login de quem saiu, sem "voltar" (o próximo a entrar não cai na tela do anterior)
   if (!sessao && destinoSaida) return <Navigate to={destinoSaida} replace />;
@@ -83,7 +83,7 @@ function Inicio() {
 function Publica({ children }: { children: ReactNode }) {
   const { sessao, carregando } = useAuth();
   const [params] = useSearchParams();
-  if (carregando) return <Carregando />;
+  if (carregando) return <TelaCarregamento />;
   // Já entrou: o próprio login leva ao endereço pedido ("voltar") quando a sessão chega à tela.
   // (Navegar logo depois de entrar corria contra a atualização da sessão e voltava ao início.)
   if (sessao && !sessao.mfaPendente) return <Navigate to={destinoAposLogin(params.get('voltar'))} replace />;
@@ -91,7 +91,17 @@ function Publica({ children }: { children: ReactNode }) {
 }
 
 function NaoEncontrada() {
-  return <EstadoVazio titulo="Página não encontrada" descricao="O endereço acessado não existe ou você não tem permissão para vê-lo." />;
+  return (
+    <PaginaErro
+      titulo="Página não encontrada"
+      descricao="O endereço acessado não existe ou você não tem permissão para vê-lo."
+      acoes={
+        <Link to="/" className="inline-flex min-h-11 items-center justify-center rounded-lg bg-destaque px-4 py-2 text-sm font-medium text-sobre-destaque hover:bg-destaque-hover">
+          Voltar ao início
+        </Link>
+      }
+    />
+  );
 }
 
 /** Ao expirar a sessão (401), leva ao login preservando o destino. */
@@ -110,7 +120,7 @@ export function App() {
   return (
     <>
       <ObservadorSessao />
-      <Suspense fallback={<Carregando />}>
+      <Suspense fallback={<TelaCarregamento />}>
         <Routes>
           <Route path="/login" element={<Publica><Login key="cliente" contexto="CLIENTE" /></Publica>} />
           <Route path="/equipe/login" element={<Publica><Login key="equipe" contexto="EQUIPE" /></Publica>} />

@@ -324,7 +324,9 @@ export async function documentosDisponibilizados(empresaId: string, caps: Set<Ca
   const comp = competencia
     ? await prisma.competencia.findUnique({ where: { ano_mes: competencia } })
     : await prisma.competencia.findFirst({ where: { rotinas: { some: { empresaId } } }, orderBy: [{ ano: 'desc' }, { mes: 'desc' }] });
-  const [entregas, novas] = await Promise.all([
+  const [competencias, entregas, novas] = await Promise.all([
+    // Seletor de competência da Central para quem só vê esta seção (Financeiro: sem documento.visualizar)
+    competenciasDaEmpresa(empresaId),
     comp
       ? prisma.entrega.findMany({
           where: { empresaId, competenciaId: comp.id, ...ENTREGA_VISIVEL_AO_CLIENTE },
@@ -339,6 +341,7 @@ export async function documentosDisponibilizados(empresaId: string, caps: Set<Ca
   const dataHoje = hoje();
   return {
     competencia: comp ? { chave: chaveCompetencia(comp), rotulo: rotuloCompetencia(comp) } : null,
+    competencias,
     novos: entregas.filter(documentoNovo).length,
     entregas: [...entregas]
       .sort((a, b) => Number(!!a.substituidaEm) - Number(!!b.substituidaEm))
