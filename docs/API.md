@@ -212,6 +212,17 @@ Tipos de divergência: `CONCLUIDO_SEM_EVIDENCIA`, `EVIDENCIA_SEM_CONCLUSAO`, `DO
 
 `resultado` por arquivo: `IDENTIFICADO` (entrega **aguardando conferência** — não visível ao cliente até o `POST /guias-importadas/conferir`; `conferencia` = CONTEUDO, PARCIAL ou APENAS_NOME), `JA_IMPORTADO` (mesmo SHA-256 já importado para a mesma empresa/competência — não duplica), `SEM_EMPRESA` (CNPJ sem empresa no portal — relatório; nada é cadastrado), `CONFERENCIA` (não identificado), `INCOMPATIVEL` (conteúdo contradiz o nome), `DUPLICADO` (mesmo conteúdo com **outra** empresa/competência no nome — vai para a conferência), `INVALIDO`, `IGNORADO` (arquivo de sistema ou pasta `_relatorios` da automação). Contadores do lote: `identificados`, `jaImportados`, `semEmpresa`, `conferencia`, `duplicados`, `invalidos`, `ignorados`. Nome esperado: `PREFIXO_CNPJ_AAAA-MM.pdf` (a subpasta pode ter qualquer nome, ex.: `<RAZÃO SOCIAL> - MM.AAAA` da automação); a pasta `…/AAAA/MM/CNPJ/` também é conferida. `disponibilizada` vem sempre `false` (D178). O `POST /entregas/disponibilizar` recusa guias que aguardam conferência. **Agente local / Domínio (futuro):** usa os mesmos endpoints (`FonteDocumentos` em `server/src/modules/lotes/lotes.service.ts`); precisará de autenticação de máquina, ainda não implementada. Vincular um item de documento: `POST /conferencia/:id/vincular` aceita também `tipo` e `titulo` da entrega.
 
+### Empresa sem movimento (8.11 — só interno)
+| Método | Rota | Capability |
+|---|---|---|
+| GET | `/movimento/importacao/modelo` | `demanda.importar`: modelo `sem_movimento.csv` (UTF-8 com BOM, `;`) |
+| POST | `/movimento/importacao/previa` | `demanda.importar` (multipart `arquivo` .csv) → `{ resumo: { total, marcar, jaImportadas, manuaisMantidas, semEmpresa, erros }, competencias[], linhas: [{ linha, cnpj (mascarado), razaoSocial, competencia, acao: MARCAR | JA_IMPORTADO | MANUAL_MANTIDA | SEM_EMPRESA | ERRO, erros[], observacao, empresa }] }` — nada é gravado |
+| POST | `/movimento/importacao/confirmar` | `demanda.importar` → `{ resultado: { …resumo, marcadas }, competencias[], alertas: { emAlerta, notificadas }, linhas (só SEM_EMPRESA e ERRO) }`; idempotente; auditoria `movimento.importacao` |
+| POST | `/rotinas/:id/movimento` | `rotina.alterarStatus` (carteira): `{ semMovimento: boolean, motivo (5–500) }` → situação da competência; auditoria `movimento.marcado_sem_movimento` / `movimento.desmarcado`; repetir o mesmo pedido não grava de novo |
+| GET | `/empresas/:id/movimento` | `empresa.visualizar` → `{ mesesParaAlerta, sequencia: { meses, desde, ate, competencias[] } | null, alerta, marcacoes[] }` |
+
+O detalhe da rotina (`GET /rotinas/:id`) traz `movimento` (situação da competência + `alerta`); o painel aceita `semMovimento=true` e devolve `semMovimento` em cada linha e `resumo.semMovimento`/`resumo.mesesSemMovimento`; a Visão geral traz `gestao.semMovimento`. Formato do arquivo: `docs/SEM_MOVIMENTO_CSV.md`. Nada disto existe na API do cliente.
+
 ### Documentos
 | Método | Rota | Capability |
 |---|---|---|

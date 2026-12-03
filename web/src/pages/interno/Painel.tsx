@@ -17,12 +17,12 @@ import { useEquipe } from './Empresas';
 
 interface RespostaPainel {
   competencia: { id: string; ano: number; mes: number; rotulo: string } | null;
-  resumo: { empresas: number; rotinas: number; porStatus: Record<string, number>; atrasadasCliente: number; atrasadasInterno: number; novosArquivos: number; prontosParaEnvio: number; documentoNaoLocalizado: number; comDivergencia: number; proximasDaRecomendada: number } | null;
+  resumo: { empresas: number; rotinas: number; porStatus: Record<string, number>; atrasadasCliente: number; atrasadasInterno: number; novosArquivos: number; prontosParaEnvio: number; documentoNaoLocalizado: number; comDivergencia: number; proximasDaRecomendada: number; semMovimento?: number; mesesSemMovimento?: number } | null;
   itens: LinhaPainel[];
   total: number;
 }
 
-const PARAMS = ['competencia', 'tipoRotinaId', 'status', 'responsavelId', 'regime', 'minhaCarteira', 'novosArquivos', 'prazoDias', 'atrasadas', 'aguardandoCliente', 'prontoParaEnvio', 'documentoNaoLocalizado', 'comDivergencia', 'proximasDaRecomendada', 'reconciliacao', 'busca', 'ordenar'] as const;
+const PARAMS = ['competencia', 'tipoRotinaId', 'status', 'responsavelId', 'regime', 'minhaCarteira', 'novosArquivos', 'prazoDias', 'atrasadas', 'aguardandoCliente', 'prontoParaEnvio', 'documentoNaoLocalizado', 'comDivergencia', 'proximasDaRecomendada', 'reconciliacao', 'semMovimento', 'busca', 'ordenar'] as const;
 
 export function Painel() {
   const [sp, setSp] = useSearchParams();
@@ -56,7 +56,7 @@ export function Painel() {
   };
   /** Cartões funcionam como filtro rápido (limpam os outros filtros de situação). */
   const filtroRapido = (m: Partial<Record<(typeof PARAMS)[number], string>>) =>
-    definir({ status: '', atrasadas: '', aguardandoCliente: '', novosArquivos: '', prazoDias: '', prontoParaEnvio: '', documentoNaoLocalizado: '', comDivergencia: '', proximasDaRecomendada: '', reconciliacao: '', ...m });
+    definir({ status: '', atrasadas: '', aguardandoCliente: '', novosArquivos: '', prazoDias: '', prontoParaEnvio: '', documentoNaoLocalizado: '', comDivergencia: '', proximasDaRecomendada: '', reconciliacao: '', semMovimento: '', ...m });
   const ativo = (m: Partial<Record<string, string>>) => Object.entries(m).every(([k, v]) => f[k as (typeof PARAMS)[number]] === v);
 
   const r = data?.resumo;
@@ -67,7 +67,7 @@ export function Painel() {
 
   // Filtros em uso (para o botão "Filtros" no celular e tablet)
   const filtrosAtivos =
-    (['tipoRotinaId', 'status', 'responsavelId', 'regime', 'novosArquivos', 'prazoDias', 'atrasadas', 'aguardandoCliente', 'prontoParaEnvio', 'documentoNaoLocalizado', 'comDivergencia', 'proximasDaRecomendada', 'busca'] as const).filter((k) => f[k]).length +
+    (['tipoRotinaId', 'status', 'responsavelId', 'regime', 'novosArquivos', 'prazoDias', 'atrasadas', 'aguardandoCliente', 'prontoParaEnvio', 'documentoNaoLocalizado', 'comDivergencia', 'proximasDaRecomendada', 'semMovimento', 'busca'] as const).filter((k) => f[k]).length +
     (minhaCarteira ? 1 : 0);
 
   return (
@@ -163,6 +163,14 @@ export function Painel() {
               onChange={(e) => definir({ proximasDaRecomendada: e.target.checked ? 'true' : '' })}
             />
             <Dica texto="Ainda não disponibilizadas, com a data recomendada de entrega próxima ou já passada" rotulo="Sobre o filtro Perto da data recomendada" className="text-texto-terciario" />
+          </span>
+          <span className="inline-flex items-center gap-1" data-testid="filtro-sem-movimento">
+            <Checkbox
+              rotulo={`Sem movimento há ${r?.mesesSemMovimento ?? 3}+ meses${r ? ` (${r.semMovimento ?? 0})` : ''}`}
+              checked={f.semMovimento === 'true'}
+              onChange={(e) => definir({ semMovimento: e.target.checked ? 'true' : '' })}
+            />
+            <Dica texto="Empresas com competências SEGUIDAS sem movimento (arquivo da automação ou marcação da equipe). Aviso só interno." rotulo="Sobre o filtro Sem movimento" className="text-texto-terciario" />
           </span>
           <label className="inline-flex items-center gap-2 text-sm text-texto">
             Atrasadas
@@ -343,6 +351,7 @@ export function Painel() {
                             <BadgeAtrasada motivo={l.atraso} />
                             {dependeCliente && <Badge cor="ambar">Depende do cliente</Badge>}
                             {!!l.aguardandoConferencia && <Badge cor="ambar">Guia aguardando conferência</Badge>}
+                            {l.semMovimento && <Badge cor="ambar">Sem movimento há {l.semMovimento.meses} meses</Badge>}
                           </div>
                         </td>
                       </tr>

@@ -9,6 +9,7 @@ import { ROTULO_ORIGEM_DATA_RECOMENDADA, ROTULO_STATUS_ROTINA, ROTULO_TIPO_ENTRE
 import { ROTULO_ETAPA, type Etapa } from '@shared/etapa';
 import { Alerta, Badge, Botao, CabecalhoPagina, Campo, CampoSelect, CampoTexto, Cartao, Carregando, Checkbox, EstadoErro, EstadoVazio, ItemDefinicao, Modal, TabelaResponsiva, useToast } from '../../components/ui';
 import { BadgeAtrasada, BadgeEtapa, BadgeEvidencia, BadgeSituacaoGestor, BadgeStatusRotina } from '../../components/status';
+import { CartaoMovimentoRotina, type MovimentoCompetenciaInfo } from '../../components/movimento';
 import { LinhaDoTempoEntrega, ModalDisponibilizarEntrega, OpcaoSubstituirGuia, type EntregaPronta, type GuiaValida, type RastreioEntrega } from '../../components/entregas';
 import { PagamentoGuiaInterno, type PagamentoInterno } from '../../components/pagamentos';
 import { ListaDivergenciasRotina, type Divergencia } from '../../components/divergencias';
@@ -57,6 +58,8 @@ export interface DetalheInterno {
   alertaVencimento: AlertaVencimento | null;
   preferenciaEntrega: string | null;
   alertaPreferencia: string | null;
+  /** 8.11 — sem movimento nesta competência (só interno) */
+  movimento?: MovimentoCompetenciaInfo;
   divergencias: Divergencia[];
   historico: { id: string; de: string | null; para: string; ator: string; justificativa: string | null; criadoEm: string; usuario: { nome: string } | null }[];
   entregas: (RastreioEntrega &
@@ -298,6 +301,7 @@ export function RotinaExecucao() {
         </div>
 
         <div className="space-y-5">
+          {r.movimento && <CartaoMovimentoRotina rotinaId={r.id} movimento={r.movimento} podeAlterar={r.podeOperar && tem('rotina.alterarStatus')} aoAlterar={() => refetch()} />}
           <Cartao titulo="Evidência e entrega">
             <dl className="space-y-3">
               <ItemDefinicao rotulo="Etapa real">

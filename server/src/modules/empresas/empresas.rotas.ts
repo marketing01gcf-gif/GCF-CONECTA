@@ -11,6 +11,7 @@ import * as responsabilidade from './responsabilidade.service';
 import { receberArquivo } from '../arquivos/upload';
 import { sanitizarNome } from '../arquivos/upload';
 import { preferenciasNaoAtendidas } from '../preventivo/preventivo.service';
+import { situacaoEmpresa as situacaoEmpresaMovimento } from '../movimento/semMovimento.service';
 
 export const zEmpresa = z.object({
   razaoSocial: z.string().trim().min(2).max(200),
@@ -108,6 +109,13 @@ rotasEmpresasInterno.get('/empresas/:id', requireCap('empresa.visualizar'), asyn
     // Bloco 6.2 — histórico de "preferência não atendida"
     preferenciasNaoAtendidas: await preferenciasNaoAtendidas(id),
   });
+});
+
+// 8.11 — sem movimento: alerta, sequência e marcações (só interno)
+rotasEmpresasInterno.get('/empresas/:id/movimento', requireCap('empresa.visualizar'), async (req, res) => {
+  const id = String(req.params.id);
+  await exigirVisibilidadeEmpresa(req, id);
+  res.json(await situacaoEmpresaMovimento(id));
 });
 
 rotasEmpresasInterno.get('/empresas/:id/historico-responsabilidade', requireCap('empresa.visualizar'), async (req, res) => {

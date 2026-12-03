@@ -16,6 +16,7 @@ import { rotasCalendarioCliente, rotasCalendarioInterno } from './modules/calend
 import { rotasIndicadores } from './modules/indicadores/indicadores.rotas';
 import { rotasGestorFiscal } from './modules/demandas/demandas.rotas';
 import { rotasLotes } from './modules/lotes/lotes.rotas';
+import { rotasMovimento } from './modules/movimento/movimento.rotas';
 import { rotasPagamentosCliente, rotasPagamentosInterno } from './modules/pagamentos/pagamentos.rotas';
 import { rotasPreventivo } from './modules/preventivo/preventivo.rotas';
 import { rotasVisaoGeral } from './modules/visaoGeral/visaoGeral.rotas';
@@ -60,6 +61,7 @@ export function montarRotas() {
   interno.use(rotasIndicadores);
   interno.use(rotasGestorFiscal);
   interno.use(rotasLotes);
+  interno.use(rotasMovimento);
   interno.use(rotasPagamentosInterno);
   interno.use(rotasPreventivo);
   interno.use(rotasVisaoGeral);

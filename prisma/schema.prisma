@@ -103,6 +103,7 @@ model Empresa {
   arquivos                  Arquivo[]
   entregas                  Entrega[]
   emailsContato             EmailContatoEmpresa[]
+  movimentos                MovimentoCompetencia[]
 
   @@index([grupoId])
   @@index([responsavelFiscalId])
@@ -945,4 +946,32 @@ model Configuracao {
   valor         String
   atualizadoEm  DateTime @updatedAt
   atualizadoPor String?
+}
+
+/// 8.11 — Situação de movimento da empresa numa competência (AAAA-MM). Só interno: o cliente nunca vê.
+/// Vem do arquivo sem_movimento.csv da automação (origem IMPORTACAO) ou da marcação manual na rotina (MANUAL).
+/// A marcação manual prevalece: reimportar o arquivo não a sobrescreve.
+model MovimentoCompetencia {
+  id            String   @id @default(cuid())
+  empresaId     String
+  empresa       Empresa  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  competencia   String
+  semMovimento  Boolean
+  /// IMPORTACAO | MANUAL
+  origem        String
+  motivo        String?
+  alteradoPorId String?
+  criadoEm      DateTime @default(now())
+  atualizadoEm  DateTime @updatedAt
+
+  @@unique([empresaId, competencia])
+  @@index([competencia])
+}
+
+/// 8.11 — Competências cobertas por um sem_movimento.csv importado: quem não está no arquivo teve movimento.
+model CompetenciaMovimentoImportada {
+  competencia    String   @id
+  importadaEm    DateTime @default(now())
+  importadaPorId String?
+  arquivo        String?
 }

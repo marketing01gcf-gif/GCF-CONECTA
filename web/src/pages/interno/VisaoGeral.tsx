@@ -75,6 +75,8 @@ interface Resposta {
     inadimplencia: { guias: number; empresas: number; valorCentavos: number; porEmpresa: { empresaId: string; razaoSocial: string; guias: number; valorCentavos: number; maisAntiga: string | null }[] };
     cargaPorFiscal: { usuario: { id: string; nome: string; perfil: string | null } | null; empresas: number; rotinas: number; pendentes: number; atrasadas: number; etapaDocumentoPronto: number; divergenciasAbertas: number }[];
     gruposDivididos: { id: string; nome: string; empresas: number; responsaveis: { id: string | null; nome: string; empresas: number }[]; excecoes: number }[];
+    /** 8.11 — empresas sem movimento há N+ competências seguidas (só equipe) */
+    semMovimento?: { meses: number; total: number; empresas: { id: string; razaoSocial: string; responsavel: string | null; meses: number; desde: string; ate: string }[] };
   };
 }
 
@@ -350,6 +352,40 @@ function Gestao({ g, competencia, chaveCompetencia, rotinaReconciliacao, definir
           </Lista>
         </Cartao>
       </div>
+
+      {g.semMovimento && (
+        <Cartao
+          titulo={`Empresas sem movimento há ${g.semMovimento.meses}+ meses (${g.semMovimento.total})`}
+          semPadding
+          acoes={
+            g.semMovimento.total > 0 && (
+              <Link to={`/interno${qs({ competencia: chaveCompetencia, semMovimento: 'true', minhaCarteira: 'false' })}`} className="text-sm link">
+                Ver no painel
+              </Link>
+            )
+          }
+        >
+          <p className="px-4 pt-3 text-xs text-texto-secundario">
+            Competências SEGUIDAS sem movimento (arquivo da automação ou marcação da equipe). Aviso só interno: o cliente não vê.
+          </p>
+          <Lista vazia="Nenhuma empresa sem movimento há tanto tempo.">
+            {g.semMovimento.empresas.map((e) => (
+              <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5" data-testid="empresa-sem-movimento">
+                <div className="min-w-0">
+                  <Link to={`/interno/empresas/${e.id}`} className="font-medium text-texto hover:text-destaque-hover">
+                    {e.razaoSocial}
+                  </Link>
+                  <p className="text-xs text-texto-secundario">
+                    {rotuloAAAAMM(e.desde)} a {rotuloAAAAMM(e.ate)}
+                    {e.responsavel && ` · ${e.responsavel}`}
+                  </p>
+                </div>
+                <Badge cor="ambar">{e.meses} meses</Badge>
+              </li>
+            ))}
+          </Lista>
+        </Cartao>
+      )}
 
       <Cartao titulo={`Carga por fiscal — competência ${competencia}`} semPadding>
         <TabelaResponsiva>
@@ -641,3 +677,9 @@ function Lista({ vazia, children }: { vazia: string; children: ReactNode[] }) {
   return <ul className="divide-y divide-borda">{children}</ul>;
 }
 
+
+/** "2026-11" → "11/2026" */
+function rotuloAAAAMM(c: string) {
+  const [a, m] = c.split('-');
+  return `${m}/${a}`;
+}

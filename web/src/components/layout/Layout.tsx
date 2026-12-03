@@ -10,6 +10,7 @@ import {
   ClipboardCheck,
   FileCheck2,
   FileSpreadsheet,
+  FileMinus,
   FileStack,
   FolderInput,
   FolderUp,
@@ -104,6 +105,8 @@ export function Layout() {
     if (tem('competencia.abrir')) itens.push({ para: '/interno/competencias', rotulo: 'Competências', icone: <FolderInput className={i} /> });
     if (tem('lote.importar')) itens.push({ para: '/interno/documentos/importar', rotulo: 'Importar documentos', icone: <FolderUp className={i} /> });
     if (tem('demanda.importar')) itens.push({ para: '/interno/demandas/importar', rotulo: 'Importar demandas', icone: <FileSpreadsheet className={i} /> });
+    // 8.11 — arquivo sem_movimento.csv da automação (Gestor e Administrador)
+    if (tem('demanda.importar')) itens.push({ para: '/interno/movimento/importar', rotulo: 'Importar sem movimento', icone: <FileMinus className={i} /> });
     if (tem('calendario.visualizar')) itens.push({ para: '/interno/calendario', rotulo: 'Calendário', icone: <CalendarDays className={i} /> });
     if (tem('vinculo.visualizar')) itens.push({ para: '/interno/vinculos', rotulo: 'Acessos de clientes', icone: <KeyRound className={i} /> });
     if (tem('usuario.visualizar')) itens.push({ para: '/interno/usuarios', rotulo: 'Usuários', icone: <Users className={i} /> });

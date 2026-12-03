@@ -235,6 +235,24 @@ npm run build && npx playwright test e2e/15-emails-contato.spec.ts
 ```
 Prints: `e2e/prints/180` a `190-*.png` (ficha e cadastro com contatos, configuração, selo + um clique, aviso "Confirme seu e-mail", confirmação, resposta neutra, acesso aprovado pelo e-mail de contato).
 
+## Empresa sem movimento (8.11)
+
+Alerta **só interno** quando a empresa fica **3 ou mais competências seguidas** sem movimento (o número é configurável).
+
+1. **Importar sem movimento** (menu; Gestor e Administrador) → selecione o `sem_movimento.csv` da automação → **Validar e pré-visualizar** (CNPJ mascarado; empresa que não existe vai para o relatório) → **Confirmar importação**. Reimportar não duplica. Formato exato: [docs/SEM_MOVIMENTO_CSV.md](docs/SEM_MOVIMENTO_CSV.md).
+2. Na **rotina da competência**, o cartão **Movimento na competência** permite **Marcar sem movimento** ou **Desmarcar (teve movimento)**, sempre com motivo (fica na auditoria e prevalece sobre o arquivo).
+3. O alerta aparece na **Visão geral → Gestão do escritório**, no **painel** (filtro "Sem movimento há 3+ meses" e selo na linha), na **ficha da empresa** (cartão "Movimento (uso interno)") e o **responsável fiscal** recebe um aviso — uma vez por sequência.
+4. **Configurações**: `alertas.semMovimento.meses` (padrão 3) e `alertas.semMovimento.notificarGestor` (padrão desligada: liga para avisar também os gestores).
+
+O cliente não vê nada disto. Regras e motivos: D190–D195 em `DECISOES.md`.
+
+**Como testar** (dados sintéticos)
+```bash
+npx vitest run server/tests/semMovimento.test.ts
+npm run build && npx playwright test e2e/16-sem-movimento.spec.ts
+```
+Prints: `e2e/prints/200` a `209-*.png` (Visão geral, filtro do painel, prévia/resultado/"Já importado" da importação, aviso ao fiscal, ficha, rotina antes e depois de desmarcar, cliente sem nenhum aviso).
+
 ## Deploy na Hostinger (Web App Node.js, upload de ZIP)
 
 1. **Gere o pacote** no seu computador:

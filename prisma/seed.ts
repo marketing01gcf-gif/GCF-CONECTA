@@ -67,6 +67,8 @@ async function limpar() {
   await prisma.tokenSenha.deleteMany();
   await prisma.tokenConfirmacaoEmail.deleteMany();
   await prisma.emailContatoEmpresa.deleteMany();
+  await prisma.movimentoCompetencia.deleteMany();
+  await prisma.competenciaMovimentoImportada.deleteMany();
   await prisma.empresa.deleteMany();
   await prisma.grupoEmpresarial.deleteMany();
   await prisma.usuario.deleteMany();
@@ -846,6 +848,18 @@ async function main() {
 
   // ─── Bloco 7: envio avulso do cliente (painel do cliente e visão geral da equipe) ───
   await demonstrarEnvioAvulso(alfa.id, respAlfa.id);
+
+  // ─── 8.11: empresas sem movimento (dados sintéticos, como se viessem do sem_movimento.csv) ───
+  // uma em alerta (3 competências seguidas) e outra com 2 (abaixo do alerta); o aviso sai na próxima avaliação
+  const [semMov3, semMov2] = [outras[outras.length - 1], outras[outras.length - 2]];
+  for (const c of ['2026-09', '2026-10', '2026-11']) await prisma.competenciaMovimentoImportada.create({ data: { competencia: c, importadaPorId: admin.id, arquivo: 'sem_movimento.csv' } });
+  await prisma.movimentoCompetencia.createMany({
+    data: [
+      ...['2026-09', '2026-10', '2026-11'].map((c) => ({ empresaId: semMov3.id, competencia: c, semMovimento: true, origem: 'IMPORTACAO', alteradoPorId: admin.id })),
+      ...['2026-10', '2026-11'].map((c) => ({ empresaId: semMov2.id, competencia: c, semMovimento: true, origem: 'IMPORTACAO', alteradoPorId: admin.id })),
+    ],
+  });
+  console.log(`Sem movimento (demonstração): ${semMov3.razaoSocial} em alerta (3 meses); ${semMov2.razaoSocial} com 2 meses.`);
 
   await prisma.auditLog.deleteMany(); // a auditoria começa limpa no ambiente de demonstração
 

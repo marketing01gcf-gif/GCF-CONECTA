@@ -2,7 +2,7 @@ import type { Request } from 'express';
 import { prisma } from '../../lib/prisma';
 import { erro } from '../../lib/erros';
 import { hoje } from '../../lib/datas';
-import { descreverPreferencia, rotuloCompetencia, textoAlertaPreferencia, type StatusRotina } from '../../../../shared/dominio';
+import { chaveCompetencia, descreverPreferencia, rotuloCompetencia, textoAlertaPreferencia, type StatusRotina } from '../../../../shared/dominio';
 import { podeOperarEmpresa } from '../acesso/acesso.service';
 import { auditar } from '../auditoria/auditoria.service';
 import { arquivoPublico } from '../arquivos/arquivos.service';
@@ -15,6 +15,7 @@ import { guiaVencida, paraEtapa } from '../pagamentos/pagamentos.regras';
 import { reavaliarRotinas } from '../divergencias/divergencias.service';
 import { divergenciasDaRotina } from '../divergencias/divergencias.consulta';
 import { calendariosPara, recalcularDatasRecomendadas } from '../preventivo/preventivo.service';
+import { movimentoDaCompetencia } from '../movimento/semMovimento.service';
 
 /**
  * Carrega a rotina para a equipe, aplicando a visibilidade de carteira.
@@ -22,7 +23,7 @@ import { calendariosPara, recalcularDatasRecomendadas } from '../preventivo/prev
  */
 export async function carregarRotinaInterna(req: Request, id: string) {
   const usuario = req.auth!.usuario;
-  const rc = await prisma.rotinaCompetencia.findUnique({ where: { id }, select: { id: true, empresaId: true, responsavelId: true, status: true } });
+  const rc = await prisma.rotinaCompetencia.findUnique({ where: { id }, select: { id: true, empresaId: true, competenciaId: true, responsavelId: true, status: true } });
   if (!rc) throw erro.naoEncontrado('Rotina não encontrada.');
   const podeOperar = await podeOperarEmpresa(usuario, rc.empresaId, rc.responsavelId);
   if (!podeOperar && !req.auth!.capacidades.has('carteira.visualizarTudo')) throw erro.naoEncontrado('Rotina não encontrada.');
@@ -107,6 +108,8 @@ export async function detalheInterno(req: Request, id: string) {
     })),
     solicitacoes: await solicitacoesInternas(id),
     divergencias: await divergenciasDaRotina(id),
+    // 8.11 — sem movimento nesta competência (só interno)
+    movimento: await movimentoDaCompetencia(r.empresaId, chaveCompetencia(r.competencia)),
   };
 }
 

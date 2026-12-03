@@ -11,6 +11,7 @@ import { obterConfig } from '../config/config.service';
 import { calendariosPara, filtroProximasDaRecomendada } from '../preventivo/preventivo.service';
 import type { CalendarioUtil, LocalEmpresa } from '../preventivo/regras';
 import { filtroReconciliacao } from '../visaoGeral/reconciliacao.service';
+import { empresasComAlerta, mesesParaAlerta } from '../movimento/semMovimento.service';
 
 /** Rotinas visíveis a quem NÃO vê toda a carteira: as suas ou de empresas sob sua responsabilidade. */
 export function filtroCarteiraRotina(usuarioId: string): Prisma.RotinaCompetenciaWhereInput {
@@ -38,6 +39,8 @@ export interface FiltrosPainel {
   proximasDaRecomendada?: boolean;
   /** Bloco 8.3 — número da reconciliação da competência (mesma regra da Visão geral) */
   reconciliacao?: FiltroReconciliacao;
+  /** 8.11 — empresas sem movimento há N+ competências seguidas */
+  semMovimento?: boolean;
   busca?: string;
   ordenar?: 'empresa' | 'prazo' | 'vencimento';
   pagina: number;
@@ -52,6 +55,9 @@ export async function painel(usuarioId: string, visualizaTudo: boolean, f: Filtr
 
   const dataHoje = hoje();
   const proximas = filtroProximasDaRecomendada(dataHoje, await obterConfig('alertas.diasAntecedencia'));
+  // 8.11 — empresas em alerta de "sem movimento" (cálculo leve: uma linha por empresa × competência marcada)
+  const semMovimento = await empresasComAlerta();
+  const filtroSemMovimento: Prisma.RotinaCompetenciaWhereInput = { empresaId: { in: [...semMovimento.keys()] } };
   // Filtro "base": competência + carteira + busca + filtros que não são de status (os cartões usam esta base)
   const base: Prisma.RotinaCompetenciaWhereInput = {
     AND: [
@@ -76,6 +82,7 @@ export async function painel(usuarioId: string, visualizaTudo: boolean, f: Filtr
       f.comDivergencia ? { divergencias: { some: { status: 'ABERTA' } } } : {},
       f.proximasDaRecomendada ? proximas : {},
       f.reconciliacao ? await filtroReconciliacao(competencia.id, f.tipoRotinaId, f.reconciliacao) : {},
+      f.semMovimento ? filtroSemMovimento : {},
     ],
   };
 
@@ -123,8 +130,14 @@ export async function painel(usuarioId: string, visualizaTudo: boolean, f: Filtr
       documentoNaoLocalizado: naoLocalizados,
       comDivergencia,
       proximasDaRecomendada,
+      /** 8.11 — empresas (no recorte atual) sem movimento há N+ meses */
+      semMovimento: empresasDistintas.filter((e) => semMovimento.has(e.empresaId)).length,
+      mesesSemMovimento: await mesesParaAlerta(),
     },
-    itens: itens.map((r) => linhaPainel(r, dataHoje, calendario)),
+    itens: itens.map((r) => {
+      const s = semMovimento.get(r.empresaId);
+      return { ...linhaPainel(r, dataHoje, calendario), semMovimento: s ? { meses: s.meses, desde: s.desde, ate: s.ate } : null };
+    }),
     total,
     pagina: f.pagina,
     porPagina: f.porPagina,

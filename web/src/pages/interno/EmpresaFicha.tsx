@@ -14,6 +14,7 @@ import { Auditoria } from './Auditoria';
 import { AbaRotinasEmpresa } from './rotinas/AbaRotinasEmpresa';
 import { AbaHistoricoEmpresa } from './rotinas/AbaHistoricoEmpresa';
 import { AbaArquivosEmpresa } from './documentos/AbaArquivosEmpresa';
+import { CartaoMovimentoEmpresa } from '../../components/movimento';
 import { TabelaHistoricoResponsabilidade, type ItemHistoricoResponsabilidade } from '../../components/responsabilidade';
 
 interface Ficha extends EmpresaInterna {
@@ -117,6 +118,7 @@ export function EmpresaFicha() {
             </Alerta>
           )}
         </Cartao>
+        <CartaoMovimentoEmpresa empresaId={e.id} />
         <PreferenciaEntregaEmpresa empresa={e} podeEditar={tem('empresa.gerenciar')} aoEditar={() => setEditando(true)} />
         <HistoricoResponsabilidadeEmpresa empresaId={e.id} />
         </div>

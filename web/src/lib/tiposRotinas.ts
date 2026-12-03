@@ -127,6 +127,8 @@ export interface LinhaPainel {
   prontasParaEnvio: number;
   /** 8.8 — guias importadas aguardando o "Conferir e publicar" */
   aguardandoConferencia?: number;
+  /** 8.11 — empresa em alerta de "sem movimento" (só interno) */
+  semMovimento?: { meses: number; desde: string; ate: string } | null;
   etapa: string;
   evidencia: string;
   situacaoGestor: string;

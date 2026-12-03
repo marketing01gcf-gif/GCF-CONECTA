@@ -20,6 +20,10 @@ export const CONFIG_PADRAO = {
   'entrega.diasAntesVencimento': 4,
   /** 8.4 — aprova sozinho (perfil Responsável) o pedido de acesso de e-mail CONFIRMADO que está nos contatos da empresa */
   'vinculo.aprovarAutomaticoPorEmail': false,
+  /** 8.11 — competências SEGUIDAS sem movimento para gerar o alerta interno */
+  'alertas.semMovimento.meses': 3,
+  /** 8.11 — além do responsável fiscal, avisar também os gestores */
+  'alertas.semMovimento.notificarGestor': false,
 } as const;
 
 export type ChaveConfig = keyof typeof CONFIG_PADRAO;
@@ -34,6 +38,8 @@ export const DESCRICAO_CONFIG: Record<ChaveConfig, string> = {
   'retencao.exclusaoAutomatica': 'Excluir automaticamente arquivos após o prazo de guarda',
   'entrega.disponibilizarAutomaticamente': 'Sem efeito desde o 8.8: documentos importados (lote/automação) só chegam ao cliente pelo "Conferir e publicar" (tela Conferir guias)',
   'vinculo.aprovarAutomaticoPorEmail': 'Aprovar automaticamente, como Responsável, o pedido de acesso feito com e-mail confirmado que está entre os e-mails de contato da empresa',
+  'alertas.semMovimento.meses': 'Alerta de empresa sem movimento: número de competências seguidas sem movimento (de 2 a 24; padrão 3). Só a equipe vê',
+  'alertas.semMovimento.notificarGestor': 'Alerta de empresa sem movimento: avisar também os gestores (o responsável fiscal da empresa é sempre avisado)',
   'entrega.diasAntesVencimento': 'Data recomendada de entrega ao cliente: pelo menos N dias antes do vencimento (regra geral do escritório; a preferência da empresa pode antecipar)',
 };
 

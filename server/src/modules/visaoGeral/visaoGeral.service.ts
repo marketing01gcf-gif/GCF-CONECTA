@@ -11,6 +11,7 @@ import { filtroAtrasadas, motivoAtraso } from '../rotinas/atraso';
 import { filtroProximasDaRecomendada } from '../preventivo/preventivo.service';
 import { resumoGrupos } from '../empresas/responsabilidade.service';
 import { paraEtapa } from '../pagamentos/pagamentos.regras';
+import { empresasComAlerta, mesesParaAlerta } from '../movimento/semMovimento.service';
 
 /**
  * Bloco 7 — visão geral (painéis que refletem o processo real: evidência, entrega, pagamento e divergência).
@@ -324,6 +325,24 @@ async function painelGestao(dataHoje: Date, competencia: { id: string; ano: numb
       porEmpresa: [...porEmpresaInad.values()].sort((a, b) => b.valorCentavos - a.valorCentavos || b.guias - a.guias).slice(0, 10),
     },
     cargaPorFiscal,
+    semMovimento: await resumoSemMovimento(),
     gruposDivididos: grupos.map((g) => ({ id: g.id, nome: g.nome, empresas: g.empresas, responsaveis: g.responsaveis, excecoes: g.excecoes })),
+  };
+}
+
+/** 8.11 — empresas ativas sem movimento há N+ competências seguidas (só equipe). */
+async function resumoSemMovimento() {
+  const [meses, alertas] = await Promise.all([mesesParaAlerta(), empresasComAlerta()]);
+  const empresas = await prisma.empresa.findMany({
+    where: { id: { in: [...alertas.keys()] } },
+    select: { id: true, razaoSocial: true, responsavelFiscal: { select: { nome: true } } },
+  });
+  return {
+    meses,
+    total: alertas.size,
+    empresas: empresas
+      .map((e) => ({ id: e.id, razaoSocial: e.razaoSocial, responsavel: e.responsavelFiscal?.nome ?? null, ...alertas.get(e.id)!, competencias: undefined }))
+      .sort((a, b) => b.meses - a.meses || a.razaoSocial.localeCompare(b.razaoSocial))
+      .slice(0, 20),
   };
 }
