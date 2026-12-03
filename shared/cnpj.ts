@@ -49,6 +49,17 @@ export function formatarCnpj(valor: string): string {
   return `${c.slice(0, 2)}.${c.slice(2, 5)}.${c.slice(5, 8)}/${c.slice(8, 12)}-${c.slice(12)}`;
 }
 
+/**
+ * CNPJ OCULTO para mensagens, avisos e auditoria: só os 2 primeiros e os 2 últimos dígitos
+ * aparecem; os demais viram asteriscos (ex.: 12345678000195 vira 12.(asteriscos)-95, ver o teste).
+ * Mesmo formato do `npm run das:diagnostico`.
+ */
+export function ocultarCnpj(valor: string): string {
+  const c = normalizarCnpj(valor);
+  if (c.length < 4) return '**';
+  return `${c.slice(0, 2)}.***.***/****-${c.slice(-2)}`;
+}
+
 /** Máscara progressiva para campos de digitação. */
 export function mascararCnpj(valor: string): string {
   const c = normalizarCnpj(valor).slice(0, 14);

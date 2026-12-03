@@ -11,6 +11,7 @@ import { ArquivosEntregaCliente, BadgeGuiaVencida } from '../../components/pagam
 import { Alerta, Badge, Botao, CabecalhoPagina, Campo, CampoSelect, Cartao, Carregando, cx, EstadoErro, EstadoVazio, Modal, TabelaResponsiva, useToast } from '../../components/ui';
 import { BadgeNovo, BadgeStatusSolicitacao } from '../../components/status';
 import { AcoesArquivo, AreaUpload, type ArquivoInfo } from '../../components/arquivos';
+import { BotoesPerguntaEnvio, CorpoPerguntaEnvio, EmpresaDoEnvio, ModalPerguntaEnvio, useEnvioParaEmpresa } from '../../components/envioParaEmpresa';
 
 interface Solicitacao {
   id: string;
@@ -110,6 +111,8 @@ function CentralCompleta({ empresaId, veEntregas }: { empresaId: string; veEntre
   const { temNaEmpresa } = useAuth();
   const podeEnviar = temNaEmpresa(empresaId, 'documento.enviar');
   const [avulso, setAvulso] = useState(false);
+  const { sessao } = useAuth();
+  const empresaAberta = sessao?.empresas.find((e) => e.id === empresaId) ?? null;
 
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['cliente', 'documentos', empresaId, competencia],
@@ -153,6 +156,8 @@ function CentralCompleta({ empresaId, veEntregas }: { empresaId: string; veEntre
           ) : (
             <Alerta tipo="sucesso">Nenhum documento pendente nesta competência. Obrigado!</Alerta>
           )}
+
+          {podeEnviar && <EmpresaDoEnvio empresa={empresaAberta} />}
 
           <Cartao titulo="Documentos solicitados" semPadding>
             {data.solicitacoes.length === 0 ? (
@@ -298,16 +303,32 @@ function ItemSolicitacao({ s, empresaId, podeEnviar }: { s: Solicitacao; empresa
   const [substituir, setSubstituir] = useState<string | null>(null);
   const qc = useQueryClient();
   const toast = useToast();
+  const envio = useEnvioParaEmpresa(empresaId);
   const pendente = s.status === 'PENDENTE' || s.status === 'COMPLEMENTO_SOLICITADO';
   const atuais = s.arquivos.filter((a) => !a.substituido);
 
   async function enviar(arquivos: File[]) {
     setErro(null);
+    // Isolamento: confirma para qual empresa vai o documento antes de enviar
+    if (!(await envio.confirmarEmpresa(arquivos))) return;
     for (const arquivo of arquivos) {
       try {
         setProgresso(0);
-        await enviarArquivo(`/cliente/empresas/${empresaId}/solicitacoes/${s.id}/arquivos`, arquivo, { substituiArquivoId: substituir ?? undefined }, setProgresso);
-        toast('sucesso', `"${arquivo.name}" enviado. A equipe fiscal vai analisar.`);
+        const r = await envio.enviarComAviso(
+          arquivo,
+          (confirmar) => {
+            setProgresso(0);
+            return enviarArquivo(
+              `/cliente/empresas/${empresaId}/solicitacoes/${s.id}/arquivos`,
+              arquivo,
+              { substituiArquivoId: substituir ?? undefined, confirmarCnpjDivergente: confirmar ? 'true' : undefined },
+              setProgresso,
+            );
+          },
+          () => setProgresso(null),
+        );
+        if (r === null) toast('info', `"${arquivo.name}" não foi enviado.`);
+        else toast('sucesso', `"${arquivo.name}" enviado. A equipe fiscal vai analisar.`);
       } catch (e) {
         setErro(`${arquivo.name}: ${mensagemErro(e)}`);
         break;
@@ -368,6 +389,7 @@ function ItemSolicitacao({ s, empresaId, podeEnviar }: { s: Solicitacao; empresa
         </div>
       )}
       {s.status === 'ACEITO' && <Badge cor="verde" className="mt-2">Recebido e conferido pela equipe</Badge>}
+      <ModalPerguntaEnvio empresa={envio.empresa} pergunta={envio.pergunta} />
     </li>
   );
 }
@@ -380,13 +402,32 @@ function ModalAvulso({ empresaId, rotinas, aoFechar }: { empresaId: string; roti
   const [erro, setErro] = useState<string | null>(null);
   const qc = useQueryClient();
   const toast = useToast();
+  const envio = useEnvioParaEmpresa(empresaId);
 
   async function enviar() {
     if (!arquivo) return;
     setErro(null);
+    // Isolamento: confirma para qual empresa vai o documento antes de enviar
+    if (!(await envio.confirmarEmpresa([arquivo]))) return;
     try {
       setProgresso(0);
-      await enviarArquivo(`/cliente/empresas/${empresaId}/documentos/avulso`, arquivo, { rotinaCompetenciaId: rotinaId, descricao }, setProgresso);
+      const r = await envio.enviarComAviso(
+        arquivo,
+        (confirmar) => {
+          setProgresso(0);
+          return enviarArquivo(
+            `/cliente/empresas/${empresaId}/documentos/avulso`,
+            arquivo,
+            { rotinaCompetenciaId: rotinaId, descricao, confirmarCnpjDivergente: confirmar ? 'true' : undefined },
+            setProgresso,
+          );
+        },
+        () => setProgresso(null),
+      );
+      if (r === null) {
+        setProgresso(null);
+        return;
+      }
       toast('sucesso', 'Documento enviado. A equipe fiscal vai analisar.');
       qc.invalidateQueries({ queryKey: ['cliente'] });
       aoFechar();
@@ -394,6 +435,20 @@ function ModalAvulso({ empresaId, rotinas, aoFechar }: { empresaId: string; roti
       setErro(mensagemErro(e));
       setProgresso(null);
     }
+  }
+
+  // A confirmação aparece dentro deste mesmo modal (um modal por vez)
+  if (envio.pergunta) {
+    return (
+      <Modal
+        aberto
+        aoFechar={() => envio.pergunta?.responder(false)}
+        titulo={envio.pergunta.p.tipo === 'empresa' ? 'Confirmar envio' : 'Documento de outra empresa?'}
+        rodape={<BotoesPerguntaEnvio empresa={envio.empresa} pergunta={envio.pergunta} />}
+      >
+        <CorpoPerguntaEnvio empresa={envio.empresa} pergunta={envio.pergunta} />
+      </Modal>
+    );
   }
 
   return (
@@ -413,6 +468,7 @@ function ModalAvulso({ empresaId, rotinas, aoFechar }: { empresaId: string; roti
       }
     >
       <div className="space-y-3">
+        <EmpresaDoEnvio empresa={envio.empresa} />
         {erro && <Alerta tipo="erro">{erro}</Alerta>}
         <CampoSelect rotulo="Rotina relacionada" value={rotinaId} onChange={(e) => setRotinaId(e.target.value)}>
           {rotinas.map((r) => (

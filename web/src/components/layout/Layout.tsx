@@ -29,11 +29,11 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../../auth/AuthContext';
-import { api } from '../../lib/api';
+import { api, qs } from '../../lib/api';
 import { formatarCnpj } from '../../lib/formato';
 import { Carregando, cx, Gaveta } from '../ui';
 import { LogoGCF } from '../LogoGCF';
-import { lerEmpresaAtual, salvarEmpresaAtual } from '../../lib/empresaAtual';
+import { consultaDeOutraEmpresa, escolherEmpresaAtual, salvarEmpresaAtual } from '../../lib/empresaAtual';
 import type { EmpresaAcesso } from '../../lib/tipos';
 import { podeVerEmBreve } from '../../pages/interno/EmBreve';
 import { NOME_SISTEMA, ROTA_LOGIN } from '@shared/dominio';
@@ -50,9 +50,21 @@ interface ItemMenu {
 
 function useEmpresaDaRota(empresas: EmpresaAcesso[]): EmpresaAcesso | null {
   const m = useMatch('/empresas/:empresaId/*');
-  const idRota = m?.params.empresaId;
-  const id = idRota ?? lerEmpresaAtual();
-  return empresas.find((e) => e.id === id) ?? (empresas.length === 1 ? empresas[0] : null);
+  return escolherEmpresaAtual(empresas, m?.params.empresaId);
+}
+
+/**
+ * Isolamento entre empresas: ao trocar a empresa aberta (seletor, link ou notificação), tira do cache
+ * as consultas da empresa anterior — os dados da X não ficam guardados para reaparecer na tela da Y.
+ */
+function useIsolarCacheDaEmpresa(empresaId: string | null) {
+  const qc = useQueryClient();
+  const anterior = useRef(empresaId);
+  useEffect(() => {
+    if (anterior.current === empresaId) return;
+    anterior.current = empresaId;
+    qc.removeQueries({ predicate: (q) => consultaDeOutraEmpresa(q.queryKey, empresaId) });
+  }, [empresaId, qc]);
 }
 
 export function Layout() {
@@ -62,6 +74,7 @@ export function Layout() {
   const interno = sessao?.usuario.tipo === 'INTERNO';
   const empresas = sessao?.empresas ?? [];
   const empresaAtual = useEmpresaDaRota(empresas);
+  useIsolarCacheDaEmpresa(interno ? null : (empresaAtual?.id ?? null));
 
   const fecharMenu = useCallback(() => setMenuAberto(false), []);
   // A gaveta fecha ao navegar e quando a tela passa a ter o menu lateral fixo (1024 px ou mais)
@@ -174,7 +187,7 @@ export function Layout() {
           {!interno && empresas.length > 0 && <SeletorEmpresa empresas={empresas} atual={empresaAtual} />}
           {interno && <span className="hidden text-sm font-medium text-texto-secundario sm:inline">Área da equipe GCF</span>}
           <div className="ml-auto flex shrink-0 items-center gap-1">
-            <SinoNotificacoes />
+            <SinoNotificacoes empresaId={interno ? null : (empresaAtual?.id ?? null)} />
             <Link to="/perfil" className="hidden items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-texto hover:bg-superficie-elevada sm:flex" aria-label="Meu perfil">
               <UserCircle className="h-5 w-5 text-texto-terciario" />
               <span className="hidden max-w-40 truncate sm:inline">{sessao?.usuario.nome}</span>
@@ -265,11 +278,12 @@ function SeletorEmpresa({ empresas, atual }: { empresas: EmpresaAcesso[]; atual:
   );
 }
 
-function SinoNotificacoes() {
+/** Cliente: conta só os avisos da empresa aberta (e os gerais da conta) — nunca soma empresas. */
+function SinoNotificacoes({ empresaId }: { empresaId: string | null }) {
   const qc = useQueryClient();
   const { data } = useQuery({
-    queryKey: ['notificacoes', 'contagem'],
-    queryFn: () => api.get<{ naoLidas: number }>('/notificacoes/contagem', { passiva: true }),
+    queryKey: ['notificacoes', 'contagem', empresaId],
+    queryFn: () => api.get<{ naoLidas: number }>(`/notificacoes/contagem${qs({ empresaId })}`, { passiva: true }),
     refetchInterval: 60_000,
     refetchIntervalInBackground: false,
   });

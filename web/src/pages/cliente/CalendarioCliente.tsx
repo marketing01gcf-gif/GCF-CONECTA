@@ -15,7 +15,9 @@ export function CalendarioCliente() {
   const { data, isFetching, error, refetch } = useQuery({
     queryKey: ['cliente', 'calendario', empresaId, de, ate],
     queryFn: () => api.get<EventoCalendario[]>(`/cliente/empresas/${empresaId}/calendario${qs({ de, ate })}`),
-    placeholderData: (a) => a,
+    // Mantém o mês anterior na tela enquanto o novo carrega — mas SÓ da mesma empresa (isolamento:
+    // ao trocar de empresa, o calendário da anterior nunca aparece, nem por um instante)
+    placeholderData: (anterior, consultaAnterior) => (consultaAnterior?.queryKey[2] === empresaId ? anterior : undefined),
   });
 
   const tipos: EventoCalendario['tipo'][] = ['VENCIMENTO'];

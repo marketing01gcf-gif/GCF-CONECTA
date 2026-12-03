@@ -100,14 +100,14 @@ export async function enviarArquivo<T>(
       if (e.lengthComputable && aoProgredir) aoProgredir(Math.round((e.loaded / e.total) * 100));
     };
     xhr.onload = () => {
-      let corpo: { erro?: string; codigo?: string } | null = null;
+      let corpo: { erro?: string; codigo?: string; detalhes?: unknown } | null = null;
       try {
         corpo = JSON.parse(xhr.responseText);
       } catch {
         /* resposta vazia */
       }
       if (xhr.status >= 200 && xhr.status < 300) resolve(corpo as T);
-      else reject(new ErroApi(xhr.status, corpo?.erro ?? 'Falha no envio do arquivo.', corpo?.codigo));
+      else reject(new ErroApi(xhr.status, corpo?.erro ?? 'Falha no envio do arquivo.', corpo?.codigo, corpo?.detalhes));
     };
     xhr.onerror = () => reject(new ErroApi(0, 'Falha de conexão durante o envio. Tente novamente.', 'SEM_CONEXAO'));
     xhr.send(dados);

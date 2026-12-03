@@ -66,7 +66,8 @@ describe('Documentos: solicitação, envio, análise e efeitos na rotina', () =>
     expect(rc.status).toBe('AGUARDANDO_CLIENTE');
     expect(rc.solicitacoes).toHaveLength(3);
     expect(rc.solicitacoes.every((s) => s.status === 'PENDENTE')).toBe(true);
-    const n = await resp.get('/api/notificacoes');
+    // Notificações do cliente: por empresa aberta (isolamento entre empresas)
+    const n = await resp.get(`/api/notificacoes?empresaId=${alfa.id}`);
     expect(n.body.itens.find((x: { tipo: string }) => x.tipo === 'DOCUMENTO_SOLICITADO').mensagem).toContain('Extratos bancários');
   });
 
@@ -119,7 +120,8 @@ describe('Documentos: solicitação, envio, análise e efeitos na rotina', () =>
     expect((await prisma.rotinaCompetencia.findUniqueOrThrow({ where: { id: rotinaId } })).status).toBe('AGUARDANDO_CLIENTE');
     const c = await resp.get(`/api/cliente/empresas/${alfa.id}/documentos`);
     expect(c.body.solicitacoes.find((s: { id: string }) => s.id === solExtrato).motivoRecusa).toBe('Falta o extrato da conta poupança');
-    const n = await resp.get('/api/notificacoes');
+    // Notificações do cliente: por empresa aberta (isolamento entre empresas)
+    const n = await resp.get(`/api/notificacoes?empresaId=${alfa.id}`);
     expect(n.body.itens.some((x: { tipo: string }) => x.tipo === 'COMPLEMENTO_SOLICITADO')).toBe(true);
   });
 

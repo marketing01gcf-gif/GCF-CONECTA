@@ -1,27 +1,38 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bell, CheckCheck } from 'lucide-react';
+import { Bell, Building2, CheckCheck } from 'lucide-react';
 import { api, qs } from '../../lib/api';
-import { formatarDataHora } from '../../lib/formato';
+import { useAuth } from '../../auth/AuthContext';
+import { escolherEmpresaAtual } from '../../lib/empresaAtual';
+import { formatarCnpj, formatarDataHora } from '../../lib/formato';
 import type { Notificacao, Paginado } from '../../lib/tipos';
 import { Botao, CabecalhoPagina, Carregando, Checkbox, cx, EstadoErro, EstadoVazio, Paginacao } from '../../components/ui';
 
+/**
+ * Cliente: os avisos da EMPRESA ABERTA (e os gerais da conta), cada um identificado com a empresa.
+ * Uma empresa por vez — para ver os de outra, troque no seletor. Equipe: todos os seus avisos.
+ */
 export function Notificacoes() {
   const [pagina, setPagina] = useState(1);
   const [naoLidas, setNaoLidas] = useState(false);
   const qc = useQueryClient();
   const navigate = useNavigate();
+  const { sessao } = useAuth();
+  const cliente = sessao?.usuario.tipo === 'EXTERNO';
+  const empresas = sessao?.empresas ?? [];
+  const empresa = cliente ? escolherEmpresaAtual(empresas) : null;
+  const empresaId = empresa?.id ?? null;
   const { data, isLoading, error, refetch } = useQuery({
-    queryKey: ['notificacoes', 'lista', pagina, naoLidas],
-    queryFn: () => api.get<Paginado<Notificacao> & { naoLidas: number }>(`/notificacoes${qs({ pagina, porPagina: 20, naoLidas })}`),
+    queryKey: ['notificacoes', 'lista', empresaId, pagina, naoLidas],
+    queryFn: () => api.get<Paginado<Notificacao> & { naoLidas: number }>(`/notificacoes${qs({ pagina, porPagina: 20, naoLidas, empresaId })}`),
   });
   const marcar = useMutation({
-    mutationFn: (id: string) => api.post(`/notificacoes/${id}/lida`),
+    mutationFn: (id: string) => api.post(`/notificacoes/${id}/lida${qs({ empresaId })}`),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['notificacoes'] }),
   });
   const todas = useMutation({
-    mutationFn: () => api.post('/notificacoes/ler-todas'),
+    mutationFn: () => api.post(`/notificacoes/ler-todas${qs({ empresaId })}`),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['notificacoes'] }),
   });
 
@@ -29,7 +40,13 @@ export function Notificacoes() {
     <>
       <CabecalhoPagina
         titulo="Notificações"
-        subtitulo={data ? `${data.naoLidas} não lida(s)` : undefined}
+        subtitulo={
+          cliente && empresa
+            ? `${empresa.razaoSocial} · CNPJ ${formatarCnpj(empresa.cnpj)}${data ? ` · ${data.naoLidas} não lida(s)` : ''}`
+            : data
+              ? `${data.naoLidas} não lida(s)`
+              : undefined
+        }
         acoes={
           <>
             <Checkbox rotulo="Somente não lidas" checked={naoLidas} onChange={(e) => { setNaoLidas(e.target.checked); setPagina(1); }} />
@@ -39,6 +56,11 @@ export function Notificacoes() {
           </>
         }
       />
+      {cliente && !empresa && empresas.length > 1 && (
+        <p className="mb-3 rounded-lg border border-info-borda bg-info-fundo px-4 py-3 text-sm text-texto" data-testid="aviso-escolher-empresa">
+          Os avisos são mostrados por empresa. Escolha uma empresa no seletor do topo para ver os avisos dela; aqui aparecem só os avisos gerais da sua conta.
+        </p>
+      )}
       <div className="rounded-xl border border-borda bg-superficie">
         {isLoading ? (
           <Carregando />
@@ -61,6 +83,12 @@ export function Notificacoes() {
                         if (n.link) navigate(n.link);
                       }}
                     >
+                      {n.empresa && (
+                        <span className="mb-0.5 inline-flex max-w-full items-center gap-1 text-xs font-medium text-texto-secundario" data-testid="empresa-da-notificacao">
+                          <Building2 className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                          <span className="truncate">{n.empresa.razaoSocial}</span>
+                        </span>
+                      )}
                       <p className="font-medium text-texto">{n.titulo}</p>
                       <p className="text-sm whitespace-pre-line text-texto-secundario">{n.mensagem}</p>
                     </button>

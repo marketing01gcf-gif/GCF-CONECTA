@@ -10,12 +10,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { lerDocumento } from '../server/src/modules/lotes/leituraDocumento';
+import { ocultarCnpj } from '../shared/cnpj';
 
 const args = process.argv.slice(2);
 const mostrarTexto = args.includes('--texto');
 const pasta = path.resolve(args.find((a) => !a.startsWith('--')) ?? 'amostras-das');
 
-const mascararCnpj = (c: string) => `${c.slice(0, 2)}.***.***/****-${c.slice(-2)}`;
+const mascararCnpj = ocultarCnpj;
 const mascararNumero = (n: string) => n.replace(/\d(?=[\d.]*-?\d{0,1}$)/g, '*').replace(/^\*\*/, n.slice(0, 2));
 const nomeSeguro = (n: string) => n.replace(/\d{6,}/g, (m) => `${m.slice(0, 2)}${'*'.repeat(m.length - 4)}${m.slice(-2)}`);
 

@@ -167,6 +167,7 @@ export async function acaoEquipe(req: Request, entregaId: string, acao: AcaoEqui
       mensagem: `O escritório não pôde confirmar o pagamento de "${e.titulo}" (${nomeRotina(e.rotinaCompetencia)}). Motivo: ${texto}. Confira e informe o pagamento novamente.`,
       link: `/empresas/${e.empresaId}/rotinas/${e.rotinaCompetenciaId}`,
       empresaId: e.empresaId,
+      capacidade: 'pagamento.informar',
     });
   }
   return { status: regra.para };
@@ -232,13 +233,17 @@ export async function encerrarPedido(req: Request, id: string, resposta: string)
 
 // ─────────── Alerta diário: guia vencida sem pagamento ───────────
 
-/** Uma única vez por guia: aviso ao cliente (quem vê guias) e à equipe responsável, agrupados por destinatário. */
+/**
+ * Uma única vez por guia: aviso ao cliente (quem vê guias) e à equipe responsável.
+ * Cliente: um aviso por EMPRESA (destinatário + empresa), com o nome dela — nunca um resumo
+ * misturando empresas. Equipe: um resumo por destinatário (a equipe vê todas).
+ */
 export async function alertarGuiasVencidas(dataHoje: Date = hoje()) {
   const guias = await prisma.entrega.findMany({
     where: { tipo: 'GUIA', controlePagamento: true, canceladaEm: null, substituidaEm: null, disponibilizadaEm: { not: null }, pagamentoStatus: 'NAO_INFORMADO', vencimento: { lt: dataHoje } },
     include: incluirGuia,
   });
-  const porUsuario = new Map<string, { linhas: string[]; cliente: boolean; empresaId?: string }>();
+  const porUsuario = new Map<string, { usuarioId: string; linhas: string[]; cliente: boolean; empresaId?: string }>();
   let avisadas = 0;
   for (const g of guias) {
     try {
@@ -249,18 +254,18 @@ export async function alertarGuiasVencidas(dataHoje: Date = hoje()) {
     avisadas++;
     const linha = `• ${g.titulo} — ${g.rotinaCompetencia.empresa.razaoSocial} — venceu em ${formatarData(g.vencimento)}`;
     for (const u of await usuariosClienteComCapacidade(g.empresaId, 'entrega.visualizar')) {
-      const atual = porUsuario.get(u) ?? { linhas: [], cliente: true, empresaId: g.empresaId };
-      if (atual.empresaId !== g.empresaId) atual.empresaId = undefined;
+      const chave = `${u}|${g.empresaId}`;
+      const atual = porUsuario.get(chave) ?? { usuarioId: u, linhas: [], cliente: true, empresaId: g.empresaId };
       atual.linhas.push(linha);
-      porUsuario.set(u, atual);
+      porUsuario.set(chave, atual);
     }
     for (const u of equipeDa(g.rotinaCompetencia)) {
-      const atual = porUsuario.get(u) ?? { linhas: [], cliente: false };
+      const atual = porUsuario.get(u) ?? { usuarioId: u, linhas: [], cliente: false };
       atual.linhas.push(linha);
       porUsuario.set(u, atual);
     }
   }
-  for (const [usuarioId, { linhas, cliente, empresaId }] of porUsuario) {
+  for (const { usuarioId, linhas, cliente, empresaId } of porUsuario.values()) {
     await notificar([usuarioId], {
       tipo: 'GUIA_VENCIDA',
       titulo: linhas.length === 1 ? 'Guia vencida sem pagamento informado' : `${linhas.length} guias vencidas sem pagamento informado`,
@@ -268,8 +273,9 @@ export async function alertarGuiasVencidas(dataHoje: Date = hoje()) {
         linhas.slice(0, 20).join('\n') +
         (linhas.length > 20 ? `\n… e mais ${linhas.length - 20}.` : '') +
         (cliente ? '\nSe já pagou, informe o pagamento no portal; se não, solicite uma nova guia ao escritório.' : '\nO cliente ainda não informou o pagamento.'),
-      link: cliente ? (empresaId ? `/empresas/${empresaId}` : '/') : '/interno/divergencias?tipo=PAGAMENTO_NAO_INFORMADO',
+      link: cliente ? `/empresas/${empresaId}` : '/interno/divergencias?tipo=PAGAMENTO_NAO_INFORMADO',
       empresaId: cliente ? (empresaId ?? null) : null,
+      ...(cliente ? { capacidade: 'entrega.visualizar' as const } : {}),
     });
   }
   return avisadas;

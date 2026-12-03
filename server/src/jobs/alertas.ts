@@ -4,6 +4,7 @@ import { rotuloCompetencia } from '../../../shared/dominio';
 import { obterConfig } from '../modules/config/config.service';
 import { notificar, usuariosClienteComCapacidade, usuariosInternosComCapacidade } from '../modules/notificacoes/notificacoes.service';
 import type { TipoNotificacao } from '../modules/notificacoes/templates';
+import type { CapacidadeExterna } from '../modules/acesso/capacidades';
 import { filtroAtrasadas } from '../modules/rotinas/atraso';
 import { sincronizarDivergencias } from '../modules/divergencias/divergencias.service';
 import { alertarGuiasVencidas } from '../modules/pagamentos/pagamentos.service';
@@ -12,7 +13,9 @@ import { alertarDatasRecomendadas } from '../modules/preventivo/preventivo.servi
 /**
  * Alertas diários (dias de antecedência configuráveis em "alertas.diasAntecedencia").
  * Cada evento é registrado em AlertaEnviado e NUNCA é notificado duas vezes.
- * Para não inundar a caixa de notificações, os itens são agrupados num resumo por destinatário.
+ * Para não inundar a caixa de notificações, os itens são agrupados num resumo por destinatário —
+ * e, nos avisos ao CLIENTE, por destinatário E empresa: um aviso por empresa, com o nome dela
+ * (isolamento entre empresas: um resumo nunca mistura empresas).
  *
  * Cliente: vencimento próximo de guias não confirmadas; prazo de envio de documentos.
  * Equipe:  prazo interno próximo; rotinas atrasadas (novas no dia).
@@ -26,24 +29,32 @@ async function marcarSeNovo(chave: string): Promise<boolean> {
   }
 }
 
-type Agrupado = Map<string, { empresaId?: string; linhas: string[] }>;
+type Agrupado = Map<string, { usuarioId: string; empresaId?: string; linhas: string[] }>;
+/** Com empresa (avisos ao cliente): um grupo por destinatário + empresa. Sem empresa (equipe): um por destinatário. */
 function agrupar(mapa: Agrupado, destinatarios: string[], linha: string, empresaId?: string) {
   for (const id of destinatarios) {
-    const atual = mapa.get(id) ?? { empresaId, linhas: [] };
-    if (atual.empresaId !== empresaId) atual.empresaId = undefined;
+    const chave = empresaId ? `${id}|${empresaId}` : id;
+    const atual = mapa.get(chave) ?? { usuarioId: id, empresaId, linhas: [] };
     atual.linhas.push(linha);
-    mapa.set(id, atual);
+    mapa.set(chave, atual);
   }
 }
 
-async function enviarAgrupado(mapa: Agrupado, tipo: TipoNotificacao, titulo: (n: number) => string, link: (empresaId?: string) => string) {
-  for (const [usuarioId, { empresaId, linhas }] of mapa) {
+async function enviarAgrupado(
+  mapa: Agrupado,
+  tipo: TipoNotificacao,
+  titulo: (n: number) => string,
+  link: (empresaId?: string) => string,
+  capacidade?: CapacidadeExterna,
+) {
+  for (const { usuarioId, empresaId, linhas } of mapa.values()) {
     await notificar([usuarioId], {
       tipo,
       titulo: titulo(linhas.length),
       mensagem: linhas.slice(0, 20).join('\n') + (linhas.length > 20 ? `\n… e mais ${linhas.length - 20}.` : ''),
       link: link(empresaId),
       empresaId: empresaId ?? null,
+      capacidade,
     });
   }
 }
@@ -67,7 +78,7 @@ export async function executarAlertasDiarios(dataHoje: Date = hoje()) {
     const dest = await usuariosClienteComCapacidade(e.empresaId, 'entrega.visualizar');
     agrupar(venc, dest, `• ${e.titulo} — ${e.rotinaCompetencia.empresa.razaoSocial} — vence em ${formatarData(e.vencimento)}`, e.empresaId);
   }
-  await enviarAgrupado(venc, 'VENCIMENTO_PROXIMO', (n) => (n === 1 ? 'Vencimento próximo' : `${n} vencimentos próximos`), (id) => (id ? `/empresas/${id}` : '/'));
+  await enviarAgrupado(venc, 'VENCIMENTO_PROXIMO', (n) => (n === 1 ? 'Vencimento próximo' : `${n} vencimentos próximos`), (id) => (id ? `/empresas/${id}` : '/'), 'entrega.visualizar');
 
   // ── Cliente: prazo para envio de documentos ──
   const aguardando = await prisma.rotinaCompetencia.findMany({
@@ -81,7 +92,7 @@ export async function executarAlertasDiarios(dataHoje: Date = hoje()) {
     const dest = await usuariosClienteComCapacidade(r.empresaId, 'documento.enviar');
     agrupar(docs, dest, `• ${nome(r)} ${rotuloCompetencia(r.competencia)} — ${r.empresa.razaoSocial} — enviar até ${formatarData(r.inicioPrevisto)}`, r.empresaId);
   }
-  await enviarAgrupado(docs, 'PRAZO_DOCUMENTOS_PROXIMO', (n) => (n === 1 ? 'Prazo para envio de documentos' : `${n} prazos para envio de documentos`), (id) => (id ? `/empresas/${id}/documentos` : '/'));
+  await enviarAgrupado(docs, 'PRAZO_DOCUMENTOS_PROXIMO', (n) => (n === 1 ? 'Prazo para envio de documentos' : `${n} prazos para envio de documentos`), (id) => (id ? `/empresas/${id}/documentos` : '/'), 'documento.enviar');
 
   // ── Equipe: prazo interno próximo ──
   const proximas = await prisma.rotinaCompetencia.findMany({

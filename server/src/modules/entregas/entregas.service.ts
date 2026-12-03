@@ -15,6 +15,7 @@ import { recalcularEvidencia } from '../evidencia/evidencia.service';
 import { emitir } from '../../lib/eventos';
 import { reavaliarRotinas } from '../divergencias/divergencias.service';
 import { substituirGuia, validarGuiaSubstituivel } from '../pagamentos/pagamentos.service';
+import { exigirCnpjDaEmpresa } from '../isolamento/cnpjDocumento';
 
 export interface DadosEntrega {
   tipo: TipoEntrega;
@@ -42,7 +43,7 @@ const incluirRotinaNotificacao = {
   tipoRotina: { select: { nome: true } },
   rotinaEmpresa: { select: { descricao: true } },
   competencia: true,
-  empresa: { select: { razaoSocial: true } },
+  empresa: { select: { razaoSocial: true, cnpj: true } },
 } as const;
 
 /**
@@ -58,6 +59,13 @@ export async function publicarEntrega(req: Request, rotinaId: string, dados: Dad
   if (!pronta && !STATUS_QUE_PERMITEM_PUBLICAR.includes(rc.status)) {
     throw erro.regra('Para publicar, a rotina precisa estar "Em andamento". Inicie a apuração primeiro (ou salve como "pronta para envio").', 'STATUS_NAO_PERMITE_PUBLICAR');
   }
+  // Isolamento: PDF com CNPJ de outra empresa não entra na empresa da rotina (bloqueia e audita)
+  await exigirCnpjDaEmpresa(
+    req,
+    { id: rc.empresaId, razaoSocial: rc.empresa.razaoSocial, cnpj: rc.empresa.cnpj },
+    arquivos.map((a) => ({ nome: a.nomeOriginal, conteudo: a.conteudo, extensao: a.extensao })),
+    { acao: pronta ? 'entrega.preparada' : 'entrega.publicada', rotinaId: rc.id },
+  );
   const usuarioId = req.auth!.usuario.id;
   const agora = new Date();
 
@@ -159,6 +167,7 @@ async function notificarDisponibilizacao(
     mensagem: `${titulos} (${rc.empresa.razaoSocial}) ${entregas.length === 1 ? 'está disponível' : 'estão disponíveis'} para download.${venc} Após baixar, confirme o recebimento no portal.`,
     link: `/empresas/${rc.empresaId}/rotinas/${rc.id}`,
     empresaId: rc.empresaId,
+    capacidade: 'entrega.visualizar',
   });
   await prisma.entrega.updateMany({ where: { id: { in: entregas.map((e) => e.id) }, notificadaEm: null }, data: { notificadaEm: new Date() } });
 }

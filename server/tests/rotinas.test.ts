@@ -106,7 +106,7 @@ describe('Rotinas, competência, publicação e confirmação', () => {
     expect(arq.sha256).toHaveLength(64);
     expect(arq.chaveArmazenamento).not.toContain('DAS');
     const resp = await logar('resp@alfa.test');
-    const n = await resp.get('/api/notificacoes');
+    const n = await resp.get(`/api/notificacoes?empresaId=${alfa.id}`);
     expect(n.body.itens.some((x: { tipo: string }) => x.tipo === 'ENTREGA_DISPONIVEL')).toBe(true);
   });
 

@@ -49,4 +49,6 @@ export interface Notificacao {
   link: string | null;
   lidaEm: string | null;
   criadoEm: string;
+  /** Empresa a que o aviso pertence (null = aviso geral da conta) */
+  empresa?: { id: string; razaoSocial: string } | null;
 }

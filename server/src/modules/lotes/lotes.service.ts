@@ -20,6 +20,7 @@ import { registrarItemConferencia, registrarTratadorConferencia, type ItemConfer
 import { exigirOperacao } from '../rotinas/execucao.service';
 import { guiaValidaUnica } from '../pagamentos/pagamentos.service';
 import { conferirConteudo, lerDocumento, type Conferencia, type LeituraDocumento } from './leituraDocumento';
+import { exigirCnpjDaEmpresa } from '../isolamento/cnpjDocumento';
 
 /**
  * Importação de documentos em lote (Bloco 4) — pasta, vários arquivos ou ZIP.
@@ -648,6 +649,14 @@ registrarTratadorConferencia('DOCUMENTO', {
     await exigirOperacao(req, rotinaCompetenciaId);
     const rotina = await rotinaAlvo(rotinaCompetenciaId);
     const d = dadosDoItem(item);
+    // Isolamento: o vínculo manual também não aceita PDF com CNPJ de outra empresa (bloqueia e audita)
+    const { cnpj } = await prisma.empresa.findUniqueOrThrow({ where: { id: rotina.empresaId }, select: { cnpj: true } });
+    await exigirCnpjDaEmpresa(
+      req,
+      { id: rotina.empresaId, razaoSocial: rotina.empresa, cnpj },
+      [{ nome: item.nomeArquivo ?? 'documento', conteudo: await lerConteudoGuardado(item.chaveArmazenamento), extensao: d.extensao ?? 'pdf' }],
+      { acao: 'conferencia.vinculo_manual', rotinaId: rotina.id },
+    );
     const tipo = extras.tipo && (TIPOS_ENTREGA as readonly string[]).includes(extras.tipo) ? extras.tipo : (d.tipoEntrega ?? 'OUTRO');
     const titulo = extras.titulo?.trim() || tituloDaEntrega(null, tipo, rotina.nome.replace(/ \d{2}\/\d{4}$/, ''), rotina.competencia);
     // Valor/vencimento lidos do PDF viram sugestão (o fiscal confirma ao disponibilizar)

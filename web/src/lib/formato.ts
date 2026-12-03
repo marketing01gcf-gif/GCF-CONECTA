@@ -1,4 +1,4 @@
-export { formatarCnpj, mascararCnpj, normalizarCnpj, cnpjValido } from '@shared/cnpj';
+export { formatarCnpj, mascararCnpj, normalizarCnpj, cnpjValido, ocultarCnpj } from '@shared/cnpj';
 
 /** Datas "somente dia" (prazos, vencimentos) — gravadas 00:00 UTC → dd/mm/aaaa */
 export function formatarData(valor?: string | Date | null): string {

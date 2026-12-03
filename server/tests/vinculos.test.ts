@@ -54,7 +54,7 @@ describe('Vínculos, convites e aprovação', () => {
     const emp = await c.get(`/api/cliente/empresas/${empresaAlfa.id}`);
     expect(emp.status).toBe(200);
     expect(emp.body.perfis).toEqual(['FINANCEIRO']);
-    const notif = await c.get('/api/notificacoes');
+    const notif = await c.get(`/api/notificacoes?empresaId=${empresaAlfa.id}`);
     expect(notif.body.itens.some((n: { tipo: string }) => n.tipo === 'VINCULO_APROVADO')).toBe(true);
   });
 

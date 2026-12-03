@@ -15,6 +15,7 @@ import { filtroCarteiraRotina } from '../rotinas/painel.service';
 import { filtroBuscaEmpresa } from '../empresas/empresas.service';
 import { NOME_OUTRO_DOCUMENTO } from './catalogo';
 import { emitir } from '../../lib/eventos';
+import { conferirCnpjDoEnvioCliente, resumoCnpjParaAuditoria } from '../isolamento/cnpjDocumento';
 
 /**
  * Regras de documentos:
@@ -82,23 +83,34 @@ function nomeRotina(r: { tipoRotina: { nome: string }; rotinaEmpresa: { descrica
 // ─────────────────────────── Cliente ───────────────────────────
 
 /** Cliente envia arquivo para uma solicitação (com versionamento opcional). */
-export async function enviarParaSolicitacao(req: Request, empresaId: string, solicitacaoId: string, arquivo: ArquivoValidado, substituiArquivoId?: string | null) {
+export async function enviarParaSolicitacao(
+  req: Request,
+  empresaId: string,
+  solicitacaoId: string,
+  arquivo: ArquivoValidado,
+  substituiArquivoId?: string | null,
+  opcoes: { confirmarCnpjDivergente?: boolean } = {},
+) {
   // empresaId vem do middleware (vínculo validado); a solicitação PRECISA ser desta empresa
   const sol = await prisma.solicitacaoDocumento.findFirst({
     where: { id: solicitacaoId, empresaId },
-    include: { rotinaCompetencia: { include: { tipoRotina: true, rotinaEmpresa: true, competencia: true, empresa: { select: { razaoSocial: true, responsavelFiscalId: true } } } } },
+    include: { rotinaCompetencia: { include: { tipoRotina: true, rotinaEmpresa: true, competencia: true, empresa: { select: { razaoSocial: true, cnpj: true, responsavelFiscalId: true } } } } },
   });
   if (!sol) throw erro.naoEncontrado('Solicitação não encontrada.');
   if (!STATUS_QUE_ACEITAM_ENVIO.includes(sol.status)) throw erro.regra('Este documento já foi recebido e aceito pela equipe. Para enviar algo novo, use "Enviar outro documento".');
 
   if (substituiArquivoId) {
     const anterior = await prisma.arquivo.findFirst({ where: { id: substituiArquivoId, solicitacaoId: sol.id, empresaId }, include: { substituidoPor: { select: { id: true } } } });
-    if (!anterior) throw erro.requisicao('Arquivo a substituir não encontrado nesta solicitação.');
+    // Arquivo de outra solicitação/empresa: 404 (não revela que existe)
+    if (!anterior) throw erro.naoEncontrado('Arquivo a substituir não encontrado nesta solicitação.');
     if (anterior.substituidoPor) throw erro.regra('Este arquivo já foi substituído por uma versão mais nova.');
   }
 
-  const usuario = req.auth!.usuario;
   const rc = sol.rotinaCompetencia;
+  // PDF com CNPJ de outra empresa: avisa e exige confirmação explícita (não bloqueia)
+  const empresaDoc = { id: empresaId, razaoSocial: rc.empresa.razaoSocial, cnpj: rc.empresa.cnpj };
+  const cnpjArquivo = await conferirCnpjDoEnvioCliente(req, empresaDoc, arquivo, !!opcoes.confirmarCnpjDivergente);
+  const usuario = req.auth!.usuario;
   let chave: string | null = null;
   const salvo = await prisma
     .$transaction(async (tx) => {
@@ -130,7 +142,7 @@ export async function enviarParaSolicitacao(req: Request, empresaId: string, sol
           entidade: 'Arquivo',
           entidadeId: a.id,
           empresaId,
-          depois: { solicitacao: sol.titulo, nome: a.nomeOriginal, tamanho: a.tamanho, sha256: a.sha256, substitui: substituiArquivoId ?? null },
+          depois: { solicitacao: sol.titulo, nome: a.nomeOriginal, tamanho: a.tamanho, sha256: a.sha256, substitui: substituiArquivoId ?? null, ...resumoCnpjParaAuditoria(empresaDoc, cnpjArquivo) },
         },
         tx,
       );
@@ -153,12 +165,21 @@ export async function enviarParaSolicitacao(req: Request, empresaId: string, sol
 }
 
 /** Envio avulso ("outro documento") vinculado a competência e rotina. */
-export async function enviarAvulso(req: Request, empresaId: string, rotinaCompetenciaId: string, descricao: string, arquivo: ArquivoValidado) {
+export async function enviarAvulso(
+  req: Request,
+  empresaId: string,
+  rotinaCompetenciaId: string,
+  descricao: string,
+  arquivo: ArquivoValidado,
+  opcoes: { confirmarCnpjDivergente?: boolean } = {},
+) {
   const rc = await prisma.rotinaCompetencia.findFirst({
     where: { id: rotinaCompetenciaId, empresaId },
-    include: { tipoRotina: true, rotinaEmpresa: true, competencia: true, empresa: { select: { razaoSocial: true, responsavelFiscalId: true } } },
+    include: { tipoRotina: true, rotinaEmpresa: true, competencia: true, empresa: { select: { razaoSocial: true, cnpj: true, responsavelFiscalId: true } } },
   });
   if (!rc) throw erro.naoEncontrado('Rotina não encontrada.');
+  const empresaDoc = { id: empresaId, razaoSocial: rc.empresa.razaoSocial, cnpj: rc.empresa.cnpj };
+  const cnpjArquivo = await conferirCnpjDoEnvioCliente(req, empresaDoc, arquivo, !!opcoes.confirmarCnpjDivergente);
   const outro = await prisma.tipoDocumento.findUnique({ where: { nome: NOME_OUTRO_DOCUMENTO } });
   if (!outro) throw erro.regra('Tipo "Outro documento" não configurado.');
   const usuario = req.auth!.usuario;
@@ -188,7 +209,7 @@ export async function enviarAvulso(req: Request, empresaId: string, rotinaCompet
         tx,
       );
       chave = a.chaveArmazenamento;
-      await auditar({ req, acao: 'documento.enviado_avulso', entidade: 'Arquivo', entidadeId: a.id, empresaId, depois: { descricao, nome: a.nomeOriginal, sha256: a.sha256 } }, tx);
+      await auditar({ req, acao: 'documento.enviado_avulso', entidade: 'Arquivo', entidadeId: a.id, empresaId, depois: { descricao, nome: a.nomeOriginal, sha256: a.sha256, ...resumoCnpjParaAuditoria(empresaDoc, cnpjArquivo) } }, tx);
       return a;
     })
     .catch(async (e) => {
@@ -324,6 +345,7 @@ export async function solicitarComplemento(req: Request, id: string, motivo: str
     mensagem: `A equipe fiscal precisa de um complemento ou substituição em "${sol.titulo}" (${nomeRotina(rc)} ${rotuloCompetencia(rc.competencia)}).\nMotivo: ${motivo}`,
     link: `/empresas/${sol.empresaId}/documentos`,
     empresaId: sol.empresaId,
+    capacidade: 'documento.enviar',
   });
 }
 
@@ -358,6 +380,7 @@ export async function criarSolicitacaoAvulsa(req: Request, rotinaId: string, dad
     mensagem: `A equipe fiscal solicitou "${sol.titulo}" para ${nomeRotina(rc)} ${rotuloCompetencia(rc.competencia)}.${sol.instrucoes ? `\n${sol.instrucoes}` : ''}`,
     link: `/empresas/${rc.empresaId}/documentos`,
     empresaId: rc.empresaId,
+    capacidade: 'documento.enviar',
   });
   return sol;
 }

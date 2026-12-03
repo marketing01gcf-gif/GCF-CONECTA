@@ -17,11 +17,12 @@ API REST/JSON servida pelo mesmo processo Node, em `/api`. Ela é usada pela int
 | Paginação | Query `pagina` (padrão 1) e `porPagina` (padrão 25, máx. 200). Resposta: `{ itens, total, pagina, porPagina }`. |
 | Erros | `{ "erro": "mensagem em português", "codigo": "CODIGO", "detalhes"?: [...] }`. |
 
-**Códigos HTTP:** 400 dados inválidos · 401 sem sessão (`NAO_AUTENTICADO`, `SESSAO_EXPIRADA`, `MFA_REQUERIDO`, `LOGIN_INVALIDO`) · 403 sem permissão, CSRF inválido ou login pela tela errada (`CONTEXTO_INCORRETO`) · 404 não encontrado (**também** quando o recurso é de outra empresa) · 409 conflito · 413 arquivo grande demais · 422 regra de negócio (`TRANSICAO_INVALIDA`, `MFA_CONFIGURACAO_OBRIGATORIA`...) · 429 muitas tentativas.
+**Códigos HTTP:** 400 dados inválidos · 401 sem sessão (`NAO_AUTENTICADO`, `SESSAO_EXPIRADA`, `MFA_REQUERIDO`, `LOGIN_INVALIDO`) · 403 sem permissão, CSRF inválido ou login pela tela errada (`CONTEXTO_INCORRETO`) · 404 não encontrado (**também** quando o recurso é de outra empresa) · 409 conflito · 413 arquivo grande demais · 422 regra de negócio (`TRANSICAO_INVALIDA`, `MFA_CONFIGURACAO_OBRIGATORIA`, `CNPJ_DE_OUTRA_EMPRESA`...) · 429 muitas tentativas.
 
 **Permissões:** cada rota declara a *capability* exigida (ver `server/src/modules/acesso/capacidades.ts`).
 - Rotas `/api/cliente/empresas/:empresaId/...` validam o `empresaId` contra os vínculos **aprovados** do usuário (middleware `requireEmpresaAccess`). Os recursos são sempre buscados com `empresaId` **e** `id` juntos.
 - Rotas `/api/interno/...` exigem usuário interno e a capability do perfil. O Fiscal opera só na própria carteira.
+- **Isolamento entre empresas** (D164–D170): recurso de outra empresa → **404** (nunca 403, para não revelar que existe); 403 só quando a empresa é da pessoa e o perfil não tem a permissão. O perfil vale por empresa e o acesso é recalculado a cada pedido (vínculo removido perde o acesso no pedido seguinte). CNPJ em mensagens e auditoria vai **oculto** (`12.***.***/****-95`).
 
 ---
 
@@ -48,12 +49,14 @@ API REST/JSON servida pelo mesmo processo Node, em `/api`. Ela é usada pela int
 | POST | `/mfa/desativar` | `{ senha, codigo }` |
 
 ## Notificações — `/api/notificacoes` (próprio usuário)
+Cliente (usuário externo): todas as rotas aceitam `?empresaId=` — a **empresa aberta**. Valem os avisos dessa empresa mais os gerais da conta (sem empresa); sem `empresaId`, só os gerais. Empresa sem vínculo ativo (outra empresa ou vínculo removido) → **404**. Equipe: todas as suas notificações, como antes (D166).
+
 | Método | Rota | Descrição |
 |---|---|---|
-| GET | `/` | Lista paginada (`naoLidas=true` opcional) + `naoLidas` |
-| GET | `/contagem` | `{ naoLidas }` |
-| POST | `/:id/lida` | Marca como lida |
-| POST | `/ler-todas` | Marca todas como lidas |
+| GET | `/` | Lista paginada (`naoLidas=true` opcional) + `naoLidas`. Cada item traz `empresa` (`{ id, razaoSocial }`, ou `null` no aviso geral) |
+| GET | `/contagem` | `{ naoLidas }` (cliente: só da empresa aberta + gerais) |
+| POST | `/:id/lida` | Marca como lida. 404 se for de outra pessoa ou (cliente) de empresa sem acesso atual |
+| POST | `/ler-todas` | Marca todas como lidas (cliente: as da empresa aberta + gerais) |
 
 ## Cliente — `/api/cliente` (somente usuários externos)
 | Método | Rota | Capability | Descrição |
@@ -72,8 +75,8 @@ API REST/JSON servida pelo mesmo processo Node, em `/api`. Ela é usada pela int
 | POST | `/empresas/:empresaId/entregas/:entregaId/nova-guia` | `entrega.visualizar` | `{ mensagem? }`: pedido de nova guia (só guia vencida sem pagamento; 422 `GUIA_VALIDA` caso contrário). 201 criado; 200 `{ jaExistia: true }` se já havia pedido aberto |
 | GET | `/empresas/:empresaId/documentos?competencia=` | `documento.visualizar` | Central de Documentos |
 | GET | `/empresas/:empresaId/documentos/disponibilizados?competencia=` | `entrega.visualizar` | Bloco 8.6 — "Disponibilizados pelo escritório": `{ competencia, competencias: [{ chave, rotulo }], novos, entregas: [entrega do cliente + disponibilizadaEm + rotina], novosEmOutrasCompetencias: [{ chave, rotulo, novos }] }`. Listar não registra visualização. `competencias` alimenta o seletor da Central para quem só tem esta seção (Financeiro, sem `documento.visualizar`; D155). |
-| POST | `/empresas/:empresaId/solicitacoes/:solicitacaoId/arquivos` | `documento.enviar` | Multipart: `arquivo`, `substituiArquivoId?` |
-| POST | `/empresas/:empresaId/documentos/avulso` | `documento.enviar` | Multipart: `arquivo`, `rotinaCompetenciaId`, `descricao` |
+| POST | `/empresas/:empresaId/solicitacoes/:solicitacaoId/arquivos` | `documento.enviar` | Multipart: `arquivo`, `substituiArquivoId?` (de outra solicitação/empresa → 404), `confirmarCnpjDivergente?`. PDF com CNPJ de **outra** empresa e sem `confirmarCnpjDivergente=true` → **422 `CNPJ_DE_OUTRA_EMPRESA`**, nada gravado, `detalhes: { cnpjsEncontrados: [oculto], empresa: { razaoSocial, cnpj: oculto } }`; reenviar com `confirmarCnpjDivergente=true` grava e audita a confirmação (D170) |
+| POST | `/empresas/:empresaId/documentos/avulso` | `documento.enviar` | Multipart: `arquivo`, `rotinaCompetenciaId` (de outra empresa → 404), `descricao`, `confirmarCnpjDivergente?` (mesma regra do envio acima) |
 | GET | `/empresas/:empresaId/calendario?de=&ate=` | `calendario.visualizar` | Vencimentos, prazos de envio e guias (máx. 120 dias), cada evento com a `etapa` na visão do cliente. Nunca traz prazo interno, data recomendada, preferência nem alerta de feriado |
 
 ## Equipe — `/api/interno`
@@ -142,7 +145,7 @@ API REST/JSON servida pelo mesmo processo Node, em `/api`. Ela é usada pela int
 | POST | `/rotinas/:id/status` | `rotina.alterarStatus`: `{ para, justificativa? }` |
 | PATCH | `/rotinas/:id` | `rotina.observar`: observações e datas da competência. Mudar o `prazoInterno` o marca como manual (o recálculo não o altera mais); mudar `vencimentoFiscal` ou `inicioPrevisto` recalcula a data recomendada. Só conta a data que mudou de fato. |
 | PATCH | `/rotinas/:id/responsavel` | `carteira.redistribuir` |
-| POST | `/rotinas/:id/entregas` | `entrega.publicar` (multipart: `arquivo` ×1–10, `tipo`, `titulo`, `valorCentavos?`, `vencimento?`, `observacao?`, `prontaParaEnvio?`, `substituiEntregaId?` — guia válida da mesma rotina que esta nova guia substitui ao ficar visível). Sem `prontaParaEnvio`, exige "Em andamento" e nasce disponibilizada; com `prontaParaEnvio=true`, fica invisível ao cliente em qualquer status. |
+| POST | `/rotinas/:id/entregas` | `entrega.publicar` (multipart: `arquivo` ×1–10, `tipo`, `titulo`, `valorCentavos?`, `vencimento?`, `observacao?`, `prontaParaEnvio?`, `substituiEntregaId?` — guia válida da mesma rotina que esta nova guia substitui ao ficar visível). Sem `prontaParaEnvio`, exige "Em andamento" e nasce disponibilizada; com `prontaParaEnvio=true`, fica invisível ao cliente em qualquer status. PDF com CNPJ completo e nenhum igual ao da empresa da rotina → **422 `CNPJ_DE_OUTRA_EMPRESA`** (bloqueado, auditado em `documento.cnpj_bloqueado`; D169). |
 | PATCH | `/entregas/:id` | `entrega.publicar`: ajusta entrega **pronta** (`tipo?`, `titulo?`, `valorCentavos?`, `vencimento?`, `observacao?`, `confirmarSugestao?`, `substituiEntregaId?`). Disponibilizada → 422. |
 | POST | `/entregas/disponibilizar` | `entrega.publicar`: `{ entregaIds? , rotinaIds?, confirmarSugestoes? }` → `{ disponibilizadas, ignoradas: [{ entregaId, titulo, empresa, motivo }] }` |
 | POST | `/entregas/:id/disponibilizar` | `entrega.publicar`: `{ confirmarSugestao? }` (422 `NAO_DISPONIBILIZADA` com o motivo, se não for possível) |
@@ -170,7 +173,7 @@ O detalhe `GET /rotinas/:id` traz, em cada guia: `pagamentoStatus`, `pagamentoDa
 | POST | `/divergencias/:id/resolver` | `divergencia.resolver`: `{ conclusao }` (mín. 10 caracteres; Fiscal só na carteira) |
 | GET | `/conferencia?status=PENDENTE\|RESOLVIDO&origem=&motivo=&busca=&minhaCarteira=` | `conferencia.operar`: itens + `resumo` por motivo |
 | GET | `/conferencia/opcoes-vinculo?empresaId=&competencia=` | `conferencia.operar`: rotinas da empresa para o vínculo manual |
-| POST | `/conferencia/:id/vincular` | `conferencia.operar`: `{ rotinaCompetenciaId }` |
+| POST | `/conferencia/:id/vincular` | `conferencia.operar`: `{ rotinaCompetenciaId }`. Documento cujo PDF traz CNPJ de outra empresa → **422 `CNPJ_DE_OUTRA_EMPRESA`** (D169) |
 | POST | `/conferencia/:id/descartar` | `conferencia.operar`: `{ motivo }` (mín. 5 caracteres) |
 | POST | `/conferencia/:id/reprocessar` | `conferencia.operar` → `{ resolvido, mensagem }` |
 | POST | `/conferencia/reprocessar` | `conferencia.operar`: `{ origem: 'DEMANDA' }` → reprocessa todos os pendentes da origem |

@@ -136,6 +136,7 @@ async function notificarNovasSolicitacoes(rotinaIds: string[], rotulo: string) {
       mensagem: `Envie pelo portal os documentos abaixo${prazo ? ` até ${formatarData(prazo)}` : ''}:\n${titulos.join('\n')}`,
       link: `/empresas/${empresaId}/documentos`,
       empresaId,
+      capacidade: 'documento.enviar',
     });
   }
 }

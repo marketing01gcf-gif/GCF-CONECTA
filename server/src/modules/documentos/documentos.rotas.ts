@@ -21,16 +21,16 @@ rotasDocumentosCliente.post(
   requireEmpresaAccess('documento.enviar'),
   receberArquivo,
   async (req, res) => {
-    const { substituiArquivoId } = validar(z.object({ substituiArquivoId: zId.optional().nullable() }), req.body ?? {});
+    const { substituiArquivoId, confirmarCnpjDivergente } = validar(z.object({ substituiArquivoId: zId.optional().nullable(), confirmarCnpjDivergente: zBoolQuery }), req.body ?? {});
     const arquivo = validarArquivo(req.file);
-    res.status(201).json(await docs.enviarParaSolicitacao(req, req.empresaAcesso!.empresaId, String(req.params.solicitacaoId), arquivo, substituiArquivoId));
+    res.status(201).json(await docs.enviarParaSolicitacao(req, req.empresaAcesso!.empresaId, String(req.params.solicitacaoId), arquivo, substituiArquivoId, { confirmarCnpjDivergente }));
   },
 );
 
 rotasDocumentosCliente.post('/empresas/:empresaId/documentos/avulso', requireEmpresaAccess('documento.enviar'), receberArquivo, async (req, res) => {
-  const d = validar(z.object({ rotinaCompetenciaId: zId, descricao: z.string().trim().min(3, 'Descreva o documento').max(150) }), req.body ?? {});
+  const d = validar(z.object({ rotinaCompetenciaId: zId, descricao: z.string().trim().min(3, 'Descreva o documento').max(150), confirmarCnpjDivergente: zBoolQuery }), req.body ?? {});
   const arquivo = validarArquivo(req.file);
-  res.status(201).json(await docs.enviarAvulso(req, req.empresaAcesso!.empresaId, d.rotinaCompetenciaId, d.descricao, arquivo));
+  res.status(201).json(await docs.enviarAvulso(req, req.empresaAcesso!.empresaId, d.rotinaCompetenciaId, d.descricao, arquivo, { confirmarCnpjDivergente: d.confirmarCnpjDivergente }));
 });
 
 // ─────────── Equipe (/api/interno) ───────────
