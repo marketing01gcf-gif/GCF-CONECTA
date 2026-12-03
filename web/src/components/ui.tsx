@@ -15,6 +15,7 @@ import {
   type TextareaHTMLAttributes,
 } from 'react';
 import { Link } from 'react-router-dom';
+import { mensagemErro } from '../lib/api';
 import { AlertCircle, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Info, Loader2, MoreHorizontal, SlidersHorizontal, TriangleAlert, X } from 'lucide-react';
 
 export function cx(...c: (string | false | null | undefined)[]) {
@@ -200,7 +201,7 @@ export function EstadoVazio({ titulo, descricao, icone, acao }: { titulo: string
 }
 
 export function EstadoErro({ erro, tentarNovamente }: { erro: unknown; tentarNovamente?: () => void }) {
-  const msg = erro instanceof Error ? erro.message : 'Não foi possível carregar as informações.';
+  const msg = erro ? mensagemErro(erro) : 'Não foi possível carregar as informações.';
   return (
     <div role="alert" className="flex flex-col items-center justify-center px-4 py-10 text-center">
       <AlertCircle className="mb-2 h-8 w-8 text-perigo" aria-hidden />

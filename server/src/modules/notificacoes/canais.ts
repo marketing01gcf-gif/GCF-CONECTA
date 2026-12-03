@@ -41,12 +41,59 @@ function obterTransporte(): Transporter {
   return transporte;
 }
 
+export type ModoEnvioEmails = 'desligado' | 'teste' | 'ligado';
+
+/**
+ * Chave ENVIO_EMAILS (Bloco 9). Para onde vai um e-mail endereçado a `original`:
+ * desligado → não sai (null); teste → SEMPRE para EMAIL_TESTE; ligado → para o destinatário.
+ * Sem SMTP configurado nada sai. O texto dos templates não muda em nenhum modo.
+ */
+export function destinoDoEmail(original: string): string | null {
+  if (!env.SMTP_HOST) return null;
+  if (env.modoEnvioEmails === 'ligado') return original;
+  if (env.modoEnvioEmails === 'teste') return env.EMAIL_TESTE || null;
+  return null;
+}
+
+/** Estado da chave para o aviso do Administrador e a página /saude. */
+export function estadoEnvioEmails() {
+  const modo = env.modoEnvioEmails as ModoEnvioEmails;
+  const smtpConfigurado = !!env.SMTP_HOST;
+  const emailTeste = env.EMAIL_TESTE || null;
+  const origem = env.ENVIO_EMAILS ? 'ENVIO_EMAILS' : env.EMAIL_ATIVO ? 'EMAIL_ATIVO (legado)' : 'padrão';
+  let descricao: string;
+  let saem = false;
+  if (modo === 'desligado') descricao = 'Nenhum e-mail sai do portal. As notificações dentro do portal continuam normalmente.';
+  else if (!smtpConfigurado) descricao = `Modo "${modo}", mas o SMTP não está configurado (SMTP_HOST): nenhum e-mail sai.`;
+  else if (modo === 'teste' && !emailTeste) descricao = 'Modo "teste" sem EMAIL_TESTE: nenhum e-mail sai até configurar o endereço de teste.';
+  else if (modo === 'teste') {
+    descricao = `TODOS os e-mails vão para ${emailTeste} (nenhum cliente recebe).`;
+    saem = true;
+  } else {
+    descricao = 'Os e-mails saem para os destinatários reais.';
+    saem = true;
+  }
+  return { modo, saem, smtpConfigurado, emailTeste, origem, descricao };
+}
+
 export const canalEmail: CanalNotificacao = {
   nome: 'email',
-  ativo: () => env.EMAIL_ATIVO && !!env.SMTP_HOST,
+  ativo: () => destinoDoEmail('destinatario') !== null,
   async enviar(dest, msg) {
+    const para = destinoDoEmail(dest.email);
+    if (!para) return;
     const { assunto, html, texto } = renderizarEmail(dest.nome, msg);
-    await obterTransporte().sendMail({ from: env.SMTP_FROM, to: dest.email, subject: assunto, html, text: texto });
+    const teste = env.modoEnvioEmails === 'teste';
+    await obterTransporte().sendMail({
+      from: env.SMTP_FROM,
+      to: para,
+      subject: assunto,
+      html,
+      text: texto,
+      // Modo teste: o destinatário original vai só no cabeçalho (o texto do e-mail não muda)
+      headers: teste ? { 'X-GCF-Modo': 'teste', 'X-GCF-Destinatario-Original': dest.email } : undefined,
+    });
+    if (teste) console.info(`[email:teste] "${assunto}" redirecionado para EMAIL_TESTE`);
   },
 };
 
@@ -61,7 +108,11 @@ export const canalWhatsApp: CanalNotificacao = {
 
 export const canais: CanalNotificacao[] = [canalEmail, canalWhatsApp];
 
-/** Envio direto de e-mail transacional (recuperação de senha, convites). */
+/**
+ * Envio direto de e-mail transacional (recuperação de senha, convites).
+ * Devolve true só quando o e-mail chegou ao DESTINATÁRIO REAL (modo "ligado"): no modo "teste"
+ * ele vai para EMAIL_TESTE e a tela continua mostrando o link para a equipe repassar.
+ */
 export async function enviarEmailDireto(para: string, nome: string, msg: MensagemCanal): Promise<boolean> {
   if (!canalEmail.ativo()) {
     if (!env.producao && !env.teste) {
@@ -70,5 +121,5 @@ export async function enviarEmailDireto(para: string, nome: string, msg: Mensage
     return false;
   }
   await canalEmail.enviar({ id: '', nome, email: para }, msg);
-  return true;
+  return env.modoEnvioEmails === 'ligado';
 }

@@ -1,7 +1,7 @@
 import type { Request } from 'express';
 import type { Arquivo } from '@prisma/client';
 import { prisma, type Tx } from '../../lib/prisma';
-import { erro } from '../../lib/erros';
+import { AppError, erro } from '../../lib/erros';
 import { formatarData } from '../../lib/datas';
 import { ROTULO_TIPO_ENTREGA, rotuloCompetencia, type TipoEntrega } from '../../../../shared/dominio';
 import { auditar, dadosDaRequisicao } from '../auditoria/auditoria.service';
@@ -16,6 +16,7 @@ import { emitir } from '../../lib/eventos';
 import { reavaliarRotinas } from '../divergencias/divergencias.service';
 import { substituirGuia, validarGuiaSubstituivel } from '../pagamentos/pagamentos.service';
 import { exigirCnpjDaEmpresa } from '../isolamento/cnpjDocumento';
+import { comTrava, JANELA_DUPLICIDADE_MS } from '../../lib/trava';
 
 export interface DadosEntrega {
   tipo: TipoEntrega;
@@ -51,7 +52,33 @@ const incluirRotinaNotificacao = {
  * - Padrão (publicação manual): nasce DISPONIBILIZADA — a rotina vai para DISPONIVEL e o cliente é notificado.
  * - `prontaParaEnvio`: fica preparada, sem aparecer ao cliente (o fiscal disponibiliza depois, sozinha ou em lote).
  */
+/** Publica (ou prepara) uma entrega. Uma de cada vez por rotina: o duplo clique não cria duas (Bloco 9). */
 export async function publicarEntrega(req: Request, rotinaId: string, dados: DadosEntrega, arquivos: ArquivoValidado[], opcoes: { prontaParaEnvio?: boolean } = {}) {
+  return comTrava(`entrega:${rotinaId}`, () => publicarEntregaSemTrava(req, rotinaId, dados, arquivos, opcoes));
+}
+
+/**
+ * Bloco 9 — clique duplo / reenvio imediato: o MESMO pedido repetido (mesmo arquivo, mesmo tipo e mesmo título, nesta
+ * rotina, há menos de 2 minutos, sem substituir nenhuma guia) com a entrega anterior intocada (não cancelada, não
+ * substituída, sem pagamento informado). Roda depois das regras de negócio — quem já seria recusado por elas recebe a
+ * mensagem delas. Republicar o mesmo arquivo com outro título, para substituir uma guia ou depois de qualquer mudança
+ * na entrega anterior continua permitido (D199).
+ */
+async function exigirPublicacaoNaoRepetida(rotinaId: string, dados: DadosEntrega, arquivos: ArquivoValidado[]) {
+  if (dados.substituiEntregaId) return;
+  const repetida = await prisma.arquivo.findFirst({
+    where: {
+      rotinaCompetenciaId: rotinaId,
+      sha256: { in: arquivos.map((a) => a.sha256) },
+      criadoEm: { gte: new Date(Date.now() - JANELA_DUPLICIDADE_MS) },
+      entrega: { canceladaEm: null, substituidaEm: null, pagamentoInformadoEm: null, tipo: dados.tipo, titulo: dados.titulo },
+    },
+    select: { id: true },
+  });
+  if (repetida) throw erro.conflito('Esta entrega já foi publicada agora há pouco com o mesmo arquivo. Confira a lista de entregas da rotina antes de publicar de novo.');
+}
+
+async function publicarEntregaSemTrava(req: Request, rotinaId: string, dados: DadosEntrega, arquivos: ArquivoValidado[], opcoes: { prontaParaEnvio?: boolean } = {}) {
   await exigirOperacao(req, rotinaId);
   if (arquivos.length === 0) throw erro.requisicao('Anexe pelo menos um arquivo à entrega.');
   const rc = await prisma.rotinaCompetencia.findUniqueOrThrow({ where: { id: rotinaId }, include: incluirRotinaNotificacao });
@@ -66,6 +93,7 @@ export async function publicarEntrega(req: Request, rotinaId: string, dados: Dad
     arquivos.map((a) => ({ nome: a.nomeOriginal, conteudo: a.conteudo, extensao: a.extensao })),
     { acao: pronta ? 'entrega.preparada' : 'entrega.publicada', rotinaId: rc.id },
   );
+  await exigirPublicacaoNaoRepetida(rotinaId, dados, arquivos);
   const usuarioId = req.auth!.usuario.id;
   const agora = new Date();
 
@@ -230,42 +258,63 @@ export async function disponibilizarEntregas(
     });
     if (liberadas.length === 0) continue;
     const rc = liberadas[0].rotinaCompetencia;
+    // Bloco 9: uma de cada vez por rotina e cada entrega "reivindicada" individualmente — o duplo clique
+    // (ou duas pessoas) não disponibiliza, audita nem avisa o cliente duas vezes.
+    let efetivas: typeof liberadas = [];
     try {
-      const agora = new Date();
-      await prisma.$transaction(async (tx) => {
-        await tx.entrega.updateMany({
-          where: { id: { in: liberadas.map((e) => e.id) }, disponibilizadaEm: null, canceladaEm: null, aguardandoConferencia: false },
-          data: { disponibilizadaEm: agora, disponibilizadaPorId: usuarioId, sugestaoPendente: false },
-        });
-        await levarParaDisponivel(tx, rotinaId, usuarioId, req ?? undefined);
-        for (const e of liberadas) if (e.substituiEntregaId) await substituirGuia(tx, e.substituiEntregaId, e.id, usuarioId, req ?? undefined);
-        await recalcularEvidencia(tx, rotinaId);
-        for (const e of liberadas) {
-          await auditar(
-            {
-              req: req ?? undefined,
-              usuarioId,
-              acao: opcoes.automatico ? 'entrega.disponibilizada_automaticamente' : 'entrega.disponibilizada',
-              entidade: 'Entrega',
-              entidadeId: e.id,
-              empresaId: e.empresaId,
-              depois: { titulo: e.titulo, tipo: e.tipo, valorCentavos: e.valorCentavos, vencimento: e.vencimento, sugestaoConfirmada: e.sugestaoPendente },
-            },
-            tx,
-          );
-        }
-      }, { timeout: 30_000 });
+      efetivas = await comTrava(`entrega:${rotinaId}`, () => disponibilizarDaRotina(rotinaId, liberadas, usuarioId, req, !!opcoes.automatico));
     } catch (err) {
-      const motivo = (err as { message?: string }).message ?? 'Falha ao disponibilizar.';
+      if (!(err instanceof AppError)) console.error('[entregas] falha ao disponibilizar', err);
+      const motivo = err instanceof AppError ? err.message : 'Falha ao disponibilizar. Tente novamente.';
       for (const e of liberadas) ignorar(e, motivo);
       continue;
     }
-    resultado.disponibilizadas += liberadas.length;
-    for (const e of liberadas) emitir('entrega.disponibilizada', { entregaId: e.id, rotinaId, empresaId: e.empresaId, tipo: e.tipo, automatico: !!opcoes.automatico });
-    await notificarDisponibilizacao(rc, liberadas);
+    for (const e of liberadas) if (!efetivas.includes(e)) ignorar(e, 'Entrega já disponibilizada (por outra pessoa ou por um clique duplo).');
+    if (efetivas.length === 0) continue;
+    resultado.disponibilizadas += efetivas.length;
+    for (const e of efetivas) emitir('entrega.disponibilizada', { entregaId: e.id, rotinaId, empresaId: e.empresaId, tipo: e.tipo, automatico: !!opcoes.automatico });
+    await notificarDisponibilizacao(rc, efetivas);
     await reavaliarRotinas([rotinaId]);
   }
   return resultado;
+}
+
+type EntregaCandidata = Awaited<ReturnType<typeof prisma.entrega.findMany<{ include: { rotinaCompetencia: { include: typeof incluirRotinaNotificacao } } }>>>[number];
+
+async function disponibilizarDaRotina(rotinaId: string, liberadas: EntregaCandidata[], usuarioId: string | null, req: Request | null, automatico: boolean) {
+  const agora = new Date();
+  return prisma.$transaction(
+    async (tx) => {
+      const efetivas: EntregaCandidata[] = [];
+      for (const e of liberadas) {
+        const r = await tx.entrega.updateMany({
+          where: { id: e.id, disponibilizadaEm: null, canceladaEm: null, aguardandoConferencia: false },
+          data: { disponibilizadaEm: agora, disponibilizadaPorId: usuarioId, sugestaoPendente: false },
+        });
+        if (r.count === 1) efetivas.push(e);
+      }
+      if (efetivas.length === 0) return efetivas;
+      await levarParaDisponivel(tx, rotinaId, usuarioId, req ?? undefined);
+      for (const e of efetivas) if (e.substituiEntregaId) await substituirGuia(tx, e.substituiEntregaId, e.id, usuarioId, req ?? undefined);
+      await recalcularEvidencia(tx, rotinaId);
+      for (const e of efetivas) {
+        await auditar(
+          {
+            req: req ?? undefined,
+            usuarioId,
+            acao: automatico ? 'entrega.disponibilizada_automaticamente' : 'entrega.disponibilizada',
+            entidade: 'Entrega',
+            entidadeId: e.id,
+            empresaId: e.empresaId,
+            depois: { titulo: e.titulo, tipo: e.tipo, valorCentavos: e.valorCentavos, vencimento: e.vencimento, sugestaoConfirmada: e.sugestaoPendente },
+          },
+          tx,
+        );
+      }
+      return efetivas;
+    },
+    { timeout: 30_000 },
+  );
 }
 
 /** Ajusta os dados de uma entrega ainda PRONTA PARA ENVIO (ex.: confirmar valor e vencimento sugeridos). */

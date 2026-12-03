@@ -24,6 +24,8 @@ const env = {
   TRUST_PROXY: '0',
   JOBS_ATIVOS: 'false',
   EMAIL_ATIVO: 'false',
+  ENVIO_EMAILS: 'desligado',
+  BACKUP_DIR: './backups-e2e',
   RATE_LIMIT_DESATIVADO: 'true',
 };
 Object.assign(process.env, env);

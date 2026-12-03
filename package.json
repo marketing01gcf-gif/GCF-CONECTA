@@ -29,6 +29,10 @@
     "db:deploy": "prisma migrate deploy",
     "db:reset": "prisma migrate reset --force",
     "pacote": "npm run build && node scripts/pacote.mjs",
+    "volume": "tsx scripts/volume.ts",
+    "backup": "node dist/server/backup.js backup",
+    "backup:listar": "node dist/server/backup.js listar",
+    "backup:restaurar": "node dist/server/backup.js restaurar",
     "postinstall": "prisma generate"
   },
   "prisma": {

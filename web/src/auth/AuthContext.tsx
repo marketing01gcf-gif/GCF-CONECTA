@@ -13,6 +13,8 @@ interface ContextoAuth {
   destinoSaida: string | null;
   /** Chamado pela tela de login: a saída já levou ao destino. */
   esquecerSaida: () => void;
+  /** A sessão acabou sozinha (inatividade/expiração), não por "Sair": o login mostra o aviso (zerada ao entrar de novo). */
+  sessaoExpirada: boolean;
   /** Capability interna (equipe) */
   tem: (cap: string) => boolean;
   /** Capability do cliente numa empresa */
@@ -39,8 +41,11 @@ export function ProvedorAuth({ children }: { children: ReactNode }) {
     retry: false,
   });
 
+  const [sessaoExpirada, setSessaoExpirada] = useState(false);
   useEffect(() => {
     const aoExpirar = () => {
+      // Antes da sessão vazia: a tela protegida redireciona ao login JÁ com o aviso de sessão expirada
+      setSessaoExpirada(true);
       qc.setQueryData(CHAVE_SESSAO, null);
       qc.removeQueries({ predicate: (q) => q.queryKey[0] !== CHAVE_SESSAO[0] });
     };
@@ -67,7 +72,10 @@ export function ProvedorAuth({ children }: { children: ReactNode }) {
 
   const sessao = data ?? null;
   useEffect(() => {
-    if (sessao) setDestinoSaida(null);
+    if (sessao) {
+      setDestinoSaida(null);
+      setSessaoExpirada(false);
+    }
   }, [sessao]);
   const esquecerSaida = useCallback(() => setDestinoSaida(null), []);
   const tem = useCallback((cap: string) => !!sessao?.capacidades.includes(cap), [sessao]);
@@ -76,7 +84,7 @@ export function ProvedorAuth({ children }: { children: ReactNode }) {
     [sessao],
   );
 
-  return <Ctx.Provider value={{ sessao, carregando: isLoading, recarregar: refetch, sair, destinoSaida, esquecerSaida, tem, temNaEmpresa }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ sessao, carregando: isLoading, recarregar: refetch, sair, destinoSaida, esquecerSaida, sessaoExpirada, tem, temNaEmpresa }}>{children}</Ctx.Provider>;
 }
 
 export function useAuth() {

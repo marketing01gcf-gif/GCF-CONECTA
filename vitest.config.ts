@@ -16,6 +16,8 @@ export default defineConfig({
       COOKIE_SECURE: 'false',
       JOBS_ATIVOS: 'false',
       EMAIL_ATIVO: 'false',
+      ENVIO_EMAILS: 'desligado',
+      BACKUP_DIR: './backups-test',
       CHAVE_CRIPTOGRAFIA: 'MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=',
       APP_URL: 'http://localhost:5173',
       RATE_LIMIT_DESATIVADO: 'true',

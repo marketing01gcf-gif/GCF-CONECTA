@@ -2,12 +2,18 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ErroApi } from './lib/api';
+import { ErroApi, reportarErroTela } from './lib/api';
 import { ProvedorAuth } from './auth/AuthContext';
 import { ProvedorToast } from './components/ui';
 import { App } from './App';
 import { LimiteErro } from './components/TelasSistema';
 import './index.css';
+
+// Bloco 9: erros inesperados do navegador vão para o registro da /saude (a tela continua com mensagens em português)
+window.addEventListener('error', (e) => reportarErroTela(e.error ?? e.message));
+window.addEventListener('unhandledrejection', (e) => {
+  if (!(e.reason instanceof ErroApi)) reportarErroTela(e.reason);
+});
 
 const queryClient = new QueryClient({
   defaultOptions: {

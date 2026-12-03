@@ -22,9 +22,11 @@ import {
   LineChart,
   ListChecks,
   LogOut,
+  Mail,
   Menu,
   Settings,
   ShieldCheck,
+  Stethoscope,
   TriangleAlert,
   UserCircle,
   Users,
@@ -118,6 +120,7 @@ export function Layout() {
     }
     if (tem('auditoria.visualizar')) itens.push({ para: '/interno/auditoria', rotulo: 'Auditoria', icone: <ShieldCheck className={i} /> });
     if (tem('config.gerenciar')) itens.push({ para: '/interno/configuracoes', rotulo: 'Configurações', icone: <Settings className={i} /> });
+    if (tem('sistema.saude')) itens.push({ para: '/saude', rotulo: 'Saúde do sistema', icone: <Stethoscope className={i} /> });
   } else {
     if (empresas.length > 1) itens.push({ para: '/empresas', rotulo: 'Minhas empresas', icone: <Building2 className={i} />, fim: true });
     if (empresaAtual) {
@@ -202,6 +205,7 @@ export function Layout() {
         <main className="mx-auto w-full max-w-7xl min-w-0 flex-1 px-3 py-5 sm:px-6">
           {/* Telas carregadas sob demanda: o menu e o cabeçalho continuam à mostra */}
           {!interno && sessao?.usuario.emailConfirmado === false && <AvisoConfirmarEmail />}
+          {interno && tem('sistema.saude') && <AvisoEnvioEmails />}
           <Suspense fallback={<Carregando />}>
             <Outlet />
           </Suspense>
@@ -315,6 +319,28 @@ function SinoNotificacoes({ empresaId }: { empresaId: string | null }) {
 }
 
 /** 8.4 — cliente com e-mail ainda não confirmado: aviso discreto com "Reenviar link". */
+/** Bloco 9 — Estado da chave ENVIO_EMAILS, sempre à mostra para o Administrador (o servidor só responde a ele). */
+function AvisoEnvioEmails() {
+  const { data } = useQuery({
+    queryKey: ['interno', 'sistema', 'envio-emails'],
+    queryFn: () => api.get<{ modo: 'desligado' | 'teste' | 'ligado'; saem: boolean; descricao: string }>('/interno/sistema/envio-emails', { passiva: true }),
+    staleTime: 5 * 60_000,
+  });
+  if (!data) return null;
+  const rotulo = { desligado: 'DESLIGADO', teste: 'TESTE', ligado: 'LIGADO' }[data.modo];
+  const cor = data.modo === 'ligado' ? 'border-sucesso-borda bg-sucesso-fundo' : data.modo === 'teste' ? 'border-info-borda bg-info-fundo' : 'border-borda-forte bg-superficie-elevada';
+  return (
+    <div className={cx('mb-4 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border px-3 py-2 text-xs text-texto', cor)} data-testid="aviso-envio-emails" role="status">
+      <Mail className="h-4 w-4 shrink-0" aria-hidden />
+      <span className="font-semibold">Envio de e-mails: {rotulo}</span>
+      <span className="text-texto-secundario">{data.descricao}</span>
+      <Link to="/saude" className="link ml-auto">
+        Saúde do sistema
+      </Link>
+    </div>
+  );
+}
+
 function AvisoConfirmarEmail() {
   const [estado, setEstado] = useState<{ enviando: boolean; mensagem: string | null; erro: string | null }>({ enviando: false, mensagem: null, erro: null });
   async function reenviar() {

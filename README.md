@@ -128,6 +128,8 @@ Quem abrir a tela errada com a senha certa recebe o aviso com o link para a tela
 | `npm run favicon` | Gera `web/public/favicon.ico` (16 e 32 px) e `web/public/marca/favicon-32.png` a partir da logo apontada em `web/src/components/LogoGCF.tsx` (usa o Chromium do Playwright) |
 | `npm run das:diagnostico` | Mostra (mascarados) os campos que a leitura do DAS extrai dos PDFs da pasta local `amostras-das/` (fora do git); não grava nada |
 | `npm run pacote` | Build + ZIP de deploy em `pacote/` |
+| `npm run backup` | Backup do banco e da pasta de arquivos em `BACKUP_DIR` (precisa do build); `backup:listar` lista; `backup:restaurar -- <pasta>` restaura num banco separado e confere — ver [Backup e restauração](#backup-e-restauração) |
+| `npm run volume` | Cria um banco sintético grande (`prisma/volume.db`) e mede o tempo das telas principais (precisa do build); resultado em `docs/VOLUME.md` |
 | `npm run db:migrate` | Cria uma nova migration (desenvolvimento) |
 
 ## Testes
@@ -136,7 +138,7 @@ Quem abrir a tela errada com a senha certa recebe o aviso com o link para a tela
 npm test
 ```
 
-São 28 arquivos e 243 testes (Vitest + Supertest, banco próprio). Cobrem:
+São 33 arquivos e 292 testes (Vitest + Supertest, banco próprio). Cobrem:
 - autenticação: cadastro, bloqueio por tentativas, CSRF, sessões, recuperação de senha e MFA;
 - vínculos e convites;
 - **isolamento multiempresa**: a Alfa não lista, baixa, envia nem confirma nada da Beta por nenhuma rota, mesmo trocando IDs na URL ou no corpo — com um teste que percorre **todas** as rotas `/api/cliente` (ver [Isolamento entre empresas](#isolamento-entre-empresas));
@@ -146,9 +148,10 @@ São 28 arquivos e 243 testes (Vitest + Supertest, banco próprio). Cobrem:
 - documentos: o exemplo da Alfa, complemento e versionamento;
 - importação, calendário, indicadores e eventos;
 - Blocos 1–7: responsabilidade por grupo, evidência e rastreio, demandas/divergências/conferência, lote de documentos (DAS sintético), pagamentos e guia vencida, calendário preventivo e feriados, visão geral, indicadores do processo e painel do cliente por perfil;
-- Bloco 8: contraste do tema escuro (todos os pares de cor usados nas telas), a lógica do fundo de partículas das telas públicas, o nome "GCF Conecta", o login separado da equipe e do cliente, os rótulos do documento do projeto, o alerta de preferência da empresa, a regra geral da data recomendada (20/04/2027 → 16/04/2027), a reconciliação da competência (precedência, soma que fecha, "Não classificadas" com a lista e o painel com a mesma regra) e o selo "Novo" dos documentos do cliente (antes/depois de abrir a rotina, ver ou baixar; permissão `entrega.visualizar`; isolamento), a Central de documentos por perfil (Responsável, Financeiro só com "Disponibilizados pelo escritório", Administrativo só com os pedidos), o contraste do selo da logo e as três saídas do grupo dividido (manter, reorganizar, continuar mesmo assim — ver [Grupo dividido](#grupo-dividido-as-três-saídas)).
+- Bloco 8: contraste do tema escuro (todos os pares de cor usados nas telas), a lógica do fundo de partículas das telas públicas, o nome "GCF Conecta", o login separado da equipe e do cliente, os rótulos do documento do projeto, o alerta de preferência da empresa, a regra geral da data recomendada (20/04/2027 → 16/04/2027), a reconciliação da competência (precedência, soma que fecha, "Não classificadas" com a lista e o painel com a mesma regra) e o selo "Novo" dos documentos do cliente (antes/depois de abrir a rotina, ver ou baixar; permissão `entrega.visualizar`; isolamento), a Central de documentos por perfil (Responsável, Financeiro só com "Disponibilizados pelo escritório", Administrativo só com os pedidos), o contraste do selo da logo e as três saídas do grupo dividido (manter, reorganizar, continuar mesmo assim — ver [Grupo dividido](#grupo-dividido-as-três-saídas)), a importação das guias da automação com conferência (8.8), os e-mails de contato (8.4) e o alerta de empresa sem movimento (8.11);
+- Bloco 9: a chave `ENVIO_EMAILS` nos três modos, a Saúde do sistema só para o Administrador, o registro de erros (servidor e tela, sem dados sensíveis), backup e **restauração real** num banco separado (inclusive backup corrompido e `--substituir` sem apagar nada) e os testes de falha — clique duplo e duas pessoas em publicar, disponibilizar, enviar, pagar, mudar status, cadastrar empresa e aprovar acesso; arquivo vazio, inválido, grande demais e com nome estranho; sessão encerrada no meio.
 
-Testes de ponta a ponta (Playwright, `npm run e2e`): 13 roteiros e 68 cenários com os usuários do seed, um por bloco, com prints de cada etapa em `e2e/prints/` (fora do git). O roteiro `11-responsividade` percorre as telas de cada perfil em 360 a 1920 px (e 683 px = zoom de 200%) e falha com rolagem lateral, elemento cortado na borda ou alvo de toque menor que 44x44 px (D163). O roteiro `07-visual` grava os prints da identidade visual em `e2e/prints/visual/` (`VISUAL_ETAPA=antes` ou `depois`, padrão "depois").
+Testes de ponta a ponta (Playwright, `npm run e2e`): 18 roteiros e 93 cenários com os usuários do seed, um por bloco (o `17-jornadas-perfis` faz uma jornada completa por perfil, do login até sair, tentando o que o perfil não pode; o `18-falhas` cobre arquivo ruim, sessão expirada, clique duplo e duas pessoas na mesma guia), com prints de cada etapa em `e2e/prints/` (fora do git). O roteiro `11-responsividade` percorre as telas de cada perfil em 360 a 1920 px (e 683 px = zoom de 200%) e falha com rolagem lateral, elemento cortado na borda ou alvo de toque menor que 44x44 px (D163). O roteiro `07-visual` grava os prints da identidade visual em `e2e/prints/visual/` (`VISUAL_ETAPA=antes` ou `depois`, padrão "depois").
 
 ## Isolamento entre empresas
 
@@ -253,6 +256,79 @@ npm run build && npx playwright test e2e/16-sem-movimento.spec.ts
 ```
 Prints: `e2e/prints/200` a `209-*.png` (Visão geral, filtro do painel, prévia/resultado/"Já importado" da importação, aviso ao fiscal, ficha, rotina antes e depois de desmarcar, cliente sem nenhum aviso).
 
+## Garantia antes da entrega (Bloco 9)
+
+### Chave de envio de e-mails (`ENVIO_EMAILS`)
+
+| Valor | O que acontece |
+|---|---|
+| `desligado` (**padrão**) | Nenhum e-mail sai. As telas mostram o link (convite, senha, confirmação) para a equipe repassar. |
+| `teste` | **Todos** os e-mails vão para `EMAIL_TESTE` — nenhum cliente recebe. O texto do e-mail não muda; o destinatário original vai só no cabeçalho `X-GCF-Destinatario-Original`. As telas continuam mostrando os links. |
+| `ligado` | Os e-mails saem para os destinatários reais. |
+
+Precisa de `SMTP_HOST` (e `EMAIL_TESTE` no modo teste); sem isso nada sai, qualquer que seja a chave. Sem `ENVIO_EMAILS`, o antigo `EMAIL_ATIVO=true` vale como `ligado`. **Só o Administrador** vê, no topo de todas as telas da equipe, o aviso "Envio de e-mails: DESLIGADO | TESTE | LIGADO" com o que isso significa (D196–D197).
+
+### Saúde do sistema (`/saude`, só Administrador)
+
+Menu **Saúde do sistema**: banco (respondendo, tamanho, empresas/usuários), espaço livre em disco (alerta abaixo de 1 GB ou 10%), último backup (alerta se tiver mais de 26 h), estado da chave de e-mail e os **erros das últimas 24 h** (registrados pelo servidor, pelas telas e pelas rotinas automáticas; guardados por 90 dias, sem senhas, tokens nem conteúdo de arquivos). Outros perfis recebem 403 no servidor e a tela mostra "Esta página é só para o Administrador." (D200–D202).
+
+### Nenhuma tela mostra erro técnico
+
+Erro inesperado do servidor responde "Algo deu errado do nosso lado. Tente novamente em instantes; se continuar, avise o escritório." e fica registrado (com a rota, sem o corpo do pedido). Erros de tela (componente que quebrou, falha de rede, erro sem tratamento) mostram "Algo deu errado nesta tela. Tente novamente; se continuar, avise o escritório." e são enviados para o registro. Arquivo com nome que o servidor não consegue ler, conteúdo grande demais e sessão expirada no meio de um envio também têm mensagem própria (D201, D203, D204).
+
+### Clique duplo e duas pessoas na mesma coisa
+
+Publicar, disponibilizar, conferir e publicar, enviar documento (cliente), aprovar/recusar acesso, informar pagamento, mudar status e cadastrar empresa **não duplicam** com clique duplo nem com duas pessoas ao mesmo tempo: quem chega depois recebe uma mensagem clara ("Esta entrega já foi publicada agora há pouco com o mesmo arquivo…", "Entrega já disponibilizada (por outra pessoa ou por um clique duplo).", "Já conferida") e nada é notificado duas vezes (D198–D199).
+
+### Volume
+
+`npm run build && npm run volume` cria um banco **sintético** separado (`prisma/volume.db`: 60 empresas, 24 competências, 3 usuários por empresa, 4.320 rotinas, 30 mil registros de auditoria) e mede 16 telas principais no navegador. Resultado de 03/12/2026: **todas abaixo de 2 s** (a mais lenta, Visão geral, em ~0,6 s). Detalhes: [docs/VOLUME.md](docs/VOLUME.md) (D205).
+
+### Roteiro de verificação da equipe
+
+[docs/ROTEIRO_VERIFICACAO.md](docs/ROTEIRO_VERIFICACAO.md): checklist por perfil (Responsável, Financeiro, Administrativo, Fiscal, Gestor, Administrador) e de situações de falha, para executar no **celular** e no **computador**, com "OK / Problema / Observação" e espaço para assinatura e data.
+
+**Como testar** (dados sintéticos)
+```bash
+npx vitest run server/tests/falhas.test.ts server/tests/sistema.test.ts
+npm run build && npx playwright test e2e/17-jornadas-perfis.spec.ts e2e/18-falhas.spec.ts
+```
+Prints: `e2e/prints/210` a `218-*.png` (uma jornada por perfil, aviso do envio de e-mails e Saúde do sistema) e `220` a `227-*.png` (arquivo vazio, inválido, grande demais e com nome estranho; sessão expirada; clique duplo em salvar e em conferir; duas pessoas conferindo a mesma guia).
+
+## Backup e restauração
+
+O backup copia o **banco** (cópia consistente com `VACUUM INTO`, mesmo com o portal funcionando) e a **pasta de arquivos** (`STORAGE_DIR`) para `BACKUP_DIR/backup-AAAA-MM-DD_HHMMSS/`, com um `manifesto.json` (SHA-256 do banco e contagens de empresas, usuários, rotinas, entregas e arquivos). Mantém os `BACKUP_MANTER` mais recentes (padrão 14). `BACKUP_DIR` **não pode** ficar dentro de `STORAGE_DIR` e deve ficar fora da pasta da aplicação em produção (D206–D207).
+
+**Passo a passo**
+
+1. **Fazer um backup** (no servidor, na pasta da aplicação):
+   ```bash
+   npm run backup
+   ```
+   Mostra a pasta criada, o tamanho do banco, a quantidade de arquivos e as contagens.
+2. **Listar** os backups:
+   ```bash
+   npm run backup:listar
+   ```
+3. **Testar a restauração** (recomendado uma vez por mês) — vai para um banco e uma pasta **separados**; nada do portal em uso é tocado:
+   ```bash
+   npm run backup:restaurar -- backups/backup-2026-12-03_013000 --banco ./restaurado.db --storage ./arquivos-restaurados
+   ```
+   O comando confere a integridade do banco restaurado e compara as contagens com as do backup; termina com **"Restauração CONFERIDA"** (código 0) ou lista as diferenças (código 1). Se o destino já existir, ele recusa.
+4. **Restaurar de verdade** (perda do banco ou dos arquivos):
+   1. pare o portal;
+   2. rode, apontando **explicitamente** para o banco do `DATABASE_URL` e para o `STORAGE_DIR` do `.env`:
+      ```bash
+      npm run backup:restaurar -- <pasta-do-backup> --banco /home/<usuario>/dados-portal/portal.db --storage /home/<usuario>/dados-portal/arquivos --substituir
+      ```
+      O banco e a pasta atuais **não são apagados**: são renomeados para `*.antes-restauracao-<data>`. Sem `--banco`/`--storage` a restauração vai sempre para `prisma/restaurado.db` e `./storage-restaurado` (nunca para o banco em uso por acaso);
+   3. inicie o portal (`npm start`) e confira em **Saúde do sistema**.
+5. **Backup automático:** `BACKUP_AUTOMATICO=true` (com `JOBS_ATIVOS=true`) faz um backup todo dia às 01:30. O padrão é desligado até a hospedagem ser decidida; copie também a pasta de backups para fora do servidor (outro disco ou nuvem).
+
+Em desenvolvimento, sem build: `npx tsx server/src/cli/backup.ts backup | listar | restaurar …`.
+
+**Teste real feito em 03/12/2026** (banco sintético do e2e): backup de 26 empresas e 175 arquivos → restauração num banco separado **CONFERIDA** → segunda restauração no mesmo destino recusada → portal iniciado sobre o banco restaurado: login 200, 26 empresas listadas e download de um PDF restaurado 200.
+
 ## Deploy na Hostinger (Web App Node.js, upload de ZIP)
 
 1. **Gere o pacote** no seu computador:
@@ -272,7 +348,8 @@ Prints: `e2e/prints/200` a `209-*.png` (Visão geral, filtro do painel, prévia/
    - `DATABASE_URL="file:/home/<usuario>/dados-portal/portal.db"`: **caminho absoluto fora da pasta da aplicação**, para o banco não ser apagado num novo deploy;
    - `STORAGE_DIR=/home/<usuario>/dados-portal/arquivos`: também fora da pasta da aplicação;
    - `ADMIN_EMAIL`, `ADMIN_NOME` e `ADMIN_SENHA_INICIAL` para criar o primeiro administrador automaticamente. Depois do primeiro acesso, troque a senha e apague `ADMIN_SENHA_INICIAL`;
-   - SMTP (`EMAIL_ATIVO=true`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`), se quiser e-mails. A Hostinger oferece SMTP para contas de e-mail do domínio.
+   - SMTP (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`) e a chave `ENVIO_EMAILS` (comece com `teste` + `EMAIL_TESTE`; só depois `ligado` — ver [Chave de envio de e-mails](#chave-de-envio-de-e-mails-envio_emails)). A Hostinger oferece SMTP para contas de e-mail do domínio.
+   - `BACKUP_DIR` fora da pasta da aplicação (ex.: `/home/<usuario>/dados-portal/backups`) e, se quiser, `BACKUP_AUTOMATICO=true` — ver [Backup e restauração](#backup-e-restauração).
    - O `PORT` normalmente é definido pela própria plataforma.
 4. Inicie a aplicação e acesse `https://seu-dominio`. Entre com o administrador inicial, ative o MFA em *Meu perfil* e cadastre a equipe em *Usuários*.
 5. **Carga inicial:** em *Empresas → Importar planilha*, baixe o modelo, preencha a carteira (cerca de 350 empresas) e importe. Depois:
@@ -320,6 +397,8 @@ Os horários seguem o fuso `TZ_APLICACAO`, padrão `America/Fortaleza`. Tudo é 
 | Abertura da competência anterior | dia 1º às 02:00 | desligada por padrão (*Configurações*) |
 | Limpeza de sessões expiradas | diariamente às 03:15 | — |
 | Retenção de arquivos | dia 2 às 03:30 | prazo de guarda (6 anos) e exclusão automática (desligada) |
+| Limpeza do registro de erros | diariamente às 03:20 | guarda 90 dias |
+| Backup do banco e dos arquivos | diariamente às 01:30 | só com `BACKUP_AUTOMATICO=true` (manualmente roda sempre) |
 
 Todas podem ser executadas manualmente em *Configurações → Rotinas automáticas*.
 
@@ -327,7 +406,8 @@ Todas podem ser executadas manualmente em *Configurações → Rotinas automáti
 
 - [ ] `NODE_ENV=production`, `COOKIE_SECURE=true` e site somente em HTTPS
 - [ ] `CHAVE_CRIPTOGRAFIA` gerada e guardada em cofre de senhas
-- [ ] Banco e `STORAGE_DIR` fora da pasta da aplicação, com **backup diário** de ambos
+- [ ] Banco e `STORAGE_DIR` fora da pasta da aplicação, com **backup diário** de ambos (`BACKUP_AUTOMATICO=true` ou agendador da hospedagem com `npm run backup`) e **um teste de restauração** feito ([Backup e restauração](#backup-e-restauração))
+- [ ] `ENVIO_EMAILS` conferido em **Saúde do sistema** (`teste` durante o piloto interno; `ligado` só quando o SMTP estiver validado)
 - [ ] `ADMIN_SENHA_INICIAL` removida após o primeiro acesso; MFA ativo para os administradores (ou *MFA obrigatório para a equipe* ligado)
 - [ ] Texto do **termo de uso e política de privacidade** revisado pelo jurídico/DPO (em `web/src/pages/auth/Termos.tsx`; ao alterar, atualize `TERMO_VERSAO_ATUAL`)
 - [ ] **Logo original (pendência):** hoje o portal usa `web/public/marca/logo-gcf.jpg` (150x150, fundo cinza próprio), dentro de um selo claro. Quando chegar o arquivo original (**PNG com fundo transparente ou SVG**), coloque-o em `web/public/marca/`, mude só `ARQUIVO_LOGO` (e `TAMANHO_ORIGINAL_LOGO`) em `web/src/components/LogoGCF.tsx` e rode `npm run favicon` — todas as telas usam esse componente. Se a marca pedir, ajuste as cores nos tokens de `web/src/index.css` (rode `npm run contraste`)

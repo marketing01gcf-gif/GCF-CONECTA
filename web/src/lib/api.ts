@@ -62,12 +62,28 @@ async function executar<T>(caminho: string, op: Opcoes, tentativa = 0): Promise<
       await obterCsrf(true);
       return executar<T>(caminho, op, 1);
     }
-    if (resposta.status === 401 && ['SESSAO_EXPIRADA', 'NAO_AUTENTICADO'].includes(corpo?.codigo) && !caminho.startsWith('/auth/')) {
-      window.dispatchEvent(new CustomEvent(EVENTO_SESSAO_EXPIRADA, { detail: corpo?.codigo }));
-    }
-    throw new ErroApi(resposta.status, corpo?.erro ?? 'Ocorreu um erro inesperado.', corpo?.codigo, corpo?.detalhes);
+    avisarSessaoExpirada(resposta.status, corpo?.codigo, caminho);
+    throw new ErroApi(resposta.status, corpo?.erro ?? mensagemPorStatus(resposta.status), corpo?.codigo, corpo?.detalhes);
   }
   return corpo as T;
+}
+
+/** 401 de sessão expirada fora das telas de login → leva ao login (inclusive no meio de um envio de arquivo). */
+function avisarSessaoExpirada(status: number, codigo: string | undefined, caminho: string) {
+  if (status === 401 && ['SESSAO_EXPIRADA', 'NAO_AUTENTICADO'].includes(codigo ?? '') && !caminho.startsWith('/auth/')) {
+    window.dispatchEvent(new CustomEvent(EVENTO_SESSAO_EXPIRADA, { detail: codigo }));
+  }
+}
+
+/** Mensagem em português quando a resposta não trouxe uma (ex.: proxy fora do ar, página HTML de erro). */
+function mensagemPorStatus(status: number) {
+  if (status === 401) return 'Sua sessão expirou. Entre novamente.';
+  if (status === 403) return 'Você não tem permissão para esta ação.';
+  if (status === 404) return 'Não encontramos o que você procurou.';
+  if (status === 413) return 'O arquivo é grande demais.';
+  if (status === 429) return 'Muitas tentativas. Aguarde um instante e tente novamente.';
+  if (status >= 500) return 'O servidor está indisponível no momento. Tente novamente em instantes.';
+  return 'Não foi possível concluir. Tente novamente.';
 }
 
 export const api = {
@@ -79,6 +95,40 @@ export const api = {
   form: <T>(caminho: string, formData: FormData) => executar<T>(caminho, { metodo: 'POST', formData }),
 };
 
+/**
+ * Envio por XMLHttpRequest (barra de progresso). Renova o token CSRF e tenta uma vez se ele tiver expirado;
+ * sessão expirada no meio do envio leva ao login (mesmo aviso das outras telas).
+ */
+async function enviarXhr<T>(caminho: string, dados: FormData, aoProgredir: ((percentual: number) => void) | undefined, tentativa = 0): Promise<T> {
+  const token = await obterCsrf(tentativa > 0);
+  const r = await new Promise<{ status: number; corpo: { erro?: string; codigo?: string; detalhes?: unknown } | null }>((resolve) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `/api${caminho}`);
+    xhr.withCredentials = true;
+    xhr.setRequestHeader('X-CSRF-Token', token);
+    xhr.setRequestHeader('Accept', 'application/json');
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable && aoProgredir) aoProgredir(Math.round((e.loaded / e.total) * 100));
+    };
+    xhr.onload = () => {
+      let corpo = null;
+      try {
+        corpo = JSON.parse(xhr.responseText);
+      } catch {
+        /* resposta vazia ou não JSON */
+      }
+      resolve({ status: xhr.status, corpo });
+    };
+    xhr.onerror = () => resolve({ status: 0, corpo: null });
+    xhr.send(dados);
+  });
+  if (r.status >= 200 && r.status < 300) return r.corpo as T;
+  if (r.status === 0) throw new ErroApi(0, 'Falha de conexão durante o envio. Verifique sua internet e tente novamente.', 'SEM_CONEXAO');
+  if (r.status === 403 && tentativa === 0 && r.corpo?.erro?.startsWith('Sessão de segurança')) return enviarXhr<T>(caminho, dados, aoProgredir, 1);
+  avisarSessaoExpirada(r.status, r.corpo?.codigo, caminho);
+  throw new ErroApi(r.status, r.corpo?.erro ?? mensagemPorStatus(r.status), r.corpo?.codigo, r.corpo?.detalhes);
+}
+
 /** Upload com barra de progresso (XMLHttpRequest). */
 export async function enviarArquivo<T>(
   caminho: string,
@@ -86,65 +136,55 @@ export async function enviarArquivo<T>(
   campos: Record<string, string | undefined>,
   aoProgredir?: (percentual: number) => void,
 ): Promise<T> {
-  const token = await obterCsrf();
   const dados = new FormData();
   for (const [k, v] of Object.entries(campos)) if (v !== undefined) dados.append(k, v);
   dados.append('arquivo', arquivo);
-  return new Promise<T>((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open('POST', `/api${caminho}`);
-    xhr.withCredentials = true;
-    xhr.setRequestHeader('X-CSRF-Token', token);
-    xhr.setRequestHeader('Accept', 'application/json');
-    xhr.upload.onprogress = (e) => {
-      if (e.lengthComputable && aoProgredir) aoProgredir(Math.round((e.loaded / e.total) * 100));
-    };
-    xhr.onload = () => {
-      let corpo: { erro?: string; codigo?: string; detalhes?: unknown } | null = null;
-      try {
-        corpo = JSON.parse(xhr.responseText);
-      } catch {
-        /* resposta vazia */
-      }
-      if (xhr.status >= 200 && xhr.status < 300) resolve(corpo as T);
-      else reject(new ErroApi(xhr.status, corpo?.erro ?? 'Falha no envio do arquivo.', corpo?.codigo, corpo?.detalhes));
-    };
-    xhr.onerror = () => reject(new ErroApi(0, 'Falha de conexão durante o envio. Tente novamente.', 'SEM_CONEXAO'));
-    xhr.send(dados);
-  });
+  return enviarXhr<T>(caminho, dados, aoProgredir);
 }
 
 /** Envia um FormData (ex.: vários arquivos de um lote) com barra de progresso do upload. */
 export async function enviarFormulario<T>(caminho: string, dados: FormData, aoProgredir?: (percentual: number) => void): Promise<T> {
-  const token = await obterCsrf();
-  return new Promise<T>((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open('POST', `/api${caminho}`);
-    xhr.withCredentials = true;
-    xhr.setRequestHeader('X-CSRF-Token', token);
-    xhr.setRequestHeader('Accept', 'application/json');
-    xhr.upload.onprogress = (e) => {
-      if (e.lengthComputable && aoProgredir) aoProgredir(Math.round((e.loaded / e.total) * 100));
-    };
-    xhr.onload = () => {
-      let corpo: { erro?: string; codigo?: string } | null = null;
-      try {
-        corpo = JSON.parse(xhr.responseText);
-      } catch {
-        /* resposta vazia */
-      }
-      if (xhr.status >= 200 && xhr.status < 300) resolve(corpo as T);
-      else reject(new ErroApi(xhr.status, corpo?.erro ?? 'Falha no envio.', corpo?.codigo));
-    };
-    xhr.onerror = () => reject(new ErroApi(0, 'Falha de conexão durante o envio. Tente novamente.', 'SEM_CONEXAO'));
-    xhr.send(dados);
-  });
+  return enviarXhr<T>(caminho, dados, aoProgredir);
 }
 
+export const MENSAGEM_ERRO_INESPERADO = 'Algo deu errado nesta tela. Tente novamente; se continuar, avise o escritório.';
+
+/**
+ * Mensagem para mostrar ao usuário. Erros da API já vêm em português; qualquer outro erro (falha do
+ * navegador, código) NUNCA aparece como texto técnico: vira a mensagem padrão e vai para o registro da /saude.
+ */
 export function mensagemErro(e: unknown): string {
   if (e instanceof ErroApi) return e.message;
-  if (e instanceof Error) return e.message;
-  return 'Ocorreu um erro inesperado.';
+  if (e instanceof Error && e.name === 'AbortError') return 'A operação foi cancelada.';
+  reportarErroTela(e);
+  return MENSAGEM_ERRO_INESPERADO;
+}
+
+let errosReportados = 0;
+const jaReportados = new Set<string>();
+
+/** Registra um erro de tela no servidor (página /saude). Nunca lança; no máximo 10 por carregamento da página. */
+export function reportarErroTela(e: unknown, extra?: string) {
+  try {
+    const erro = e instanceof Error ? e : new Error(typeof e === 'string' ? e : JSON.stringify(e ?? null));
+    const mensagem = `${erro.name}: ${erro.message}`.slice(0, 2000);
+    if (jaReportados.has(mensagem) || errosReportados >= 10) return;
+    jaReportados.add(mensagem);
+    errosReportados++;
+    const detalhe = [erro.stack, extra].filter(Boolean).join('\n').slice(0, 8000) || undefined;
+    void obterCsrf()
+      .then((token) =>
+        fetch('/api/erros-tela', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': token },
+          body: JSON.stringify({ mensagem, detalhe, rota: window.location.pathname }),
+        }),
+      )
+      .catch(() => undefined);
+  } catch {
+    /* registrar o erro nunca pode quebrar a tela */
+  }
 }
 
 /** Monta query string ignorando valores vazios. */

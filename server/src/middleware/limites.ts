@@ -53,3 +53,6 @@ export const limiteSolicitacaoAcesso = limite(60, 20, 'Muitas solicitações de 
 
 /** Teto geral da API por IP — folgado para o escritório inteiro atrás de um único IP. */
 export const limiteGeralApi = limite(1, 1500, 'Muitas requisições. Aguarde um instante.', { keyGenerator: (req) => `api:${ip(req)}` });
+
+/** Erros de tela enviados pelo navegador para o registro da /saude (Bloco 9): 30 por IP a cada 10 min. */
+export const limiteErrosTela = limite(10, 30, 'Muitos registros de erro.', { keyGenerator: (req) => `erro-tela:${ip(req)}` });

@@ -20,6 +20,7 @@ import { rotasMovimento } from './modules/movimento/movimento.rotas';
 import { rotasPagamentosCliente, rotasPagamentosInterno } from './modules/pagamentos/pagamentos.rotas';
 import { rotasPreventivo } from './modules/preventivo/preventivo.rotas';
 import { rotasVisaoGeral } from './modules/visaoGeral/visaoGeral.rotas';
+import { rotasErrosTela, rotasSistemaInterno } from './modules/sistema/sistema.rotas';
 
 /**
  * Mapa da API:
@@ -35,6 +36,7 @@ export function montarRotas() {
     res.json({ ok: true, servico: 'portal-acompanhamento-fiscal', horario: new Date().toISOString() });
   });
 
+  api.use(rotasErrosTela);
   api.use('/auth', rotasAuth);
   api.use('/notificacoes', requireAuth(), rotasNotificacoes);
 
@@ -67,6 +69,7 @@ export function montarRotas() {
   interno.use(rotasVisaoGeral);
   interno.use(rotasAuditoria);
   interno.use(rotasConfig);
+  interno.use(rotasSistemaInterno);
   api.use('/interno', interno);
 
   return api;

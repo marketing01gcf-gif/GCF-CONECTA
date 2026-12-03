@@ -2,9 +2,10 @@
 // Dependências de node_modules ficam externas (instaladas no servidor via npm install).
 import { build } from 'esbuild';
 
+// index.js = servidor; backup.js = backup/restauração pela linha de comando (npm run backup).
 await build({
-  entryPoints: ['server/src/index.ts'],
-  outfile: 'dist/server/index.js',
+  entryPoints: { index: 'server/src/index.ts', backup: 'server/src/cli/backup.ts' },
+  outdir: 'dist/server',
   bundle: true,
   platform: 'node',
   target: 'node20',

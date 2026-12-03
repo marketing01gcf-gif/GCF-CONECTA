@@ -58,6 +58,8 @@ export const CAPACIDADES_INTERNAS = [
   'auditoria.visualizar',
   'calendario.visualizar',
   'config.gerenciar',
+  /** Página /saude e aviso do envio de e-mails (somente Administrador) */
+  'sistema.saude',
 ] as const;
 
 export type CapacidadeExterna = (typeof CAPACIDADES_EXTERNAS)[number];

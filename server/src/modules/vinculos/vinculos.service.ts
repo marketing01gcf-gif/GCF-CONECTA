@@ -9,6 +9,7 @@ import { notificar, usuariosInternosComCapacidade } from '../notificacoes/notifi
 import { encerrarSessoesDoUsuario } from '../auth/sessao.service';
 import { obterConfig } from '../config/config.service';
 import { emailEhContatoDaEmpresa, paresQueConferem } from '../empresas/emailsContato.service';
+import { comTrava } from '../../lib/trava';
 
 export const MENSAGEM_SOLICITACAO_NEUTRA =
   'Solicitação registrada. Se o CNPJ estiver cadastrado em nossa base, o escritório analisará o pedido e você será avisado por aqui.';
@@ -294,7 +295,12 @@ async function obterVinculo(id: string) {
   return v;
 }
 
+/** Duas pessoas aprovando o mesmo pedido ao mesmo tempo: uma aprova, a outra encontra já aprovado (sem aviso repetido). */
 export async function aprovarVinculo(req: Request, id: string, perfil: PerfilExterno) {
+  return comTrava(`vinculo:${id}`, () => aprovarVinculoSemTrava(req, id, perfil));
+}
+
+async function aprovarVinculoSemTrava(req: Request, id: string, perfil: PerfilExterno) {
   const v = await obterVinculo(id);
   if (v.status === 'APROVADO' && v.perfil === perfil) return v;
   if (!v.empresaId || !v.empresa) {
@@ -324,6 +330,10 @@ export async function aprovarVinculo(req: Request, id: string, perfil: PerfilExt
 }
 
 export async function recusarVinculo(req: Request, id: string, motivo: string) {
+  return comTrava(`vinculo:${id}`, () => recusarVinculoSemTrava(req, id, motivo));
+}
+
+async function recusarVinculoSemTrava(req: Request, id: string, motivo: string) {
   const v = await obterVinculo(id);
   if (v.status !== 'SOLICITADO') throw erro.regra('Somente solicitações em análise podem ser recusadas.');
   await prisma.vinculoUsuarioEmpresa.update({ where: { id }, data: { status: 'RECUSADO', motivo } });

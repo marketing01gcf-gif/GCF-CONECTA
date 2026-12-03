@@ -36,6 +36,13 @@ const schema = z.object({
   UPLOAD_TAMANHO_MAXIMO_MB: inteiro(25),
   /** Tamanho máximo do ZIP na importação de documentos em lote */
   LOTE_ZIP_TAMANHO_MAXIMO_MB: inteiro(200),
+  /**
+   * Chave geral do envio de e-mails (Bloco 9): desligado | teste | ligado. Padrão: desligado.
+   * "teste" redireciona TODOS os e-mails para EMAIL_TESTE. Sem ENVIO_EMAILS, vale o antigo
+   * EMAIL_ATIVO (true = ligado), para não quebrar instalações já configuradas.
+   */
+  ENVIO_EMAILS: z.preprocess((v) => (typeof v === 'string' && v.trim() ? v.trim().toLowerCase() : undefined), z.enum(['desligado', 'teste', 'ligado']).optional()),
+  EMAIL_TESTE: z.string().trim().optional(),
   EMAIL_ATIVO: booleano(false),
   SMTP_HOST: z.string().optional(),
   SMTP_PORT: inteiro(587),
@@ -46,6 +53,10 @@ const schema = z.object({
   JOBS_ATIVOS: booleano(true),
   TZ_APLICACAO: z.string().default('America/Fortaleza'),
   RATE_LIMIT_DESATIVADO: booleano(false),
+  /** Backups (Bloco 9): pasta, quantos manter e backup diário automático (01:30). */
+  BACKUP_DIR: z.string().default('./backups'),
+  BACKUP_MANTER: inteiro(14),
+  BACKUP_AUTOMATICO: booleano(false),
 });
 
 const resultado = schema.safeParse(process.env);
@@ -62,7 +73,10 @@ export const env = {
   producao: bruto.NODE_ENV === 'production',
   teste: bruto.NODE_ENV === 'test',
   STORAGE_DIR: path.resolve(process.cwd(), bruto.STORAGE_DIR),
+  BACKUP_DIR: path.resolve(process.cwd(), bruto.BACKUP_DIR),
   APP_URL: bruto.APP_URL.replace(/\/$/, ''),
+  /** Modo efetivo do envio de e-mails (ENVIO_EMAILS; sem ela, o legado EMAIL_ATIVO). */
+  modoEnvioEmails: (bruto.ENVIO_EMAILS ?? (bruto.EMAIL_ATIVO ? 'ligado' : 'desligado')) as 'desligado' | 'teste' | 'ligado',
 };
 
 if (env.producao && !env.CHAVE_CRIPTOGRAFIA) {

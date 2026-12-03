@@ -24,9 +24,9 @@ export function contextoDoTipo(tipo: TipoUsuario | string): ContextoLogin {
   return tipo === 'INTERNO' ? 'EQUIPE' : 'CLIENTE';
 }
 
-/** Tela de login certa para um endereço: a área interna (/interno...) leva ao login da equipe. */
+/** Tela de login certa para um endereço: a área interna (/interno... e /saude) leva ao login da equipe. */
 export function rotaLoginPara(caminho: string): string {
-  return /^\/interno(\/|$|\?)/.test(caminho) ? ROTA_LOGIN.EQUIPE : ROTA_LOGIN.CLIENTE;
+  return /^\/(interno|saude)(\/|$|\?)/.test(caminho) ? ROTA_LOGIN.EQUIPE : ROTA_LOGIN.CLIENTE;
 }
 
 /**

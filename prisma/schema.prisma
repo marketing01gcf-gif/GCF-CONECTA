@@ -975,3 +975,20 @@ model CompetenciaMovimentoImportada {
   importadaPorId String?
   arquivo        String?
 }
+
+/// Bloco 9 — Registro de erros (servidor, telas e rotinas automáticas) mostrado na página /saude.
+/// Não guarda corpo de requisição, senhas, tokens nem conteúdo de arquivos. Mantido por 90 dias.
+model RegistroErro {
+  id        String   @id @default(cuid())
+  criadoEm  DateTime @default(now())
+  /// SERVIDOR | TELA | ROTINA
+  origem    String
+  rota      String?
+  metodo    String?
+  status    Int?
+  mensagem  String
+  detalhe   String?
+  usuarioId String?
+
+  @@index([criadoEm])
+}

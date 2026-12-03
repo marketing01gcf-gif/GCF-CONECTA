@@ -16,6 +16,13 @@ import { filtroBuscaEmpresa } from '../empresas/empresas.service';
 import { NOME_OUTRO_DOCUMENTO } from './catalogo';
 import { emitir } from '../../lib/eventos';
 import { conferirCnpjDoEnvioCliente, resumoCnpjParaAuditoria } from '../isolamento/cnpjDocumento';
+import { comTrava, JANELA_DUPLICIDADE_MS } from '../../lib/trava';
+
+/** Bloco 9 — o mesmo arquivo enviado de novo em menos de 2 minutos (clique duplo) não grava outra vez. */
+async function exigirEnvioNaoRepetido(onde: Prisma.ArquivoWhereInput, sha256: string) {
+  const repetido = await prisma.arquivo.findFirst({ where: { ...onde, sha256, origem: 'CLIENTE', criadoEm: { gte: new Date(Date.now() - JANELA_DUPLICIDADE_MS) } }, select: { id: true } });
+  if (repetido) throw erro.conflito('Este arquivo acabou de ser enviado. Confira a lista de documentos antes de enviar de novo.');
+}
 
 /**
  * Regras de documentos:
@@ -91,6 +98,17 @@ export async function enviarParaSolicitacao(
   substituiArquivoId?: string | null,
   opcoes: { confirmarCnpjDivergente?: boolean } = {},
 ) {
+  return comTrava(`doc-cliente:${empresaId}`, () => enviarParaSolicitacaoSemTrava(req, empresaId, solicitacaoId, arquivo, substituiArquivoId, opcoes));
+}
+
+async function enviarParaSolicitacaoSemTrava(
+  req: Request,
+  empresaId: string,
+  solicitacaoId: string,
+  arquivo: ArquivoValidado,
+  substituiArquivoId?: string | null,
+  opcoes: { confirmarCnpjDivergente?: boolean } = {},
+) {
   // empresaId vem do middleware (vínculo validado); a solicitação PRECISA ser desta empresa
   const sol = await prisma.solicitacaoDocumento.findFirst({
     where: { id: solicitacaoId, empresaId },
@@ -110,6 +128,8 @@ export async function enviarParaSolicitacao(
   // PDF com CNPJ de outra empresa: avisa e exige confirmação explícita (não bloqueia)
   const empresaDoc = { id: empresaId, razaoSocial: rc.empresa.razaoSocial, cnpj: rc.empresa.cnpj };
   const cnpjArquivo = await conferirCnpjDoEnvioCliente(req, empresaDoc, arquivo, !!opcoes.confirmarCnpjDivergente);
+  // Substituição repetida já é recusada acima ("já foi substituído"); aqui, o mesmo envio novo repetido
+  if (!substituiArquivoId) await exigirEnvioNaoRepetido({ solicitacaoId: sol.id, empresaId }, arquivo.sha256);
   const usuario = req.auth!.usuario;
   let chave: string | null = null;
   const salvo = await prisma
@@ -173,6 +193,17 @@ export async function enviarAvulso(
   arquivo: ArquivoValidado,
   opcoes: { confirmarCnpjDivergente?: boolean } = {},
 ) {
+  return comTrava(`doc-cliente:${empresaId}`, () => enviarAvulsoSemTrava(req, empresaId, rotinaCompetenciaId, descricao, arquivo, opcoes));
+}
+
+async function enviarAvulsoSemTrava(
+  req: Request,
+  empresaId: string,
+  rotinaCompetenciaId: string,
+  descricao: string,
+  arquivo: ArquivoValidado,
+  opcoes: { confirmarCnpjDivergente?: boolean } = {},
+) {
   const rc = await prisma.rotinaCompetencia.findFirst({
     where: { id: rotinaCompetenciaId, empresaId },
     include: { tipoRotina: true, rotinaEmpresa: true, competencia: true, empresa: { select: { razaoSocial: true, cnpj: true, responsavelFiscalId: true } } },
@@ -182,6 +213,7 @@ export async function enviarAvulso(
   const cnpjArquivo = await conferirCnpjDoEnvioCliente(req, empresaDoc, arquivo, !!opcoes.confirmarCnpjDivergente);
   const outro = await prisma.tipoDocumento.findUnique({ where: { nome: NOME_OUTRO_DOCUMENTO } });
   if (!outro) throw erro.regra('Tipo "Outro documento" não configurado.');
+  await exigirEnvioNaoRepetido({ rotinaCompetenciaId, empresaId, solicitacao: { avulsa: true } }, arquivo.sha256);
   const usuario = req.auth!.usuario;
   const agora = new Date();
   let chave: string | null = null;

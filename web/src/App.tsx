@@ -36,6 +36,7 @@ const Competencias = lazy(() => import('./pages/interno/rotinas/Competencias').t
 const Divergencias = lazy(() => import('./pages/interno/Divergencias').then((m) => ({ default: m.Divergencias })));
 const Conferencia = lazy(() => import('./pages/interno/Conferencia').then((m) => ({ default: m.Conferencia })));
 const ConferirGuias = lazy(() => import('./pages/interno/ConferirGuias').then((m) => ({ default: m.ConferirGuias })));
+const Saude = lazy(() => import('./pages/interno/Saude').then((m) => ({ default: m.Saude })));
 const ImportacaoSemMovimento = lazy(() => import('./pages/interno/ImportacaoSemMovimento').then((m) => ({ default: m.ImportacaoSemMovimento })));
 const ImportacaoDemandas = lazy(() => import('./pages/interno/ImportacaoDemandas').then((m) => ({ default: m.ImportacaoDemandas })));
 const ImportacaoDocumentos = lazy(() => import('./pages/interno/ImportacaoDocumentos').then((m) => ({ default: m.ImportacaoDocumentos })));
@@ -50,13 +51,13 @@ const ParcelamentosEmBreve = lazy(() => import('./pages/interno/EmBreve').then((
 const MonitorConsistenciaEmBreve = lazy(() => import('./pages/interno/EmBreve').then((m) => ({ default: m.MonitorConsistenciaEmBreve })));
 
 function Privada({ children }: { children: ReactNode }) {
-  const { sessao, carregando, destinoSaida } = useAuth();
+  const { sessao, carregando, destinoSaida, sessaoExpirada } = useAuth();
   const local = useLocation();
   if (carregando) return <TelaCarregamento texto="Verificando sessão..." />;
   // Área interna → login da equipe; o resto → login do cliente (8.2)
   // Saída voluntária: direto à tela de login de quem saiu, sem "voltar" (o próximo a entrar não cai na tela do anterior)
   if (!sessao && destinoSaida) return <Navigate to={destinoSaida} replace />;
-  if (!sessao) return <Navigate to={`${rotaLoginPara(local.pathname)}?voltar=${encodeURIComponent(local.pathname + local.search)}`} replace />;
+  if (!sessao) return <Navigate to={`${rotaLoginPara(local.pathname)}?${sessaoExpirada ? 'expirada=1&' : ''}voltar=${encodeURIComponent(local.pathname + local.search)}`} replace />;
   if (sessao.mfaPendente) return <Navigate to="/mfa" replace />;
   if (sessao.mfaConfiguracaoObrigatoria) return <Navigate to="/configurar-mfa" replace />;
   if (!sessao.termoAtualizado) return <Navigate to="/termos" replace />;
@@ -175,6 +176,7 @@ export function App() {
             <Route path="/interno/usuarios" element={<SomenteInterno><Usuarios /></SomenteInterno>} />
             <Route path="/interno/auditoria" element={<SomenteInterno><Auditoria /></SomenteInterno>} />
             <Route path="/interno/configuracoes" element={<SomenteInterno><Configuracoes /></SomenteInterno>} />
+            <Route path="/saude" element={<SomenteInterno><Saude /></SomenteInterno>} />
             <Route path="/interno/feriados" element={<SomenteInterno><Feriados /></SomenteInterno>} />
             <Route path="*" element={<NaoEncontrada />} />
           </Route>

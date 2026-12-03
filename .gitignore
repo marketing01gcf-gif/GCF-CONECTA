@@ -17,3 +17,9 @@ storage-e2e/
 e2e/prints/
 e2e/resultados/
 e2e/relatorio/
+e2e/logs/
+backups/
+backups-*/
+storage-volume/
+storage-restaurado*/
+*.antes-restauracao-*

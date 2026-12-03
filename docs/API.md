@@ -30,6 +30,15 @@ API REST/JSON servida pelo mesmo processo Node, em `/api`. Ela é usada pela int
 | Método | Rota | Descrição |
 |---|---|---|
 | GET | `/api/saude` | Verificação de disponibilidade (sem autenticação). |
+| POST | `/api/erros-tela` | Registro de erro de tela (Bloco 9). Sem login (o erro pode acontecer no login), com CSRF e limite de 10 registros a cada 30 min por IP. Corpo `{ mensagem (1–2000), detalhe? (≤8000), rota? (≤500) }` → **204**. A rota é limpa antes de gravar (token, e-mail e CNPJ mascarados). |
+
+### Sistema (Bloco 9 — só Administrador, capability `sistema.saude`)
+| Método | Rota | Descrição |
+|---|---|---|
+| GET | `/api/interno/sistema/saude` | `{ geradoEm, ok, atencao[], banco { ok, latenciaMs, bytes, empresas, usuarios, erro }, disco { ok, totalBytes, livreBytes, percentualLivre, erro }, backup { ultimo, automatico, manter, ok }, email { modo, saem, smtpConfigurado, emailTeste, origem, descricao }, erros { horas, total, porOrigem, itens[] }, servidor { iniciadoEm, ambiente, node, memoriaMb, jobsAtivos } }` |
+| GET | `/api/interno/sistema/envio-emails` | Estado da chave `ENVIO_EMAILS` (`desligado` \| `teste` \| `ligado`) para o aviso do topo |
+
+Erros 500 respondem `{ erro: "Algo deu errado do nosso lado…", codigo: "ERRO_INTERNO" }` (nunca a mensagem técnica) e ficam no registro de erros (90 dias). Envio de arquivo que o servidor não consegue ler → 400 `ENVIO_INVALIDO`; corpo grande demais → 413. Clique duplo / duas pessoas: publicar o mesmo arquivo na mesma rotina em 2 min → 409; disponibilizar o que já foi disponibilizado → 422; enviar de novo o mesmo arquivo do cliente em 2 min → 409.
 
 ## Autenticação — `/api/auth`
 | Método | Rota | Corpo / observações |

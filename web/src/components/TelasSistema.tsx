@@ -1,6 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { Loader2 } from 'lucide-react';
 import { LogoGCF } from './LogoGCF';
+import { reportarErroTela } from '../lib/api';
 
 /** Tela de carregamento do sistema (abertura e verificação da sessão): logo, indicador e texto. */
 export function TelaCarregamento({ texto = 'Carregando...' }: { texto?: string }) {
@@ -38,6 +39,7 @@ export class LimiteErro extends Component<{ children: ReactNode }, { erro: boole
 
   componentDidCatch(erro: Error, info: ErrorInfo) {
     console.error('Falha ao desenhar a tela', erro, info.componentStack);
+    reportarErroTela(erro, info.componentStack ?? undefined);
   }
 
   render() {
