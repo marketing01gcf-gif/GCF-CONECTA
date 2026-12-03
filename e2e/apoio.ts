@@ -4,9 +4,12 @@ import { expect, type Page } from '@playwright/test';
 /** Senha de todos os usuários do seed de demonstração. */
 export const SENHA_SEED = 'Gcf@2026Teste';
 
-/** Entra pela tela de login e espera sair dela. */
+/** Usuários internos do seed (equipe GCF) usam o domínio @gcf.local. */
+export const ehEquipe = (email: string) => email.endsWith('@gcf.local');
+
+/** Entra pela tela de login certa (8.2) — equipe em /equipe/login, clientes em /login — e espera sair dela. */
 export async function entrar(page: Page, email: string) {
-  await page.goto('/login');
+  await page.goto(ehEquipe(email) ? '/equipe/login' : '/login');
   await page.getByLabel('E-mail').fill(email);
   await page.getByLabel('Senha').fill(SENHA_SEED);
   await page.getByRole('button', { name: 'Entrar' }).click();

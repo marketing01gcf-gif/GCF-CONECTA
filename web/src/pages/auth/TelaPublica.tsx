@@ -8,7 +8,8 @@ import { NOME_SISTEMA } from '@shared/dominio';
  * com a rede de partículas. A área do conteúdo (logo, cartão e textos de fora) é protegida: o próprio
  * canvas apaga as partículas ali (véu), para manter a leitura dos textos fora do cartão (o cartão é opaco).
  */
-export function TelaPublica({ titulo, subtitulo, children, rodape }: { titulo: string; subtitulo?: ReactNode; children: ReactNode; rodape?: ReactNode }) {
+/** `marca`: linha da marca acima do cartão (padrão: o nome do sistema; no login da equipe, "GCF Conecta — Equipe GCF"). */
+export function TelaPublica({ titulo, subtitulo, children, rodape, marca = NOME_SISTEMA }: { titulo: string; subtitulo?: ReactNode; children: ReactNode; rodape?: ReactNode; marca?: string }) {
   const conteudo = useRef<HTMLDivElement>(null);
   return (
     <div className="relative flex min-h-screen flex-col items-center justify-center overflow-x-hidden bg-fundo px-4 py-10">
@@ -16,7 +17,7 @@ export function TelaPublica({ titulo, subtitulo, children, rodape }: { titulo: s
       <div ref={conteudo} className="relative w-full max-w-md">
         <div className="mb-6 flex flex-col items-center text-center">
           <img src="/logo.svg" alt="GCF" className="mb-3 h-14 w-14" />
-          <p className="text-base font-bold tracking-wide text-destaque uppercase">{NOME_SISTEMA}</p>
+          <p className="text-base font-bold tracking-wide text-destaque uppercase" data-testid="marca-tela-publica">{marca}</p>
           <p className="text-xs text-texto-secundario">Acompanhamento fiscal · Grupo Conceito Fiscal</p>
         </div>
         <div className="rounded-2xl border border-borda bg-superficie p-6 shadow-lg shadow-black/30 sm:p-8">

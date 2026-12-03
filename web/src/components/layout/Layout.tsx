@@ -35,7 +35,7 @@ import { cx } from '../ui';
 import { lerEmpresaAtual, salvarEmpresaAtual } from '../../lib/empresaAtual';
 import type { EmpresaAcesso } from '../../lib/tipos';
 import { podeVerEmBreve } from '../../pages/interno/EmBreve';
-import { NOME_SISTEMA } from '@shared/dominio';
+import { NOME_SISTEMA, ROTA_LOGIN } from '@shared/dominio';
 
 interface ItemMenu {
   para: string;
@@ -43,6 +43,8 @@ interface ItemMenu {
   icone: ReactNode;
   fim?: boolean;
   emBreve?: boolean;
+  /** Outros endereços em que o item também fica marcado (ex.: a rotina aberta marca o Painel de apuração). */
+  ativoEm?: RegExp;
 }
 
 function useEmpresaDaRota(empresas: EmpresaAcesso[]): EmpresaAcesso | null {
@@ -54,7 +56,6 @@ function useEmpresaDaRota(empresas: EmpresaAcesso[]): EmpresaAcesso | null {
 
 export function Layout() {
   const { sessao, sair, tem } = useAuth();
-  const navigate = useNavigate();
   const local = useLocation();
   const [menuAberto, setMenuAberto] = useState(false);
   const interno = sessao?.usuario.tipo === 'INTERNO';
@@ -70,12 +71,12 @@ export function Layout() {
   const itens: ItemMenu[] = [];
   if (interno) {
     if (tem('painel.visualizar')) itens.push({ para: '/interno/visao-geral', rotulo: 'Visão geral', icone: <LayoutDashboard className={i} /> });
-    if (tem('painel.visualizar')) itens.push({ para: '/interno', rotulo: 'Painel de apuração', icone: <Gauge className={i} />, fim: true });
+    if (tem('painel.visualizar')) itens.push({ para: '/interno', rotulo: 'Painel de apuração', icone: <Gauge className={i} />, fim: true, ativoEm: /^\/interno\/rotinas\/[^/]+/ });
     if (tem('painel.visualizar')) itens.push({ para: '/interno/divergencias', rotulo: 'Divergências', icone: <TriangleAlert className={i} /> });
     if (tem('conferencia.operar')) itens.push({ para: '/interno/conferencia', rotulo: 'Conferência', icone: <Inbox className={i} /> });
     if (tem('documento.analisar')) itens.push({ para: '/interno/documentos', rotulo: 'Análise de documentos', icone: <ClipboardCheck className={i} />, fim: true });
     if (tem('empresa.visualizar')) itens.push({ para: '/interno/empresas', rotulo: 'Empresas', icone: <Building2 className={i} /> });
-    if (tem('rotina.configurar')) itens.push({ para: '/interno/rotinas', rotulo: 'Configuração de rotinas', icone: <ListChecks className={i} /> });
+    if (tem('rotina.configurar')) itens.push({ para: '/interno/rotinas', rotulo: 'Configuração de rotinas', icone: <ListChecks className={i} />, fim: true });
     if (tem('competencia.abrir')) itens.push({ para: '/interno/competencias', rotulo: 'Competências', icone: <FolderInput className={i} /> });
     if (tem('lote.importar')) itens.push({ para: '/interno/documentos/importar', rotulo: 'Importar documentos', icone: <FolderUp className={i} /> });
     if (tem('demanda.importar')) itens.push({ para: '/interno/demandas/importar', rotulo: 'Importar demandas', icone: <FileSpreadsheet className={i} /> });
@@ -111,7 +112,7 @@ export function Layout() {
           to={item.para}
           end={item.fim}
           className={({ isActive }) =>
-            cx('flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium', isActive ? 'bg-destaque-suave text-destaque ring-1 ring-destaque/30 ring-inset' : 'text-texto-secundario hover:bg-superficie-elevada hover:text-texto')
+            cx('flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium', isActive || item.ativoEm?.test(local.pathname) ? 'bg-destaque-suave text-destaque ring-1 ring-destaque/30 ring-inset' : 'text-texto-secundario hover:bg-superficie-elevada hover:text-texto')
           }
         >
           {item.icone}
@@ -121,10 +122,7 @@ export function Layout() {
       ))}
       <button
         type="button"
-        onClick={async () => {
-          await sair();
-          navigate('/login');
-        }}
+        onClick={() => sair(interno ? ROTA_LOGIN.EQUIPE : ROTA_LOGIN.CLIENTE)}
         className="mt-auto flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-texto-secundario hover:bg-superficie-elevada"
       >
         <LogOut className={i} /> Sair

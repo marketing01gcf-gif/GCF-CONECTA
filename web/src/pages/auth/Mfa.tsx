@@ -1,18 +1,23 @@
 import { useState, type FormEvent } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { api, mensagemErro } from '../../lib/api';
 import { useAuth } from '../../auth/AuthContext';
 import { Alerta, Botao, Campo } from '../../components/ui';
 import { TelaPublica } from './TelaPublica';
+import { ROTA_LOGIN, contextoDoTipo, destinoAposLogin } from '@shared/dominio';
 
 /** Segunda etapa do login: código do aplicativo autenticador. */
 export function VerificarMfa() {
   const [codigo, setCodigo] = useState('');
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
-  const { recarregar, sair } = useAuth();
+  const { recarregar, sair, sessao } = useAuth();
   const navigate = useNavigate();
   const [params] = useSearchParams();
+  // Ao sair, volta à tela de login de onde a pessoa veio (cliente ou equipe)
+  const rotaLogin = ROTA_LOGIN[contextoDoTipo(sessao?.usuario.tipo ?? 'EXTERNO')];
+  // Código verificado: vai ao endereço pedido quando a sessão atualizada chega à tela
+  if (sessao && !sessao.mfaPendente) return <Navigate to={destinoAposLogin(params.get('voltar'))} replace />;
 
   async function enviar(e: FormEvent) {
     e.preventDefault();
@@ -20,8 +25,7 @@ export function VerificarMfa() {
     setEnviando(true);
     try {
       await api.post('/auth/mfa/verificar', { codigo });
-      await recarregar();
-      navigate(params.get('voltar') || '/', { replace: true });
+      await recarregar(); // a tela segue sozinha quando a sessão chega (abaixo)
     } catch (err) {
       setErro(mensagemErro(err));
       setCodigo('');
@@ -52,7 +56,7 @@ export function VerificarMfa() {
           className="w-full"
           onClick={async () => {
             await sair();
-            navigate('/login');
+            navigate(rotaLogin);
           }}
         >
           Cancelar e sair
@@ -131,14 +135,15 @@ export function ConfigurarMfa({ aoConcluir }: { aoConcluir: () => void }) {
 }
 
 export function MfaObrigatorio() {
-  const { recarregar, sair } = useAuth();
+  const { recarregar, sair, sessao } = useAuth();
   const navigate = useNavigate();
+  // Configurado: segue quando a sessão atualizada chega à tela
+  if (sessao && !sessao.mfaConfiguracaoObrigatoria) return <Navigate to="/" replace />;
   return (
     <TelaPublica titulo="Ative a verificação em duas etapas" subtitulo="Por segurança, o escritório exige verificação em duas etapas para a equipe interna.">
       <ConfigurarMfa
         aoConcluir={async () => {
           await recarregar();
-          navigate('/', { replace: true });
         }}
       />
       <Botao
@@ -146,7 +151,7 @@ export function MfaObrigatorio() {
         className="mt-4 w-full"
         onClick={async () => {
           await sair();
-          navigate('/login');
+          navigate(ROTA_LOGIN.EQUIPE); // exigência só da equipe interna
         }}
       >
         Sair

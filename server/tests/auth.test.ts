@@ -137,7 +137,7 @@ describe('Autenticação', () => {
     expect(u.mfaSegredo).not.toContain(segredo); // gravado cifrado
 
     const novo = new ClienteHttp();
-    const login = await novo.post('/api/auth/login', { email: 'fiscal.mfa@gcf.test', senha: SENHA_PADRAO });
+    const login = await novo.post('/api/auth/login', { email: 'fiscal.mfa@gcf.test', senha: SENHA_PADRAO, contexto: 'EQUIPE' });
     expect(login.body.mfaRequerido).toBe(true);
     expect((await novo.get('/api/interno/empresas')).status).toBe(401);
     const me = await novo.get('/api/auth/me');

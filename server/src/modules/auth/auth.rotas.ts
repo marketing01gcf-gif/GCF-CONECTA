@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { validar, z, zEmail } from '../../lib/validacao';
+import { CONTEXTOS_LOGIN, ROTA_LOGIN } from '../../../../shared/dominio';
 import { requireAuth } from '../../middleware/autenticacao';
 import { emitirTokenCsrf } from '../../middleware/csrf';
 import { limiteCadastro, limiteLogin, limiteMfa, limiteRecuperacao } from '../../middleware/limites';
@@ -36,8 +37,9 @@ rotasAuth.post('/cadastro', limiteCadastro, async (req, res) => {
 });
 
 rotasAuth.post('/login', ...limiteLogin, async (req, res) => {
-  const { email, senha } = validar(z.object({ email: zEmail, senha: zSenha }), req.body);
-  const r = await auth.login(req, res, email, senha);
+  // contexto: tela de onde veio o login (8.2). Sem ele, vale a tela do cliente.
+  const { email, senha, contexto } = validar(z.object({ email: zEmail, senha: zSenha, contexto: z.enum(CONTEXTOS_LOGIN).default('CLIENTE') }), req.body);
+  const r = await auth.login(req, res, email, senha, contexto);
   res.json(r);
 });
 
@@ -71,8 +73,9 @@ rotasAuth.post('/senha/esqueci', ...limiteRecuperacao, async (req, res) => {
 
 rotasAuth.post('/senha/redefinir', ...limiteRecuperacao, async (req, res) => {
   const { token, senha } = validar(z.object({ token: z.string().min(20).max(200), senha: zSenha }), req.body);
-  await auth.redefinirSenha(req, res, token, senha);
-  res.json({ mensagem: 'Senha redefinida com sucesso. Entre com a nova senha.' });
+  const contexto = await auth.redefinirSenha(req, res, token, senha);
+  // A tela leva ao login certo (cliente ou equipe) depois de redefinir
+  res.json({ mensagem: 'Senha redefinida com sucesso. Entre com a nova senha.', rotaLogin: ROTA_LOGIN[contexto] });
 });
 
 rotasAuth.post('/senha/alterar', requireAuth({ permitirSemMfaConfigurado: true }), async (req, res) => {

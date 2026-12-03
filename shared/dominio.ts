@@ -8,6 +8,43 @@ export type TipoUsuario = (typeof TIPOS_USUARIO)[number];
 /** Nome oficial do sistema (Bloco 8.7). Em títulos e no logotipo pode aparecer em maiúsculas ("GCF CONECTA"). */
 export const NOME_SISTEMA = 'GCF Conecta';
 
+// ─────────────── Login separado: cliente × equipe (Bloco 8.2) ───────────────
+
+/** Contexto informado no login: a tela do cliente (/login) ou a da equipe (/equipe/login). */
+export const CONTEXTOS_LOGIN = ['CLIENTE', 'EQUIPE'] as const;
+export type ContextoLogin = (typeof CONTEXTOS_LOGIN)[number];
+
+export const ROTA_LOGIN: Record<ContextoLogin, string> = { CLIENTE: '/login', EQUIPE: '/equipe/login' };
+
+/** Título da tela de login da equipe. */
+export const TITULO_LOGIN_EQUIPE = `${NOME_SISTEMA} — Equipe GCF`;
+
+/** Usuário interno entra pela tela da equipe; cliente, pela tela do cliente. */
+export function contextoDoTipo(tipo: TipoUsuario | string): ContextoLogin {
+  return tipo === 'INTERNO' ? 'EQUIPE' : 'CLIENTE';
+}
+
+/** Tela de login certa para um endereço: a área interna (/interno...) leva ao login da equipe. */
+export function rotaLoginPara(caminho: string): string {
+  return /^\/interno(\/|$|\?)/.test(caminho) ? ROTA_LOGIN.EQUIPE : ROTA_LOGIN.CLIENTE;
+}
+
+/**
+ * Para onde ir depois de entrar: o endereço pedido (`voltar`) só se for um caminho do próprio site
+ * (começa com uma barra, sem "//" nem "\", que levariam a outro domínio) e não for uma tela de login; senão, o início.
+ */
+export function destinoAposLogin(voltar: string | null | undefined): string {
+  if (!voltar || !/^\/(?![/\\])/.test(voltar)) return '/';
+  if (/^\/(equipe\/)?login(\/|\?|$)/.test(voltar)) return '/';
+  return voltar;
+}
+
+/** Mensagem quando a senha confere mas a tela é a errada, indexada pelo contexto CERTO do usuário. */
+export const MENSAGEM_CONTEXTO_LOGIN: Record<ContextoLogin, string> = {
+  EQUIPE: 'Este acesso é da equipe GCF. Entre pelo login da equipe.',
+  CLIENTE: 'Este acesso é de cliente. Entre pelo login do cliente.',
+};
+
 export const PERFIS_INTERNOS = ['ADMIN', 'GESTOR', 'FISCAL'] as const;
 export type PerfilInterno = (typeof PERFIS_INTERNOS)[number];
 

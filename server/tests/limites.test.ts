@@ -18,7 +18,7 @@ describe('Rate limit de login (escritório atrás de um único IP)', () => {
 
   it('25 pessoas diferentes entram a partir do mesmo IP', async () => {
     for (let i = 1; i <= 25; i++) {
-      const r = await new ClienteHttp().post('/api/auth/login', { email: `pessoa${i}@gcf.test`, senha: 'SenhaForte123' });
+      const r = await new ClienteHttp().post('/api/auth/login', { email: `pessoa${i}@gcf.test`, senha: 'SenhaForte123', contexto: 'EQUIPE' });
       expect(r.status, `login da pessoa ${i}`).toBe(200);
     }
   });

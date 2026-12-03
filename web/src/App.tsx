@@ -1,7 +1,8 @@
 import { lazy, Suspense, useEffect, type ReactNode } from 'react';
-import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from './auth/AuthContext';
 import { EVENTO_SESSAO_EXPIRADA } from './lib/api';
+import { destinoAposLogin, rotaLoginPara } from '@shared/dominio';
 import { Carregando, EstadoVazio } from './components/ui';
 import { Layout } from './components/layout/Layout';
 import { Login } from './pages/auth/Login';
@@ -46,10 +47,13 @@ const ParcelamentosEmBreve = lazy(() => import('./pages/interno/EmBreve').then((
 const MonitorConsistenciaEmBreve = lazy(() => import('./pages/interno/EmBreve').then((m) => ({ default: m.MonitorConsistenciaEmBreve })));
 
 function Privada({ children }: { children: ReactNode }) {
-  const { sessao, carregando } = useAuth();
+  const { sessao, carregando, destinoSaida } = useAuth();
   const local = useLocation();
   if (carregando) return <Carregando texto="Verificando sessão..." />;
-  if (!sessao) return <Navigate to={`/login?voltar=${encodeURIComponent(local.pathname + local.search)}`} replace />;
+  // Área interna → login da equipe; o resto → login do cliente (8.2)
+  // Saída voluntária: direto à tela de login de quem saiu, sem "voltar" (o próximo a entrar não cai na tela do anterior)
+  if (!sessao && destinoSaida) return <Navigate to={destinoSaida} replace />;
+  if (!sessao) return <Navigate to={`${rotaLoginPara(local.pathname)}?voltar=${encodeURIComponent(local.pathname + local.search)}`} replace />;
   if (sessao.mfaPendente) return <Navigate to="/mfa" replace />;
   if (sessao.mfaConfiguracaoObrigatoria) return <Navigate to="/configurar-mfa" replace />;
   if (!sessao.termoAtualizado) return <Navigate to="/termos" replace />;
@@ -78,8 +82,11 @@ function Inicio() {
 
 function Publica({ children }: { children: ReactNode }) {
   const { sessao, carregando } = useAuth();
+  const [params] = useSearchParams();
   if (carregando) return <Carregando />;
-  if (sessao && !sessao.mfaPendente) return <Navigate to="/" replace />;
+  // Já entrou: o próprio login leva ao endereço pedido ("voltar") quando a sessão chega à tela.
+  // (Navegar logo depois de entrar corria contra a atualização da sessão e voltava ao início.)
+  if (sessao && !sessao.mfaPendente) return <Navigate to={destinoAposLogin(params.get('voltar'))} replace />;
   return <>{children}</>;
 }
 
@@ -92,7 +99,7 @@ function ObservadorSessao() {
   const navigate = useNavigate();
   const local = useLocation();
   useEffect(() => {
-    const f = () => navigate(`/login?expirada=1&voltar=${encodeURIComponent(local.pathname)}`, { replace: true });
+    const f = () => navigate(`${rotaLoginPara(local.pathname)}?expirada=1&voltar=${encodeURIComponent(local.pathname)}`, { replace: true });
     window.addEventListener(EVENTO_SESSAO_EXPIRADA, f);
     return () => window.removeEventListener(EVENTO_SESSAO_EXPIRADA, f);
   }, [navigate, local.pathname]);
@@ -105,7 +112,8 @@ export function App() {
       <ObservadorSessao />
       <Suspense fallback={<Carregando />}>
         <Routes>
-          <Route path="/login" element={<Publica><Login /></Publica>} />
+          <Route path="/login" element={<Publica><Login key="cliente" contexto="CLIENTE" /></Publica>} />
+          <Route path="/equipe/login" element={<Publica><Login key="equipe" contexto="EQUIPE" /></Publica>} />
           <Route path="/cadastro" element={<Publica><Cadastro /></Publica>} />
           <Route path="/esqueci-senha" element={<EsqueciSenha />} />
           <Route path="/redefinir-senha" element={<RedefinirSenha />} />

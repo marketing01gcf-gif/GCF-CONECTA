@@ -5,6 +5,7 @@ import { prisma } from '../src/lib/prisma';
 import { gerarHashSenha } from '../src/modules/auth/senha';
 import { montarBusca } from '../src/modules/empresas/empresas.service';
 import { calcularDigitosCnpj } from '../../shared/cnpj';
+import { contextoDoTipo, type ContextoLogin } from '../../shared/dominio';
 import { limparCacheConfig } from '../src/modules/config/config.service';
 
 export const SENHA_PADRAO = 'SenhaForte123';
@@ -63,8 +64,10 @@ export class ClienteHttp {
     return r.attach('arquivo', arquivo.conteudo, { filename: arquivo.nome, contentType: arquivo.tipo ?? 'application/octet-stream' });
   }
 
-  async login(email: string, senha = SENHA_PADRAO) {
-    const r = await this.post('/api/auth/login', { email, senha });
+  /** Entra pela tela certa do usuário (8.2): equipe para internos, cliente para os demais. */
+  async login(email: string, senha = SENHA_PADRAO, contexto?: ContextoLogin) {
+    const tipo = (await prisma.usuario.findUnique({ where: { email }, select: { tipo: true } }))?.tipo;
+    const r = await this.post('/api/auth/login', { email, senha, contexto: contexto ?? contextoDoTipo(tipo ?? 'EXTERNO') });
     if (r.status !== 200) throw new Error(`Login falhou para ${email}: ${r.status} ${JSON.stringify(r.body)}`);
     return this;
   }

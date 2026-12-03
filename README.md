@@ -62,7 +62,7 @@ O que cada bloco da atualização deixa pronto para ver nas telas (todos os dado
 | 6. Calendário preventivo | Configurações → Feriados, Painel, Calendário, ficha da empresa | Preferências (Alfa: até o dia 10; Beta: 7 dias antes; Padaria: primeiro dia útil), feriados nacionais 2026–2027, DAS 10/2026 da Alfa vencendo em 20/11 (Consciência Negra) e "preferência não atendida" |
 | 7. Painéis e indicadores | Visão geral, Indicadores, painel do cliente | Tudo acima alimenta os cartões; um envio avulso da Alfa (extrato da maquininha) aparece no painel do cliente e na fila da equipe |
 
-**Senha de todos os usuários: `Gcf@2026Teste`**
+**Senha de todos os usuários: `Gcf@2026Teste`** · A equipe entra por **`/equipe/login`** ("GCF Conecta — Equipe GCF") e os clientes por **`/login`** (D145).
 
 | Perfil | E-mail |
 |---|---|
@@ -116,7 +116,7 @@ O caso da especificação já vem montado: a Empresa Alfa, na competência 11/20
 npm test
 ```
 
-São 23 arquivos e 193 testes (Vitest + Supertest, banco próprio). Cobrem:
+São 24 arquivos e 202 testes (Vitest + Supertest, banco próprio). Cobrem:
 - autenticação: cadastro, bloqueio por tentativas, CSRF, sessões, recuperação de senha e MFA;
 - vínculos e convites;
 - **isolamento multiempresa**: a Alfa não lista, baixa, envia nem confirma nada da Beta por nenhuma rota, mesmo trocando IDs na URL ou no corpo;
@@ -126,9 +126,9 @@ São 23 arquivos e 193 testes (Vitest + Supertest, banco próprio). Cobrem:
 - documentos: o exemplo da Alfa, complemento e versionamento;
 - importação, calendário, indicadores e eventos;
 - Blocos 1–7: responsabilidade por grupo, evidência e rastreio, demandas/divergências/conferência, lote de documentos (DAS sintético), pagamentos e guia vencida, calendário preventivo e feriados, visão geral, indicadores do processo e painel do cliente por perfil;
-- Bloco 8: contraste do tema escuro (todos os pares de cor usados nas telas), a lógica do fundo de partículas das telas públicas, o nome "GCF Conecta", os rótulos do documento do projeto, o alerta de preferência da empresa e a regra geral da data recomendada (20/04/2027 → 16/04/2027).
+- Bloco 8: contraste do tema escuro (todos os pares de cor usados nas telas), a lógica do fundo de partículas das telas públicas, o nome "GCF Conecta", o login separado da equipe e do cliente, os rótulos do documento do projeto, o alerta de preferência da empresa e a regra geral da data recomendada (20/04/2027 → 16/04/2027).
 
-Testes de ponta a ponta (Playwright, `npm run e2e`): 8 roteiros e 46 cenários com os usuários do seed, um por bloco, com prints de cada etapa em `e2e/prints/` (fora do git). O roteiro `07-visual` grava os prints da identidade visual em `e2e/prints/visual/` (`VISUAL_ETAPA=antes` ou `depois`, padrão "depois").
+Testes de ponta a ponta (Playwright, `npm run e2e`): 9 roteiros e 50 cenários com os usuários do seed, um por bloco, com prints de cada etapa em `e2e/prints/` (fora do git). O roteiro `07-visual` grava os prints da identidade visual em `e2e/prints/visual/` (`VISUAL_ETAPA=antes` ou `depois`, padrão "depois").
 
 ## Deploy na Hostinger (Web App Node.js, upload de ZIP)
 

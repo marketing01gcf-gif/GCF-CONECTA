@@ -1,12 +1,14 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api, mensagemErro } from '../../lib/api';
-import { problemasSenha } from '@shared/dominio';
+import { ROTA_LOGIN, problemasSenha } from '@shared/dominio';
 import { Alerta, Botao, Campo } from '../../components/ui';
 import { TelaPublica } from './TelaPublica';
 import { IndicadorSenha } from './IndicadorSenha';
 
 export function EsqueciSenha() {
+  const [params] = useSearchParams();
+  const voltarPara = params.get('origem') === 'equipe' ? ROTA_LOGIN.EQUIPE : ROTA_LOGIN.CLIENTE;
   const [email, setEmail] = useState('');
   const [mensagem, setMensagem] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -27,7 +29,7 @@ export function EsqueciSenha() {
   }
 
   return (
-    <TelaPublica titulo="Recuperar senha" subtitulo="Informe seu e-mail para receber o link de redefinição." rodape={<Link to="/login" className="link">Voltar para o login</Link>}>
+    <TelaPublica titulo="Recuperar senha" subtitulo="Informe seu e-mail para receber o link de redefinição." rodape={<Link to={voltarPara} className="link">Voltar para o login</Link>}>
       {mensagem ? (
         <Alerta tipo="sucesso">{mensagem}</Alerta>
       ) : (
@@ -58,9 +60,10 @@ export function RedefinirSenha() {
     setErro(null);
     setEnviando(true);
     try {
-      await api.post('/auth/senha/redefinir', { token, senha });
+      const r = await api.post<{ rotaLogin?: string }>('/auth/senha/redefinir', { token, senha });
       setOk(true);
-      setTimeout(() => navigate('/login'), 2500);
+      // Leva ao login certo (cliente ou equipe), informado pelo servidor
+      setTimeout(() => navigate(r.rotaLogin ?? ROTA_LOGIN.CLIENTE), 2500);
     } catch (err) {
       setErro(mensagemErro(err));
     } finally {

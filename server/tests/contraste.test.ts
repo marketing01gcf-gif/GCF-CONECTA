@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { lerSeries, lerTokens, lerVeu, misturar, paresDoTema, paresTelaPublica, razaoContraste, verificarContraste, verificarTemaDoProjeto } from '../../scripts/contraste';
 
@@ -45,5 +47,13 @@ describe('Tema escuro — contraste (Bloco 8.1)', () => {
     for (const frente of ['texto', 'texto-secundario', 'texto-terciario'])
       for (const fundo of ['fundo', 'superficie', 'superficie-elevada'])
         expect(resultado.find((r) => r.frente === frente && r.fundo === fundo)?.razao).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('theme-color do index.html acompanha o token fundo (8.2)', () => {
+    const tokens = lerTokens(readFileSync(path.resolve(process.cwd(), 'web/src/index.css'), 'utf8'));
+    const html = readFileSync(path.resolve(process.cwd(), 'web/index.html'), 'utf8');
+    const cor = /<meta name="theme-color" content="(#[0-9a-fA-F]{6})"/.exec(html)?.[1]?.toLowerCase();
+    expect(cor).toBe(tokens.fundo);
+    expect(cor).toBe('#0b1220');
   });
 });

@@ -17,7 +17,7 @@ API REST/JSON servida pelo mesmo processo Node, em `/api`. Ela é usada pela int
 | Paginação | Query `pagina` (padrão 1) e `porPagina` (padrão 25, máx. 200). Resposta: `{ itens, total, pagina, porPagina }`. |
 | Erros | `{ "erro": "mensagem em português", "codigo": "CODIGO", "detalhes"?: [...] }`. |
 
-**Códigos HTTP:** 400 dados inválidos · 401 sem sessão (`NAO_AUTENTICADO`, `SESSAO_EXPIRADA`, `MFA_REQUERIDO`, `LOGIN_INVALIDO`) · 403 sem permissão ou CSRF inválido · 404 não encontrado (**também** quando o recurso é de outra empresa) · 409 conflito · 413 arquivo grande demais · 422 regra de negócio (`TRANSICAO_INVALIDA`, `MFA_CONFIGURACAO_OBRIGATORIA`...) · 429 muitas tentativas.
+**Códigos HTTP:** 400 dados inválidos · 401 sem sessão (`NAO_AUTENTICADO`, `SESSAO_EXPIRADA`, `MFA_REQUERIDO`, `LOGIN_INVALIDO`) · 403 sem permissão, CSRF inválido ou login pela tela errada (`CONTEXTO_INCORRETO`) · 404 não encontrado (**também** quando o recurso é de outra empresa) · 409 conflito · 413 arquivo grande demais · 422 regra de negócio (`TRANSICAO_INVALIDA`, `MFA_CONFIGURACAO_OBRIGATORIA`...) · 429 muitas tentativas.
 
 **Permissões:** cada rota declara a *capability* exigida (ver `server/src/modules/acesso/capacidades.ts`).
 - Rotas `/api/cliente/empresas/:empresaId/...` validam o `empresaId` contra os vínculos **aprovados** do usuário (middleware `requireEmpresaAccess`). Os recursos são sempre buscados com `empresaId` **e** `id` juntos.
@@ -35,13 +35,13 @@ API REST/JSON servida pelo mesmo processo Node, em `/api`. Ela é usada pela int
 |---|---|---|
 | GET | `/csrf` | `{ csrfToken }` |
 | POST | `/cadastro` | `{ nome, email, telefone?, senha, aceiteTermos: true }`. Já cria a sessão. |
-| POST | `/login` | `{ email, senha }` → `{ mfaRequerido }` |
+| POST | `/login` | `{ email, senha, contexto? }` → `{ mfaRequerido }`. `contexto`: `CLIENTE` (padrão, tela `/login`) ou `EQUIPE` (tela `/equipe/login`). Senha certa na tela errada → 403 `CONTEXTO_INCORRETO` com `detalhes: { contextoCerto, rota }`, sem sessão e sem contar como tentativa falha. |
 | POST | `/mfa/verificar` | `{ codigo }`: segunda etapa do login |
 | POST | `/logout` | — |
 | GET | `/me` | Usuário, capabilities internas, empresas acessíveis (com perfis e capabilities por empresa), `mfaPendente`, `mfaConfiguracaoObrigatoria`, `termoAtualizado` |
 | POST | `/termo/aceitar` | Aceita a versão vigente do termo |
 | POST | `/senha/esqueci` | `{ email }`: resposta sempre neutra |
-| POST | `/senha/redefinir` | `{ token, senha }`: encerra todas as sessões |
+| POST | `/senha/redefinir` | `{ token, senha }` → `{ mensagem, rotaLogin }`: encerra todas as sessões; `rotaLogin` é a tela de login do usuário (`/login` ou `/equipe/login`) |
 | POST | `/senha/alterar` | `{ senhaAtual, novaSenha }`: encerra as outras sessões |
 | POST | `/mfa/configurar` | → `{ segredo, url, qrCode }` |
 | POST | `/mfa/ativar` | `{ codigo }` |

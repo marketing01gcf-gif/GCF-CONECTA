@@ -2,9 +2,9 @@ import type { Request, Response } from 'express';
 import type { Usuario } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
 import { env } from '../../config/env';
-import { erro } from '../../lib/erros';
+import { AppError, erro } from '../../lib/erros';
 import { sha256, tokenAleatorio } from '../../lib/cripto';
-import { TERMO_VERSAO_ATUAL } from '../../../../shared/dominio';
+import { MENSAGEM_CONTEXTO_LOGIN, ROTA_LOGIN, TERMO_VERSAO_ATUAL, contextoDoTipo, type ContextoLogin } from '../../../../shared/dominio';
 import { exigirSenhaForte, gerarHashSenha, obterHashFicticio, verificarSenha } from './senha';
 import { criarSessao, encerrarSessao, encerrarSessoesDoUsuario, limparCookieSessao } from './sessao.service';
 import { auditar } from '../auditoria/auditoria.service';
@@ -63,7 +63,7 @@ export async function cadastrar(
   return usuario;
 }
 
-export async function login(req: Request, res: Response, email: string, senha: string) {
+export async function login(req: Request, res: Response, email: string, senha: string, contexto: ContextoLogin = 'CLIENTE') {
   const usuario = await prisma.usuario.findUnique({ where: { email } });
   if (!usuario) {
     await verificarSenha(await obterHashFicticio(), senha); // tempo constante
@@ -99,6 +99,14 @@ export async function login(req: Request, res: Response, email: string, senha: s
     throw erro.proibido('Seu acesso está desativado. Entre em contato com o escritório.');
   }
 
+  // Tela certa (8.2): conferida só DEPOIS da senha (quem erra a senha recebe a mensagem genérica) e ANTES
+  // do MFA. Não conta como tentativa falha nem cria sessão; o usuário é levado à tela certa.
+  const contextoCerto = contextoDoTipo(usuario.tipo);
+  if (contexto !== contextoCerto) {
+    await auditar({ req, usuarioId: usuario.id, usuarioEmail: email, acao: 'login.contexto_incorreto', depois: { contexto, contextoCerto } });
+    throw new AppError(403, MENSAGEM_CONTEXTO_LOGIN[contextoCerto], 'CONTEXTO_INCORRETO', { contextoCerto, rota: ROTA_LOGIN[contextoCerto] });
+  }
+
   await prisma.usuario.update({
     where: { id: usuario.id },
     data: { tentativasFalhas: 0, bloqueadoAte: null, ultimoAcesso: new Date() },
@@ -106,7 +114,7 @@ export async function login(req: Request, res: Response, email: string, senha: s
   // Nova sessão a cada login (evita fixação de sessão); encerra a anterior, se houver.
   if (req.auth) await encerrarSessao(req.auth.sessao.id);
   await criarSessao(req, res, usuario.id, !usuario.mfaAtivo);
-  await auditar({ req, usuarioId: usuario.id, usuarioEmail: email, acao: 'login.sucesso', depois: { mfa: usuario.mfaAtivo } });
+  await auditar({ req, usuarioId: usuario.id, usuarioEmail: email, acao: 'login.sucesso', depois: { mfa: usuario.mfaAtivo, contexto } });
   return { mfaRequerido: usuario.mfaAtivo };
 }
 
@@ -187,6 +195,7 @@ export async function redefinirSenha(req: Request, res: Response, token: string,
   ]);
   limparCookieSessao(res);
   await auditar({ req, usuarioId: registro.usuarioId, usuarioEmail: registro.usuario.email, acao: 'senha.redefinida', depois: { finalidade: registro.finalidade } });
+  return contextoDoTipo(registro.usuario.tipo);
 }
 
 export async function alterarSenha(req: Request, res: Response, senhaAtual: string, novaSenha: string) {

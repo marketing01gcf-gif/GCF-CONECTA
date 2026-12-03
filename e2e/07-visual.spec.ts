@@ -44,7 +44,7 @@ test.describe.serial(`Identidade visual — prints (${ETAPA})`, () => {
   test('fundo de partículas: só nas telas públicas, acompanha a janela, pausa com a aba oculta e fica estático com movimento reduzido', async ({ page }) => {
     test.skip(ETAPA === 'antes', 'o fundo de partículas não existe no build anterior');
     const fundo = page.getByTestId('fundo-particulas');
-    for (const rota of ['/login', '/cadastro', '/esqueci-senha']) {
+    for (const rota of ['/login', '/equipe/login', '/cadastro', '/esqueci-senha']) {
       await page.goto(rota);
       await expect(fundo).toHaveCount(1);
       await expect(fundo).toHaveAttribute('aria-hidden', 'true');

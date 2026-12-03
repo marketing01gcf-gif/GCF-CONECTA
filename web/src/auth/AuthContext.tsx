@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ErroApi, EVENTO_SESSAO_EXPIRADA } from '../lib/api';
 import type { Sessao } from '../lib/tipos';
@@ -7,7 +7,12 @@ interface ContextoAuth {
   sessao: Sessao | null;
   carregando: boolean;
   recarregar: () => Promise<unknown>;
-  sair: () => Promise<void>;
+  /** Encerra a sessão. Com `destino`, as telas protegidas levam direto a ele (sem "voltar"), em vez do login com o endereço atual. */
+  sair: (destino?: string) => Promise<void>;
+  /** Tela de login escolhida na última saída voluntária (zerada ao entrar de novo). */
+  destinoSaida: string | null;
+  /** Chamado pela tela de login: a saída já levou ao destino. */
+  esquecerSaida: () => void;
   /** Capability interna (equipe) */
   tem: (cap: string) => boolean;
   /** Capability do cliente numa empresa */
@@ -43,10 +48,16 @@ export function ProvedorAuth({ children }: { children: ReactNode }) {
     return () => window.removeEventListener(EVENTO_SESSAO_EXPIRADA, aoExpirar);
   }, [qc]);
 
-  const sair = useCallback(async () => {
+  const [destinoSaida, setDestinoSaida] = useState<string | null>(null);
+  const sair = useCallback(async (destino?: string) => {
     await api.post('/auth/logout').catch(() => undefined);
-    qc.clear();
+    setDestinoSaida(destino ?? null);
+    // Mesma ordem da sessão expirada: primeiro a sessão vazia (na MESMA consulta que a tela observa),
+    // depois os demais dados do usuário. Com qc.clear() antes, a consulta da sessão era recriada e a tela
+    // ainda via a sessão antiga: a tela de login mandava de volta para a área interna, em ciclo.
     qc.setQueryData(CHAVE_SESSAO, null);
+    qc.removeQueries({ predicate: (q) => q.queryKey[0] !== CHAVE_SESSAO[0] });
+    qc.getMutationCache().clear();
     try {
       localStorage.removeItem('gcf:empresaAtual');
     } catch {
@@ -55,13 +66,17 @@ export function ProvedorAuth({ children }: { children: ReactNode }) {
   }, [qc]);
 
   const sessao = data ?? null;
+  useEffect(() => {
+    if (sessao) setDestinoSaida(null);
+  }, [sessao]);
+  const esquecerSaida = useCallback(() => setDestinoSaida(null), []);
   const tem = useCallback((cap: string) => !!sessao?.capacidades.includes(cap), [sessao]);
   const temNaEmpresa = useCallback(
     (empresaId: string | undefined, cap: string) => !!sessao?.empresas.find((e) => e.id === empresaId)?.capacidades.includes(cap),
     [sessao],
   );
 
-  return <Ctx.Provider value={{ sessao, carregando: isLoading, recarregar: refetch, sair, tem, temNaEmpresa }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ sessao, carregando: isLoading, recarregar: refetch, sair, destinoSaida, esquecerSaida, tem, temNaEmpresa }}>{children}</Ctx.Provider>;
 }
 
 export function useAuth() {
