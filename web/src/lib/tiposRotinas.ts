@@ -12,6 +12,8 @@ export interface EntregaCliente {
   observacao: string | null;
   publicadoEm: string;
   confirmadaEm: string | null;
+  /** Bloco 8.6 — selo "Novo": disponibilizado e ainda não visualizado nem baixado pelo cliente */
+  novo?: boolean;
   arquivos: ArquivoInfo[];
   /** Bloco 5 — guia substituída por uma atualizada (fica no histórico) */
   substituida?: boolean;
@@ -66,6 +68,8 @@ export interface RotinaCliente {
   dependeDoCliente: boolean;
   podeConfirmar: boolean;
   documentosPendentes?: number;
+  /** Bloco 8.6 — documentos da rotina ainda não abertos pelo cliente */
+  documentosNovos?: number;
   entregas: EntregaCliente[];
   solicitacoes?: SolicitacaoCliente[];
 }
@@ -73,7 +77,7 @@ export interface RotinaCliente {
 export interface Dashboard {
   competencia: { chave: string; rotulo: string } | null;
   competencias: { chave: string; rotulo: string }[];
-  resumo: { concluidas: number; emAndamento: number; aguardandoCliente: number; atrasadas: number; paraConfirmar?: number; total: number; pagamentosPendentes?: number; guiasVencidas?: number };
+  resumo: { concluidas: number; emAndamento: number; aguardandoCliente: number; atrasadas: number; paraConfirmar?: number; total: number; pagamentosPendentes?: number; guiasVencidas?: number; documentosNovos?: number };
   rotinas: RotinaCliente[];
   pagamentos?: GuiaPendente[];
   painel?: PainelCliente;
@@ -89,6 +93,7 @@ export interface PainelCliente {
     vencimento: string | null;
     valorCentavos: number | null;
     visualizada: boolean;
+    novo?: boolean;
     substituida: boolean;
     rotina: { id: string; nome: string; competencia: string };
   }[];

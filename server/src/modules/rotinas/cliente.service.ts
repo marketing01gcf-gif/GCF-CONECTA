@@ -2,12 +2,12 @@ import type { Prisma } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
 import { erro } from '../../lib/erros';
 import { hoje, somarDias } from '../../lib/datas';
-import { DESCRICAO_STATUS_ROTINA, rotuloCompetencia, chaveCompetencia, type StatusRotina } from '../../../../shared/dominio';
+import { DESCRICAO_STATUS_ROTINA, documentoNovo, rotuloCompetencia, chaveCompetencia, type StatusRotina } from '../../../../shared/dominio';
 import type { CapacidadeExterna } from '../acesso/capacidades';
 import { arquivoPublico } from '../arquivos/arquivos.service';
 import { documentosEmAtraso, motivoAtraso } from './atraso';
 import { solicitacoesParaCliente } from '../documentos/documentos.service';
-import { ENTREGA_VISIVEL_AO_CLIENTE, registrarVisualizacao } from '../entregas/entregas.service';
+import { ENTREGA_NOVA_AO_CLIENTE, ENTREGA_VISIVEL_AO_CLIENTE, registrarVisualizacao } from '../entregas/entregas.service';
 import { etapaParaCliente, etapaReal } from '../../../../shared/etapa';
 import { bloqueioDownloadCliente, guiaVencida, paraEtapa } from '../pagamentos/pagamentos.regras';
 
@@ -76,6 +76,8 @@ function rotinaParaCliente(r: RotinaCliente, caps: Set<CapacidadeExterna>, dataH
     dependeDoCliente: r.status === 'AGUARDANDO_CLIENTE' || (r.status === 'DISPONIVEL' && caps.has('entrega.confirmar')),
     podeConfirmar: r.status === 'DISPONIVEL' && caps.has('entrega.confirmar') && validas.length > 0,
     documentosPendentes: r.solicitacoes.filter((s) => s.status === 'PENDENTE' || s.status === 'COMPLEMENTO_SOLICITADO').length,
+    /** Bloco 8.6 — documentos da rotina que o cliente ainda não abriu */
+    documentosNovos: entregas.filter(documentoNovo).length,
     entregas: entregas.map((e) => entregaParaCliente(e, caps, dataHoje)),
   };
 }
@@ -92,6 +94,8 @@ function entregaParaCliente(e: EntregaDoCliente, caps: Set<CapacidadeExterna>, d
     // Para o cliente, "publicado" = quando ficou disponível (a preparação interna não é exposta)
     publicadoEm: e.disponibilizadaEm ?? e.publicadoEm,
     confirmadaEm: e.confirmacoes[0]?.criadoEm ?? null,
+    /** Bloco 8.6 — selo "Novo": ainda não visualizado nem baixado pelo cliente (no detalhe da rotina, o estado de ANTES desta visita) */
+    novo: documentoNovo(e),
     arquivos: e.arquivos.map(arquivoPublico),
     // ── Pagamento (Bloco 5; somente guias) ──
     substituida: !!e.substituidaEm,
@@ -129,7 +133,9 @@ export async function dashboard(empresaId: string, caps: Set<CapacidadeExterna>,
   const competencias = await competenciasDaEmpresa(empresaId);
   const pagamentos = await pagamentosDaEmpresa(empresaId, caps, hoje());
   const painel = await painelCliente(empresaId, caps, hoje());
-  if (!comp) return { competencia: null, competencias, resumo: { concluidas: 0, emAndamento: 0, aguardandoCliente: 0, atrasadas: 0, total: 0, ...pagamentos.resumo }, rotinas: [], pagamentos: pagamentos.lista, painel };
+  // Bloco 8.6 — contador do cabeçalho: documentos novos de TODAS as competências (só para quem vê entregas)
+  const documentosNovos = caps.has('entrega.visualizar') ? await prisma.entrega.count({ where: { empresaId, ...ENTREGA_NOVA_AO_CLIENTE } }) : 0;
+  if (!comp) return { competencia: null, competencias, resumo: { concluidas: 0, emAndamento: 0, aguardandoCliente: 0, atrasadas: 0, total: 0, documentosNovos, ...pagamentos.resumo }, rotinas: [], pagamentos: pagamentos.lista, painel };
 
   const rotinas = await prisma.rotinaCompetencia.findMany({
     where: { empresaId, competenciaId: comp.id },
@@ -145,6 +151,7 @@ export async function dashboard(empresaId: string, caps: Set<CapacidadeExterna>,
     atrasadas: lista.filter((r) => r.atraso).length,
     paraConfirmar: lista.filter((r) => r.podeConfirmar).length,
     total: lista.length,
+    documentosNovos,
     // Bloco 5.6 — pagamentos (todas as competências: uma guia vencida de outro mês continua pendente)
     ...pagamentos.resumo,
   };
@@ -176,7 +183,7 @@ async function painelCliente(empresaId: string, caps: Set<CapacidadeExterna>, da
     veEntregas
       ? prisma.entrega.findMany({
           where: { empresaId, ...ENTREGA_VISIVEL_AO_CLIENTE },
-          select: { id: true, titulo: true, tipo: true, disponibilizadaEm: true, vencimento: true, valorCentavos: true, visualizadaEm: true, substituidaEm: true, rotinaCompetencia: { select: selecaoRotina } },
+          select: { id: true, titulo: true, tipo: true, disponibilizadaEm: true, vencimento: true, valorCentavos: true, visualizadaEm: true, baixadaEm: true, substituidaEm: true, rotinaCompetencia: { select: selecaoRotina } },
           orderBy: { disponibilizadaEm: 'desc' },
           take: 6,
         })
@@ -246,6 +253,7 @@ async function painelCliente(empresaId: string, caps: Set<CapacidadeExterna>, da
       vencimento: e.vencimento,
       valorCentavos: e.valorCentavos,
       visualizada: !!e.visualizadaEm,
+      novo: documentoNovo(e),
       substituida: !!e.substituidaEm,
       rotina: rotulo(e.rotinaCompetencia),
     })),
@@ -303,6 +311,43 @@ export async function detalheCliente(empresaId: string, rotinaId: string, caps: 
     solicitacoes: await solicitacoesParaCliente(empresaId, rotinaId, caps),
     // Linha do tempo: somente status e data (sem justificativas internas nem nomes da equipe)
     linhaDoTempo: r.historico.map((h) => ({ status: h.para, data: h.criadoEm })),
+  };
+}
+
+/**
+ * Bloco 8.6 — Central de documentos → "Disponibilizados pelo escritório": entregas visíveis ao cliente na
+ * competência (mais recentes primeiro; substituídas no fim), com o selo "Novo" e o aviso de documentos novos
+ * em outras competências. Listar NÃO registra visualização: o selo some quando o cliente abre a rotina,
+ * pré-visualiza ou baixa o arquivo (rastreio do Bloco 2.4).
+ */
+export async function documentosDisponibilizados(empresaId: string, caps: Set<CapacidadeExterna>, competencia?: { ano: number; mes: number }) {
+  const comp = competencia
+    ? await prisma.competencia.findUnique({ where: { ano_mes: competencia } })
+    : await prisma.competencia.findFirst({ where: { rotinas: { some: { empresaId } } }, orderBy: [{ ano: 'desc' }, { mes: 'desc' }] });
+  const [entregas, novas] = await Promise.all([
+    comp
+      ? prisma.entrega.findMany({
+          where: { empresaId, competenciaId: comp.id, ...ENTREGA_VISIVEL_AO_CLIENTE },
+          include: { ...incluirEntregaCliente, rotinaCompetencia: { select: selecaoRotina } },
+          orderBy: [{ disponibilizadaEm: 'desc' }, { publicadoEm: 'desc' }],
+        })
+      : Promise.resolve([]),
+    prisma.entrega.groupBy({ by: ['competenciaId'], where: { empresaId, ...ENTREGA_NOVA_AO_CLIENTE }, _count: { _all: true } }),
+  ]);
+  const outras = novas.filter((n) => n.competenciaId !== comp?.id);
+  const competenciasOutras = outras.length ? await prisma.competencia.findMany({ where: { id: { in: outras.map((o) => o.competenciaId) } }, orderBy: [{ ano: 'desc' }, { mes: 'desc' }] }) : [];
+  const dataHoje = hoje();
+  return {
+    competencia: comp ? { chave: chaveCompetencia(comp), rotulo: rotuloCompetencia(comp) } : null,
+    novos: entregas.filter(documentoNovo).length,
+    entregas: [...entregas]
+      .sort((a, b) => Number(!!a.substituidaEm) - Number(!!b.substituidaEm))
+      .map((e) => ({
+        ...entregaParaCliente(e, caps, dataHoje),
+        disponibilizadaEm: e.disponibilizadaEm,
+        rotina: { id: e.rotinaCompetencia.id, nome: nomeDaRotina(e.rotinaCompetencia), competencia: rotuloCompetencia(e.rotinaCompetencia.competencia) },
+      })),
+    novosEmOutrasCompetencias: competenciasOutras.map((c) => ({ chave: chaveCompetencia(c), rotulo: rotuloCompetencia(c), novos: outras.find((o) => o.competenciaId === c.id)?._count._all ?? 0 })),
   };
 }
 

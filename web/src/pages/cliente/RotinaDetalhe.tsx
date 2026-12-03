@@ -1,5 +1,6 @@
+import { useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, CheckCircle2, FileUp } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useAuth } from '../../auth/AuthContext';
@@ -7,7 +8,7 @@ import { formatarData, formatarDataHora, formatarMoeda } from '../../lib/formato
 import { ROTULO_STATUS_ROTINA, ROTULO_TIPO_ENTREGA, STATUS_ROTINA, type StatusRotina } from '@shared/dominio';
 import type { RotinaCliente } from '../../lib/tiposRotinas';
 import { Alerta, Badge, Botao, CabecalhoPagina, Cartao, Carregando, cx, EstadoErro, EstadoVazio, ItemDefinicao } from '../../components/ui';
-import { BadgeAtrasada, BadgeEtapaCliente, BadgeStatusRotina, BadgeStatusSolicitacao } from '../../components/status';
+import { BadgeAtrasada, BadgeEtapaCliente, BadgeNovo, BadgeStatusRotina, BadgeStatusSolicitacao } from '../../components/status';
 import { ArquivosEntregaCliente, BadgeGuiaVencida, PagamentoGuiaCliente } from '../../components/pagamentos';
 import { useConfirmarRecebimento } from './Dashboard';
 
@@ -21,6 +22,15 @@ export function RotinaDetalhe() {
     queryFn: () => api.get<Detalhe>(`/cliente/empresas/${empresaId}/rotinas/${rotinaId}`),
   });
   const confirmar = useConfirmarRecebimento(empresaId);
+  const qc = useQueryClient();
+  // Bloco 8.6 — abrir a rotina registra a visualização (servidor): o selo "Novo" aparece nesta visita e some na próxima.
+  // As listas do cliente (painel e Central) são recarregadas para refletir isso ao voltar.
+  const tinhaNovo = !!r?.entregas.some((e) => e.novo);
+  useEffect(() => {
+    if (!tinhaNovo) return;
+    void qc.invalidateQueries({ queryKey: ['cliente', 'dashboard', empresaId] });
+    void qc.invalidateQueries({ queryKey: ['cliente', 'disponibilizados', empresaId] });
+  }, [tinhaNovo, qc, empresaId]);
 
   if (isLoading) return <Carregando />;
   if (error || !r) return <EstadoErro erro={error} tentarNovamente={refetch} />;
@@ -133,7 +143,8 @@ export function RotinaDetalhe() {
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <div>
                           <p className="flex flex-wrap items-center gap-2 font-medium text-texto">
-                            {e.titulo}
+                            <span>{e.titulo}</span>
+                            {e.novo && <BadgeNovo />}
                             {e.substituida && <Badge cor="cinza">Substituída</Badge>}
                             {e.bloqueio?.codigo === 'GUIA_VENCIDA' && <BadgeGuiaVencida />}
                           </p>

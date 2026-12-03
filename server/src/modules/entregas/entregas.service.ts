@@ -31,6 +31,9 @@ const STATUS_QUE_PERMITEM_PUBLICAR = ['EM_ANDAMENTO', 'DISPONIVEL', 'RECEBIMENTO
 /** Filtro Prisma: entrega VISÍVEL ao cliente (disponibilizada e não cancelada). */
 export const ENTREGA_VISIVEL_AO_CLIENTE = { canceladaEm: null, disponibilizadaEm: { not: null } } as const;
 
+/** Bloco 8.6 — visível ao cliente e ainda não aberta (nem visualizada nem baixada); substituída não conta. Ver `documentoNovo`. */
+export const ENTREGA_NOVA_AO_CLIENTE = { ...ENTREGA_VISIVEL_AO_CLIENTE, visualizadaEm: null, baixadaEm: null, substituidaEm: null } as const;
+
 function nomeRotina(r: { tipoRotina: { nome: string }; rotinaEmpresa: { descricao: string | null } }) {
   return r.rotinaEmpresa.descricao ? `${r.tipoRotina.nome} — ${r.rotinaEmpresa.descricao}` : r.tipoRotina.nome;
 }

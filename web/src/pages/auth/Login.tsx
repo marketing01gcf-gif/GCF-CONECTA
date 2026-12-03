@@ -65,11 +65,6 @@ export function Login({ contexto }: { contexto: ContextoLogin }) {
       <Link to="/cadastro" className="link">
         Cadastre-se
       </Link>
-      <p className="mt-3 text-xs">
-        <Link to={ROTA_LOGIN.EQUIPE} className="text-texto-terciario hover:underline">
-          Acesso da equipe GCF
-        </Link>
-      </p>
     </>
   );
 

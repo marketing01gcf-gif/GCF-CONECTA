@@ -1,12 +1,15 @@
 import { useState } from 'react';
-import { useParams, useSearchParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, FileStack, FileUp, RefreshCcw } from 'lucide-react';
+import { CheckCircle2, ChevronRight, FileStack, FileUp, Inbox, RefreshCcw } from 'lucide-react';
 import { enviarArquivo, mensagemErro, qs, api } from '../../lib/api';
 import { useAuth } from '../../auth/AuthContext';
-import { formatarCnpj, formatarData, formatarDataHora, formatarTamanho } from '../../lib/formato';
+import { formatarCnpj, formatarData, formatarDataHora, formatarMoeda, formatarTamanho } from '../../lib/formato';
+import { ROTULO_TIPO_ENTREGA, textoDocumentosNovos } from '@shared/dominio';
+import type { EntregaCliente } from '../../lib/tiposRotinas';
+import { ArquivosEntregaCliente, BadgeGuiaVencida } from '../../components/pagamentos';
 import { Alerta, Badge, Botao, CabecalhoPagina, Campo, CampoSelect, Cartao, Carregando, cx, EstadoErro, EstadoVazio, Modal, TabelaResponsiva, useToast } from '../../components/ui';
-import { BadgeStatusSolicitacao } from '../../components/status';
+import { BadgeNovo, BadgeStatusSolicitacao } from '../../components/status';
 import { AcoesArquivo, AreaUpload, type ArquivoInfo } from '../../components/arquivos';
 
 interface Solicitacao {
@@ -37,6 +40,8 @@ export function CentralDocumentos() {
   const { sessao, temNaEmpresa } = useAuth();
   const empresa = sessao?.empresas.find((e) => e.id === empresaId);
   const podeEnviar = temNaEmpresa(empresaId, 'documento.enviar');
+  // Bloco 8.6 — a seção "Disponibilizados pelo escritório" é só para quem vê as entregas (guias, cálculos...)
+  const veEntregas = temNaEmpresa(empresaId, 'entrega.visualizar');
   const [avulso, setAvulso] = useState(false);
 
   const { data, isLoading, error, refetch } = useQuery({
@@ -102,6 +107,8 @@ export function CentralDocumentos() {
             )}
           </Cartao>
 
+          {veEntregas && <Disponibilizados empresaId={empresaId} competencia={data.competencia.chave} aoTrocarCompetencia={(c) => setParams({ competencia: c })} />}
+
           <Cartao titulo="Histórico de envios" semPadding>
             {data.historico.length === 0 ? (
               <EstadoVazio titulo="Nenhum arquivo enviado nesta competência" />
@@ -140,6 +147,88 @@ export function CentralDocumentos() {
       )}
       {avulso && <ModalAvulso empresaId={empresaId} rotinas={data.rotinas} aoFechar={() => setAvulso(false)} />}
     </>
+  );
+}
+
+type EntregaDisponibilizada = EntregaCliente & { disponibilizadaEm: string | null; rotina: { id: string; nome: string; competencia: string } };
+interface RespostaDisponibilizados {
+  competencia: { chave: string; rotulo: string } | null;
+  novos: number;
+  entregas: EntregaDisponibilizada[];
+  novosEmOutrasCompetencias: { chave: string; rotulo: string; novos: number }[];
+}
+
+/**
+ * Bloco 8.6 — o que o escritório disponibilizou na competência (guias, cálculos, recibos...), com o selo "Novo"
+ * no que o cliente ainda não abriu. Ver a lista não conta como visualização: o selo some ao abrir a rotina,
+ * ver ou baixar o arquivo.
+ */
+function Disponibilizados({ empresaId, competencia, aoTrocarCompetencia }: { empresaId: string; competencia: string; aoTrocarCompetencia: (c: string) => void }) {
+  const { data, isLoading, error, refetch } = useQuery({
+    queryKey: ['cliente', 'disponibilizados', empresaId, competencia],
+    queryFn: () => api.get<RespostaDisponibilizados>(`/cliente/empresas/${empresaId}/documentos/disponibilizados${qs({ competencia })}`),
+  });
+  return (
+    <Cartao
+      titulo={
+        <h2 className="flex flex-wrap items-center gap-2 text-base font-semibold text-texto">
+          Disponibilizados pelo escritório
+          {data && data.novos > 0 && <span className="text-sm font-medium text-info">· {textoDocumentosNovos(data.novos)}</span>}
+        </h2>
+      }
+      semPadding
+    >
+      <div data-testid="disponibilizados">
+        {isLoading ? (
+          <Carregando />
+        ) : error || !data ? (
+          <EstadoErro erro={error} tentarNovamente={refetch} />
+        ) : (
+          <>
+            {data.novosEmOutrasCompetencias.length > 0 && (
+              <p className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-borda bg-info-fundo px-4 py-2 text-sm text-info" data-testid="novos-outras-competencias">
+                Também há documentos novos em:
+                {data.novosEmOutrasCompetencias.map((c) => (
+                  <button key={c.chave} type="button" className="font-medium underline-offset-2 hover:underline" onClick={() => aoTrocarCompetencia(c.chave)}>
+                    {c.rotulo} ({c.novos})
+                  </button>
+                ))}
+              </p>
+            )}
+            {data.entregas.length === 0 ? (
+              <EstadoVazio icone={<Inbox className="h-10 w-10" />} titulo="Nada disponibilizado nesta competência ainda" descricao="Quando o escritório disponibilizar uma guia, cálculo ou recibo, ele aparece aqui e você é avisado." />
+            ) : (
+              <ul className="divide-y divide-borda">
+                {data.entregas.map((e) => (
+                  <li key={e.id} className={cx('flex flex-wrap items-start justify-between gap-3 px-4 py-3', e.substituida && 'opacity-60')} data-testid="disponibilizado">
+                    <div className="min-w-0">
+                      <p className="flex flex-wrap items-center gap-2 font-medium text-texto">
+                        <span>{e.titulo}</span>
+                        {e.novo && <BadgeNovo />}
+                        {e.substituida && <Badge cor="cinza">Substituída</Badge>}
+                        {e.bloqueio?.codigo === 'GUIA_VENCIDA' && <BadgeGuiaVencida />}
+                      </p>
+                      <p className="text-xs text-texto-secundario">
+                        {ROTULO_TIPO_ENTREGA[e.tipo]} · {e.rotina.nome} {e.rotina.competencia}
+                        {e.disponibilizadaEm && ` · disponível em ${formatarData(e.disponibilizadaEm)}`}
+                        {e.valorCentavos !== null && ` · ${formatarMoeda(e.valorCentavos)}`}
+                        {e.vencimento && ` · vence ${formatarData(e.vencimento)}`}
+                      </p>
+                    </div>
+                    <span className="flex flex-wrap items-center gap-1">
+                      <ArquivosEntregaCliente empresaId={empresaId} entrega={e} compacto />
+                      <Link to={`/empresas/${empresaId}/rotinas/${e.rotina.id}`} className="inline-flex items-center gap-0.5 text-xs link">
+                        Ver rotina <ChevronRight className="h-3.5 w-3.5" />
+                      </Link>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        )}
+      </div>
+    </Cartao>
   );
 }
 

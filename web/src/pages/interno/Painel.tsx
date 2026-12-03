@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { AlarmClock, Building2, CheckCircle2, ClipboardCheck, FileSearch, FileUp, FolderInput, Hourglass, PackageCheck, Search, Send, TriangleAlert } from 'lucide-react';
+import { AlarmClock, Building2, CheckCircle2, ClipboardCheck, FileSearch, FileUp, FolderInput, Hourglass, PackageCheck, Scale, Search, Send, TriangleAlert } from 'lucide-react';
 import { api, qs } from '../../lib/api';
 import { useAuth } from '../../auth/AuthContext';
 import { formatarCnpj, formatarData } from '../../lib/formato';
-import { REGIMES, ROTULO_REGIME, ROTULO_STATUS_ROTINA, STATUS_ROTINA } from '@shared/dominio';
+import { DESCRICAO_RECONCILIACAO, FILTROS_RECONCILIACAO, REGIMES, ROTULO_RECONCILIACAO, ROTULO_REGIME, ROTULO_STATUS_ROTINA, STATUS_ROTINA, type FiltroReconciliacao } from '@shared/dominio';
 import type { LinhaPainel, TipoRotina } from '../../lib/tiposRotinas';
 import { useCompetencias, chave } from '../../lib/competencias';
 import { Badge, Botao, CabecalhoPagina, Carregando, Checkbox, cx, EstadoErro, EstadoVazio, Paginacao, TabelaResponsiva } from '../../components/ui';
@@ -22,7 +22,7 @@ interface RespostaPainel {
   total: number;
 }
 
-const PARAMS = ['competencia', 'tipoRotinaId', 'status', 'responsavelId', 'regime', 'minhaCarteira', 'novosArquivos', 'prazoDias', 'atrasadas', 'aguardandoCliente', 'prontoParaEnvio', 'documentoNaoLocalizado', 'comDivergencia', 'proximasDaRecomendada', 'busca', 'ordenar'] as const;
+const PARAMS = ['competencia', 'tipoRotinaId', 'status', 'responsavelId', 'regime', 'minhaCarteira', 'novosArquivos', 'prazoDias', 'atrasadas', 'aguardandoCliente', 'prontoParaEnvio', 'documentoNaoLocalizado', 'comDivergencia', 'proximasDaRecomendada', 'reconciliacao', 'busca', 'ordenar'] as const;
 
 export function Painel() {
   const [sp, setSp] = useSearchParams();
@@ -56,11 +56,14 @@ export function Painel() {
   };
   /** Cartões funcionam como filtro rápido (limpam os outros filtros de situação). */
   const filtroRapido = (m: Partial<Record<(typeof PARAMS)[number], string>>) =>
-    definir({ status: '', atrasadas: '', aguardandoCliente: '', novosArquivos: '', prazoDias: '', prontoParaEnvio: '', documentoNaoLocalizado: '', comDivergencia: '', proximasDaRecomendada: '', ...m });
+    definir({ status: '', atrasadas: '', aguardandoCliente: '', novosArquivos: '', prazoDias: '', prontoParaEnvio: '', documentoNaoLocalizado: '', comDivergencia: '', proximasDaRecomendada: '', reconciliacao: '', ...m });
   const ativo = (m: Partial<Record<string, string>>) => Object.entries(m).every(([k, v]) => f[k as (typeof PARAMS)[number]] === v);
 
   const r = data?.resumo;
   const ps = r?.porStatus ?? {};
+  // Bloco 8.3 — aberto por um número da reconciliação (Visão geral): mesma regra, filtro visível e removível
+  const reconciliacao = (FILTROS_RECONCILIACAO as readonly string[]).includes(f.reconciliacao) ? (f.reconciliacao as FiltroReconciliacao) : null;
+  const tipoReconciliacao = (tipos.data ?? []).find((t) => t.id === f.tipoRotinaId)?.nome;
 
   return (
     <>
@@ -89,7 +92,7 @@ export function Painel() {
 
       {r && (
         <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-5 xl:grid-cols-9">
-          <CartaoResumo rotulo="Empresas" valor={r.empresas} icone={<Building2 />} cor="marca" ativo={!f.status && !f.atrasadas && !f.aguardandoCliente && !f.novosArquivos && !f.prontoParaEnvio} aoClicar={() => filtroRapido({})} ajuda="Total de empresas com rotinas na competência (limpa os filtros de situação)" />
+          <CartaoResumo rotulo="Empresas" valor={r.empresas} icone={<Building2 />} cor="marca" ativo={!f.status && !f.atrasadas && !f.aguardandoCliente && !f.novosArquivos && !f.prontoParaEnvio && !f.reconciliacao} aoClicar={() => filtroRapido({})} ajuda="Total de empresas com rotinas na competência (limpa os filtros de situação)" />
           <CartaoResumo rotulo="Docs pendentes" valor={ps.AGUARDANDO_CLIENTE ?? 0} icone={<FileUp />} cor="ambar" ativo={ativo({ status: 'AGUARDANDO_CLIENTE' })} aoClicar={() => filtroRapido({ status: 'AGUARDANDO_CLIENTE' })} />
           <CartaoResumo rotulo="Novos arquivos" valor={r.novosArquivos} icone={<FileSearch />} cor="azul" ativo={ativo({ novosArquivos: 'true' })} aoClicar={() => filtroRapido({ novosArquivos: 'true' })} />
           <CartaoResumo rotulo="Docs em análise" valor={ps.DOCUMENTOS_EM_ANALISE ?? 0} icone={<ClipboardCheck />} cor="azul" ativo={ativo({ status: 'DOCUMENTOS_EM_ANALISE' })} aoClicar={() => filtroRapido({ status: 'DOCUMENTOS_EM_ANALISE' })} />
@@ -182,6 +185,26 @@ export function Painel() {
         </label>
         {isFetching && <span className="text-xs text-texto-terciario">atualizando...</span>}
       </div>
+
+      {reconciliacao && (
+        <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-destaque/40 bg-destaque-suave px-4 py-2 text-sm" data-testid="filtro-reconciliacao">
+          <Scale className="h-4 w-4 shrink-0 text-destaque" />
+          <span className="text-texto">
+            Reconciliação da competência: <strong>{ROTULO_RECONCILIACAO[reconciliacao]}</strong>
+            {tipoReconciliacao && ` · ${tipoReconciliacao}`}
+            {data && ` · ${data.total} rotina(s)`}
+          </span>
+          <span className="text-xs text-texto-secundario">{DESCRICAO_RECONCILIACAO[reconciliacao]}</span>
+          <span className="ml-auto flex items-center gap-2">
+            <Link to={`/interno/visao-geral${qs({ competencia: f.competencia, rotinaReconciliacao: f.tipoRotinaId })}`} className="text-xs link">
+              Voltar à reconciliação
+            </Link>
+            <Botao tamanho="sm" variante="fantasma" onClick={() => definir({ reconciliacao: '' })}>
+              Limpar filtro
+            </Botao>
+          </span>
+        </div>
+      )}
 
       {podeDisponibilizar && selecionadas.size > 0 && (
         <div className="mb-3 flex flex-wrap items-center gap-3 rounded-lg border border-destaque/40 bg-destaque-suave px-4 py-2 text-sm">

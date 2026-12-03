@@ -110,3 +110,12 @@ export function BadgeStatusUsuario({ status, bloqueadoTemporariamente }: { statu
   const texto = status === 'ATIVO' ? 'Ativo' : status === 'BLOQUEADO' ? 'Bloqueado' : 'Revogado';
   return <Badge cor={cor}>{texto}</Badge>;
 }
+
+/** Bloco 8.6 — selo "Novo": documento disponibilizado que o cliente ainda não visualizou nem baixou. */
+export function BadgeNovo({ className }: { className?: string }) {
+  return (
+    <Badge cor="azul" className={className} titulo="Disponibilizado pelo escritório e ainda não aberto">
+      <span data-testid="selo-novo">Novo</span>
+    </Badge>
+  );
+}

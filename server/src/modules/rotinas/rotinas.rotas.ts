@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { validar, z, zBoolQuery, zCompetencia, zDataDia, zId, zPaginacao, zTextoOpcional } from '../../lib/validacao';
 import { requireCap } from '../../middleware/autenticacao';
 import { erro } from '../../lib/erros';
-import { AJUSTES_DIA_UTIL, PERIODICIDADES, REGIMES, STATUS_ROTINA, TIPOS_ENTREGA } from '../../../../shared/dominio';
+import { AJUSTES_DIA_UTIL, FILTROS_RECONCILIACAO, PERIODICIDADES, REGIMES, STATUS_ROTINA, TIPOS_ENTREGA } from '../../../../shared/dominio';
 import { podeOperarEmpresa } from '../acesso/acesso.service';
 import { receberVariosArquivos, validarArquivo } from '../arquivos/upload';
 import * as config from './configuracao.service';
@@ -115,6 +115,7 @@ rotasRotinasInterno.get('/painel', requireCap('painel.visualizar'), async (req, 
       documentoNaoLocalizado: zBoolQuery,
       comDivergencia: zBoolQuery,
       proximasDaRecomendada: zBoolQuery,
+      reconciliacao: z.enum(FILTROS_RECONCILIACAO).optional(),
       busca: z.string().trim().max(120).optional(),
       ordenar: z.enum(['empresa', 'prazo', 'vencimento']).optional(),
     }),

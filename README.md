@@ -61,8 +61,10 @@ O que cada bloco da atualização deixa pronto para ver nas telas (todos os dado
 | 5. Pagamentos | Rotina (equipe) e painel do cliente | Pagamento informado, comprovante a conferir, guia vencida sem pagamento, substituição e pedido de nova guia |
 | 6. Calendário preventivo | Configurações → Feriados, Painel, Calendário, ficha da empresa | Preferências (Alfa: até o dia 10; Beta: 7 dias antes; Padaria: primeiro dia útil), feriados nacionais 2026–2027, DAS 10/2026 da Alfa vencendo em 20/11 (Consciência Negra) e "preferência não atendida" |
 | 7. Painéis e indicadores | Visão geral, Indicadores, painel do cliente | Tudo acima alimenta os cartões; um envio avulso da Alfa (extrato da maquininha) aparece no painel do cliente e na fila da equipe |
+| 8.3 Reconciliação | Visão geral → Gestão do escritório (Administrador e Gestor) | Simples Nacional 11/2026: empresas esperadas divididas em divergências, aguardando documento, identificados e sem evidência; cada número abre o painel filtrado (D149–D152) |
+| 8.6 Documentos novos | Painel do cliente, rotina, Central de documentos | A Parcelamento 11/2026 da Alfa disponibilizada e ainda não aberta: contador no cabeçalho, selo "Novo" e a seção "Disponibilizados pelo escritório" (D153–D154) |
 
-**Senha de todos os usuários: `Gcf@2026Teste`** · A equipe entra por **`/equipe/login`** ("GCF Conecta — Equipe GCF") e os clientes por **`/login`** (D145).
+**Senha de todos os usuários: `Gcf@2026Teste`** · A equipe entra por **`/equipe/login`** ("GCF Conecta — Equipe GCF") e os clientes por **`/login`** (D145). A tela do cliente não tem link para o acesso da equipe: divulgue o endereço `/equipe/login` só internamente.
 
 | Perfil | E-mail |
 |---|---|
@@ -93,6 +95,19 @@ O caso da especificação já vem montado: a Empresa Alfa, na competência 11/20
 
 > ⚠️ Nunca use essas credenciais em produção. O seed se recusa a rodar com `NODE_ENV=production`.
 
+## Roteiro de apresentação
+
+> Em construção: o roteiro completo (passo a passo da apresentação de 11/12/2026) entra no Bloco 8.10.
+
+**Endereços de acesso** (troque `https://<seu-domínio>` pelo endereço publicado; no desenvolvimento, `http://localhost:5173`):
+
+| Quem | Endereço | Tela |
+|---|---|---|
+| Clientes | `https://<seu-domínio>/login` | "GCF Conecta" — com "Cadastre-se" e "Esqueci minha senha" |
+| Equipe GCF | `https://<seu-domínio>/equipe/login` | "GCF Conecta — Equipe GCF" — acesso restrito; a tela do cliente **não** tem link para ela |
+
+Quem abrir a tela errada com a senha certa recebe o aviso com o link para a tela certa, com o e-mail já preenchido (D145). Ao abrir um endereço da área interna sem estar logado, o portal leva ao login da equipe.
+
 ## Scripts
 
 | Script | O que faz |
@@ -116,7 +131,7 @@ O caso da especificação já vem montado: a Empresa Alfa, na competência 11/20
 npm test
 ```
 
-São 24 arquivos e 202 testes (Vitest + Supertest, banco próprio). Cobrem:
+São 26 arquivos e 216 testes (Vitest + Supertest, banco próprio). Cobrem:
 - autenticação: cadastro, bloqueio por tentativas, CSRF, sessões, recuperação de senha e MFA;
 - vínculos e convites;
 - **isolamento multiempresa**: a Alfa não lista, baixa, envia nem confirma nada da Beta por nenhuma rota, mesmo trocando IDs na URL ou no corpo;
@@ -126,9 +141,9 @@ São 24 arquivos e 202 testes (Vitest + Supertest, banco próprio). Cobrem:
 - documentos: o exemplo da Alfa, complemento e versionamento;
 - importação, calendário, indicadores e eventos;
 - Blocos 1–7: responsabilidade por grupo, evidência e rastreio, demandas/divergências/conferência, lote de documentos (DAS sintético), pagamentos e guia vencida, calendário preventivo e feriados, visão geral, indicadores do processo e painel do cliente por perfil;
-- Bloco 8: contraste do tema escuro (todos os pares de cor usados nas telas), a lógica do fundo de partículas das telas públicas, o nome "GCF Conecta", o login separado da equipe e do cliente, os rótulos do documento do projeto, o alerta de preferência da empresa e a regra geral da data recomendada (20/04/2027 → 16/04/2027).
+- Bloco 8: contraste do tema escuro (todos os pares de cor usados nas telas), a lógica do fundo de partículas das telas públicas, o nome "GCF Conecta", o login separado da equipe e do cliente, os rótulos do documento do projeto, o alerta de preferência da empresa, a regra geral da data recomendada (20/04/2027 → 16/04/2027), a reconciliação da competência (precedência, soma que fecha, "Não classificadas" com a lista e o painel com a mesma regra) e o selo "Novo" dos documentos do cliente (antes/depois de abrir a rotina, ver ou baixar; permissão `entrega.visualizar`; isolamento).
 
-Testes de ponta a ponta (Playwright, `npm run e2e`): 9 roteiros e 50 cenários com os usuários do seed, um por bloco, com prints de cada etapa em `e2e/prints/` (fora do git). O roteiro `07-visual` grava os prints da identidade visual em `e2e/prints/visual/` (`VISUAL_ETAPA=antes` ou `depois`, padrão "depois").
+Testes de ponta a ponta (Playwright, `npm run e2e`): 10 roteiros e 54 cenários com os usuários do seed, um por bloco, com prints de cada etapa em `e2e/prints/` (fora do git). O roteiro `07-visual` grava os prints da identidade visual em `e2e/prints/visual/` (`VISUAL_ETAPA=antes` ou `depois`, padrão "depois").
 
 ## Deploy na Hostinger (Web App Node.js, upload de ZIP)
 

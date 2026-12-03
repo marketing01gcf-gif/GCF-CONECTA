@@ -32,12 +32,14 @@ test.describe.serial('Bloco 8.2 — login separado: cliente × equipe', () => {
     await expect(page.getByTestId('marca-tela-publica')).toHaveText('GCF Conecta');
     await expect(page.getByText('Acompanhe as rotinas fiscais das suas empresas.')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Cadastre-se' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Acesso da equipe GCF' })).toBeVisible();
+    // A tela do cliente não divulga o acesso da equipe: a equipe entra direto por /equipe/login
+    await expect(page.getByRole('link', { name: /equipe/i })).toHaveCount(0);
+    await expect(page.getByText(/equipe/i)).toHaveCount(0);
     await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#0b1220');
     await moverMouse(page);
     await print(page, '110-login-cliente');
 
-    await page.getByRole('link', { name: 'Acesso da equipe GCF' }).click();
+    await page.goto('/equipe/login');
     await expect(page).toHaveURL(/\/equipe\/login$/);
     await expect(page).toHaveTitle('GCF Conecta — Equipe GCF');
     await expect(page.getByTestId('login-equipe')).toBeVisible();

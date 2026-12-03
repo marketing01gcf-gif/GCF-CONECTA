@@ -374,3 +374,82 @@ export interface AlertaVencimento {
   tipo: 'FIM_DE_SEMANA' | 'FERIADO';
   mensagem: string;
 }
+
+// ─────────────── Reconciliação da competência (Bloco 8.3) ───────────────
+
+/**
+ * Categorias da reconciliação, NA ORDEM DE PRECEDÊNCIA: cada empresa esperada entra em uma só,
+ * a primeira que se aplica. "Não classificadas" é a sobra — o que não fecha a soma.
+ */
+export const CATEGORIAS_RECONCILIACAO = ['DIVERGENCIA', 'AGUARDANDO_DOCUMENTO', 'IDENTIFICADO', 'SEM_EVIDENCIA', 'NAO_CLASSIFICADA'] as const;
+export type CategoriaReconciliacao = (typeof CATEGORIAS_RECONCILIACAO)[number];
+/** Filtro do painel aberto pela reconciliação: uma categoria ou todas as empresas esperadas. */
+export const FILTROS_RECONCILIACAO = ['ESPERADAS', ...CATEGORIAS_RECONCILIACAO] as const;
+export type FiltroReconciliacao = (typeof FILTROS_RECONCILIACAO)[number];
+
+export const ROTULO_RECONCILIACAO: Record<FiltroReconciliacao, string> = {
+  ESPERADAS: 'Empresas esperadas',
+  DIVERGENCIA: 'Divergências',
+  AGUARDANDO_DOCUMENTO: 'Aguardando documento',
+  IDENTIFICADO: 'Documentos identificados',
+  SEM_EVIDENCIA: 'Sem evidência de apuração',
+  NAO_CLASSIFICADA: 'Não classificadas',
+};
+
+export const DESCRICAO_RECONCILIACAO: Record<FiltroReconciliacao, string> = {
+  ESPERADAS: 'Empresas ativas com a rotina na competência.',
+  DIVERGENCIA: 'Rotina com divergência aberta.',
+  AGUARDANDO_DOCUMENTO: 'Rotina aguardando o cliente ou com documento obrigatório do cliente pendente.',
+  IDENTIFICADO: 'Documento da apuração identificado (evidência).',
+  SEM_EVIDENCIA: 'Documento não localizado e nenhum documento do cliente pendente.',
+  NAO_CLASSIFICADA: 'Não se encaixa em nenhuma das regras acima: confira a rotina.',
+};
+
+/** Rotina padrão da reconciliação (Simples Nacional / DAS). */
+export const TIPO_ROTINA_RECONCILIACAO_PADRAO = 'SIMPLES_DAS';
+
+export interface RotinaReconciliacao {
+  status: string;
+  evidencia: string;
+  /** Divergências abertas da rotina */
+  divergenciasAbertas: number;
+  /** Documentos obrigatórios do cliente pendentes (pendente ou complemento solicitado) */
+  documentosPendentes: number;
+}
+
+/** Categoria de UMA rotina, pela precedência: divergência > aguardando documento > identificado > sem evidência. */
+export function classificarRotinaReconciliacao(r: RotinaReconciliacao): CategoriaReconciliacao {
+  if (r.divergenciasAbertas > 0) return 'DIVERGENCIA';
+  if (r.status === 'AGUARDANDO_CLIENTE' || r.documentosPendentes > 0) return 'AGUARDANDO_DOCUMENTO';
+  if (r.evidencia === 'IDENTIFICADA') return 'IDENTIFICADO';
+  if (r.evidencia === 'NAO_LOCALIZADA') return 'SEM_EVIDENCIA';
+  return 'NAO_CLASSIFICADA';
+}
+
+/** Categoria da EMPRESA: a de maior precedência entre as suas rotinas do tipo na competência. */
+export function classificarEmpresaReconciliacao(categorias: readonly CategoriaReconciliacao[]): CategoriaReconciliacao {
+  let melhor: CategoriaReconciliacao = 'NAO_CLASSIFICADA';
+  for (const c of categorias) if (CATEGORIAS_RECONCILIACAO.indexOf(c) < CATEGORIAS_RECONCILIACAO.indexOf(melhor)) melhor = c;
+  return melhor;
+}
+
+/** Por que a rotina ficou fora das regras (lista de "Não classificadas"). */
+export function motivoNaoClassificada(r: RotinaReconciliacao): string {
+  if (r.evidencia === 'EM_CONFERENCIA') return 'Documento na área de conferência, ainda não identificado.';
+  if (r.evidencia === 'DIVERGENTE') return 'Documento divergente sem divergência aberta: confira a área de conferência.';
+  return `Documento "${ROTULO_EVIDENCIA[r.evidencia as Evidencia] ?? r.evidencia}" fora das regras da reconciliação.`;
+}
+
+// ─────────────── Documento novo para o cliente (Bloco 8.6) ───────────────
+
+/**
+ * "Novo": documento disponibilizado que o cliente ainda não abriu — nem visualizou (detalhe da rotina ou
+ * pré-visualização) nem baixou. Usa o rastreio que já existe (visualizadaEm/baixadaEm, por entrega).
+ * Documento substituído não é novo (fica no histórico).
+ */
+export function documentoNovo(e: { visualizadaEm: Date | string | null; baixadaEm: Date | string | null; substituidaEm: Date | string | null }): boolean {
+  return !e.visualizadaEm && !e.baixadaEm && !e.substituidaEm;
+}
+
+/** "1 documento novo" / "3 documentos novos" */
+export const textoDocumentosNovos = (n: number) => `${n} ${n === 1 ? 'documento novo' : 'documentos novos'}`;

@@ -1,7 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
 import { hoje } from '../../lib/datas';
-import { rotuloCompetencia, type MotivoAtraso, type StatusRotina } from '../../../../shared/dominio';
+import { rotuloCompetencia, type FiltroReconciliacao, type MotivoAtraso, type StatusRotina } from '../../../../shared/dominio';
 import { filtroBuscaEmpresa } from '../empresas/empresas.service';
 import { filtroAtrasadas, filtroPrazoProximo, motivoAtraso } from './atraso';
 import { competenciaMaisRecente } from './competencias.service';
@@ -10,6 +10,7 @@ import { paraEtapa } from '../pagamentos/pagamentos.regras';
 import { obterConfig } from '../config/config.service';
 import { calendariosPara, filtroProximasDaRecomendada } from '../preventivo/preventivo.service';
 import type { CalendarioUtil, LocalEmpresa } from '../preventivo/regras';
+import { filtroReconciliacao } from '../visaoGeral/reconciliacao.service';
 
 /** Rotinas visíveis a quem NÃO vê toda a carteira: as suas ou de empresas sob sua responsabilidade. */
 export function filtroCarteiraRotina(usuarioId: string): Prisma.RotinaCompetenciaWhereInput {
@@ -35,6 +36,8 @@ export interface FiltrosPainel {
   comDivergencia?: boolean;
   /** Ainda não disponibilizadas, com a data recomendada próxima (até "alertas.diasAntecedencia" dias) ou já passada */
   proximasDaRecomendada?: boolean;
+  /** Bloco 8.3 — número da reconciliação da competência (mesma regra da Visão geral) */
+  reconciliacao?: FiltroReconciliacao;
   busca?: string;
   ordenar?: 'empresa' | 'prazo' | 'vencimento';
   pagina: number;
@@ -72,6 +75,7 @@ export async function painel(usuarioId: string, visualizaTudo: boolean, f: Filtr
       f.documentoNaoLocalizado ? { evidencia: 'NAO_LOCALIZADA' } : {},
       f.comDivergencia ? { divergencias: { some: { status: 'ABERTA' } } } : {},
       f.proximasDaRecomendada ? proximas : {},
+      f.reconciliacao ? await filtroReconciliacao(competencia.id, f.tipoRotinaId, f.reconciliacao) : {},
     ],
   };
 

@@ -6,22 +6,34 @@ import {
   Building2,
   CalendarClock,
   CheckCircle2,
+  CircleAlert,
+  FileCheck2,
   FileQuestion,
   FileSearch,
   FileUp,
   Hourglass,
   Inbox,
   Receipt,
+  Scale,
   Send,
   ShieldAlert,
   Users,
 } from 'lucide-react';
-import { ROTULO_ORIGEM_DATA_RECOMENDADA, ROTULO_STATUS_PAGAMENTO, type StatusPagamento } from '@shared/dominio';
+import {
+  DESCRICAO_RECONCILIACAO,
+  ROTULO_ORIGEM_DATA_RECOMENDADA,
+  ROTULO_RECONCILIACAO,
+  ROTULO_STATUS_PAGAMENTO,
+  type CategoriaReconciliacao,
+  type FiltroReconciliacao,
+  type StatusPagamento,
+} from '@shared/dominio';
 import { api, qs } from '../../lib/api';
 import { useAuth } from '../../auth/AuthContext';
-import { formatarData, formatarMoeda, formatarPercentual } from '../../lib/formato';
+import { formatarCnpj, formatarData, formatarMoeda, formatarPercentual } from '../../lib/formato';
+import type { TipoRotina } from '../../lib/tiposRotinas';
 import { Badge, CabecalhoPagina, Carregando, Cartao, Checkbox, cx, EstadoErro, TabelaResponsiva } from '../../components/ui';
-import { BadgeAtrasada, BadgeEvidencia } from '../../components/status';
+import { BadgeAtrasada, BadgeEvidencia, BadgeStatusRotina } from '../../components/status';
 import { rotuloTipoDivergencia } from '../../components/divergencias';
 
 type Gravidades = { CRITICA: number; ATENCAO: number; INFORMATIVA: number };
@@ -240,12 +252,21 @@ export function VisaoGeral() {
         </div>
       </section>
 
-      {g && <Gestao g={g} competencia={o.competencia?.rotulo ?? ''} />}
+      {g && <Gestao g={g} competencia={o.competencia?.rotulo ?? ''} chaveCompetencia={comp} rotinaReconciliacao={sp.get('rotinaReconciliacao') ?? ''} definir={definir} competencias={competencias.data ?? []} />}
     </>
   );
 }
 
-function Gestao({ g, competencia }: { g: NonNullable<Resposta['gestao']>; competencia: string }) {
+interface PropsGestao {
+  g: NonNullable<Resposta['gestao']>;
+  competencia: string;
+  chaveCompetencia: string;
+  rotinaReconciliacao: string;
+  definir: (m: Record<string, string>) => void;
+  competencias: { ano: number; mes: number; rotulo: string }[];
+}
+
+function Gestao({ g, competencia, chaveCompetencia, rotinaReconciliacao, definir, competencias }: PropsGestao) {
   const tipos = Object.entries(g.divergencias.porTipo).sort((a, b) => b[1] - a[1]);
   return (
     <section aria-labelledby="titulo-gestao" className="mt-8 space-y-5" data-testid="visao-gestao">
@@ -255,6 +276,8 @@ function Gestao({ g, competencia }: { g: NonNullable<Resposta['gestao']>; compet
         </h2>
         <p className="text-sm text-texto-secundario">Sempre o escritório todo{competencia ? ` · competência ${competencia}` : ''}. Divergências, atrasos e guias vencidas sem informação de pagamento valem para todas as competências.</p>
       </div>
+
+      <Reconciliacao competencia={chaveCompetencia} rotina={rotinaReconciliacao} definir={definir} competencias={competencias} />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <CartaoNumero rotulo="Empresas ativas" valor={g.visaoGeral.empresasAtivas} icone={<Building2 />} cor="cinza" />
@@ -413,8 +436,142 @@ function Gestao({ g, competencia }: { g: NonNullable<Resposta['gestao']>; compet
   );
 }
 
+interface RespostaReconciliacao {
+  competencia: { chave: string; rotulo: string } | null;
+  tipoRotina: { id: string; nome: string; codigo: string } | null;
+  esperadas: number;
+  contagens: Record<CategoriaReconciliacao, number>;
+  classificadas: number;
+  fecha: boolean;
+  naoClassificadas: {
+    empresa: { id: string; razaoSocial: string; cnpj: string };
+    rotinas: { id: string; nome: string; status: string; evidencia: string; responsavel: string | null; motivo: string }[];
+  }[];
+}
+
+/** Na ordem da especificação; a precedência (quem ganha quando há mais de uma) está em CATEGORIAS_RECONCILIACAO. */
+const CARTOES_RECONCILIACAO = [
+  { chave: 'IDENTIFICADO', cor: 'verde', icone: <FileCheck2 /> },
+  { chave: 'AGUARDANDO_DOCUMENTO', cor: 'ambar', icone: <FileUp /> },
+  { chave: 'SEM_EVIDENCIA', cor: 'vermelho', icone: <FileSearch /> },
+  { chave: 'DIVERGENCIA', cor: 'vermelho', icone: <ShieldAlert /> },
+] as const;
+
+/**
+ * Bloco 8.3 — reconciliação da competência: as empresas esperadas (ativas, com a rotina na competência)
+ * divididas em categorias exclusivas. A soma precisa fechar; o que sobra aparece como "Não classificadas", com a lista.
+ * Cada número abre o painel com a mesma regra.
+ */
+function Reconciliacao({ competencia, rotina, definir, competencias }: { competencia: string; rotina: string; definir: (m: Record<string, string>) => void; competencias: { ano: number; mes: number; rotulo: string }[] }) {
+  const tipos = useQuery({ queryKey: ['interno', 'tipos-rotina'], queryFn: () => api.get<TipoRotina[]>('/interno/tipos-rotina'), staleTime: 300_000 });
+  const { data, isLoading, error, refetch } = useQuery({
+    queryKey: ['interno', 'reconciliacao', competencia, rotina],
+    queryFn: () => api.get<RespostaReconciliacao>(`/interno/visao-geral/reconciliacao${qs({ competencia, tipoRotinaId: rotina })}`),
+    placeholderData: (a) => a,
+  });
+  const painel = (filtro: FiltroReconciliacao) => `/interno${qs({ competencia: data?.competencia?.chave, tipoRotinaId: data?.tipoRotina?.id, reconciliacao: filtro, minhaCarteira: 'false' })}`;
+  const n = data?.contagens;
+  const diferenca = n?.NAO_CLASSIFICADA ?? 0;
+
+  return (
+    <Cartao
+      className="scroll-mt-20"
+      titulo={
+        <div>
+          <h3 className="flex items-center gap-2 text-base font-semibold text-texto">
+            <Scale className="h-4 w-4 text-destaque" /> Reconciliação da competência
+          </h3>
+          <p className="text-xs text-texto-secundario">Empresas ativas com a rotina na competência. Cada empresa entra uma vez, pela primeira regra que se aplica: divergência aberta › aguardando documento › documento identificado › sem evidência.</p>
+        </div>
+      }
+      acoes={
+        <>
+          <select className="campo-input w-52" aria-label="Rotina da reconciliação" value={data?.tipoRotina?.id ?? rotina} onChange={(e) => definir({ rotinaReconciliacao: e.target.value })}>
+            {(tipos.data ?? []).map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.nome}
+              </option>
+            ))}
+          </select>
+          <select className="campo-input w-32" aria-label="Competência da reconciliação" value={data?.competencia?.chave ?? competencia} onChange={(e) => definir({ competencia: e.target.value })}>
+            {competencias.map((x) => {
+              const ch = `${x.ano}-${String(x.mes).padStart(2, '0')}`;
+              return (
+                <option key={ch} value={ch}>
+                  {x.rotulo}
+                </option>
+              );
+            })}
+          </select>
+        </>
+      }
+    >
+      <div data-testid="reconciliacao">
+        {isLoading ? (
+          <Carregando />
+        ) : error || !data || !n ? (
+          <EstadoErro erro={error} tentarNovamente={refetch} />
+        ) : !data.competencia || !data.tipoRotina ? (
+          <p className="text-sm text-texto-secundario">Nenhuma competência aberta para esta rotina.</p>
+        ) : (
+          <>
+            <div className={cx('grid grid-cols-2 gap-3 md:grid-cols-3', diferenca !== 0 ? 'xl:grid-cols-6' : 'xl:grid-cols-5')}>
+              <CartaoNumero rotulo={ROTULO_RECONCILIACAO.ESPERADAS} valor={data.esperadas} icone={<Building2 />} cor="cinza" para={painel('ESPERADAS')} ajuda={DESCRICAO_RECONCILIACAO.ESPERADAS} testid="reconciliacao-ESPERADAS" />
+              {CARTOES_RECONCILIACAO.map((c) => (
+                <CartaoNumero key={c.chave} rotulo={ROTULO_RECONCILIACAO[c.chave]} valor={n[c.chave]} icone={c.icone} cor={c.cor} para={painel(c.chave)} ajuda={DESCRICAO_RECONCILIACAO[c.chave]} testid={`reconciliacao-${c.chave}`} />
+              ))}
+              {diferenca !== 0 && (
+                <CartaoNumero rotulo={ROTULO_RECONCILIACAO.NAO_CLASSIFICADA} valor={diferenca} icone={<CircleAlert />} cor="ambar" para={painel('NAO_CLASSIFICADA')} ajuda={DESCRICAO_RECONCILIACAO.NAO_CLASSIFICADA} testid="reconciliacao-NAO_CLASSIFICADA" />
+              )}
+            </div>
+
+            <p className={cx('mt-3 flex flex-wrap items-center gap-1.5 text-sm tabular-nums', data.fecha ? 'text-sucesso' : 'text-atencao')} data-testid="reconciliacao-soma">
+              {data.fecha ? <CheckCircle2 className="h-4 w-4" /> : <CircleAlert className="h-4 w-4" />}
+              <span>
+                {CARTOES_RECONCILIACAO.map((c) => n[c.chave]).join(' + ')} = <strong>{data.classificadas}</strong> de <strong>{data.esperadas}</strong> esperadas
+                {data.fecha ? ' · a soma fecha.' : ` · a soma não fecha: ${diferenca} empresa(s) não classificada(s).`}
+              </span>
+              <span className="text-xs text-texto-secundario">
+                {data.tipoRotina.nome} · competência {data.competencia.rotulo}
+              </span>
+            </p>
+
+            {data.naoClassificadas.length > 0 && (
+              <div id="nao-classificadas" className="mt-4 scroll-mt-20 rounded-lg border border-atencao-borda" data-testid="lista-nao-classificadas">
+                <p className="border-b border-atencao-borda bg-atencao-fundo px-4 py-2 text-sm font-medium text-atencao">
+                  Não classificadas ({data.naoClassificadas.length}): {DESCRICAO_RECONCILIACAO.NAO_CLASSIFICADA.toLowerCase()}
+                </p>
+                <ul className="divide-y divide-borda">
+                  {data.naoClassificadas.map((e) => (
+                    <li key={e.empresa.id} className="px-4 py-2.5" data-testid="nao-classificada">
+                      <p className="font-medium text-texto">
+                        {e.empresa.razaoSocial} <span className="font-mono text-xs font-normal text-texto-secundario">{formatarCnpj(e.empresa.cnpj)}</span>
+                      </p>
+                      {e.rotinas.map((r) => (
+                        <p key={r.id} className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-texto-secundario">
+                          <Link to={`/interno/rotinas/${r.id}`} className="link">
+                            {r.nome}
+                          </Link>
+                          <BadgeStatusRotina status={r.status} />
+                          <BadgeEvidencia evidencia={r.evidencia} />
+                          <span>{r.motivo}</span>
+                          {r.responsavel && <span className="text-texto-terciario">· {r.responsavel}</span>}
+                        </p>
+                      ))}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </Cartao>
+  );
+}
+
 const CORES = {
-  verde: 'text-sucesso bg-sucesso-fundo ring-sucesso-borda',
+  verde:'text-sucesso bg-sucesso-fundo ring-sucesso-borda',
   indigo: 'text-andamento bg-andamento-fundo ring-andamento-borda',
   ambar: 'text-atencao bg-atencao-fundo ring-atencao-borda',
   vermelho: 'text-perigo bg-perigo-fundo ring-perigo-borda',
@@ -423,7 +580,7 @@ const CORES = {
 } as const;
 
 /** Cartão de número com atalho para a lista correspondente. */
-function CartaoNumero({ rotulo, valor, icone, cor, para, ajuda }: { rotulo: string; valor: number | string; icone: ReactNode; cor: keyof typeof CORES; para?: string; ajuda?: string }) {
+function CartaoNumero({ rotulo, valor, icone, cor, para, ajuda, testid = 'cartao-numero' }: { rotulo: string; valor: number | string; icone: ReactNode; cor: keyof typeof CORES; para?: string; ajuda?: string; testid?: string }) {
   const conteudo = (
     <>
       <span className={cx('flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ring-1 [&_svg]:h-5 [&_svg]:w-5', CORES[cor])}>{icone}</span>
@@ -434,15 +591,15 @@ function CartaoNumero({ rotulo, valor, icone, cor, para, ajuda }: { rotulo: stri
     </>
   );
   const classe = 'flex items-center gap-3 rounded-xl border border-borda bg-superficie p-4 text-left shadow-xs';
-  if (!para) return <div className={classe} title={ajuda} data-testid="cartao-numero">{conteudo}</div>;
+  if (!para) return <div className={classe} title={ajuda} data-testid={testid}>{conteudo}</div>;
   if (para.startsWith('#'))
     return (
-      <a href={para} className={cx(classe, 'transition hover:shadow-md')} title={ajuda} data-testid="cartao-numero">
+      <a href={para} className={cx(classe, 'transition hover:shadow-md')} title={ajuda} data-testid={testid}>
         {conteudo}
       </a>
     );
   return (
-    <Link to={para} className={cx(classe, 'transition hover:shadow-md')} title={ajuda} data-testid="cartao-numero">
+    <Link to={para} className={cx(classe, 'transition hover:shadow-md')} title={ajuda} data-testid={testid}>
       {conteudo}
     </Link>
   );

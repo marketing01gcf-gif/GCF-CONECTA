@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlarmClock, CalendarClock, CheckCircle2, ChevronRight, CircleAlert, FileText, FileUp, FileWarning, Hourglass, ListChecks, MessageSquareText, Wallet } from 'lucide-react';
+import { AlarmClock, BellDot, CalendarClock, CheckCircle2, ChevronRight, CircleAlert, FileText, FileUp, FileWarning, Hourglass, ListChecks, MessageSquareText, Wallet } from 'lucide-react';
 import { api, mensagemErro, qs } from '../../lib/api';
 import { useAuth } from '../../auth/AuthContext';
 import { formatarCnpj, formatarData, formatarMoeda } from '../../lib/formato';
-import { ROTULO_TIPO_ENTREGA } from '@shared/dominio';
+import { ROTULO_TIPO_ENTREGA, textoDocumentosNovos } from '@shared/dominio';
 import type { Dashboard as DadosDashboard, PainelCliente, RotinaCliente } from '../../lib/tiposRotinas';
 import { Alerta, Badge, Botao, CabecalhoPagina, Carregando, cx, EstadoErro, EstadoVazio, useToast } from '../../components/ui';
-import { BadgeAtrasada, BadgeEtapaCliente, BadgeStatusRotina, BadgeStatusSolicitacao } from '../../components/status';
+import { BadgeAtrasada, BadgeEtapaCliente, BadgeNovo, BadgeStatusRotina, BadgeStatusSolicitacao } from '../../components/status';
 import { ArquivosEntregaCliente, BadgeGuiaVencida, PagamentoGuiaCliente } from '../../components/pagamentos';
 import type { GuiaPendente } from '../../lib/tiposRotinas';
 
@@ -54,6 +54,8 @@ export function Dashboard() {
   if (error || !data) return <EstadoErro erro={error} tentarNovamente={refetch} />;
 
   const dependentes = data.rotinas.filter((r) => r.dependeDoCliente);
+  // Bloco 8.6 — documentos novos (todas as competências), só para quem vê entregas
+  const novos = empresa.capacidades.includes('entrega.visualizar') ? (data.resumo.documentosNovos ?? 0) : 0;
   const lista = filtro ? data.rotinas.filter(FILTROS[filtro]) : data.rotinas;
 
   return (
@@ -66,25 +68,32 @@ export function Dashboard() {
           </>
         }
         acoes={
-          data.competencias.length > 0 && (
-            <label className="flex items-center gap-2 text-sm text-texto-secundario">
-              Competência
-              <select
-                className="campo-input w-32"
-                value={data.competencia?.chave ?? ''}
-                onChange={(e) => {
-                  setParams({ competencia: e.target.value });
-                  setFiltro(null);
-                }}
-              >
-                {data.competencias.map((c) => (
-                  <option key={c.chave} value={c.chave}>
-                    {c.rotulo}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )
+          <>
+            {novos > 0 && (
+              <a href="#documentos-recentes" className="inline-flex items-center gap-1.5 rounded-full border border-info-borda bg-info-fundo px-3 py-1 text-sm font-medium text-info hover:underline" data-testid="contador-documentos-novos" title="Documentos disponibilizados pelo escritório que você ainda não abriu">
+                <BellDot className="h-4 w-4" /> {textoDocumentosNovos(novos)}
+              </a>
+            )}
+            {data.competencias.length > 0 && (
+              <label className="flex items-center gap-2 text-sm text-texto-secundario">
+                Competência
+                <select
+                  className="campo-input w-32"
+                  value={data.competencia?.chave ?? ''}
+                  onChange={(e) => {
+                    setParams({ competencia: e.target.value });
+                    setFiltro(null);
+                  }}
+                >
+                  {data.competencias.map((c) => (
+                    <option key={c.chave} value={c.chave}>
+                      {c.rotulo}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+          </>
         }
       />
 
@@ -245,7 +254,7 @@ function PainelDoCliente({ empresaId, painel, veEntregas, veDocumentos }: { empr
                     <Link to={`/empresas/${empresaId}/rotinas/${d.rotina.id}`} className="min-w-0 font-medium text-texto hover:text-destaque-hover">
                       {d.titulo}
                     </Link>
-                    {!d.visualizada && !d.substituida && <Badge cor="azul">Novo</Badge>}
+                    {d.novo && <BadgeNovo />}
                     {d.substituida && <span className="text-xs text-texto-secundario">(substituído)</span>}
                   </div>
                   <p className="text-xs text-texto-secundario">
@@ -363,7 +372,7 @@ function PainelDoCliente({ empresaId, painel, veEntregas, veDocumentos }: { empr
 
 function BlocoPainel({ titulo, icone, testid, acao, children }: { titulo: string; icone: React.ReactNode; testid: string; acao?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <section className="rounded-xl border border-borda bg-superficie shadow-xs" data-testid={testid} aria-label={titulo}>
+    <section id={testid} className="scroll-mt-20 rounded-xl border border-borda bg-superficie shadow-xs" data-testid={testid} aria-label={titulo}>
       <div className="flex items-center justify-between gap-2 border-b border-borda px-4 py-2.5">
         <h2 className="flex items-center gap-2 text-sm font-semibold text-texto [&_svg]:h-4 [&_svg]:w-4 [&_svg]:text-texto-terciario">
           {icone} {titulo}
@@ -457,6 +466,7 @@ function CartaoRotina({ r, empresaId, confirmando, aoConfirmar }: { r: RotinaCli
             <li key={e.id} className={cx('flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm', e.substituida && 'opacity-60')}>
               <span className="min-w-0">
                 <span className="font-medium text-texto">{e.titulo}</span>
+                {e.novo && <BadgeNovo className="ml-2" />}
                 {e.substituida && <span className="ml-2 text-xs text-texto-secundario">(substituída)</span>}
                 {e.bloqueio?.codigo === 'GUIA_VENCIDA' && <BadgeGuiaVencida />}
                 <span className="ml-2 text-xs text-texto-secundario">

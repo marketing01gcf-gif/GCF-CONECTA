@@ -102,16 +102,16 @@ export interface ArquivoInfo {
 }
 
 /** Botões de download/visualização de um arquivo (endpoint autenticado). */
-export function AcoesArquivo({ url, nome, previa = true, compacto }: { url: string; nome: string; previa?: boolean; compacto?: boolean }) {
+export function AcoesArquivo({ url, nome, previa = true, compacto, aoAbrir }: { url: string; nome: string; previa?: boolean; compacto?: boolean; aoAbrir?: () => void }) {
   const podePrevia = previa && PREVIA.test(nome);
   return (
     <span className="inline-flex items-center gap-1">
       {podePrevia && (
-        <a href={`${url}?inline=1`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-destaque hover:bg-destaque-suave" title={`Visualizar ${nome}`}>
+        <a href={`${url}?inline=1`} target="_blank" rel="noopener noreferrer" onClick={aoAbrir} className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-destaque hover:bg-destaque-suave" title={`Visualizar ${nome}`}>
           <Eye className="h-3.5 w-3.5" /> {!compacto && 'Ver'}
         </a>
       )}
-      <a href={url} className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-destaque hover:bg-destaque-suave" title={`Baixar ${nome}`} download>
+      <a href={url} onClick={aoAbrir} className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-destaque hover:bg-destaque-suave" title={`Baixar ${nome}`} download>
         <Download className="h-3.5 w-3.5" /> {!compacto && 'Baixar'}
       </a>
     </span>
