@@ -581,7 +581,8 @@ async function demonstrarDemandas(alfa: { id: string; cnpj: string }, padariaId:
 /**
  * Lote de demonstração enviado pelo Bruno (carteira dele), com um caso de cada resultado:
  * DAS conferido pelo conteúdo e recibo escaneado (só pelo nome) na mesma rotina, DAS de outro
- * período (incompatível), cópia do DAS (duplicado), documento sem padrão, inválido e de sistema.
+ * período (incompatível), cópia do DAS ("Já importado"), documento sem padrão, inválido e de sistema.
+ * 8.8: as guias identificadas ficam "Aguardando conferência" (tela Conferir guias), invisíveis ao cliente.
  * DAS SINTÉTICOS — sem valor fiscal.
  */
 async function demonstrarLote(brunoId: string) {
@@ -613,7 +614,7 @@ async function demonstrarLote(brunoId: string) {
       for (const x of arquivos) yield x;
     },
   });
-  console.log('Lote de documentos:', { total: r.lote.totalArquivos, identificados: r.lote.identificados, conferencia: r.lote.conferencia, duplicados: r.lote.duplicados, invalidos: r.lote.invalidos, ignorados: r.lote.ignorados });
+  console.log('Lote de documentos:', { total: r.lote.totalArquivos, identificados: r.lote.identificados, jaImportados: r.lote.jaImportados, semEmpresa: r.lote.semEmpresa, conferencia: r.lote.conferencia, duplicados: r.lote.duplicados, invalidos: r.lote.invalidos, ignorados: r.lote.ignorados });
 }
 
 async function main() {

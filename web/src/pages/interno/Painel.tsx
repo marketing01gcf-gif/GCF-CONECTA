@@ -342,6 +342,7 @@ export function Painel() {
                             )}
                             <BadgeAtrasada motivo={l.atraso} />
                             {dependeCliente && <Badge cor="ambar">Depende do cliente</Badge>}
+                            {!!l.aguardandoConferencia && <Badge cor="ambar">Guia aguardando conferência</Badge>}
                           </div>
                         </td>
                       </tr>

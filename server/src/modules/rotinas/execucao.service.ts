@@ -79,6 +79,9 @@ export async function detalheInterno(req: Request, id: string) {
       },
     },
   });
+  // 8.8 — quem conferiu a guia importada (antes de publicar)
+  const idsConferencia = [...new Set(r.entregas.map((e) => e.conferidaPorId).filter((x): x is string => !!x))];
+  const conferentes = new Map((idsConferencia.length ? await prisma.usuario.findMany({ where: { id: { in: idsConferencia } }, select: { id: true, nome: true } }) : []).map((u) => [u.id, u.nome]));
   return {
     ...r,
     competenciaRotulo: rotuloCompetencia(r.competencia),
@@ -95,7 +98,9 @@ export async function detalheInterno(req: Request, id: string) {
         : null,
     entregas: r.entregas.map((e) => ({
       ...e,
-      prontaParaEnvio: !e.canceladaEm && !e.disponibilizadaEm,
+      prontaParaEnvio: !e.canceladaEm && !e.disponibilizadaEm && !e.aguardandoConferencia,
+      aguardandoConferencia: !e.canceladaEm && !e.disponibilizadaEm && e.aguardandoConferencia,
+      conferidaPor: e.conferidaPorId ? { nome: conferentes.get(e.conferidaPorId) ?? '—' } : null,
       vencida: guiaVencida(e),
       arquivos: e.arquivos.map(arquivoPublico),
       comprovantes: e.comprovantes.map(arquivoPublico),

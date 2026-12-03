@@ -34,6 +34,7 @@ const ConfigRotinas = lazy(() => import('./pages/interno/rotinas/ConfigRotinas')
 const Competencias = lazy(() => import('./pages/interno/rotinas/Competencias').then((m) => ({ default: m.Competencias })));
 const Divergencias = lazy(() => import('./pages/interno/Divergencias').then((m) => ({ default: m.Divergencias })));
 const Conferencia = lazy(() => import('./pages/interno/Conferencia').then((m) => ({ default: m.Conferencia })));
+const ConferirGuias = lazy(() => import('./pages/interno/ConferirGuias').then((m) => ({ default: m.ConferirGuias })));
 const ImportacaoDemandas = lazy(() => import('./pages/interno/ImportacaoDemandas').then((m) => ({ default: m.ImportacaoDemandas })));
 const ImportacaoDocumentos = lazy(() => import('./pages/interno/ImportacaoDocumentos').then((m) => ({ default: m.ImportacaoDocumentos })));
 const PadroesDocumento = lazy(() => import('./pages/interno/PadroesDocumento').then((m) => ({ default: m.PadroesDocumento })));
@@ -151,6 +152,7 @@ export function App() {
             <Route path="/interno/documentos" element={<SomenteInterno><FilaDocumentos /></SomenteInterno>} />
             <Route path="/interno/divergencias" element={<SomenteInterno><Divergencias /></SomenteInterno>} />
             <Route path="/interno/conferencia" element={<SomenteInterno><Conferencia /></SomenteInterno>} />
+            <Route path="/interno/conferencia/guias" element={<SomenteInterno><ConferirGuias /></SomenteInterno>} />
             <Route path="/interno/demandas/importar" element={<SomenteInterno><ImportacaoDemandas /></SomenteInterno>} />
             <Route path="/interno/documentos/importar" element={<SomenteInterno><ImportacaoDocumentos /></SomenteInterno>} />
             <Route path="/interno/padroes-documento" element={<SomenteInterno><PadroesDocumento /></SomenteInterno>} />

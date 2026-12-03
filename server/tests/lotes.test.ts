@@ -49,7 +49,7 @@ describe('Bloco 4 — leitura do documento e análise do nome (funções puras)'
   it('conferência do conteúdo: confirma, contradiz ou fica parcial', async () => {
     const l = await lerDocumento(das('12345678000195'), 'pdf');
     expect(conferirConteudo(l, { cnpj: '12345678000195', ano: comp.ano, mes: comp.mes })).toMatchObject({ resultado: 'CONTEUDO', contradicoes: [] });
-    expect(conferirConteudo(l, { cnpj: '23456789000195', ano: comp.ano, mes: comp.mes }).contradicoes[0]).toContain('o nome do arquivo indica 23.456.789/0001-95');
+    expect(conferirConteudo(l, { cnpj: '23456789000195', ano: comp.ano, mes: comp.mes }).contradicoes[0]).toContain('o nome do arquivo indica 23.***.***/****-95');
     const semPeriodo = { ...l, periodo: null };
     expect(conferirConteudo(semPeriodo, { cnpj: '12345678000195', ano: comp.ano, mes: comp.mes }).resultado).toBe('PARCIAL');
   });
@@ -129,21 +129,29 @@ describe('Bloco 4 — importação de documentos em lote, conferência e disponi
     expect(resultados.nome).toMatchObject({ resultado: 'IDENTIFICADO', conferencia: 'APENAS_NOME' });
     expect(resultados.incompativel.resultado).toBe('INCOMPATIVEL');
     expect(resultados.incompativel.mensagem).toContain('O documento é do período');
-    expect(resultados.duplicado.resultado).toBe('DUPLICADO');
+    // 8.8: mesmo conteúdo, e o nome não aponta outra empresa/competência → "Já importado" (não vai para a conferência)
+    expect(resultados.duplicado.resultado).toBe('JA_IMPORTADO');
+    expect(resultados.duplicado.mensagem).toContain('Já importado');
     expect(resultados.invalido.resultado).toBe('INVALIDO');
     expect(resultados.sistema.resultado).toBe('IGNORADO');
     expect(resultados.semPadrao).toMatchObject({ resultado: 'CONFERENCIA' });
     expect(resultados.semPadrao.mensagem).toContain('prefixo');
+    expect(resultados.semEmpresa).toMatchObject({ resultado: 'SEM_EMPRESA' });
     expect(resultados.semEmpresa.mensagem).toContain('Empresa não cadastrada');
+    // CNPJ mascarado na mensagem do relatório
+    expect(resultados.semEmpresa.mensagem).toContain('55.***.***/****-');
+    expect(resultados.semEmpresa.mensagem).not.toContain(cnpj.novo.slice(2, 8));
 
     const lote = (await ana.post(`/api/interno/lotes/${loteId}/concluir`)).body;
-    expect(lote).toMatchObject({ status: 'CONCLUIDO', totalArquivos: 8, identificados: 2, conferencia: 3, duplicados: 1, invalidos: 1, ignorados: 1 });
+    expect(lote).toMatchObject({ status: 'CONCLUIDO', totalArquivos: 8, identificados: 2, conferencia: 2, duplicados: 0, jaImportados: 1, semEmpresa: 1, invalidos: 1, ignorados: 1 });
+    // Nenhuma empresa foi criada pela importação
+    expect(await prisma.empresa.count({ where: { cnpj: cnpj.novo } })).toBe(0);
     expect(await prisma.auditLog.count({ where: { acao: 'lote.concluido', entidadeId: loteId } })).toBe(1);
   });
 
-  it('entrega identificada fica pronta para envio, com valor/vencimento sugeridos e invisível ao cliente', async () => {
+  it('entrega identificada fica aguardando conferência, com valor/vencimento sugeridos e invisível ao cliente', async () => {
     const e = await prisma.entrega.findUniqueOrThrow({ where: { id: resultados.conteudo.entregaId! }, include: { arquivos: true } });
-    expect(e).toMatchObject({ origem: 'LOTE', conferencia: 'CONTEUDO', tipo: 'GUIA', titulo: `DAS ${String(comp.mes).padStart(2, '0')}/${comp.ano}`, valorCentavos: 98765, sugestaoPendente: true, disponibilizadaEm: null, loteId });
+    expect(e).toMatchObject({ origem: 'LOTE', conferencia: 'CONTEUDO', tipo: 'GUIA', titulo: `DAS ${String(comp.mes).padStart(2, '0')}/${comp.ano}`, valorCentavos: 98765, sugestaoPendente: true, disponibilizadaEm: null, loteId, aguardandoConferencia: true, conferidaEm: null });
     expect(e.vencimento?.toISOString().slice(0, 10)).toBe(vencimento.toISOString().slice(0, 10));
     expect(JSON.parse(e.leituraDocumento!).campos.numeroDocumento).toBe('07.20.26314.5873691-2');
     expect(e.arquivos).toHaveLength(1);
@@ -180,7 +188,7 @@ describe('Bloco 4 — importação de documentos em lote, conferência e disponi
     const item = await prisma.itemConferencia.findUniqueOrThrow({ where: { id } });
     expect(item).toMatchObject({ status: 'VINCULADO', chaveArmazenamento: null, rotinaCompetenciaId: ids.dasAlfa });
     const e = await prisma.entrega.findFirstOrThrow({ where: { rotinaCompetenciaId: ids.dasAlfa, origem: 'CONFERENCIA' }, include: { arquivos: true } });
-    expect(e).toMatchObject({ tipo: 'RELATORIO', titulo: 'Extrato do Simples Nacional', valorCentavos: 11111, sugestaoPendente: true, disponibilizadaEm: null });
+    expect(e).toMatchObject({ tipo: 'RELATORIO', titulo: 'Extrato do Simples Nacional', valorCentavos: 11111, sugestaoPendente: true, disponibilizadaEm: null, aguardandoConferencia: true });
     expect(e.arquivos[0].sha256).toBe(item.sha256);
   });
 
@@ -195,7 +203,7 @@ describe('Bloco 4 — importação de documentos em lote, conferência e disponi
     const r = await ana.post(`/api/interno/conferencia/${id}/reprocessar`);
     expect(r.body).toMatchObject({ resolvido: true });
     const e = await prisma.entrega.findFirstOrThrow({ where: { empresaId: nova.body.id } });
-    expect(e).toMatchObject({ origem: 'LOTE', conferencia: 'CONTEUDO' });
+    expect(e).toMatchObject({ origem: 'LOTE', conferencia: 'CONTEUDO', aguardandoConferencia: true });
     expect((await prisma.itemConferencia.findUniqueOrThrow({ where: { id } })).status).toBe('REPROCESSADO');
   });
 
@@ -223,7 +231,7 @@ describe('Bloco 4 — importação de documentos em lote, conferência e disponi
     expect((await enviar(ana, lote.id, [{ caminho: 'x.pdf', conteudo: das(cnpj.alfa) }])).status).toBe(404);
   });
 
-  it('disponibilização automática (configuração): só o que foi conferido pelo conteúdo', async () => {
+  it('8.8: mesmo com a disponibilização automática ligada, nada importado é publicado sem o "Conferir e publicar"', async () => {
     await prisma.configuracao.create({ data: { chave: 'entrega.disponibilizarAutomaticamente', valor: 'true' } });
     limparCacheConfig();
     const lote = (await bruno.post('/api/interno/lotes', {})).body;
@@ -231,15 +239,17 @@ describe('Bloco 4 — importação de documentos em lote, conferência e disponi
       { caminho: `SN_DAS_${cnpj.beta}_${AAAA_MM}.pdf`, conteudo: das(cnpj.beta) },
       { caminho: `SN_EXTRATO_${cnpj.beta}_${AAAA_MM}.pdf`, conteudo: pdfSemTexto().subarray(0) },
     ]);
-    expect(r.body.resultados[0]).toMatchObject({ resultado: 'IDENTIFICADO', conferencia: 'CONTEUDO', disponibilizada: true });
-    // PDF sem texto é idêntico ao recibo enviado antes → duplicado; nada de entrega nova
-    expect(r.body.resultados[1].resultado).toBe('DUPLICADO');
+    expect(r.body.resultados[0]).toMatchObject({ resultado: 'IDENTIFICADO', conferencia: 'CONTEUDO', disponibilizada: false });
+    // PDF sem texto é idêntico ao recibo enviado antes, para a mesma empresa e competência → "Já importado"; nada de entrega nova
+    expect(r.body.resultados[1].resultado).toBe('JA_IMPORTADO');
     const guia = await prisma.entrega.findUniqueOrThrow({ where: { id: r.body.resultados[0].entregaId } });
-    expect(guia.disponibilizadaEm).not.toBeNull();
-    expect((await prisma.rotinaCompetencia.findUniqueOrThrow({ where: { id: ids.dasBeta } })).status).toBe('DISPONIVEL');
-    const recibo = await prisma.entrega.findFirstOrThrow({ where: { rotinaCompetenciaId: ids.dasBeta, conferencia: 'APENAS_NOME' } });
-    expect(recibo.disponibilizadaEm).toBeNull();
-    expect(await prisma.notificacao.count({ where: { tipo: 'ENTREGA_DISPONIVEL' } })).toBe(1);
+    expect(guia).toMatchObject({ disponibilizadaEm: null, aguardandoConferencia: true });
+    expect((await prisma.rotinaCompetencia.findUniqueOrThrow({ where: { id: ids.dasBeta } })).status).not.toBe('DISPONIVEL');
+    expect(await prisma.notificacao.count({ where: { tipo: 'ENTREGA_DISPONIVEL' } })).toBe(0);
+    // O "Disponibilizar" comum também recusa a guia que aguarda conferência
+    const d = await bruno.post('/api/interno/entregas/disponibilizar', { entregaIds: [guia.id], confirmarSugestoes: true });
+    expect(d.body.disponibilizadas).toBe(0);
+    expect(d.body.ignoradas[0].motivo).toContain('Conferir e publicar');
     await prisma.configuracao.delete({ where: { chave: 'entrega.disponibilizarAutomaticamente' } });
     limparCacheConfig();
   });

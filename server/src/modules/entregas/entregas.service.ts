@@ -217,6 +217,11 @@ export async function disponibilizarEntregas(
       }
     }
     const liberadas = entregas.filter((e) => {
+      // 8.8 — documento importado só sai para o cliente pelo "Conferir e publicar" (quem e quando)
+      if (e.aguardandoConferencia) {
+        ignorar(e, 'Documento importado aguardando conferência: use "Conferir e publicar" na tela Conferir guias.');
+        return false;
+      }
       if (e.sugestaoPendente && !opcoes.confirmarSugestoes) {
         ignorar(e, 'Confirme o valor e o vencimento sugeridos pela leitura do documento.');
         return false;
@@ -229,7 +234,7 @@ export async function disponibilizarEntregas(
       const agora = new Date();
       await prisma.$transaction(async (tx) => {
         await tx.entrega.updateMany({
-          where: { id: { in: liberadas.map((e) => e.id) }, disponibilizadaEm: null, canceladaEm: null },
+          where: { id: { in: liberadas.map((e) => e.id) }, disponibilizadaEm: null, canceladaEm: null, aguardandoConferencia: false },
           data: { disponibilizadaEm: agora, disponibilizadaPorId: usuarioId, sugestaoPendente: false },
         });
         await levarParaDisponivel(tx, rotinaId, usuarioId, req ?? undefined);

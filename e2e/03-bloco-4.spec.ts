@@ -71,29 +71,26 @@ test.describe.serial('Bloco 4 — importação de documentos em lote e conferên
     await expect(linha(`SN_DAS_${incompativel.empresa.cnpj}_2026-11.pdf`)).toContainText('Incompatível');
     await expect(linha(`SN_DAS_${incompativel.empresa.cnpj}_2026-11.pdf`)).toContainText('O documento é do período 10/2026');
     await expect(linha('guia recebida por email.pdf')).toContainText('Conferência');
-    await expect(linha('Thumbs.db')).toContainText('Arquivo de sistema');
+    await expect(linha('Thumbs.db')).toContainText('Ignorado (sistema/relatório)');
+    await expect(linha(`SN_DAS_${identificada.empresa.cnpj}_2026-11.pdf`)).toContainText('aguardando conferência');
     await print(page, '41-fiscal1-resultado-do-lote');
   });
 
-  test('fiscal1: a entrega identificada fica pronta, com os valores lidos do PDF para confirmar e disponibilizar', async ({ page }) => {
+  test('fiscal1: a guia identificada fica aguardando conferência; "Conferir e publicar" mostra os valores lidos do PDF e publica', async ({ page }) => {
     await entrar(page, 'fiscal1@gcf.local');
-    await expect(page.getByLabel(/Documento não localizado \(\d+\)/)).toBeVisible(); // painel carregado
-    await page.getByLabel('Pronto para envio').click();
-    await expect(page.getByLabel('Pronto para envio')).toBeChecked();
-    const linha = page.getByRole('row').filter({ hasText: identificada.empresa.razaoSocial });
-    await expect(linha).toContainText('Documento pronto (aguardando envio)');
-    await linha.getByRole('link', { name: identificada.empresa.razaoSocial }).click();
-
+    // 8.8: guia importada não entra em "Pronto para envio" — fica aguardando conferência
+    await page.goto(`/interno/rotinas/${identificada.id}`);
     const entrega = page.locator('li').filter({ hasText: 'DAS 11/2026' }).first();
-    await expect(entrega).toContainText('Pronta para envio (não visível ao cliente)');
+    await expect(entrega).toContainText('Aguardando conferência (não visível ao cliente)');
     await expect(entrega).toContainText('Conferido pelo conteúdo');
     await expect(entrega).toContainText('Valor/vencimento sugeridos — confirmar');
     await expect(entrega).toContainText('Lido do documento — confirmado: CNPJ, período de apuração');
     await expect(entrega).toContainText('nº 07.20.26335.1234567-8');
+    await expect(entrega.getByRole('button', { name: 'Disponibilizar' })).toHaveCount(0);
     await expect(page.getByText('Documento: Identificado')).toBeVisible();
-    await print(page, '42-fiscal1-entrega-pronta-lida-do-pdf');
+    await print(page, '42-fiscal1-entrega-aguardando-conferencia');
 
-    // Se a rotina ainda aguarda o cliente, o fiscal inicia a apuração (com justificativa) antes de disponibilizar
+    // Se a rotina ainda aguarda o cliente, o fiscal inicia a apuração (com justificativa) antes de publicar
     const iniciar = page.getByRole('button', { name: 'Iniciar apuração' });
     if (await iniciar.count()) {
       await iniciar.click();
@@ -103,15 +100,24 @@ test.describe.serial('Bloco 4 — importação de documentos em lote e conferên
       await transicao.getByRole('button', { name: 'Confirmar' }).click();
       await expect(page.getByRole('dialog')).toHaveCount(0);
     }
-    await entrega.getByRole('button', { name: 'Disponibilizar' }).click();
-    const modal = page.getByRole('dialog');
-    await expect(modal).toContainText('Valor e vencimento foram lidos do documento');
-    await expect(modal.getByLabel('Valor')).toHaveValue('1543,21');
-    await print(page, '43-fiscal1-confirmar-valores-lidos');
-    await modal.getByRole('button', { name: 'Disponibilizar ao cliente' }).click();
+    await entrega.getByRole('button', { name: 'Conferir e publicar' }).click();
+    await expect(page.getByRole('heading', { name: 'Conferir guias importadas' })).toBeVisible();
+    const detalhe = page.getByTestId('detalhe-guia');
+    await expect(detalhe).toContainText(identificada.empresa.razaoSocial);
+    await expect(detalhe.getByTestId('valor-guia')).toHaveText('R$ 1.543,21');
+    await expect(detalhe.getByTestId('cnpj-guia')).toHaveText(/^\d{2}\.\*\*\*\.\*\*\*\/\*\*\*\*-\d{2}$/);
+    await expect(detalhe).toContainText('CNPJ confere');
+    await print(page, '43-fiscal1-conferir-guia-importada');
+    await detalhe.getByTestId('conferir-uma').click();
+    await expect(page.getByRole('dialog')).toContainText('o cliente é avisado');
+    await page.getByTestId('confirmar-publicacao').click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByText('Nenhuma guia aguardando conferência')).toBeVisible();
+
+    await page.goto(`/interno/rotinas/${identificada.id}`);
     await expect(entrega).toContainText('Disponível ao cliente');
-    await print(page, '44-fiscal1-entrega-disponibilizada');
+    await expect(entrega).toContainText('Conferida por Ana Fiscal');
+    await print(page, '44-fiscal1-guia-conferida-e-publicada');
   });
 
   test('fiscal1: na conferência de documentos, vê o arquivo, vincula o sem padrão e descarta o incompatível', async ({ page }) => {
@@ -150,7 +156,7 @@ test.describe.serial('Bloco 4 — importação de documentos em lote e conferên
     await expect(itemIncompativel).toHaveCount(0);
 
     await page.getByRole('tab', { name: 'Resolvidos' }).click();
-    await expect(page.getByRole('row').filter({ hasText: 'guia recebida por email.pdf' })).toContainText('criada como pronta para envio');
+    await expect(page.getByRole('row').filter({ hasText: 'guia recebida por email.pdf' })).toContainText('criada como aguardando conferência');
     await print(page, '48-fiscal1-conferencia-documentos-resolvidos');
 
     await page.goto('/interno/divergencias?status=RESOLVIDA');

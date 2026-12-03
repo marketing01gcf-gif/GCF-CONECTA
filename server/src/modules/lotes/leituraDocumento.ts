@@ -1,5 +1,5 @@
 import { extractText, getDocumentProxy } from 'unpdf';
-import { cnpjValido, formatarCnpj, normalizarCnpj } from '../../../../shared/cnpj';
+import { cnpjValido, normalizarCnpj, ocultarCnpj } from '../../../../shared/cnpj';
 import { rotuloCompetencia } from '../../../../shared/dominio';
 
 /**
@@ -190,7 +190,7 @@ export function conferirConteudo(l: LeituraDocumento, esperado: { cnpj: string; 
 
   if (l.cnpjs.length) {
     if (l.cnpjs.includes(esperado.cnpj)) confirmados.push('CNPJ');
-    else contradicoes.push(`O documento traz o CNPJ ${l.cnpjs.map(formatarCnpj).join(', ')}, mas o nome do arquivo indica ${formatarCnpj(esperado.cnpj)}.`);
+    else contradicoes.push(`O documento traz o CNPJ ${l.cnpjs.map(ocultarCnpj).join(', ')}, mas o nome do arquivo indica ${ocultarCnpj(esperado.cnpj)}.`);
   } else if (l.cnpjsBasicos.length) {
     if (l.cnpjsBasicos.includes(esperado.cnpj.slice(0, 8))) confirmados.push('CNPJ (raiz)');
     else naoEncontrados.push('CNPJ');

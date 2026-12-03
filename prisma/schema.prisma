@@ -243,6 +243,10 @@ model LoteDocumentos {
   invalidos     Int       @default(0)
   /// Arquivos de sistema (Thumbs.db, .DS_Store...) — contados e listados, não vão para a conferência
   ignorados     Int       @default(0)
+  /// 8.8 — mesmo arquivo (SHA-256) já importado para a mesma empresa e competência: não duplica
+  jaImportados  Int       @default(0)
+  /// 8.8 — CNPJ do nome sem empresa cadastrada no portal (vai para o relatório; nada é cadastrado)
+  semEmpresa    Int       @default(0)
   criadoEm      DateTime  @default(now())
   concluidoEm   DateTime?
 
@@ -654,6 +658,11 @@ model Entrega {
   lote                     LoteDocumentos?      @relation(fields: [loteId], references: [id], onDelete: SetNull)
   /// Resultado da leitura do documento (JSON: campos encontrados, conferência do CNPJ/período)
   leituraDocumento         String?
+  /// 8.8 — documento importado (lote/conferência) que só fica visível ao cliente depois do "Conferir e publicar"
+  aguardandoConferencia    Boolean              @default(false)
+  /// 8.8 — quem conferiu e quando (antes de publicar)
+  conferidaEm              DateTime?
+  conferidaPorId           String?
   // ── Pagamento (somente guias) — separado do status da rotina e do rastreio ──
   /// NAO_INFORMADO | INFORMADO | COMPROVANTE_ANEXADO | CONFERIDO | CONFIRMADO
   pagamentoStatus          String               @default("NAO_INFORMADO")

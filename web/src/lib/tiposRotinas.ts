@@ -125,6 +125,8 @@ export interface LinhaPainel {
   atraso: MotivoAtraso;
   entregas: number;
   prontasParaEnvio: number;
+  /** 8.8 — guias importadas aguardando o "Conferir e publicar" */
+  aguardandoConferencia?: number;
   etapa: string;
   evidencia: string;
   situacaoGestor: string;

@@ -8,7 +8,7 @@ import type { Paginado } from '../../lib/tipos';
 import { Abas, Alerta, Badge, Botao, CabecalhoPagina, Cartao, TabelaResponsiva, cx, type CorBadge } from '../../components/ui';
 import { CartaoResumo } from '../cliente/Dashboard';
 
-type Resultado = 'IDENTIFICADO' | 'CONFERENCIA' | 'INCOMPATIVEL' | 'DUPLICADO' | 'INVALIDO' | 'IGNORADO' | 'NAO_ENVIADO';
+type Resultado = 'IDENTIFICADO' | 'CONFERENCIA' | 'INCOMPATIVEL' | 'DUPLICADO' | 'INVALIDO' | 'IGNORADO' | 'JA_IMPORTADO' | 'SEM_EMPRESA' | 'NAO_ENVIADO';
 
 interface ResultadoArquivo {
   caminho: string;
@@ -32,6 +32,8 @@ interface Lote {
   identificados: number;
   conferencia: number;
   duplicados: number;
+  jaImportados: number;
+  semEmpresa: number;
   invalidos: number;
   ignorados: number;
   criadoEm: string;
@@ -40,12 +42,14 @@ interface Lote {
 }
 
 const ROTULO: Record<Resultado, [string, CorBadge]> = {
-  IDENTIFICADO: ['Identificado', 'verde'],
+  IDENTIFICADO: ['Identificado — aguardando conferência', 'verde'],
   CONFERENCIA: ['Conferência', 'ambar'],
   INCOMPATIVEL: ['Incompatível', 'vermelho'],
-  DUPLICADO: ['Duplicado', 'cinza'],
+  DUPLICADO: ['Duplicado em conflito', 'ambar'],
+  JA_IMPORTADO: ['Já importado', 'cinza'],
+  SEM_EMPRESA: ['Empresa não cadastrada', 'vermelho'],
   INVALIDO: ['Inválido', 'vermelho'],
-  IGNORADO: ['Arquivo de sistema', 'cinza'],
+  IGNORADO: ['Ignorado (sistema/relatório)', 'cinza'],
   NAO_ENVIADO: ['Não enviado', 'vermelho'],
 };
 
@@ -224,7 +228,7 @@ export function ImportacaoDocumentos() {
             )}
             {erro && <Alerta tipo="erro">{erro}</Alerta>}
             <p className="text-xs text-texto-secundario">
-              Nome esperado: <span className="font-mono">PREFIXO_CNPJ_AAAA-MM.pdf</span> (prefixos em <Link to="/interno/padroes-documento" className="link">Padrões de nome</Link>). Arquivos não identificados, inválidos, duplicados ou incompatíveis vão para a <Link to="/interno/conferencia?origem=DOCUMENTO" className="link">Conferência</Link>.
+              Nome esperado: <span className="font-mono">PREFIXO_CNPJ_AAAA-MM.pdf</span> (prefixos em <Link to="/interno/padroes-documento" className="link">Padrões de nome</Link>). A subpasta pode ter qualquer nome (ex.: a pasta da automação, <span className="font-mono">RAZÃO SOCIAL - MM.AAAA</span>). Tudo o que for identificado entra como <strong>aguardando conferência</strong> e só aparece ao cliente depois do <Link to="/interno/conferencia/guias" className="link">Conferir e publicar</Link>. A mesma guia importada de novo não duplica (“Já importado”). Arquivos não identificados, inválidos, em conflito ou incompatíveis vão para a <Link to="/interno/conferencia?origem=DOCUMENTO" className="link">Conferência</Link>.
             </p>
           </div>
         </Cartao>
@@ -232,11 +236,15 @@ export function ImportacaoDocumentos() {
         <div className="space-y-4 lg:col-span-2">
           {lote && (
             <Alerta tipo="sucesso" titulo="Lote concluído">
-              {lote.totalArquivos} arquivo(s): {lote.identificados} identificado(s), {lote.conferencia} na conferência, {lote.duplicados} duplicado(s), {lote.invalidos} inválido(s), {lote.ignorados} arquivo(s) de sistema.
+              <span data-testid="resumo-lote">
+                {lote.totalArquivos} arquivo(s): {lote.identificados} identificado(s) aguardando conferência, {lote.jaImportados} já importado(s), {lote.semEmpresa} sem empresa cadastrada, {lote.conferencia} na conferência, {lote.duplicados} duplicado(s) em conflito, {lote.invalidos} inválido(s), {lote.ignorados} ignorado(s).
+              </span>
               <span className="mt-1 flex flex-wrap gap-3">
-                <Link to="/interno?prontoParaEnvio=true" className="link">
-                  Ver prontos para envio no painel
-                </Link>
+                {lote.identificados > 0 && (
+                  <Link to={`/interno/conferencia/guias?lote=${lote.id}`} className="link">
+                    Conferir e publicar as guias deste lote
+                  </Link>
+                )}
                 <Link to="/interno/conferencia?origem=DOCUMENTO" className="link">
                   Abrir a conferência
                 </Link>
@@ -245,13 +253,20 @@ export function ImportacaoDocumentos() {
           )}
           {resultados && (
             <>
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+              {conta('SEM_EMPRESA') > 0 && (
+                <Alerta tipo="aviso" titulo="Relatório da importação: empresas não cadastradas">
+                  {conta('SEM_EMPRESA')} arquivo(s) de empresa(s) que não existe(m) no portal. Nada foi cadastrado automaticamente: cadastre a empresa (se for do escritório) e use “Reprocessar” na Conferência.
+                </Alerta>
+              )}
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
                 <CartaoResumo rotulo="Identificados" valor={conta('IDENTIFICADO')} icone={<FileCheck2 />} cor="verde" ativo={filtro === 'IDENTIFICADO'} aoClicar={() => alternar('IDENTIFICADO')} />
                 <CartaoResumo rotulo="Conferência" valor={conta('CONFERENCIA')} icone={<FileWarning />} cor="ambar" ativo={filtro === 'CONFERENCIA'} aoClicar={() => alternar('CONFERENCIA')} />
                 <CartaoResumo rotulo="Incompatíveis" valor={conta('INCOMPATIVEL')} icone={<FileWarning />} cor="vermelho" ativo={filtro === 'INCOMPATIVEL'} aoClicar={() => alternar('INCOMPATIVEL')} />
-                <CartaoResumo rotulo="Duplicados" valor={conta('DUPLICADO')} icone={<Files />} cor="cinza" ativo={filtro === 'DUPLICADO'} aoClicar={() => alternar('DUPLICADO')} />
+                <CartaoResumo rotulo="Já importados" valor={conta('JA_IMPORTADO')} icone={<Files />} cor="cinza" ativo={filtro === 'JA_IMPORTADO'} aoClicar={() => alternar('JA_IMPORTADO')} />
+                <CartaoResumo rotulo="Sem empresa" valor={conta('SEM_EMPRESA')} icone={<FileWarning />} cor="vermelho" ativo={filtro === 'SEM_EMPRESA'} aoClicar={() => alternar('SEM_EMPRESA')} />
+                <CartaoResumo rotulo="Em conflito" valor={conta('DUPLICADO')} icone={<Files />} cor="ambar" ativo={filtro === 'DUPLICADO'} aoClicar={() => alternar('DUPLICADO')} />
                 <CartaoResumo rotulo="Inválidos" valor={conta('INVALIDO') + conta('NAO_ENVIADO')} icone={<FileWarning />} cor="vermelho" ativo={filtro === 'INVALIDO'} aoClicar={() => alternar('INVALIDO')} />
-                <CartaoResumo rotulo="De sistema" valor={conta('IGNORADO')} icone={<Files />} cor="cinza" ativo={filtro === 'IGNORADO'} aoClicar={() => alternar('IGNORADO')} />
+                <CartaoResumo rotulo="Ignorados" valor={conta('IGNORADO')} icone={<Files />} cor="cinza" ativo={filtro === 'IGNORADO'} aoClicar={() => alternar('IGNORADO')} />
               </div>
               <Cartao titulo={`Resultado por arquivo (${resultados.length})`} semPadding>
                 <TabelaResponsiva>
@@ -265,7 +280,7 @@ export function ImportacaoDocumentos() {
                     </thead>
                     <tbody className="divide-y divide-borda">
                       {visiveis.slice(0, 500).map((r, i) => (
-                        <tr key={`${r.caminho}-${i}`} className={cx(r.resultado === 'INCOMPATIVEL' && 'bg-perigo-fundo/50', r.resultado === 'CONFERENCIA' && 'bg-atencao-fundo/45')}>
+                        <tr key={`${r.caminho}-${i}`} className={cx((r.resultado === 'INCOMPATIVEL' || r.resultado === 'SEM_EMPRESA') && 'bg-perigo-fundo/50', (r.resultado === 'CONFERENCIA' || r.resultado === 'DUPLICADO') && 'bg-atencao-fundo/45')}>
                           <td className="max-w-xs">
                             <p className="font-medium break-all text-texto">{r.nome}</p>
                             <p className="text-xs break-all text-texto-secundario">{r.caminho}</p>
@@ -273,7 +288,6 @@ export function ImportacaoDocumentos() {
                           <td>
                             <Badge cor={ROTULO[r.resultado][1]}>{ROTULO[r.resultado][0]}</Badge>
                             {r.conferencia && <p className="mt-1 text-xs text-texto-secundario">{CONFERENCIA_ROTULO[r.conferencia] ?? r.conferencia}</p>}
-                            {r.disponibilizada && <p className="mt-1 text-xs text-sucesso">disponibilizada automaticamente</p>}
                           </td>
                           <td className="text-sm">
                             {r.empresa && <p className="font-medium">{r.empresa}</p>}
@@ -302,7 +316,9 @@ export function ImportacaoDocumentos() {
                       <th>Arquivos</th>
                       <th>Identificados</th>
                       <th>Conferência</th>
-                      <th>Duplicados</th>
+                      <th>Já importados</th>
+                      <th>Sem empresa</th>
+                      <th>Em conflito</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-borda">
@@ -316,6 +332,8 @@ export function ImportacaoDocumentos() {
                         <td className="text-center">{l.totalArquivos}</td>
                         <td className="text-center">{l.identificados}</td>
                         <td className="text-center">{l.conferencia}</td>
+                        <td className="text-center">{l.jaImportados}</td>
+                        <td className="text-center">{l.semEmpresa}</td>
                         <td className="text-center">{l.duplicados}</td>
                       </tr>
                     ))}

@@ -131,9 +131,14 @@ export async function painel(usuarioId: string, visualizaTudo: boolean, f: Filtr
   };
 }
 
-/** Rotinas com entrega "pronta para envio" (identificada, ainda não visível ao cliente). */
+/** Rotinas com entrega "pronta para envio" (identificada, ainda não visível ao cliente). Importadas aguardando conferência ficam de fora (8.8). */
 export function filtroProntoParaEnvio(): Prisma.RotinaCompetenciaWhereInput {
-  return { entregas: { some: { canceladaEm: null, disponibilizadaEm: null } } };
+  return { entregas: { some: { canceladaEm: null, disponibilizadaEm: null, aguardandoConferencia: false } } };
+}
+
+/** 8.8 — rotinas com guia importada aguardando o "Conferir e publicar". */
+export function filtroAguardandoConferencia(): Prisma.RotinaCompetenciaWhereInput {
+  return { entregas: { some: { canceladaEm: null, disponibilizadaEm: null, aguardandoConferencia: true } } };
 }
 
 /** Rotinas com arquivo novo do cliente aguardando validação da equipe. */
@@ -148,7 +153,7 @@ export const incluirLinhaPainel = {
   responsavel: { select: { id: true, nome: true } },
   competencia: true,
   solicitacoes: { select: { status: true } },
-  entregas: { where: { canceladaEm: null }, select: { tipo: true, disponibilizadaEm: true, visualizadaEm: true, baixadaEm: true, canceladaEm: true, substituidaEm: true, pagamentoStatus: true, controlePagamento: true } },
+  entregas: { where: { canceladaEm: null }, select: { tipo: true, aguardandoConferencia: true, disponibilizadaEm: true, visualizadaEm: true, baixadaEm: true, canceladaEm: true, substituidaEm: true, pagamentoStatus: true, controlePagamento: true } },
   divergencias: { where: { status: 'ABERTA' }, select: { gravidade: true } },
 } satisfies Prisma.RotinaCompetenciaInclude;
 
@@ -175,7 +180,9 @@ export function linhaPainel(r: LinhaBruta, dataHoje: Date, calendario?: (local: 
     confirmadoEm: r.confirmadoEm,
     atraso: motivoAtraso(r, dataHoje),
     entregas: r.entregas.length,
-    prontasParaEnvio: r.entregas.filter((e) => !e.disponibilizadaEm).length,
+    prontasParaEnvio: r.entregas.filter((e) => !e.disponibilizadaEm && !e.aguardandoConferencia).length,
+    /** 8.8 — guias importadas que ainda esperam o "Conferir e publicar" */
+    aguardandoConferencia: r.entregas.filter((e) => !e.disponibilizadaEm && e.aguardandoConferencia).length,
     etapa: etapaReal({ status: r.status, entregas: r.entregas.map(paraEtapa) }),
     evidencia: r.evidencia,
     situacaoGestor: r.situacaoGestor,

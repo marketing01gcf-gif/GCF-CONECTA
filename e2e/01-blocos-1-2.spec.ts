@@ -12,7 +12,8 @@ test.describe.serial('Blocos 1 e 2 — responsabilidade por grupo, evidência e 
     // Administrador abre o painel vendo todo o escritório
     await expect(page.getByRole('heading', { name: 'Painel de apuração fiscal' })).toBeVisible();
     await expect(page.getByLabel('Somente minha carteira')).not.toBeChecked();
-    await expect(page.getByRole('button', { name: /Prontos para envio/ }).locator('span.text-2xl')).toHaveText('5');
+    // 8.8: as guias do lote de demonstração aguardam conferência e não contam como "prontas para envio"
+    await expect(page.getByRole('button', { name: /Prontos para envio/ }).locator('span.text-2xl')).toHaveText('4');
     await print(page, '00-admin-painel-escritorio-inteiro');
     await page.goto('/interno/grupos');
     const linha = page.getByRole('row', { name: /Grupo Exemplo Participações/ });

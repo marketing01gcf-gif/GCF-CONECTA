@@ -30,7 +30,7 @@ export const DESCRICAO_CONFIG: Record<ChaveConfig, string> = {
   'competencia.aberturaAutomatica': 'Abrir automaticamente a competência anterior no dia 1º de cada mês',
   'retencao.anosArquivos': 'Prazo de guarda dos arquivos (anos)',
   'retencao.exclusaoAutomatica': 'Excluir automaticamente arquivos após o prazo de guarda',
-  'entrega.disponibilizarAutomaticamente': 'Disponibilizar ao cliente, sem ação do fiscal, os documentos identificados pelo conteúdo e sem divergência',
+  'entrega.disponibilizarAutomaticamente': 'Sem efeito desde o 8.8: documentos importados (lote/automação) só chegam ao cliente pelo "Conferir e publicar" (tela Conferir guias)',
   'entrega.diasAntesVencimento': 'Data recomendada de entrega ao cliente: pelo menos N dias antes do vencimento (regra geral do escritório; a preferência da empresa pode antecipar)',
 };
 

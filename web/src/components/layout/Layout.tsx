@@ -8,6 +8,7 @@ import {
   CalendarDays,
   ChevronDown,
   ClipboardCheck,
+  FileCheck2,
   FileSpreadsheet,
   FileStack,
   FolderInput,
@@ -95,7 +96,8 @@ export function Layout() {
     if (tem('painel.visualizar')) itens.push({ para: '/interno/visao-geral', rotulo: 'Visão geral', icone: <LayoutDashboard className={i} /> });
     if (tem('painel.visualizar')) itens.push({ para: '/interno', rotulo: 'Painel de apuração', icone: <Gauge className={i} />, fim: true, ativoEm: /^\/interno\/rotinas\/[^/]+/ });
     if (tem('painel.visualizar')) itens.push({ para: '/interno/divergencias', rotulo: 'Divergências', icone: <TriangleAlert className={i} /> });
-    if (tem('conferencia.operar')) itens.push({ para: '/interno/conferencia', rotulo: 'Conferência', icone: <Inbox className={i} /> });
+    if (tem('conferencia.operar')) itens.push({ para: '/interno/conferencia', rotulo: 'Conferência', icone: <Inbox className={i} />, fim: true });
+    if (tem('entrega.publicar')) itens.push({ para: '/interno/conferencia/guias', rotulo: 'Conferir guias', icone: <FileCheck2 className={i} /> });
     if (tem('documento.analisar')) itens.push({ para: '/interno/documentos', rotulo: 'Análise de documentos', icone: <ClipboardCheck className={i} />, fim: true });
     if (tem('empresa.visualizar')) itens.push({ para: '/interno/empresas', rotulo: 'Empresas', icone: <Building2 className={i} /> });
     if (tem('rotina.configurar')) itens.push({ para: '/interno/rotinas', rotulo: 'Configuração de rotinas', icone: <ListChecks className={i} />, fim: true });

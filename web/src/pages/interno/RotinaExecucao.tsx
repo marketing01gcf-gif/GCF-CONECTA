@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Ban, Lock, Send, TriangleAlert, Upload } from 'lucide-react';
+import { ArrowLeft, Ban, Lock, Send, ShieldCheck, TriangleAlert, Upload } from 'lucide-react';
 import { api, mensagemErro } from '../../lib/api';
 import { useAuth } from '../../auth/AuthContext';
 import { formatarCnpj, formatarData, formatarDataHora, formatarMoeda, parseMoeda } from '../../lib/formato';
@@ -67,6 +67,10 @@ export interface DetalheInterno {
       origem: string;
       leituraDocumento: string | null;
       prontaParaEnvio: boolean;
+      /** 8.8 — guia importada que só fica visível ao cliente depois do "Conferir e publicar" */
+      aguardandoConferencia: boolean;
+      conferidaEm: string | null;
+      conferidaPor: { nome: string } | null;
       arquivos: ArquivoInfo[];
     })[];
 }
@@ -106,6 +110,7 @@ export function RotinaExecucao() {
   // Publicar direto ao cliente exige "Em andamento"; preparar (pronta para envio) é possível em qualquer status.
   const podePublicar = r.podeOperar && tem('entrega.publicar');
   const prontas = r.entregas.filter((e) => e.prontaParaEnvio);
+  const aguardandoConferencia = r.entregas.filter((e) => e.aguardandoConferencia);
   const guiasValidas: GuiaValida[] = r.entregas.filter((e) => e.tipo === 'GUIA' && e.disponibilizadaEm && !e.canceladaEm && !e.substituidaEm);
 
   return (
@@ -194,6 +199,21 @@ export function RotinaExecucao() {
             semPadding
             acoes={podePublicar && <Botao tamanho="sm" variante="sucesso" icone={<Upload className="h-4 w-4" />} onClick={() => setPublicar(true)}>Publicar entrega</Botao>}
           >
+            {aguardandoConferencia.length > 0 && (
+              <div className="border-b border-borda px-4 py-2" data-testid="alerta-aguardando-conferencia">
+                <Alerta tipo="aviso">
+                  {aguardandoConferencia.length} guia(s) importada(s) <strong>aguardando conferência</strong>: não aparece(m) ao cliente nem gera(m) aviso até alguém da equipe usar &quot;Conferir e publicar&quot;.
+                  {tem('entrega.publicar') && (
+                    <>
+                      {' '}
+                      <Link to={`/interno/conferencia/guias?rotina=${r.id}`} className="link">
+                        Ir para Conferir guias
+                      </Link>
+                    </>
+                  )}
+                </Alerta>
+              </div>
+            )}
             {prontas.length > 0 && (
               <div className="border-b border-borda px-4 py-2">
                 <Alerta tipo="info">
@@ -222,6 +242,8 @@ export function RotinaExecucao() {
                             <Badge cor="vermelho">Cancelada: {e.motivoCancelamento}</Badge>
                           ) : e.substituidaEm ? (
                             <Badge cor="cinza">Substituída por guia atualizada</Badge>
+                          ) : e.aguardandoConferencia ? (
+                            <Badge cor="ambar">Aguardando conferência (não visível ao cliente)</Badge>
                           ) : e.prontaParaEnvio ? (
                             <Badge cor="marca">Pronta para envio (não visível ao cliente)</Badge>
                           ) : (
@@ -231,11 +253,19 @@ export function RotinaExecucao() {
                           {e.conferencia === 'APENAS_NOME' && <Badge cor="ambar">Conferido apenas pelo nome</Badge>}
                           {e.conferencia === 'CONTEUDO' && <Badge cor="verde">Conferido pelo conteúdo</Badge>}
                           {e.conferencia === 'PARCIAL' && <Badge cor="ambar">Conferido parcialmente</Badge>}
-                          {e.prontaParaEnvio && e.substituiEntregaId && <Badge cor="indigo">Substituirá a guia anterior ao ser disponibilizada</Badge>}
+                          {(e.prontaParaEnvio || e.aguardandoConferencia) && e.substituiEntregaId && <Badge cor="indigo">Substituirá a guia anterior ao ser disponibilizada</Badge>}
+                          {e.conferidaEm && <Badge cor="verde">Conferida por {e.conferidaPor?.nome ?? '—'} em {formatarDataHora(e.conferidaEm)}</Badge>}
                         </div>
                         <ResumoLeitura json={e.leituraDocumento} />
                       </div>
                       <div className="flex gap-1">
+                        {e.aguardandoConferencia && r.podeOperar && tem('entrega.publicar') && (
+                          <Link to={`/interno/conferencia/guias?rotina=${r.id}`}>
+                            <Botao tamanho="sm" variante="sucesso" icone={<ShieldCheck className="h-3.5 w-3.5" />}>
+                              Conferir e publicar
+                            </Botao>
+                          </Link>
+                        )}
                         {e.prontaParaEnvio && r.podeOperar && tem('entrega.publicar') && (
                           <Botao tamanho="sm" variante="sucesso" icone={<Send className="h-3.5 w-3.5" />} onClick={() => setDisponibilizar(e)}>
                             Disponibilizar

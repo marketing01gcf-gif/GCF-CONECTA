@@ -5,17 +5,15 @@ import JSZip from 'jszip';
 import { prisma } from '../../lib/prisma';
 import { erro } from '../../lib/erros';
 import { env } from '../../config/env';
-import { cnpjValido, formatarCnpj, normalizarCnpj } from '../../../../shared/cnpj';
+import { cnpjValido, normalizarCnpj, ocultarCnpj } from '../../../../shared/cnpj';
 import { ROTULO_TIPO_ENTREGA, TIPOS_ENTREGA, rotuloCompetencia, type MotivoConferencia, type TipoEntrega } from '../../../../shared/dominio';
 import { auditar } from '../auditoria/auditoria.service';
 import { emitir } from '../../lib/eventos';
 import { storage } from '../arquivos/storage.service';
 import { gravarArquivo } from '../arquivos/arquivos.service';
 import { TIPOS_PERMITIDOS } from '../arquivos/upload';
-import { obterConfig } from '../config/config.service';
 import { recalcularEvidencia, registrarVerificadorEvidencia } from '../evidencia/evidencia.service';
 import { reavaliarRotinas, registrarFonteDivergencias } from '../divergencias/divergencias.service';
-import { disponibilizarEntregas } from '../entregas/entregas.service';
 import { registrarItemConferencia, registrarTratadorConferencia, type ItemConferenciaDb } from '../conferencia/conferencia.service';
 import { exigirOperacao } from '../rotinas/execucao.service';
 import { guiaValidaUnica } from '../pagamentos/pagamentos.service';
@@ -26,16 +24,20 @@ import { exigirCnpjDaEmpresa } from '../isolamento/cnpjDocumento';
  * Importação de documentos em lote (Bloco 4) — pasta, vários arquivos ou ZIP.
  *
  * Para cada arquivo:
- *  1. arquivos de sistema (Thumbs.db, .DS_Store, __MACOSX...) → contados como ignorados;
+ *  1. arquivos de sistema (Thumbs.db, .DS_Store, __MACOSX...) e a pasta `_relatorios` da automação → ignorados (contados);
  *  2. tipo/assinatura inválidos → conferência (INVALIDO);
- *  3. mesmo SHA-256 de uma entrega existente → conferência (DUPLICADO), sem criar outra entrega;
- *  4. nome/caminho → padrão (prefixo), CNPJ e competência → rotina da empresa;
- *  5. conteúdo do PDF → confere CNPJ e período; contradição → conferência (INCOMPATIVEL);
- *  6. correspondência suficiente → Entrega "pronta para envio" + evidência IDENTIFICADA.
+ *  3. mesmo SHA-256 já importado (8.8): para a mesma empresa/competência → "Já importado" (não duplica);
+ *     o nome aponta outra empresa ou competência → conferência (DUPLICADO);
+ *  4. nome → padrão (prefixo), CNPJ e competência → rotina da empresa. A pasta só conta quando segue
+ *     /AAAA/MM/CNPJ/ (a pasta da automação, "<RAZÃO SOCIAL> - MM.AAAA", é ignorada);
+ *  5. CNPJ sem empresa no portal → "Empresa não cadastrada" no relatório (nada é cadastrado);
+ *  6. conteúdo do PDF → confere CNPJ e período; contradição → conferência (INCOMPATIVEL);
+ *  7. correspondência suficiente → Entrega "aguardando conferência" + evidência IDENTIFICADA.
+ *     8.8: nada importado fica visível ao cliente (nem notifica) antes do "Conferir e publicar".
  * Nada é ignorado em silêncio: tudo o que não vira entrega vai para a área de conferência.
  */
 
-export type ResultadoArquivoLote = 'IDENTIFICADO' | 'CONFERENCIA' | 'INCOMPATIVEL' | 'DUPLICADO' | 'INVALIDO' | 'IGNORADO';
+export type ResultadoArquivoLote = 'IDENTIFICADO' | 'CONFERENCIA' | 'INCOMPATIVEL' | 'DUPLICADO' | 'INVALIDO' | 'IGNORADO' | 'JA_IMPORTADO' | 'SEM_EMPRESA';
 
 export interface ResultadoArquivo {
   caminho: string;
@@ -93,6 +95,14 @@ export function ehArquivoDeSistema(caminho: string): boolean {
   return partes.some((p) => p === '__MACOSX') || ['thumbs.db', 'desktop.ini', '.ds_store'].includes(nome) || nome.startsWith('._') || nome.startsWith('~$');
 }
 
+/** 8.8 — relatórios que a automação de coleta grava junto das guias (pasta `_relatorios`): não são documentos. */
+export function ehRelatorioDaAutomacao(caminho: string): boolean {
+  return caminho
+    .split('/')
+    .slice(0, -1)
+    .some((p) => p.toLowerCase() === '_relatorios');
+}
+
 function cnpjDoTexto(t: string): string | null {
   const c = normalizarCnpj(t);
   return c.length === 14 && cnpjValido(c) ? c : null;
@@ -135,14 +145,15 @@ export function analisarNomeECaminho(caminho: string, padroes: PadraoCtx[]): Ana
   const nomeComp = tokens.map(competenciaDoTexto).find(Boolean) ?? null;
 
   const pastas = partes.slice(0, -1);
-  const pastaCnpj = pastas.map(cnpjDoTexto).find(Boolean) ?? null;
+  // 8.8: só conta a pasta que É um CNPJ (estrutura /AAAA/MM/CNPJ/); nomes como "<RAZÃO SOCIAL> - MM.AAAA" são ignorados
+  const pastaCnpj = pastas.filter((p) => /^[\d.\-\s]+$/.test(p)).map(cnpjDoTexto).find(Boolean) ?? null;
   let pastaComp: { ano: number; mes: number } | null = null;
   for (let i = 0; i < pastas.length - 1; i++) {
     if (/^20\d{2}$/.test(pastas[i]) && /^(0[1-9]|1[0-2])$/.test(pastas[i + 1])) pastaComp = { ano: Number(pastas[i]), mes: Number(pastas[i + 1]) };
   }
 
   const problemas: string[] = [];
-  if (nomeCnpj && pastaCnpj && nomeCnpj !== pastaCnpj) problemas.push(`O nome indica o CNPJ ${formatarCnpj(nomeCnpj)} e a pasta indica ${formatarCnpj(pastaCnpj)}.`);
+  if (nomeCnpj && pastaCnpj && nomeCnpj !== pastaCnpj) problemas.push(`O nome indica o CNPJ ${ocultarCnpj(nomeCnpj)} e a pasta indica ${ocultarCnpj(pastaCnpj)}.`);
   if (nomeComp && pastaComp && !mesmaCompetencia(nomeComp, pastaComp)) problemas.push(`O nome indica a competência ${rotuloCompetencia(nomeComp)} e a pasta indica ${rotuloCompetencia(pastaComp)}.`);
   return { padrao, cnpj: nomeCnpj ?? pastaCnpj, competencia: nomeComp ?? pastaComp, problemas };
 }
@@ -176,7 +187,18 @@ interface RotinaAlvo {
 
 type Decisao =
   | { tipo: 'ENTREGA'; rotina: RotinaAlvo; padrao: PadraoCtx; conferencia: Conferencia }
-  | { tipo: 'CONFERENCIA'; motivo: 'NAO_IDENTIFICADO' | 'INCOMPATIVEL'; mensagem: string; empresaId: string | null; rotina: RotinaAlvo | null; competencia: string | null; padrao: PadraoCtx | null; conferencia?: Conferencia };
+  | {
+      tipo: 'CONFERENCIA';
+      motivo: 'NAO_IDENTIFICADO' | 'INCOMPATIVEL';
+      mensagem: string;
+      empresaId: string | null;
+      rotina: RotinaAlvo | null;
+      competencia: string | null;
+      padrao: PadraoCtx | null;
+      conferencia?: Conferencia;
+      /** 8.8 — CNPJ do nome sem empresa no portal (vai para o relatório da importação; nada é cadastrado) */
+      semEmpresa?: string;
+    };
 
 export async function carregarPadroes(): Promise<PadraoCtx[]> {
   return prisma.padraoNomeDocumento.findMany({ where: { ativo: true }, select: { id: true, prefixo: true, tipoRotinaId: true, tipoEntrega: true, titulo: true, tipoRotina: { select: { nome: true, codigo: true } } } });
@@ -188,7 +210,7 @@ async function identificar(caminho: string, leitura: LeituraDocumento, padroes: 
   // Empresa sugerida pelo conteúdo, para ajudar a conferência (filtro de carteira e vínculo)
   const cnpjConteudo = leitura.cnpjs.length === 1 ? leitura.cnpjs[0] : null;
   const empresaPorConteudo = cnpjConteudo ? await prisma.empresa.findUnique({ where: { cnpj: cnpjConteudo }, select: { id: true } }) : null;
-  const naoIdentificado = (mensagem: string, extra: Partial<Extract<Decisao, { tipo: 'CONFERENCIA' }>> = {}): Decisao => ({
+  const naoIdentificado = (mensagem: string, extra: Partial<Extract<Decisao, { tipo: 'CONFERENCIA' }>> = {}): Extract<Decisao, { tipo: 'CONFERENCIA' }> => ({
     tipo: 'CONFERENCIA',
     motivo: 'NAO_IDENTIFICADO',
     mensagem,
@@ -204,7 +226,7 @@ async function identificar(caminho: string, leitura: LeituraDocumento, padroes: 
   if (!a.competencia) return naoIdentificado('Não foi possível identificar a competência (AAAA-MM) no nome nem na pasta do arquivo.');
 
   const empresa = await prisma.empresa.findUnique({ where: { cnpj: a.cnpj }, select: { id: true, razaoSocial: true, ativa: true } });
-  if (!empresa) return naoIdentificado(`Empresa não cadastrada no portal (CNPJ ${formatarCnpj(a.cnpj)}).`);
+  if (!empresa) return { ...naoIdentificado(`Empresa não cadastrada no portal (CNPJ ${ocultarCnpj(a.cnpj)}). Cadastre a empresa e use "Reprocessar" na conferência.`), semEmpresa: a.cnpj };
   if (!empresa.ativa) return naoIdentificado(`A empresa ${empresa.razaoSocial} está inativa no portal.`, { empresaId: empresa.id });
   const competencia = await prisma.competencia.findUnique({ where: { ano_mes: { ano: a.competencia.ano, mes: a.competencia.mes } } });
   if (!competencia) return naoIdentificado(`Competência ${rotuloCompetencia(a.competencia)} não aberta no portal.`, { empresaId: empresa.id });
@@ -270,7 +292,11 @@ interface ArquivoPreparado {
   chaveArmazenamento?: string;
 }
 
-/** Cria a entrega "pronta para envio" (e, se configurado, disponibiliza quando conferida pelo conteúdo). */
+/**
+ * Cria a entrega importada como "Aguardando conferência" (8.8): não aparece ao cliente e não notifica
+ * até alguém da equipe usar "Conferir e publicar" (guiasImportadas.service). A antiga disponibilização
+ * automática (`entrega.disponibilizarAutomaticamente`) não vale mais para documentos importados.
+ */
 async function criarEntregaPronta(p: {
   rotina: RotinaAlvo;
   tipo: string;
@@ -309,6 +335,7 @@ async function criarEntregaPronta(p: {
             leituraDocumento: p.leitura ? JSON.stringify(resumoLeitura(p.leitura, p.conferencia ?? undefined)) : null,
             substituiEntregaId,
             publicadoPorId: p.usuarioId,
+            aguardandoConferencia: true,
           },
         });
         const vinculo = { empresaId: p.rotina.empresaId, competenciaId: p.rotina.competenciaId, rotinaCompetenciaId: p.rotina.id, entregaId: e.id, origem: 'ESCRITORIO' as const, enviadoPorId: p.usuarioId };
@@ -333,7 +360,7 @@ async function criarEntregaPronta(p: {
             entidade: 'Entrega',
             entidadeId: e.id,
             empresaId: p.rotina.empresaId,
-            depois: { origem: p.origem, loteId: p.loteId, titulo: p.titulo, tipo: p.tipo, conferencia, arquivo: { nome: p.arquivo.nome, sha256: p.arquivo.sha256 } },
+            depois: { origem: p.origem, loteId: p.loteId, titulo: p.titulo, tipo: p.tipo, conferencia, aguardandoConferencia: true, arquivo: { nome: p.arquivo.nome, sha256: p.arquivo.sha256 } },
           },
           tx,
         );
@@ -347,17 +374,8 @@ async function criarEntregaPronta(p: {
     });
   emitir('entrega.preparada', { entregaId: entrega.id, rotinaId: p.rotina.id, empresaId: p.rotina.empresaId, tipo: p.tipo, origem: p.origem });
   await reavaliarRotinas([p.rotina.id]);
-
-  // Disponibilização automática (configuração): só documentos conferidos pelo CONTEÚDO e sem divergência
-  let disponibilizada = false;
-  if (conferencia === 'CONTEUDO' && (await obterConfig('entrega.disponibilizarAutomaticamente'))) {
-    const abertas = await prisma.divergencia.count({ where: { rotinaCompetenciaId: p.rotina.id, status: 'ABERTA', tipo: 'DOCUMENTO_INCOMPATIVEL' } });
-    if (abertas === 0) {
-      const r = await disponibilizarEntregas(null, { entregaIds: [entrega.id] }, { confirmarSugestoes: true, automatico: true });
-      disponibilizada = r.disponibilizadas > 0;
-    }
-  }
-  return { entrega, disponibilizada, conferencia };
+  // 8.8: nunca publica sozinho — a publicação é só pelo "Conferir e publicar" (quem e quando na auditoria)
+  return { entrega, disponibilizada: false, conferencia };
 }
 
 // ─────────── Processamento do lote ───────────
@@ -369,9 +387,11 @@ interface ContextoLote {
   padroes: PadraoCtx[];
 }
 
-async function contar(loteId: string, campo: 'identificados' | 'conferencia' | 'duplicados' | 'invalidos' | 'ignorados') {
+async function contar(loteId: string, campo: 'identificados' | 'conferencia' | 'duplicados' | 'invalidos' | 'ignorados' | 'jaImportados' | 'semEmpresa') {
   await prisma.loteDocumentos.update({ where: { id: loteId }, data: { totalArquivos: { increment: 1 }, [campo]: { increment: 1 } } });
 }
+
+const comp = (c: { ano: number; mes: number }) => `${c.ano}-${String(c.mes).padStart(2, '0')}`;
 
 export async function processarArquivo(ctx: ContextoLote, arq: ArquivoDoLote): Promise<ResultadoArquivo> {
   const caminho = normalizarCaminho(arq.caminho) || 'arquivo';
@@ -381,6 +401,10 @@ export async function processarArquivo(ctx: ContextoLote, arq: ArquivoDoLote): P
   if (ehArquivoDeSistema(caminho)) {
     await contar(ctx.loteId, 'ignorados');
     return { ...base, resultado: 'IGNORADO', mensagem: 'Arquivo de sistema (não é documento).' };
+  }
+  if (ehRelatorioDaAutomacao(caminho)) {
+    await contar(ctx.loteId, 'ignorados');
+    return { ...base, resultado: 'IGNORADO', mensagem: 'Relatório da automação de coleta (não é documento).' };
   }
   const hash = sha256(arq.conteudo);
   const invalido = async (mensagem: string) => {
@@ -406,24 +430,43 @@ export async function processarArquivo(ctx: ContextoLote, arq: ArquivoDoLote): P
   const tipo = validarConteudo(nome, arq.conteudo);
   if ('erro' in tipo) return invalido(tipo.erro);
 
-  // Já está (ou esteve) na conferência: só registra a nova ocorrência
-  const anterior = await prisma.itemConferencia.findUnique({ where: { chave: `documento:${hash}` } });
-  if (anterior) {
-    await registrarItemConferencia({ origem: 'DOCUMENTO', motivo: anterior.motivo as MotivoConferencia, chave: anterior.chave, titulo: anterior.titulo, mensagem: anterior.mensagem });
-    await contar(ctx.loteId, 'duplicados');
-    return { ...base, resultado: 'DUPLICADO', itemId: anterior.id, mensagem: anterior.status === 'PENDENTE' ? 'Este arquivo já está na área de conferência (envio repetido).' : `Este arquivo já foi tratado na conferência (${anterior.status.toLowerCase()}).` };
-  }
-  // Mesmo conteúdo de uma entrega existente → duplicado, sem segunda entrega
+  // 8.8 — mesmo conteúdo (SHA-256) de uma entrega existente: nunca cria outra entrega
   const original = await prisma.arquivo.findFirst({
     where: { sha256: hash, entregaId: { not: null }, entrega: { canceladaEm: null } },
-    select: { nomeOriginal: true, empresaId: true, rotinaCompetenciaId: true, entrega: { select: { titulo: true } }, empresa: { select: { razaoSocial: true } } },
+    select: {
+      nomeOriginal: true,
+      empresaId: true,
+      rotinaCompetenciaId: true,
+      entregaId: true,
+      entrega: { select: { titulo: true, aguardandoConferencia: true, disponibilizadaEm: true } },
+      empresa: { select: { razaoSocial: true, cnpj: true } },
+      rotinaCompetencia: { select: { competencia: { select: { ano: true, mes: true } } } },
+    },
   });
   if (original) {
-    const mensagem = `Mesmo conteúdo de "${original.nomeOriginal}", já identificado em ${original.empresa.razaoSocial} — ${original.entrega?.titulo ?? 'entrega'}. Nenhuma entrega nova foi criada.`;
+    const a = analisarNomeECaminho(caminho, ctx.padroes);
+    const outraEmpresa = !!a.cnpj && a.cnpj !== original.empresa.cnpj;
+    const compOriginal = original.rotinaCompetencia?.competencia ?? null;
+    const outraCompetencia = !!a.competencia && !!compOriginal && !mesmaCompetencia(a.competencia, compOriginal);
+    if (!outraEmpresa && !outraCompetencia) {
+      // Reimportação da mesma guia (mesma empresa/competência, ou o nome não diz outra coisa): "Já importado"
+      await contar(ctx.loteId, 'jaImportados');
+      const situacao = original.entrega?.disponibilizadaEm ? 'já publicada ao cliente' : original.entrega?.aguardandoConferencia ? 'aguardando conferência' : 'pronta para envio';
+      return {
+        ...base,
+        resultado: 'JA_IMPORTADO',
+        mensagem: `Já importado: mesma guia de ${original.empresa.razaoSocial} — ${original.entrega?.titulo ?? 'entrega'} (${situacao}). Nenhuma entrega nova foi criada.`,
+        entregaId: original.entregaId ?? undefined,
+        empresa: original.empresa.razaoSocial,
+      };
+    }
+    // Conflito: o mesmo conteúdo aparece com outra empresa ou competência no nome → conferência
+    const onde = [outraEmpresa ? `o CNPJ ${ocultarCnpj(a.cnpj!)}` : null, outraCompetencia ? `a competência ${rotuloCompetencia(a.competencia!)}` : null].filter(Boolean).join(' e ');
+    const mensagem = `Conteúdo idêntico ao de "${original.nomeOriginal}", já identificado em ${original.empresa.razaoSocial} — ${original.entrega?.titulo ?? 'entrega'}, mas o nome deste arquivo indica ${onde}. Nenhuma entrega nova foi criada: confira qual está certo.`;
     const { item } = await registrarItemConferencia({
       origem: 'DOCUMENTO',
       motivo: 'DUPLICADO',
-      chave: `documento:${hash}`,
+      chave: `documento:${hash}:conflito:${a.cnpj ?? '-'}:${a.competencia ? comp(a.competencia) : '-'}`,
       empresaId: original.empresaId,
       rotinaCompetenciaId: original.rotinaCompetenciaId,
       titulo: caminho,
@@ -440,6 +483,27 @@ export async function processarArquivo(ctx: ContextoLote, arq: ArquivoDoLote): P
     return { ...base, resultado: 'DUPLICADO', mensagem, itemId: item.id, empresa: original.empresa.razaoSocial };
   }
 
+  // Já está (ou esteve) na conferência: só registra a nova ocorrência — não duplica
+  const anterior = await prisma.itemConferencia.findUnique({ where: { chave: `documento:${hash}` } });
+  if (anterior) {
+    await prisma.itemConferencia.update({ where: { id: anterior.id }, data: { ocorrencias: { increment: 1 }, ultimaOcorrenciaEm: new Date() } });
+    const semEmpresa = anterior.status === 'PENDENTE' && (dadosDoItem(anterior) as { semEmpresa?: boolean }).semEmpresa;
+    if (semEmpresa) {
+      const cnpj = analisarNomeECaminho(anterior.caminho ?? caminho, ctx.padroes).cnpj;
+      const existe = cnpj ? await prisma.empresa.findUnique({ where: { cnpj }, select: { id: true } }) : null;
+      if (!existe) {
+        await contar(ctx.loteId, 'semEmpresa');
+        return { ...base, resultado: 'SEM_EMPRESA', itemId: anterior.id, mensagem: anterior.mensagem };
+      }
+    }
+    await contar(ctx.loteId, 'jaImportados');
+    const mensagem =
+      anterior.status === 'PENDENTE'
+        ? `Já importado: o arquivo já está na área de conferência${semEmpresa ? ' e a empresa já foi cadastrada — use "Reprocessar" na conferência' : ''}.`
+        : `Já importado: o arquivo já foi tratado na conferência (${anterior.status.toLowerCase()}).`;
+    return { ...base, resultado: 'JA_IMPORTADO', itemId: anterior.id, mensagem };
+  }
+
   const leitura = await lerDocumento(arq.conteudo, tipo.extensao);
   const decisao = await identificar(caminho, leitura, ctx.padroes);
   const arquivo: ArquivoPreparado = { nome, extensao: tipo.extensao, mime: tipo.mime, tamanho: arq.conteudo.length, sha256: hash, conteudo: arq.conteudo };
@@ -452,7 +516,7 @@ export async function processarArquivo(ctx: ContextoLote, arq: ArquivoDoLote): P
     return {
       ...base,
       resultado: 'IDENTIFICADO',
-      mensagem: `${titulo} — ${r.disponibilizada ? 'disponibilizada automaticamente' : 'pronta para envio'} (${como}).`,
+      mensagem: `${titulo} — aguardando conferência; não visível ao cliente até "Conferir e publicar" (${como}).`,
       entregaId: r.entrega.id,
       empresa: decisao.rotina.empresa,
       rotina: decisao.rotina.nome,
@@ -480,11 +544,16 @@ export async function processarArquivo(ctx: ContextoLote, arq: ArquivoDoLote): P
       mime: tipo.mime,
       tamanho: arq.conteudo.length,
       sha256: hash,
-      dados: { caminho, nome, extensao: tipo.extensao, padrao: decisao.padrao?.prefixo ?? null, tipoEntrega: decisao.padrao?.tipoEntrega ?? null, leitura: resumoLeitura(leitura, decisao.conferencia) },
+      dados: { caminho, nome, extensao: tipo.extensao, padrao: decisao.padrao?.prefixo ?? null, tipoEntrega: decisao.padrao?.tipoEntrega ?? null, leitura: resumoLeitura(leitura, decisao.conferencia), ...(decisao.semEmpresa ? { semEmpresa: true } : {}) },
     });
     if (decisao.rotina) {
       await prisma.$transaction((tx) => recalcularEvidencia(tx, decisao.rotina!.id));
       await reavaliarRotinas([decisao.rotina.id]);
+    }
+    if (decisao.semEmpresa) {
+      // 8.8 — relatório da importação: a empresa não existe no portal (nada é cadastrado sozinho)
+      await contar(ctx.loteId, 'semEmpresa');
+      return { ...base, resultado: 'SEM_EMPRESA', mensagem: decisao.mensagem, itemId: item.id };
     }
     await contar(ctx.loteId, 'conferencia');
     return { ...base, resultado: decisao.motivo === 'INCOMPATIVEL' ? 'INCOMPATIVEL' : 'CONFERENCIA', mensagem: decisao.mensagem, itemId: item.id, empresa: decisao.rotina?.empresa ?? null, rotina: decisao.rotina?.nome ?? null };
@@ -565,7 +634,17 @@ export async function concluirLote(req: Request | null, loteId: string) {
     acao: 'lote.concluido',
     entidade: 'LoteDocumentos',
     entidadeId: lote.id,
-    depois: { nome: lote.nome, total: lote.totalArquivos, identificados: lote.identificados, conferencia: lote.conferencia, duplicados: lote.duplicados, invalidos: lote.invalidos, ignorados: lote.ignorados },
+    depois: {
+      nome: lote.nome,
+      total: lote.totalArquivos,
+      identificados: lote.identificados,
+      conferencia: lote.conferencia,
+      duplicados: lote.duplicados,
+      jaImportados: lote.jaImportados,
+      semEmpresa: lote.semEmpresa,
+      invalidos: lote.invalidos,
+      ignorados: lote.ignorados,
+    },
   });
   emitir('lote.concluido', { loteId: lote.id, total: lote.totalArquivos, identificados: lote.identificados, conferencia: lote.conferencia, duplicados: lote.duplicados });
   return lote;
@@ -602,6 +681,7 @@ export async function obterLote(req: Request, id: string) {
           conferencia: true,
           disponibilizadaEm: true,
           canceladaEm: true,
+          aguardandoConferencia: true,
           rotinaCompetenciaId: true,
           empresa: { select: { razaoSocial: true } },
           arquivos: { select: { nomeOriginal: true } },
@@ -617,7 +697,7 @@ export async function obterLote(req: Request, id: string) {
 
 // ─────────── Conferência de documentos (vincular / reprocessar / ver arquivo) ───────────
 
-async function lerConteudoGuardado(chave: string): Promise<Buffer> {
+export async function lerConteudoGuardado(chave: string): Promise<Buffer> {
   const fluxo = await storage.abrir(chave);
   const partes: Buffer[] = [];
   for await (const p of fluxo) partes.push(Buffer.isBuffer(p) ? p : Buffer.from(p as Uint8Array));
@@ -677,7 +757,7 @@ registrarTratadorConferencia('DOCUMENTO', {
     });
     // O conteúdo passou a pertencer ao Arquivo da entrega
     await prisma.itemConferencia.update({ where: { id: item.id }, data: { chaveArmazenamento: null } });
-    return `Vinculado a ${rotina.empresa} — ${rotina.nome}: "${titulo}" criada como pronta para envio${r.disponibilizada ? ' e disponibilizada' : ''}.`;
+    return `Vinculado a ${rotina.empresa} — ${rotina.nome}: "${titulo}" criada como aguardando conferência (use "Conferir e publicar" para liberar ao cliente).`;
   },
 
   async reprocessar(req, item) {
@@ -704,7 +784,7 @@ registrarTratadorConferencia('DOCUMENTO', {
       arquivo: { nome: item.nomeArquivo ?? 'documento', extensao: d.extensao ?? 'pdf', mime: item.mime ?? 'application/pdf', tamanho: item.tamanho ?? conteudo.length, sha256: item.sha256 ?? sha256(conteudo), chaveArmazenamento: item.chaveArmazenamento },
     });
     await prisma.itemConferencia.update({ where: { id: item.id }, data: { chaveArmazenamento: null } });
-    return { resolvido: true, mensagem: `Identificado: ${decisao.rotina.empresa} — ${titulo} (pronta para envio).`, rotinaCompetenciaId: decisao.rotina.id };
+    return { resolvido: true, mensagem: `Identificado: ${decisao.rotina.empresa} — ${titulo} (aguardando conferência).`, rotinaCompetenciaId: decisao.rotina.id };
   },
 });
 

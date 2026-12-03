@@ -193,6 +193,31 @@ npm run build && npx playwright test e2e/01-blocos-1-2.spec.ts e2e/13-grupo-divi
 ```
 Prints do e2e: `e2e/prints/160` a `166-grupo-dividido-*.png` (e `03`/`04`/`05` para a exceção do Administrador).
 
+## Guias da automação: importar e conferir
+
+A automação de coleta grava as guias assim (a subpasta pode ter qualquer nome; o portal identifica pelo **nome do arquivo**):
+
+```
+<pasta escolhida>/
+  EMPRESA ALFA LTDA - 11.2026/SN_DAS_<CNPJ 14 dígitos>_2026-11.pdf
+  EMPRESA BETA LTDA - 11.2026/SN_DAS_<CNPJ 14 dígitos>_2026-11.pdf
+  _relatorios/...            (ignorada)
+```
+
+1. **Importar documentos** → "Pasta de documentos" → escolha a pasta → **Enviar e identificar**. Resultado por arquivo:
+   **Identificado — aguardando conferência**, **Já importado** (a mesma guia de novo: não duplica), **Empresa não cadastrada** (vai para o relatório; nada é cadastrado sozinho), **Em conflito** (mesmo conteúdo com outra empresa/competência no nome → Conferência), Incompatível, Inválido, Ignorado.
+2. **Conferir guias** (menu) → confira empresa, CNPJ (mascarado), competência, vencimento, valor e o PDF ao lado → **Conferir e publicar** (uma guia) ou marque várias → **Conferir e publicar marcadas**. Só então o cliente vê a guia e é avisado; quem conferiu e quando ficam na guia e na auditoria (`entrega.conferida`).
+3. CNPJ do PDF diferente do da empresa: a publicação é **bloqueada** (mesma checagem do isolamento). Rotina "Aguardando cliente": inicie a apuração antes de publicar.
+
+Regras e motivos: D177–D184 em `DECISOES.md`. Diagnóstico da leitura (somente leitura, valores mascarados): `npm run das:diagnostico -- <pasta>` (lê as subpastas).
+
+**Como testar** (só guias sintéticas)
+```bash
+npx vitest run server/tests/automacao.guias.test.ts server/tests/lotes.test.ts
+npm run build && npx playwright test e2e/03-bloco-4.spec.ts e2e/14-automacao-guias.spec.ts
+```
+Prints do e2e: `e2e/prints/42`–`44` (rotina → conferir → publicada) e `170` a `177-*.png` (importação da pasta da automação, "Já importado", cliente sem a guia, conferência lado a lado, guia retida por "Aguardando cliente", publicação e cliente com a guia).
+
 ## Deploy na Hostinger (Web App Node.js, upload de ZIP)
 
 1. **Gere o pacote** no seu computador:
