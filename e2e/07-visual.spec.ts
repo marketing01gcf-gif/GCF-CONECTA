@@ -31,7 +31,71 @@ test.describe.serial(`Identidade visual — prints (${ETAPA})`, () => {
   test('login', async ({ page }) => {
     await page.goto('/login');
     await expect(page.getByLabel('E-mail')).toBeVisible();
+    // Fundo de partículas: o mouse perto do canto superior esquerdo mostra a reação (linhas até o cursor)
+    if (ETAPA !== 'antes') {
+      await expect(page.getByTestId('fundo-particulas')).toHaveAttribute('data-estado', 'animado');
+      await page.mouse.move(260, 300);
+      await page.mouse.move(300, 330, { steps: 5 });
+      await page.waitForTimeout(400);
+    }
     await printVisual(page, '01-login');
+  });
+
+  test('fundo de partículas: só nas telas públicas, acompanha a janela, pausa com a aba oculta e fica estático com movimento reduzido', async ({ page }) => {
+    test.skip(ETAPA === 'antes', 'o fundo de partículas não existe no build anterior');
+    const fundo = page.getByTestId('fundo-particulas');
+    for (const rota of ['/login', '/cadastro', '/esqueci-senha']) {
+      await page.goto(rota);
+      await expect(fundo).toHaveCount(1);
+      await expect(fundo).toHaveAttribute('aria-hidden', 'true');
+      await expect(fundo).toHaveCSS('pointer-events', 'none');
+    }
+    await page.goto('/termos');
+    await expect(page.getByRole('heading', { name: /Termo de uso/ })).toBeVisible();
+    await expect(fundo).toHaveCount(0);
+
+    // O véu cobre todo o conteúdo (logo, cartão e textos de fora) com 80 px de folga para esmaecer
+    // (o canvas apaga as partículas nessa área e publica o retângulo em data-veu = "x,y,largura,altura")
+    await page.goto('/login');
+    await expect(fundo).toHaveAttribute('data-veu', /^-?\d+,-?\d+,\d+,\d+$/);
+    const [vx, vy, vl, va] = (await fundo.getAttribute('data-veu'))!.split(',').map(Number);
+    const logo = (await page.getByRole('img', { name: 'GCF' }).boundingBox())!;
+    const cartao = (await page.getByRole('heading', { name: 'Entrar' }).boundingBox())!;
+    const termo = (await page.getByRole('link', { name: 'Termo de uso e política de privacidade' }).boundingBox())!;
+    expect(vy).toBeLessThanOrEqual(logo.y - 80 + 1);
+    expect(vy + va).toBeGreaterThanOrEqual(termo.y + termo.height + 80 - 1);
+    expect(vx).toBeLessThanOrEqual(cartao.x - 80);
+    expect(vx + vl).toBeGreaterThanOrEqual(cartao.x + cartao.width + 80);
+
+    // Acompanha o tamanho da janela
+    await page.setViewportSize({ width: 800, height: 600 });
+    // (expressões em texto: o tsconfig do e2e não carrega os tipos do navegador)
+    const tamanho = `(() => { const c = document.querySelector('[data-testid="fundo-particulas"]'); return [c.clientWidth, c.clientHeight, c.width / window.devicePixelRatio]; })()`;
+    await expect.poll(() => page.evaluate(tamanho)).toEqual([800, 600, 800]);
+    await page.setViewportSize({ width: 1366, height: 900 });
+
+    // Pausa quando a aba fica oculta e volta quando fica visível
+    await expect(fundo).toHaveAttribute('data-estado', 'animado');
+    const visibilidade = (estado: 'hidden' | 'visible') =>
+      page.evaluate(`(() => {
+        Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => '${estado}' });
+        document.dispatchEvent(new Event('visibilitychange'));
+      })()`);
+    await visibilidade('hidden');
+    await expect(fundo).toHaveAttribute('data-estado', 'pausado');
+    await visibilidade('visible');
+    await expect(fundo).toHaveAttribute('data-estado', 'animado');
+
+    // Movimento reduzido: quadro estático
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/login');
+    await expect(fundo).toHaveAttribute('data-estado', 'estatico');
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+
+    // Depois de entrar, nenhuma tela interna tem o fundo
+    await entrar(page, 'fiscal1@gcf.local');
+    await expect(page.getByRole('link', { name: 'Visão geral' })).toBeVisible();
+    await expect(fundo).toHaveCount(0);
   });
 
   test('gestor: visão geral', async ({ page }) => {

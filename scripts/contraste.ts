@@ -2,10 +2,12 @@
 /**
  * Validação de contraste do tema (Bloco 8.1) — npm run contraste [-- --markdown]
  *
- * Lê os tokens de cor de web/src/index.css (@theme) e as cores das séries de web/src/lib/tema.ts
- * e confere cada par usado nas telas:
+ * Lê os tokens de cor de web/src/index.css (@theme) e as cores das séries e o véu das telas públicas
+ * de web/src/lib/tema.ts e confere cada par usado nas telas:
  *  - texto sobre fundo: WCAG AA, mínimo 4,5:1;
- *  - bordas de campos, foco, marcadores e séries de gráfico (elementos não textuais): mínimo 3:1.
+ *  - bordas de campos, foco, marcadores e séries de gráfico (elementos não textuais): mínimo 3:1;
+ *  - telas públicas: os textos fora do cartão contra o pior caso da rede de partículas
+ *    (cor "destaque" opaca embaixo do véu da cor "fundo").
  * Sai com código 1 se algum par ficar abaixo. --markdown imprime a tabela para o DECISOES.md.
  */
 import fs from 'node:fs';
@@ -48,6 +50,34 @@ export function lerTokens(css: string): Record<string, string> {
   const tokens: Record<string, string> = {};
   for (const m of css.matchAll(/--color-([a-z0-9-]+):\s*(#[0-9a-fA-F]{6})\s*;/g)) tokens[m[1]] = m[2].toLowerCase();
   return tokens;
+}
+
+/** Mistura (composição "source-over" em sRGB): a cor de cima com opacidade `alfa` sobre a de baixo. */
+export function misturar(cima: string, baixo: string, alfa: number) {
+  const rgb = (h: string) => { const n = parseInt(h.replace('#', ''), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+  const [c, b] = [rgb(cima), rgb(baixo)];
+  return '#' + c.map((v, i) => Math.round(v * alfa + b[i] * (1 - alfa)).toString(16).padStart(2, '0')).join('');
+}
+
+/** Opacidade do véu das telas públicas (VEU_TELA_PUBLICA = 0.85) de lib/tema.ts. */
+export function lerVeu(ts: string): number | null {
+  const m = ts.match(/export const VEU_TELA_PUBLICA = ([0-9.]+)/);
+  return m ? Number(m[1]) : null;
+}
+
+/** Margem de segurança sobre a opacidade do véu (o esmaecimento fica fora do conteúdo, mas a conta não depende disso). */
+export const MARGEM_VEU = 0.05;
+
+/** Textos fora do cartão nas telas públicas, sobre o pior caso da rede: "destaque" opaco sob o véu (com margem). */
+export function paresTelaPublica(tokens: Record<string, string>, veu: number): Par[] {
+  const efetivo = Math.max(0, veu - MARGEM_VEU);
+  const piorCaso = misturar(tokens.fundo, tokens.destaque, efetivo);
+  const uso = `tela pública, fora do cartão (pior caso: rede opaca sob véu de ${Math.round(efetivo * 100)}%)`;
+  return [
+    { frente: 'destaque', fundo: piorCaso, minimo: 4.5, uso: `${uso} — nome do portal, links` },
+    { frente: 'texto-secundario', fundo: piorCaso, minimo: 4.5, uso: `${uso} — subtítulo e rodapé` },
+    { frente: 'texto-terciario', fundo: piorCaso, minimo: 4.5, uso: `${uso} — termo de uso` },
+  ];
 }
 
 /** Cores das séries (SERIE = ['#..', ...]) de lib/tema.ts. */
@@ -103,8 +133,10 @@ export function verificarContraste(tokens: Record<string, string>, pares: Par[])
 /** Lê os arquivos do tema a partir da raiz do projeto e verifica todos os pares. */
 export function verificarTemaDoProjeto(raiz = process.cwd()) {
   const tokens = lerTokens(fs.readFileSync(path.join(raiz, 'web', 'src', 'index.css'), 'utf8'));
-  const series = lerSeries(fs.readFileSync(path.join(raiz, 'web', 'src', 'lib', 'tema.ts'), 'utf8'));
-  return verificarContraste(tokens, paresDoTema(series));
+  const tema = fs.readFileSync(path.join(raiz, 'web', 'src', 'lib', 'tema.ts'), 'utf8');
+  const veu = lerVeu(tema);
+  if (veu === null) throw new Error('VEU_TELA_PUBLICA não encontrado em web/src/lib/tema.ts');
+  return verificarContraste(tokens, [...paresDoTema(lerSeries(tema)), ...paresTelaPublica(tokens, veu)]);
 }
 
 function principal() {
@@ -113,7 +145,7 @@ function principal() {
   if (process.argv.includes('--markdown')) {
     console.log('| Frente | Fundo | Razão | Mínimo | Uso |\n|---|---|---|---|---|');
     for (const r of resultado)
-      console.log(`| ${r.frente.startsWith('#') ? r.corFrente : `${r.frente} \`${r.corFrente}\``} | ${r.fundo} \`${r.corFundo}\` | ${r.razao.toFixed(2).replace('.', ',')}:1 | ${String(r.minimo).replace('.', ',')}:1 | ${r.uso} |`);
+      console.log(`| ${r.frente.startsWith('#') ? r.corFrente : `${r.frente} \`${r.corFrente}\``} | ${r.fundo.startsWith('#') ? `rede sob o véu (pior caso) \`${r.corFundo}\`` : `${r.fundo} \`${r.corFundo}\``} | ${r.razao.toFixed(2).replace('.', ',')}:1 | ${String(r.minimo).replace('.', ',')}:1 | ${r.uso} |`);
   } else {
     console.table(resultado.map((r) => ({ frente: r.frente, fundo: r.fundo, razao: r.razao, minimo: r.minimo, resultado: r.ok ? 'ok' : 'FALHA' })));
   }

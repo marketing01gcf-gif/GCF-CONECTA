@@ -118,7 +118,10 @@ test.describe.serial('Blocos 1 e 2 — responsabilidade por grupo, evidência e 
     await print(page, '11-cliente7-notificacao');
 
     await page.goto('/');
+    // Painel carregado antes do clique; depois, a rotina aberta (o painel também lista "Simples Nacional / DAS 11/2026" em documentos recentes)
+    await expect(page.getByRole('heading', { name: 'Meu Acompanhamento Fiscal' })).toBeVisible();
     await page.getByRole('link', { name: 'Simples Nacional / DAS', exact: true }).click();
+    await expect(page).toHaveURL(/\/rotinas\//);
     await expect(page.getByText('Simples Nacional / DAS 11/2026', { exact: true })).toBeVisible();
     await print(page, '12-cliente7-guia-disponivel');
 

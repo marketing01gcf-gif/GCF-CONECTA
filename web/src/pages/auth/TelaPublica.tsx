@@ -1,10 +1,18 @@
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { FundoParticulas } from '../../components/FundoParticulas';
 
+/**
+ * Moldura das telas públicas (login, cadastro, recuperar/definir senha e MFA): fundo azul-marinho
+ * com a rede de partículas. A área do conteúdo (logo, cartão e textos de fora) é protegida: o próprio
+ * canvas apaga as partículas ali (véu), para manter a leitura dos textos fora do cartão (o cartão é opaco).
+ */
 export function TelaPublica({ titulo, subtitulo, children, rodape }: { titulo: string; subtitulo?: ReactNode; children: ReactNode; rodape?: ReactNode }) {
+  const conteudo = useRef<HTMLDivElement>(null);
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-gradient-to-b from-superficie to-fundo px-4 py-10">
-      <div className="w-full max-w-md">
+    <div className="relative flex min-h-screen flex-col items-center justify-center overflow-x-hidden bg-fundo px-4 py-10">
+      <FundoParticulas protegido={conteudo} />
+      <div ref={conteudo} className="relative w-full max-w-md">
         <div className="mb-6 flex flex-col items-center text-center">
           <img src="/logo.svg" alt="GCF" className="mb-3 h-14 w-14" />
           <p className="text-sm font-semibold tracking-wide text-destaque uppercase">Portal de Acompanhamento Fiscal</p>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { lerSeries, lerTokens, paresDoTema, razaoContraste, verificarContraste, verificarTemaDoProjeto } from '../../scripts/contraste';
+import { lerSeries, lerTokens, lerVeu, misturar, paresDoTema, paresTelaPublica, razaoContraste, verificarContraste, verificarTemaDoProjeto } from '../../scripts/contraste';
 
 describe('Tema escuro — contraste (Bloco 8.1)', () => {
   it('calcula a razão de contraste WCAG', () => {
@@ -14,6 +14,23 @@ describe('Tema escuro — contraste (Bloco 8.1)', () => {
     expect(lerSeries("export const SERIE = ['#338ced', '#E76624'] as const;")).toEqual(['#338ced', '#e76624']);
   });
 
+  it('mistura cores e lê o véu das telas públicas', () => {
+    expect(misturar('#ffffff', '#000000', 1)).toBe('#ffffff');
+    expect(misturar('#ffffff', '#000000', 0)).toBe('#000000');
+    expect(misturar('#ffffff', '#000000', 0.5)).toBe('#808080');
+    expect(lerVeu('export const VEU_TELA_PUBLICA = 0.85;')).toBe(0.85);
+    expect(lerVeu('nada')).toBeNull();
+  });
+
+  it('telas públicas: textos fora do cartão passam AA mesmo com a rede opaca sob o véu', () => {
+    const resultado = verificarTemaDoProjeto().filter((r) => r.uso.startsWith('tela pública'));
+    expect(resultado.map((r) => r.frente)).toEqual(['destaque', 'texto-secundario', 'texto-terciario']);
+    expect(resultado.every((r) => r.ok && r.minimo === 4.5)).toBe(true);
+    // sem véu, o pior caso (destaque opaco) não daria leitura ao texto terciário: o véu é necessário
+    const semVeu = verificarContraste({ fundo: '#0b1220', destaque: '#5cb6ff', 'texto-terciario': '#8798b3', 'texto-secundario': '#a9b7cd' }, paresTelaPublica({ fundo: '#0b1220', destaque: '#5cb6ff' }, 0.05));
+    expect(semVeu.find((r) => r.frente === 'texto-terciario')?.ok).toBe(false);
+  });
+
   it('aponta par abaixo do mínimo e token inexistente', () => {
     const [r] = verificarContraste({ a: '#8a8a8a', b: '#ffffff' }, [{ frente: 'a', fundo: 'b', minimo: 4.5, uso: 'teste' }]);
     expect(r.ok).toBe(false);
@@ -22,7 +39,7 @@ describe('Tema escuro — contraste (Bloco 8.1)', () => {
 
   it('todos os pares do tema atendem AA (texto 4,5:1; bordas, foco, marcadores e séries 3:1)', () => {
     const resultado = verificarTemaDoProjeto();
-    expect(resultado.length).toBe(paresDoTema(['#000000', '#000000', '#000000']).length);
+    expect(resultado.length).toBe(paresDoTema(['#000000', '#000000', '#000000']).length + 3);
     expect(resultado.filter((r) => !r.ok)).toEqual([]);
     // o texto principal, secundário e terciário são lidos em todos os planos
     for (const frente of ['texto', 'texto-secundario', 'texto-terciario'])
