@@ -593,9 +593,9 @@ export function useToast() {
 }
 
 // ─────────── Diversos ───────────
-export function ItemDefinicao({ rotulo, children }: { rotulo: ReactNode; children: ReactNode }) {
+export function ItemDefinicao({ rotulo, children, className }: { rotulo: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <div>
+    <div className={className}>
       <dt className="text-xs font-medium tracking-wide text-texto-secundario uppercase">{rotulo}</dt>
       <dd className="mt-0.5 text-sm text-texto">{children}</dd>
     </div>

@@ -218,6 +218,23 @@ npm run build && npx playwright test e2e/03-bloco-4.spec.ts e2e/14-automacao-gui
 ```
 Prints do e2e: `e2e/prints/42`–`44` (rotina → conferir → publicada) e `170` a `177-*.png` (importação da pasta da automação, "Já importado", cliente sem a guia, conferência lado a lado, guia retida por "Aguardando cliente", publicação e cliente com a guia).
 
+## E-mails de contato e confirmação de e-mail (8.4)
+
+- **Cadastro/ficha da empresa**: campo **E-mails de contato** (um por linha ou separados por vírgula). Na **planilha de empresas**, coluna opcional `emails_contato` (vários separados por vírgula; acrescenta à lista; em branco não altera).
+- Os contatos **não recebem nada** do portal: servem só para reconhecer o pedido de acesso. O e-mail de contato de uma empresa nunca vale para outra.
+- **Acessos de clientes**: pedido feito com um e-mail de contato da empresa aparece com **"E-mail confere com o cadastro"** (e se o e-mail já foi confirmado) e o botão **"Aprovar como Responsável"** (um clique).
+- **Confirmação do e-mail**: ao criar a conta, o cliente recebe um link (vale 48 h). Até confirmar, vê o aviso "Confirme seu e-mail" com **Reenviar link**. A página `/confirmar-email` confirma no clique.
+- **Configurações → "Aprovar automaticamente, como Responsável…"** (`vinculo.aprovarAutomaticoPorEmail`, **desligada** por padrão). Ligada, aprova sozinho o pedido de perfil Responsável feito com e-mail **confirmado** que está nos contatos **daquela** empresa (também ao confirmar o e-mail, se o pedido estava em análise). A resposta ao cliente continua neutra; ele é avisado por "Acesso aprovado" e a equipe por "Acesso aprovado automaticamente".
+
+Regras e motivos: D185–D189 em `DECISOES.md`.
+
+**Como testar** (dados sintéticos)
+```bash
+npx vitest run server/tests/emailsContato.test.ts
+npm run build && npx playwright test e2e/15-emails-contato.spec.ts
+```
+Prints: `e2e/prints/180` a `190-*.png` (ficha e cadastro com contatos, configuração, selo + um clique, aviso "Confirme seu e-mail", confirmação, resposta neutra, acesso aprovado pelo e-mail de contato).
+
 ## Deploy na Hostinger (Web App Node.js, upload de ZIP)
 
 1. **Gere o pacote** no seu computador:

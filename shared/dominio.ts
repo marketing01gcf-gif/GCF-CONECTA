@@ -57,7 +57,7 @@ export type StatusUsuario = (typeof STATUS_USUARIO)[number];
 export const STATUS_VINCULO = ['SOLICITADO', 'APROVADO', 'RECUSADO', 'REVOGADO'] as const;
 export type StatusVinculo = (typeof STATUS_VINCULO)[number];
 
-export const ORIGENS_VINCULO = ['CONVITE', 'CODIGO', 'SOLICITACAO', 'ESCRITORIO'] as const;
+export const ORIGENS_VINCULO = ['CONVITE', 'CODIGO', 'SOLICITACAO', 'ESCRITORIO', 'EMAIL_CONTATO'] as const;
 export type OrigemVinculo = (typeof ORIGENS_VINCULO)[number];
 
 export const REGIMES = ['SIMPLES_NACIONAL', 'LUCRO_PRESUMIDO', 'LUCRO_REAL', 'MEI'] as const;
@@ -225,6 +225,7 @@ export const ROTULO_ORIGEM_VINCULO: Record<OrigemVinculo, string> = {
   CODIGO: 'Código de convite',
   SOLICITACAO: 'Solicitação',
   ESCRITORIO: 'Cadastrado pelo escritório',
+  EMAIL_CONTATO: 'Aprovado pelo e-mail de contato',
 };
 
 export const ROTULO_REGIME: Record<Regime, string> = {

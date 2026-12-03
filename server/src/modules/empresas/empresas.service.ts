@@ -21,6 +21,7 @@ import {
   type PedidoDivisao,
 } from './responsabilidade.service';
 import { recalcularDatasRecomendadas } from '../preventivo/preventivo.service';
+import { definirEmailsContato, exigirEmailsContatoValidos } from './emailsContato.service';
 import type { PreferenciaEntrega } from '../../../../shared/dominio';
 
 export interface DadosEmpresa {
@@ -39,6 +40,8 @@ export interface DadosEmpresa {
   preferenciaEntregaTipo?: PreferenciaEntrega | null;
   preferenciaEntregaValor?: number | null;
   preferenciaEntregaObservacao?: string | null;
+  /** 8.4 — e-mails de contato (substitui a lista quando informado) */
+  emailsContato?: string[];
 }
 
 /** Valida a combinação tipo/valor da preferência de entrega. Retorna os campos normalizados. */
@@ -121,17 +124,22 @@ export async function obterEmpresa(id: string) {
         include: { usuario: { select: { id: true, nome: true, email: true, telefone: true, status: true, ultimoAcesso: true } } },
         orderBy: [{ status: 'asc' }, { criadoEm: 'desc' }],
       },
+      emailsContato: { select: { email: true }, orderBy: { email: 'asc' } },
     },
   });
   if (!e) throw erro.naoEncontrado('Empresa não encontrada.');
-  return e;
+  return { ...e, emailsContato: e.emailsContato.map((x) => x.email) };
 }
 
 /**
  * Cadastro manual. Empresa nova num grupo com responsável, sem responsável informado,
  * herda o responsável do grupo. Responsável diferente do grupo exige divisão autorizada.
  */
-export async function criarEmpresa(req: Request | undefined, dados: DadosEmpresa, divisao: PedidoDivisao = {}) {
+export async function criarEmpresa(req: Request | undefined, entrada: DadosEmpresa, divisao: PedidoDivisao = {}) {
+  // 8.4 — e-mails de contato ficam numa tabela própria (gravados junto, na mesma transação)
+  const { emailsContato, ...semEmails } = entrada;
+  let dados: Omit<DadosEmpresa, 'emailsContato'> = semEmails;
+  const emails = emailsContato !== undefined ? exigirEmailsContatoValidos(emailsContato) : [];
   const cnpj = normalizarCnpj(dados.cnpj);
   if (!cnpjValido(cnpj)) throw erro.requisicao('CNPJ inválido.');
   if (await prisma.empresa.findUnique({ where: { cnpj } })) throw erro.conflito('Já existe uma empresa com este CNPJ.');
@@ -164,14 +172,19 @@ export async function criarEmpresa(req: Request | undefined, dados: DadosEmpresa
     });
     await registrarMudancaEmpresa(tx, req, { empresaId: e.id, anteriorId: null, origem: 'CADASTRO', motivoDivisao, ...marcaReorganizacao(decisao) });
     await registrarGrupoMantido(tx, req, decisao, 'CADASTRO', e.id);
+    if (emails.length) await definirEmailsContato(req, e.id, emails, tx);
     return e;
   });
   await vincularSolicitacoesOrfas(empresa.id, cnpj);
-  await auditar({ req, acao: 'empresa.criada', entidade: 'Empresa', entidadeId: empresa.id, empresaId: empresa.id, depois: dados });
+  await auditar({ req, acao: 'empresa.criada', entidade: 'Empresa', entidadeId: empresa.id, empresaId: empresa.id, depois: { ...dados, ...(emails.length ? { emailsContato: emails } : {}) } });
   return empresa;
 }
 
-export async function atualizarEmpresa(req: Request | undefined, id: string, dados: Partial<DadosEmpresa>, divisao: PedidoDivisao = {}) {
+export async function atualizarEmpresa(req: Request | undefined, id: string, entrada: Partial<DadosEmpresa>, divisao: PedidoDivisao = {}) {
+  // 8.4 — e-mails de contato: tabela própria, na mesma transação (auditoria própria: empresa.emails_contato)
+  const { emailsContato, ...semEmails } = entrada;
+  let dados: Partial<Omit<DadosEmpresa, 'emailsContato'>> = semEmails;
+  const emails = emailsContato !== undefined ? exigirEmailsContatoValidos(emailsContato) : undefined;
   const atual = await prisma.empresa.findUnique({ where: { id } });
   if (!atual) throw erro.naoEncontrado('Empresa não encontrada.');
   if (dados.cnpj !== undefined) {
@@ -227,6 +240,7 @@ export async function atualizarEmpresa(req: Request | undefined, id: string, dad
     });
     await registrarMudancaEmpresa(tx, req, { empresaId: id, anteriorId: atual.responsavelFiscalId, origem: 'FICHA', motivoDivisao, ...marcaReorganizacao(decisao) });
     await registrarGrupoMantido(tx, req, decisao, 'FICHA');
+    if (emails !== undefined) await definirEmailsContato(req, id, emails, tx);
     return tx.empresa.findUniqueOrThrow({ where: { id } });
   });
   const antes: Record<string, unknown> = {};

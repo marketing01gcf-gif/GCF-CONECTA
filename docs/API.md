@@ -44,6 +44,8 @@ API REST/JSON servida pelo mesmo processo Node, em `/api`. Ela é usada pela int
 | POST | `/senha/esqueci` | `{ email }`: resposta sempre neutra |
 | POST | `/senha/redefinir` | `{ token, senha }` → `{ mensagem, rotaLogin }`: encerra todas as sessões; `rotaLogin` é a tela de login do usuário (`/login` ou `/equipe/login`) |
 | POST | `/senha/alterar` | `{ senhaAtual, novaSenha }`: encerra as outras sessões |
+| POST | `/email/enviar-confirmacao` | (logado) envia/reenvia o link de confirmação do e-mail (clientes) → `{ enviado, jaConfirmado, mensagem }`. O link anterior deixa de valer. |
+| POST | `/email/confirmar` | `{ token }` (público) → `{ confirmado, jaConfirmado, mensagem }`; link inválido/expirado → 422 `TOKEN_INVALIDO`. Com `vinculo.aprovarAutomaticoPorEmail` ligada, reavalia os pedidos em análise do usuário. `/me` traz `usuario.emailConfirmado`. |
 | POST | `/mfa/configurar` | → `{ segredo, url, qrCode }` |
 | POST | `/mfa/ativar` | `{ codigo }` |
 | POST | `/mfa/desativar` | `{ senha, codigo }` |
@@ -95,7 +97,7 @@ Cliente (usuário externo): todas as rotas aceitam `?empresaId=` — a **empresa
 ### Vínculos e convites
 | Método | Rota | Capability |
 |---|---|---|
-| GET | `/vinculos?status=&busca=&empresaId=` | `vinculo.visualizar` |
+| GET | `/vinculos?status=&busca=&empresaId=` | `vinculo.visualizar`. Cada item traz `emailConfere` (e-mail do usuário está nos contatos da empresa do pedido) e `usuario.emailConfirmado`; origem `EMAIL_CONTATO` = aprovado sozinho pelo e-mail de contato (8.4). |
 | POST | `/vinculos/:id/aprovar` | `vinculo.aprovar`: `{ perfil }` |
 | POST | `/vinculos/:id/recusar` | `vinculo.aprovar`: `{ motivo }` |
 | POST | `/vinculos/:id/revogar` | `vinculo.revogar`: `{ motivo }` |
@@ -107,12 +109,12 @@ Cliente (usuário externo): todas as rotas aceitam `?empresaId=` — a **empresa
 | Método | Rota | Capability |
 |---|---|---|
 | GET | `/empresas?busca=&regime=&ativa=&grupoId=&responsavelId=&minhaCarteira=` | `empresa.visualizar` |
-| GET | `/empresas/:id` | `empresa.visualizar` (com `podeOperar` e `preferenciasNaoAtendidas[]` — histórico do calendário preventivo) |
-| POST | `/empresas` | `empresa.gerenciar` (+ saída do conflito: `resolucaoConflito?`, `motivoResolucao?`, ou `confirmarDivisao?` + `motivoDivisao?`) |
-| PATCH | `/empresas/:id` | `empresa.gerenciar` (+ saída do conflito: `resolucaoConflito?`, `motivoResolucao?`, ou `confirmarDivisao?` + `motivoDivisao?`). Preferência de recebimento (Bloco 6): `preferenciaEntregaTipo` (`ATE_DIA` | `DIAS_ANTES` | `PRIMEIRO_DIA_UTIL` | null), `preferenciaEntregaValor` (dia 1–31 ou dias 1–60; vazio em `PRIMEIRO_DIA_UTIL`), `preferenciaEntregaObservacao`. Mudar a preferência, a UF ou o município recalcula a data recomendada das rotinas ainda não disponibilizadas. |
+| GET | `/empresas/:id` | `empresa.visualizar` (com `emailsContato[]`, `podeOperar` e `preferenciasNaoAtendidas[]` — histórico do calendário preventivo) |
+| POST | `/empresas` | `empresa.gerenciar` (`emailsContato?: string[]` — 8.4, até 20, inválido → 400; + saída do conflito: `resolucaoConflito?`, `motivoResolucao?`, ou `confirmarDivisao?` + `motivoDivisao?`) |
+| PATCH | `/empresas/:id` | `empresa.gerenciar` (+ saída do conflito: `resolucaoConflito?`, `motivoResolucao?`, ou `confirmarDivisao?` + `motivoDivisao?`). Preferência de recebimento (Bloco 6): `preferenciaEntregaTipo` (`ATE_DIA` | `DIAS_ANTES` | `PRIMEIRO_DIA_UTIL` | null), `preferenciaEntregaValor` (dia 1–31 ou dias 1–60; vazio em `PRIMEIRO_DIA_UTIL`), `preferenciaEntregaObservacao`. `emailsContato?: string[]` (8.4) substitui a lista de e-mails de contato (ausente = não altera). Mudar a preferência, a UF ou o município recalcula a data recomendada das rotinas ainda não disponibilizadas. |
 | GET | `/empresas/importacao/modelo?formato=xlsx\|csv` | `empresa.importar` |
 | POST | `/empresas/importacao/previa` | `empresa.importar` (multipart `arquivo`): valida sem gravar |
-| POST | `/empresas/importacao/confirmar` | `empresa.importar` (multipart `arquivo`). Colunas opcionais de preferência: `receber_ate_dia`, `receber_dias_antes_vencimento`, `receber_primeiro_dia_util` (sim/não) — no máximo uma por linha; em branco não altera — e `preferencia_observacao`. |
+| POST | `/empresas/importacao/confirmar` | `empresa.importar` (multipart `arquivo`). Colunas opcionais de preferência: `receber_ate_dia`, `receber_dias_antes_vencimento`, `receber_primeiro_dia_util` (sim/não) — no máximo uma por linha; em branco não altera — e `preferencia_observacao`. Coluna opcional `emails_contato` (8.4): vários separados por vírgula, **acrescenta** à lista da empresa, em branco não altera, inválido = erro na linha. |
 | GET | `/empresas/:id/historico-responsabilidade` | `empresa.visualizar` (carteira) |
 | GET | `/grupos?divididos=true` | `empresa.visualizar`: resumo com `responsavelFiscal`, `responsaveis[]`, `dividido`, `excecoes` |
 | GET | `/grupos/:id` | `empresa.visualizar`: empresas, responsáveis, `dividido` e `historico` |

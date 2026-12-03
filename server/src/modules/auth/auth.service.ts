@@ -13,6 +13,7 @@ import { calcularAcessosExternos } from '../acesso/acesso.service';
 import { obterConfig } from '../config/config.service';
 import { decifrar } from '../../lib/cripto';
 import { verificarTotp } from './totp';
+import { enviarConfirmacaoEmail } from './confirmacaoEmail.service';
 
 const MSG_LOGIN_INVALIDO = 'E-mail ou senha inválidos.';
 
@@ -29,6 +30,8 @@ export function usuarioPublico(u: Usuario) {
     ultimoAcesso: u.ultimoAcesso,
     termoVersao: u.termoVersao,
     criadoEm: u.criadoEm,
+    /** 8.4 — e-mail confirmado por link (clientes) */
+    emailConfirmado: !!u.emailConfirmadoEm,
   };
 }
 
@@ -60,6 +63,8 @@ export async function cadastrar(
   await auditar({ req, usuarioId: usuario.id, usuarioEmail: usuario.email, acao: 'usuario.cadastro', entidade: 'Usuario', entidadeId: usuario.id, depois: { nome: usuario.nome, email: usuario.email } });
   await auditar({ req, usuarioId: usuario.id, usuarioEmail: usuario.email, acao: 'termo.aceite', entidade: 'Usuario', entidadeId: usuario.id, depois: { versao: TERMO_VERSAO_ATUAL } });
   await criarSessao(req, res, usuario.id, true);
+  // 8.4 — link de confirmação do e-mail (não bloqueia o cadastro se o envio falhar)
+  await enviarConfirmacaoEmail(req, usuario).catch((e) => console.error('[cadastro] falha ao gerar confirmação de e-mail', e));
   return usuario;
 }
 

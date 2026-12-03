@@ -65,6 +65,8 @@ async function limpar() {
   await prisma.vinculoUsuarioEmpresa.deleteMany();
   await prisma.sessao.deleteMany();
   await prisma.tokenSenha.deleteMany();
+  await prisma.tokenConfirmacaoEmail.deleteMany();
+  await prisma.emailContatoEmpresa.deleteMany();
   await prisma.empresa.deleteMany();
   await prisma.grupoEmpresarial.deleteMany();
   await prisma.usuario.deleteMany();
@@ -78,7 +80,8 @@ async function limpar() {
 let hashSenha = '';
 async function usuario(email: string, nome: string, tipo: 'INTERNO' | 'EXTERNO', perfilInterno: string | null = null, telefone: string | null = null) {
   return prisma.usuario.create({
-    data: { email, nome, telefone, senhaHash: hashSenha, tipo, perfilInterno, status: 'ATIVO', termoAceitoEm: new Date(), termoVersao: '2026-11', senhaAlteradaEm: new Date() },
+    // 8.4 — clientes de demonstração já com e-mail confirmado (exceto o "novo cliente", abaixo)
+    data: { email, nome, telefone, senhaHash: hashSenha, tipo, perfilInterno, status: 'ATIVO', termoAceitoEm: new Date(), termoVersao: '2026-11', senhaAlteradaEm: new Date(), emailConfirmadoEm: tipo === 'EXTERNO' ? new Date() : null },
   });
 }
 
@@ -710,6 +713,17 @@ async function main() {
   await vinculo(respBeta.id, beta, 'RESPONSAVEL', admin.id);
   const novo = await usuario('novo@cliente.local', 'Nelson Novo Cliente', 'EXTERNO', null, '98988880005');
   await vinculo(novo.id, gama, 'RESPONSAVEL', admin.id, 'SOLICITADO', 'SOLICITACAO');
+  // 8.4 — e-mails de contato (dados sintéticos): o pedido do Nelson aparece como "e-mail confere com o cadastro";
+  // o e-mail dele ainda não foi confirmado (a aprovação automática, se ligada, exige confirmação)
+  await prisma.usuario.update({ where: { id: novo.id }, data: { emailConfirmadoEm: null } });
+  await prisma.emailContatoEmpresa.createMany({
+    data: [
+      { empresaId: gama.id, email: 'novo@cliente.local', criadoPorId: admin.id },
+      { empresaId: gama.id, email: 'contato@gama.local', criadoPorId: admin.id },
+      { empresaId: alfa.id, email: 'responsavel@alfa.local', criadoPorId: admin.id },
+      { empresaId: alfa.id, email: 'financeiro@alfa.local', criadoPorId: admin.id },
+    ],
+  });
   const clientesOutras: Record<string, string> = {};
   for (const [i, e] of outras.slice(0, 8).entries()) {
     const u = await usuario(`cliente${i + 1}@cliente.local`, `Cliente ${e.nomeFantasia ?? e.razaoSocial}`, 'EXTERNO');

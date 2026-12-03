@@ -28,6 +28,8 @@ export const zEmpresa = z.object({
   preferenciaEntregaTipo: z.enum(PREFERENCIAS_ENTREGA).nullable().optional(),
   preferenciaEntregaValor: z.coerce.number().int().min(1).max(60).nullable().optional(),
   preferenciaEntregaObservacao: zTextoOpcional(500),
+  // 8.4 — e-mails de contato (lista; validados e normalizados no serviço)
+  emailsContato: z.array(z.string().trim().max(254)).max(50).optional(),
 });
 
 /**

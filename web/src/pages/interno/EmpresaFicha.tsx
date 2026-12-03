@@ -102,6 +102,12 @@ export function EmpresaFicha() {
             </ItemDefinicao>
             <ItemDefinicao rotulo="Responsável do grupo">{e.grupo ? (e.grupo.responsavelFiscal?.nome ?? 'não definido') : '—'}</ItemDefinicao>
             <ItemDefinicao rotulo="Cadastrada em">{formatarData(e.criadoEm)}</ItemDefinicao>
+            <ItemDefinicao rotulo="E-mails de contato" className="sm:col-span-3">
+              <span data-testid="ficha-emails-contato">
+                {(e.emailsContato ?? []).length ? (e.emailsContato ?? []).join(', ') : '—'}
+              </span>
+              <span className="block text-xs text-texto-terciario">Só reconhecem o pedido de acesso do cliente; não recebem nada do portal.</span>
+            </ItemDefinicao>
           </dl>
           {e.responsavelExcecao && (
             <Alerta tipo="aviso" className="mt-4" titulo="Responsável diferente do responsável do grupo (exceção autorizada)">
@@ -243,6 +249,9 @@ function AbaUsuarios({ empresa }: { empresa: Ficha }) {
                     <td>
                       <p className="font-medium">{v.usuario.nome}</p>
                       <p className="text-xs text-texto-secundario">{v.usuario.email}</p>
+                      {v.status === 'SOLICITADO' && (empresa.emailsContato ?? []).includes(v.usuario.email.toLowerCase()) && (
+                        <Badge cor="verde" className="mt-1">E-mail confere com o cadastro</Badge>
+                      )}
                     </td>
                     <td>{ROTULO_PERFIL_EXTERNO[v.perfil]}</td>
                     <td>

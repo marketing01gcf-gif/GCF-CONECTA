@@ -33,6 +33,8 @@ export interface EmpresaInterna {
   preferenciaEntregaValor?: number | null;
   preferenciaEntregaObservacao?: string | null;
   preferenciaAtualizadaEm?: string | null;
+  /** 8.4 — e-mails de contato (só vem na ficha; ausente = não carregado) */
+  emailsContato?: string[];
   _count?: { vinculos: number };
 }
 
@@ -308,7 +310,10 @@ export function FormEmpresa({ empresa, aoFechar }: { empresa?: EmpresaInterna; a
     preferenciaEntregaTipo: (empresa?.preferenciaEntregaTipo ?? '') as PreferenciaEntrega | '',
     preferenciaEntregaValor: empresa?.preferenciaEntregaValor ? String(empresa.preferenciaEntregaValor) : '',
     preferenciaEntregaObservacao: empresa?.preferenciaEntregaObservacao ?? '',
+    emailsContato: (empresa?.emailsContato ?? []).join('\n'),
   });
+  // 8.4 — a lista só é enviada quando foi carregada (ficha) ou na empresa nova: editar pela lista não apaga os contatos
+  const editaContatos = !empresa || Array.isArray(empresa.emailsContato);
   const equipe = useEquipe();
   const grupos = useGrupos();
   const [conflito, setConflito] = useState<DadosConflito | null>(null);
@@ -326,6 +331,7 @@ export function FormEmpresa({ empresa, aoFechar }: { empresa?: EmpresaInterna; a
         preferenciaEntregaTipo: f.preferenciaEntregaTipo || null,
         preferenciaEntregaValor: f.preferenciaEntregaTipo && f.preferenciaEntregaTipo !== 'PRIMEIRO_DIA_UTIL' && f.preferenciaEntregaValor ? Number(f.preferenciaEntregaValor) : null,
         preferenciaEntregaObservacao: f.preferenciaEntregaObservacao.trim() || null,
+        emailsContato: editaContatos ? f.emailsContato.split(/[;,\s]+/).filter(Boolean) : undefined,
         ...corpoResolucao(resolucao),
       };
       return empresa ? api.patch(`/interno/empresas/${empresa.id}`, corpo) : api.post('/interno/empresas', corpo);
@@ -473,6 +479,18 @@ export function FormEmpresa({ empresa, aoFechar }: { empresa?: EmpresaInterna; a
             />
           </div>
         </fieldset>
+        {editaContatos && (
+          <CampoTexto
+            rotulo="E-mails de contato"
+            rows={2}
+            value={f.emailsContato}
+            onChange={s('emailsContato')}
+            className="sm:col-span-2"
+            data-testid="campo-emails-contato"
+            placeholder="contato@empresa.com.br"
+            ajuda="E-mails que a empresa usa com o escritório (um por linha ou separados por vírgula). Servem só para reconhecer o pedido de acesso do cliente: não recebem nada do portal."
+          />
+        )}
         {divergeDoGrupo && (
           <Alerta tipo="aviso" className="sm:col-span-2">
             O responsável escolhido é diferente do responsável do grupo ({respGrupo!.nome}). Ao salvar, você escolhe: manter o grupo com {respGrupo!.nome}, reorganizar o grupo inteiro para o novo fiscal ou continuar mesmo assim (exceção, só o Administrador).

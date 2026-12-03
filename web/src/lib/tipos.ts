@@ -12,6 +12,8 @@ export interface Usuario {
   ultimoAcesso: string | null;
   termoVersao: string | null;
   criadoEm: string;
+  /** 8.4 — e-mail confirmado por link (clientes) */
+  emailConfirmado?: boolean;
 }
 
 export interface EmpresaAcesso {

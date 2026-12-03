@@ -19,9 +19,11 @@ export interface VinculoInterno {
   motivo: string | null;
   criadoEm: string;
   aprovadoEm: string | null;
-  usuario: { id: string; nome: string; email: string; telefone: string | null; status: string };
+  usuario: { id: string; nome: string; email: string; telefone: string | null; status: string; emailConfirmado?: boolean };
   empresa: { id: string; razaoSocial: string; cnpj: string } | null;
   aprovadoPor: { nome: string } | null;
+  /** 8.4 — o e-mail do usuário está entre os e-mails de contato DESTA empresa */
+  emailConfere?: boolean;
 }
 
 export function Vinculos() {
@@ -30,6 +32,17 @@ export function Vinculos() {
   const [pagina, setPagina] = useState(1);
   const [acao, setAcao] = useState<{ tipo: 'aprovar' | 'recusar' | 'revogar'; v: VinculoInterno } | null>(null);
   const { tem } = useAuth();
+  const qc = useQueryClient();
+  const toast = useToast();
+  // 8.4 — aprovação em um clique (perfil Responsável) quando o e-mail confere com o cadastro
+  const umClique = useMutation({
+    mutationFn: (v: VinculoInterno) => api.post(`/interno/vinculos/${v.id}/aprovar`, { perfil: 'RESPONSAVEL' }),
+    onSuccess: () => {
+      toast('sucesso', 'Acesso aprovado como Responsável.');
+      qc.invalidateQueries({ queryKey: ['interno'] });
+    },
+    onError: (e) => toast('erro', mensagemErro(e)),
+  });
 
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['interno', 'vinculos', aba, busca, pagina],
@@ -85,6 +98,12 @@ export function Vinculos() {
                       <td>
                         <p className="font-medium text-texto">{v.usuario.nome}</p>
                         <p className="text-xs text-texto-secundario">{v.usuario.email}</p>
+                        {v.status === 'SOLICITADO' && v.emailConfere && (
+                          <span className="mt-1 flex flex-wrap gap-1" data-testid="email-confere">
+                            <Badge cor="verde">E-mail confere com o cadastro</Badge>
+                            {v.usuario.emailConfirmado ? <Badge cor="azul">E-mail confirmado</Badge> : <Badge>E-mail ainda não confirmado</Badge>}
+                          </span>
+                        )}
                       </td>
                       <td>
                         <p className="font-mono text-xs">{formatarCnpj(v.cnpj)}</p>
@@ -104,11 +123,32 @@ export function Vinculos() {
                       <td className="text-xs">{ROTULO_ORIGEM_VINCULO[v.origem]}</td>
                       <td className="text-xs whitespace-nowrap">{formatarDataHora(v.criadoEm)}</td>
                       <td>
-                        <div className="flex justify-end gap-1">
+                        <div className="flex flex-wrap justify-end gap-1">
                           {v.status === 'SOLICITADO' && tem('vinculo.aprovar') && (
                             <>
-                              <Botao tamanho="sm" variante="sucesso" icone={<Check className="h-3.5 w-3.5" />} onClick={() => setAcao({ tipo: 'aprovar', v })}>
-                                Aprovar
+                              {v.emailConfere && v.empresa && (
+                                <Botao
+                                  tamanho="sm"
+                                  variante="sucesso"
+                                  icone={<Check className="h-3.5 w-3.5" />}
+                                  carregando={umClique.isPending && umClique.variables?.id === v.id}
+                                  disabled={umClique.isPending}
+                                  onClick={() => umClique.mutate(v)}
+                                  data-testid="aprovar-um-clique"
+                                  className="whitespace-nowrap"
+                                >
+                                  Aprovar como Responsável
+                                </Botao>
+                              )}
+                              <Botao
+                                tamanho="sm"
+                                variante={v.emailConfere ? 'secundario' : 'sucesso'}
+                                icone={v.emailConfere ? undefined : <Check className="h-3.5 w-3.5" />}
+                                onClick={() => setAcao({ tipo: 'aprovar', v })}
+                                className="whitespace-nowrap"
+                                title={v.emailConfere ? 'Aprovar com outro perfil' : undefined}
+                              >
+                                {v.emailConfere ? 'Outro perfil' : 'Aprovar'}
                               </Botao>
                               <Botao tamanho="sm" variante="secundario" icone={<X className="h-3.5 w-3.5" />} onClick={() => setAcao({ tipo: 'recusar', v })}>
                                 Recusar

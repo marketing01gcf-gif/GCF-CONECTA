@@ -102,6 +102,7 @@ model Empresa {
   competencias              RotinaCompetencia[]
   arquivos                  Arquivo[]
   entregas                  Entrega[]
+  emailsContato             EmailContatoEmpresa[]
 
   @@index([grupoId])
   @@index([responsavelFiscalId])
@@ -111,36 +112,39 @@ model Empresa {
 // ─────────────────────────── Usuários e acesso ───────────────────────────
 
 model Usuario {
-  id               String    @id @default(cuid())
-  nome             String
-  email            String    @unique
-  telefone         String?
-  senhaHash        String
+  id                String    @id @default(cuid())
+  nome              String
+  email             String    @unique
+  telefone          String?
+  senhaHash         String
   /// INTERNO | EXTERNO
-  tipo             String
+  tipo              String
   /// Perfil interno: ADMIN | FISCAL | GESTOR (nulo para externos)
-  perfilInterno    String?
+  perfilInterno     String?
   /// ATIVO | BLOQUEADO | REVOGADO
-  status           String    @default("ATIVO")
+  status            String    @default("ATIVO")
   // MFA (TOTP) — segredo cifrado com AES-256-GCM
-  mfaAtivo         Boolean   @default(false)
-  mfaSegredo       String?
-  mfaConfirmadoEm  DateTime?
+  mfaAtivo          Boolean   @default(false)
+  mfaSegredo        String?
+  mfaConfirmadoEm   DateTime?
   /// Último passo TOTP aceito (impede reutilização do mesmo código)
-  mfaUltimoPasso   Int?
+  mfaUltimoPasso    Int?
   // Proteção contra força bruta
-  tentativasFalhas Int       @default(0)
-  bloqueadoAte     DateTime?
-  ultimoAcesso     DateTime?
-  senhaAlteradaEm  DateTime?
+  tentativasFalhas  Int       @default(0)
+  bloqueadoAte      DateTime?
+  ultimoAcesso      DateTime?
+  senhaAlteradaEm   DateTime?
   // LGPD — aceite do termo de uso / política de privacidade
-  termoAceitoEm    DateTime?
-  termoVersao      String?
-  criadoEm         DateTime  @default(now())
-  atualizadoEm     DateTime  @updatedAt
+  termoAceitoEm     DateTime?
+  termoVersao       String?
+  /// 8.4 — e-mail confirmado pelo link enviado ao próprio e-mail (só a partir daí vale a aprovação automática por e-mail de contato)
+  emailConfirmadoEm DateTime?
+  criadoEm          DateTime  @default(now())
+  atualizadoEm      DateTime  @updatedAt
 
   sessoes                    Sessao[]
   tokens                     TokenSenha[]
+  tokensConfirmacaoEmail     TokenConfirmacaoEmail[]
   vinculos                   VinculoUsuarioEmpresa[]     @relation("VinculoUsuario")
   vinculosAprovados          VinculoUsuarioEmpresa[]     @relation("VinculoAprovador")
   empresasResponsavel        Empresa[]                   @relation("ResponsavelFiscal")
@@ -795,6 +799,36 @@ model Sessao {
 
   @@index([usuarioId])
   @@index([expiraEm])
+}
+
+/// 8.4 — e-mails usados nas comunicações/apurações da empresa (referência para o cadastro do cliente).
+/// Não recebem nada do portal: servem só para marcar "e-mail confere com o cadastro" na solicitação de acesso.
+model EmailContatoEmpresa {
+  id          String   @id @default(cuid())
+  empresaId   String
+  empresa     Empresa  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  /// minúsculo, sem espaços
+  email       String
+  criadoPorId String?
+  criadoEm    DateTime @default(now())
+
+  @@unique([empresaId, email])
+  @@index([email])
+}
+
+/// 8.4 — confirmação do e-mail do usuário por link (tabela própria: não interfere nos links de senha)
+model TokenConfirmacaoEmail {
+  id        String    @id @default(cuid())
+  usuarioId String
+  usuario   Usuario   @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  /// e-mail confirmado por este link (se o e-mail do usuário mudar, o link não vale)
+  email     String
+  tokenHash String    @unique
+  expiraEm  DateTime
+  usadoEm   DateTime?
+  criadoEm  DateTime  @default(now())
+
+  @@index([usuarioId])
 }
 
 model TokenSenha {

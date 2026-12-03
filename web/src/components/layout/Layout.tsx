@@ -30,9 +30,9 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../../auth/AuthContext';
-import { api, qs } from '../../lib/api';
+import { api, mensagemErro, qs } from '../../lib/api';
 import { formatarCnpj } from '../../lib/formato';
-import { Carregando, cx, Gaveta } from '../ui';
+import { Alerta, Botao, Carregando, cx, Gaveta } from '../ui';
 import { LogoGCF } from '../LogoGCF';
 import { consultaDeOutraEmpresa, escolherEmpresaAtual, salvarEmpresaAtual } from '../../lib/empresaAtual';
 import type { EmpresaAcesso } from '../../lib/tipos';
@@ -198,6 +198,7 @@ export function Layout() {
         </header>
         <main className="mx-auto w-full max-w-7xl min-w-0 flex-1 px-3 py-5 sm:px-6">
           {/* Telas carregadas sob demanda: o menu e o cabeçalho continuam à mostra */}
+          {!interno && sessao?.usuario.emailConfirmado === false && <AvisoConfirmarEmail />}
           <Suspense fallback={<Carregando />}>
             <Outlet />
           </Suspense>
@@ -307,5 +308,31 @@ function SinoNotificacoes({ empresaId }: { empresaId: string | null }) {
         </span>
       )}
     </Link>
+  );
+}
+
+/** 8.4 — cliente com e-mail ainda não confirmado: aviso discreto com "Reenviar link". */
+function AvisoConfirmarEmail() {
+  const [estado, setEstado] = useState<{ enviando: boolean; mensagem: string | null; erro: string | null }>({ enviando: false, mensagem: null, erro: null });
+  async function reenviar() {
+    setEstado({ enviando: true, mensagem: null, erro: null });
+    try {
+      const r = await api.post<{ mensagem: string }>('/auth/email/enviar-confirmacao', {});
+      setEstado({ enviando: false, mensagem: r.mensagem, erro: null });
+    } catch (e) {
+      setEstado({ enviando: false, mensagem: null, erro: mensagemErro(e) });
+    }
+  }
+  return (
+    <div className="mb-4" data-testid="aviso-confirmar-email">
+      <Alerta tipo={estado.erro ? 'erro' : estado.mensagem ? 'sucesso' : 'info'} titulo="Confirme seu e-mail">
+        <p>{estado.erro ?? estado.mensagem ?? 'Enviamos um link de confirmação para o seu e-mail. Confirmar ajuda o escritório a reconhecer seus pedidos de acesso.'}</p>
+        {!estado.mensagem && (
+          <Botao tamanho="sm" variante="secundario" className="mt-2" carregando={estado.enviando} disabled={estado.enviando} onClick={reenviar}>
+            Reenviar link
+          </Botao>
+        )}
+      </Alerta>
+    </div>
   );
 }

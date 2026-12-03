@@ -18,6 +18,8 @@ export const CONFIG_PADRAO = {
   'entrega.disponibilizarAutomaticamente': false,
   /** Regra geral da data recomendada de entrega: dias antes do vencimento (Bloco 6) */
   'entrega.diasAntesVencimento': 4,
+  /** 8.4 — aprova sozinho (perfil Responsável) o pedido de acesso de e-mail CONFIRMADO que está nos contatos da empresa */
+  'vinculo.aprovarAutomaticoPorEmail': false,
 } as const;
 
 export type ChaveConfig = keyof typeof CONFIG_PADRAO;
@@ -31,6 +33,7 @@ export const DESCRICAO_CONFIG: Record<ChaveConfig, string> = {
   'retencao.anosArquivos': 'Prazo de guarda dos arquivos (anos)',
   'retencao.exclusaoAutomatica': 'Excluir automaticamente arquivos após o prazo de guarda',
   'entrega.disponibilizarAutomaticamente': 'Sem efeito desde o 8.8: documentos importados (lote/automação) só chegam ao cliente pelo "Conferir e publicar" (tela Conferir guias)',
+  'vinculo.aprovarAutomaticoPorEmail': 'Aprovar automaticamente, como Responsável, o pedido de acesso feito com e-mail confirmado que está entre os e-mails de contato da empresa',
   'entrega.diasAntesVencimento': 'Data recomendada de entrega ao cliente: pelo menos N dias antes do vencimento (regra geral do escritório; a preferência da empresa pode antecipar)',
 };
 

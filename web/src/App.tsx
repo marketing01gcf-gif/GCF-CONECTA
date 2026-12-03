@@ -8,6 +8,7 @@ import { Layout } from './components/layout/Layout';
 import { Login } from './pages/auth/Login';
 import { Cadastro } from './pages/auth/Cadastro';
 import { EsqueciSenha, RedefinirSenha } from './pages/auth/Senha';
+import { ConfirmarEmail } from './pages/auth/ConfirmarEmail';
 import { MfaObrigatorio, VerificarMfa } from './pages/auth/Mfa';
 import { Termos } from './pages/auth/Termos';
 import { SeletorEmpresas } from './pages/cliente/SeletorEmpresas';
@@ -128,6 +129,7 @@ export function App() {
           <Route path="/cadastro" element={<Publica><Cadastro /></Publica>} />
           <Route path="/esqueci-senha" element={<EsqueciSenha />} />
           <Route path="/redefinir-senha" element={<RedefinirSenha />} />
+          <Route path="/confirmar-email" element={<ConfirmarEmail />} />
           <Route path="/mfa" element={<VerificarMfa />} />
           <Route path="/configurar-mfa" element={<MfaObrigatorio />} />
           <Route path="/termos" element={<Termos />} />

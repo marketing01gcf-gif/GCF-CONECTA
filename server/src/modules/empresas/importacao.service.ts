@@ -12,6 +12,7 @@ import { vincularSolicitacoesOrfas } from '../vinculos/vinculos.service';
 import { emitir } from '../../lib/eventos';
 import { avaliarConflitos, mensagemConflito, podeDividir, registrarMudancaEmpresa, type MudancaResponsavel, type PedidoDivisao } from './responsabilidade.service';
 import { recalcularDatasRecomendadas } from '../preventivo/preventivo.service';
+import { definirEmailsContato, emailsContatoDaEmpresa, MAX_EMAILS_CONTATO, normalizarEmailsContato } from './emailsContato.service';
 import type { PreferenciaEntrega } from '../../../../shared/dominio';
 
 /**
@@ -37,6 +38,8 @@ export const COLUNAS = [
   { chave: 'preferenciaDiasAntes', titulo: 'receber_dias_antes_vencimento', obrigatoria: false, exemplo: '' },
   { chave: 'preferenciaPrimeiroDiaUtil', titulo: 'receber_primeiro_dia_util', obrigatoria: false, exemplo: '' },
   { chave: 'preferenciaObservacao', titulo: 'preferencia_observacao', obrigatoria: false, exemplo: '' },
+  // 8.4 — e-mails de contato (opcional; vários separados por vírgula; em branco = não altera; preenchida = ACRESCENTA)
+  { chave: 'emailsContato', titulo: 'emails_contato', obrigatoria: false, exemplo: '' },
 ] as const;
 
 type Chave = (typeof COLUNAS)[number]['chave'];
@@ -83,6 +86,8 @@ export interface LinhaValidada {
     /** Preferência de entrega: ausente = não altera */
     preferencia?: { preferenciaEntregaTipo: PreferenciaEntrega; preferenciaEntregaValor: number | null };
     preferenciaObservacao?: string;
+    /** 8.4 — e-mails de contato a acrescentar (ausente = não altera) */
+    emailsContato?: string[];
   };
 }
 
@@ -198,6 +203,10 @@ export async function validarLinhas(linhas: LinhaBruta[], ctx: ContextoImportaca
     const ativa = !['nao', 'n', 'false', '0', 'inativa', 'inativo'].includes(ativaTexto);
     const preferencia = lerPreferencia(l, erros);
     const preferenciaObservacao = (l.preferenciaObservacao ?? '').trim().slice(0, 500) || undefined;
+    // 8.4 — e-mails de contato: inválido = erro na linha (nada é gravado dessa linha)
+    const contatos = normalizarEmailsContato(l.emailsContato ?? '');
+    if (contatos.invalidos.length) erros.push(`E-mail(s) de contato inválido(s): ${contatos.invalidos.slice(0, 5).join(', ')}`);
+    else if (contatos.emails.length > MAX_EMAILS_CONTATO) erros.push(`No máximo ${MAX_EMAILS_CONTATO} e-mails de contato por empresa`);
 
     const acao: LinhaValidada['acao'] = erros.length ? 'ERRO' : existentes.has(cnpj) ? 'ATUALIZAR' : 'CRIAR';
     return {
@@ -225,9 +234,22 @@ export async function validarLinhas(linhas: LinhaBruta[], ctx: ContextoImportaca
               ativa,
               ...(preferencia ? { preferencia } : {}),
               ...(preferenciaObservacao ? { preferenciaObservacao } : {}),
+              ...(contatos.emails.length ? { emailsContato: contatos.emails } : {}),
             },
     };
   });
+
+  // 8.4 — e-mails de contato: a planilha acrescenta; a soma não pode passar do limite
+  const contatosAtuais = await prisma.emailContatoEmpresa.findMany({ where: { empresa: { cnpj: { in: cnpjs } } }, select: { email: true, empresa: { select: { cnpj: true } } } });
+  for (const v of validadas) {
+    if (!v.dados?.emailsContato) continue;
+    const atuais = contatosAtuais.filter((c) => c.empresa.cnpj === v.dados!.cnpj).map((c) => c.email);
+    if (new Set([...atuais, ...v.dados.emailsContato]).size > MAX_EMAILS_CONTATO) {
+      v.erros.push(`E-mails de contato: a empresa ficaria com mais de ${MAX_EMAILS_CONTATO} (remova alguns pela ficha)`);
+      v.acao = 'ERRO';
+      v.dados = undefined;
+    }
+  }
 
   // ── Responsabilidade por grupo (Bloco 1) ──
   // Responsável efetivo: o da planilha; sem ele, o atual (atualização) ou o do grupo (empresa nova).
@@ -313,7 +335,7 @@ export async function importarDeFonte(req: Request | undefined, fonte: FonteEmpr
   let atualizadas = 0;
   const comPreferencia = new Set<string>();
   for (const l of validas) {
-    const { grupoNome, preferencia, preferenciaObservacao, ...d } = l.dados!;
+    const { grupoNome, preferencia, preferenciaObservacao, emailsContato, ...d } = l.dados!;
     let grupoId: string | null | undefined = undefined;
     if (grupoNome) {
       const chave = normalizarBusca(grupoNome);
@@ -337,12 +359,15 @@ export async function importarDeFonte(req: Request | undefined, fonte: FonteEmpr
       await prisma.$transaction(async (tx) => {
         await tx.empresa.update({ where: { id: existente.id }, data: { ...resto, ...(responsavelFiscalId ? { responsavelFiscalId } : {}) } });
         await registrarMudancaEmpresa(tx, req, { empresaId: existente.id, anteriorId: existente.responsavelFiscalId, origem: 'IMPORTACAO', motivoDivisao: motivoLinha });
+        // 8.4 — a planilha ACRESCENTA e-mails de contato (não remove os já cadastrados; remover é pela ficha)
+        if (emailsContato?.length) await definirEmailsContato(req, existente.id, [...(await emailsContatoDaEmpresa(existente.id, tx)), ...emailsContato], tx);
       });
       atualizadas++;
     } else {
       const e = await prisma.$transaction(async (tx) => {
         const nova = await tx.empresa.create({ data: dados });
         await registrarMudancaEmpresa(tx, req, { empresaId: nova.id, anteriorId: null, origem: 'IMPORTACAO', motivoDivisao: motivoLinha });
+        if (emailsContato?.length) await definirEmailsContato(req, nova.id, emailsContato, tx);
         return nova;
       });
       await vincularSolicitacoesOrfas(e.id, e.cnpj);
@@ -380,6 +405,7 @@ export async function gerarModelo(formato: 'xlsx' | 'csv'): Promise<Buffer> {
     ['• ativa: sim/não (padrão: sim).'],
     ['• Preferência de entrega (opcional, no máximo uma): receber_ate_dia (1 a 31), receber_dias_antes_vencimento (1 a 60) ou receber_primeiro_dia_util (sim). Em branco = não altera a preferência atual.'],
     ['• preferencia_observacao: observação livre sobre a preferência de entrega.'],
+    ['• emails_contato: e-mails que a empresa usa com o escritório (opcional; vários separados por vírgula). Acrescenta à lista da empresa; em branco = não altera. Não recebem nada do portal: só servem para reconhecer pedidos de acesso.'],
     ['• Empresas com CNPJ já cadastrado são ATUALIZADAS.'],
   ]);
   instr.getColumn(1).width = 90;

@@ -3,9 +3,10 @@ import { validar, z, zEmail } from '../../lib/validacao';
 import { CONTEXTOS_LOGIN, ROTA_LOGIN } from '../../../../shared/dominio';
 import { requireAuth } from '../../middleware/autenticacao';
 import { emitirTokenCsrf } from '../../middleware/csrf';
-import { limiteCadastro, limiteLogin, limiteMfa, limiteRecuperacao } from '../../middleware/limites';
+import { limiteCadastro, limiteConfirmacaoEmail, limiteLogin, limiteMfa, limiteRecuperacao } from '../../middleware/limites';
 import * as auth from './auth.service';
 import * as mfa from './mfa.service';
+import { confirmarEmail, enviarConfirmacaoEmail } from './confirmacaoEmail.service';
 
 export const rotasAuth = Router();
 
@@ -76,6 +77,21 @@ rotasAuth.post('/senha/redefinir', ...limiteRecuperacao, async (req, res) => {
   const contexto = await auth.redefinirSenha(req, res, token, senha);
   // A tela leva ao login certo (cliente ou equipe) depois de redefinir
   res.json({ mensagem: 'Senha redefinida com sucesso. Entre com a nova senha.', rotaLogin: ROTA_LOGIN[contexto] });
+});
+
+// 8.4 — confirmação do e-mail por link
+rotasAuth.post('/email/enviar-confirmacao', ...limiteConfirmacaoEmail, requireAuth({ permitirSemMfaConfigurado: true }), async (req, res) => {
+  const r = await enviarConfirmacaoEmail(req, req.auth!.usuario);
+  res.json({
+    ...r,
+    mensagem: r.jaConfirmado ? 'Seu e-mail já está confirmado.' : 'Enviamos um link de confirmação para o seu e-mail. Ele vale por 48 horas.',
+  });
+});
+
+rotasAuth.post('/email/confirmar', ...limiteConfirmacaoEmail, async (req, res) => {
+  const { token } = validar(z.object({ token: z.string().min(20).max(200) }), req.body);
+  const r = await confirmarEmail(req, token);
+  res.json({ ...r, mensagem: 'E-mail confirmado. Obrigado!' });
 });
 
 rotasAuth.post('/senha/alterar', requireAuth({ permitirSemMfaConfigurado: true }), async (req, res) => {

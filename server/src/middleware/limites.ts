@@ -42,6 +42,12 @@ export const limiteRecuperacao = [
   limite(15, 5, 'Muitas solicitações para este e-mail. Aguarde alguns minutos e tente novamente.', { keyGenerator: (req) => `rec:${ip(req)}:${emailDoCorpo(req) || 'token'}` }),
 ];
 
+/** 8.4 — confirmação de e-mail (enviar link / abrir link): teto por IP e por conta (ou IP, no link público). */
+export const limiteConfirmacaoEmail = [
+  limite(15, 50, 'Muitas solicitações a partir desta rede. Aguarde alguns minutos.', { keyGenerator: (req) => `conf-ip:${ip(req)}` }),
+  limite(15, 10, 'Muitos pedidos de confirmação de e-mail. Aguarde alguns minutos e tente novamente.', { keyGenerator: (req) => `conf:${req.auth?.usuario.id ?? ip(req)}` }),
+];
+
 /** Solicitação de acesso a CNPJ: por usuário (dificulta enumeração de CNPJs). */
 export const limiteSolicitacaoAcesso = limite(60, 20, 'Muitas solicitações de acesso. Tente novamente mais tarde.', { keyGenerator: (req) => `vinculo:${req.auth?.usuario.id ?? ip(req)}` });
 

@@ -7,6 +7,8 @@ import { ROTULO_PERFIL_EXTERNO, type PerfilExterno } from '../../../../shared/do
 import { auditar } from '../auditoria/auditoria.service';
 import { notificar, usuariosInternosComCapacidade } from '../notificacoes/notificacoes.service';
 import { encerrarSessoesDoUsuario } from '../auth/sessao.service';
+import { obterConfig } from '../config/config.service';
+import { emailEhContatoDaEmpresa, paresQueConferem } from '../empresas/emailsContato.service';
 
 export const MENSAGEM_SOLICITACAO_NEUTRA =
   'Solicitação registrada. Se o CNPJ estiver cadastrado em nossa base, o escritório analisará o pedido e você será avisado por aqui.';
@@ -105,6 +107,10 @@ export async function solicitarAcesso(req: Request, dados: DadosSolicitacao) {
   }
 
   const perfil = dados.perfilSolicitado ?? 'RESPONSAVEL';
+  // 8.4 — e-mail de contato DESTA empresa (nunca de outra): marca o pedido para o escritório
+  const emailConfere = !!empresa && (await emailEhContatoDaEmpresa(empresa.id, usuario.email));
+  // …e, com a configuração ligada e o e-mail confirmado, aprova sozinho como Responsável
+  const automatico = emailConfere && (await elegivelAprovacaoPorEmail(usuario, empresa, existente?.status === 'SOLICITADO' ? existente.perfil : perfil));
   let vinculoId: string;
   if (existente && existente.status === 'SOLICITADO') {
     vinculoId = existente.id;
@@ -115,14 +121,16 @@ export async function solicitarAcesso(req: Request, dados: DadosSolicitacao) {
       update: { empresaId: empresa?.id ?? null, perfil, status: 'SOLICITADO', origem: 'SOLICITACAO', motivo: null, aprovadoEm: null, aprovadoPorId: null },
     });
     vinculoId = v.id;
-    const aprovadores = await usuariosInternosComCapacidade('vinculo.aprovar');
-    await notificar(aprovadores, {
-      tipo: 'VINCULO_SOLICITADO',
-      titulo: 'Nova solicitação de acesso',
-      mensagem: `${usuario.nome} (${usuario.email}) solicitou acesso ao CNPJ ${formatarCnpj(cnpj)}${empresa ? ` — ${empresa.razaoSocial}` : ' (CNPJ não cadastrado na base)'}.`,
-      link: '/interno/vinculos',
-      empresaId: empresa?.id ?? null,
-    });
+    if (!automatico) {
+      const aprovadores = await usuariosInternosComCapacidade('vinculo.aprovar');
+      await notificar(aprovadores, {
+        tipo: 'VINCULO_SOLICITADO',
+        titulo: 'Nova solicitação de acesso',
+        mensagem: `${usuario.nome} (${usuario.email}) solicitou acesso ao CNPJ ${formatarCnpj(cnpj)}${empresa ? ` — ${empresa.razaoSocial}` : ' (CNPJ não cadastrado na base)'}.${emailConfere ? ' O e-mail confere com o cadastro da empresa.' : ''}`,
+        link: '/interno/vinculos',
+        empresaId: empresa?.id ?? null,
+      });
+    }
   }
   await auditar({
     req,
@@ -130,9 +138,87 @@ export async function solicitarAcesso(req: Request, dados: DadosSolicitacao) {
     entidade: 'VinculoUsuarioEmpresa',
     entidadeId: vinculoId,
     empresaId: empresa?.id ?? null,
-    depois: { cnpj, perfil, empresaCadastrada: !!empresa },
+    depois: { cnpj, perfil, empresaCadastrada: !!empresa, ...(emailConfere ? { emailConfere: true } : {}) },
   });
+  if (automatico && empresa) await aprovarPorEmail(req, vinculoId, usuario, empresa);
+  // Resposta SEMPRE neutra (mesmo aprovado sozinho): o cliente é avisado pela notificação "Acesso aprovado"
   return { resultado: 'SOLICITADO' as const, mensagem: MENSAGEM_SOLICITACAO_NEUTRA, avisoCodigo };
+}
+
+// ─────────────── 8.4 — aprovação automática por e-mail de contato ───────────────
+
+interface UsuarioParaAprovacao {
+  id: string;
+  nome: string;
+  email: string;
+  tipo: string;
+  status: string;
+  emailConfirmadoEm: Date | null;
+}
+
+/**
+ * Pode aprovar sozinho? Só com TUDO isto: configuração ligada; empresa cadastrada e ativa; cliente
+ * ativo com e-mail CONFIRMADO; perfil pedido = Responsável; e-mail na lista de contatos DESTA empresa.
+ */
+async function elegivelAprovacaoPorEmail(usuario: UsuarioParaAprovacao, empresa: { id: string; ativa: boolean } | null, perfil: string): Promise<boolean> {
+  if (!empresa?.ativa) return false;
+  if (usuario.tipo !== 'EXTERNO' || usuario.status !== 'ATIVO' || !usuario.emailConfirmadoEm) return false;
+  if (perfil !== 'RESPONSAVEL') return false;
+  if (!(await obterConfig('vinculo.aprovarAutomaticoPorEmail'))) return false;
+  return emailEhContatoDaEmpresa(empresa.id, usuario.email);
+}
+
+async function aprovarPorEmail(req: Request | undefined, vinculoId: string, usuario: UsuarioParaAprovacao, empresa: { id: string; razaoSocial: string }) {
+  // Só o pedido ainda em análise (corrida/duplo clique: aprova uma vez só)
+  const r = await prisma.vinculoUsuarioEmpresa.updateMany({
+    where: { id: vinculoId, status: 'SOLICITADO' },
+    data: { status: 'APROVADO', perfil: 'RESPONSAVEL', origem: 'EMAIL_CONTATO', aprovadoEm: new Date(), aprovadoPorId: null, motivo: null, revogadoEm: null, revogadoPorId: null },
+  });
+  if (r.count === 0) return false;
+  await auditar({
+    req,
+    usuarioId: usuario.id,
+    usuarioEmail: usuario.email,
+    acao: 'vinculo.aprovado_por_email',
+    entidade: 'VinculoUsuarioEmpresa',
+    entidadeId: vinculoId,
+    empresaId: empresa.id,
+    antes: { status: 'SOLICITADO' },
+    depois: { status: 'APROVADO', perfil: 'RESPONSAVEL', regra: 'vinculo.aprovarAutomaticoPorEmail', emailConfirmado: true, emailDeContato: true },
+  });
+  await notificar([usuario.id], {
+    tipo: 'VINCULO_APROVADO',
+    titulo: 'Acesso aprovado',
+    mensagem: `Seu acesso à empresa ${empresa.razaoSocial} foi aprovado com o perfil ${ROTULO_PERFIL_EXTERNO.RESPONSAVEL}.`,
+    link: `/empresas/${empresa.id}`,
+    empresaId: empresa.id,
+  });
+  // O escritório fica sabendo (pode revogar a qualquer momento)
+  await notificar(await usuariosInternosComCapacidade('vinculo.aprovar'), {
+    tipo: 'VINCULO_SOLICITADO',
+    titulo: 'Acesso aprovado automaticamente',
+    mensagem: `${usuario.nome} (${usuario.email}) recebeu acesso à empresa ${empresa.razaoSocial} como ${ROTULO_PERFIL_EXTERNO.RESPONSAVEL}: e-mail confirmado e cadastrado nos contatos da empresa.`,
+    link: '/interno/vinculos',
+    empresaId: empresa.id,
+  });
+  return true;
+}
+
+/** Depois de confirmar o e-mail: pedidos ainda em análise passam pela regra (se ligada). */
+export async function aprovarPendentesPorEmail(req: Request | undefined, usuarioId: string) {
+  if (!(await obterConfig('vinculo.aprovarAutomaticoPorEmail'))) return 0;
+  const usuario = await prisma.usuario.findUnique({ where: { id: usuarioId }, select: { id: true, nome: true, email: true, tipo: true, status: true, emailConfirmadoEm: true } });
+  if (!usuario) return 0;
+  const pendentes = await prisma.vinculoUsuarioEmpresa.findMany({
+    where: { usuarioId, status: 'SOLICITADO', empresaId: { not: null } },
+    include: { empresa: { select: { id: true, razaoSocial: true, ativa: true } } },
+  });
+  let aprovados = 0;
+  for (const v of pendentes) {
+    if (!v.empresa || !(await elegivelAprovacaoPorEmail(usuario, v.empresa, v.perfil))) continue;
+    if (await aprovarPorEmail(req, v.id, usuario, v.empresa)) aprovados++;
+  }
+  return aprovados;
 }
 
 /** Vínculos/solicitações do próprio cliente. Nome da empresa só aparece quando APROVADO. */
@@ -175,7 +261,7 @@ export async function listarVinculos(filtro: { status?: string; empresaId?: stri
     prisma.vinculoUsuarioEmpresa.findMany({
       where,
       include: {
-        usuario: { select: { id: true, nome: true, email: true, telefone: true, status: true } },
+        usuario: { select: { id: true, nome: true, email: true, telefone: true, status: true, emailConfirmadoEm: true } },
         empresa: { select: { id: true, razaoSocial: true, cnpj: true, ativa: true } },
         aprovadoPor: { select: { nome: true } },
       },
@@ -185,7 +271,18 @@ export async function listarVinculos(filtro: { status?: string; empresaId?: stri
     }),
     prisma.vinculoUsuarioEmpresa.count({ where }),
   ]);
-  return { itens, total, pagina: filtro.pagina, porPagina: filtro.porPagina };
+  // 8.4 — "e-mail confere com o cadastro": e-mail do usuário na lista de contatos DA EMPRESA do pedido
+  const conferem = await paresQueConferem(itens.map((v) => ({ empresaId: v.empresaId, email: v.usuario.email })));
+  return {
+    itens: itens.map(({ usuario: { emailConfirmadoEm, ...u }, ...v }) => ({
+      ...v,
+      usuario: { ...u, emailConfirmado: !!emailConfirmadoEm },
+      emailConfere: !!v.empresaId && conferem.has(`${v.empresaId}|${u.email.trim().toLowerCase()}`),
+    })),
+    total,
+    pagina: filtro.pagina,
+    porPagina: filtro.porPagina,
+  };
 }
 
 async function obterVinculo(id: string) {
