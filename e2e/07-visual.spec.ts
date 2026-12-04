@@ -94,20 +94,20 @@ test.describe.serial(`Identidade visual — prints (${ETAPA})`, () => {
 
     // Depois de entrar, nenhuma tela interna tem o fundo
     await entrar(page, 'fiscal1@gcf.local');
-    await expect(page.getByRole('link', { name: 'Visão geral' })).toBeVisible();
+    await expect(page.getByTestId('menu-principal').getByRole('link', { name: 'Minha carteira' })).toBeVisible();
     await expect(fundo).toHaveCount(0);
   });
 
-  test('gestor: visão geral', async ({ page }) => {
+  test('gestor: gestão do escritório', async ({ page }) => {
     await entrar(page, 'gestor@gcf.local');
-    await page.goto('/interno/visao-geral');
-    await expect(page.getByRole('heading', { name: 'Visão geral', exact: true })).toBeVisible();
-    await printVisual(page, '02-gestor-visao-geral');
+    await page.goto('/interno/gestao');
+    await expect(page.getByRole('heading', { name: 'Gestão do escritório', exact: true })).toBeVisible();
+    await printVisual(page, '02-gestor-gestao-do-escritorio');
   });
 
   test('fiscal1: painel, rotina, divergências e calendário', async ({ page }) => {
     await entrar(page, 'fiscal1@gcf.local');
-    await page.goto('/interno?competencia=2026-11');
+    await page.goto('/interno/painel?competencia=2026-11');
     await expect(page.getByRole('heading', { name: 'Painel de apuração fiscal' })).toBeVisible();
     await printVisual(page, '03-fiscal1-painel');
 
@@ -126,7 +126,7 @@ test.describe.serial(`Identidade visual — prints (${ETAPA})`, () => {
 
   test('administrador: conferência, empresas, ficha, indicadores, configurações, formulário e aviso', async ({ page }) => {
     await entrar(page, 'admin@gcf.local');
-    await page.goto('/interno/conferencia');
+    await page.goto('/interno/conferencia?aba=documentos');
     await expect(page.getByRole('heading', { name: 'Área de conferência' })).toBeVisible();
     await printVisual(page, '07-admin-conferencia');
 
@@ -172,7 +172,7 @@ test.describe.serial(`Identidade visual — prints (${ETAPA})`, () => {
 
     await page.getByRole('link', { name: 'Ver detalhes' }).first().click();
     await expect(page).toHaveURL(/\/rotinas\//);
-    await expect(page.getByRole('heading', { name: 'Linha do tempo' })).toBeVisible();
+    await expect(page.getByTestId('passo-do-cliente')).toBeVisible();
     await printVisual(page, '15-cliente-rotina');
 
     await page.goto(`/empresas/${alfaId}/documentos`);

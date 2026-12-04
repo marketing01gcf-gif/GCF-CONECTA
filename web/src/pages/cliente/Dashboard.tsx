@@ -1,25 +1,31 @@
 import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlarmClock, BellDot, CalendarClock, CheckCircle2, ChevronRight, CircleAlert, FileText, FileUp, FileWarning, Hourglass, ListChecks, MessageSquareText, Wallet } from 'lucide-react';
+import { AlarmClock, BellDot, CalendarClock, CheckCircle2, ChevronRight, CircleAlert, FileDown, FileText, FileUp, FileWarning, Hourglass, ListChecks, MessageSquareText, Wallet } from 'lucide-react';
 import { api, mensagemErro, qs } from '../../lib/api';
 import { useAuth } from '../../auth/AuthContext';
-import { formatarCnpj, formatarData, formatarMoeda } from '../../lib/formato';
+import { formatarData, formatarMoeda } from '../../lib/formato';
 import { ROTULO_TIPO_ENTREGA, textoDocumentosNovos } from '@shared/dominio';
+import { ROTULO_ETAPA_DO_CLIENTE, type EtapaDoCliente } from '@shared/etapaCliente';
 import type { Dashboard as DadosDashboard, PainelCliente, RotinaCliente } from '../../lib/tiposRotinas';
-import { Alerta, Badge, Botao, CabecalhoPagina, Carregando, cx, EstadoErro, EstadoVazio, useToast, Dica } from '../../components/ui';
-import { BadgeAtrasada, BadgeEtapaCliente, BadgeNovo, BadgeStatusRotina, BadgeStatusSolicitacao } from '../../components/status';
+import { Badge, Botao, CabecalhoPagina, Carregando, cx, EstadoErro, EstadoVazio, useToast, Dica } from '../../components/ui';
+import { BadgeAtrasada, BadgeEtapaDoCliente, BadgeNovo, BadgeStatusSolicitacao } from '../../components/status';
 import { ArquivosEntregaCliente, BadgeGuiaVencida, PagamentoGuiaCliente } from '../../components/pagamentos';
+import { SubtituloEmpresaCliente } from '../../components/empresaCliente';
 import type { GuiaPendente } from '../../lib/tiposRotinas';
 
-type Filtro = 'concluidas' | 'emAndamento' | 'aguardandoCliente' | 'atrasadas' | null;
+/** Filtro rápido pelos cartões: um dos 4 passos do cliente ou as atrasadas. */
+type Filtro = EtapaDoCliente | 'atrasadas' | null;
 
-const FILTROS: Record<Exclude<Filtro, null>, (r: RotinaCliente) => boolean> = {
-  concluidas: (r) => r.status === 'DISPONIVEL' || r.status === 'RECEBIMENTO_CONFIRMADO',
-  emAndamento: (r) => ['PROGRAMADO', 'DOCUMENTOS_EM_ANALISE', 'EM_ANDAMENTO'].includes(r.status),
-  aguardandoCliente: (r) => r.status === 'AGUARDANDO_CLIENTE',
-  atrasadas: (r) => !!r.atraso,
-};
+const passaNoFiltro = (f: Exclude<Filtro, null>) => (r: RotinaCliente) => (f === 'atrasadas' ? !!r.atraso : r.etapaCliente.etapa === f);
+
+/** Cartões do painel do cliente: os 4 passos, na linguagem do cliente (sem status internos). */
+const CARTOES_ETAPA: { etapa: EtapaDoCliente; rotulo: string; icone: React.ReactNode; cor: keyof typeof CORES_CARTAO; ajuda: string }[] = [
+  { etapa: 'ENVIAR_DOCUMENTOS', rotulo: ROTULO_ETAPA_DO_CLIENTE.ENVIAR_DOCUMENTOS, icone: <FileUp />, cor: 'ambar', ajuda: 'Rotinas aguardando seus documentos' },
+  { etapa: 'ESCRITORIO_TRABALHANDO', rotulo: ROTULO_ETAPA_DO_CLIENTE.ESCRITORIO_TRABALHANDO, icone: <Hourglass />, cor: 'indigo', ajuda: 'Nada pendente com você: o escritório está preparando' },
+  { etapa: 'GUIA_DISPONIVEL', rotulo: ROTULO_ETAPA_DO_CLIENTE.GUIA_DISPONIVEL, icone: <FileDown />, cor: 'azul', ajuda: 'Guia ou documento para baixar; falta confirmar o recebimento ou informar o pagamento' },
+  { etapa: 'CONCLUIDO', rotulo: 'Concluídas', icone: <CheckCircle2 />, cor: 'verde', ajuda: 'Recebimento confirmado ou pagamento informado: nada pendente' },
+];
 
 export function useConfirmarRecebimento(empresaId: string) {
   const qc = useQueryClient();
@@ -56,17 +62,14 @@ export function Dashboard() {
   const dependentes = data.rotinas.filter((r) => r.dependeDoCliente);
   // Bloco 8.6 — documentos novos (todas as competências), só para quem vê entregas
   const novos = empresa.capacidades.includes('entrega.visualizar') ? (data.resumo.documentosNovos ?? 0) : 0;
-  const lista = filtro ? data.rotinas.filter(FILTROS[filtro]) : data.rotinas;
+  const lista = filtro ? data.rotinas.filter(passaNoFiltro(filtro)) : data.rotinas;
+  const alternar = (f: Exclude<Filtro, null>) => setFiltro(filtro === f ? null : f);
 
   return (
     <>
       <CabecalhoPagina
         titulo="Meu Acompanhamento Fiscal"
-        subtitulo={
-          <>
-            <span className="font-medium text-texto">{empresa.razaoSocial}</span> · <span className="font-mono">{formatarCnpj(empresa.cnpj)}</span>
-          </>
-        }
+        subtitulo={<SubtituloEmpresaCliente empresaId={empresaId} />}
         acoes={
           <>
             {novos > 0 && (
@@ -110,36 +113,41 @@ export function Dashboard() {
                 <h2 className="font-semibold">Depende de você ({dependentes.length})</h2>
               </div>
               <ul className="mt-3 space-y-2">
-                {dependentes.map((r) => (
-                  <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-superficie px-3 py-2 shadow-xs">
-                    <div className="min-w-0">
-                      <p className="font-medium text-texto">{r.nome}</p>
-                      <p className="text-sm text-texto-secundario">
-                        {r.status === 'AGUARDANDO_CLIENTE'
-                          ? `Envie os documentos solicitados${r.inicioPrevisto ? ` até ${formatarData(r.inicioPrevisto)}` : ''}.`
-                          : 'Guia disponível — baixe e confirme o recebimento.'}
-                        {r.documentosEmAtraso && <span className="ml-1 font-medium text-perigo">Prazo de envio vencido.</span>}
-                      </p>
-                    </div>
-                    {r.status === 'AGUARDANDO_CLIENTE' ? (
-                      podeDocs ? (
-                        <Link to={`/empresas/${empresaId}/documentos`}>
-                          <Botao tamanho="sm" icone={<FileUp className="h-4 w-4" />}>
-                            Enviar documentos
-                          </Botao>
-                        </Link>
+                {dependentes.map((r) => {
+                  const p = r.etapaCliente;
+                  const enviar = p.etapa === 'ENVIAR_DOCUMENTOS';
+                  return (
+                    <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-superficie px-3 py-2 shadow-xs">
+                      <div className="min-w-0">
+                        <p className="flex flex-wrap items-center gap-2 font-medium text-texto">
+                          {r.nome} <BadgeEtapaDoCliente etapa={p.etapa} titulo={p.titulo} />
+                        </p>
+                        <p className="text-sm text-texto-secundario">
+                          {p.proximoPasso}
+                          {enviar && r.inicioPrevisto && ` Envie até ${formatarData(r.inicioPrevisto)}.`}
+                          {r.documentosEmAtraso && <span className="ml-1 font-medium text-perigo">Prazo de envio vencido.</span>}
+                        </p>
+                      </div>
+                      {enviar ? (
+                        p.acao === 'ENVIAR_DOCUMENTOS' && podeDocs ? (
+                          <Link to={`/empresas/${empresaId}/documentos`}>
+                            <Botao tamanho="sm" icone={<FileUp className="h-4 w-4" />}>
+                              Enviar agora
+                            </Botao>
+                          </Link>
+                        ) : (
+                          <Link to={`/empresas/${empresaId}/rotinas/${r.id}`} className="text-sm link">
+                            Ver detalhes
+                          </Link>
+                        )
                       ) : (
-                        <Link to={`/empresas/${empresaId}/rotinas/${r.id}`} className="text-sm link">
-                          Ver detalhes
-                        </Link>
-                      )
-                    ) : (
-                      <Botao tamanho="sm" variante="sucesso" carregando={confirmar.isPending && confirmar.variables === r.id} onClick={() => confirmar.mutate(r.id)} icone={<CheckCircle2 className="h-4 w-4" />}>
-                        Confirmar recebimento
-                      </Botao>
-                    )}
-                  </li>
-                ))}
+                        <Botao tamanho="sm" variante="sucesso" carregando={confirmar.isPending && confirmar.variables === r.id} onClick={() => confirmar.mutate(r.id)} icone={<CheckCircle2 className="h-4 w-4" />}>
+                          Confirmar recebimento
+                        </Botao>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           )}
@@ -155,11 +163,21 @@ export function Dashboard() {
             />
           )}
 
-          <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <CartaoResumo rotulo="Concluídas" valor={data.resumo.concluidas} icone={<CheckCircle2 />} cor="verde" ativo={filtro === 'concluidas'} aoClicar={() => setFiltro(filtro === 'concluidas' ? null : 'concluidas')} />
-            <CartaoResumo rotulo="Em andamento" valor={data.resumo.emAndamento} icone={<Hourglass />} cor="indigo" ativo={filtro === 'emAndamento'} aoClicar={() => setFiltro(filtro === 'emAndamento' ? null : 'emAndamento')} />
-            <CartaoResumo rotulo="Aguardando você" valor={data.resumo.aguardandoCliente} icone={<FileUp />} cor="ambar" ativo={filtro === 'aguardandoCliente'} aoClicar={() => setFiltro(filtro === 'aguardandoCliente' ? null : 'aguardandoCliente')} />
-            <CartaoResumo rotulo="Atrasadas" valor={data.resumo.atrasadas} icone={<AlarmClock />} cor="vermelho" ativo={filtro === 'atrasadas'} aoClicar={() => setFiltro(filtro === 'atrasadas' ? null : 'atrasadas')} />
+          {/* Os 4 passos do cliente + atrasadas: 2 por linha no celular, 3 no tablet, 5 do notebook em diante */}
+          <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5" data-testid="cartoes-etapas">
+            {CARTOES_ETAPA.map((c) => (
+              <CartaoResumo
+                key={c.etapa}
+                rotulo={c.rotulo}
+                valor={data.resumo.porEtapa?.[c.etapa] ?? data.rotinas.filter(passaNoFiltro(c.etapa)).length}
+                icone={c.icone}
+                cor={c.cor}
+                ajuda={c.ajuda}
+                ativo={filtro === c.etapa}
+                aoClicar={() => alternar(c.etapa)}
+              />
+            ))}
+            <CartaoResumo rotulo="Atrasadas" valor={data.resumo.atrasadas} icone={<AlarmClock />} cor="vermelho" ativo={filtro === 'atrasadas'} aoClicar={() => alternar('atrasadas')} />
           </div>
 
           <div className="mb-2 flex items-center justify-between">
@@ -180,7 +198,7 @@ export function Dashboard() {
           ) : (
             <ul className="space-y-3">
               {lista.map((r) => (
-                <CartaoRotina key={r.id} r={r} empresaId={empresaId} confirmando={confirmar.isPending && confirmar.variables === r.id} aoConfirmar={() => confirmar.mutate(r.id)} />
+                <CartaoRotina key={r.id} r={r} empresaId={empresaId} podeDocs={podeDocs} confirmando={confirmar.isPending && confirmar.variables === r.id} aoConfirmar={() => confirmar.mutate(r.id)} />
               ))}
             </ul>
           )}
@@ -420,30 +438,33 @@ export function CartaoResumo({ rotulo, valor, icone, cor, ativo, aoClicar, ajuda
   );
 }
 
-function CartaoRotina({ r, empresaId, confirmando, aoConfirmar }: { r: RotinaCliente; empresaId: string; confirmando: boolean; aoConfirmar: () => void }) {
+/**
+ * Rotina na visão do cliente: o passo atual (Enviar documentos, Escritório trabalhando, Guia disponível, Concluído),
+ * a situação em uma frase e o próximo passo — sem status internos nem linha do tempo.
+ */
+function CartaoRotina({ r, empresaId, podeDocs, confirmando, aoConfirmar }: { r: RotinaCliente; empresaId: string; podeDocs: boolean; confirmando: boolean; aoConfirmar: () => void }) {
+  const p = r.etapaCliente;
   return (
-    <li className={cx('rounded-xl border bg-superficie p-4 shadow-xs', r.dependeDoCliente ? 'border-atencao-borda border-l-4 border-l-atencao-solido' : 'border-borda')}>
+    <li className={cx('rounded-xl border bg-superficie p-4 shadow-xs', r.dependeDoCliente ? 'border-atencao-borda border-l-4 border-l-atencao-solido' : 'border-borda')} data-testid="rotina-cliente">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <Link to={`/empresas/${empresaId}/rotinas/${r.id}`} className="font-semibold text-texto hover:text-destaque-hover">
             {r.nome}
           </Link>
-          <p className="text-sm text-texto-secundario">{r.etapa}</p>
-          {!!r.documentosPendentes && (
-            <Link to={`/empresas/${empresaId}/documentos`} className="text-sm font-medium text-atencao hover:underline">
-              {r.documentosPendentes} documento(s) pendente(s) — enviar
-            </Link>
-          )}
+          <p className="text-sm text-texto-secundario">{p.situacao}</p>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
-          <BadgeStatusRotina status={r.status} />
-          {r.etapaReal && r.etapaReal !== 'EM_PREPARACAO' && <BadgeEtapaCliente etapa={r.etapaReal} />}
+          <BadgeEtapaDoCliente etapa={p.etapa} titulo={p.titulo} />
           <BadgeAtrasada motivo={r.atraso} />
         </div>
       </div>
 
+      <p className="mt-2 text-sm text-texto" data-testid="proximo-passo">
+        <span className="font-medium">Próximo passo:</span> {p.proximoPasso}
+      </p>
+
       <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-4">
-        {r.status === 'AGUARDANDO_CLIENTE' && r.inicioPrevisto && (
+        {p.etapa === 'ENVIAR_DOCUMENTOS' && r.inicioPrevisto && (
           <div>
             <dt className="text-xs text-texto-secundario">Enviar documentos até</dt>
             <dd className={cx('font-medium', r.documentosEmAtraso ? 'text-perigo' : 'text-texto')}>{formatarData(r.inicioPrevisto)}</dd>
@@ -494,13 +515,21 @@ function CartaoRotina({ r, empresaId, confirmando, aoConfirmar }: { r: RotinaCli
         <Link to={`/empresas/${empresaId}/rotinas/${r.id}`} className="inline-flex items-center gap-1 text-sm link">
           Ver detalhes <ChevronRight className="h-4 w-4" />
         </Link>
-        {r.podeConfirmar && (
-          <Botao variante="sucesso" carregando={confirmando} onClick={aoConfirmar} icone={<CheckCircle2 className="h-4 w-4" />}>
-            Confirmar recebimento
-          </Botao>
-        )}
+        <span className="flex flex-wrap items-center gap-2">
+          {p.acao === 'ENVIAR_DOCUMENTOS' && podeDocs && (
+            <Link to={`/empresas/${empresaId}/documentos`}>
+              <Botao tamanho="sm" icone={<FileUp className="h-4 w-4" />}>
+                Enviar agora
+              </Botao>
+            </Link>
+          )}
+          {r.podeConfirmar && (
+            <Botao variante="sucesso" carregando={confirmando} onClick={aoConfirmar} icone={<CheckCircle2 className="h-4 w-4" />}>
+              Confirmar recebimento
+            </Botao>
+          )}
+        </span>
       </div>
-      {r.status === 'RECEBIMENTO_CONFIRMADO' && <Alerta tipo="sucesso" className="mt-3">Recebimento confirmado. Nada pendente nesta rotina.</Alerta>}
     </li>
   );
 }

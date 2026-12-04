@@ -9,6 +9,7 @@ import { PERFIS_EXTERNOS, ROTULO_ORIGEM_VINCULO, ROTULO_PERFIL_EXTERNO, type Ori
 import type { Paginado } from '../../lib/tipos';
 import { Abas, Alerta, Badge, Botao, CabecalhoPagina, Campo, CampoSelect, CampoTexto, Carregando, EstadoErro, EstadoVazio, Modal, Paginacao, TabelaResponsiva, useToast } from '../../components/ui';
 import { BadgeStatusVinculo } from '../../components/status';
+import { BotaoRedefinirSenha } from '../../components/redefinirSenha';
 
 export interface VinculoInterno {
   id: string;
@@ -165,6 +166,8 @@ export function Vinculos() {
                               Revogar
                             </Botao>
                           )}
+                          {/* Item 2 — o e-mail pode estar desligado: o escritório define uma senha temporária */}
+                          <BotaoRedefinirSenha usuario={{ ...v.usuario, tipo: 'EXTERNO' }} />
                         </div>
                       </td>
                     </tr>

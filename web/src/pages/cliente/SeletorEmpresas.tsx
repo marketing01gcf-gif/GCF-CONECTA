@@ -4,12 +4,18 @@ import { Building2, ChevronRight, KeyRound } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useAuth } from '../../auth/AuthContext';
 import { formatarCnpj } from '../../lib/formato';
-import { ROTULO_PERFIL_EXTERNO } from '@shared/dominio';
+import { ROTULO_PERFIL_EXTERNO, ROTULO_REGIME, type Regime } from '@shared/dominio';
+import { ROTULO_ETAPA_DO_CLIENTE, TEXTO_AGUARDANDO_DOCUMENTOS } from '@shared/etapaCliente';
 import { Badge, Botao, CabecalhoPagina, Carregando, EstadoErro, EstadoVazio, type CorBadge } from '../../components/ui';
+import { COR_ETAPA_DO_CLIENTE } from '../../components/status';
 
+/** Resumo da competência mais recente, pelos passos do cliente (shared/etapaCliente.ts). */
 interface ResumoEmpresa {
+  /** "Enviar documentos" */
   pendenciasCliente: number;
+  /** "Guia disponível" */
   disponiveis: number;
+  /** "Escritório trabalhando" */
   emAndamento: number;
   atrasadas: number;
   total: number;
@@ -20,6 +26,7 @@ interface EmpresaLista {
   razaoSocial: string;
   nomeFantasia: string | null;
   cnpj: string;
+  regime?: string;
   grupo: { nome: string } | null;
   perfis: (keyof typeof ROTULO_PERFIL_EXTERNO)[];
   resumo?: ResumoEmpresa | null;
@@ -29,9 +36,9 @@ function resumoTexto(r?: ResumoEmpresa | null): { texto: string; cor: CorBadge }
   if (!r || r.total === 0) return [{ texto: 'Sem rotinas na competência', cor: 'cinza' }];
   const itens: { texto: string; cor: CorBadge }[] = [];
   if (r.atrasadas > 0) itens.push({ texto: `${r.atrasadas} atrasada${r.atrasadas > 1 ? 's' : ''}`, cor: 'vermelho' });
-  if (r.pendenciasCliente > 0) itens.push({ texto: `${r.pendenciasCliente} pendência${r.pendenciasCliente > 1 ? 's' : ''}`, cor: 'ambar' });
-  if (r.disponiveis > 0) itens.push({ texto: r.disponiveis === 1 ? 'Guia disponível' : `${r.disponiveis} guias disponíveis`, cor: 'verde' });
-  if (r.emAndamento > 0) itens.push({ texto: 'Em andamento', cor: 'indigo' });
+  if (r.pendenciasCliente > 0) itens.push({ texto: r.pendenciasCliente === 1 ? TEXTO_AGUARDANDO_DOCUMENTOS : `${r.pendenciasCliente} aguardando seus documentos`, cor: COR_ETAPA_DO_CLIENTE.ENVIAR_DOCUMENTOS });
+  if (r.disponiveis > 0) itens.push({ texto: r.disponiveis === 1 ? ROTULO_ETAPA_DO_CLIENTE.GUIA_DISPONIVEL : `${r.disponiveis} guias disponíveis`, cor: COR_ETAPA_DO_CLIENTE.GUIA_DISPONIVEL });
+  if (r.emAndamento > 0) itens.push({ texto: ROTULO_ETAPA_DO_CLIENTE.ESCRITORIO_TRABALHANDO, cor: COR_ETAPA_DO_CLIENTE.ESCRITORIO_TRABALHANDO });
   if (itens.length === 0) itens.push({ texto: 'Sem pendências', cor: 'verde' });
   return itens;
 }
@@ -89,7 +96,10 @@ export function SeletorEmpresas() {
                   <div className="min-w-0">
                     <p className="truncate font-semibold text-texto">{e.nomeFantasia || e.razaoSocial}</p>
                     {e.nomeFantasia && <p className="truncate text-xs text-texto-secundario">{e.razaoSocial}</p>}
-                    <p className="mt-0.5 font-mono text-xs text-texto-secundario">{formatarCnpj(e.cnpj)}</p>
+                    <p className="mt-0.5 text-xs text-texto-secundario">
+                      <span className="font-mono">{formatarCnpj(e.cnpj)}</span>
+                      {e.regime && <> · {ROTULO_REGIME[e.regime as Regime] ?? e.regime}</>}
+                    </p>
                   </div>
                   <ChevronRight className="h-5 w-5 shrink-0 text-texto-terciario group-hover:text-destaque-hover" />
                 </div>

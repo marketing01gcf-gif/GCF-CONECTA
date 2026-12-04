@@ -32,6 +32,8 @@ export interface Sessao {
   capacidades: string[];
   mfaPendente: boolean;
   mfaConfiguracaoObrigatoria: boolean;
+  /** Senha temporária definida por Gestor/Administrador: troca obrigatória antes de usar o sistema (depois do MFA) */
+  trocaSenhaObrigatoria: boolean;
   termoAtualizado: boolean;
   empresas: EmpresaAcesso[];
 }

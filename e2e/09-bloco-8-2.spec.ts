@@ -72,7 +72,7 @@ test.describe.serial('Bloco 8.2 — login separado: cliente × equipe', () => {
     await expect(page.getByTestId('aviso-tela-de-login')).toHaveCount(0);
     await page.getByLabel('Senha').fill(SENHA_SEED);
     await page.getByRole('button', { name: 'Entrar' }).click();
-    await expect(page.getByRole('heading', { name: 'Painel de apuração fiscal' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Minha carteira — o que fazer hoje' })).toBeVisible();
 
     // Sair da área interna volta ao login da equipe
     await page.getByRole('button', { name: 'Sair' }).click();
@@ -96,11 +96,11 @@ test.describe.serial('Bloco 8.2 — login separado: cliente × equipe', () => {
   });
 
   test('sem sessão: a área interna leva ao login da equipe e volta ao endereço pedido; a do cliente, ao login do cliente', async ({ page }) => {
-    await page.goto('/interno/visao-geral');
-    await expect(page).toHaveURL(/\/equipe\/login\?voltar=%2Finterno%2Fvisao-geral$/);
+    await page.goto('/interno/gestao');
+    await expect(page).toHaveURL(/\/equipe\/login\?voltar=%2Finterno%2Fgestao$/);
     await preencher(page, 'gestor@gcf.local');
-    await expect(page).toHaveURL(/\/interno\/visao-geral$/);
-    await expect(page.getByRole('heading', { name: 'Visão geral', exact: true })).toBeVisible();
+    await expect(page).toHaveURL(/\/interno\/gestao$/);
+    await expect(page.getByRole('heading', { name: 'Gestão do escritório', exact: true })).toBeVisible();
     // Sair de uma tela comum (Meu perfil) também volta ao login da equipe, sem endereço de retorno
     await page.goto('/perfil');
     await page.getByRole('button', { name: 'Sair' }).click();
@@ -112,20 +112,20 @@ test.describe.serial('Bloco 8.2 — login separado: cliente × equipe', () => {
     await expect(page.getByTestId('login-cliente')).toBeVisible();
   });
 
-  test('menu: a rotina aberta marca o Painel de apuração, e não "Configuração de rotinas"', async ({ page }) => {
+  test('menu: a rotina aberta marca o Painel de apuração, e não "Rotinas" (configuração, em Cadastros)', async ({ page }) => {
     await entrar(page, 'admin@gcf.local');
     const r = await page.request.get('/api/interno/painel?competencia=2026-11&porPagina=1');
     expect(r.ok()).toBeTruthy();
     const id = ((await r.json()).itens as { id: string }[])[0].id;
     await page.goto(`/interno/rotinas/${id}`);
     await expect(page.getByRole('link', { name: 'Painel', exact: true })).toBeVisible();
-    await expect(itemMenu(page, /^Configuração de rotinas/)).not.toHaveClass(/bg-destaque-suave/);
+    await expect(itemMenu(page, /^Rotinas$/)).not.toHaveClass(/bg-destaque-suave/);
     await expect(itemMenu(page, /^Painel de apuração/)).toHaveClass(/bg-destaque-suave/);
     await print(page, '114-admin-rotina-menu');
 
     // A própria tela de configuração continua marcada
-    await itemMenu(page, /^Configuração de rotinas/).click();
-    await expect(itemMenu(page, /^Configuração de rotinas/)).toHaveClass(/bg-destaque-suave/);
+    await itemMenu(page, /^Rotinas$/).click();
+    await expect(itemMenu(page, /^Rotinas$/)).toHaveClass(/bg-destaque-suave/);
     await expect(itemMenu(page, /^Painel de apuração/)).not.toHaveClass(/bg-destaque-suave/);
   });
 });

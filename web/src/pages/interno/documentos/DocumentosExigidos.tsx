@@ -45,7 +45,7 @@ export function DocumentosExigidos({ rotina, podeEditar, aoFechar }: { rotina: R
         <Carregando />
       ) : (
         <div className="space-y-4">
-          <Alerta tipo="info">As alterações valem a partir da próxima competência aberta. Para a competência atual, use “Solicitar documento” na tela da rotina.</Alerta>
+          <Alerta tipo="info">As alterações valem a partir da próxima competência aberta. Para a competência atual, use “Pedir documento” na tela da rotina.</Alerta>
           {(data ?? []).length === 0 ? (
             <EstadoVazio titulo="Nenhum documento exigido" descricao="Sem documentos obrigatórios, a rotina começa como “Programado”." />
           ) : (

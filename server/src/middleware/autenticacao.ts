@@ -49,6 +49,8 @@ interface OpcoesAuth {
   permitirMfaPendente?: boolean;
   /** Permite acesso quando o MFA é obrigatório e ainda não foi configurado */
   permitirSemMfaConfigurado?: boolean;
+  /** Permite acesso com a troca de senha obrigatória pendente (senha temporária): /auth/me, verificação de MFA e a própria troca */
+  permitirTrocaSenhaPendente?: boolean;
 }
 
 export function requireAuth(opcoes: OpcoesAuth = {}) {
@@ -61,6 +63,10 @@ export function requireAuth(opcoes: OpcoesAuth = {}) {
     const { usuario, sessao } = req.auth;
     if (usuario.mfaAtivo && !sessao.mfaVerificado && !opcoes.permitirMfaPendente) {
       throw erro.naoAutenticado('Informe o código de verificação em duas etapas.', 'MFA_REQUERIDO');
+    }
+    // Senha temporária (definida por Gestor/Administrador): depois do MFA, nada além da troca de senha
+    if (usuario.trocarSenhaObrigatoria && !opcoes.permitirTrocaSenhaPendente) {
+      throw erro.regra('Troque a senha temporária para continuar.', 'TROCA_SENHA_OBRIGATORIA');
     }
     if (
       usuario.tipo === 'INTERNO' &&

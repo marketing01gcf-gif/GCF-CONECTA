@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto';
 import { hash, verify } from '@node-rs/argon2';
 import { erro } from '../../lib/erros';
 import { problemasSenha } from '../../../../shared/dominio';
@@ -30,4 +31,25 @@ export function exigirSenhaForte(senha: string, email?: string) {
     problemas.push('não conter seu e-mail');
   }
   if (problemas.length > 0) throw erro.requisicao(`A senha deve ${problemas.join(', ')}.`);
+}
+
+// Sem caracteres que se confundem ao ditar ou copiar à mão (0/O/o, 1/l/I)
+const ALFABETO_TEMPORARIA = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+
+/**
+ * Senha temporária forte (16 caracteres aleatórios em 4 blocos, ~92 bits) que sempre passa em exigirSenhaForte.
+ * Ex.: "Kq7m-Xp4t-Rz9w-Hb3n". Nunca é gravada: só o hash; é mostrada uma única vez a quem a gerou.
+ */
+export function gerarSenhaTemporaria(email?: string): string {
+  for (;;) {
+    let s = '';
+    for (let i = 0; i < 16; i++) s += ALFABETO_TEMPORARIA[randomInt(ALFABETO_TEMPORARIA.length)];
+    const senha = s.match(/.{4}/g)!.join('-');
+    try {
+      exigirSenhaForte(senha, email);
+      return senha;
+    } catch {
+      // raro: faltou maiúscula, minúscula ou número — sorteia de novo
+    }
+  }
 }

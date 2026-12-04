@@ -48,7 +48,7 @@ const CATEGORIAS = ['IDENTIFICADO', 'AGUARDANDO_DOCUMENTO', 'SEM_EVIDENCIA', 'DI
 test.describe.serial('Blocos 8.3 + 8.6 — reconciliação da competência e documentos novos', () => {
   let tipoDas = '';
 
-  test('gestor: reconciliação na Visão geral — a soma fecha e cada número abre o painel com a mesma regra', async ({ page }) => {
+  test('gestor: reconciliação na Gestão do escritório — a soma fecha e cada número abre o painel com a mesma regra', async ({ page }) => {
     await entrar(page, 'gestor@gcf.local');
     const r = await reconciliacao(page);
     expect(r.tipoRotina.codigo).toBe('SIMPLES_DAS');
@@ -56,7 +56,7 @@ test.describe.serial('Blocos 8.3 + 8.6 — reconciliação da competência e doc
     expect(r.esperadas).toBeGreaterThan(0);
     expect(r.fecha).toBe(true);
 
-    await page.goto('/interno/visao-geral?competencia=2026-11');
+    await page.goto('/interno/gestao?competencia=2026-11');
     const bloco = page.getByTestId('reconciliacao');
     await expect(bloco).toBeVisible();
     await expect(page.getByLabel('Rotina da reconciliação')).toHaveValue(tipoDas);
@@ -75,7 +75,7 @@ test.describe.serial('Blocos 8.3 + 8.6 — reconciliação da competência e doc
 
     // Divergências → painel com o mesmo filtro (mesmas empresas)
     await bloco.getByTestId('reconciliacao-DIVERGENCIA').click();
-    await expect(page).toHaveURL(/\/interno\?/);
+    await expect(page).toHaveURL(/\/interno\/painel\?/);
     await expect(page).toHaveURL(/reconciliacao=DIVERGENCIA/);
     await expect(page).toHaveURL(new RegExp(`tipoRotinaId=${tipoDas}`));
     const chip = page.getByTestId('filtro-reconciliacao');
@@ -87,7 +87,7 @@ test.describe.serial('Blocos 8.3 + 8.6 — reconciliação da competência e doc
     await print(page, '121-gestor-painel-filtrado-pela-reconciliacao');
 
     // Aguardando documento: idem
-    await page.goto(`/interno?competencia=2026-11&tipoRotinaId=${tipoDas}&reconciliacao=AGUARDANDO_DOCUMENTO&minhaCarteira=false`);
+    await page.goto(`/interno/painel?competencia=2026-11&tipoRotinaId=${tipoDas}&reconciliacao=AGUARDANDO_DOCUMENTO&minhaCarteira=false`);
     const aguardando = await painelApi(page, `tipoRotinaId=${tipoDas}&reconciliacao=AGUARDANDO_DOCUMENTO&minhaCarteira=false`);
     expect(new Set(aguardando.itens.map((i) => i.empresa.id)).size).toBe(r.contagens.AGUARDANDO_DOCUMENTO);
     await expect(chip).toContainText(`Aguardando documento · Simples Nacional / DAS · ${aguardando.total} rotina(s)`);
@@ -132,7 +132,7 @@ test.describe.serial('Blocos 8.3 + 8.6 — reconciliação da competência e doc
     expect(r.contagens.NAO_CLASSIFICADA).toBe(1);
     expect(r.naoClassificadas.map((e) => e.empresa.id)).toEqual([alvo.empresa.id]);
 
-    await page.goto('/interno/visao-geral?competencia=2026-11');
+    await page.goto('/interno/gestao?competencia=2026-11');
     const bloco = page.getByTestId('reconciliacao');
     await expect(bloco.getByTestId('reconciliacao-NAO_CLASSIFICADA')).toContainText('1Não classificadas');
     await expect(page.getByTestId('reconciliacao-soma')).toContainText(`de ${r.esperadas} esperadas · a soma não fecha: 1 empresa(s) não classificada(s).`);

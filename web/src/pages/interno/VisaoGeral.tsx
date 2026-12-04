@@ -1,10 +1,9 @@
 import type { ReactNode } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   AlarmClock,
   Building2,
-  CalendarClock,
   CheckCircle2,
   CircleAlert,
   FileCheck2,
@@ -12,10 +11,8 @@ import {
   FileSearch,
   FileUp,
   Hourglass,
-  Inbox,
   Receipt,
   Scale,
-  Send,
   ShieldAlert,
   Users,
 } from 'lucide-react';
@@ -32,7 +29,7 @@ import { api, qs } from '../../lib/api';
 import { useAuth } from '../../auth/AuthContext';
 import { formatarCnpj, formatarData, formatarMoeda, formatarPercentual } from '../../lib/formato';
 import type { TipoRotina } from '../../lib/tiposRotinas';
-import { Badge, CabecalhoPagina, Carregando, Cartao, Checkbox, cx, EstadoErro, TabelaResponsiva, Dica } from '../../components/ui';
+import { Badge, CabecalhoPagina, Carregando, Cartao, cx, EstadoErro, TabelaResponsiva, Dica } from '../../components/ui';
 import { BadgeAtrasada, BadgeEvidencia, BadgeStatusRotina } from '../../components/status';
 import { rotuloTipoDivergencia } from '../../components/divergencias';
 
@@ -97,11 +94,14 @@ export function VisaoGeral() {
   const { tem, sessao } = useAuth();
   const visualizaTudo = tem('carteira.visualizarTudo');
   const competencia = sp.get('competencia') ?? '';
-  const minhaCarteira = sp.get('minhaCarteira') ? sp.get('minhaCarteira') === 'true' : sessao?.usuario.perfilInterno === 'FISCAL';
+  // "Gestão do escritório" é sempre o escritório todo; a carteira de cada um fica no Painel ("Somente minha carteira")
+  const minhaCarteira = false;
+  const fiscal = sessao?.usuario.perfilInterno === 'FISCAL';
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['interno', 'visao-geral', competencia, minhaCarteira],
-    queryFn: () => api.get<Resposta>(`/interno/visao-geral${qs({ competencia, minhaCarteira: minhaCarteira ? 'true' : '' })}`),
+    queryFn: () => api.get<Resposta>(`/interno/visao-geral${qs({ competencia })}`),
     placeholderData: (a) => a,
+    enabled: !fiscal,
   });
   const competencias = useQuery({ queryKey: ['interno', 'competencias'], queryFn: () => api.get<{ ano: number; mes: number; rotulo: string }[]>('/interno/competencias'), staleTime: 60_000 });
   const definir = (mudancas: Record<string, string>) => {
@@ -110,22 +110,23 @@ export function VisaoGeral() {
     setSp(novo, { replace: true });
   };
 
+  // O Fiscal não tem tela do escritório inteiro: a tela inicial dele é "Minha carteira"
+  if (fiscal) return <Navigate to="/interno/minha-carteira" replace />;
   if (isLoading) return <Carregando />;
   if (error || !data) return <EstadoErro erro={error} tentarNovamente={refetch} />;
   const { operacao: o, gestao: g } = data;
   const c = o.cartoes;
   const comp = o.competencia?.chave ?? '';
-  const painel = (extra: Record<string, string> = {}) => `/interno${qs({ competencia: comp, ...extra, ...(visualizaTudo ? { minhaCarteira: minhaCarteira ? 'true' : 'false' } : {}) })}`;
-  const carteira = visualizaTudo ? `minhaCarteira=${minhaCarteira ? 'true' : 'false'}` : '';
+  const painel = (extra: Record<string, string> = {}) => `/interno/painel${qs({ competencia: comp, ...extra, ...(visualizaTudo ? { minhaCarteira: 'false' } : {}) })}`;
+  const carteira = visualizaTudo ? 'minhaCarteira=false' : '';
 
   return (
     <>
       <CabecalhoPagina
-        titulo="Visão geral"
-        subtitulo={`${o.escopo === 'CARTEIRA' ? 'Sua carteira' : 'Todo o escritório'}${o.competencia ? ` · competência ${o.competencia.rotulo}` : ''}`}
+        titulo="Gestão do escritório"
+        subtitulo={`Todo o escritório${o.competencia ? ` · competência ${o.competencia.rotulo}` : ''} · reconciliação, carteiras dos fiscais, atrasos, empresas sem movimento e pendências do dia`}
         acoes={
           <div className="flex flex-wrap items-center gap-3">
-            {visualizaTudo && <Checkbox rotulo="Somente minha carteira" checked={minhaCarteira} onChange={(e) => definir({ minhaCarteira: e.target.checked ? 'true' : 'false', competencia: comp })} />}
             <select className="campo-input w-32" aria-label="Competência" value={comp} onChange={(e) => definir({ competencia: e.target.value })}>
               {(competencias.data ?? []).map((x) => {
                 const ch = `${x.ano}-${String(x.mes).padStart(2, '0')}`;
@@ -140,25 +141,26 @@ export function VisaoGeral() {
         }
       />
 
-      <section aria-labelledby="titulo-operacao" className="space-y-5" data-testid="visao-operacao">
-        <h2 id="titulo-operacao" className="sr-only">
-          Operação
-        </h2>
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-          <CartaoNumero rotulo={o.escopo === 'CARTEIRA' ? 'Empresas da carteira' : 'Empresas ativas'} valor={c.empresas} icone={<Building2 />} cor="cinza" para="/interno/empresas" />
-          <CartaoNumero rotulo="Apurações pendentes" valor={c.apuracoesPendentes} icone={<Hourglass />} cor="indigo" para={painel()} ajuda="Programadas, aguardando cliente, documentos em análise ou em andamento na competência" />
-          <CartaoNumero rotulo="Documento não localizado" valor={c.documentoNaoLocalizado} icone={<FileSearch />} cor="ambar" para={painel({ documentoNaoLocalizado: 'true' })} />
-          <CartaoNumero rotulo="Prontos para envio" valor={c.prontosParaEnvio} icone={<Send />} cor="azul" para={painel({ prontoParaEnvio: 'true' })} ajuda="Documento identificado e ainda não disponibilizado ao cliente" />
-          <CartaoNumero rotulo="Perto da data recomendada" valor={c.proximasDaRecomendada} icone={<CalendarClock />} cor="ambar" para="#proximas" ajuda="Entregas ainda não disponibilizadas com a data recomendada vencida ou próxima (todas as competências)" />
-          <CartaoNumero rotulo="Itens na conferência" valor={c.conferencia} icone={<Inbox />} cor="cinza" para={`/interno/conferencia${carteira ? `?${carteira}` : ''}`} />
+      {g && <Gestao g={g} competencia={o.competencia?.rotulo ?? ''} chaveCompetencia={comp} rotinaReconciliacao={sp.get('rotinaReconciliacao') ?? ''} definir={definir} competencias={competencias.data ?? []} />}
+
+      <section aria-labelledby="titulo-operacao" className="mt-8 space-y-5 border-t border-borda pt-5" data-testid="visao-operacao">
+        <div>
+          <h2 id="titulo-operacao" className="text-lg font-semibold text-texto">
+            Pendências do dia
+          </h2>
+          <p className="text-sm text-texto-secundario">
+            Escritório todo, todas as competências. Os números da apuração (pendentes, prontos para envio, documento não localizado) ficam no{' '}
+            <Link className="link" to={painel()}>
+              Painel de apuração
+            </Link>
+            ; as divergências, no quadro acima.
+          </p>
         </div>
 
         <div className="grid gap-5 lg:grid-cols-3">
-          <Cartao titulo="Divergências abertas">
-            <div className="grid grid-cols-3 gap-2">
-              <Mini rotulo="Críticas" valor={c.divergencias.CRITICA} cor="vermelho" para={`/interno/divergencias?gravidade=CRITICA${carteira ? `&${carteira}` : ''}`} />
-              <Mini rotulo="Atenção" valor={c.divergencias.ATENCAO} cor="ambar" para={`/interno/divergencias?gravidade=ATENCAO${carteira ? `&${carteira}` : ''}`} />
-              <Mini rotulo="Informativas" valor={c.divergencias.INFORMATIVA} cor="azul" para={`/interno/divergencias?gravidade=INFORMATIVA${carteira ? `&${carteira}` : ''}`} />
+          <Cartao titulo="Conferência">
+            <div className="grid grid-cols-1 gap-2">
+              <Mini rotulo="Itens não identificados" valor={c.conferencia} cor="cinza" para={`/interno/conferencia?aba=documentos${carteira ? `&${carteira}` : ''}`} />
             </div>
           </Cartao>
           <Cartao titulo="Solicitações dos clientes">
@@ -182,7 +184,7 @@ export function VisaoGeral() {
             {o.anteriores.map((a, i) => (
               <span key={a.chave}>
                 {i > 0 && ' · '}
-                <Link className="link" to={`/interno${qs({ competencia: a.chave, ...(visualizaTudo ? { minhaCarteira: minhaCarteira ? 'true' : 'false' } : {}) })}`}>
+                <Link className="link" to={`/interno/painel${qs({ competencia: a.chave, ...(visualizaTudo ? { minhaCarteira: 'false' } : {}) })}`}>
                   {a.rotulo}: {a.pendentes} apuração(ões)
                 </Link>
               </span>
@@ -253,8 +255,6 @@ export function VisaoGeral() {
           </Cartao>
         </div>
       </section>
-
-      {g && <Gestao g={g} competencia={o.competencia?.rotulo ?? ''} chaveCompetencia={comp} rotinaReconciliacao={sp.get('rotinaReconciliacao') ?? ''} definir={definir} competencias={competencias.data ?? []} />}
     </>
   );
 }
@@ -271,22 +271,58 @@ interface PropsGestao {
 function Gestao({ g, competencia, chaveCompetencia, rotinaReconciliacao, definir, competencias }: PropsGestao) {
   const tipos = Object.entries(g.divergencias.porTipo).sort((a, b) => b[1] - a[1]);
   return (
-    <section aria-labelledby="titulo-gestao" className="mt-8 space-y-5" data-testid="visao-gestao">
-      <div className="border-t border-borda pt-5">
-        <h2 id="titulo-gestao" className="text-lg font-semibold text-texto">
-          Gestão do escritório
-        </h2>
-        <p className="text-sm text-texto-secundario">Sempre o escritório todo{competencia ? ` · competência ${competencia}` : ''}. Divergências, atrasos e guias vencidas sem informação de pagamento valem para todas as competências.</p>
+    <section aria-labelledby="titulo-gestao" className="space-y-5" data-testid="visao-gestao">
+      <h2 id="titulo-gestao" className="sr-only">
+        Situação do escritório{competencia ? ` na competência ${competencia}` : ''}
+      </h2>
+
+      {/* "Aguardando cliente" saiu daqui: é o mesmo número de "Aguardando cliente" nas empresas por situação e no Painel */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <CartaoNumero rotulo="Empresas ativas" valor={g.visaoGeral.empresasAtivas} icone={<Building2 />} cor="cinza" para="/interno/empresas" />
+        <CartaoNumero rotulo="Rotinas na competência" valor={g.visaoGeral.rotinas} icone={<Receipt />} cor="indigo" />
+        <CartaoNumero rotulo={`Concluídas (${formatarPercentual(g.visaoGeral.percentualConcluidas)})`} valor={g.visaoGeral.concluidas} icone={<CheckCircle2 />} cor="verde" />
       </div>
 
       <Reconciliacao competencia={chaveCompetencia} rotina={rotinaReconciliacao} definir={definir} competencias={competencias} />
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <CartaoNumero rotulo="Empresas ativas" valor={g.visaoGeral.empresasAtivas} icone={<Building2 />} cor="cinza" />
-        <CartaoNumero rotulo="Rotinas na competência" valor={g.visaoGeral.rotinas} icone={<Receipt />} cor="indigo" />
-        <CartaoNumero rotulo={`Concluídas (${formatarPercentual(g.visaoGeral.percentualConcluidas)})`} valor={g.visaoGeral.concluidas} icone={<CheckCircle2 />} cor="verde" />
-        <CartaoNumero rotulo="Aguardando cliente" valor={g.visaoGeral.aguardandoCliente} icone={<FileUp />} cor="ambar" />
-      </div>
+      <Cartao titulo={`Carteiras dos fiscais — competência ${competencia}`} semPadding>
+        <TabelaResponsiva>
+          <table className="tabela tabular-nums" data-testid="carga-por-fiscal">
+            <thead>
+              <tr>
+                <th>Responsável</th>
+                <th className="text-right">Empresas</th>
+                <th className="text-right">Rotinas</th>
+                <th className="text-right">Pendentes</th>
+                <th className="text-right">Atrasadas</th>
+                <th className="text-right" title="Documento pronto (identificado) ainda não disponibilizado">Prontas p/ envio</th>
+                <th className="text-right">Divergências abertas</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-borda">
+              {g.cargaPorFiscal.map((l) => (
+                <tr key={l.usuario?.id ?? 'sem'}>
+                  <td className={l.usuario ? 'font-medium text-texto' : 'text-texto-secundario italic'}>
+                    {l.usuario ? (
+                      <Link className="hover:text-destaque-hover" to={`/interno/painel?responsavelId=${l.usuario.id}&minhaCarteira=false`}>
+                        {l.usuario.nome}
+                      </Link>
+                    ) : (
+                      'Sem responsável'
+                    )}
+                  </td>
+                  <td className="text-right">{l.empresas}</td>
+                  <td className="text-right">{l.rotinas}</td>
+                  <td className="text-right">{l.pendentes}</td>
+                  <td className={l.atrasadas ? 'text-right font-semibold text-perigo' : 'text-right'}>{l.atrasadas}</td>
+                  <td className="text-right">{l.etapaDocumentoPronto}</td>
+                  <td className="text-right">{l.divergenciasAbertas}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </TabelaResponsiva>
+      </Cartao>
 
       <Cartao titulo="Empresas por situação na competência" className="scroll-mt-20">
         <p className="mb-3 text-xs text-texto-secundario">Cada empresa entra uma vez, pela situação mais grave entre as suas rotinas (atraso &gt; divergência crítica &gt; aguardando cliente &gt; em andamento &gt; concluída).</p>
@@ -359,7 +395,7 @@ function Gestao({ g, competencia, chaveCompetencia, rotinaReconciliacao, definir
           semPadding
           acoes={
             g.semMovimento.total > 0 && (
-              <Link to={`/interno${qs({ competencia: chaveCompetencia, semMovimento: 'true', minhaCarteira: 'false' })}`} className="text-sm link">
+              <Link to={`/interno/painel${qs({ competencia: chaveCompetencia, semMovimento: 'true', minhaCarteira: 'false' })}`} className="text-sm link">
                 Ver no painel
               </Link>
             )
@@ -386,45 +422,6 @@ function Gestao({ g, competencia, chaveCompetencia, rotinaReconciliacao, definir
           </Lista>
         </Cartao>
       )}
-
-      <Cartao titulo={`Carga por fiscal — competência ${competencia}`} semPadding>
-        <TabelaResponsiva>
-          <table className="tabela tabular-nums" data-testid="carga-por-fiscal">
-            <thead>
-              <tr>
-                <th>Responsável</th>
-                <th className="text-right">Empresas</th>
-                <th className="text-right">Rotinas</th>
-                <th className="text-right">Pendentes</th>
-                <th className="text-right">Atrasadas</th>
-                <th className="text-right" title="Documento pronto (identificado) ainda não disponibilizado">Prontas p/ envio</th>
-                <th className="text-right">Divergências abertas</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-borda">
-              {g.cargaPorFiscal.map((l) => (
-                <tr key={l.usuario?.id ?? 'sem'}>
-                  <td className={l.usuario ? 'font-medium text-texto' : 'text-texto-secundario italic'}>
-                    {l.usuario ? (
-                      <Link className="hover:text-destaque-hover" to={`/interno?responsavelId=${l.usuario.id}`}>
-                        {l.usuario.nome}
-                      </Link>
-                    ) : (
-                      'Sem responsável'
-                    )}
-                  </td>
-                  <td className="text-right">{l.empresas}</td>
-                  <td className="text-right">{l.rotinas}</td>
-                  <td className="text-right">{l.pendentes}</td>
-                  <td className={l.atrasadas ? 'text-right font-semibold text-perigo' : 'text-right'}>{l.atrasadas}</td>
-                  <td className="text-right">{l.etapaDocumentoPronto}</td>
-                  <td className="text-right">{l.divergenciasAbertas}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </TabelaResponsiva>
-      </Cartao>
 
       <div className="grid gap-5 xl:grid-cols-2">
         <Cartao titulo="Divergências abertas por tipo" semPadding>
@@ -505,7 +502,7 @@ function Reconciliacao({ competencia, rotina, definir, competencias }: { compete
     queryFn: () => api.get<RespostaReconciliacao>(`/interno/visao-geral/reconciliacao${qs({ competencia, tipoRotinaId: rotina })}`),
     placeholderData: (a) => a,
   });
-  const painel = (filtro: FiltroReconciliacao) => `/interno${qs({ competencia: data?.competencia?.chave, tipoRotinaId: data?.tipoRotina?.id, reconciliacao: filtro, minhaCarteira: 'false' })}`;
+  const painel = (filtro: FiltroReconciliacao) => `/interno/painel${qs({ competencia: data?.competencia?.chave, tipoRotinaId: data?.tipoRotina?.id, reconciliacao: filtro, minhaCarteira: 'false' })}`;
   const n = data?.contagens;
   const diferenca = n?.NAO_CLASSIFICADA ?? 0;
 

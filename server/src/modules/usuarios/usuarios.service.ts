@@ -3,7 +3,7 @@ import { prisma } from '../../lib/prisma';
 import { erro } from '../../lib/erros';
 import { tokenAleatorio } from '../../lib/cripto';
 import type { PerfilInterno, StatusUsuario } from '../../../../shared/dominio';
-import { gerarHashSenha } from '../auth/senha';
+import { exigirSenhaForte, gerarHashSenha, gerarSenhaTemporaria } from '../auth/senha';
 import { criarTokenSenha, usuarioPublico } from '../auth/auth.service';
 import { encerrarSessoesDoUsuario } from '../auth/sessao.service';
 import { auditar } from '../auditoria/auditoria.service';
@@ -38,6 +38,8 @@ export async function listarUsuarios(f: {
     itens: itens.map((u) => ({
       ...usuarioPublico(u),
       bloqueadoTemporariamente: !!u.bloqueadoAte && u.bloqueadoAte.getTime() > Date.now(),
+      /** Está com senha temporária: ainda não trocou */
+      trocaSenhaObrigatoria: u.trocarSenhaObrigatoria,
       vinculosAprovados: u._count.vinculos,
     })),
     total,
@@ -71,6 +73,7 @@ export async function detalharUsuario(id: string) {
     ...usuarioPublico(u),
     bloqueadoAte: u.bloqueadoAte,
     termoAceitoEm: u.termoAceitoEm,
+    trocaSenhaObrigatoria: u.trocarSenhaObrigatoria,
     sessoesAtivas: u._count.sessoes,
     vinculos: u.vinculos,
   };
@@ -168,4 +171,58 @@ export async function resetarSenha(req: Request, id: string) {
 
 export async function resetarMfa(req: Request, id: string) {
   await redefinirMfaDeUsuario(req, id);
+}
+
+export type DadosSenhaTemporaria = { modo: 'GERAR' } | { modo: 'DIGITAR'; senha: string };
+
+/**
+ * Item 2 — "Redefinir senha" por Gestor/Administrador: define uma senha temporária para OUTRA pessoa (equipe ou cliente).
+ * Regras: ninguém redefine a própria senha por aqui (usa "Meu perfil"); o Gestor só para Fiscais e clientes (Administrador
+ * e Gestor → 403); o Administrador para qualquer outra pessoa. Efeitos, numa transação: novo hash, troca obrigatória no
+ * próximo acesso, bloqueio por tentativas zerado, links de senha pendentes invalidados e TODAS as sessões da pessoa
+ * encerradas. O MFA da pessoa continua valendo. A senha nunca é gravada (só o hash) nem vai para a auditoria; a gerada
+ * volta UMA vez, nesta resposta.
+ */
+export async function definirSenhaTemporaria(req: Request, id: string, dados: DadosSenhaTemporaria) {
+  const ator = req.auth!.usuario;
+  if (ator.id === id) throw erro.regra('Para trocar a sua própria senha, use "Meu perfil".');
+  const alvo = await prisma.usuario.findUnique({ where: { id } });
+  if (!alvo) throw erro.naoEncontrado('Usuário não encontrado.');
+  if (ator.perfilInterno !== 'ADMIN') {
+    const permitido = alvo.tipo === 'EXTERNO' || (alvo.tipo === 'INTERNO' && alvo.perfilInterno === 'FISCAL');
+    if (!permitido) throw erro.proibido('O Gestor só pode redefinir a senha de Fiscais e de clientes.');
+  }
+
+  let senha: string;
+  if (dados.modo === 'GERAR') {
+    senha = gerarSenhaTemporaria(alvo.email);
+  } else {
+    exigirSenhaForte(dados.senha, alvo.email);
+    senha = dados.senha;
+  }
+  const senhaHash = await gerarHashSenha(senha);
+  const modo = dados.modo === 'GERAR' ? 'GERADA' : 'DIGITADA';
+  const agora = new Date();
+
+  const sessoesEncerradas = await prisma.$transaction(async (tx) => {
+    await tx.usuario.update({
+      where: { id },
+      data: { senhaHash, trocarSenhaObrigatoria: true, senhaAlteradaEm: agora, tentativasFalhas: 0, bloqueadoAte: null },
+    });
+    await tx.tokenSenha.updateMany({ where: { usuarioId: id, usadoEm: null }, data: { usadoEm: agora } });
+    const { count } = await tx.sessao.deleteMany({ where: { usuarioId: id } });
+    await auditar(
+      {
+        req,
+        acao: 'usuario.senha_temporaria',
+        entidade: 'Usuario',
+        entidadeId: id,
+        depois: { alvo: { id: alvo.id, email: alvo.email, tipo: alvo.tipo, perfilInterno: alvo.perfilInterno }, modo, sessoesEncerradas: count, trocaObrigatoria: true },
+      },
+      tx,
+    );
+    return count;
+  });
+
+  return { modo, sessoesEncerradas, ...(dados.modo === 'GERAR' ? { senhaTemporaria: senha } : {}) };
 }

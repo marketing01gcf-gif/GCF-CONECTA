@@ -65,7 +65,7 @@ test.describe.serial('Bloco 6 — calendário preventivo, preferências e feriad
     expect(das.dataRecomendadaOrigem).toBe('PREFERENCIA');
     expect(dia(das.dataRecomendada)).toBe('2026-12-10');
 
-    await page.goto('/interno?competencia=2026-11&busca=Alfa');
+    await page.goto('/interno/painel?competencia=2026-11&busca=Alfa');
     const linha = page.locator('tr').filter({ hasText: 'Simples Nacional / DAS' }).first();
     await expect(linha.getByTestId('alerta-vencimento')).toBeVisible();
     await expect(linha).toContainText('Rec.: 10/12/2026 (preferência)');
@@ -150,7 +150,7 @@ test.describe.serial('Bloco 6 — calendário preventivo, preferências e feriad
     await page.goto(`/empresas/${alfaId}/calendario`);
     await page.getByRole('button', { name: 'Lista' }).click();
     const evento = page.getByTestId('evento-calendario').filter({ hasText: 'Vencimento fiscal' }).first();
-    await expect(evento.locator('span').filter({ hasText: /Em preparação|Disponível para você|Visualizado|Recebido|Pagamento pendente|Pago/ }).first()).toBeVisible();
+    await expect(evento.locator('span').filter({ hasText: /Enviar documentos|Escritório trabalhando|Guia disponível|Documento disponível|Concluído/ }).first()).toBeVisible();
     await expect(page.getByText('Data recomendada')).toHaveCount(0);
     await expect(page.getByTestId('alerta-vencimento')).toHaveCount(0);
     await print(page, '82-cliente-calendario-etapa');

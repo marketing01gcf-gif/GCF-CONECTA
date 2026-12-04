@@ -145,7 +145,26 @@ export function Cartao({ titulo, acoes, children, className, semPadding }: { tit
   );
 }
 
+/**
+ * Tela que virou aba de outra (ex.: "Importar documentos" dentro de "Importar"): o cabeçalho dela fica compacto —
+ * o título já está na aba —, sem repetir o título nem o "voltar" da página que a contém.
+ */
+const DentroDeAbaCtx = createContext(false);
+export function ConteudoDeAba({ children }: { children: ReactNode }) {
+  return <DentroDeAbaCtx.Provider value={true}>{children}</DentroDeAbaCtx.Provider>;
+}
+
 export function CabecalhoPagina({ titulo, subtitulo, acoes, voltar }: { titulo: ReactNode; subtitulo?: ReactNode; acoes?: ReactNode; voltar?: ReactNode }) {
+  const dentroDeAba = useContext(DentroDeAbaCtx);
+  if (dentroDeAba) {
+    return (
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+        <h2 className="sr-only">{titulo}</h2>
+        {subtitulo && <div className="max-w-3xl min-w-0 flex-1 text-sm text-texto-secundario">{subtitulo}</div>}
+        {acoes && <div className="flex flex-wrap items-center gap-2">{acoes}</div>}
+      </div>
+    );
+  }
   return (
     <div className="mb-5">
       {voltar && <div className="mb-2">{voltar}</div>}
@@ -528,17 +547,61 @@ export function Dica({ texto, children, rotulo = 'Mais informações', className
   );
 }
 
-// ─────────── Abas ───────────
-export function Abas<T extends string>({ abas, ativa, aoMudar }: { abas: { id: T; rotulo: ReactNode }[]; ativa: T; aoMudar: (id: T) => void }) {
+// ─────────── Rolagem só quando precisa ───────────
+/**
+ * Área com rolagem horizontal própria (abas, tabela, calendário): uma sobra de 1–3 px — arredondamento de largura
+ * em certas telas — não vira barra de rolagem: é cortada (cai na margem interna, ninguém perde conteúdo).
+ * Rolagem de verdade só quando falta espaço de verdade.
+ */
+export function ajustarRolagemHorizontal(el: HTMLElement) {
+  const sobra = el.scrollWidth - el.clientWidth;
+  const valor = sobra > 0 && sobra <= 3 ? 'hidden' : '';
+  if (el.style.overflowX !== valor) el.style.overflowX = valor;
+}
+
+/** Ref para uma área com rolagem horizontal: reavalia a sobra quando ela ou o conteúdo mudam de tamanho. */
+export function useRolagemHorizontalSoSePrecisa<T extends HTMLElement>() {
+  const ref = useRef<T>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const ajustar = () => ajustarRolagemHorizontal(el);
+    ajustar();
+    // border-box: a barra de rolagem entrar/sair não muda o tamanho observado (sem laço do ResizeObserver)
+    const tamanho = new ResizeObserver(ajustar);
+    tamanho.observe(el, { box: 'border-box' });
+    for (const filho of Array.from(el.children)) tamanho.observe(filho, { box: 'border-box' });
+    return () => tamanho.disconnect();
+  }, []);
+  return ref;
+}
+
+/** `<div className="overflow-x-auto">` que só mostra barra quando falta espaço de verdade (ex.: grade do calendário). */
+export function AreaRolagemHorizontal({ children, className }: { children: ReactNode; className?: string }) {
+  const ref = useRolagemHorizontalSoSePrecisa<HTMLDivElement>();
   return (
-    <div className="mb-4 overflow-x-auto border-b border-borda">
-      <nav className="-mb-px flex gap-1" role="tablist">
+    <div ref={ref} className={cx('overflow-x-auto', className)}>
+      {children}
+    </div>
+  );
+}
+
+// ─────────── Abas ───────────
+export function Abas<T extends string>({ abas, ativa, aoMudar, rotulo }: { abas: { id: T; rotulo: ReactNode; testid?: string }[]; ativa: T; aoMudar: (id: T) => void; rotulo?: string }) {
+  // Só rolagem horizontal, e só quando as abas não cabem: sem "overflow-y-hidden" o navegador ligava também a
+  // rolagem vertical (a borda da aba ativa passava 1 px da faixa) e aparecia uma barrinha com setas ↑↓ ao lado das abas.
+  // A linha de base é uma sombra interna: a borda da aba ativa fica por cima dela sem sair da faixa.
+  const ref = useRolagemHorizontalSoSePrecisa<HTMLDivElement>();
+  return (
+    <div ref={ref} className="mb-4 overflow-x-auto overflow-y-hidden shadow-[inset_0_-1px_0_var(--color-borda)]">
+      <nav className="flex gap-1" role="tablist" aria-label={rotulo}>
         {abas.map((a) => (
           <button
             key={a.id}
             type="button"
             role="tab"
             aria-selected={a.id === ativa}
+            data-testid={a.testid}
             onClick={() => aoMudar(a.id)}
             className={cx(
               'border-b-2 px-3 py-2 text-sm font-medium whitespace-nowrap',
@@ -640,6 +703,7 @@ export function TabelaResponsiva({ children, cartoes = true }: { children: React
         });
       });
       raiz.classList.toggle('rola', raiz.scrollWidth > raiz.clientWidth + 1);
+      ajustarRolagemHorizontal(raiz);
     };
     rotular();
     const mutacoes = new MutationObserver(rotular);

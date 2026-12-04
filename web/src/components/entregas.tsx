@@ -26,7 +26,7 @@ function ListaIgnoradas({ r }: { r: ResultadoDisponibilizacao }) {
   );
 }
 
-/** Ação em lote do painel: "Disponibilizar selecionados" (por rotina). */
+/** Ação em lote do painel: "Publicar selecionadas para o cliente" (por rotina). */
 export function ModalDisponibilizarLote({ rotinaIds, aoFechar, aoConcluir }: { rotinaIds: string[]; aoFechar: () => void; aoConcluir: () => void }) {
   const [confirmarSugestoes, setConfirmarSugestoes] = useState(false);
   const [resultado, setResultado] = useState<ResultadoDisponibilizacao | null>(null);
@@ -43,7 +43,7 @@ export function ModalDisponibilizarLote({ rotinaIds, aoFechar, aoConcluir }: { r
     <Modal
       aberto
       aoFechar={aoFechar}
-      titulo="Disponibilizar ao cliente"
+      titulo="Publicar para o cliente"
       largura="lg"
       rodape={
         resultado ? (
@@ -54,7 +54,7 @@ export function ModalDisponibilizarLote({ rotinaIds, aoFechar, aoConcluir }: { r
               Cancelar
             </Botao>
             <Botao variante="sucesso" icone={<Send className="h-4 w-4" />} carregando={m.isPending} onClick={() => m.mutate()}>
-              Disponibilizar ({rotinaIds.length} rotina{rotinaIds.length > 1 ? 's' : ''})
+              Publicar para o cliente ({rotinaIds.length} rotina{rotinaIds.length > 1 ? 's' : ''})
             </Botao>
           </>
         )
@@ -167,7 +167,7 @@ export function ModalDisponibilizarEntrega({ entrega, guiasValidas = [], aoFecha
             Cancelar
           </Botao>
           <Botao variante="sucesso" icone={<Send className="h-4 w-4" />} carregando={m.isPending} disabled={f.titulo.trim().length < 2} onClick={() => m.mutate()}>
-            Disponibilizar ao cliente
+            Publicar para o cliente
           </Botao>
         </>
       }

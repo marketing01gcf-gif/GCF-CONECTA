@@ -96,11 +96,11 @@ export function ConferirGuias() {
     <>
       <CabecalhoPagina
         titulo="Conferir guias importadas"
-        subtitulo="Guias trazidas pela automação ou pela importação em lote. Nenhuma aparece ao cliente, nem gera aviso ou e-mail, antes do “Conferir e publicar”."
+        subtitulo="Guias trazidas pela automação ou pela importação em lote. Nenhuma aparece ao cliente, nem gera aviso ou e-mail, antes de alguém da equipe conferir e clicar em “Publicar para o cliente”."
         acoes={
           marcadas.size > 0 && (
             <Botao variante="sucesso" icone={<ShieldCheck className="h-4 w-4" />} onClick={() => setConfirmar([...marcadas])} data-testid="conferir-marcadas">
-              Conferir e publicar marcadas ({marcadas.size})
+              Publicar marcadas para o cliente ({marcadas.size})
             </Botao>
           )
         }
@@ -109,7 +109,7 @@ export function ConferirGuias() {
       {(filtros.rotina || filtros.lote) && (
         <Alerta tipo="info" className="mb-3">
           Mostrando só as guias {filtros.rotina ? 'desta rotina' : 'deste lote'}.{' '}
-          <Link to="/interno/conferencia/guias" className="link">
+          <Link to="/interno/conferencia?aba=guias" className="link">
             Ver todas
           </Link>
         </Alerta>
@@ -230,7 +230,7 @@ export function ConferirGuias() {
                 <div className="mt-3 flex flex-wrap gap-2">
                   {atual.podeOperar && atual.situacaoCnpj !== 'OUTRO_CNPJ' && (
                     <Botao variante="sucesso" icone={<ShieldCheck className="h-4 w-4" />} onClick={() => setConfirmar([atual.id])} data-testid="conferir-uma">
-                      Conferir e publicar
+                      Publicar para o cliente
                     </Botao>
                   )}
                   <Link to={`/interno/rotinas/${atual.rotina.id}`}>
@@ -256,14 +256,14 @@ export function ConferirGuias() {
       <Modal
         aberto={!!confirmar}
         aoFechar={() => !conferir.isPending && setConfirmar(null)}
-        titulo="Conferir e publicar"
+        titulo="Publicar para o cliente"
         rodape={
           <>
             <Botao variante="fantasma" onClick={() => setConfirmar(null)} disabled={conferir.isPending}>
               Voltar
             </Botao>
             <Botao variante="sucesso" icone={<ShieldCheck className="h-4 w-4" />} carregando={conferir.isPending} onClick={() => confirmar && conferir.mutate(confirmar)} data-testid="confirmar-publicacao">
-              Confirmar e publicar
+              Publicar para o cliente
             </Botao>
           </>
         }

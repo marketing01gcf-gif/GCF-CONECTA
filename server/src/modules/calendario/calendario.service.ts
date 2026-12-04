@@ -3,10 +3,12 @@ import { prisma } from '../../lib/prisma';
 import { erro } from '../../lib/erros';
 import { diasEntre, hoje, somarDias } from '../../lib/datas';
 import { rotuloCompetencia, STATUS_CONCLUIDOS, type AlertaVencimento } from '../../../../shared/dominio';
-import { etapaParaCliente, etapaReal, type Etapa, type EtapaCliente } from '../../../../shared/etapa';
+import { etapaReal, type Etapa, type EtapaCliente } from '../../../../shared/etapa';
+import type { EtapaDoCliente } from '../../../../shared/etapaCliente';
 import type { CapacidadeExterna } from '../acesso/capacidades';
 import { motivoAtraso } from '../rotinas/atraso';
 import { filtroCarteiraRotina } from '../rotinas/painel.service';
+import { etapaClienteDaRotina } from '../rotinas/cliente.service';
 import { ENTREGA_VISIVEL_AO_CLIENTE } from '../entregas/entregas.service';
 import { paraEtapa } from '../pagamentos/pagamentos.regras';
 import { calendariosPara } from '../preventivo/preventivo.service';
@@ -24,8 +26,8 @@ export interface Evento {
   concluido: boolean;
   atraso: 'CLIENTE' | 'INTERNO' | null;
   valorCentavos?: number | null;
-  /** Etapa real da rotina (equipe) ou a etapa na visão do cliente */
-  etapa: Etapa | EtapaCliente;
+  /** Etapa real da rotina (equipe) ou, no calendário do cliente, o passo do cliente (shared/etapaCliente.ts) */
+  etapa: Etapa | EtapaCliente | EtapaDoCliente;
   /** Somente no calendário interno: vencimento em fim de semana/feriado (conferência; a data NÃO é ajustada) */
   alerta?: AlertaVencimento | null;
   /** Somente em DATA_RECOMENDADA: de onde veio a data e se foi disponibilizada depois dela */
@@ -33,7 +35,9 @@ export interface Evento {
   naoAtendida?: boolean;
 }
 
-const SELECAO_ETAPA = { tipo: true, disponibilizadaEm: true, visualizadaEm: true, baixadaEm: true, canceladaEm: true, substituidaEm: true, pagamentoStatus: true, controlePagamento: true } as const;
+const SELECAO_ETAPA = { tipo: true, disponibilizadaEm: true, visualizadaEm: true, baixadaEm: true, canceladaEm: true, substituidaEm: true, vencimento: true, pagamentoStatus: true, controlePagamento: true } as const;
+/** Pedidos de documentos da rotina (passo "Enviar documentos" do cliente) */
+const SELECAO_SOLICITACOES = { select: { status: true, obrigatorio: true, titulo: true } } as const;
 
 const MAX_DIAS = 120;
 
@@ -69,17 +73,18 @@ export async function calendarioCliente(empresaId: string, caps: Set<CapacidadeE
       empresaId,
       OR: [{ vencimentoFiscal: { gte: de, lt: fimExclusivo } }, { inicioPrevisto: { gte: de, lt: fimExclusivo } }],
     },
-    include: { ...incluir, entregas: { where: ENTREGA_VISIVEL_AO_CLIENTE, select: SELECAO_ETAPA }, _count: { select: { solicitacoes: true } } },
+    include: { ...incluir, entregas: { where: ENTREGA_VISIVEL_AO_CLIENTE, select: SELECAO_ETAPA }, solicitacoes: SELECAO_SOLICITACOES },
   });
   for (const r of rotinas) {
     const concluido = (STATUS_CONCLUIDOS as readonly string[]).includes(r.status);
-    const etapa = etapaParaCliente(etapaReal({ status: r.status, entregas: r.entregas.map(paraEtapa) }));
+    // O cliente vê o passo dele (Enviar documentos, Escritório trabalhando, Guia disponível, Concluído)
+    const etapa = etapaClienteDaRotina(r, caps, dataHoje).etapaCliente.etapa;
     const base = { rotinaId: r.id, status: r.status, concluido, atraso: motivoAtraso(r, dataHoje), etapa };
     if (r.vencimentoFiscal && r.vencimentoFiscal >= de && r.vencimentoFiscal < fimExclusivo) {
       eventos.push({ ...base, data: r.vencimentoFiscal, tipo: 'VENCIMENTO', titulo: `Vencimento — ${nome(r)}` });
     }
-    if (caps.has('documento.visualizar') && r._count.solicitacoes > 0 && r.inicioPrevisto && r.inicioPrevisto >= de && r.inicioPrevisto < fimExclusivo) {
-      eventos.push({ ...base, data: r.inicioPrevisto, tipo: 'PRAZO_DOCUMENTOS', titulo: `Enviar documentos — ${nome(r)}`, concluido: r.status !== 'AGUARDANDO_CLIENTE' });
+    if (caps.has('documento.visualizar') && r.solicitacoes.length > 0 && r.inicioPrevisto && r.inicioPrevisto >= de && r.inicioPrevisto < fimExclusivo) {
+      eventos.push({ ...base, data: r.inicioPrevisto, tipo: 'PRAZO_DOCUMENTOS', titulo: `Enviar documentos — ${nome(r)}`, concluido: etapa !== 'ENVIAR_DOCUMENTOS' });
     }
   }
 
@@ -92,11 +97,11 @@ export async function calendarioCliente(empresaId: string, caps: Set<CapacidadeE
         disponibilizadaEm: { not: null },
         OR: [{ vencimento: { gte: de, lt: fimExclusivo } }, { disponibilizadaEm: { gte: de, lt: fimExclusivo } }],
       },
-      include: { rotinaCompetencia: { include: { ...incluir, entregas: { where: ENTREGA_VISIVEL_AO_CLIENTE, select: SELECAO_ETAPA } } } },
+      include: { rotinaCompetencia: { include: { ...incluir, entregas: { where: ENTREGA_VISIVEL_AO_CLIENTE, select: SELECAO_ETAPA }, solicitacoes: SELECAO_SOLICITACOES } } },
     });
     for (const e of entregas) {
       const r = e.rotinaCompetencia;
-      const etapa = etapaParaCliente(etapaReal({ status: r.status, entregas: r.entregas.map(paraEtapa) }));
+      const etapa = etapaClienteDaRotina(r, caps, dataHoje).etapaCliente.etapa;
       const base = { rotinaId: r.id, status: r.status, concluido: r.status === 'RECEBIMENTO_CONFIRMADO', atraso: null, valorCentavos: e.valorCentavos, etapa };
       const disp = e.disponibilizadaEm!;
       if (disp >= de && disp < fimExclusivo) eventos.push({ ...base, data: disp, tipo: 'ENTREGA_DISPONIVEL', titulo: `Disponível — ${e.titulo}` });

@@ -9,7 +9,9 @@ import { abrirFichaEmpresa, entrar, print } from './apoio';
 test.describe.serial('Blocos 1 e 2 — responsabilidade por grupo, evidência e rastreio', () => {
   test('admin: o grupo de exemplo aparece como "Dividido"', async ({ page }) => {
     await entrar(page, 'admin@gcf.local');
-    // Administrador abre o painel vendo todo o escritório
+    // Administrador entra na "Gestão do escritório"; o painel abre vendo todo o escritório
+    await expect(page.getByRole('heading', { name: 'Gestão do escritório' })).toBeVisible();
+    await page.getByTestId('menu-principal').getByRole('link', { name: 'Painel de apuração' }).click();
     await expect(page.getByRole('heading', { name: 'Painel de apuração fiscal' })).toBeVisible();
     await expect(page.getByLabel('Somente minha carteira')).not.toBeChecked();
     // 8.8: as guias do lote de demonstração aguardam conferência e não contam como "prontas para envio"
@@ -96,8 +98,10 @@ test.describe.serial('Blocos 1 e 2 — responsabilidade por grupo, evidência e 
 
   test('fiscal1: o card "Prontos para envio" mostra 3 na carteira; disponibilizar em lote funciona', async ({ page }) => {
     await entrar(page, 'fiscal1@gcf.local');
+    // O Fiscal entra em "Minha carteira"; o painel já abre em "Somente minha carteira" (Administrador e Gestor veem tudo).
+    await expect(page.getByRole('heading', { name: 'Minha carteira — o que fazer hoje' })).toBeVisible();
+    await page.getByTestId('menu-principal').getByRole('link', { name: 'Painel de apuração' }).click();
     await expect(page.getByRole('heading', { name: 'Painel de apuração fiscal' })).toBeVisible();
-    // Perfil Fiscal: o painel já abre em "Somente minha carteira" (Administrador e Gestor veem tudo).
     await expect(page.getByLabel('Somente minha carteira')).toBeChecked();
     const cartao = page.getByRole('button', { name: /Prontos para envio/ });
     await expect(cartao.locator('span.text-2xl')).toHaveText('3');
@@ -110,8 +114,8 @@ test.describe.serial('Blocos 1 e 2 — responsabilidade por grupo, evidência e 
     await page.getByLabel('Selecionar as rotinas desta página com documento pronto').check();
     await expect(page.getByText('3 rotina(s) com documento pronto selecionada(s)')).toBeVisible();
     await print(page, '09-fiscal1-selecionadas');
-    await page.getByRole('button', { name: 'Disponibilizar selecionados' }).click();
-    await page.getByRole('dialog').getByRole('button', { name: /^Disponibilizar \(3 rotinas\)/ }).click();
+    await page.getByRole('button', { name: 'Publicar selecionadas para o cliente' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: /^Publicar para o cliente \(3 rotinas\)/ }).click();
     await expect(page.getByRole('dialog')).toContainText('3 entrega(s) disponibilizada(s).');
     await print(page, '10-fiscal1-resultado-disponibilizacao');
     await page.getByRole('dialog').locator('footer').getByRole('button', { name: 'Fechar' }).click();
@@ -144,6 +148,7 @@ test.describe.serial('Blocos 1 e 2 — responsabilidade por grupo, evidência e 
 
   test('fiscal1: a linha do tempo mostra visualizado, baixado e confirmado separados', async ({ page }) => {
     await entrar(page, 'fiscal1@gcf.local');
+    await page.goto('/interno/painel'); // o Fiscal entra em "Minha carteira"
     const busca = page.getByPlaceholder('Razão social ou CNPJ');
     await busca.fill('Restaurante');
     await busca.press('Enter');

@@ -193,7 +193,8 @@ export async function redefinirSenha(req: Request, res: Response, token: string,
   await prisma.$transaction([
     prisma.usuario.update({
       where: { id: registro.usuarioId },
-      data: { senhaHash: await gerarHashSenha(novaSenha), senhaAlteradaEm: new Date(), tentativasFalhas: 0, bloqueadoAte: null },
+      // A senha nova foi escolhida pela própria pessoa: encerra uma eventual troca obrigatória (senha temporária)
+      data: { senhaHash: await gerarHashSenha(novaSenha), senhaAlteradaEm: new Date(), tentativasFalhas: 0, bloqueadoAte: null, trocarSenhaObrigatoria: false },
     }),
     prisma.tokenSenha.update({ where: { id: registro.id }, data: { usadoEm: new Date() } }),
     prisma.sessao.deleteMany({ where: { usuarioId: registro.usuarioId } }),
@@ -205,17 +206,22 @@ export async function redefinirSenha(req: Request, res: Response, token: string,
 
 export async function alterarSenha(req: Request, res: Response, senhaAtual: string, novaSenha: string) {
   const { usuario, sessao } = req.auth!;
-  if (!(await verificarSenha(usuario.senhaHash, senhaAtual))) throw erro.requisicao('Senha atual incorreta.');
-  if (senhaAtual === novaSenha) throw erro.requisicao('A nova senha deve ser diferente da atual.');
+  if (!(await verificarSenha(usuario.senhaHash, senhaAtual))) {
+    throw erro.requisicao(usuario.trocarSenhaObrigatoria ? 'Senha temporária incorreta.' : 'Senha atual incorreta.');
+  }
+  if (senhaAtual === novaSenha) {
+    throw erro.requisicao(usuario.trocarSenhaObrigatoria ? 'A nova senha deve ser diferente da senha temporária.' : 'A nova senha deve ser diferente da atual.');
+  }
   exigirSenhaForte(novaSenha, usuario.email);
   await prisma.usuario.update({
     where: { id: usuario.id },
-    data: { senhaHash: await gerarHashSenha(novaSenha), senhaAlteradaEm: new Date() },
+    // Trocou a senha: encerra a troca obrigatória (senha temporária definida pelo escritório)
+    data: { senhaHash: await gerarHashSenha(novaSenha), senhaAlteradaEm: new Date(), trocarSenhaObrigatoria: false },
   });
   // Invalida TODAS as sessões (inclusive a atual) e emite uma nova para este dispositivo.
   await encerrarSessoesDoUsuario(usuario.id);
   await criarSessao(req, res, usuario.id, sessao.mfaVerificado || !usuario.mfaAtivo);
-  await auditar({ req, acao: 'senha.alterada', entidade: 'Usuario', entidadeId: usuario.id });
+  await auditar({ req, acao: 'senha.alterada', entidade: 'Usuario', entidadeId: usuario.id, depois: usuario.trocarSenhaObrigatoria ? { trocaObrigatoria: true } : undefined });
 }
 
 export async function dadosSessao(req: Request) {
@@ -244,6 +250,8 @@ export async function dadosSessao(req: Request) {
     capacidades: [...capacidades],
     mfaPendente,
     mfaConfiguracaoObrigatoria,
+    /** Senha temporária (definida por Gestor/Administrador): troca obrigatória antes de usar o sistema (depois do MFA) */
+    trocaSenhaObrigatoria: usuario.trocarSenhaObrigatoria,
     termoAtualizado: usuario.termoVersao === TERMO_VERSAO_ATUAL,
     empresas,
   };

@@ -9,7 +9,9 @@ import { entrar } from './apoio';
  * desktop (mais 683 px = 1366 px com zoom de 200%) e falha se:
  *  - a página tiver rolagem horizontal (scrollWidth > clientWidth);
  *  - algum elemento passar da borda direita da tela fora de uma área com rolagem própria (texto/elemento cortado);
- *  - (abaixo de 1024 px) algum alvo de toque — botão, link que não está no meio do texto, campo — tiver menos de 44x44 px.
+ *  - (abaixo de 1024 px) algum alvo de toque — botão, link que não está no meio do texto, campo — tiver menos de 44x44 px;
+ *  - algum contêiner tiver barra de rolagem sem necessidade (rola só 1–3 px, ou barra fixa sem nada para rolar).
+ * E, à parte, a rolagem do menu lateral: com o mouse sobre o menu ele rola até o último item, sem prender a página.
  */
 
 const LARGURAS = [360, 390, 683, 768, 1024, 1280, 1366, 1920];
@@ -32,6 +34,7 @@ interface Medida {
   scrollWidth: number;
   fora: string[];
   pequenos: string[];
+  rolagemInutil: string[];
 }
 
 /** Mede a tela atual: rolagem lateral, elementos para fora da borda e alvos de toque pequenos. */
@@ -79,7 +82,22 @@ async function medir(page: Page, alvosDeToque: boolean): Promise<Medida> {
         if (r.height < 43.5 || r.width < 43.5) pequenos.push(descrever(el) + ' (' + Math.round(r.width) + 'x' + Math.round(r.height) + ')');
       }
     }
-    return { vw, scrollWidth: document.documentElement.scrollWidth, fora, pequenos: pequenos.slice(0, 8) };
+    // Barra de rolagem sem necessidade: contêiner com rolagem própria que rola só 1–3 px (ex.: a barrinha ↑↓ ao lado
+    // das abas, quando a rolagem horizontal arrasta junto a vertical) ou com barra fixa ("scroll") sem nada para rolar
+    const rolagemInutil = [];
+    for (const el of document.body.querySelectorAll('*')) {
+      const cs = getComputedStyle(el);
+      if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height) continue;
+      const eixos = [['vertical', cs.overflowY, el.scrollHeight - el.clientHeight], ['horizontal', cs.overflowX, el.scrollWidth - el.clientWidth]];
+      for (const [eixo, o, sobra] of eixos) {
+        if (o !== 'auto' && o !== 'scroll') continue;
+        if ((sobra > 0 && sobra <= 3) || (o === 'scroll' && sobra <= 0)) rolagemInutil.push(descrever(el) + ' (' + eixo + ', sobra ' + sobra + ' px)');
+      }
+      if (rolagemInutil.length >= 6) break;
+    }
+    return { vw, scrollWidth: document.documentElement.scrollWidth, fora, pequenos: pequenos.slice(0, 8), rolagemInutil };
   })()`)) as Medida;
 }
 
@@ -98,6 +116,7 @@ async function varrer(page: Page, rotulo: string, url: string, prints?: string) 
     expect.soft(m.scrollWidth, `${rotulo} @${largura}px: rolagem horizontal da página`).toBeLessThanOrEqual(m.vw);
     expect.soft(m.fora, `${rotulo} @${largura}px: elementos para fora da tela`).toEqual([]);
     expect.soft(m.pequenos, `${rotulo} @${largura}px: alvos de toque menores que 44x44 px`).toEqual([]);
+    expect.soft(m.rolagemInutil, `${rotulo} @${largura}px: contêiner com barra de rolagem sem necessidade`).toEqual([]);
     if (prints && PRINTS.includes(largura)) {
       await page.evaluate('window.scrollTo(0, 0)');
       await page.screenshot({ path: pasta(`${prints}-${largura}`), fullPage: true });
@@ -257,18 +276,20 @@ test.describe('Antes do 8.5 — Central do Financeiro, logo e responsividade', (
     test.setTimeout(300_000);
     await entrar(page, 'gestor@gcf.local');
     const { empresaId, rotinaId } = await alfaInterna(page);
-    await varrer(page, 'visão geral', '/interno/visao-geral');
-    await varrer(page, 'painel de apuração', '/interno', '132-painel-equipe');
+    await varrer(page, 'gestão do escritório', '/interno/gestao');
+    await varrer(page, 'painel de apuração', '/interno/painel', '132-painel-equipe');
     await varrer(page, 'divergências', '/interno/divergencias');
-    await varrer(page, 'conferência', '/interno/conferencia');
+    await varrer(page, 'conferência — guias para publicar', '/interno/conferencia?aba=guias');
+    await varrer(page, 'conferência — documentos não identificados', '/interno/conferencia?aba=documentos');
     await varrer(page, 'análise de documentos', '/interno/documentos');
     await varrer(page, 'empresas (tabela larga)', '/interno/empresas', '135-tabela-larga-empresas');
     await varrer(page, 'ficha da empresa', `/interno/empresas/${empresaId}`);
     await varrer(page, 'rotina (execução)', `/interno/rotinas/${rotinaId}`);
     await varrer(page, 'calendário (equipe)', '/interno/calendario');
     await varrer(page, 'indicadores', '/interno/indicadores');
-    await varrer(page, 'importar documentos', '/interno/documentos/importar');
-    await varrer(page, 'importar demandas', '/interno/demandas/importar');
+    await varrer(page, 'importar — documentos', '/interno/importar?aba=documentos');
+    await varrer(page, 'importar — demandas', '/interno/importar?aba=demandas');
+    await varrer(page, 'importar — sem movimento', '/interno/importar?aba=sem-movimento');
     await varrer(page, 'parcelamentos (em breve)', '/interno/parcelamentos');
     await varrer(page, 'notificações (equipe)', '/notificacoes');
     await varrer(page, 'meu perfil (equipe)', '/perfil');
@@ -290,11 +311,65 @@ test.describe('Antes do 8.5 — Central do Financeiro, logo e responsividade', (
     const lista = (Array.isArray(grupos) ? grupos : ((grupos as { itens?: unknown[] }).itens ?? [])) as { id: string }[];
     if (lista[0]) await varrer(page, 'ficha do grupo', `/interno/grupos/${lista[0].id}`);
     await varrer(page, 'padrões de documento', '/interno/padroes-documento');
-    await varrer(page, 'importar empresas', '/interno/empresas/importar');
+    await varrer(page, 'importar — empresas', '/interno/importar?aba=empresas');
     await varrer(page, 'monitor de consistência (em breve)', '/interno/monitor-consistencia');
     await page.context().clearCookies();
     await entrar(page, 'fiscal1@gcf.local');
-    await varrer(page, 'painel do Fiscal', '/interno');
+    await varrer(page, 'minha carteira (Fiscal)', '/interno/minha-carteira', '136-minha-carteira-fiscal');
+    await varrer(page, 'painel do Fiscal', '/interno/painel');
+  });
+
+  test('rolagem: com o mouse sobre o menu lateral ele rola até o último item; a página rola sozinha (todos os perfis)', async ({ page }) => {
+    test.setTimeout(180_000);
+    const menuLateral = () => page.getByTestId('menu-lateral').getByTestId('menu-principal');
+    const dentroDaTela = async (alvo: ReturnType<Page['getByTestId']>, altura: number) => {
+      const caixa = await alvo.boundingBox();
+      return !!caixa && caixa.y >= 0 && caixa.y + caixa.height <= altura + 0.5;
+    };
+    for (const [email, tela] of [
+      ['admin@gcf.local', '/interno/gestao'],
+      ['gestor@gcf.local', '/interno/painel'],
+      ['fiscal1@gcf.local', '/interno/minha-carteira'],
+      ['responsavel@alfa.local', '/'],
+    ] as const) {
+      await page.context().clearCookies();
+      await page.setViewportSize({ width: 1366, height: 900 });
+      await entrar(page, email);
+      await page.goto(tela);
+      await esperarTela(page);
+      // Tela baixa (notebook com zoom): o menu não cabe e precisa rolar sozinho
+      await page.setViewportSize({ width: 1280, height: 420 });
+      await doisQuadros(page);
+      const sair = page.getByTestId('menu-lateral').getByTestId('menu-sair');
+      const nav = menuLateral();
+      const caixa = (await nav.boundingBox())!;
+      // O menu ocupa a altura da tela (fixo) e não passa dela
+      expect.soft(Math.round(caixa.y + caixa.height), `${email}: menu da altura da tela`).toBeLessThanOrEqual(420);
+      await page.mouse.move(caixa.x + caixa.width / 2, caixa.y + Math.min(caixa.height / 2, 150));
+      for (let i = 0; i < 6; i++) await page.mouse.wheel(0, 400);
+      await expect.poll(() => dentroDaTela(sair, 420), { message: `${email}: "Sair" (último item) visível depois de rolar o menu` }).toBe(true);
+      // Rolar o menu até o fim não arrasta a página
+      expect(await page.evaluate('window.scrollY'), `${email}: a página não rola junto com o menu`).toBe(0);
+      if (email === 'admin@gcf.local') {
+        await page.screenshot({ path: pasta('137-menu-rolado-ate-o-fim') });
+        // Com o mouse na página, só a página rola; o menu fica fixo na altura da tela
+        const topoDoMenu = await nav.evaluate((el) => el.scrollTop);
+        await page.mouse.move(900, 300);
+        for (let i = 0; i < 3; i++) await page.mouse.wheel(0, 400);
+        await expect.poll(() => page.evaluate('window.scrollY')).toBeGreaterThan(0);
+        expect(await nav.evaluate((el) => el.scrollTop)).toBe(topoDoMenu);
+        expect(Math.round((await page.getByTestId('menu-lateral').boundingBox())!.y)).toBe(0);
+      }
+    }
+    // Celular: o menu em gaveta também rola até o último item
+    await page.setViewportSize({ width: 390, height: 520 });
+    await page.getByTestId('abrir-menu').click();
+    const gaveta = page.getByTestId('gaveta');
+    const caixa = (await gaveta.boundingBox())!;
+    await page.mouse.move(caixa.x + caixa.width / 2, caixa.y + 200);
+    for (let i = 0; i < 6; i++) await page.mouse.wheel(0, 400);
+    await expect.poll(() => dentroDaTela(gaveta.getByTestId('menu-sair'), 520)).toBe(true);
+    await page.setViewportSize({ width: 1366, height: 900 });
   });
 
   test('varredura — cliente: Responsável', async ({ page }) => {

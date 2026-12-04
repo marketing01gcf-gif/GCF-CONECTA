@@ -24,15 +24,15 @@ function arquivo(linhas: string[]) {
 }
 
 test.describe('8.11 — empresa sem movimento', () => {
-  test('gestor: Visão geral e painel mostram a empresa sem movimento há 3+ meses', async ({ page }) => {
+  test('gestor: Gestão do escritório e painel mostram a empresa sem movimento há 3+ meses', async ({ page }) => {
     await entrar(page, 'gestor@gcf.local');
-    await page.goto('/interno/visao-geral?competencia=2026-11');
+    await page.goto('/interno/gestao?competencia=2026-11');
     const item = page.getByTestId('empresa-sem-movimento').filter({ hasText: SEED_ALERTA });
     await expect(item).toContainText('3 meses');
     await item.scrollIntoViewIfNeeded();
     await print(page, '200-visao-geral-sem-movimento');
 
-    await page.goto('/interno?competencia=2026-11&minhaCarteira=false');
+    await page.goto('/interno/painel?competencia=2026-11&minhaCarteira=false');
     const filtro = page.getByTestId('filtro-sem-movimento').getByRole('checkbox');
     await expect(filtro).toBeVisible();
     await filtro.click();
@@ -52,7 +52,7 @@ test.describe('8.11 — empresa sem movimento', () => {
       `${CNPJ_FORA};EMPRESA FORA DO PORTAL LTDA;2026-11;SEM_MOVIMENTO`,
       `${delta.cnpj};${delta.razaoSocial.toUpperCase()};11/2026;SEM_MOVIMENTO`,
     ];
-    await page.goto('/interno/movimento/importar');
+    await page.goto('/interno/importar?aba=sem-movimento');
     await page.getByLabel('Arquivo sem_movimento.csv').setInputFiles(arquivo(linhas));
     await page.getByRole('button', { name: '2. Validar e pré-visualizar' }).click();
     const tabela = page.getByTestId('previa-sem-movimento');
@@ -69,7 +69,7 @@ test.describe('8.11 — empresa sem movimento', () => {
     await print(page, '203-importar-sem-movimento-resultado');
 
     // De novo: tudo "Já importado", nada a confirmar
-    await page.goto('/interno/movimento/importar');
+    await page.goto('/interno/importar?aba=sem-movimento');
     await page.getByLabel('Arquivo sem_movimento.csv').setInputFiles(arquivo(linhas));
     await page.getByRole('button', { name: '2. Validar e pré-visualizar' }).click();
     await expect(page.getByTestId('previa-sem-movimento')).toContainText('Já importado');

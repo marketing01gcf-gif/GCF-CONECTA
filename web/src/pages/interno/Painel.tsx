@@ -5,7 +5,7 @@ import { AlarmClock, Building2, CheckCircle2, ClipboardCheck, FileSearch, FileUp
 import { api, qs } from '../../lib/api';
 import { useAuth } from '../../auth/AuthContext';
 import { formatarCnpj, formatarData } from '../../lib/formato';
-import { DESCRICAO_RECONCILIACAO, FILTROS_RECONCILIACAO, REGIMES, ROTULO_RECONCILIACAO, ROTULO_REGIME, ROTULO_STATUS_ROTINA, STATUS_ROTINA, type FiltroReconciliacao } from '@shared/dominio';
+import { DESCRICAO_RECONCILIACAO, FILTROS_RECONCILIACAO, REGIMES, ROTULO_RECONCILIACAO, ROTULO_REGIME, ROTULO_STATUS_ROTINA, STATUS_ROTINA, type FiltroReconciliacao, type Regime } from '@shared/dominio';
 import type { LinhaPainel, TipoRotina } from '../../lib/tiposRotinas';
 import { useCompetencias, chave } from '../../lib/competencias';
 import { Badge, Botao, CabecalhoPagina, Carregando, Checkbox, cx, EstadoErro, EstadoVazio, Paginacao, TabelaResponsiva, Dica, PainelFiltros } from '../../components/ui';
@@ -214,7 +214,7 @@ export function Painel() {
           </span>
           <span className="text-xs text-texto-secundario">{DESCRICAO_RECONCILIACAO[reconciliacao]}</span>
           <span className="ml-auto flex items-center gap-2">
-            <Link to={`/interno/visao-geral${qs({ competencia: f.competencia, rotinaReconciliacao: f.tipoRotinaId })}`} className="text-xs link">
+            <Link to={`/interno/gestao${qs({ competencia: f.competencia, rotinaReconciliacao: f.tipoRotinaId })}`} className="text-xs link">
               Voltar à reconciliação
             </Link>
             <Botao tamanho="sm" variante="fantasma" onClick={() => definir({ reconciliacao: '' })}>
@@ -228,7 +228,7 @@ export function Painel() {
         <div className="mb-3 flex flex-wrap items-center gap-3 rounded-lg border border-destaque/40 bg-destaque-suave px-4 py-2 text-sm">
           <span className="font-medium text-destaque">{selecionadas.size} rotina(s) com documento pronto selecionada(s)</span>
           <Botao tamanho="sm" variante="sucesso" icone={<Send className="h-4 w-4" />} onClick={() => setDisponibilizar(true)}>
-            Disponibilizar selecionados
+            Publicar selecionadas para o cliente
           </Botao>
           <Botao tamanho="sm" variante="fantasma" onClick={() => setSelecionadas(new Set())}>
             Limpar seleção
@@ -310,7 +310,10 @@ export function Painel() {
                           <Link to={`/interno/rotinas/${l.id}`} className="link">
                             {l.empresa.razaoSocial}
                           </Link>
-                          <p className="font-mono text-xs text-texto-secundario">{formatarCnpj(l.empresa.cnpj)}</p>
+                          <p className="text-xs text-texto-secundario">
+                            <span className="font-mono">{formatarCnpj(l.empresa.cnpj)}</span>
+                            <span data-testid="regime-empresa-painel"> · {ROTULO_REGIME[l.empresa.regime as Regime] ?? l.empresa.regime}</span>
+                          </p>
                         </td>
                         <td>
                           {l.rotina.nome}

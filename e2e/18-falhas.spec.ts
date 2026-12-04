@@ -65,7 +65,7 @@ async function guiaAguardando(page: Page, razaoSocial: string, raizCnpj: string)
 }
 
 async function abrirGuia(page: Page, razaoSocial: string) {
-  await page.goto('/interno/conferencia/guias');
+  await page.goto('/interno/conferencia?aba=guias');
   await page.getByTestId('guia-aguardando').filter({ hasText: razaoSocial }).click();
   await expect(page.getByTestId('detalhe-guia')).toContainText(razaoSocial);
 }
@@ -142,7 +142,7 @@ test.describe('Bloco 9 — falhas', () => {
     await print(page, '225-falha-duplo-clique-salvar-empresa');
   });
 
-  test('admin: duplo clique em "Conferir e publicar" publica uma vez só', async ({ page }) => {
+  test('admin: duplo clique em "Publicar para o cliente" publica uma vez só', async ({ page }) => {
     test.setTimeout(120_000);
     await entrar(page, 'admin@gcf.local');
     const g = await guiaAguardando(page, 'Duplo Clique Guias Ltda', '446688220001');

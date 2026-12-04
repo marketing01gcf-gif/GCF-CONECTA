@@ -100,7 +100,7 @@ export function Empresas() {
               soNoCelular
               acoes={[
                 { rotulo: 'Grupos empresariais', icone: <Users2 className="h-4 w-4" />, para: '/interno/grupos' },
-                ...(tem('empresa.gerenciar') && tem('empresa.importar') ? [{ rotulo: 'Importar planilha', icone: <FileUp className="h-4 w-4" />, para: '/interno/empresas/importar' }] : []),
+                ...(tem('empresa.gerenciar') && tem('empresa.importar') ? [{ rotulo: 'Importar planilha', icone: <FileUp className="h-4 w-4" />, para: '/interno/importar?aba=empresas' }] : []),
               ]}
             />
             {tem('empresa.gerenciar') && (
@@ -177,6 +177,7 @@ export function Empresas() {
                     <th>Empresa</th>
                     <th>CNPJ</th>
                     <th>Regime</th>
+                    <th>Inscrições</th>
                     <th>Local</th>
                     <th>Responsável</th>
                     <th>Grupo</th>
@@ -199,7 +200,12 @@ export function Empresas() {
                         {!e.ativa && <Badge cor="cinza">Inativa</Badge>}
                       </td>
                       <td className="font-mono text-xs whitespace-nowrap">{formatarCnpj(e.cnpj)}</td>
-                      <td className="whitespace-nowrap">{ROTULO_REGIME[e.regime]}</td>
+                      <td className="whitespace-nowrap">{ROTULO_REGIME[e.regime] ?? e.regime}</td>
+                      {/* IE e IM: duas linhas na mesma célula (no celular, uma linha do cartão com as duas) */}
+                      <td className="text-xs whitespace-nowrap" data-testid="inscricoes-empresa">
+                        <Inscricao sigla="IE" titulo="Inscrição estadual" valor={e.inscricaoEstadual} />
+                        <Inscricao sigla="IM" titulo="Inscrição municipal" valor={e.inscricaoMunicipal} />
+                      </td>
                       <td className="whitespace-nowrap">
                         {e.municipio}/{e.uf}
                       </td>
@@ -234,6 +240,18 @@ export function Empresas() {
         />
       )}
     </>
+  );
+}
+
+/** "IE 123.456.789" — "—" quando a inscrição não foi informada. */
+function Inscricao({ sigla, titulo, valor }: { sigla: string; titulo: string; valor: string | null }) {
+  return (
+    <p>
+      <abbr title={titulo} className="text-texto-secundario no-underline">
+        {sigla}
+      </abbr>{' '}
+      {valor ? <span className="font-mono text-texto">{valor}</span> : <span className="text-texto-terciario">—</span>}
+    </p>
   );
 }
 

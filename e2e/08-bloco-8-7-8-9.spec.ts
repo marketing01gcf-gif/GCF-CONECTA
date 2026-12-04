@@ -59,14 +59,14 @@ test.describe.serial('Bloco 8.7 + 8.9 — GCF Conecta, vocabulário do documento
     await print(page, '102-admin-monitor-em-breve');
   });
 
-  test('fiscal1: sem os itens "Em breve" (endereço direto volta ao painel) e alerta de preferência na rotina da Alfa', async ({ page }) => {
+  test('fiscal1: sem os itens "Em breve" (endereço direto volta à Minha carteira) e alerta de preferência na rotina da Alfa', async ({ page }) => {
     await entrar(page, 'fiscal1@gcf.local');
-    await expect(menu(page).getByRole('link', { name: /^Visão geral/ })).toBeVisible();
+    await expect(menu(page).getByRole('link', { name: /^Minha carteira/ })).toBeVisible();
     await expect(menu(page).getByRole('link', { name: /^Parcelamentos/ })).toHaveCount(0);
     await expect(menu(page).getByRole('link', { name: /^Monitor de consistência/ })).toHaveCount(0);
     await page.goto('/interno/parcelamentos');
-    await expect(page.getByRole('heading', { name: 'Painel de apuração fiscal' })).toBeVisible();
-    await expect(page).toHaveURL(/\/interno$/);
+    await expect(page.getByRole('heading', { name: 'Minha carteira — o que fazer hoje' })).toBeVisible();
+    await expect(page).toHaveURL(/\/interno\/minha-carteira$/);
     await expect(page.getByTestId('tela-em-breve')).toHaveCount(0);
 
     // DAS 11/2026 da Alfa: data recomendada vinda da preferência e guia ainda não disponibilizada
@@ -85,7 +85,7 @@ test.describe.serial('Bloco 8.7 + 8.9 — GCF Conecta, vocabulário do documento
 
   test('gestor: guias vencidas sem informação de pagamento (sem tratar como inadimplência) e "Vencido sem informação" na guia', async ({ page }) => {
     await entrar(page, 'gestor@gcf.local');
-    await page.goto('/interno/visao-geral');
+    await page.goto('/interno/gestao');
     const gestao = page.getByTestId('visao-gestao');
     await expect(gestao.getByRole('heading', { name: 'Guias vencidas sem informação de pagamento' })).toBeVisible();
     await expect(gestao.getByTestId('aviso-sem-informacao')).toHaveText(

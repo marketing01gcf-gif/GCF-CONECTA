@@ -120,7 +120,7 @@ export function RotinaExecucao() {
     <>
       <CabecalhoPagina
         voltar={
-          <Link to="/interno" className="inline-flex items-center gap-1 text-sm link">
+          <Link to="/interno/painel" className="inline-flex items-center gap-1 text-sm link">
             <ArrowLeft className="h-4 w-4" /> Painel
           </Link>
         }
@@ -205,12 +205,12 @@ export function RotinaExecucao() {
             {aguardandoConferencia.length > 0 && (
               <div className="border-b border-borda px-4 py-2" data-testid="alerta-aguardando-conferencia">
                 <Alerta tipo="aviso">
-                  {aguardandoConferencia.length} guia(s) importada(s) <strong>aguardando conferência</strong>: não aparece(m) ao cliente nem gera(m) aviso até alguém da equipe usar &quot;Conferir e publicar&quot;.
+                  {aguardandoConferencia.length} guia(s) importada(s) <strong>aguardando conferência</strong>: não aparece(m) ao cliente nem gera(m) aviso até alguém da equipe conferir e publicar para o cliente.
                   {tem('entrega.publicar') && (
                     <>
                       {' '}
-                      <Link to={`/interno/conferencia/guias?rotina=${r.id}`} className="link">
-                        Ir para Conferir guias
+                      <Link to={`/interno/conferencia?aba=guias&rotina=${r.id}`} className="link">
+                        Ir para a Conferência
                       </Link>
                     </>
                   )}
@@ -263,15 +263,15 @@ export function RotinaExecucao() {
                       </div>
                       <div className="flex gap-1">
                         {e.aguardandoConferencia && r.podeOperar && tem('entrega.publicar') && (
-                          <Link to={`/interno/conferencia/guias?rotina=${r.id}`}>
+                          <Link to={`/interno/conferencia?aba=guias&rotina=${r.id}`}>
                             <Botao tamanho="sm" variante="sucesso" icone={<ShieldCheck className="h-3.5 w-3.5" />}>
-                              Conferir e publicar
+                              Conferir guia
                             </Botao>
                           </Link>
                         )}
                         {e.prontaParaEnvio && r.podeOperar && tem('entrega.publicar') && (
                           <Botao tamanho="sm" variante="sucesso" icone={<Send className="h-3.5 w-3.5" />} onClick={() => setDisponibilizar(e)}>
-                            Disponibilizar
+                            Publicar para o cliente
                           </Botao>
                         )}
                         {!e.canceladaEm && r.podeOperar && tem('entrega.cancelar') && (

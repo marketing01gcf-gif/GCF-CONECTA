@@ -90,7 +90,7 @@ function montarPastaDaAutomacao(raiz: string, alvos: Alvo[]) {
 }
 
 async function enviarPasta(page: Page, raiz: string) {
-  await page.goto('/interno/documentos/importar');
+  await page.goto('/interno/importar?aba=documentos');
   await page.getByLabel('Pasta de documentos').setInputFiles(raiz);
   await expect(page.getByText(/4 arquivo\(s\) da pasta "guias-coletadas"/)).toBeVisible();
   await page.getByRole('button', { name: '2. Enviar e identificar' }).click();
@@ -142,10 +142,13 @@ test.describe.serial('8.8 — guias da automação: aguardando conferência, "J�
     await print(page, '172-cliente-nao-ve-guia-aguardando-conferencia');
   });
 
-  test('admin: "Conferir guias" mostra empresa, CNPJ mascarado, competência, vencimento, valor e o PDF; publica as marcadas', async ({ page }) => {
+  test('admin: Conferência › "Guias para publicar" mostra empresa, CNPJ mascarado, competência, vencimento, valor e o PDF; publica as marcadas', async ({ page }) => {
     test.setTimeout(180_000);
     await entrar(page, 'admin@gcf.local');
-    await page.getByRole('link', { name: 'Conferir guias' }).click();
+    // "Conferência" é uma tela só, com as abas "Guias para publicar" e "Documentos não identificados"
+    await page.getByTestId('menu-principal').getByRole('link', { name: 'Conferência' }).click();
+    await page.getByTestId('aba-conferencia-guias').click();
+    await expect(page).toHaveURL(/aba=guias/);
     await expect(page.getByRole('heading', { name: 'Conferir guias importadas' })).toBeVisible();
     const lista = page.getByTestId('guia-aguardando');
     for (const a of alvos) await expect(lista.filter({ hasText: a.empresa.razaoSocial })).toHaveCount(1);

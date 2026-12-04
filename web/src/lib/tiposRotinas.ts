@@ -1,4 +1,5 @@
 import type { StatusPagamento, StatusRotina, TipoEntrega } from '@shared/dominio';
+import type { EtapaDoCliente, EtapaDoClienteInfo } from '@shared/etapaCliente';
 import type { ArquivoInfo } from '../components/arquivos';
 
 export type MotivoAtraso = 'CLIENTE' | 'INTERNO' | null;
@@ -54,8 +55,12 @@ export interface RotinaCliente {
   nome: string;
   descricaoRotina: string | null;
   competencia: string;
+  /** Código do status (só para lógica): o rótulo interno nunca aparece ao cliente */
   status: StatusRotina;
+  /** Situação em uma frase, na linguagem do cliente */
   etapa: string;
+  /** Os 4 passos do cliente (shared/etapaCliente.ts): passo atual, situação e próximo passo */
+  etapaCliente: EtapaDoClienteInfo;
   /** Etapa real na visão do cliente (EM_PREPARACAO, ENVIADO, VISUALIZADO...) */
   etapaReal?: string;
   inicioPrevisto: string | null;
@@ -77,7 +82,19 @@ export interface RotinaCliente {
 export interface Dashboard {
   competencia: { chave: string; rotulo: string } | null;
   competencias: { chave: string; rotulo: string }[];
-  resumo: { concluidas: number; emAndamento: number; aguardandoCliente: number; atrasadas: number; paraConfirmar?: number; total: number; pagamentosPendentes?: number; guiasVencidas?: number; documentosNovos?: number };
+  resumo: {
+    concluidas: number;
+    emAndamento: number;
+    aguardandoCliente: number;
+    atrasadas: number;
+    paraConfirmar?: number;
+    total: number;
+    /** Quantas rotinas em cada passo do cliente */
+    porEtapa?: Record<EtapaDoCliente, number>;
+    pagamentosPendentes?: number;
+    guiasVencidas?: number;
+    documentosNovos?: number;
+  };
   rotinas: RotinaCliente[];
   pagamentos?: GuiaPendente[];
   painel?: PainelCliente;

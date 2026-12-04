@@ -54,6 +54,8 @@ export const CAPACIDADES_INTERNAS = [
   'convite.gerar',
   'usuario.visualizar',
   'usuario.gerenciar',
+  /** Redefinir a senha de outra pessoa (senha temporária, troca obrigatória). Gestor: só Fiscais e clientes */
+  'usuario.redefinirSenha',
   'indicadores.visualizar',
   'auditoria.visualizar',
   'calendario.visualizar',
@@ -91,8 +93,6 @@ const OPERACAO_FISCAL: CapacidadeInterna[] = [
   'conferencia.operar',
   'lote.importar',
   'pagamento.conferir',
-  'vinculo.visualizar',
-  'usuario.visualizar',
   'calendario.visualizar',
 ];
 
@@ -108,7 +108,11 @@ export const CAPACIDADES_POR_PERFIL_INTERNO: Record<PerfilInterno, readonly Capa
     'grupo.gerenciar',
     'rotina.configurar',
     'competencia.abrir',
+    // Acessos de clientes e Usuários: Gestor e Administrador (o Fiscal vê quem acessa só na ficha da empresa)
+    'vinculo.visualizar',
     'vinculo.revogar',
+    'usuario.visualizar',
+    'usuario.redefinirSenha',
     'indicadores.visualizar',
     'auditoria.visualizar',
   ],

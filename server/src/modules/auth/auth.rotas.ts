@@ -44,7 +44,7 @@ rotasAuth.post('/login', ...limiteLogin, async (req, res) => {
   res.json(r);
 });
 
-rotasAuth.post('/mfa/verificar', ...limiteMfa, requireAuth({ permitirMfaPendente: true, permitirSemMfaConfigurado: true }), async (req, res) => {
+rotasAuth.post('/mfa/verificar', ...limiteMfa, requireAuth({ permitirMfaPendente: true, permitirSemMfaConfigurado: true, permitirTrocaSenhaPendente: true }), async (req, res) => {
   const { codigo } = validar(z.object({ codigo: z.string().trim().min(6).max(8) }), req.body);
   await auth.verificarMfaLogin(req, codigo);
   res.json({ ok: true });
@@ -55,7 +55,7 @@ rotasAuth.post('/logout', async (req, res) => {
   res.json({ ok: true });
 });
 
-rotasAuth.get('/me', requireAuth({ permitirMfaPendente: true, permitirSemMfaConfigurado: true }), async (req, res) => {
+rotasAuth.get('/me', requireAuth({ permitirMfaPendente: true, permitirSemMfaConfigurado: true, permitirTrocaSenhaPendente: true }), async (req, res) => {
   res.json(await auth.dadosSessao(req));
 });
 
@@ -94,7 +94,8 @@ rotasAuth.post('/email/confirmar', ...limiteConfirmacaoEmail, async (req, res) =
   res.json({ ...r, mensagem: 'E-mail confirmado. Obrigado!' });
 });
 
-rotasAuth.post('/senha/alterar', requireAuth({ permitirSemMfaConfigurado: true }), async (req, res) => {
+// Também a troca obrigatória da senha temporária (o MFA, se a pessoa tiver, vem antes: sem permitirMfaPendente)
+rotasAuth.post('/senha/alterar', requireAuth({ permitirSemMfaConfigurado: true, permitirTrocaSenhaPendente: true }), async (req, res) => {
   const { senhaAtual, novaSenha } = validar(z.object({ senhaAtual: zSenha, novaSenha: zSenha }), req.body);
   await auth.alterarSenha(req, res, senhaAtual, novaSenha);
   res.json({ mensagem: 'Senha alterada. Outras sessões abertas foram encerradas.' });

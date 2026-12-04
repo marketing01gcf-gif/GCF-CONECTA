@@ -89,7 +89,8 @@ test.describe('Isolamento entre empresas', () => {
     await page.getByTestId('menu-principal').getByRole('link', { name: 'Calendário' }).click();
     await expect(page).toHaveURL(new RegExp(`/empresas/${beta.id}/calendario`));
     await semNadaDa(page, alfa);
-    await page.getByTestId('menu-principal').getByRole('link', { name: 'Notificações' }).click();
+    // "Notificações" saiu do menu: o sino do cabeçalho leva à tela
+    await page.getByTestId('sino-notificacoes').click();
     await expect(page.getByRole('heading', { name: 'Notificações' })).toBeVisible();
     await expect(page.locator('main')).toContainText(beta.razaoSocial);
     const chips = page.getByTestId('empresa-da-notificacao');
@@ -101,7 +102,7 @@ test.describe('Isolamento entre empresas', () => {
     // De volta à Alfa: as notificações passam a ser só da Alfa
     await page.goto(`/empresas/${alfa.id}`);
     await expect(page.locator('main')).toContainText(alfa.razaoSocial);
-    await page.getByTestId('menu-principal').getByRole('link', { name: 'Notificações' }).click();
+    await page.getByTestId('sino-notificacoes').click();
     await expect(page.locator('main')).toContainText(alfa.razaoSocial);
     await expect(page.getByTestId('empresa-da-notificacao').first()).toBeVisible();
     for (const t of await page.getByTestId('empresa-da-notificacao').allInnerTexts()) expect(t).toBe(alfa.razaoSocial);

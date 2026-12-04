@@ -51,7 +51,7 @@ test.describe.serial('Bloco 3 — demandas do gestor atual, divergências e conf
       `${formatarCnpj(alvo.empresa.cnpj)};2026-11;${alvo.rotina.codigo};talvez;;E2E-3`,
     ].join('\r\n');
 
-    await page.goto('/interno/demandas/importar');
+    await page.goto('/interno/importar?aba=demandas');
     await expect(page.getByRole('heading', { name: 'Importar demandas do gestor atual' })).toBeVisible();
     await page.getByLabel('Planilha de demandas').setInputFiles({ name: 'demandas-gestor-atual.csv', mimeType: 'text/csv', buffer: Buffer.from(csv, 'utf8') });
     await page.getByRole('button', { name: '2. Validar e pré-visualizar' }).click();
@@ -108,7 +108,7 @@ test.describe.serial('Bloco 3 — demandas do gestor atual, divergências e conf
 
   test('fiscal1: na conferência, descarta com motivo e vincula manualmente', async ({ page }) => {
     await entrar(page, 'fiscal1@gcf.local');
-    await page.goto('/interno/conferencia');
+    await page.goto('/interno/conferencia?aba=documentos');
     await expect(page.getByRole('heading', { name: 'Área de conferência' })).toBeVisible();
     await expect(page.getByText('Empresa não cadastrada no portal (CNPJ 98.765.432/0001-98).')).toBeVisible();
     await expect(page.getByText(`Empresa não cadastrada no portal (CNPJ ${cnpjNovo}).`)).toBeVisible();
@@ -143,6 +143,7 @@ test.describe.serial('Bloco 3 — demandas do gestor atual, divergências e conf
 
   test('fiscal1: o painel e a rotina mostram as divergências abertas', async ({ page }) => {
     await entrar(page, 'fiscal1@gcf.local');
+    await page.goto('/interno/painel'); // o Fiscal entra em "Minha carteira"
     const busca = page.getByPlaceholder('Razão social ou CNPJ');
     await busca.fill('Clínica');
     await busca.press('Enter');

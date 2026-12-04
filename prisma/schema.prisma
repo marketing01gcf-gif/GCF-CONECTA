@@ -135,6 +135,8 @@ model Usuario {
   bloqueadoAte      DateTime?
   ultimoAcesso      DateTime?
   senhaAlteradaEm   DateTime?
+  /// Senha temporária definida por Gestor/Administrador: a pessoa troca a senha antes de usar o sistema
+  trocarSenhaObrigatoria Boolean @default(false)
   // LGPD — aceite do termo de uso / política de privacidade
   termoAceitoEm     DateTime?
   termoVersao       String?

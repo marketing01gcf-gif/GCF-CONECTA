@@ -2,14 +2,13 @@ import { useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { api, qs } from '../../lib/api';
 import { useAuth } from '../../auth/AuthContext';
-import { formatarCnpj } from '../../lib/formato';
 import { CabecalhoPagina, EstadoErro } from '../../components/ui';
 import { Calendario, periodoDaGrade, useMesCalendario, type EventoCalendario } from '../../components/Calendario';
+import { SubtituloEmpresaCliente } from '../../components/empresaCliente';
 
 export function CalendarioCliente() {
   const { empresaId = '' } = useParams();
-  const { sessao, temNaEmpresa } = useAuth();
-  const empresa = sessao?.empresas.find((e) => e.id === empresaId);
+  const { temNaEmpresa } = useAuth();
   const m = useMesCalendario();
   const { de, ate } = periodoDaGrade(m.ano, m.mes);
   const { data, isFetching, error, refetch } = useQuery({
@@ -28,7 +27,7 @@ export function CalendarioCliente() {
     <>
       <CabecalhoPagina
         titulo="Calendário e vencimentos"
-        subtitulo={empresa && <>{empresa.razaoSocial} · <span className="font-mono">{formatarCnpj(empresa.cnpj)}</span></>}
+        subtitulo={<SubtituloEmpresaCliente empresaId={empresaId} />}
       />
       {error ? (
         <EstadoErro erro={error} tentarNovamente={refetch} />

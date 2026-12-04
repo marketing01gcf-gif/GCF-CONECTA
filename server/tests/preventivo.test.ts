@@ -288,7 +288,8 @@ describe('Bloco 6 — calendário preventivo, preferências e feriados', () => {
     const cliente = await resp.get(`/api/cliente/empresas/${ids.alfa}/calendario?de=${de}&ate=${ate}`);
     expect(cliente.status).toBe(200);
     expect(cliente.body.some((e: { tipo: string }) => e.tipo === 'DATA_RECOMENDADA')).toBe(false);
-    expect(cliente.body.find((e: { rotinaId: string }) => e.rotinaId === ids.dasAlfa).etapa).toBe('EM_PREPARACAO');
+    // O cliente vê o passo dele (shared/etapaCliente.ts); a guia ainda não foi publicada
+    expect(['ENVIAR_DOCUMENTOS', 'ESCRITORIO_TRABALHANDO']).toContain(cliente.body.find((e: { rotinaId: string }) => e.rotinaId === ids.dasAlfa).etapa);
     expect(cliente.body.every((e: { alerta?: unknown }) => e.alerta === undefined)).toBe(true);
     // Nada do calendário preventivo chega ao cliente
     const respostas = [

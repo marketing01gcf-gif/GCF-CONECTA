@@ -11,6 +11,7 @@ import { EsqueciSenha, RedefinirSenha } from './pages/auth/Senha';
 import { ConfirmarEmail } from './pages/auth/ConfirmarEmail';
 import { MfaObrigatorio, VerificarMfa } from './pages/auth/Mfa';
 import { Termos } from './pages/auth/Termos';
+import { TrocarSenhaObrigatoria } from './pages/auth/TrocarSenha';
 import { SeletorEmpresas } from './pages/cliente/SeletorEmpresas';
 import { SolicitarAcesso } from './pages/cliente/SolicitarAcesso';
 import { Dashboard } from './pages/cliente/Dashboard';
@@ -34,16 +35,13 @@ const RotinaExecucao = lazy(() => import('./pages/interno/RotinaExecucao').then(
 const ConfigRotinas = lazy(() => import('./pages/interno/rotinas/ConfigRotinas').then((m) => ({ default: m.ConfigRotinas })));
 const Competencias = lazy(() => import('./pages/interno/rotinas/Competencias').then((m) => ({ default: m.Competencias })));
 const Divergencias = lazy(() => import('./pages/interno/Divergencias').then((m) => ({ default: m.Divergencias })));
-const Conferencia = lazy(() => import('./pages/interno/Conferencia').then((m) => ({ default: m.Conferencia })));
-const ConferirGuias = lazy(() => import('./pages/interno/ConferirGuias').then((m) => ({ default: m.ConferirGuias })));
+const ConferenciaTela = lazy(() => import('./pages/interno/ConferenciaTela').then((m) => ({ default: m.ConferenciaTela })));
 const Saude = lazy(() => import('./pages/interno/Saude').then((m) => ({ default: m.Saude })));
-const ImportacaoSemMovimento = lazy(() => import('./pages/interno/ImportacaoSemMovimento').then((m) => ({ default: m.ImportacaoSemMovimento })));
-const ImportacaoDemandas = lazy(() => import('./pages/interno/ImportacaoDemandas').then((m) => ({ default: m.ImportacaoDemandas })));
-const ImportacaoDocumentos = lazy(() => import('./pages/interno/ImportacaoDocumentos').then((m) => ({ default: m.ImportacaoDocumentos })));
+const Importar = lazy(() => import('./pages/interno/Importar').then((m) => ({ default: m.Importar })));
+const MinhaCarteira = lazy(() => import('./pages/interno/MinhaCarteira').then((m) => ({ default: m.MinhaCarteira })));
 const PadroesDocumento = lazy(() => import('./pages/interno/PadroesDocumento').then((m) => ({ default: m.PadroesDocumento })));
 const Grupos = lazy(() => import('./pages/interno/Grupos').then((m) => ({ default: m.Grupos })));
 const GrupoFicha = lazy(() => import('./pages/interno/GrupoFicha').then((m) => ({ default: m.GrupoFicha })));
-const ImportacaoEmpresas = lazy(() => import('./pages/interno/ImportacaoEmpresas').then((m) => ({ default: m.ImportacaoEmpresas })));
 const FilaDocumentos = lazy(() => import('./pages/interno/documentos/FilaDocumentos').then((m) => ({ default: m.FilaDocumentos })));
 const CalendarioInterno = lazy(() => import('./pages/interno/CalendarioInterno').then((m) => ({ default: m.CalendarioInterno })));
 const Indicadores = lazy(() => import('./pages/interno/Indicadores').then((m) => ({ default: m.Indicadores })));
@@ -59,19 +57,44 @@ function Privada({ children }: { children: ReactNode }) {
   if (!sessao && destinoSaida) return <Navigate to={destinoSaida} replace />;
   if (!sessao) return <Navigate to={`${rotaLoginPara(local.pathname)}?${sessaoExpirada ? 'expirada=1&' : ''}voltar=${encodeURIComponent(local.pathname + local.search)}`} replace />;
   if (sessao.mfaPendente) return <Navigate to="/mfa" replace />;
+  // Senha temporária (Redefinir senha): troca obrigatória antes de tudo, depois do código do MFA
+  if (sessao.trocaSenhaObrigatoria) return <Navigate to={`/trocar-senha?voltar=${encodeURIComponent(local.pathname + local.search)}`} replace />;
   if (sessao.mfaConfiguracaoObrigatoria) return <Navigate to="/configurar-mfa" replace />;
   if (!sessao.termoAtualizado) return <Navigate to="/termos" replace />;
   return <>{children}</>;
 }
 
-function SomenteInterno({ children }: { children: ReactNode }) {
-  const { sessao } = useAuth();
-  return sessao?.usuario.tipo === 'INTERNO' ? <>{children}</> : <Navigate to="/" replace />;
+/** Só a equipe; com `cap`, só quem tem a capacidade (o servidor também bloqueia) — sem ela, volta à tela inicial. */
+function SomenteInterno({ children, cap }: { children: ReactNode; cap?: string }) {
+  const { sessao, tem } = useAuth();
+  if (sessao?.usuario.tipo !== 'INTERNO') return <Navigate to="/" replace />;
+  if (cap && !tem(cap)) return <Navigate to="/interno" replace />;
+  return <>{children}</>;
 }
 
 function SomenteCliente({ children }: { children: ReactNode }) {
   const { sessao } = useAuth();
   return sessao?.usuario.tipo === 'EXTERNO' ? <>{children}</> : <Navigate to="/interno" replace />;
+}
+
+/**
+ * Tela inicial da equipe: o Fiscal começa por "Minha carteira"; Gestor e Administrador, por "Gestão do escritório".
+ * Endereço antigo do painel com filtros (/interno?competencia=…, inclusive em notificações já enviadas) → /interno/painel.
+ */
+function InicioInterno() {
+  const { sessao } = useAuth();
+  const local = useLocation();
+  if (local.search) return <Navigate to={`/interno/painel${local.search}`} replace />;
+  return <Navigate to={sessao?.usuario.perfilInterno === 'FISCAL' ? '/interno/minha-carteira' : '/interno/gestao'} replace />;
+}
+
+/** Endereço antigo → novo, mantendo os filtros da URL (e acrescentando, ex.: a aba certa). */
+function Redirecionar({ para, extra }: { para: string; extra?: Record<string, string> }) {
+  const local = useLocation();
+  const sp = new URLSearchParams(local.search);
+  for (const [k, v] of Object.entries(extra ?? {})) sp.set(k, v);
+  const q = sp.toString();
+  return <Navigate to={`${para}${q ? `?${q}` : ''}`} replace />;
 }
 
 function Inicio() {
@@ -135,6 +158,7 @@ export function App() {
           <Route path="/mfa" element={<VerificarMfa />} />
           <Route path="/configurar-mfa" element={<MfaObrigatorio />} />
           <Route path="/termos" element={<Termos />} />
+          <Route path="/trocar-senha" element={<TrocarSenhaObrigatoria />} />
 
           <Route element={<Privada><Layout /></Privada>}>
             <Route index element={<Inicio />} />
@@ -150,16 +174,21 @@ export function App() {
             <Route path="/empresas/:empresaId/calendario" element={<SomenteCliente><CalendarioCliente /></SomenteCliente>} />
 
             {/* Equipe interna */}
-            <Route path="/interno" element={<SomenteInterno><Painel /></SomenteInterno>} />
-            <Route path="/interno/visao-geral" element={<SomenteInterno><VisaoGeral /></SomenteInterno>} />
+            <Route path="/interno" element={<SomenteInterno><InicioInterno /></SomenteInterno>} />
+            <Route path="/interno/painel" element={<SomenteInterno><Painel /></SomenteInterno>} />
+            <Route path="/interno/gestao" element={<SomenteInterno><VisaoGeral /></SomenteInterno>} />
+            <Route path="/interno/minha-carteira" element={<SomenteInterno><MinhaCarteira /></SomenteInterno>} />
+            <Route path="/interno/visao-geral" element={<SomenteInterno><Redirecionar para="/interno/gestao" /></SomenteInterno>} />
             <Route path="/interno/rotinas/:id" element={<SomenteInterno><RotinaExecucao /></SomenteInterno>} />
             <Route path="/interno/documentos" element={<SomenteInterno><FilaDocumentos /></SomenteInterno>} />
             <Route path="/interno/divergencias" element={<SomenteInterno><Divergencias /></SomenteInterno>} />
-            <Route path="/interno/conferencia" element={<SomenteInterno><Conferencia /></SomenteInterno>} />
-            <Route path="/interno/conferencia/guias" element={<SomenteInterno><ConferirGuias /></SomenteInterno>} />
-            <Route path="/interno/demandas/importar" element={<SomenteInterno><ImportacaoDemandas /></SomenteInterno>} />
-            <Route path="/interno/movimento/importar" element={<SomenteInterno><ImportacaoSemMovimento /></SomenteInterno>} />
-            <Route path="/interno/documentos/importar" element={<SomenteInterno><ImportacaoDocumentos /></SomenteInterno>} />
+            <Route path="/interno/conferencia" element={<SomenteInterno><ConferenciaTela /></SomenteInterno>} />
+            <Route path="/interno/conferencia/guias" element={<SomenteInterno><Redirecionar para="/interno/conferencia" extra={{ aba: 'guias' }} /></SomenteInterno>} />
+            <Route path="/interno/importar" element={<SomenteInterno><Importar /></SomenteInterno>} />
+            <Route path="/interno/documentos/importar" element={<SomenteInterno><Redirecionar para="/interno/importar" extra={{ aba: 'documentos' }} /></SomenteInterno>} />
+            <Route path="/interno/demandas/importar" element={<SomenteInterno><Redirecionar para="/interno/importar" extra={{ aba: 'demandas' }} /></SomenteInterno>} />
+            <Route path="/interno/movimento/importar" element={<SomenteInterno><Redirecionar para="/interno/importar" extra={{ aba: 'sem-movimento' }} /></SomenteInterno>} />
+            <Route path="/interno/empresas/importar" element={<SomenteInterno><Redirecionar para="/interno/importar" extra={{ aba: 'empresas' }} /></SomenteInterno>} />
             <Route path="/interno/padroes-documento" element={<SomenteInterno><PadroesDocumento /></SomenteInterno>} />
             <Route path="/interno/calendario" element={<SomenteInterno><CalendarioInterno /></SomenteInterno>} />
             <Route path="/interno/indicadores" element={<SomenteInterno><Indicadores /></SomenteInterno>} />
@@ -167,13 +196,12 @@ export function App() {
             <Route path="/interno/monitor-consistencia" element={<SomenteInterno><MonitorConsistenciaEmBreve /></SomenteInterno>} />
             <Route path="/interno/rotinas" element={<SomenteInterno><ConfigRotinas /></SomenteInterno>} />
             <Route path="/interno/competencias" element={<SomenteInterno><Competencias /></SomenteInterno>} />
-            <Route path="/interno/empresas/importar" element={<SomenteInterno><ImportacaoEmpresas /></SomenteInterno>} />
             <Route path="/interno/empresas" element={<SomenteInterno><Empresas /></SomenteInterno>} />
             <Route path="/interno/empresas/:id" element={<SomenteInterno><EmpresaFicha /></SomenteInterno>} />
             <Route path="/interno/grupos" element={<SomenteInterno><Grupos /></SomenteInterno>} />
             <Route path="/interno/grupos/:id" element={<SomenteInterno><GrupoFicha /></SomenteInterno>} />
-            <Route path="/interno/vinculos" element={<SomenteInterno><Vinculos /></SomenteInterno>} />
-            <Route path="/interno/usuarios" element={<SomenteInterno><Usuarios /></SomenteInterno>} />
+            <Route path="/interno/vinculos" element={<SomenteInterno cap="vinculo.visualizar"><Vinculos /></SomenteInterno>} />
+            <Route path="/interno/usuarios" element={<SomenteInterno cap="usuario.visualizar"><Usuarios /></SomenteInterno>} />
             <Route path="/interno/auditoria" element={<SomenteInterno><Auditoria /></SomenteInterno>} />
             <Route path="/interno/configuracoes" element={<SomenteInterno><Configuracoes /></SomenteInterno>} />
             <Route path="/saude" element={<SomenteInterno><Saude /></SomenteInterno>} />

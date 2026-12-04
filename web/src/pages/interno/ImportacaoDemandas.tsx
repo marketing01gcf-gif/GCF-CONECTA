@@ -147,7 +147,7 @@ export function ImportacaoDemandas() {
                 <Link to="/interno/divergencias" className="link">
                   Ver divergências
                 </Link>
-                <Link to="/interno/conferencia?origem=DEMANDA" className="link">
+                <Link to="/interno/conferencia?aba=documentos&origem=DEMANDA" className="link">
                   Ver conferência
                 </Link>
               </span>

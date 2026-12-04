@@ -195,6 +195,49 @@ describe('Bloco 7 — visão geral (operação e gestão) e painel do cliente', 
     expect(JSON.stringify(b)).not.toMatch(/Empresa Alfa|Empresa Beta/);
   });
 
+  it('"Minha carteira" (tela inicial do Fiscal): só a carteira de quem pede, mesmo com permissão de ver o escritório', async () => {
+    const carteira = async (c: ClienteHttp) => {
+      const r = await c.get('/api/interno/minha-carteira');
+      expect(r.status).toBe(200);
+      return r.body;
+    };
+    const a = await carteira(ana);
+    expect(a.empresas).toBe(2); // Alfa e Beta (a inativa não conta)
+    expect(a.pagamentosAConferir.total).toBe(1);
+    expect(a.pagamentosAConferir.itens[0]).toMatchObject({ titulo: 'DAS Beta', empresa: { razaoSocial: 'Empresa Beta' } });
+    // Divergências só da carteira (a crítica da Gama é do Bruno); a guia vencida da Alfa pode abrir uma automática
+    expect(a.divergencias.porGravidade.CRITICA).toBe(0);
+    for (const d of a.divergencias.itens) expect(['Empresa Alfa', 'Empresa Beta']).toContain(d.empresa.razaoSocial);
+    expect(a.pedidosNovaGuia.total).toBe(0);
+    expect(JSON.stringify(a)).not.toContain('Empresa Gama');
+
+    const b = await carteira(bruno);
+    expect(b.empresas).toBe(1);
+    expect(b.divergencias.porGravidade.CRITICA).toBe(1);
+    // Críticas primeiro
+    expect(b.divergencias.itens[0]).toMatchObject({ gravidade: 'CRITICA', empresa: { razaoSocial: 'Empresa Gama' }, rotina: { id: ids.dasGama } });
+    expect(b.pedidosNovaGuia.total).toBe(1);
+    expect(b.pedidosNovaGuia.itens[0]).toMatchObject({ mensagem: 'Preciso de uma nova guia', guia: 'DAS Gama', empresa: { razaoSocial: 'Empresa Gama' } });
+    expect(b.pagamentosAConferir.total).toBe(0);
+    expect(JSON.stringify(b)).not.toMatch(/Empresa Alfa|Empresa Beta/);
+
+    // Guia aguardando conferência entra em "Guias para conferir" só para o responsável
+    const rotGama = await prisma.rotinaCompetencia.findUniqueOrThrow({ where: { id: ids.dasGama } });
+    const pendente = await prisma.entrega.create({
+      data: { rotinaCompetenciaId: ids.dasGama, empresaId: ids.gama, competenciaId: rotGama.competenciaId, tipo: 'GUIA', titulo: 'DAS Gama (importada)', aguardandoConferencia: true, controlePagamento: false },
+    });
+    try {
+      expect((await carteira(bruno)).guiasParaConferir).toMatchObject({ total: 1, itens: [{ titulo: 'DAS Gama (importada)', rotina: { id: ids.dasGama } }] });
+      expect((await carteira(ana)).guiasParaConferir.total).toBe(0);
+    } finally {
+      await prisma.entrega.delete({ where: { id: pendente.id } });
+    }
+
+    // Gestor e Administrador também podem abrir a tela (só a carteira deles, vazia aqui); cliente não
+    expect((await carteira(gestor)).empresas).toBe(0);
+    expect((await respAlfa.get('/api/interno/minha-carteira')).status).toBe(403);
+  });
+
   it('cartões ligados à rotina seguem a competência e batem com o painel', async () => {
     const v = await visao(ana);
     const painel = (q: string) => ana.get(`/api/interno/painel?competencia=${competencia}&minhaCarteira=true${q}`).then((r) => r.body.total as number);

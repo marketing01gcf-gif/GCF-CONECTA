@@ -4,8 +4,10 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, ChevronRight, FileStack, FileUp, Inbox, RefreshCcw } from 'lucide-react';
 import { enviarArquivo, mensagemErro, qs, api } from '../../lib/api';
 import { useAuth } from '../../auth/AuthContext';
-import { formatarCnpj, formatarData, formatarDataHora, formatarMoeda, formatarTamanho } from '../../lib/formato';
+import { formatarData, formatarDataHora, formatarMoeda, formatarTamanho } from '../../lib/formato';
 import { ROTULO_TIPO_ENTREGA, textoDocumentosNovos } from '@shared/dominio';
+import { listarTitulos } from '@shared/etapaCliente';
+import { SubtituloEmpresaCliente } from '../../components/empresaCliente';
 import type { EntregaCliente } from '../../lib/tiposRotinas';
 import { ArquivosEntregaCliente, BadgeGuiaVencida } from '../../components/pagamentos';
 import { Alerta, Badge, Botao, CabecalhoPagina, Campo, CampoSelect, Cartao, Carregando, cx, EstadoErro, EstadoVazio, Modal, TabelaResponsiva, useToast } from '../../components/ui';
@@ -57,17 +59,6 @@ export function CentralDocumentos() {
   );
 }
 
-function SubtituloEmpresa({ empresaId }: { empresaId: string }) {
-  const { sessao } = useAuth();
-  const empresa = sessao?.empresas.find((e) => e.id === empresaId);
-  if (!empresa) return null;
-  return (
-    <>
-      {empresa.razaoSocial} · <span className="font-mono">{formatarCnpj(empresa.cnpj)}</span>
-    </>
-  );
-}
-
 function SeletorCompetencia({ competencias, valor, aoMudar }: { competencias: { chave: string; rotulo: string }[]; valor: string; aoMudar: (c: string) => void }) {
   if (competencias.length === 0) return null;
   return (
@@ -94,7 +85,7 @@ function CentralSoDisponibilizados({ empresaId }: { empresaId: string }) {
     <>
       <CabecalhoPagina
         titulo="Central de Documentos"
-        subtitulo={<SubtituloEmpresa empresaId={empresaId} />}
+        subtitulo={<SubtituloEmpresaCliente empresaId={empresaId} />}
         acoes={data && <SeletorCompetencia competencias={data.competencias} valor={data.competencia?.chave ?? ''} aoMudar={(c) => setParams({ competencia: c })} />}
       />
       <div className="space-y-5" data-testid="central-so-disponibilizados">
@@ -130,7 +121,7 @@ function CentralCompleta({ empresaId, veEntregas }: { empresaId: string; veEntre
     <>
       <CabecalhoPagina
         titulo="Central de Documentos"
-        subtitulo={<SubtituloEmpresa empresaId={empresaId} />}
+        subtitulo={<SubtituloEmpresaCliente empresaId={empresaId} />}
         acoes={
           <>
             <SeletorCompetencia competencias={data.competencias} valor={data.competencia?.chave ?? ''} aoMudar={(c) => setParams({ competencia: c })} />
@@ -150,7 +141,9 @@ function CentralCompleta({ empresaId, veEntregas }: { empresaId: string; veEntre
       ) : (
         <div className="space-y-5">
           {pendentes.length > 0 ? (
-            <Alerta tipo="aviso" titulo={`${pendentes.length} documento(s) pendente(s) na competência ${data.competencia.rotulo}`}>
+            <Alerta tipo="aviso" titulo={`${pendentes.length === 1 ? 'Falta 1 documento' : `Faltam ${pendentes.length} documentos`} na competência ${data.competencia.rotulo}`}>
+              {/* O que falta, como no passo "Enviar documentos" do painel (shared/etapaCliente.ts) */}
+              <span data-testid="faltam-documentos">{listarTitulos(pendentes.map((s) => (s.obrigatorio ? s.titulo : `${s.titulo} (opcional)`)))}.</span>{' '}
               {prazo ? `Envie até ${formatarData(prazo)} para não atrasar a apuração.` : 'Envie assim que possível para não atrasar a apuração.'}
             </Alerta>
           ) : (

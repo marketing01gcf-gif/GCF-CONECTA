@@ -3,7 +3,7 @@ import { entrar, print } from './apoio';
 
 /**
  * Roteiro de revisão do Bloco 7 — painéis e indicadores:
- * visão geral do Fiscal (carteira), do Gestor/Administrador (operação + gestão), indicadores do processo
+ * "Minha carteira" do Fiscal (só a carteira, botão direto em cada item), "Gestão do escritório" do Gestor/Administrador, indicadores do processo
  * e o painel do cliente por perfil (Responsável, Administrativo e Financeiro), mantendo o "Depende de você".
  */
 
@@ -16,53 +16,80 @@ async function visaoApi(page: Page, q = '') {
 const cartao = (page: Page, rotulo: string) => page.getByTestId('cartao-numero').filter({ hasText: rotulo });
 
 test.describe.serial('Bloco 7 — painéis e indicadores', () => {
-  test('fiscal1: visão geral da carteira, sem a gestão, com atalhos para as listas', async ({ page }) => {
+  test('fiscal1: entra em "Minha carteira — o que fazer hoje": só a carteira dela, cada item com botão direto', async ({ page }) => {
     await entrar(page, 'fiscal1@gcf.local');
-    await page.getByRole('link', { name: 'Visão geral' }).click();
-    await expect(page.getByRole('heading', { name: 'Visão geral', exact: true })).toBeVisible();
-    await expect(page.getByLabel('Somente minha carteira')).toBeChecked();
-    await expect(page.getByText(/^Sua carteira · competência/)).toBeVisible();
+    await expect(page).toHaveURL(/\/interno\/minha-carteira$/);
+    await expect(page.getByRole('heading', { name: 'Minha carteira — o que fazer hoje' })).toBeVisible();
+    // Cabeçalho deixa claro de quem é a tela
+    await expect(page.getByTestId('cabecalho-usuario')).toHaveText('Ana · Fiscal');
 
-    const api = await visaoApi(page, '?minhaCarteira=true');
-    expect(api.gestao).toBeNull();
-    await expect(cartao(page, 'Empresas da carteira')).toContainText(String(api.operacao.cartoes.empresas));
-    await expect(cartao(page, 'Documento não localizado')).toContainText(String(api.operacao.cartoes.documentoNaoLocalizado));
+    const r = await page.request.get('/api/interno/minha-carteira');
+    expect(r.ok()).toBeTruthy();
+    const api = await r.json();
+    // Sem números do escritório inteiro: a Gama é da carteira do Bruno
+    expect(JSON.stringify(api)).not.toContain('Empresa Gama');
+    const secoes = { guias: 'guiasParaConferir', divergencias: 'divergencias', prazos: 'prazosProximos', documentos: 'documentosParaAnalisar', aguardando: 'aguardandoCliente', pagamentos: 'pagamentosAConferir', pedidos: 'pedidosNovaGuia' } as const;
+    let comItens = 0;
+    for (const [chave, campo] of Object.entries(secoes)) {
+      const total = api[campo].total as number;
+      await expect(page.getByTestId(`carteira-${chave}`).locator('li')).toHaveCount(Math.min(total, 8));
+      if (total > 0) comItens++;
+    }
+    expect(comItens).toBeGreaterThan(0);
     await expect(page.getByTestId('visao-gestao')).toHaveCount(0);
-    await print(page, '90-fiscal1-visao-geral');
+    await print(page, '90-fiscal1-minha-carteira');
 
-    // O cartão leva ao painel já filtrado (mesma competência e carteira)
-    await cartao(page, 'Documento não localizado').click();
-    await expect(page).toHaveURL(/\/interno\?.*documentoNaoLocalizado=true/);
-    await expect(page.getByRole('heading', { name: 'Painel de apuração fiscal' })).toBeVisible();
-    await expect(page.getByLabel('Somente minha carteira')).toBeChecked();
-    await print(page, '91-fiscal1-atalho-documento-nao-localizado');
+    // A tela do escritório não é do Fiscal: o endereço antigo e o novo voltam para a carteira
+    await page.goto('/interno/visao-geral');
+    await expect(page).toHaveURL(/\/interno\/minha-carteira$/);
+    await page.goto('/interno/gestao');
+    await expect(page).toHaveURL(/\/interno\/minha-carteira$/);
+
+    // Cada item tem o botão que resolve (abre a tela certa já no item)
+    const primeiro = page.getByTestId('minha-carteira').locator('li').first();
+    const acao = primeiro.getByRole('link');
+    const destino = await acao.getAttribute('href');
+    await acao.click();
+    await expect(page).not.toHaveURL(/minha-carteira/);
+    expect(new URL(page.url()).pathname).toBe(destino!.split('?')[0]);
+    await print(page, '91-fiscal1-carteira-botao-direto');
   });
 
-  test('gestor: operação do escritório todo e painéis de gestão (situação, atrasos, guias vencidas sem informação de pagamento, carga e grupos)', async ({ page }) => {
+  test('gestor: entra na "Gestão do escritório" (todo o escritório: reconciliação, carteiras dos fiscais, situação, atrasos e grupos)', async ({ page }) => {
     await entrar(page, 'gestor@gcf.local');
-    await page.goto('/interno/visao-geral');
-    await expect(page.getByLabel('Somente minha carteira')).not.toBeChecked();
+    await expect(page).toHaveURL(/\/interno\/gestao$/);
+    await expect(page.getByRole('heading', { name: 'Gestão do escritório', exact: true })).toBeVisible();
+    await expect(page.getByTestId('cabecalho-usuario')).toHaveText('Gabriela · Gestor(a)');
     await expect(page.getByText(/^Todo o escritório · competência/)).toBeVisible();
+    // A tela é sempre do escritório: "Somente minha carteira" fica no Painel de apuração
+    await expect(page.getByLabel('Somente minha carteira')).toHaveCount(0);
     const api = await visaoApi(page);
     expect(api.gestao).not.toBeNull();
 
     const gestao = page.getByTestId('visao-gestao');
-    await expect(gestao.getByRole('heading', { name: 'Gestão do escritório' })).toBeVisible();
+    await expect(gestao.getByTestId('reconciliacao')).toBeVisible();
     await expect(gestao.getByTestId('empresas-por-situacao')).toContainText('Com atraso');
+    await expect(gestao.getByRole('heading', { name: /^Carteiras dos fiscais — competência/ })).toBeVisible();
     const carga = gestao.getByTestId('carga-por-fiscal');
     await expect(carga.getByRole('link', { name: 'Ana Fiscal' })).toBeVisible();
     await expect(carga.getByRole('link', { name: 'Bruno Fiscal' })).toBeVisible();
     if (api.gestao.inadimplencia.guias > 0) await expect(gestao.getByTestId('inadimplencia-empresa').first()).toBeVisible();
     await expect(gestao.getByTestId('grupo-dividido').first()).toContainText('Dividido');
-    await print(page, '92-gestor-visao-geral');
+    // Os números da apuração não se repetem aqui: ficam no Painel, com link
+    const pendencias = page.getByTestId('visao-operacao');
+    await expect(pendencias.getByRole('heading', { name: 'Pendências do dia' })).toBeVisible();
+    await expect(pendencias.getByRole('link', { name: 'Painel de apuração' })).toBeVisible();
+    await expect(cartao(page, 'Apurações pendentes')).toHaveCount(0);
+    await print(page, '92-gestor-gestao-do-escritorio');
 
-    // Marcar a própria carteira muda só a operação; a gestão continua sendo do escritório
-    // A marcação vai para a URL (aplicada de forma assíncrona): clicar e conferir depois
-    await page.getByLabel('Somente minha carteira').click();
-    await expect(page.getByLabel('Somente minha carteira')).toBeChecked();
-    await expect(page.getByText(/^Sua carteira · competência/)).toBeVisible(); // a competência escolhida é mantida
-    await expect(page).toHaveURL(/minhaCarteira=true/);
-    await expect(gestao.getByRole('heading', { name: 'Gestão do escritório' })).toBeVisible();
+    // Endereço antigo (favoritos, avisos já enviados) continua abrindo a tela
+    await page.goto('/interno/visao-geral?competencia=2026-11');
+    await expect(page).toHaveURL(/\/interno\/gestao\?competencia=2026-11$/);
+
+    // A carteira de um fiscal abre o painel já filtrado
+    await carga.getByRole('link', { name: 'Bruno Fiscal' }).click();
+    await expect(page).toHaveURL(/\/interno\/painel\?.*responsavelId=/);
+    await expect(page.getByRole('heading', { name: 'Painel de apuração fiscal' })).toBeVisible();
   });
 
   test('administrador: indicadores do processo (evidência, disponibilização, visualização, pagamento, data recomendada e divergências)', async ({ page }) => {

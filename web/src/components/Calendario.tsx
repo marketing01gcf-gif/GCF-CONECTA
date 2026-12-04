@@ -3,8 +3,8 @@ import { Link } from 'react-router-dom';
 import { CalendarDays, ChevronLeft, ChevronRight, List, TriangleAlert } from 'lucide-react';
 import { ROTULO_ORIGEM_DATA_RECOMENDADA, type AlertaVencimento } from '@shared/dominio';
 import { formatarData, formatarMoeda } from '../lib/formato';
-import { Badge, Botao, cx, EstadoVazio } from './ui';
-import { BadgeAtrasada, BadgeEtapa, BadgeEtapaCliente } from './status';
+import { AreaRolagemHorizontal, Badge, Botao, cx, EstadoVazio } from './ui';
+import { BadgeAtrasada, BadgeEtapa, BadgeEtapaDoCliente } from './status';
 import { SERIE } from '../lib/tema';
 
 export interface EventoCalendario {
@@ -17,7 +17,7 @@ export interface EventoCalendario {
   concluido: boolean;
   atraso: 'CLIENTE' | 'INTERNO' | null;
   valorCentavos?: number | null;
-  /** Etapa real (equipe) ou etapa na visão do cliente */
+  /** Etapa real (equipe) ou, no calendário do cliente, o passo do cliente (Enviar documentos, Escritório trabalhando...) */
   etapa?: string;
   /** Somente no calendário interno: vencimento em fim de semana/feriado */
   alerta?: AlertaVencimento | null;
@@ -105,7 +105,7 @@ export function Calendario({
   carregando?: boolean;
   tiposVisiveis: EventoCalendario['tipo'][];
   extraCabecalho?: ReactNode;
-  /** Mostra a etapa na visão do cliente ("Em preparação", "Enviado"...) em vez da etapa real interna */
+  /** Mostra o passo do cliente ("Enviar documentos", "Escritório trabalhando"...) em vez da etapa real interna */
   etapaDoCliente?: boolean;
 }) {
   const [visao, setVisao] = useState<'mes' | 'lista'>(() => (typeof window !== 'undefined' && window.innerWidth < 768 ? 'lista' : 'mes'));
@@ -175,7 +175,7 @@ export function Calendario({
       </ul>
 
       {visao === 'mes' ? (
-        <div className="overflow-x-auto">
+        <AreaRolagemHorizontal>
           <div className="grid min-w-[720px] grid-cols-7">
             {DIAS_SEMANA.map((d) => (
               <div key={d} className="border-b border-borda bg-superficie-elevada px-2 py-1.5 text-xs font-semibold text-texto-secundario uppercase">
@@ -209,7 +209,7 @@ export function Calendario({
               );
             })}
           </div>
-        </div>
+        </AreaRolagemHorizontal>
       ) : doMes.length === 0 ? (
         <EstadoVazio icone={<CalendarDays className="h-10 w-10" />} titulo="Nada agendado neste mês" />
       ) : (
@@ -229,7 +229,7 @@ export function Calendario({
                       {e.titulo}
                     </Link>
                     {e.valorCentavos != null && <span className="text-xs text-texto-secundario">{formatarMoeda(e.valorCentavos)}</span>}
-                    {etapaDoCliente ? <BadgeEtapaCliente etapa={e.etapa} /> : <BadgeEtapa etapa={e.etapa} />}
+                    {etapaDoCliente ? <BadgeEtapaDoCliente etapa={e.etapa} /> : <BadgeEtapa etapa={e.etapa} />}
                     {e.tipo === 'DATA_RECOMENDADA' && e.origem && <span className="text-xs text-texto-secundario">({ROTULO_ORIGEM_DATA_RECOMENDADA[e.origem]})</span>}
                     {e.naoAtendida && <Badge cor="ambar">Preferência não atendida</Badge>}
                     <BadgeAtrasada motivo={e.atraso} />

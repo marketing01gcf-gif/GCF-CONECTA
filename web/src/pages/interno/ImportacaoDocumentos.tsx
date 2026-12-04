@@ -228,7 +228,7 @@ export function ImportacaoDocumentos() {
             )}
             {erro && <Alerta tipo="erro">{erro}</Alerta>}
             <p className="text-xs text-texto-secundario">
-              Nome esperado: <span className="font-mono">PREFIXO_CNPJ_AAAA-MM.pdf</span> (prefixos em <Link to="/interno/padroes-documento" className="link">Padrões de nome</Link>). A subpasta pode ter qualquer nome (ex.: a pasta da automação, <span className="font-mono">RAZÃO SOCIAL - MM.AAAA</span>). Tudo o que for identificado entra como <strong>aguardando conferência</strong> e só aparece ao cliente depois do <Link to="/interno/conferencia/guias" className="link">Conferir e publicar</Link>. A mesma guia importada de novo não duplica (“Já importado”). Arquivos não identificados, inválidos, em conflito ou incompatíveis vão para a <Link to="/interno/conferencia?origem=DOCUMENTO" className="link">Conferência</Link>.
+              Nome esperado: <span className="font-mono">PREFIXO_CNPJ_AAAA-MM.pdf</span> (prefixos em <Link to="/interno/padroes-documento" className="link">Padrões de nome</Link>). A subpasta pode ter qualquer nome (ex.: a pasta da automação, <span className="font-mono">RAZÃO SOCIAL - MM.AAAA</span>). Tudo o que for identificado entra como <strong>aguardando conferência</strong> e só aparece ao cliente depois de alguém da equipe conferir e clicar em “Publicar para o cliente” (<Link to="/interno/conferencia?aba=guias" className="link">Conferência › Guias para publicar</Link>). A mesma guia importada de novo não duplica (“Já importado”). Arquivos não identificados, inválidos, em conflito ou incompatíveis vão para a <Link to="/interno/conferencia?aba=documentos&origem=DOCUMENTO" className="link">Conferência</Link>.
             </p>
           </div>
         </Cartao>
@@ -241,11 +241,11 @@ export function ImportacaoDocumentos() {
               </span>
               <span className="mt-1 flex flex-wrap gap-3">
                 {lote.identificados > 0 && (
-                  <Link to={`/interno/conferencia/guias?lote=${lote.id}`} className="link">
-                    Conferir e publicar as guias deste lote
+                  <Link to={`/interno/conferencia?aba=guias&lote=${lote.id}`} className="link">
+                    Conferir as guias deste lote
                   </Link>
                 )}
-                <Link to="/interno/conferencia?origem=DOCUMENTO" className="link">
+                <Link to="/interno/conferencia?aba=documentos&origem=DOCUMENTO" className="link">
                   Abrir a conferência
                 </Link>
               </span>

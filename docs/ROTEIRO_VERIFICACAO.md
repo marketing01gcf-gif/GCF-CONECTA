@@ -21,7 +21,8 @@ Legenda: ☐ OK · ☐ Problema — risque o que **não** se aplica.
 | # | Passo | Resultado esperado | Celular | Computador | Observação |
 |---|---|---|---|---|---|
 | 1.1 | Abrir `/login` e entrar | Abre o painel da **Empresa Alfa** | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
-| 1.2 | Ver os cartões do painel | Números de pendências, guias e documentos aparecem; nada cortado na tela | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
+| 1.2 | Ver o painel | Cabeçalho com razão social, CNPJ e **regime**; cartões por etapa (Enviar documentos, Escritório trabalhando, Guia disponível, Concluídas, Atrasadas); cada rotina mostra a etapa e o **próximo passo**. Não aparece "Aguardando cliente" nem outro status interno; nada cortado na tela | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
+| 1.2a | Abrir uma rotina que ainda espera documento | "Etapa 1 de 4 — **Enviar documentos**", o que falta ("Faltam N documentos: …") e o botão **Enviar agora**; sem linha do tempo vazia | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
 | 1.3 | Abrir uma guia disponibilizada e baixar o PDF | O PDF abre ou baixa; a guia mostra vencimento e valor | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
 | 1.4 | Informar o pagamento de uma guia e anexar um comprovante (PDF ou foto) | Mensagem de sucesso; a guia passa a "Pagamento informado" | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
 | 1.5 | Central de documentos → enviar um documento pedido | Barra de envio chega a 100%; o documento aparece como enviado | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
@@ -54,27 +55,32 @@ Legenda: ☐ OK · ☐ Problema — risque o que **não** se aplica.
 
 | # | Passo | Resultado esperado | Celular | Computador | Observação |
 |---|---|---|---|---|---|
-| 4.1 | Entrar por `/equipe/login` | Abre o **Painel** com a carteira da Ana | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
-| 4.2 | Filtrar o painel (status, competência, "Sem movimento há 3+ meses") | A lista muda; o número de filtros ativos aparece | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
+| 4.1 | Entrar por `/equipe/login` | Abre **"Minha carteira — o que fazer hoje"**, só com a carteira da Ana; o cabeçalho mostra **"Ana · Fiscal"** | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
+| 4.1a | Em "Minha carteira", tocar no botão de um item (ex.: **Resolver**, **Conferir**, **Abrir rotina**) | Abre a tela certa, já no item | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
+| 4.1b | Ver o menu | Seções **Dia a dia** (Minha carteira, Painel de apuração, Conferência, Análise de documentos, Divergências, Calendário), **Cadastros** (Empresas) e **Importar**. **Não** aparecem Usuários, Acessos de clientes nem Administração | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
+| 4.2 | **Painel de apuração** → filtrar (status, competência, "Sem movimento há 3+ meses") | A lista muda; o número de filtros ativos aparece | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
 | 4.3 | Abrir uma rotina da Alfa e mudar o status | Status muda e aparece no histórico | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
 | 4.4 | Na rotina, marcar "sem movimento" com motivo e depois desmarcar | Os dois ficam registrados com o motivo | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
-| 4.5 | Conferir guias: abrir uma guia "Aguardando conferência" | PDF ao lado dos dados; CNPJ mascarado | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
+| 4.5 | **Conferência** → aba **Guias para publicar**: abrir uma guia "Aguardando conferência" | PDF ao lado dos dados; CNPJ mascarado | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
 | 4.6 | Na mesma lista, ver uma guia da carteira do Bruno (as guias de demonstração são dele) | Aparece o selo "Fora da sua carteira" e a Ana não consegue publicar | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
 | 4.7 | Abrir uma rotina da carteira do Bruno (ex.: Gama) | Pode ver, mas não consegue alterar (mensagem clara) | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
-| 4.8 | Tentar abrir Configurações, Importar empresas ou Saúde do sistema (`/saude`) | Não aparece no menu; pelo endereço, mensagem de sem permissão (a lista de Usuários aparece só para consulta) | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
+| 4.8 | Tentar abrir Configurações, Saúde do sistema (`/saude`), Usuários (`/interno/usuarios`) ou Acessos de clientes (`/interno/vinculos`) | Não aparecem no menu; pelo endereço, Usuários e Acessos de clientes voltam para "Minha carteira" e as outras mostram que não há permissão. Em **Importar** só existe a aba **Documentos** | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
+| 4.8a | Abrir a ficha de uma empresa da carteira → aba de usuários | Vê quem acessa a empresa, **sem** botões de aprovar, revogar ou redefinir senha | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
 | 4.9 | Sair | Volta para o login da equipe | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
 
 ## 5. Equipe — Gestor (`gestor@gcf.local`)
 
 | # | Passo | Resultado esperado | Celular | Computador | Observação |
 |---|---|---|---|---|---|
-| 5.1 | Entrar por `/equipe/login` | Abre o Painel com todas as carteiras | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
-| 5.2 | Visão geral → Gestão do escritório | Cartões carregam em até 2 segundos; aparece "Empresas sem movimento há 3+ meses" | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
-| 5.3 | Empresas → abrir uma ficha e editar um dado (ex.: telefone) | Salva; aparece mensagem de sucesso | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
-| 5.4 | Importar documentos (lote) com uma guia de teste | Prévia mostra o resultado; reimportar a mesma guia mostra "Já importado" | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
-| 5.5 | Importar sem movimento com o modelo `sem_movimento.csv` | Prévia com CNPJ mascarado; confirmar funciona | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
+| 5.1 | Entrar por `/equipe/login` | Abre a **Gestão do escritório** (todo o escritório); o cabeçalho mostra **"Gabriela · Gestor(a)"** | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
+| 5.2 | Na Gestão do escritório: reconciliação, **Carteiras dos fiscais** e "Empresas sem movimento há 3+ meses" | Carregam em até 2 segundos; tocar no nome de um fiscal abre o Painel de apuração com a carteira dele | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
+| 5.2a | Ver o menu | Seções **Dia a dia**, **Cadastros** (Empresas, Rotinas, Competências), **Importar**, **Acompanhamento** e **Administração** (Usuários, Acessos de clientes, Auditoria) | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
+| 5.3 | **Empresas** → ver as colunas **Regime** e **Inscrições** (IE e IM; "—" quando vazias) → abrir uma ficha | No topo da ficha: CNPJ, regime, inscrição estadual, inscrição municipal, município/UF e responsável fiscal; **Editar** → mudar a IE ou a IM → salva com mensagem de sucesso | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
+| 5.4 | **Importar** → aba **Documentos** (lote) com uma guia de teste | Prévia mostra o resultado; reimportar a mesma guia mostra "Já importado" | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
+| 5.5 | **Importar** → aba **Sem movimento** com o modelo `sem_movimento.csv` | Prévia com CNPJ mascarado; confirmar funciona | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
 | 5.6 | Acessos de clientes → ver os pedidos pendentes | Vê os pedidos; **não** aparece o botão de aprovar (aprovar é só do Administrador) | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
-| 5.7 | Tentar abrir Configurações ou Saúde do sistema (`/saude`); em Usuários, procurar "Novo usuário interno" | Configurações e Saúde não aparecem no menu (pelo endereço, sem permissão); Usuários abre só para consulta, sem o botão de criar | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
+| 5.6a | **Usuários** → **Redefinir senha** de um Fiscal (ou, em Acessos de clientes, de um cliente) → **Gerar senha temporária** | A senha aparece **uma vez**, com **Copiar**; entrando com ela, a pessoa é obrigada a criar uma senha nova. Nas linhas de Administrador, de outro Gestor e na sua própria **não** aparece o botão | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
+| 5.7 | Tentar abrir Configurações ou Saúde do sistema (`/saude`); em Usuários, procurar "Novo usuário interno" | Configurações e Saúde não aparecem no menu (pelo endereço, sem permissão); Usuários abre sem o botão de criar | ☐ OK ☐ Problema | ☐ OK ☐ Problema | | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
 | 5.8 | Sair | Volta para o login da equipe | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
 
 ## 6. Equipe — Administrador (`admin@gcf.local`)
@@ -87,7 +93,8 @@ Legenda: ☐ OK · ☐ Problema — risque o que **não** se aplica.
 | 6.4 | Configurações → mudar e voltar uma configuração | Salva e mostra a mudança | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
 | 6.5 | Auditoria → procurar a ação do passo 6.3 | Aparece quem fez e quando | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
 | 6.6 | Acessos de clientes → aprovar o pedido do Nelson (`novo@cliente.local`, Gama) | Aparece "E-mail confere com o cadastro"; o pedido muda para aprovado | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
-| 6.7 | Conferir guias → clicar **duas vezes seguidas** em "Conferir e publicar" | Publica **uma vez só** (nada duplicado) | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
+| 6.6a | **Usuários** → **Redefinir senha** de qualquer pessoa (menos a sua) | Mesma janela do passo 5.6a; fica na **Auditoria** (quem, de quem, quando — nunca a senha) | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
+| 6.7 | **Conferência** → **Guias para publicar** → clicar **duas vezes seguidas** em "Publicar para o cliente" | Publica **uma vez só** (nada duplicado) | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
 | 6.8 | Sair | Volta para o login da equipe | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
 
 ## 7. Situações de falha (qualquer perfil)

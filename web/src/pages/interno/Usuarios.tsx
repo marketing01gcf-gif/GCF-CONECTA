@@ -1,16 +1,17 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, Search, Users as IconeUsuarios } from 'lucide-react';
+import { KeyRound, Plus, Search, Users as IconeUsuarios } from 'lucide-react';
 import { api, mensagemErro, qs } from '../../lib/api';
 import { useAuth } from '../../auth/AuthContext';
 import { formatarCnpj, formatarDataHora, formatarTelefone } from '../../lib/formato';
 import { PERFIS_INTERNOS, ROTULO_PERFIL_EXTERNO, ROTULO_PERFIL_INTERNO, type PerfilExterno, type PerfilInterno } from '@shared/dominio';
 import type { Paginado, Usuario } from '../../lib/tipos';
-import { Abas, Alerta, Badge, Botao, CabecalhoPagina, Campo, CampoSelect, Carregando, EstadoErro, EstadoVazio, ItemDefinicao, Modal, Paginacao, TabelaResponsiva, useToast } from '../../components/ui';
+import { Abas, Alerta, Badge, Botao, CabecalhoPagina, Campo, CampoSelect, Carregando, EstadoErro, EstadoVazio, ItemDefinicao, MenuMaisAcoes, Modal, Paginacao, TabelaResponsiva, useToast } from '../../components/ui';
 import { BadgeStatusUsuario, BadgeStatusVinculo } from '../../components/status';
+import { BotaoRedefinirSenha, ModalRedefinirSenha, podeRedefinirSenha, type AlvoSenha } from '../../components/redefinirSenha';
 
-type UsuarioLista = Usuario & { bloqueadoTemporariamente: boolean; vinculosAprovados: number };
+type UsuarioLista = Usuario & { bloqueadoTemporariamente: boolean; vinculosAprovados: number; trocaSenhaObrigatoria?: boolean };
 
 export function Usuarios() {
   const [tipo, setTipo] = useState<'INTERNO' | 'EXTERNO'>('INTERNO');
@@ -18,7 +19,9 @@ export function Usuarios() {
   const [pagina, setPagina] = useState(1);
   const [novo, setNovo] = useState(false);
   const [detalhe, setDetalhe] = useState<string | null>(null);
+  const [redefinir, setRedefinir] = useState<AlvoSenha | null>(null);
   const { tem } = useAuth();
+  const colunaAcoes = tem('usuario.redefinirSenha');
 
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['interno', 'usuarios', tipo, busca, pagina],
@@ -54,6 +57,7 @@ export function Usuarios() {
                     <th>Situação</th>
                     <th>MFA</th>
                     <th>Último acesso</th>
+                    {colunaAcoes && <th className="text-right">Ações</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-borda">
@@ -65,10 +69,22 @@ export function Usuarios() {
                       </td>
                       <td>{tipo === 'INTERNO' ? ROTULO_PERFIL_INTERNO[u.perfilInterno!] : `${u.vinculosAprovados} empresa(s)`}</td>
                       <td>
-                        <BadgeStatusUsuario status={u.status} bloqueadoTemporariamente={u.bloqueadoTemporariamente} />
+                        <div className="flex flex-wrap gap-1">
+                          <BadgeStatusUsuario status={u.status} bloqueadoTemporariamente={u.bloqueadoTemporariamente} />
+                          {u.trocaSenhaObrigatoria && (
+                            <Badge cor="ambar" titulo="Ainda não trocou a senha temporária">
+                              Senha temporária
+                            </Badge>
+                          )}
+                        </div>
                       </td>
                       <td>{u.mfaAtivo ? <Badge cor="verde">Ativo</Badge> : <Badge>—</Badge>}</td>
                       <td className="text-xs whitespace-nowrap">{formatarDataHora(u.ultimoAcesso)}</td>
+                      {colunaAcoes && (
+                        <td className="text-right">
+                          <BotaoRedefinirSenha usuario={u} />
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>
@@ -79,7 +95,8 @@ export function Usuarios() {
         )}
       </div>
       {novo && <ModalNovoUsuario aoFechar={() => setNovo(false)} />}
-      {detalhe && <ModalDetalheUsuario id={detalhe} aoFechar={() => setDetalhe(null)} />}
+      {detalhe && <ModalDetalheUsuario id={detalhe} aoFechar={() => setDetalhe(null)} aoRedefinirSenha={setRedefinir} />}
+      {redefinir && <ModalRedefinirSenha usuario={redefinir} aoFechar={() => setRedefinir(null)} />}
     </>
   );
 }
@@ -138,11 +155,12 @@ function ModalNovoUsuario({ aoFechar }: { aoFechar: () => void }) {
 interface DetalheUsuario extends Usuario {
   bloqueadoAte: string | null;
   termoAceitoEm: string | null;
+  trocaSenhaObrigatoria?: boolean;
   sessoesAtivas: number;
   vinculos: { id: string; cnpj: string; perfil: PerfilExterno; status: string; empresa: { id: string; razaoSocial: string } | null }[];
 }
 
-function ModalDetalheUsuario({ id, aoFechar }: { id: string; aoFechar: () => void }) {
+function ModalDetalheUsuario({ id, aoFechar, aoRedefinirSenha }: { id: string; aoFechar: () => void; aoRedefinirSenha: (u: AlvoSenha) => void }) {
   const { tem, sessao } = useAuth();
   const qc = useQueryClient();
   const toast = useToast();
@@ -171,6 +189,7 @@ function ModalDetalheUsuario({ id, aoFechar }: { id: string; aoFechar: () => voi
   });
   const gerenciar = tem('usuario.gerenciar');
   const euMesmo = sessao?.usuario.id === id;
+  const podeSenha = !!u && podeRedefinirSenha(sessao, u);
 
   return (
     <Modal aberto aoFechar={aoFechar} titulo="Usuário" largura="lg">
@@ -190,35 +209,66 @@ function ModalDetalheUsuario({ id, aoFechar }: { id: string; aoFechar: () => voi
             <ItemDefinicao rotulo="Termo aceito em">{formatarDataHora(u.termoAceitoEm)}</ItemDefinicao>
             <ItemDefinicao rotulo="MFA">{u.mfaAtivo ? 'Ativo' : 'Inativo'}</ItemDefinicao>
             {u.tipo === 'INTERNO' && <ItemDefinicao rotulo="Perfil">{ROTULO_PERFIL_INTERNO[u.perfilInterno!]}</ItemDefinicao>}
+            {u.trocaSenhaObrigatoria && (
+              <ItemDefinicao rotulo="Senha">
+                <Badge cor="ambar">Temporária — troca pendente</Badge>
+              </ItemDefinicao>
+            )}
           </dl>
 
           {link && <LinkUnico link={link} />}
 
-          {gerenciar && (
-            <div className="flex flex-wrap gap-2 border-t border-borda pt-4">
-              {u.tipo === 'INTERNO' && (
-                <CampoSelect aria-label="Perfil" value={u.perfilInterno ?? ''} onChange={(e) => atualizar.mutate({ perfilInterno: e.target.value })} disabled={euMesmo} className="w-56">
-                  {PERFIS_INTERNOS.map((p) => (
-                    <option key={p} value={p}>
-                      {ROTULO_PERFIL_INTERNO[p]}
-                    </option>
-                  ))}
-                </CampoSelect>
+          {(gerenciar || podeSenha) && (
+            <div className="space-y-3 border-t border-borda pt-4">
+              {gerenciar && (
+                <div className="flex flex-wrap gap-2">
+                  {u.tipo === 'INTERNO' && (
+                    <CampoSelect aria-label="Perfil" value={u.perfilInterno ?? ''} onChange={(e) => atualizar.mutate({ perfilInterno: e.target.value })} disabled={euMesmo} className="w-56">
+                      {PERFIS_INTERNOS.map((p) => (
+                        <option key={p} value={p}>
+                          {ROTULO_PERFIL_INTERNO[p]}
+                        </option>
+                      ))}
+                    </CampoSelect>
+                  )}
+                  {u.status === 'ATIVO' && !euMesmo && (
+                    <>
+                      <Botao variante="secundario" onClick={() => atualizar.mutate({ status: 'BLOQUEADO' })}>Bloquear</Botao>
+                      <Botao variante="perigo" onClick={() => confirm('Revogar o acesso deste usuário? Todas as sessões serão encerradas.') && atualizar.mutate({ status: 'REVOGADO' })}>
+                        Revogar acesso
+                      </Botao>
+                    </>
+                  )}
+                  {u.status !== 'ATIVO' && <Botao variante="sucesso" onClick={() => atualizar.mutate({ status: 'ATIVO', desbloquear: true })}>Reativar</Botao>}
+                  {u.status === 'ATIVO' && u.bloqueadoAte && new Date(u.bloqueadoAte) > new Date() && (
+                    <Botao variante="secundario" onClick={() => atualizar.mutate({ desbloquear: true })}>Remover bloqueio temporário</Botao>
+                  )}
+                </div>
               )}
-              {u.status === 'ATIVO' && !euMesmo && (
-                <>
-                  <Botao variante="secundario" onClick={() => atualizar.mutate({ status: 'BLOQUEADO' })}>Bloquear</Botao>
-                  <Botao variante="perigo" onClick={() => confirm('Revogar o acesso deste usuário? Todas as sessões serão encerradas.') && atualizar.mutate({ status: 'REVOGADO' })}>
-                    Revogar acesso
+              {/* Senha: "Redefinir senha" (senha temporária) em destaque; link de nova senha e remover MFA (só Administrador) em "Mais ações" */}
+              <div className="flex flex-wrap items-center gap-2">
+                {podeSenha && (
+                  <Botao
+                    icone={<KeyRound className="h-4 w-4" />}
+                    onClick={() => {
+                      // Fecha esta janela antes de abrir a de senha (uma janela por vez)
+                      aoFechar();
+                      aoRedefinirSenha(u);
+                    }}
+                  >
+                    Redefinir senha
                   </Botao>
-                </>
-              )}
-              {u.status !== 'ATIVO' && <Botao variante="sucesso" onClick={() => atualizar.mutate({ status: 'ATIVO', desbloquear: true })}>Reativar</Botao>}
-              {u.status === 'ATIVO' && u.bloqueadoAte && new Date(u.bloqueadoAte) > new Date() && (
-                <Botao variante="secundario" onClick={() => atualizar.mutate({ desbloquear: true })}>Remover bloqueio temporário</Botao>
-              )}
-              <Botao variante="secundario" carregando={reset.isPending} onClick={() => reset.mutate()}>Gerar link de nova senha</Botao>
-              {u.mfaAtivo && !euMesmo && <Botao variante="secundario" onClick={() => resetMfa.mutate()}>Remover MFA</Botao>}
+                )}
+                {gerenciar && (
+                  <MenuMaisAcoes
+                    soNoCelular
+                    acoes={[
+                      { rotulo: 'Gerar link de nova senha', aoClicar: () => reset.mutate(), desabilitada: reset.isPending },
+                      ...(u.mfaAtivo && !euMesmo ? [{ rotulo: 'Remover MFA', aoClicar: () => resetMfa.mutate() }] : []),
+                    ]}
+                  />
+                )}
+              </div>
             </div>
           )}
 

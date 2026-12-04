@@ -2,21 +2,77 @@ import type { Prisma } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
 import { erro } from '../../lib/erros';
 import { hoje, somarDias } from '../../lib/datas';
-import { DESCRICAO_STATUS_ROTINA, documentoNovo, rotuloCompetencia, chaveCompetencia, type StatusRotina } from '../../../../shared/dominio';
+import { documentoNovo, rotuloCompetencia, chaveCompetencia } from '../../../../shared/dominio';
 import type { CapacidadeExterna } from '../acesso/capacidades';
 import { arquivoPublico } from '../arquivos/arquivos.service';
 import { documentosEmAtraso, motivoAtraso } from './atraso';
 import { solicitacoesParaCliente } from '../documentos/documentos.service';
 import { ENTREGA_NOVA_AO_CLIENTE, ENTREGA_VISIVEL_AO_CLIENTE, registrarVisualizacao } from '../entregas/entregas.service';
 import { etapaParaCliente, etapaReal } from '../../../../shared/etapa';
+import { ETAPAS_DO_CLIENTE, etapaDoCliente, type EtapaDoCliente } from '../../../../shared/etapaCliente';
 import { bloqueioDownloadCliente, guiaVencida, paraEtapa } from '../pagamentos/pagamentos.regras';
 
 /**
  * Visão do CLIENTE. Regras de privacidade:
  * - toda consulta filtra por empresaId (já validado pelo middleware de acesso);
  * - nunca expõe observações internas, justificativas internas nem responsáveis internos;
- * - entregas só para quem tem 'entrega.visualizar'; entregas canceladas não aparecem.
+ * - entregas só para quem tem 'entrega.visualizar'; entregas canceladas não aparecem;
+ * - nenhum texto de status interno ("Aguardando cliente", "Em andamento"...): o cliente lê a etapa do
+ *   cliente (shared/etapaCliente.ts) — 4 passos, com o que fazer agora. Sem histórico de status.
  */
+
+/** Pedido de documento ainda sem envio aceito: pendente ou com complemento pedido. */
+const SOLICITACAO_PENDENTE = ['PENDENTE', 'COMPLEMENTO_SOLICITADO'];
+
+/** Entrega visível ao cliente, com o necessário para a etapa real, o pagamento e o bloqueio de download. */
+interface EntregaParaEtapaCliente {
+  tipo: string;
+  disponibilizadaEm: Date | null;
+  visualizadaEm: Date | null;
+  baixadaEm: Date | null;
+  canceladaEm: Date | null;
+  substituidaEm: Date | null;
+  vencimento: Date | null;
+  pagamentoStatus: string;
+  controlePagamento: boolean;
+}
+
+/**
+ * Etapa do cliente de uma rotina (função única em shared/etapaCliente.ts), a partir do que o servidor sabe:
+ * entregas visíveis ao cliente, pedidos de documentos e o perfil (capabilities) de quem consulta.
+ * Usada no painel, no detalhe, no calendário e na visão das empresas do cliente.
+ */
+export function etapaClienteDaRotina(
+  r: { status: string; entregas: EntregaParaEtapaCliente[]; solicitacoes: { status: string; obrigatorio: boolean; titulo: string }[] },
+  caps: ReadonlySet<CapacidadeExterna>,
+  dataHoje: Date,
+) {
+  const validas = r.entregas.filter((e) => !e.canceladaEm && !e.substituidaEm && !!e.disponibilizadaEm);
+  const guias = validas.filter((e) => e.tipo === 'GUIA');
+  const podeConfirmar = r.status === 'DISPONIVEL' && caps.has('entrega.confirmar') && caps.has('entrega.visualizar') && validas.length > 0;
+  return {
+    podeConfirmar,
+    etapaCliente: etapaDoCliente({
+      status: r.status,
+      etapaReal: etapaParaCliente(etapaReal({ status: r.status, entregas: r.entregas.map(paraEtapa) })),
+      documentosPendentes: r.solicitacoes.filter((s) => SOLICITACAO_PENDENTE.includes(s.status)),
+      temGuia: validas.length > 0 ? guias.length > 0 : undefined,
+      guiaVencida: guias.length > 0 && guias.every((g) => bloqueioDownloadCliente(g, dataHoje)?.codigo === 'GUIA_VENCIDA'),
+      veDocumentos: caps.has('documento.visualizar'),
+      podeEnviarDocumentos: caps.has('documento.enviar'),
+      veEntregas: caps.has('entrega.visualizar'),
+      podeConfirmar,
+      podeInformarPagamento: caps.has('pagamento.informar') && guias.some((g) => g.controlePagamento && g.pagamentoStatus === 'NAO_INFORMADO'),
+    }),
+  };
+}
+
+/** Quantas rotinas em cada passo do cliente. */
+function contarPorEtapa(lista: { etapaCliente: { etapa: EtapaDoCliente } }[]): Record<EtapaDoCliente, number> {
+  const porEtapa = Object.fromEntries(ETAPAS_DO_CLIENTE.map((e) => [e, 0])) as Record<EtapaDoCliente, number>;
+  for (const r of lista) porEtapa[r.etapaCliente.etapa]++;
+  return porEtapa;
+}
 
 export async function competenciasDaEmpresa(empresaId: string) {
   const comps = await prisma.competencia.findMany({
@@ -45,7 +101,7 @@ const incluirCliente = {
     include: incluirEntregaCliente,
     orderBy: { publicadoEm: 'desc' as const },
   },
-  solicitacoes: { select: { status: true, obrigatorio: true } },
+  solicitacoes: { select: { status: true, obrigatorio: true, titulo: true }, orderBy: [{ obrigatorio: 'desc' as const }, { criadoEm: 'asc' as const }] },
 } satisfies Prisma.RotinaCompetenciaInclude;
 
 type RotinaCliente = Prisma.RotinaCompetenciaGetPayload<{ include: typeof incluirCliente }>;
@@ -55,14 +111,18 @@ function rotinaParaCliente(r: RotinaCliente, caps: Set<CapacidadeExterna>, dataH
   const podeVerEntregas = caps.has('entrega.visualizar');
   // Guias substituídas ficam no histórico, depois das válidas
   const entregas = podeVerEntregas ? [...r.entregas].sort((a, b) => Number(!!a.substituidaEm) - Number(!!b.substituidaEm)) : [];
-  const validas = entregas.filter((e) => !e.substituidaEm);
+  const { etapaCliente, podeConfirmar } = etapaClienteDaRotina(r, caps, dataHoje);
   return {
     id: r.id,
     nome: r.rotinaEmpresa.descricao ? `${r.tipoRotina.nome} — ${r.rotinaEmpresa.descricao}` : r.tipoRotina.nome,
     descricaoRotina: r.tipoRotina.descricao,
     competencia: rotuloCompetencia(r.competencia),
+    /** Código do status (lógica das telas); o cliente nunca lê o rótulo interno — lê `etapaCliente` */
     status: r.status,
-    etapa: DESCRICAO_STATUS_ROTINA[r.status as StatusRotina],
+    /** Situação em uma frase, na linguagem do cliente (= etapaCliente.situacao) */
+    etapa: etapaCliente.situacao,
+    /** Os 4 passos do cliente: Enviar documentos → Escritório trabalhando → Guia disponível → Concluído */
+    etapaCliente,
     /** Etapa real na visão do cliente (Bloco 2.5) — a preparação interna aparece como "Em preparação" */
     etapaReal: etapaParaCliente(etapaReal({ status: r.status, entregas: r.entregas.map(paraEtapa) })),
     inicioPrevisto: r.inicioPrevisto,
@@ -73,9 +133,9 @@ function rotinaParaCliente(r: RotinaCliente, caps: Set<CapacidadeExterna>, dataH
     observacoesCliente: r.observacoesCliente,
     atraso: motivoAtraso(r, dataHoje),
     documentosEmAtraso: documentosEmAtraso(r, dataHoje),
-    dependeDoCliente: r.status === 'AGUARDANDO_CLIENTE' || (r.status === 'DISPONIVEL' && caps.has('entrega.confirmar')),
-    podeConfirmar: r.status === 'DISPONIVEL' && caps.has('entrega.confirmar') && validas.length > 0,
-    documentosPendentes: r.solicitacoes.filter((s) => s.status === 'PENDENTE' || s.status === 'COMPLEMENTO_SOLICITADO').length,
+    dependeDoCliente: etapaCliente.dependeDeVoce,
+    podeConfirmar,
+    documentosPendentes: r.solicitacoes.filter((s) => SOLICITACAO_PENDENTE.includes(s.status)).length,
     /** Bloco 8.6 — documentos da rotina que o cliente ainda não abriu */
     documentosNovos: entregas.filter(documentoNovo).length,
     entregas: entregas.map((e) => entregaParaCliente(e, caps, dataHoje)),
@@ -135,7 +195,7 @@ export async function dashboard(empresaId: string, caps: Set<CapacidadeExterna>,
   const painel = await painelCliente(empresaId, caps, hoje());
   // Bloco 8.6 — contador do cabeçalho: documentos novos de TODAS as competências (só para quem vê entregas)
   const documentosNovos = caps.has('entrega.visualizar') ? await prisma.entrega.count({ where: { empresaId, ...ENTREGA_NOVA_AO_CLIENTE } }) : 0;
-  if (!comp) return { competencia: null, competencias, resumo: { concluidas: 0, emAndamento: 0, aguardandoCliente: 0, atrasadas: 0, total: 0, documentosNovos, ...pagamentos.resumo }, rotinas: [], pagamentos: pagamentos.lista, painel };
+  if (!comp) return { competencia: null, competencias, resumo: { concluidas: 0, emAndamento: 0, aguardandoCliente: 0, atrasadas: 0, total: 0, porEtapa: contarPorEtapa([]), documentosNovos, ...pagamentos.resumo }, rotinas: [], pagamentos: pagamentos.lista, painel };
 
   const rotinas = await prisma.rotinaCompetencia.findMany({
     where: { empresaId, competenciaId: comp.id },
@@ -151,6 +211,8 @@ export async function dashboard(empresaId: string, caps: Set<CapacidadeExterna>,
     atrasadas: lista.filter((r) => r.atraso).length,
     paraConfirmar: lista.filter((r) => r.podeConfirmar).length,
     total: lista.length,
+    /** Cartões do painel do cliente: quantas rotinas em cada um dos 4 passos */
+    porEtapa: contarPorEtapa(lista),
     documentosNovos,
     // Bloco 5.6 — pagamentos (todas as competências: uma guia vencida de outro mês continua pendente)
     ...pagamentos.resumo,
@@ -298,19 +360,15 @@ export async function detalheCliente(empresaId: string, rotinaId: string, caps: 
   // empresaId SEMPRE no filtro: trocar o ID da rotina na URL não dá acesso a outra empresa.
   const r = await prisma.rotinaCompetencia.findFirst({
     where: { id: rotinaId, empresaId },
-    include: {
-      ...incluirCliente,
-      historico: { select: { para: true, criadoEm: true, ator: true }, orderBy: { criadoEm: 'asc' } },
-    },
+    include: incluirCliente,
   });
   if (!r) throw erro.naoEncontrado('Rotina não encontrada.');
   // Rastreio (Bloco 2.4): abrir o detalhe = entrega visualizada (somente quem pode ver entregas)
   if (caps.has('entrega.visualizar') && usuarioId) await registrarVisualizacao(usuarioId, r.entregas.map((e) => e.id));
+  // Sem a antiga "linha do tempo" de status internos: o cliente vê a etapa atual (etapaCliente) e o próximo passo.
   return {
     ...rotinaParaCliente(r, caps, hoje()),
     solicitacoes: await solicitacoesParaCliente(empresaId, rotinaId, caps),
-    // Linha do tempo: somente status e data (sem justificativas internas nem nomes da equipe)
-    linhaDoTempo: r.historico.map((h) => ({ status: h.para, data: h.criadoEm })),
   };
 }
 
@@ -366,24 +424,37 @@ export async function resumoEmpresas(empresaIds: string[]) {
   if (!ultima) return { competencia: null, porEmpresa };
   const rotinas = await prisma.rotinaCompetencia.findMany({
     where: { empresaId: { in: empresaIds }, competenciaId: ultima.competencia.id },
-    select: { empresaId: true, status: true, prazoInterno: true, vencimentoFiscal: true },
+    select: {
+      empresaId: true,
+      status: true,
+      prazoInterno: true,
+      vencimentoFiscal: true,
+      entregas: { where: ENTREGA_VISIVEL_AO_CLIENTE, select: { tipo: true, disponibilizadaEm: true, visualizadaEm: true, baixadaEm: true, canceladaEm: true, substituidaEm: true, vencimento: true, pagamentoStatus: true, controlePagamento: true } },
+      solicitacoes: { select: { status: true, obrigatorio: true, titulo: true } },
+    },
   });
   const dataHoje = hoje();
   for (const r of rotinas) {
     const atual = porEmpresa.get(r.empresaId) ?? { pendenciasCliente: 0, disponiveis: 0, emAndamento: 0, atrasadas: 0, total: 0 };
     atual.total++;
-    if (r.status === 'AGUARDANDO_CLIENTE') atual.pendenciasCliente++;
-    if (r.status === 'DISPONIVEL') atual.disponiveis++;
-    if (['PROGRAMADO', 'DOCUMENTOS_EM_ANALISE', 'EM_ANDAMENTO'].includes(r.status)) atual.emAndamento++;
+    // Mesmos 4 passos do painel do cliente (o passo não depende do perfil)
+    const { etapa } = etapaClienteDaRotina(r, new Set(), dataHoje).etapaCliente;
+    if (etapa === 'ENVIAR_DOCUMENTOS') atual.pendenciasCliente++;
+    if (etapa === 'GUIA_DISPONIVEL') atual.disponiveis++;
+    if (etapa === 'ESCRITORIO_TRABALHANDO') atual.emAndamento++;
     if (motivoAtraso(r, dataHoje)) atual.atrasadas++;
     porEmpresa.set(r.empresaId, atual);
   }
   return { competencia: rotuloCompetencia(ultima.competencia), porEmpresa };
 }
 
+/** Resumo de uma empresa na visão do grupo, pelos passos do cliente (shared/etapaCliente.ts). */
 export interface ResumoEmpresa {
+  /** Passo "Enviar documentos" */
   pendenciasCliente: number;
+  /** Passo "Guia disponível" */
   disponiveis: number;
+  /** Passo "Escritório trabalhando" */
   emAndamento: number;
   atrasadas: number;
   total: number;

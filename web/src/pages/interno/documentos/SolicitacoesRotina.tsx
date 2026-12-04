@@ -51,7 +51,7 @@ export function SolicitacoesRotina({ rotina }: { rotina: DetalheInterno & { soli
     <Cartao
       titulo={`Documentos solicitados (${sols.filter((s) => s.status === 'ACEITO').length}/${sols.length} recebidos)`}
       semPadding
-      acoes={rotina.podeOperar && tem('documento.solicitar') && <Botao tamanho="sm" variante="secundario" icone={<FilePlus2 className="h-4 w-4" />} onClick={() => setNova(true)}>Solicitar documento</Botao>}
+      acoes={rotina.podeOperar && tem('documento.solicitar') && <Botao tamanho="sm" variante="secundario" icone={<FilePlus2 className="h-4 w-4" />} onClick={() => setNova(true)}>Pedir documento</Botao>}
     >
       {sols.length === 0 ? (
         <EstadoVazio titulo="Nenhum documento solicitado nesta rotina" />
@@ -125,7 +125,7 @@ function ModalNovaSolicitacao({ rotinaId, aoFechar }: { rotinaId: string; aoFech
     },
   });
   return (
-    <Modal aberto aoFechar={aoFechar} titulo="Solicitar documento ao cliente" rodape={<><Botao variante="secundario" onClick={aoFechar}>Cancelar</Botao><Botao carregando={m.isPending} disabled={!f.tipoDocumentoId} onClick={() => m.mutate()}>Solicitar</Botao></>}>
+    <Modal aberto aoFechar={aoFechar} titulo="Pedir documento ao cliente" rodape={<><Botao variante="secundario" onClick={aoFechar}>Cancelar</Botao><Botao carregando={m.isPending} disabled={!f.tipoDocumentoId} onClick={() => m.mutate()}>Pedir ao cliente</Botao></>}>
       <div className="space-y-3">
         {m.error && <Alerta tipo="erro">{mensagemErro(m.error)}</Alerta>}
         <CampoSelect rotulo="Tipo de documento" value={f.tipoDocumentoId} onChange={(e) => setF({ ...f, tipoDocumentoId: e.target.value })}>

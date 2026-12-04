@@ -147,10 +147,10 @@ export function ImportacaoSemMovimento() {
                 Empresas em alerta: {resultado.alertas.emAlerta} ({resultado.alertas.notificadas} aviso(s) novo(s) aos responsáveis).
               </span>
               <span className="mt-1 flex gap-3">
-                <Link to="/interno?semMovimento=true&minhaCarteira=false" className="link">
+                <Link to="/interno/painel?semMovimento=true&minhaCarteira=false" className="link">
                   Ver no painel
                 </Link>
-                <Link to="/interno/visao-geral" className="link">
+                <Link to="/interno/gestao" className="link">
                   Visão geral
                 </Link>
               </span>

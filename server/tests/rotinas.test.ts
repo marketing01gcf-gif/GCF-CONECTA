@@ -121,7 +121,9 @@ describe('Rotinas, competência, publicação e confirmação', () => {
     const det = await resp.get(`/api/cliente/empresas/${alfa.id}/rotinas/${rotinaAlfaId}`);
     expect(JSON.stringify(det.body)).not.toContain('SEGREDO INTERNO');
     expect(det.body).not.toHaveProperty('responsavel');
-    expect(det.body.linhaDoTempo.map((l: { status: string }) => l.status)).toEqual(['PROGRAMADO', 'EM_ANDAMENTO', 'DISPONIVEL']);
+    // O cliente vê o passo dele (shared/etapaCliente.ts), não a linha do tempo de status internos
+    expect(det.body).not.toHaveProperty('linhaDoTempo');
+    expect(det.body.etapaCliente).toMatchObject({ etapa: 'GUIA_DISPONIVEL', numero: 3, titulo: 'Guia disponível' });
   });
 
   it('Administrativo não vê guias nem confirma; Financeiro baixa e confirma', async () => {

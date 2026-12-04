@@ -235,6 +235,7 @@ export const ROTULO_REGIME: Record<Regime, string> = {
   MEI: 'MEI',
 };
 
+/** Rótulo do status interno — somente telas da equipe (o cliente vê shared/etapaCliente.ts). */
 export const ROTULO_STATUS_ROTINA: Record<StatusRotina, string> = {
   PROGRAMADO: 'Programado',
   AGUARDANDO_CLIENTE: 'Aguardando cliente',
@@ -244,7 +245,10 @@ export const ROTULO_STATUS_ROTINA: Record<StatusRotina, string> = {
   RECEBIMENTO_CONFIRMADO: 'Recebimento confirmado',
 };
 
-/** Descrição longa (exibida ao cliente) */
+/**
+ * Descrição longa de cada status (vocabulário da equipe). O cliente NÃO vê status internos nem estes textos:
+ * vê os 4 passos de shared/etapaCliente.ts (Enviar documentos, Escritório trabalhando, Guia disponível, Concluído).
+ */
 export const DESCRICAO_STATUS_ROTINA: Record<StatusRotina, string> = {
   PROGRAMADO: 'Rotina programada para esta competência.',
   AGUARDANDO_CLIENTE: 'Precisamos de documentos ou informações da sua empresa.',

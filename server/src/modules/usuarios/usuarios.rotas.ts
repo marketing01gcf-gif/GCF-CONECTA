@@ -54,6 +54,20 @@ rotasUsuarios.patch('/usuarios/:id', requireCap('usuario.gerenciar'), async (req
   res.json(await usuarios.atualizarUsuario(req, String(req.params.id), dados));
 });
 
+// Item 2 — "Redefinir senha": senha temporária gerada (volta UMA vez nesta resposta) ou digitada; troca obrigatória no
+// próximo acesso. Gestor: só Fiscais e clientes; ninguém para si mesmo (regras no serviço).
+rotasUsuarios.post('/usuarios/:id/senha-temporaria', requireCap('usuario.redefinirSenha'), async (req, res) => {
+  const dados = validar(
+    z.discriminatedUnion('modo', [
+      z.object({ modo: z.literal('GERAR') }),
+      z.object({ modo: z.literal('DIGITAR'), senha: z.string().min(1, 'Informe a senha').max(128) }),
+    ]),
+    req.body,
+  );
+  res.json(await usuarios.definirSenhaTemporaria(req, String(req.params.id), dados));
+});
+
+// Link de nova senha (por e-mail, ou exibido uma vez quando o e-mail está desligado) — só Administrador
 rotasUsuarios.post('/usuarios/:id/redefinir-senha', requireCap('usuario.gerenciar'), async (req, res) => {
   res.json(await usuarios.resetarSenha(req, String(req.params.id)));
 });

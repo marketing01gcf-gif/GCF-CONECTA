@@ -12,6 +12,7 @@ import {
   type SituacaoGestor,
 } from '@shared/dominio';
 import { ROTULO_ETAPA, ROTULO_ETAPA_CLIENTE, type Etapa, type EtapaCliente } from '@shared/etapa';
+import { ROTULO_ETAPA_DO_CLIENTE, type EtapaDoCliente } from '@shared/etapaCliente';
 import { Badge, type CorBadge } from './ui';
 
 // Cores de status consistentes em todo o sistema (especificação, seção 10).
@@ -24,6 +25,7 @@ export const COR_STATUS_ROTINA: Record<StatusRotina, CorBadge> = {
   RECEBIMENTO_CONFIRMADO: 'verdeEscuro',
 };
 
+/** Status interno da rotina — SOMENTE nas telas da equipe. O cliente vê `BadgeEtapaDoCliente`. */
 export function BadgeStatusRotina({ status }: { status: string }) {
   return <Badge cor={COR_STATUS_ROTINA[status as StatusRotina] ?? 'cinza'}>{ROTULO_STATUS_ROTINA[status as StatusRotina] ?? status}</Badge>;
 }
@@ -56,6 +58,24 @@ const COR_ETAPA_CLIENTE: Record<EtapaCliente, CorBadge> = {
 export function BadgeEtapaCliente({ etapa }: { etapa?: string | null }) {
   if (!etapa) return null;
   return <Badge cor={COR_ETAPA_CLIENTE[etapa as EtapaCliente] ?? 'cinza'}>{ROTULO_ETAPA_CLIENTE[etapa as EtapaCliente] ?? etapa}</Badge>;
+}
+
+// Os 4 passos do cliente (shared/etapaCliente.ts) — sempre com texto; a cor apenas reforça
+export const COR_ETAPA_DO_CLIENTE: Record<EtapaDoCliente, CorBadge> = {
+  ENVIAR_DOCUMENTOS: 'ambar',
+  ESCRITORIO_TRABALHANDO: 'indigo',
+  GUIA_DISPONIVEL: 'azul',
+  CONCLUIDO: 'verde',
+};
+
+/** Passo do cliente ("Enviar documentos", "Escritório trabalhando", "Guia disponível", "Concluído"). `titulo` troca o texto (ex.: "Documento disponível"). */
+export function BadgeEtapaDoCliente({ etapa, titulo }: { etapa?: string | null; titulo?: string }) {
+  if (!etapa) return null;
+  return (
+    <Badge cor={COR_ETAPA_DO_CLIENTE[etapa as EtapaDoCliente] ?? 'cinza'}>
+      <span data-testid="etapa-do-cliente">{titulo ?? ROTULO_ETAPA_DO_CLIENTE[etapa as EtapaDoCliente] ?? etapa}</span>
+    </Badge>
+  );
 }
 
 const COR_EVIDENCIA: Record<Evidencia, CorBadge> = { NAO_LOCALIZADA: 'cinza', EM_CONFERENCIA: 'azul', IDENTIFICADA: 'verde', DIVERGENTE: 'vermelho' };

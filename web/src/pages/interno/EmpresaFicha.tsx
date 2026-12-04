@@ -16,6 +16,7 @@ import { AbaHistoricoEmpresa } from './rotinas/AbaHistoricoEmpresa';
 import { AbaArquivosEmpresa } from './documentos/AbaArquivosEmpresa';
 import { CartaoMovimentoEmpresa } from '../../components/movimento';
 import { TabelaHistoricoResponsabilidade, type ItemHistoricoResponsabilidade } from '../../components/responsabilidade';
+import { BotaoRedefinirSenha } from '../../components/redefinirSenha';
 
 interface Ficha extends EmpresaInterna {
   podeOperar: boolean;
@@ -56,11 +57,12 @@ export function EmpresaFicha() {
         }
         titulo={e.razaoSocial}
         subtitulo={
-          <span className="flex flex-wrap items-center gap-2">
-            <span className="font-mono">{formatarCnpj(e.cnpj)}</span>· {ROTULO_REGIME[e.regime]} · {e.municipio}/{e.uf}
-            {!e.ativa && <Badge>Inativa</Badge>}
-            {!e.podeOperar && <Badge cor="ambar">Fora da sua carteira (somente leitura)</Badge>}
-          </span>
+          (!e.ativa || !e.podeOperar) && (
+            <span className="flex flex-wrap items-center gap-2">
+              {!e.ativa && <Badge>Inativa</Badge>}
+              {!e.podeOperar && <Badge cor="ambar">Fora da sua carteira (somente leitura)</Badge>}
+            </span>
+          )
         }
         acoes={
           tem('empresa.gerenciar') && (
@@ -70,28 +72,14 @@ export function EmpresaFicha() {
           )
         }
       />
+      <CabecalhoEmpresa empresa={e} />
       <Abas abas={abas} ativa={aba} aoMudar={setAba} />
       {aba === 'dados' && (
         <div className="space-y-5">
         <Cartao>
+          {/* Razão social, CNPJ, regime, inscrições, município/UF e responsável fiscal ficam no cabeçalho da ficha (sem repetir aqui) */}
           <dl className="grid gap-4 sm:grid-cols-3">
-            <ItemDefinicao rotulo="Razão social">{e.razaoSocial}</ItemDefinicao>
             <ItemDefinicao rotulo="Nome fantasia">{e.nomeFantasia ?? '—'}</ItemDefinicao>
-            <ItemDefinicao rotulo="CNPJ">{formatarCnpj(e.cnpj)}</ItemDefinicao>
-            <ItemDefinicao rotulo="Regime">{ROTULO_REGIME[e.regime]}</ItemDefinicao>
-            <ItemDefinicao rotulo="Município/UF">
-              {e.municipio}/{e.uf}
-            </ItemDefinicao>
-            <ItemDefinicao rotulo="Inscrição estadual">{e.inscricaoEstadual ?? '—'}</ItemDefinicao>
-            <ItemDefinicao rotulo="Inscrição municipal">{e.inscricaoMunicipal ?? '—'}</ItemDefinicao>
-            <ItemDefinicao rotulo="Responsável fiscal">
-              {e.responsavelFiscal?.nome ?? '—'}
-              {e.responsavelExcecao && (
-                <Badge cor="ambar" className="ml-1">
-                  Exceção autorizada
-                </Badge>
-              )}
-            </ItemDefinicao>
             <ItemDefinicao rotulo="Grupo empresarial">
               {e.grupo ? (
                 <Link to={`/interno/grupos/${e.grupo.id}`} className="link">
@@ -138,6 +126,44 @@ export function EmpresaFicha() {
         />
       )}
     </>
+  );
+}
+
+/**
+ * Cabeçalho da ficha (visível em todas as abas): CNPJ, regime, inscrições estadual e municipal, município/UF e
+ * responsável fiscal — a razão social é o título da página. "—" quando o dado não foi informado.
+ * Celular: duas colunas (CNPJ e responsável ocupam a linha toda); tablet: três; notebook largo: seis.
+ */
+function CabecalhoEmpresa({ empresa: e }: { empresa: Ficha }) {
+  const valor = 'text-sm font-semibold text-texto sm:text-base [overflow-wrap:anywhere]';
+  return (
+    <dl className="mb-5 grid grid-cols-2 gap-x-4 gap-y-3 rounded-xl border border-borda bg-superficie p-4 shadow-xs sm:grid-cols-3 xl:grid-cols-6" data-testid="cabecalho-empresa">
+      <ItemDefinicao rotulo="CNPJ" className="col-span-2 sm:col-span-1">
+        <span className={`${valor} font-mono`}>{formatarCnpj(e.cnpj)}</span>
+      </ItemDefinicao>
+      <ItemDefinicao rotulo="Regime">
+        <span className={valor}>{ROTULO_REGIME[e.regime] ?? e.regime}</span>
+      </ItemDefinicao>
+      <ItemDefinicao rotulo="Inscrição estadual">
+        <span className={valor} data-testid="cabecalho-ie">{e.inscricaoEstadual || '—'}</span>
+      </ItemDefinicao>
+      <ItemDefinicao rotulo="Inscrição municipal">
+        <span className={valor} data-testid="cabecalho-im">{e.inscricaoMunicipal || '—'}</span>
+      </ItemDefinicao>
+      <ItemDefinicao rotulo="Município/UF">
+        <span className={valor}>
+          {e.municipio}/{e.uf}
+        </span>
+      </ItemDefinicao>
+      <ItemDefinicao rotulo="Responsável fiscal" className="col-span-2 sm:col-span-1">
+        <span className={valor}>{e.responsavelFiscal?.nome ?? '—'}</span>
+        {e.responsavelExcecao && (
+          <Badge cor="ambar" className="ml-1">
+            Exceção autorizada
+          </Badge>
+        )}
+      </ItemDefinicao>
+    </dl>
   );
 }
 
@@ -261,7 +287,7 @@ function AbaUsuarios({ empresa }: { empresa: Ficha }) {
                     </td>
                     <td className="text-xs">{formatarDataHora(v.usuario.ultimoAcesso)}</td>
                     <td className="text-right">
-                      <div className="flex justify-end gap-1">
+                      <div className="flex flex-wrap justify-end gap-1">
                         {v.status === 'SOLICITADO' && tem('vinculo.aprovar') && (
                           <Botao tamanho="sm" variante="sucesso" onClick={() => setAcao({ tipo: 'aprovar', v: comEmpresa(v) })}>
                             Aprovar
@@ -272,6 +298,8 @@ function AbaUsuarios({ empresa }: { empresa: Ficha }) {
                             Revogar
                           </Botao>
                         )}
+                        {/* Item 2 — senha temporária para o cliente (Gestor e Administrador) */}
+                        <BotaoRedefinirSenha usuario={{ ...v.usuario, tipo: 'EXTERNO' }} />
                       </div>
                     </td>
                   </tr>

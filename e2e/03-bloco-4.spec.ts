@@ -56,7 +56,7 @@ test.describe.serial('Bloco 4 — importação de documentos em lote e conferên
     fs.writeFileSync(path.join(raiz, 'Digitalizados', 'guia recebida por email.pdf'), das(semPadrao));
     fs.writeFileSync(path.join(raiz, 'Simples Nacional', 'Thumbs.db'), 'cache');
 
-    await page.goto('/interno/documentos/importar');
+    await page.goto('/interno/importar?aba=documentos');
     await expect(page.getByRole('heading', { name: 'Importar documentos' })).toBeVisible();
     await page.getByLabel('Pasta de documentos').setInputFiles(raiz);
     await expect(page.getByText(/4 arquivo\(s\) da pasta "Fiscal"/)).toBeVisible();
@@ -76,7 +76,7 @@ test.describe.serial('Bloco 4 — importação de documentos em lote e conferên
     await print(page, '41-fiscal1-resultado-do-lote');
   });
 
-  test('fiscal1: a guia identificada fica aguardando conferência; "Conferir e publicar" mostra os valores lidos do PDF e publica', async ({ page }) => {
+  test('fiscal1: a guia identificada fica aguardando conferência; "Conferir guia" leva à Conferência, mostra os valores lidos do PDF e publica', async ({ page }) => {
     await entrar(page, 'fiscal1@gcf.local');
     // 8.8: guia importada não entra em "Pronto para envio" — fica aguardando conferência
     await page.goto(`/interno/rotinas/${identificada.id}`);
@@ -86,7 +86,7 @@ test.describe.serial('Bloco 4 — importação de documentos em lote e conferên
     await expect(entrega).toContainText('Valor/vencimento sugeridos — confirmar');
     await expect(entrega).toContainText('Lido do documento — confirmado: CNPJ, período de apuração');
     await expect(entrega).toContainText('nº 07.20.26335.1234567-8');
-    await expect(entrega.getByRole('button', { name: 'Disponibilizar' })).toHaveCount(0);
+    await expect(entrega.getByRole('button', { name: 'Publicar para o cliente' })).toHaveCount(0);
     await expect(page.getByText('Documento: Identificado')).toBeVisible();
     await print(page, '42-fiscal1-entrega-aguardando-conferencia');
 
@@ -100,7 +100,8 @@ test.describe.serial('Bloco 4 — importação de documentos em lote e conferên
       await transicao.getByRole('button', { name: 'Confirmar' }).click();
       await expect(page.getByRole('dialog')).toHaveCount(0);
     }
-    await entrega.getByRole('button', { name: 'Conferir e publicar' }).click();
+    await entrega.getByRole('button', { name: 'Conferir guia' }).click();
+    await expect(page).toHaveURL(/\/interno\/conferencia\?aba=guias/);
     await expect(page.getByRole('heading', { name: 'Conferir guias importadas' })).toBeVisible();
     const detalhe = page.getByTestId('detalhe-guia');
     await expect(detalhe).toContainText(identificada.empresa.razaoSocial);
@@ -127,7 +128,7 @@ test.describe.serial('Bloco 4 — importação de documentos em lote e conferên
     await expect(divergencia).toContainText('Atenção');
     await print(page, '45-fiscal1-divergencia-documento-incompativel');
 
-    await page.goto('/interno/conferencia?origem=DOCUMENTO');
+    await page.goto('/interno/conferencia?aba=documentos&origem=DOCUMENTO');
     const itemIncompativel = page.getByRole('row').filter({ hasText: `SN_DAS_${incompativel.empresa.cnpj}_2026-11.pdf` });
     await expect(itemIncompativel).toContainText('Incompatível');
     const itemSemPadrao = page.getByRole('row').filter({ hasText: 'guia recebida por email.pdf' });
@@ -165,6 +166,7 @@ test.describe.serial('Bloco 4 — importação de documentos em lote e conferên
 
   test('fiscal1: o painel filtra "documento não localizado" e "com divergência"', async ({ page }) => {
     await entrar(page, 'fiscal1@gcf.local');
+    await page.goto('/interno/painel'); // o Fiscal entra em "Minha carteira"
     await expect(page.getByLabel(/Documento não localizado \(\d+\)/)).toBeVisible(); // painel carregado
     await page.getByLabel(/Documento não localizado/).click();
     await expect(page.getByLabel(/Documento não localizado/)).toBeChecked();
@@ -194,7 +196,7 @@ test.describe.serial('Bloco 4 — importação de documentos em lote e conferên
     await expect(page.getByRole('row').filter({ hasText: 'SN_DEFIS_' })).toContainText('DEFIS {competencia}');
     await print(page, '51-admin-padroes-de-nome');
 
-    await page.goto('/interno/documentos/importar');
+    await page.goto('/interno/importar?aba=documentos');
     await expect(page.getByRole('row').filter({ hasText: 'Fiscal (demonstração)' })).toContainText('Bruno Fiscal');
     await print(page, '52-admin-lotes-recentes');
   });

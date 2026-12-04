@@ -58,16 +58,16 @@ O que cada bloco da atualização deixa pronto para ver nas telas (todos os dado
 |---|---|---|
 | 1. Grupos | Empresas → Grupos | Grupo Exemplo "Dividido": responsável Ana; Gama e Delta com o Bruno como exceção autorizada |
 | 2. Evidência e rastreio | Painel, rotina | Evidência identificada / não localizada; etapas reais (Documento pronto, Disponibilizado, Visualizado, Baixado...) |
-| 3. Gestor atual e divergências | Importar demandas, Divergências, Conferência | Planilha simulada do gestor atual (10 e 11/2026), divergências críticas/atenção/informativas, linhas sem correspondência na conferência |
-| 4. Lote de documentos | Importar documentos | Lote com DAS **sintético** lido pelo conteúdo, nomes fora do padrão e itens para conferência |
+| 3. Gestor atual e divergências | Importar › Demandas, Divergências, Conferência › Documentos não identificados | Planilha simulada do gestor atual (10 e 11/2026), divergências críticas/atenção/informativas, linhas sem correspondência na conferência |
+| 4. Lote de documentos | Importar › Documentos | Lote com DAS **sintético** lido pelo conteúdo, nomes fora do padrão e itens para conferência |
 | 5. Pagamentos | Rotina (equipe) e painel do cliente | Pagamento informado, comprovante a conferir, guia vencida sem pagamento, substituição e pedido de nova guia |
 | 6. Calendário preventivo | Configurações → Feriados, Painel, Calendário, ficha da empresa | Preferências (Alfa: até o dia 10; Beta: 7 dias antes; Padaria: primeiro dia útil), feriados nacionais 2026–2027, DAS 10/2026 da Alfa vencendo em 20/11 (Consciência Negra) e "preferência não atendida" |
-| 7. Painéis e indicadores | Visão geral, Indicadores, painel do cliente | Tudo acima alimenta os cartões; um envio avulso da Alfa (extrato da maquininha) aparece no painel do cliente e na fila da equipe |
-| 8.3 Reconciliação | Visão geral → Gestão do escritório (Administrador e Gestor) | Simples Nacional 11/2026: empresas esperadas divididas em divergências, aguardando documento, identificados e sem evidência; cada número abre o painel filtrado (D149–D152) |
+| 7. Painéis e indicadores | Gestão do escritório, Minha carteira (Fiscal), Indicadores, painel do cliente | Tudo acima alimenta os cartões; um envio avulso da Alfa (extrato da maquininha) aparece no painel do cliente e na fila da equipe |
+| 8.3 Reconciliação | Gestão do escritório (Administrador e Gestor) | Simples Nacional 11/2026: empresas esperadas divididas em divergências, aguardando documento, identificados e sem evidência; cada número abre o painel filtrado (D149–D152) |
 | 8.6 Documentos novos | Painel do cliente, rotina, Central de documentos | A Parcelamento 11/2026 da Alfa disponibilizada e ainda não aberta: contador no cabeçalho, selo "Novo" e a seção "Disponibilizados pelo escritório" (D153–D154) |
-| 8.8 Guias da automação | Conferir guias | As guias do lote de demonstração (carteira do Bruno) "Aguardando conferência", invisíveis ao cliente até a conferência (D177–D184) |
+| 8.8 Guias da automação | Conferência › Guias para publicar | As guias do lote de demonstração (carteira do Bruno) "Aguardando conferência", invisíveis ao cliente até a conferência (D177–D184) |
 | 8.4 E-mails de contato | Acessos de clientes, ficha da Gama | Pedido do Nelson (`novo@cliente.local`) com "E-mail confere com o cadastro"; e-mails de contato da Alfa e da Gama (D185–D189) |
-| 8.11 Sem movimento | Visão geral, Painel, ficha da empresa | Gráfica Ilha Bela sem movimento em 09, 10 e 11/2026 (em alerta) e Academia Corpo em Forma em 10 e 11/2026 (sem alerta) (D195) |
+| 8.11 Sem movimento | Gestão do escritório, Painel, ficha da empresa | Gráfica Ilha Bela sem movimento em 09, 10 e 11/2026 (em alerta) e Academia Corpo em Forma em 10 e 11/2026 (sem alerta) (D195) |
 | 9. Garantia | Topo das telas e Saúde do sistema (só Administrador) | Aviso "Envio de e-mails: DESLIGADO", banco, disco, backup e erros (D196–D209) |
 
 **Senha de todos os usuários: `Gcf@2026Teste`** · A equipe entra por **`/equipe/login`** ("GCF Conecta — Equipe GCF") e os clientes por **`/login`** (D145). A tela do cliente não tem link para o acesso da equipe: divulgue o endereço `/equipe/login` só internamente.
@@ -113,14 +113,14 @@ Apresentação de **10 minutos** (11/12/2026), só com os dados fictícios do se
 | Tempo | Quem (login) | Tela | O que mostrar |
 |---|---|---|---|
 | 0:00–1:00 | — | `/login` e `/equipe/login` | O portal "GCF Conecta": entrada separada para clientes e equipe, tema escuro, funciona no celular (☰). |
-| 1:00–3:00 | Gestor — `gestor@gcf.local` | **Visão geral → Gestão do escritório** | Reconciliação do Simples Nacional 11/2026 (cada número abre o painel filtrado); empresas sem movimento há 3+ meses (Gráfica Ilha Bela). Depois o **Painel de apuração** com os filtros e a carteira de cada fiscal. |
-| 3:00–5:00 | Fiscal Bruno — `fiscal2@gcf.local` | **Conferir guias** | Guias que vieram da automação ficam "Aguardando conferência" e o cliente ainda não vê: abrir uma, mostrar o PDF ao lado dos dados (CNPJ mascarado) e **Conferir e publicar**. Abrir a rotina e mostrar o rastreio (documento pronto → disponibilizado → visualizado → baixado). |
-| 5:00–7:00 | Cliente Responsável — `responsavel@alfa.local` (janela anônima) | **Meu Acompanhamento Fiscal** e **Central de documentos** | Contador e selo "Novo" no que o escritório disponibilizou; documentos pedidos × enviados (o extrato já enviado e o relatório pendente); enviar um documento; calendário de vencimentos. |
+| 1:00–3:00 | Gestora — `gestor@gcf.local` | **Gestão do escritório** (tela inicial) | O cabeçalho mostra "Gabriela · Gestor(a)" e o menu vem por seções (Dia a dia · Cadastros · Importar · Administração). Reconciliação do Simples Nacional 11/2026 (cada número abre o painel filtrado), **Carteiras dos fiscais** e empresas sem movimento há 3+ meses (Gráfica Ilha Bela). Depois o **Painel de apuração** com os filtros. |
+| 3:00–5:00 | Fiscal Bruno — `fiscal2@gcf.local` | **Minha carteira** (tela inicial) e **Conferência** | "Minha carteira — o que fazer hoje": só a carteira do Bruno (guias para conferir, divergências, prazos próximos, empresas aguardando o cliente), cada item com o botão que resolve. Em "Guias para conferir" → **Conferir**: a aba **Guias para publicar** mostra o PDF ao lado dos dados (CNPJ mascarado) → **Publicar para o cliente**. Abrir a rotina e mostrar o rastreio (documento pronto → disponibilizado → visualizado → baixado). |
+| 5:00–7:00 | Cliente Responsável — `responsavel@alfa.local` (janela anônima) | **Meu Acompanhamento Fiscal** e **Central de documentos** | As etapas na linguagem do cliente: cada rotina mostra o passo — **Enviar documentos → Escritório trabalhando → Guia disponível → Concluído** — e o próximo passo; abrir uma rotina em "Enviar documentos" ("Faltam N documentos: …" e **Enviar agora**) e uma em "Guia disponível" (**Baixar a guia**). Nada de "Aguardando cliente" nem status interno. Contador e selo "Novo" no que o escritório disponibilizou; documentos pedidos × enviados (o extrato já enviado e o relatório pendente); enviar um documento; calendário de vencimentos. |
 | 7:00–8:00 | Cliente Financeiro — `financeiro@alfa.local` | Painel e Central de documentos | Vê só guias e documentos disponibilizados, baixa a guia e informa o pagamento. Comentar: o Administrativo vê só os documentos pedidos; nenhum cliente vê dados de outra empresa. |
-| 8:00–9:30 | Administrador — `admin@gcf.local` | **Acessos de clientes** e **Saúde do sistema** | Pedido do Nelson (`novo@cliente.local`) com "E-mail confere com o cadastro" → **Aprovar como Responsável** (um clique). No topo, o aviso "Envio de e-mails: DESLIGADO". Saúde do sistema: banco, disco, último backup, chave de e-mail e erros das últimas 24 h. |
+| 8:00–9:30 | Administrador — `admin@gcf.local` | **Acessos de clientes**, **Redefinir senha** e **Saúde do sistema** | Pedido do Nelson (`novo@cliente.local`) com "E-mail confere com o cadastro" → **Aprovar como Responsável** (um clique). Na mesma lista, **Redefinir senha** de um cliente: a senha temporária aparece uma vez (botão Copiar) e a pessoa troca no próximo acesso — útil enquanto o e-mail está desligado. No topo, o aviso "Envio de e-mails: DESLIGADO". Saúde do sistema: banco, disco, último backup, chave de e-mail e erros das últimas 24 h. |
 | 9:30–10:00 | — | — | Segurança e garantia: isolamento entre empresas, auditoria de tudo, backup com restauração testada, roteiro de verificação da equipe ([docs/ROTEIRO_VERIFICACAO.md](docs/ROTEIRO_VERIFICACAO.md)) e próximos passos do piloto ([docs/PILOTO.md](docs/PILOTO.md)). |
 
-Se sobrar tempo: **Importar documentos** (o lote de demonstração do Bruno, com um resultado de cada tipo: identificado, "Já importado", incompatível, sem padrão, inválido), **Indicadores** e o grupo dividido (*Empresas → Grupos*). Nunca use guias reais na apresentação. Para repetir a apresentação, rode `npm run seed` de novo no banco de demonstração.
+Se sobrar tempo: **Importar** (aba Documentos: o lote de demonstração do Bruno, com um resultado de cada tipo: identificado, "Já importado", incompatível, sem padrão, inválido), **Indicadores** e o grupo dividido (*Empresas → Grupos*). Nunca use guias reais na apresentação. Para repetir a apresentação, rode `npm run seed` de novo no banco de demonstração.
 
 **Endereços de acesso** (produção: `https://conecta.grupoconceitofiscal.app.br`; no desenvolvimento, `http://localhost:5173`):
 
@@ -163,7 +163,7 @@ Quem abrir a tela errada com a senha certa recebe o aviso com o link para a tela
 npm test
 ```
 
-São 34 arquivos e 309 testes (Vitest + Supertest, banco próprio). Cobrem:
+São 37 arquivos e 340 testes (Vitest + Supertest, banco próprio). Cobrem:
 - autenticação: cadastro, bloqueio por tentativas, CSRF, sessões, recuperação de senha e MFA;
 - vínculos e convites;
 - **isolamento multiempresa**: a Alfa não lista, baixa, envia nem confirma nada da Beta por nenhuma rota, mesmo trocando IDs na URL ou no corpo — com um teste que percorre **todas** as rotas `/api/cliente` (ver [Isolamento entre empresas](#isolamento-entre-empresas));
@@ -175,9 +175,10 @@ São 34 arquivos e 309 testes (Vitest + Supertest, banco próprio). Cobrem:
 - Blocos 1–7: responsabilidade por grupo, evidência e rastreio, demandas/divergências/conferência, lote de documentos (DAS sintético), pagamentos e guia vencida, calendário preventivo e feriados, visão geral, indicadores do processo e painel do cliente por perfil;
 - Bloco 8: contraste do tema escuro (todos os pares de cor usados nas telas), a lógica do fundo de partículas das telas públicas, o nome "GCF Conecta", o login separado da equipe e do cliente, os rótulos do documento do projeto, o alerta de preferência da empresa, a regra geral da data recomendada (20/04/2027 → 16/04/2027), a reconciliação da competência (precedência, soma que fecha, "Não classificadas" com a lista e o painel com a mesma regra) e o selo "Novo" dos documentos do cliente (antes/depois de abrir a rotina, ver ou baixar; permissão `entrega.visualizar`; isolamento), a Central de documentos por perfil (Responsável, Financeiro só com "Disponibilizados pelo escritório", Administrativo só com os pedidos), o contraste do selo da logo e as três saídas do grupo dividido (manter, reorganizar, continuar mesmo assim — ver [Grupo dividido](#grupo-dividido-as-três-saídas)), a importação das guias da automação com conferência (8.8), os e-mails de contato (8.4) e o alerta de empresa sem movimento (8.11);
 - Bloco 9: a chave `ENVIO_EMAILS` nos três modos, a Saúde do sistema só para o Administrador, o registro de erros (servidor e tela, sem dados sensíveis), backup e **restauração real** num banco separado (inclusive backup corrompido e `--substituir` sem apagar nada) e os testes de falha — clique duplo e duas pessoas em publicar, disponibilizar, enviar, pagar, mudar status, cadastrar empresa e aprovar acesso; arquivo vazio, inválido, grande demais e com nome estranho; sessão encerrada no meio;
+- Simplificação (D219–D236): o Fiscal sem "Acessos de clientes" e "Usuários" no servidor (403); **Redefinir senha** por perfil (Gestor só Fiscal e cliente, ninguém a própria, Fiscal 403), sessões encerradas, troca obrigatória no próximo acesso e a senha fora da auditoria; a **Minha carteira** só com a carteira de quem pede; as **etapas do cliente** (os 4 passos, por perfil, sem nenhum rótulo de status interno no que o cliente recebe) e IE/IM/regime na lista, na ficha, no painel e no cliente;
 - Hospedagem (Hostinger + Cloudflare): IP real atrás do Cloudflare. Os testes cobrem a chave ligada e desligada, o cabeçalho forjado vindo de IP que não é do Cloudflare, e o limite de login, a sessão e a auditoria com o IP certo. O servidor de produção se recusa a iniciar com banco, arquivos ou backups em caminho relativo ou dentro da pasta da aplicação. O `verificar-producao` mostra OK e PROBLEMA sem nunca imprimir segredo.
 
-Testes de ponta a ponta (Playwright, `npm run e2e`): 18 roteiros e 93 cenários com os usuários do seed, um por bloco (o `17-jornadas-perfis` faz uma jornada completa por perfil, do login até sair, tentando o que o perfil não pode; o `18-falhas` cobre arquivo ruim, sessão expirada, clique duplo e duas pessoas na mesma guia), com prints de cada etapa em `e2e/prints/` (fora do git). O roteiro `11-responsividade` percorre as telas de cada perfil em 360 a 1920 px (e 683 px = zoom de 200%) e falha com rolagem lateral, elemento cortado na borda ou alvo de toque menor que 44x44 px (D163). O roteiro `07-visual` grava os prints da identidade visual em `e2e/prints/visual/` (`VISUAL_ETAPA=antes` ou `depois`, padrão "depois").
+Testes de ponta a ponta (Playwright, `npm run e2e`): 19 roteiros e 102 cenários com os usuários do seed, um por bloco (o `17-jornadas-perfis` faz uma jornada completa por perfil, do login até sair, tentando o que o perfil não pode; o `18-falhas` cobre arquivo ruim, sessão expirada, clique duplo e duas pessoas na mesma guia), com prints de cada etapa em `e2e/prints/` (fora do git). O roteiro `11-responsividade` percorre as telas de cada perfil em 360 a 1920 px (e 683 px = zoom de 200%) e falha com rolagem lateral, elemento cortado na borda, alvo de toque menor que 44x44 px (D163) ou contêiner com barra de rolagem sem necessidade; e confere que, com o mouse sobre o menu lateral, ele rola até o último item sem arrastar a página (D232). O `19-simplificacao` cobre menus por perfil, Minha carteira, as telas únicas Importar e Conferência, Redefinir senha, IE/IM e as etapas do cliente (prints `e2e/prints/240` a `253-*.png`). O roteiro `07-visual` grava os prints da identidade visual em `e2e/prints/visual/` (`VISUAL_ETAPA=antes` ou `depois`, padrão "depois").
 
 ## Isolamento entre empresas
 
@@ -233,9 +234,9 @@ A automação de coleta grava as guias assim (a subpasta pode ter qualquer nome;
   _relatorios/...            (ignorada)
 ```
 
-1. **Importar documentos** → "Pasta de documentos" → escolha a pasta → **Enviar e identificar**. Resultado por arquivo:
+1. **Importar** → aba **Documentos** → "Pasta de documentos" → escolha a pasta → **Enviar e identificar**. Resultado por arquivo:
    **Identificado — aguardando conferência**, **Já importado** (a mesma guia de novo: não duplica), **Empresa não cadastrada** (vai para o relatório; nada é cadastrado sozinho), **Em conflito** (mesmo conteúdo com outra empresa/competência no nome → Conferência), Incompatível, Inválido, Ignorado.
-2. **Conferir guias** (menu) → confira empresa, CNPJ (mascarado), competência, vencimento, valor e o PDF ao lado → **Conferir e publicar** (uma guia) ou marque várias → **Conferir e publicar marcadas**. Só então o cliente vê a guia e é avisado; quem conferiu e quando ficam na guia e na auditoria (`entrega.conferida`).
+2. **Conferência** (menu) → aba **Guias para publicar** → confira empresa, CNPJ (mascarado), competência, vencimento, valor e o PDF ao lado → **Publicar para o cliente** (uma guia) ou marque várias → **Publicar marcadas para o cliente**. Só então o cliente vê a guia e é avisado; quem conferiu e quando ficam na guia e na auditoria (`entrega.conferida`).
 3. CNPJ do PDF diferente do da empresa: a publicação é **bloqueada** (mesma checagem do isolamento). Rotina "Aguardando cliente": inicie a apuração antes de publicar.
 
 Regras e motivos: D177–D184 em `DECISOES.md`. Diagnóstico da leitura (somente leitura, valores mascarados): `npm run das:diagnostico -- <pasta>` (lê as subpastas).
@@ -268,9 +269,9 @@ Prints: `e2e/prints/180` a `190-*.png` (ficha e cadastro com contatos, configura
 
 Alerta **só interno** quando a empresa fica **3 ou mais competências seguidas** sem movimento (o número é configurável).
 
-1. **Importar sem movimento** (menu; Gestor e Administrador) → selecione o `sem_movimento.csv` da automação → **Validar e pré-visualizar** (CNPJ mascarado; empresa que não existe vai para o relatório) → **Confirmar importação**. Reimportar não duplica. Formato exato: [docs/SEM_MOVIMENTO_CSV.md](docs/SEM_MOVIMENTO_CSV.md).
+1. **Importar** → aba **Sem movimento** (Gestor e Administrador) → selecione o `sem_movimento.csv` da automação → **Validar e pré-visualizar** (CNPJ mascarado; empresa que não existe vai para o relatório) → **Confirmar importação**. Reimportar não duplica. Formato exato: [docs/SEM_MOVIMENTO_CSV.md](docs/SEM_MOVIMENTO_CSV.md).
 2. Na **rotina da competência**, o cartão **Movimento na competência** permite **Marcar sem movimento** ou **Desmarcar (teve movimento)**, sempre com motivo (fica na auditoria e prevalece sobre o arquivo).
-3. O alerta aparece na **Visão geral → Gestão do escritório**, no **painel** (filtro "Sem movimento há 3+ meses" e selo na linha), na **ficha da empresa** (cartão "Movimento (uso interno)") e o **responsável fiscal** recebe um aviso — uma vez por sequência.
+3. O alerta aparece na **Gestão do escritório**, no **painel** (filtro "Sem movimento há 3+ meses" e selo na linha), na **ficha da empresa** (cartão "Movimento (uso interno)") e o **responsável fiscal** recebe um aviso — uma vez por sequência.
 4. **Configurações**: `alertas.semMovimento.meses` (padrão 3) e `alertas.semMovimento.notificarGestor` (padrão desligada: liga para avisar também os gestores).
 
 O cliente não vê nada disto. Regras e motivos: D190–D195 em `DECISOES.md`.
@@ -280,7 +281,7 @@ O cliente não vê nada disto. Regras e motivos: D190–D195 em `DECISOES.md`.
 npx vitest run server/tests/semMovimento.test.ts
 npm run build && npx playwright test e2e/16-sem-movimento.spec.ts
 ```
-Prints: `e2e/prints/200` a `209-*.png` (Visão geral, filtro do painel, prévia/resultado/"Já importado" da importação, aviso ao fiscal, ficha, rotina antes e depois de desmarcar, cliente sem nenhum aviso).
+Prints: `e2e/prints/200` a `209-*.png` (Gestão do escritório, filtro do painel, prévia/resultado/"Já importado" da importação, aviso ao fiscal, ficha, rotina antes e depois de desmarcar, cliente sem nenhum aviso).
 
 ## Garantia antes da entrega (Bloco 9)
 
@@ -308,7 +309,7 @@ Publicar, disponibilizar, conferir e publicar, enviar documento (cliente), aprov
 
 ### Volume
 
-`npm run build && npm run volume` cria um banco **sintético** separado (`prisma/volume.db`: 60 empresas, 24 competências, 3 usuários por empresa, 4.320 rotinas, 30 mil registros de auditoria) e mede 16 telas principais no navegador. Resultado de 03/12/2026: **todas abaixo de 2 s** (a mais lenta, Visão geral, em ~0,6 s). Detalhes: [docs/VOLUME.md](docs/VOLUME.md) (D205).
+`npm run build && npm run volume` cria um banco **sintético** separado (`prisma/volume.db`: 60 empresas, 24 competências, 3 usuários por empresa, 4.320 rotinas, 30 mil registros de auditoria) e mede 16 telas principais no navegador. Resultado de 03/12/2026: **todas abaixo de 2 s** (a mais lenta, a Visão geral — hoje Gestão do escritório —, em ~0,6 s). Detalhes: [docs/VOLUME.md](docs/VOLUME.md) (D205).
 
 ### Roteiro de verificação da equipe
 

@@ -88,7 +88,7 @@ export function Competencias() {
                   {comps.data.map((c) => (
                     <tr key={c.id}>
                       <td>
-                        <Link to={`/interno?competencia=${chave(c)}`} className="link">
+                        <Link to={`/interno/painel?competencia=${chave(c)}`} className="link">
                           {c.rotulo}
                         </Link>
                       </td>

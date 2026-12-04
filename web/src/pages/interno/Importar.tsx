@@ -1,0 +1,39 @@
+import { Navigate, useSearchParams } from 'react-router-dom';
+import { useAuth } from '../../auth/AuthContext';
+import { Abas, CabecalhoPagina, ConteudoDeAba } from '../../components/ui';
+import { abasImportarPermitidas, ROTULO_ABA_IMPORTAR, type AbaImportar } from './abasImportar';
+import { ImportacaoDocumentos } from './ImportacaoDocumentos';
+import { ImportacaoDemandas } from './ImportacaoDemandas';
+import { ImportacaoSemMovimento } from './ImportacaoSemMovimento';
+import { ImportacaoEmpresas } from './ImportacaoEmpresas';
+
+/**
+ * Tela única de importação: uma aba por tipo de arquivo. Cada perfil vê só as abas que pode usar
+ * (o Fiscal, só "Documentos"). Os endereços antigos (/interno/documentos/importar etc.) levam à aba certa.
+ */
+export function Importar() {
+  const { tem } = useAuth();
+  const [sp, setSp] = useSearchParams();
+  const abas = abasImportarPermitidas(tem);
+  const pedida = sp.get('aba') as AbaImportar | null;
+  const ativa = pedida && abas.includes(pedida) ? pedida : abas[0];
+  if (!ativa) return <Navigate to="/interno" replace />;
+
+  return (
+    <>
+      <CabecalhoPagina titulo="Importar" subtitulo="Arquivos da automação e planilhas. Nada importado aparece ao cliente antes da conferência da equipe." />
+      <Abas
+        rotulo="O que importar"
+        abas={abas.map((id) => ({ id, rotulo: ROTULO_ABA_IMPORTAR[id], testid: `aba-importar-${id}` }))}
+        ativa={ativa}
+        aoMudar={(id) => setSp({ aba: id }, { replace: true })}
+      />
+      <ConteudoDeAba>
+        {ativa === 'documentos' && <ImportacaoDocumentos />}
+        {ativa === 'demandas' && <ImportacaoDemandas />}
+        {ativa === 'sem-movimento' && <ImportacaoSemMovimento />}
+        {ativa === 'empresas' && <ImportacaoEmpresas />}
+      </ConteudoDeAba>
+    </>
+  );
+}

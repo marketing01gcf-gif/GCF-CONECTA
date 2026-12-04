@@ -105,14 +105,28 @@ test.describe('Bloco 9 — jornadas por perfil', () => {
     await sair(page, /\/login/);
   });
 
-  test('Fiscal: painel e rotina da carteira; fora da carteira só olha; telas de gestão bloqueadas', async ({ page }) => {
+  test('Fiscal: minha carteira, painel e rotina da carteira; fora da carteira só olha; telas de gestão bloqueadas', async ({ page }) => {
     await entrar(page, 'fiscal1@gcf.local');
-    await expect(page.getByRole('heading', { name: 'Painel de apuração fiscal' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Minha carteira — o que fazer hoje' })).toBeVisible();
     const menu = page.getByTestId('menu-principal');
-    await expect(menu.getByRole('link', { name: 'Configurações' })).toHaveCount(0);
-    await expect(menu.getByRole('link', { name: 'Saúde do sistema' })).toHaveCount(0);
-    await expect(menu.getByRole('link', { name: 'Importar sem movimento' })).toHaveCount(0);
-    await print(page, '214-jornada-fiscal-painel');
+    // Menu do Fiscal: sem Administração (Usuários, Acessos de clientes, Configurações, Saúde) e sem a Gestão do escritório
+    for (const item of ['Gestão do escritório', 'Usuários', 'Acessos de clientes', 'Auditoria', 'Configurações', 'Saúde do sistema', 'Rotinas', 'Competências'])
+      await expect(menu.getByRole('link', { name: item, exact: true })).toHaveCount(0);
+    for (const item of ['Minha carteira', 'Painel de apuração', 'Conferência', 'Análise de documentos', 'Divergências', 'Calendário', 'Empresas', 'Importar'])
+      await expect(menu.getByRole('link', { name: item, exact: true })).toBeVisible();
+    await expect(menu.getByText('Administração', { exact: true })).toHaveCount(0);
+    await print(page, '214-jornada-fiscal-minha-carteira');
+    // Importar: só a aba de documentos (planilhas de demandas, sem movimento e empresas são da gestão)
+    await menu.getByRole('link', { name: 'Importar', exact: true }).click();
+    await expect(page.getByTestId('aba-importar-documentos')).toBeVisible();
+    for (const aba of ['demandas', 'sem-movimento', 'empresas']) await expect(page.getByTestId(`aba-importar-${aba}`)).toHaveCount(0);
+    // Acessos de clientes e Usuários: bloqueados também no servidor (o Fiscal vê quem acessa só na ficha da empresa)
+    expect(await api(page, 'GET', '/api/interno/vinculos')).toBe(403);
+    expect(await api(page, 'GET', '/api/interno/usuarios')).toBe(403);
+    for (const tela of ['/interno/vinculos', '/interno/usuarios']) {
+      await page.goto(tela);
+      await expect(page).toHaveURL(/\/interno\/minha-carteira$/);
+    }
 
     const daCarteira = await rotinaDas(page, 'Alfa');
     await page.goto(`/interno/rotinas/${daCarteira}`);
@@ -133,16 +147,20 @@ test.describe('Bloco 9 — jornadas por perfil', () => {
     await sair(page, /\/equipe\/login/);
   });
 
-  test('Gestor: visão geral, empresas e importações; usuários, configurações e saúde bloqueados', async ({ page }) => {
+  test('Gestor: gestão do escritório, empresas, importar, usuários e acessos de clientes; criar usuário, configurações e saúde bloqueados', async ({ page }) => {
     await entrar(page, 'gestor@gcf.local');
-    await page.goto('/interno/visao-geral');
-    await expect(page.getByRole('heading', { name: 'Visão geral' })).toBeVisible();
-    await print(page, '216-jornada-gestor-visao-geral');
+    await expect(page.getByRole('heading', { name: 'Gestão do escritório', exact: true })).toBeVisible();
+    await print(page, '216-jornada-gestor-gestao-do-escritorio');
     await page.goto('/interno/empresas');
     await expect(page.getByRole('heading', { name: 'Empresas', exact: true })).toBeVisible();
-    await page.getByTestId('menu-principal').getByRole('link', { name: 'Importar sem movimento' }).click();
-    await expect(page.getByRole('heading', { name: 'Importar empresas sem movimento' })).toBeVisible();
     const menu = page.getByTestId('menu-principal');
+    await menu.getByRole('link', { name: 'Importar', exact: true }).click();
+    for (const aba of ['documentos', 'demandas', 'sem-movimento']) await expect(page.getByTestId(`aba-importar-${aba}`)).toBeVisible();
+    await page.getByTestId('aba-importar-sem-movimento').click();
+    await expect(page.getByRole('heading', { name: 'Importar empresas sem movimento' })).toBeAttached();
+    await expect(page.getByLabel('Arquivo sem_movimento.csv')).toBeAttached();
+    await expect(menu.getByRole('link', { name: 'Usuários', exact: true })).toBeVisible();
+    await expect(menu.getByRole('link', { name: 'Acessos de clientes', exact: true })).toBeVisible();
     await expect(menu.getByRole('link', { name: 'Configurações' })).toHaveCount(0);
     await expect(menu.getByRole('link', { name: 'Saúde do sistema' })).toHaveCount(0);
     await expect(page.getByTestId('aviso-envio-emails')).toHaveCount(0);
