@@ -4,7 +4,7 @@ import { build } from 'esbuild';
 
 // index.js = servidor; backup.js = backup/restauração pela linha de comando (npm run backup).
 await build({
-  entryPoints: { index: 'server/src/index.ts', backup: 'server/src/cli/backup.ts' },
+  entryPoints: { index: 'server/src/index.ts', backup: 'server/src/cli/backup.ts', 'verificar-producao': 'server/src/cli/verificarProducao.ts' },
   outdir: 'dist/server',
   bundle: true,
   platform: 'node',

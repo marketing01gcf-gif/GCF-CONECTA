@@ -122,12 +122,12 @@ Apresentação de **10 minutos** (11/12/2026), só com os dados fictícios do se
 
 Se sobrar tempo: **Importar documentos** (o lote de demonstração do Bruno, com um resultado de cada tipo: identificado, "Já importado", incompatível, sem padrão, inválido), **Indicadores** e o grupo dividido (*Empresas → Grupos*). Nunca use guias reais na apresentação. Para repetir a apresentação, rode `npm run seed` de novo no banco de demonstração.
 
-**Endereços de acesso** (troque `https://<seu-domínio>` pelo endereço publicado; no desenvolvimento, `http://localhost:5173`):
+**Endereços de acesso** (produção: `https://conecta.grupoconceitofiscal.app.br`; no desenvolvimento, `http://localhost:5173`):
 
 | Quem | Endereço | Tela |
 |---|---|---|
-| Clientes | `https://<seu-domínio>/login` | "GCF Conecta" — com "Cadastre-se" e "Esqueci minha senha" |
-| Equipe GCF | `https://<seu-domínio>/equipe/login` | "GCF Conecta — Equipe GCF" — acesso restrito; a tela do cliente **não** tem link para ela |
+| Clientes | `https://conecta.grupoconceitofiscal.app.br/login` | "GCF Conecta" — com "Cadastre-se" e "Esqueci minha senha" |
+| Equipe GCF | `https://conecta.grupoconceitofiscal.app.br/equipe/login` | "GCF Conecta — Equipe GCF" — acesso restrito; a tela do cliente **não** tem link para ela |
 
 Quem abrir a tela errada com a senha certa recebe o aviso com o link para a tela certa, com o e-mail já preenchido (D145). Ao abrir um endereço da área interna sem estar logado, o portal leva ao login da equipe.
 
@@ -152,6 +152,8 @@ Quem abrir a tela errada com a senha certa recebe o aviso com o link para a tela
 | `npm run das:diagnostico` | Mostra (mascarados) os campos que a leitura do DAS extrai dos PDFs da pasta local `amostras-das/` (fora do git); não grava nada |
 | `npm run pacote` | Build + ZIP de deploy em `pacote/` |
 | `npm run backup` | Backup do banco e da pasta de arquivos em `BACKUP_DIR` (precisa do build); `backup:listar` lista; `backup:restaurar -- <pasta>` restaura num banco separado e confere — ver [Backup e restauração](#backup-e-restauração) |
+| `npm run verificar-producao` | Confere a configuração de produção (`.env` + variáveis do ambiente) e lista OK / AVISO / PROBLEMA, sem mostrar segredos (precisa do build; está no ZIP) |
+| `npm run cloudflare:ips` | Atualiza a lista oficial de faixas de IP do Cloudflare (`-- --conferir` só compara) |
 | `npm run volume` | Cria um banco sintético grande (`prisma/volume.db`) e mede o tempo das telas principais (precisa do build); resultado em `docs/VOLUME.md` |
 | `npm run db:migrate` | Cria uma nova migration (desenvolvimento) |
 
@@ -161,7 +163,7 @@ Quem abrir a tela errada com a senha certa recebe o aviso com o link para a tela
 npm test
 ```
 
-São 33 arquivos e 292 testes (Vitest + Supertest, banco próprio). Cobrem:
+São 34 arquivos e 309 testes (Vitest + Supertest, banco próprio). Cobrem:
 - autenticação: cadastro, bloqueio por tentativas, CSRF, sessões, recuperação de senha e MFA;
 - vínculos e convites;
 - **isolamento multiempresa**: a Alfa não lista, baixa, envia nem confirma nada da Beta por nenhuma rota, mesmo trocando IDs na URL ou no corpo — com um teste que percorre **todas** as rotas `/api/cliente` (ver [Isolamento entre empresas](#isolamento-entre-empresas));
@@ -172,7 +174,8 @@ São 33 arquivos e 292 testes (Vitest + Supertest, banco próprio). Cobrem:
 - importação, calendário, indicadores e eventos;
 - Blocos 1–7: responsabilidade por grupo, evidência e rastreio, demandas/divergências/conferência, lote de documentos (DAS sintético), pagamentos e guia vencida, calendário preventivo e feriados, visão geral, indicadores do processo e painel do cliente por perfil;
 - Bloco 8: contraste do tema escuro (todos os pares de cor usados nas telas), a lógica do fundo de partículas das telas públicas, o nome "GCF Conecta", o login separado da equipe e do cliente, os rótulos do documento do projeto, o alerta de preferência da empresa, a regra geral da data recomendada (20/04/2027 → 16/04/2027), a reconciliação da competência (precedência, soma que fecha, "Não classificadas" com a lista e o painel com a mesma regra) e o selo "Novo" dos documentos do cliente (antes/depois de abrir a rotina, ver ou baixar; permissão `entrega.visualizar`; isolamento), a Central de documentos por perfil (Responsável, Financeiro só com "Disponibilizados pelo escritório", Administrativo só com os pedidos), o contraste do selo da logo e as três saídas do grupo dividido (manter, reorganizar, continuar mesmo assim — ver [Grupo dividido](#grupo-dividido-as-três-saídas)), a importação das guias da automação com conferência (8.8), os e-mails de contato (8.4) e o alerta de empresa sem movimento (8.11);
-- Bloco 9: a chave `ENVIO_EMAILS` nos três modos, a Saúde do sistema só para o Administrador, o registro de erros (servidor e tela, sem dados sensíveis), backup e **restauração real** num banco separado (inclusive backup corrompido e `--substituir` sem apagar nada) e os testes de falha — clique duplo e duas pessoas em publicar, disponibilizar, enviar, pagar, mudar status, cadastrar empresa e aprovar acesso; arquivo vazio, inválido, grande demais e com nome estranho; sessão encerrada no meio.
+- Bloco 9: a chave `ENVIO_EMAILS` nos três modos, a Saúde do sistema só para o Administrador, o registro de erros (servidor e tela, sem dados sensíveis), backup e **restauração real** num banco separado (inclusive backup corrompido e `--substituir` sem apagar nada) e os testes de falha — clique duplo e duas pessoas em publicar, disponibilizar, enviar, pagar, mudar status, cadastrar empresa e aprovar acesso; arquivo vazio, inválido, grande demais e com nome estranho; sessão encerrada no meio;
+- Hospedagem (Hostinger + Cloudflare): IP real atrás do Cloudflare. Os testes cobrem a chave ligada e desligada, o cabeçalho forjado vindo de IP que não é do Cloudflare, e o limite de login, a sessão e a auditoria com o IP certo. O servidor de produção se recusa a iniciar com banco, arquivos ou backups em caminho relativo ou dentro da pasta da aplicação. O `verificar-producao` mostra OK e PROBLEMA sem nunca imprimir segredo.
 
 Testes de ponta a ponta (Playwright, `npm run e2e`): 18 roteiros e 93 cenários com os usuários do seed, um por bloco (o `17-jornadas-perfis` faz uma jornada completa por perfil, do login até sair, tentando o que o perfil não pode; o `18-falhas` cobre arquivo ruim, sessão expirada, clique duplo e duas pessoas na mesma guia), com prints de cada etapa em `e2e/prints/` (fora do git). O roteiro `11-responsividade` percorre as telas de cada perfil em 360 a 1920 px (e 683 px = zoom de 200%) e falha com rolagem lateral, elemento cortado na borda ou alvo de toque menor que 44x44 px (D163). O roteiro `07-visual` grava os prints da identidade visual em `e2e/prints/visual/` (`VISUAL_ETAPA=antes` ou `depois`, padrão "depois").
 
@@ -342,73 +345,138 @@ O backup copia o **banco** (cópia consistente com `VACUUM INTO`, mesmo com o po
    1. pare o portal;
    2. rode, apontando **explicitamente** para o banco do `DATABASE_URL` e para o `STORAGE_DIR` do `.env`:
       ```bash
-      npm run backup:restaurar -- <pasta-do-backup> --banco /home/<usuario>/dados-portal/portal.db --storage /home/<usuario>/dados-portal/arquivos --substituir
+      npm run backup:restaurar -- <pasta-do-backup> --banco /home/<usuario>/dados-conecta/portal.db --storage /home/<usuario>/dados-conecta/arquivos --substituir
       ```
       O banco e a pasta atuais **não são apagados**: são renomeados para `*.antes-restauracao-<data>`. Sem `--banco`/`--storage` a restauração vai sempre para `prisma/restaurado.db` e `./storage-restaurado` (nunca para o banco em uso por acaso);
    3. inicie o portal (`npm start`) e confira em **Saúde do sistema**.
-5. **Backup automático:** `BACKUP_AUTOMATICO=true` (com `JOBS_ATIVOS=true`) faz um backup todo dia às 01:30. O padrão é desligado até a hospedagem ser decidida; copie também a pasta de backups para fora do servidor (outro disco ou nuvem).
+5. **Backup automático:** `BACKUP_AUTOMATICO=true` (com `JOBS_ATIVOS=true`) faz um backup todo dia às 01:30 — ligado no `.env.producao.exemplo`. A **cópia semanal fora do servidor** (Google Drive do escritório) é obrigatória antes do piloto: ver [Backup: diário no servidor + cópia FORA do servidor](#5-backup-diário-no-servidor--cópia-fora-do-servidor-obrigatório-antes-do-piloto).
 
 Em desenvolvimento, sem build: `npx tsx server/src/cli/backup.ts backup | listar | restaurar …`.
 
 **Teste real feito em 03/12/2026** (banco sintético do e2e): backup de 26 empresas e 175 arquivos → restauração num banco separado **CONFERIDA** → segunda restauração no mesmo destino recusada → portal iniciado sobre o banco restaurado: login 200, 26 empresas listadas e download de um PDF restaurado 200.
 
-## Deploy na Hostinger (Web App Node.js, upload de ZIP)
+## Publicação em produção (Hostinger + Cloudflare)
 
-1. **Gere o pacote** no seu computador:
+**Endereço:** `https://conecta.grupoconceitofiscal.app.br` — mesmo domínio do helpdesk, com o DNS no **Cloudflare** (proxy ligado) e o servidor na **Hostinger**. Ainda não se sabe se o plano é **"Aplicação Node.js"** (hospedagem gerenciada) ou **VPS**: os dois caminhos estão abaixo. **Nada do helpdesk é alterado**: só se cria o registro `conecta` e regras que valem **só** para esse endereço.
+
+Visão geral: `visitante → Cloudflare (HTTPS, proxy) → Hostinger (proxy da hospedagem ou Nginx) → Node (GCF Conecta)`. Por isso, em produção: `TRUST_PROXY=1` (o proxy da hospedagem) e `ATRAS_DO_CLOUDFLARE=true` (D214).
+
+### 1. Preparar o pacote e a configuração (no computador do escritório)
+
+1. `npm install` e `npm run pacote` → `pacote/gcf-conecta-<versão>-<data>.zip`. O ZIP traz o build pronto, as migrations, os scripts de backup e de conferência, `.env.example`, **`.env.producao.exemplo`** e a documentação; o script **para com erro** se entrar `amostras-das/`, `.env`, banco, `storage/`, backups, prints ou PDF (D212).
+2. Use o **`.env.producao.exemplo`** como modelo: troque todo valor `PENDENTE` (caminhos com o usuário da conta, e-mail do administrador, SMTP). Segredos (`CHAVE_CRIPTOGRAFIA`, `SMTP_PASS`, `ADMIN_SENHA_INICIAL`) são definidos **só no servidor**.
+3. Regras que o próprio portal impõe em produção:
+   - **banco, arquivos e backups fora da pasta da aplicação**, com caminho **absoluto** — senão o servidor **não inicia** e explica o que corrigir (D215);
+   - **uma única instância** do Node (D198: travas e rate limit em memória; rotinas automáticas uma vez só).
+
+### 2. Cloudflare (vale para os dois planos)
+
+1. **DNS → Adicionar registro**, na zona `grupoconceitofiscal.app.br`:
+   - Tipo **A**, nome **`conecta`**, conteúdo = **IP do servidor na Hostinger** (aparece no painel da Hostinger: no site da aplicação Node.js ou na VPS). Se o painel da aplicação indicar um **nome** em vez de IP, use tipo **CNAME** com esse nome.
+   - **Status do proxy: Com proxy** (nuvem laranja). Não altere nenhum outro registro (o helpdesk continua como está).
+2. **SSL/TLS em "Full (strict)" só para o `conecta`**: em *Rules → Configuration Rules*, crie uma regra "Hostname é igual a `conecta.grupoconceitofiscal.app.br`" → **SSL: Full (strict)**. Não mude o modo da zona inteira (ele vale também para o helpdesk). "Full (strict)" exige um certificado **válido no servidor de origem** — veja o item de SSL de cada plano abaixo.
+3. **"Always Use HTTPS" só para o `conecta`**: em *Rules → Redirect Rules*, crie um redirecionamento de `http://conecta.grupoconceitofiscal.app.br/*` para `https://conecta.grupoconceitofiscal.app.br/${1}` (301, mantendo o caminho e a consulta). Se o helpdesk **já** usa "Always Use HTTPS" na zona (*SSL/TLS → Edge Certificates*), o `conecta` já está coberto e a regra é dispensável.
+4. **Limite de envio:** o Cloudflare aceita até **100 MB por pedido** nos planos Free e Pro (200 MB no Business). No portal: cada arquivo vai até **25 MB** (`UPLOAD_TAMANHO_MAXIMO_MB`) — cabe; a importação em lote por **ZIP** usa `LOTE_ZIP_TAMANHO_MAXIMO_MB` (padrão 200), por isso em produção ela fica em **90** (`.env.producao.exemplo`). A importação por **pasta** envia de 10 em 10 arquivos e não esbarra no limite.
+5. **Tempo de resposta:** o Cloudflare desiste de um pedido depois de **100 s** (erro 524). Para importar muitas guias, prefira a opção **Pasta** (vários pedidos curtos) ao ZIP grande.
+6. Não crie regra de cache "Cache Everything" para o `conecta` e não ligue o Rocket Loader nele (a API já responde `no-store`; o resto do cache padrão é seguro).
+7. Faixas de IP do Cloudflare: o portal guarda a lista oficial em `server/src/config/faixasCloudflare.ts`; confira a cada poucos meses com `npm run cloudflare:ips -- --conferir` (e atualize com `npm run cloudflare:ips`).
+
+### 3a. Hostinger — "Aplicação Node.js" (hospedagem gerenciada)
+
+Os nomes dos campos podem variar conforme a versão do hPanel.
+
+1. **Pastas de dados fora da aplicação** (antes do primeiro início): no *Gerenciador de Arquivos* (ou SSH), na pasta inicial da conta — `/home/<usuário da conta>/`, **fora** de `domains/` e da pasta da aplicação — crie `dados-conecta/`, `dados-conecta/arquivos/` e `dados-conecta/backups/`. O caminho completo aparece no topo do Gerenciador de Arquivos (ou com `echo $HOME` no SSH).
+2. **Criar a aplicação:** *Sites → Adicionar site → Aplicação Node.js*, domínio **`conecta.grupoconceitofiscal.app.br`**, envio por **arquivo ZIP** (o `gcf-conecta-…zip`).
+   - **Versão do Node:** **22.x** (mínimo 20.19).
+   - **Instalação:** `npm install --omit=dev` (ou o padrão do painel). **Build:** vazio (o pacote já vem compilado).
+   - **Início:** `npm start` (aplica as migrations e sobe o servidor). Se o painel pedir um *arquivo de entrada*, use `dist/server/index.js` — e aí as migrations precisam ser aplicadas à mão (`npx prisma migrate deploy`, pelo SSH) a cada versão nova.
+   - **Instâncias:** **1** (se o painel tiver essa opção).
+3. **Variáveis de ambiente** no painel: as do `.env.producao.exemplo`, já sem `PENDENTE`, com os caminhos do passo 1 (ex.: `DATABASE_URL="file:/home/<usuário>/dados-conecta/portal.db"`). Se o painel definir `PORT`, não repita.
+4. **SSL de origem** (para o "Full (strict)"): ative o **SSL gratuito da Hostinger** para o `conecta` com o proxy do Cloudflare **desligado** (nuvem cinza) e só depois ligue o proxy. Se o painel permitir SSL personalizado, o **Certificado de Origem do Cloudflare** (*SSL/TLS → Origin Server*) também serve.
+5. **Conferir:** pelo SSH/terminal do painel, na pasta da aplicação, `npm run verificar-producao` (seção 4).
+6. **Se a Hostinger não permitir gravar fora da pasta da aplicação** (o `verificar-producao` mostra PROBLEMA em "Escrita", ou o portal não consegue criar o banco): confira no painel (a) se o plano tem **SSH**, (b) se o Gerenciador de Arquivos mostra a pasta inicial **acima** de `domains/`, (c) se a aplicação roda com o **mesmo usuário** da conta e (d) se um **novo envio de ZIP apaga a pasta** da aplicação — e pergunte ao suporte da Hostinger se a aplicação Node.js pode gravar em `/home/<usuário>/dados-conecta`. Se não puder, o caminho é a **VPS**: o portal **não** aceita os dados dentro da pasta da aplicação em produção.
+
+### 3b. Hostinger — VPS
+
+Exemplo com Ubuntu 24.04. Se o **helpdesk estiver na mesma VPS**, não mexa nos arquivos dele: o portal usa um bloco próprio do Nginx e um processo próprio no PM2; confira antes se a porta escolhida está livre (`ss -ltnp | grep :3000`; se estiver ocupada, use outra, ex.: `PORT=3010`, no `.env` e no Nginx).
+
+1. **Node 22 e PM2:**
    ```bash
-   npm install
-   npm run pacote      # → pacote/gcf-conecta-<versão>-<data>.zip
+   curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash - && sudo apt-get install -y nodejs
+   sudo npm install -g pm2
    ```
-   O ZIP traz `dist/` pronto (inclusive `dist/server/backup.js`), `prisma/` (schema e migrations), `package.json`, `package-lock.json`, `.env.example` e a documentação. Ele **não** traz `node_modules`, `.env`, bancos `.db`, `storage/`, backups, prints, PDFs nem nada de `amostras-das/`: o script confere a lista e **para com erro** se algum desses entrar. Verificado em 03/12/2026: o ZIP extraído subiu em produção com banco novo, tema novo, login e backup/restauração funcionando (D212–D213; prints `e2e/prints/230` e `231`).
-2. No hPanel, crie (ou abra) o site do tipo **aplicação Node.js** e escolha o envio por **arquivo ZIP**. Os nomes dos campos podem variar conforme a versão do painel.
-   - **Versão do Node:** 22.x (ou 20.x).
-   - **Comando de instalação:** `npm install --omit=dev` (ou o padrão do painel).
-   - **Comando de build:** deixe vazio, porque o pacote já vem compilado.
-   - **Comando de início:** `npm start` (aplica as migrations e sobe o servidor). Se o painel pedir um arquivo de entrada, use `dist/server/index.js` e rode `npx prisma migrate deploy` uma vez pelo terminal/SSH a cada nova versão.
-3. Em **Variáveis de ambiente**, configure as variáveis abaixo (veja `.env.example`):
-   - `NODE_ENV=production`, `APP_URL=https://seu-dominio`, `COOKIE_SECURE=true`, `TRUST_PROXY=1`;
-   - `CHAVE_CRIPTOGRAFIA` (32 bytes em base64; **guarde em local seguro**, porque sem ela os segredos de MFA não são lidos);
-   - `DATABASE_URL="file:/home/<usuario>/dados-portal/portal.db"`: **caminho absoluto fora da pasta da aplicação**, para o banco não ser apagado num novo deploy;
-   - `STORAGE_DIR=/home/<usuario>/dados-portal/arquivos`: também fora da pasta da aplicação;
-   - `ADMIN_EMAIL`, `ADMIN_NOME` e `ADMIN_SENHA_INICIAL` para criar o primeiro administrador automaticamente. Depois do primeiro acesso, troque a senha e apague `ADMIN_SENHA_INICIAL`;
-   - SMTP (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`) e a chave `ENVIO_EMAILS` (comece com `teste` + `EMAIL_TESTE`; só depois `ligado` — ver [Chave de envio de e-mails](#chave-de-envio-de-e-mails-envio_emails)). A Hostinger oferece SMTP para contas de e-mail do domínio.
-   - `BACKUP_DIR` fora da pasta da aplicação (ex.: `/home/<usuario>/dados-portal/backups`) e, se quiser, `BACKUP_AUTOMATICO=true` — ver [Backup e restauração](#backup-e-restauração).
-   - O `PORT` normalmente é definido pela própria plataforma.
-4. Inicie a aplicação e acesse `https://seu-dominio`. Entre com o administrador inicial, ative o MFA em *Meu perfil* e cadastre a equipe em *Usuários*.
-5. **Carga inicial:** em *Empresas → Importar planilha*, baixe o modelo, preencha a carteira (cerca de 350 empresas) e importe. Depois:
-   - em *Configuração de rotinas → Atribuir em lote*, aplique o DAS às empresas do Simples Nacional;
-   - em *Competências*, abra o mês.
+2. **Pastas** (aplicação e dados separados; um usuário comum, não o root):
+   ```bash
+   sudo mkdir -p /srv/gcf-conecta/app /srv/gcf-conecta-dados/{arquivos,backups,config}
+   sudo chown -R $USER: /srv/gcf-conecta /srv/gcf-conecta-dados
+   ```
+3. **Aplicação:** envie o ZIP (SFTP/WinSCP) e descompacte em `/srv/gcf-conecta/app`. Grave a configuração **fora** da aplicação e ligue por um atalho (assim um ZIP novo não apaga o `.env`):
+   ```bash
+   cd /srv/gcf-conecta/app
+   cp .env.producao.exemplo /srv/gcf-conecta-dados/config/.env   # edite: caminhos /srv/gcf-conecta-dados/..., chave, SMTP
+   chmod 600 /srv/gcf-conecta-dados/config/.env
+   ln -sf /srv/gcf-conecta-dados/config/.env .env
+   npm install --omit=dev && npm run verificar-producao
+   npx prisma migrate deploy && pm2 start ecosystem.config.cjs && pm2 save && pm2 startup
+   ```
+   O `ecosystem.config.cjs` já roda **uma instância** (`fork`), com o nome `portal-fiscal-gcf`.
+4. **Nginx** (arquivo novo, ex.: `/etc/nginx/sites-available/conecta`, depois `ln -s` em `sites-enabled`, `sudo nginx -t` e `sudo systemctl reload nginx`). Certificado: **Certificado de Origem do Cloudflare** (*SSL/TLS → Origin Server → Criar certificado* para `conecta.grupoconceitofiscal.app.br`; salve o certificado e a chave em `/etc/ssl/cloudflare/`).
+   ```nginx
+   server {
+     listen 80;
+     server_name conecta.grupoconceitofiscal.app.br;
+     return 301 https://$host$request_uri;
+   }
+   server {
+     listen 443 ssl http2;
+     server_name conecta.grupoconceitofiscal.app.br;
+     ssl_certificate     /etc/ssl/cloudflare/conecta.pem;
+     ssl_certificate_key /etc/ssl/cloudflare/conecta.key;
+     client_max_body_size 100m;          # ≥ LOTE_ZIP_TAMANHO_MAXIMO_MB (90) e UPLOAD_TAMANHO_MAXIMO_MB (25)
+     proxy_read_timeout 120s;
+     location / {
+       proxy_pass http://127.0.0.1:3000;  # a PORT do .env
+       proxy_set_header Host $host;
+       proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+       proxy_set_header X-Forwarded-Proto https;
+     }
+   }
+   ```
+   Com o Nginx na frente, `TRUST_PROXY=1`; o portal lê o IP real do `CF-Connecting-IP` sozinho (não precisa do módulo `real_ip` do Nginx).
+5. **Firewall:** libere só SSH, 80 e 443; a porta do Node fica fechada para fora.
+   ```bash
+   sudo ufw allow OpenSSH && sudo ufw allow 80/tcp && sudo ufw allow 443/tcp && sudo ufw enable
+   ```
+   Opcional (mais fechado): aceitar 80/443 **só** das faixas do Cloudflare (as mesmas de `server/src/config/faixasCloudflare.ts`). Se o helpdesk está na mesma VPS e também atrás do Cloudflare, isso vale para ele também — combine com o T.I. antes.
+6. **Ligar no Cloudflare:** registro A `conecta` → IP da VPS, com proxy (seção 2).
 
-**Atualizações:** gere um novo ZIP, envie e reinicie. As migrations são aplicadas pelo `npm start`. Como o banco e os arquivos ficam fora da pasta da aplicação, eles são preservados.
+### 4. Conferir antes de abrir para a equipe
 
-> Se o plano não permitir gravar fora da pasta da aplicação, use um banco gerenciado (a Hostinger oferece MySQL; troque o `provider` para `mysql` — ver `docs/ARQUITETURA.md`) e faça backup da pasta de arquivos antes de cada deploy.
+1. `npm run verificar-producao` (na pasta da aplicação, no servidor) lista **OK / AVISO / PROBLEMA** para: `NODE_ENV`, `APP_URL` (https + `conecta.grupoconceitofiscal.app.br`), `COOKIE_SECURE`, `CHAVE_CRIPTOGRAFIA` (definida e forte — o valor nunca aparece), caminhos de banco/arquivos/backups (absolutos e fora da aplicação), `ENVIO_EMAILS` (aviso se não for `desligado` no primeiro deploy), `ATRAS_DO_CLOUDFLARE`, `TRUST_PROXY`, `JOBS_ATIVOS`, `BACKUP_AUTOMATICO`, permissão de escrita nas pastas, espaço em disco e valores ainda `PENDENTE`. Sai com código 1 se houver PROBLEMA. Lê o `.env` da pasta (ou `-- --arquivo <caminho>`) e as variáveis do ambiente; se as variáveis estão só no painel da Hostinger, rode pelo terminal da própria aplicação ou confira item a item.
+2. Abra `https://conecta.grupoconceitofiscal.app.br/equipe/login`, entre com o administrador inicial, ative o MFA e abra **Saúde do sistema** (banco, disco, último backup, e-mail **DESLIGADO**).
+3. Rode o primeiro backup (`npm run backup`) e o **teste de restauração** num banco separado ([Backup e restauração](#backup-e-restauração)).
 
-## Deploy em VPS com PM2
+### 5. Backup: diário no servidor + cópia FORA do servidor (obrigatório antes do piloto)
 
-```bash
-git clone <repositório> portal && cd portal     # ou descompacte o ZIP do pacote
-npm ci                                          # (do ZIP: npm install --omit=dev)
-cp .env.example .env && nano .env               # mesmas variáveis da seção anterior
-npm run build                                   # não é necessário se veio do ZIP
-npx prisma migrate deploy
-npm i -g pm2
-pm2 start ecosystem.config.cjs && pm2 save && pm2 startup
-```
+- **No servidor (automático):** `BACKUP_AUTOMATICO=true` e `JOBS_ATIVOS=true` → backup do banco e dos arquivos todo dia às 01:30 em `BACKUP_DIR`, guardando os 14 mais recentes. Confira na **Saúde do sistema** (alerta se o último tiver mais de 26 h).
+- **Fora do servidor (semanal):** um backup que só existe no mesmo servidor não protege contra perda do servidor ou da conta. Toda semana (ex.: segunda-feira de manhã), a pessoa responsável:
+  1. abre a pasta de backups (*Gerenciador de Arquivos* da Hostinger, ou SFTP/WinSCP na VPS) e **compacta a pasta `backup-…` mais recente**;
+  2. **baixa** o arquivo e o envia para a pasta **"GCF Conecta – Backups"** no **Google Drive do escritório** (compartilhada só com quem cuida do portal — o backup tem documentos fiscais dos clientes; nunca numa conta pessoal);
+  3. mantém as **4 últimas** semanas no Drive e anota a data na planilha/agenda de controle.
+  Na VPS dá para automatizar com `rclone` (cópia agendada para o Drive), se o T.I. preferir.
+- **Teste de restauração:** uma vez por mês, `npm run backup:restaurar -- <pasta> --banco <outro-lugar> --storage <outro-lugar>` até aparecer "Restauração CONFERIDA".
+- **Antes do piloto, é obrigatório:** backup diário ligado, **uma cópia já no Google Drive** e **um teste de restauração CONFERIDA**.
 
-Coloque um proxy reverso com HTTPS na frente (ex.: Nginx + Let's Encrypt). Mantenha **uma única instância** (`exec_mode: fork`), porque o rate limit é em memória e as rotinas automáticas devem rodar uma vez só.
+### 6. Atualizar para uma versão nova (sem perder dados)
 
-```nginx
-server {
-  server_name portal.seudominio.com.br;
-  client_max_body_size 30m;            # ≥ UPLOAD_TAMANHO_MAXIMO_MB
-  location / {
-    proxy_pass http://127.0.0.1:3000;
-    proxy_set_header Host $host;
-    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-    proxy_set_header X-Forwarded-Proto $scheme;
-  }
-}
-```
+1. Combine um horário fora do expediente e avise a equipe.
+2. **Backup na hora:** `npm run backup` (e, se possível, baixe essa pasta para o Drive).
+3. Gere o ZIP novo no computador do escritório (`npm run pacote`).
+4. **Aplicação Node.js:** envie o ZIP novo no painel (as pastas de dados ficam fora e não são tocadas) e reinicie; o `npm start` aplica as migrations. **VPS:** `pm2 stop portal-fiscal-gcf`, descompacte o ZIP numa pasta nova (ex.: `/srv/gcf-conecta/app-<versão>`), refaça o atalho do `.env`, `npm install --omit=dev`, `npx prisma migrate deploy`, troque a pasta `app` pela nova e `pm2 restart portal-fiscal-gcf`.
+5. Confira: `npm run verificar-producao`, **Saúde do sistema** e um login de cada tipo.
+6. **Se der errado:** volte o ZIP anterior. As migrations do portal só **acrescentam** (nunca apagam colunas), então a versão anterior costuma funcionar com o banco novo; se não funcionar, restaure o backup do passo 2 com o portal parado (`npm run backup:restaurar -- <pasta> --banco <caminho do DATABASE_URL> --storage <STORAGE_DIR> --substituir` — o atual é renomeado, não apagado).
+
+Depois da publicação, a carga inicial (empresas, rotinas, competência, usuários dos clientes, guias da automação) segue o [docs/PILOTO.md](docs/PILOTO.md).
 
 ## Rotinas automáticas
 
@@ -427,9 +495,10 @@ Todas podem ser executadas manualmente em *Configurações → Rotinas automáti
 
 ## Checklist de produção
 
-- [ ] `NODE_ENV=production`, `COOKIE_SECURE=true` e site somente em HTTPS
+- [ ] `npm run verificar-producao` sem nenhum PROBLEMA ([Publicação em produção](#publicação-em-produção-hostinger--cloudflare))
+- [ ] `NODE_ENV=production`, `COOKIE_SECURE=true`, `ATRAS_DO_CLOUDFLARE=true` e site somente em HTTPS (Cloudflare "Full (strict)" e HTTP → HTTPS só para o `conecta`)
 - [ ] `CHAVE_CRIPTOGRAFIA` gerada e guardada em cofre de senhas
-- [ ] Banco e `STORAGE_DIR` fora da pasta da aplicação, com **backup diário** de ambos (`BACKUP_AUTOMATICO=true` ou agendador da hospedagem com `npm run backup`) e **um teste de restauração** feito ([Backup e restauração](#backup-e-restauração))
+- [ ] Banco, `STORAGE_DIR` e `BACKUP_DIR` com caminhos absolutos fora da pasta da aplicação, **backup diário** ligado, **cópia semanal no Google Drive do escritório** e **um teste de restauração** feito ([Backup e restauração](#backup-e-restauração))
 - [ ] `ENVIO_EMAILS` conferido em **Saúde do sistema** (`teste` durante o piloto interno; `ligado` só quando o SMTP estiver validado)
 - [ ] `ADMIN_SENHA_INICIAL` removida após o primeiro acesso; MFA ativo para os administradores (ou *MFA obrigatório para a equipe* ligado)
 - [ ] Texto do **termo de uso e política de privacidade** revisado pelo jurídico/DPO (em `web/src/pages/auth/Termos.tsx`; ao alterar, atualize `TERMO_VERSAO_ATUAL`)

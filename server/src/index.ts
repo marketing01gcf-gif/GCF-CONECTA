@@ -3,8 +3,17 @@ import { criarApp } from './app';
 import { prisma } from './lib/prisma';
 import { bootstrap } from './bootstrap';
 import { iniciarAgendador } from './jobs/agendador';
+import { mensagemRecusaInicio, pastasDaAplicacao, problemasPastasDeDados } from './lib/pastasDados';
 
 async function iniciar() {
+  // D215 — em produção, banco, arquivos e backups só fora da pasta da aplicação (um ZIP novo pode substituí-la)
+  if (env.producao) {
+    const problemas = problemasPastasDeDados(env.pastasConfiguradas, pastasDaAplicacao());
+    if (problemas.length) {
+      console.error(mensagemRecusaInicio(problemas));
+      process.exit(1);
+    }
+  }
   await prisma.$connect();
   await bootstrap();
   const app = criarApp();

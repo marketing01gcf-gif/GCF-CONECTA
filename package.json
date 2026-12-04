@@ -33,6 +33,8 @@
     "backup": "node dist/server/backup.js backup",
     "backup:listar": "node dist/server/backup.js listar",
     "backup:restaurar": "node dist/server/backup.js restaurar",
+    "verificar-producao": "node dist/server/verificar-producao.js",
+    "cloudflare:ips": "node scripts/atualizar-ips-cloudflare.mjs",
     "postinstall": "prisma generate"
   },
   "prisma": {

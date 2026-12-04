@@ -23,3 +23,5 @@ backups-*/
 storage-volume/
 storage-restaurado*/
 *.antes-restauracao-*
+.env.producao
+.env.*.local

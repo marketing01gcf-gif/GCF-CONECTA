@@ -14,7 +14,7 @@ const hoje = new Date().toISOString().slice(0, 10);
 const destinoDir = path.join(raiz, 'pacote');
 const destino = path.join(destinoDir, `gcf-conecta-${pkg.version}-${hoje}.zip`);
 
-const incluir = ['dist', 'prisma/schema.prisma', 'prisma/migrations', 'package.json', 'package-lock.json', 'ecosystem.config.cjs', '.env.example', 'README.md', 'DECISOES.md', 'docs'];
+const incluir = ['dist', 'prisma/schema.prisma', 'prisma/migrations', 'package.json', 'package-lock.json', 'ecosystem.config.cjs', '.env.example', '.env.producao.exemplo', 'README.md', 'DECISOES.md', 'docs'];
 const ignorar = (rel) => /\.(db|db-journal)$/i.test(rel) || rel.endsWith('.map');
 
 if (!fs.existsSync(path.join(raiz, 'dist/server/index.js')) || !fs.existsSync(path.join(raiz, 'dist/web/index.html'))) {
@@ -41,7 +41,8 @@ const arquivos = incluir.flatMap(listar).filter((r) => !ignorar(r));
 // Se algum caminho bater aqui, o pacote NÃO é gerado.
 const PROIBIDOS = [
   [/(^|\/)amostras-das(\/|$)/i, 'pasta amostras-das (guias reais)'],
-  [/(^|\/)\.env(\.(?!example$)[^/]*)?$/i, 'arquivo .env (segredos)'],
+  // Só os modelos sem segredo passam: .env.example e .env.producao.exemplo
+  [/(^|\/)\.env(?!\.example$|\.producao\.exemplo$)(\.[^/]*)?$/i, 'arquivo .env (segredos)'],
   [/\.(db|sqlite|sqlite3)(-journal|-wal|-shm)?$/i, 'banco de dados'],
   [/\.antes-restauracao-/i, 'banco/pasta guardado por uma restauração'],
   [/(^|\/)storage[^/]*\//i, 'pasta de arquivos enviados (storage)'],

@@ -9,11 +9,14 @@ import { verificarCsrf } from './middleware/csrf';
 import { tratadorErros } from './middleware/erros';
 import { limiteGeralApi } from './middleware/limites';
 import { montarRotas } from './rotas';
+import { criarMiddlewareIpReal } from './lib/ipCliente';
 
 export function criarApp(): Express {
   const app = express();
   app.set('trust proxy', env.TRUST_PROXY);
   app.disable('x-powered-by');
+  // IP real do visitante atrás do Cloudflare (antes de tudo: rate limit, sessão e auditoria usam req.ip)
+  app.use(criarMiddlewareIpReal(() => env.ATRAS_DO_CLOUDFLARE));
 
   app.use(
     helmet({

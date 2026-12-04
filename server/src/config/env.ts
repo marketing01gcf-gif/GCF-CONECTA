@@ -25,6 +25,8 @@ const schema = z.object({
   CHAVE_CRIPTOGRAFIA: z.string().optional(),
   COOKIE_SECURE: booleano(true),
   TRUST_PROXY: inteiro(1),
+  /** Portal atrás do proxy do Cloudflare: IP do visitante vem de CF-Connecting-IP, só de IPs do Cloudflare (D214). */
+  ATRAS_DO_CLOUDFLARE: booleano(false),
   SESSAO_INATIVIDADE_MINUTOS: inteiro(30),
   SESSAO_DURACAO_MAXIMA_HORAS: inteiro(12),
   LOGIN_MAX_TENTATIVAS: inteiro(5),
@@ -77,6 +79,8 @@ export const env = {
   APP_URL: bruto.APP_URL.replace(/\/$/, ''),
   /** Modo efetivo do envio de e-mails (ENVIO_EMAILS; sem ela, o legado EMAIL_ATIVO). */
   modoEnvioEmails: (bruto.ENVIO_EMAILS ?? (bruto.EMAIL_ATIVO ? 'ligado' : 'desligado')) as 'desligado' | 'teste' | 'ligado',
+  /** Valores como vieram da configuração (antes de virar caminho absoluto) — conferidos ao iniciar em produção (D215). */
+  pastasConfiguradas: { DATABASE_URL: bruto.DATABASE_URL, STORAGE_DIR: bruto.STORAGE_DIR, BACKUP_DIR: bruto.BACKUP_DIR },
 };
 
 if (env.producao && !env.CHAVE_CRIPTOGRAFIA) {

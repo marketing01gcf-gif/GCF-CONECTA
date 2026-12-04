@@ -12,7 +12,7 @@ Este roteiro parte do sistema pronto (Blocos 1 a 9) e lista, na ordem, o que faz
 
 | # | Item | Situação | O que falta | Onde entra |
 |---|---|---|---|---|
-| P1 | **Hospedagem** | **PENDENTE** | Escolher entre Hostinger (Web App Node.js, envio por ZIP) e VPS; definir o domínio (ex.: `conecta.<domínio do escritório>`) e as pastas do banco, dos arquivos e dos backups **fora** da pasta da aplicação | Passo 1; README → "Deploy na Hostinger" / "Deploy em VPS com PM2" |
+| P1 | **Hospedagem** | **DECIDIDO:** Hostinger + Cloudflare (a mesma infraestrutura do helpdesk). Endereço: `https://conecta.grupoconceitofiscal.app.br` | Confirmar o **tipo de plano** da Hostinger ("Aplicação Node.js" ou VPS) e preencher os dados da conta marcados como `PENDENTE` em `.env.producao.exemplo` (usuário da conta, que define as pastas de dados) | Passo 1; README → "Publicação em produção (Hostinger + Cloudflare)" |
 | P2 | **SMTP e remetente** | **PENDENTE** (com a pessoa responsável pelos e-mails) | Servidor, porta, usuário e senha do SMTP; endereço e nome do remetente (`SMTP_FROM`); uma caixa para os testes (`EMAIL_TESTE`) | Passo 1.3 e passo 7 |
 | P3 | **Empresas do piloto** | **PENDENTE** | Lista das 5 a 10 empresas: razão social, CNPJ, regime, UF/município, responsável fiscal (da equipe), rotinas de cada uma, e-mails de contato e as pessoas do cliente que vão acessar (nome, e-mail e perfil) | Passos 3 e 4 |
 | P4 | **Logo original** | **PENDENTE** | Arquivo original da logo (PNG com fundo transparente ou SVG). Hoje o portal usa a imagem provisória 150x150 | README → "Checklist de produção" (troca em um arquivo só + `npm run favicon`) |
@@ -31,24 +31,30 @@ Também ficam com o supervisor: quem será o **Administrador** do portal (primei
    npm run pacote      # → pacote/gcf-conecta-<versão>-<data>.zip
    ```
    O script confere sozinho que o ZIP **não** leva `amostras-das/`, `.env`, bancos `.db`, `storage/`, prints, backups nem `node_modules`; se algo assim entrar, ele para com erro.
-2. **Publicar** seguindo o README ("Deploy na Hostinger" ou "Deploy em VPS com PM2"). Comando de início: `npm start` (aplica as migrations e sobe o portal).
-3. **Variáveis de ambiente** (modelo em `.env.example`):
-   - `NODE_ENV=production`, `APP_URL=https://<domínio>` (**PENDENTE P1**), `COOKIE_SECURE=true`, `TRUST_PROXY=1`;
-   - `CHAVE_CRIPTOGRAFIA` nova (guardar no cofre de senhas do escritório);
-   - `DATABASE_URL`, `STORAGE_DIR` e `BACKUP_DIR` com caminhos **absolutos fora da pasta da aplicação** (**PENDENTE P1**);
+2. **Publicar** seguindo o README → "Publicação em produção (Hostinger + Cloudflare)": primeiro o Cloudflare (subdomínio `conecta` com proxy ligado, SSL "Full (strict)" e redirecionamento para HTTPS **só para este endereço**, sem mexer no helpdesk), depois o caminho do plano contratado ("Aplicação Node.js" ou VPS). Comando de início: `npm start` (aplica as migrations e sobe o portal). Uma instância só.
+3. **Variáveis de ambiente** (modelo pronto em `.env.producao.exemplo`; troque todo `PENDENTE`):
+   - `NODE_ENV=production`, `APP_URL=https://conecta.grupoconceitofiscal.app.br`, `COOKIE_SECURE=true`, `TRUST_PROXY=1`, `ATRAS_DO_CLOUDFLARE=true` (o IP do visitante vem do Cloudflare; sem isso o bloqueio de login e a auditoria veriam o IP do Cloudflare);
+   - `CHAVE_CRIPTOGRAFIA` nova, gerada no servidor (guardar no cofre de senhas do escritório);
+   - `DATABASE_URL`, `STORAGE_DIR` e `BACKUP_DIR` com caminhos **absolutos fora da pasta da aplicação** (ex.: `/home/<usuário>/dados-conecta/...`). Em produção, o portal **não inicia** se algum deles for relativo ou ficar dentro da pasta da aplicação;
    - `ADMIN_EMAIL`, `ADMIN_NOME`, `ADMIN_SENHA_INICIAL` do primeiro Administrador (apagar `ADMIN_SENHA_INICIAL` depois do primeiro acesso);
    - `ENVIO_EMAILS=desligado` no começo. SMTP (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`) e `EMAIL_TESTE`: **PENDENTE P2**;
    - `JOBS_ATIVOS=true` e `BACKUP_AUTOMATICO=true` (backup diário às 01:30), ou agendar `npm run backup` no painel da hospedagem.
-4. **Primeiro acesso:** entrar em `https://<domínio>/equipe/login` com o Administrador inicial, trocar a senha e ativar o MFA em *Meu perfil*.
-5. **Saúde do sistema** (menu do Administrador): banco "Respondendo", disco com espaço, chave de e-mail **DESLIGADO**.
-6. **Backup e teste de restauração** antes de cadastrar qualquer empresa real:
+4. **Conferir a configuração** no servidor, na pasta da aplicação: `npm run verificar-producao`. Ele lista OK / AVISO / PROBLEMA e nunca mostra segredos. Só siga sem nenhum **PROBLEMA**. O aviso de "ENVIO_EMAILS" só aparece se o e-mail não estiver desligado.
+5. **Primeiro acesso:** entrar em `https://conecta.grupoconceitofiscal.app.br/equipe/login` com o Administrador inicial, trocar a senha e ativar o MFA em *Meu perfil*.
+6. **Saúde do sistema** (menu do Administrador): banco "Respondendo", disco com espaço, chave de e-mail **DESLIGADO**.
+7. **Backup e teste de restauração** antes de cadastrar qualquer empresa real:
    ```bash
    npm run backup
-   npm run backup:restaurar -- <pasta-do-backup> --banco ./restaurado-teste.db --storage ./arquivos-restaurados-teste
+   npm run backup:restaurar -- <pasta-do-backup> --banco /home/<usuário>/dados-conecta/restaurado-teste.db --storage /home/<usuário>/dados-conecta/arquivos-restaurados-teste
    ```
    Tem que terminar com **"Restauração CONFERIDA"**. Depois apague `restaurado-teste.db` e `arquivos-restaurados-teste`. Passo a passo completo: README → "Backup e restauração".
+8. **Cópia FORA do servidor (obrigatória antes do piloto):** baixar a pasta de backups (`BACKUP_DIR`) e guardá-la na pasta do Google Drive do escritório "GCF Conecta – Backups" (acesso restrito), **toda semana**, mantendo as 4 últimas semanas. Detalhes: README → "Publicação em produção" → seção 5.
 
-**Pronto quando:** a Saúde do sistema não mostra nenhum alerta além de "e-mail desligado", e o teste de restauração deu "CONFERIDA".
+**Pronto quando:**
+- `npm run verificar-producao` não mostra nenhum PROBLEMA;
+- a Saúde do sistema não mostra nenhum alerta além de "e-mail desligado";
+- o teste de restauração deu "CONFERIDA";
+- já existe uma cópia dos backups no Google Drive do escritório.
 
 ---
 
@@ -83,7 +89,7 @@ Também ficam com o supervisor: quem será o **Administrador** do portal (primei
 Há dois caminhos — use um dos dois por empresa:
 
 - **Convite:** na ficha da empresa → *Convites* → **Gerar convite** (escolhendo o perfil). Com e-mail desligado, o portal mostra o código/link para repassar ao cliente.
-- **Cadastro pelo cliente:** o cliente entra em `https://<domínio>/login` → *Cadastre-se* → informa o CNPJ e o perfil. O pedido aparece em *Acessos de clientes*; se o e-mail estiver nos contatos da empresa, aparece **"E-mail confere com o cadastro"** e o botão **"Aprovar como Responsável"**.
+- **Cadastro pelo cliente:** o cliente entra em `https://conecta.grupoconceitofiscal.app.br/login` → *Cadastre-se* → informa o CNPJ e o perfil. O pedido aparece em *Acessos de clientes*; se o e-mail estiver nos contatos da empresa, aparece **"E-mail confere com o cadastro"** e o botão **"Aprovar como Responsável"**.
 
 Perfis do cliente: **Responsável** (vê tudo da empresa), **Financeiro** (guias e documentos disponibilizados, informa pagamento) e **Administrativo** (envia os documentos pedidos). Hoje só o **Administrador** aprova acessos (o Gestor não) — ver D208.
 
@@ -124,7 +130,7 @@ Para treinar sem tocar no piloto, use o ambiente de desenvolvimento com o seed (
 
 1. **E-mail em teste:** `ENVIO_EMAILS=teste` com `EMAIL_TESTE` (**PENDENTE P2**). Fazer um convite, uma recuperação de senha e uma publicação de guia; conferir que tudo chegou **só** na caixa de teste.
 2. **E-mail ligado:** só depois do teste, `ENVIO_EMAILS=ligado`. O Administrador vê o estado no topo das telas e na Saúde do sistema.
-3. Enviar aos clientes do piloto o endereço `https://<domínio>/login` (**PENDENTE P1**) e, quando for o caso, o convite.
+3. Enviar aos clientes do piloto o endereço `https://conecta.grupoconceitofiscal.app.br/login` e, quando for o caso, o convite.
 4. **Primeiras semanas:** o Administrador abre a *Saúde do sistema* todo dia (backup das últimas 24 h, erros, disco); o Gestor acompanha a *Visão geral*; a equipe anota dúvidas e problemas (com data, tela e perfil) e repassa ao T.I.
 
 ---
@@ -139,12 +145,12 @@ Não fazem parte desta etapa: parcelamentos, DIFAL/ISS, monitor de consistência
 
 | # | Item | Responsável | Feito |
 |---|---|---|---|
-| 1 | Hospedagem e domínio decididos (P1) | Supervisor | ☐ |
+| 1 | Hospedagem decidida (P1: Hostinger + Cloudflare, `conecta.grupoconceitofiscal.app.br`) — falta confirmar o tipo de plano | Supervisor | ☐ |
 | 2 | SMTP, remetente e caixa de teste (P2) | Responsável pelos e-mails | ☐ |
 | 3 | Lista das empresas do piloto e das pessoas do cliente (P3) | Supervisor | ☐ |
 | 4 | Logo original (P4) | Supervisor | ☐ |
-| 5 | Portal publicado, Administrador com MFA, Saúde do sistema sem alertas | T.I. | ☐ |
-| 6 | Backup diário ligado e **teste de restauração CONFERIDA** | T.I. | ☐ |
+| 5 | Cloudflare e Hostinger configurados, `npm run verificar-producao` sem PROBLEMA, Administrador com MFA, Saúde do sistema sem alertas | T.I. | ☐ |
+| 6 | Backup diário ligado, **cópia no Google Drive do escritório** e **teste de restauração CONFERIDA** | T.I. | ☐ |
 | 7 | Equipe cadastrada e com MFA | Administrador | ☐ |
 | 8 | Empresas, rotinas e competência abertas | Gestor | ☐ |
 | 9 | Usuários dos clientes com acesso | Administrador | ☐ |
