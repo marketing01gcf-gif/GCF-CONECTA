@@ -13,6 +13,12 @@ export interface EntregaCliente {
   observacao: string | null;
   publicadoEm: string;
   confirmadaEm: string | null;
+  /** Quem da empresa confirmou o recebimento (primeira confirmação) */
+  confirmadaPor?: string | null;
+  /** O documento já foi aberto (pré-visualizado ou baixado) — abrir não confirma */
+  aberta?: boolean;
+  /** "Confirmar recebimento" desta guia (depois de aberta, sem confirmação ainda) */
+  podeConfirmar?: boolean;
   /** Bloco 8.6 — selo "Novo": disponibilizado e ainda não visualizado nem baixado pelo cliente */
   novo?: boolean;
   arquivos: ArquivoInfo[];
@@ -45,6 +51,8 @@ export interface SolicitacaoCliente {
   titulo: string;
   instrucoes: string | null;
   obrigatorio: boolean;
+  /** Prazo definido pela equipe (pedidos criados por ela) */
+  prazo?: string | null;
   status: string;
   motivoRecusa: string | null;
   arquivos: ArquivoInfo[];
@@ -114,7 +122,8 @@ export interface PainelCliente {
     substituida: boolean;
     rotina: { id: string; nome: string; competencia: string };
   }[];
-  prazos: { data: string; tipo: 'VENCIMENTO' | 'PRAZO_DOCUMENTOS' | 'GUIA_VENCE'; titulo: string; rotinaId: string; concluido: boolean; valorCentavos: number | null }[];
+  /** Só o que a equipe adicionou/publicou: pedidos de documento (com o prazo dela) e guias publicadas (vencimento) */
+  prazos: { data: string; tipo: 'PRAZO_DOCUMENTOS' | 'GUIA_VENCE'; titulo: string; rotinaId: string; concluido: boolean; atrasado?: boolean; valorCentavos: number | null }[];
   pendencias: { documentosPendentes: number; complementosSolicitados: number } | null;
   solicitacoes: {
     pedidos: { id: string; tipo: string; status: 'ABERTO' | 'ATENDIDO' | 'ENCERRADO'; criadoEm: string; atendidoEm: string | null; resposta: string | null; guia: string | null; rotina: { id: string; nome: string; competencia: string } | null }[];

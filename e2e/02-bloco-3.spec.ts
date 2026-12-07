@@ -73,8 +73,11 @@ test.describe.serial('Bloco 3 — demandas do gestor atual, divergências e conf
 
   test('fiscal1: recebe o aviso agrupado das divergências críticas', async ({ page }) => {
     await entrar(page, 'fiscal1@gcf.local');
+    // Quantas críticas a carteira tem HOJE (o seed calcula os atrasos pela data do dia: o número muda com o calendário)
+    const criticas = (await (await page.request.get('/api/interno/divergencias?gravidade=CRITICA&minhaCarteira=true&porPagina=1')).json()).total as number;
+    expect(criticas).toBeGreaterThan(0);
     await page.goto('/notificacoes');
-    const aviso = page.getByText('5 divergências críticas novas');
+    const aviso = page.getByText(`${criticas} divergências críticas novas`);
     await expect(aviso).toBeVisible();
     await expect(page.getByText(/Clínica Bem Viver Ltda/).first()).toBeVisible();
     await print(page, '22-fiscal1-aviso-divergencias-criticas');
@@ -84,7 +87,8 @@ test.describe.serial('Bloco 3 — demandas do gestor atual, divergências e conf
     await entrar(page, 'fiscal1@gcf.local');
     await page.goto('/interno/divergencias');
     await expect(page.getByLabel('Somente minha carteira')).toBeChecked();
-    await expect(page.getByRole('button', { name: /Críticas/ }).locator('span.text-2xl')).toHaveText('5');
+    const criticas = (await (await page.request.get('/api/interno/divergencias?gravidade=CRITICA&minhaCarteira=true&porPagina=1')).json()).total as number;
+    await expect(page.getByRole('button', { name: /Críticas/ }).locator('span.text-2xl')).toHaveText(String(criticas));
     const linha = page.getByRole('row').filter({ hasText: alvo.empresa.razaoSocial }).filter({ hasText: 'Concluído sem evidência' });
     await expect(linha).toContainText('o gestor anterior informa que a apuração foi concluída');
     await expect(linha).toContainText('Atenção');
@@ -147,11 +151,16 @@ test.describe.serial('Bloco 3 — demandas do gestor atual, divergências e conf
     const busca = page.getByPlaceholder('Razão social ou CNPJ');
     await busca.fill('Clínica');
     await busca.press('Enter');
-    const linha = page.getByRole('row').filter({ hasText: 'divergência(s)' }).first();
-    await expect(linha).toContainText('Atenção');
+    // Um status por rotina: "Divergência" (de atenção); a gravidade e a quantidade ficam nos detalhes da linha
+    await expect(page.getByTestId('resumo-empresa').first()).toContainText('com divergência');
+    const linha = page.getByTestId('linha-rotina').filter({ has: page.getByTestId('status-principal').filter({ hasText: /^Divergência$/ }) }).first();
+    await expect(linha).toBeVisible();
+    await linha.getByRole('button', { name: /^Detalhes de Clínica Bem Viver Ltda/ }).click();
+    await expect(page.getByTestId('detalhes-rotina')).toContainText('divergência(s) aberta(s) — a mais grave: Atenção');
     await print(page, '29-fiscal1-painel-com-divergencia');
+    await page.keyboard.press('Escape');
 
-    await linha.getByRole('link', { name: /Clínica Bem Viver Ltda/ }).click();
+    await linha.getByRole('link').first().click();
     await expect(page.getByText(/Divergências abertas \(1\)/)).toBeVisible();
     await expect(page.getByText('Gestor atual: Informado pelo fiscal')).toBeVisible();
     await expect(page.getByText('Documento: Não localizado')).toBeVisible();

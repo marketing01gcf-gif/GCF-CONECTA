@@ -30,8 +30,9 @@ import { useAuth } from '../../auth/AuthContext';
 import { formatarCnpj, formatarData, formatarMoeda, formatarPercentual } from '../../lib/formato';
 import type { TipoRotina } from '../../lib/tiposRotinas';
 import { Badge, CabecalhoPagina, Carregando, Cartao, cx, EstadoErro, TabelaResponsiva, Dica } from '../../components/ui';
-import { BadgeAtrasada, BadgeEvidencia, BadgeStatusRotina } from '../../components/status';
+import { BadgeEvidencia, BadgeStatusRotina } from '../../components/status';
 import { rotuloTipoDivergencia } from '../../components/divergencias';
+import { Vencimentos } from '../../components/vencimentos';
 
 type Gravidades = { CRITICA: number; ATENCAO: number; INFORMATIVA: number };
 interface RotinaRef {
@@ -140,6 +141,9 @@ export function VisaoGeral() {
           </div>
         }
       />
+
+      {/* Aviso de vencimento: a mesma faixa da "Minha carteira", olhando o escritório todo (todas as competências) */}
+      <Vencimentos escopo="escritorio" />
 
       {g && <Gestao g={g} competencia={o.competencia?.rotulo ?? ''} chaveCompetencia={comp} rotinaReconciliacao={sp.get('rotinaReconciliacao') ?? ''} definir={definir} competencias={competencias.data ?? []} />}
 
@@ -341,25 +345,14 @@ function Gestao({ g, competencia, chaveCompetencia, rotinaReconciliacao, definir
 
       <div className="grid gap-5 xl:grid-cols-2">
         <Cartao titulo={`Entregas atrasadas (${g.entregasAtrasadas.total})`} semPadding>
-          <p className="px-4 pt-3 text-xs text-texto-secundario">
-            {g.entregasAtrasadas.cliente} por documentação do cliente · {g.entregasAtrasadas.interno} internas
+          {/* A lista das atrasadas fica na faixa de vencimento, no topo (contador "Atrasadas", por empresa): aqui só os números */}
+          <div className="grid grid-cols-2 gap-2 px-4 pt-3">
+            <Mini rotulo="Por documentação do cliente" valor={g.entregasAtrasadas.cliente} cor="ambar" />
+            <Mini rotulo="Internas" valor={g.entregasAtrasadas.interno} cor="vermelho" />
+          </div>
+          <p className="px-4 py-3 text-xs text-texto-secundario" data-testid="atrasadas-na-faixa">
+            Na competência {competencia}. A lista, por empresa e de todas as competências, está no contador <strong>Atrasadas</strong> do aviso de vencimento, no topo da página.
           </p>
-          <Lista vazia="Nenhuma entrega atrasada.">
-            {g.entregasAtrasadas.lista.map((r) => (
-              <li key={r.id} className="flex flex-wrap items-start justify-between gap-2 px-4 py-2.5" data-testid="entrega-atrasada">
-                <div className="min-w-0">
-                  <Link to={`/interno/rotinas/${r.id}`} className="font-medium text-texto hover:text-destaque-hover">
-                    {r.empresa.razaoSocial}
-                  </Link>
-                  <p className="text-xs text-texto-secundario">
-                    {r.rotina} · prazo interno {formatarData(r.prazoInterno)}
-                    {r.responsavel && ` · ${r.responsavel}`}
-                  </p>
-                </div>
-                <BadgeAtrasada motivo={r.motivo} />
-              </li>
-            ))}
-          </Lista>
         </Cartao>
 
         <Cartao titulo="Guias vencidas sem informação de pagamento" semPadding>

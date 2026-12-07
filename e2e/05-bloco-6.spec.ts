@@ -66,9 +66,11 @@ test.describe.serial('Bloco 6 — calendário preventivo, preferências e feriad
     expect(dia(das.dataRecomendada)).toBe('2026-12-10');
 
     await page.goto('/interno/painel?competencia=2026-11&busca=Alfa');
-    const linha = page.locator('tr').filter({ hasText: 'Simples Nacional / DAS' }).first();
+    const linha = page.getByTestId('linha-rotina').filter({ hasText: 'Simples Nacional / DAS' }).first();
     await expect(linha.getByTestId('alerta-vencimento')).toBeVisible();
-    await expect(linha).toContainText('Rec.: 10/12/2026 (preferência)');
+    // A data recomendada saiu da linha: fica nos detalhes (e na tela da rotina)
+    await linha.getByRole('button', { name: /^Detalhes de/ }).click();
+    await expect(page.getByTestId('detalhes-rotina')).toContainText('Data recomendada: 10/12/2026 (preferência da empresa)');
     await print(page, '73-fiscal1-painel-alerta-e-recomendada');
 
     await page.goto(`/interno/rotinas/${das.id}`);
@@ -149,7 +151,9 @@ test.describe.serial('Bloco 6 — calendário preventivo, preferências e feriad
     expect(corpo).not.toMatch(/DATA_RECOMENDADA|dataRecomendada|preferencia|alerta/);
     await page.goto(`/empresas/${alfaId}/calendario`);
     await page.getByRole('button', { name: 'Lista' }).click();
-    const evento = page.getByTestId('evento-calendario').filter({ hasText: 'Vencimento fiscal' }).first();
+    // O cliente vê só o que a equipe pediu ou publicou (ajustes do supervisor, item 5): aqui, o vencimento da guia publicada
+    await expect(page.getByTestId('evento-calendario').filter({ hasText: 'Vencimento fiscal' })).toHaveCount(0);
+    const evento = page.getByTestId('evento-calendario').filter({ hasText: 'Vencimento da guia' }).first();
     await expect(evento.locator('span').filter({ hasText: /Enviar documentos|Escritório trabalhando|Guia disponível|Documento disponível|Concluído/ }).first()).toBeVisible();
     await expect(page.getByText('Data recomendada')).toHaveCount(0);
     await expect(page.getByTestId('alerta-vencimento')).toHaveCount(0);

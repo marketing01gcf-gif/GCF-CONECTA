@@ -211,6 +211,8 @@ export interface RastreioEntrega {
   baixadaEm: string | null;
   baixadaPor: { nome: string } | null;
   downloads: number;
+  /** Primeira vez que o cliente abriu o arquivo (pré-visualizar ou baixar) */
+  abertaEm?: string | null;
   canceladaEm: string | null;
   confirmacoes: { id: string; criadoEm: string; ip: string | null; usuario: { nome: string; email: string } }[];
 }
@@ -226,6 +228,7 @@ export function LinhaDoTempoEntrega({ e }: { e: RastreioEntrega }) {
     { rotulo: 'Disponibilizada ao cliente', data: e.disponibilizadaEm, quem: e.disponibilizadaPor?.nome ?? (e.disponibilizadaEm ? 'automático' : null) },
     { rotulo: 'Cliente notificado', data: e.notificadaEm },
     { rotulo: 'Visualizada pelo cliente', data: e.visualizadaEm, quem: e.visualizadaPor?.nome },
+    { rotulo: 'Aberta pelo cliente', data: e.abertaEm ?? e.baixadaEm ?? null },
     { rotulo: 'Baixada pelo cliente', data: e.baixadaEm, quem: e.baixadaPor?.nome, extra: e.downloads ? `${e.downloads} download(s)` : undefined },
     {
       rotulo: 'Recebimento confirmado',
@@ -233,6 +236,21 @@ export function LinhaDoTempoEntrega({ e }: { e: RastreioEntrega }) {
       quem: e.confirmacoes.map((c) => `${c.usuario.nome}${c.ip ? ` (IP ${c.ip})` : ''}`).join('; ') || null,
     },
   ];
+  return (
+    <>
+      {primeiraConfirmacao && (
+        <p className="mt-2 inline-flex items-center gap-1.5 rounded-md bg-sucesso-fundo px-2 py-1 text-xs font-medium text-sucesso" data-testid="recebimento-confirmado-equipe">
+          <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />
+          Recebimento confirmado por {primeiraConfirmacao.usuario.nome} · {formatarDataHora(primeiraConfirmacao.criadoEm)}
+          {e.confirmacoes.length > 1 && ` (e mais ${e.confirmacoes.length - 1})`}
+        </p>
+      )}
+      <LinhaDoTempoPassos passos={passos} />
+    </>
+  );
+}
+
+function LinhaDoTempoPassos({ passos }: { passos: { rotulo: string; data: string | null; quem?: string | null; extra?: string }[] }) {
   return (
     <ol className="mt-2 grid gap-x-4 gap-y-1 text-xs sm:grid-cols-2 lg:grid-cols-3">
       {passos.map((p) => (

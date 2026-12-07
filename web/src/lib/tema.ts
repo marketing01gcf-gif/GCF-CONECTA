@@ -1,22 +1,23 @@
 import type { CSSProperties } from 'react';
 
 /**
- * Cores do tema que precisam de valor literal (gráficos SVG do Recharts e marcadores do calendário).
- * Espelham os tokens de web/src/index.css; se mudar um lá, mude aqui e rode `npm run contraste`.
+ * Cores do tema usadas fora das classes (gráficos SVG do Recharts e marcadores do calendário). São referências às
+ * variáveis de web/src/index.css, então seguem o tema claro ou escuro sozinhas (ajustes do supervisor, item 9);
+ * os valores ficam só no CSS e `npm run contraste` confere os dois temas.
  *
- * Séries: slots 1–3 da paleta categórica validada (azul, laranja, verde-água), nos degraus para
- * fundo escuro. Validadas na superfície dos cartões (#111b2e) com todos os pares (daltonismo e
- * visão normal) e contraste >= 3:1 contra o fundo, a superfície e a superfície elevada (DECISOES D135).
+ * Séries: slots 1–3 da paleta categórica validada (azul, laranja, verde-água), no degrau de cada tema. Validadas
+ * com todos os pares (daltonismo e visão normal) e contraste >= 3:1 contra o fundo, a superfície e a superfície
+ * elevada do tema (DECISOES D135; tema claro: ajustes do supervisor).
  */
-export const SERIE = ['#338ced', '#e76624', '#00a888'] as const;
+export const SERIE = ['var(--color-serie-1)', 'var(--color-serie-2)', 'var(--color-serie-3)'] as const;
 
 export const CORES_GRAFICO = {
-  superficie: '#111b2e',
-  superficieElevada: '#1a2740',
-  grade: '#26354f', // = borda (linha fina, recessiva)
-  eixo: '#5d73a0', // = borda-forte
-  tinta: '#f1f5fb', // = texto
-  tintaSecundaria: '#a9b7cd', // = texto-secundario
+  superficie: 'var(--color-superficie)',
+  superficieElevada: 'var(--color-superficie-elevada)',
+  grade: 'var(--color-borda)', // linha fina, recessiva
+  eixo: 'var(--color-borda-forte)',
+  tinta: 'var(--color-texto)',
+  tintaSecundaria: 'var(--color-texto-secundario)',
 } as const;
 
 /**

@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { NOME_OUTRO_DOCUMENTO } from '@shared/dominio';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { api, mensagemErro } from '../../../lib/api';
@@ -8,13 +10,34 @@ import { useTiposDocumento } from './SolicitacoesRotina';
 
 type TipoDoc = { id: string; nome: string; descricao: string | null; ativo: boolean; sistema: boolean };
 
-/** Catálogo de tipos de documento + documentos padrão de cada tipo de rotina. */
+/** Documentos padrão de cada tipo de rotina (o catálogo de tipos fica em Cadastros → Tipos de documento). */
 export function DocumentosPadrao() {
+  return (
+    <div className="space-y-3">
+      <p className="text-sm text-texto-secundario">
+        Os tipos de documento (a lista do que a equipe pode pedir ao cliente) ficam em{' '}
+        <Link to="/interno/tipos-documento" className="link">
+          Cadastros → Tipos de documento
+        </Link>
+        .
+      </p>
+      <div className="max-w-3xl">
+        <PadroesPorRotina />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Lista cadastrável dos tipos de documento que a equipe pode pedir ao cliente (Gestora e Admin).
+ * Inativar tira o tipo dos novos pedidos; os pedidos já feitos continuam valendo.
+ */
+export function CatalogoTiposDocumento() {
   const tipos = useTiposDocumento();
   const [editando, setEditando] = useState<TipoDoc | 'novo' | null>(null);
   return (
-    <div className="grid gap-5 lg:grid-cols-2">
-      <Cartao titulo="Tipos de documento" semPadding acoes={<Botao tamanho="sm" icone={<Plus className="h-4 w-4" />} onClick={() => setEditando('novo')}>Novo tipo</Botao>}>
+    <>
+      <Cartao titulo="Tipos de documento" semPadding acoes={<Botao tamanho="sm" icone={<Plus className="h-4 w-4" />} onClick={() => setEditando('novo')} data-testid="novo-tipo-documento">Novo tipo</Botao>}>
         {tipos.isLoading ? (
           <Carregando />
         ) : (
@@ -22,7 +45,7 @@ export function DocumentosPadrao() {
             <table className="tabela">
               <tbody className="divide-y divide-borda">
                 {(tipos.data ?? []).map((t) => (
-                  <tr key={t.id}>
+                  <tr key={t.id} data-testid="tipo-documento">
                     <td>
                       <p className="font-medium">
                         {t.nome} {!t.ativo && <Badge>Inativo</Badge>}
@@ -41,14 +64,14 @@ export function DocumentosPadrao() {
           </TabelaResponsiva>
         )}
       </Cartao>
-      <PadroesPorRotina />
       {editando && <FormTipoDocumento tipo={editando === 'novo' ? undefined : editando} aoFechar={() => setEditando(null)} />}
-    </div>
+    </>
   );
 }
 
 function FormTipoDocumento({ tipo, aoFechar }: { tipo?: TipoDoc; aoFechar: () => void }) {
   const [f, setF] = useState({ nome: tipo?.nome ?? '', descricao: tipo?.descricao ?? '', ativo: tipo?.ativo ?? true });
+  const protegido = tipo?.nome === NOME_OUTRO_DOCUMENTO;
   const qc = useQueryClient();
   const m = useMutation({
     mutationFn: () => (tipo ? api.patch(`/interno/tipos-documento/${tipo.id}`, { ...f, descricao: f.descricao || null }) : api.post('/interno/tipos-documento', { ...f, descricao: f.descricao || null })),
@@ -61,9 +84,10 @@ function FormTipoDocumento({ tipo, aoFechar }: { tipo?: TipoDoc; aoFechar: () =>
     <Modal aberto aoFechar={aoFechar} titulo={tipo ? 'Editar tipo de documento' : 'Novo tipo de documento'} rodape={<><Botao variante="secundario" onClick={aoFechar}>Cancelar</Botao><Botao carregando={m.isPending} disabled={f.nome.trim().length < 2} onClick={() => m.mutate()}>Salvar</Botao></>}>
       <div className="space-y-3">
         {m.error && <Alerta tipo="erro">{mensagemErro(m.error)}</Alerta>}
-        <Campo rotulo="Nome" value={f.nome} onChange={(e) => setF({ ...f, nome: e.target.value })} obrigatorio />
+        <Campo rotulo="Nome" value={f.nome} onChange={(e) => setF({ ...f, nome: e.target.value })} obrigatorio disabled={protegido} />
         <CampoTexto rotulo="Descrição / orientação padrão ao cliente" value={f.descricao} onChange={(e) => setF({ ...f, descricao: e.target.value })} />
-        <Checkbox rotulo="Ativo" checked={f.ativo} onChange={(e) => setF({ ...f, ativo: e.target.checked })} />
+        <Checkbox rotulo="Ativo (aparece na lista ao pedir documento)" checked={f.ativo} onChange={(e) => setF({ ...f, ativo: e.target.checked })} disabled={protegido} />
+        {protegido && <p className="text-xs text-texto-secundario">Este tipo é usado quando o cliente envia um documento por conta própria: só a descrição pode mudar.</p>}
       </div>
     </Modal>
   );

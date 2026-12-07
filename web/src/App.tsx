@@ -32,6 +32,7 @@ const Feriados = lazy(() => import('./pages/interno/Feriados').then((m) => ({ de
 const Painel = lazy(() => import('./pages/interno/Painel').then((m) => ({ default: m.Painel })));
 const VisaoGeral = lazy(() => import('./pages/interno/VisaoGeral').then((m) => ({ default: m.VisaoGeral })));
 const RotinaExecucao = lazy(() => import('./pages/interno/RotinaExecucao').then((m) => ({ default: m.RotinaExecucao })));
+const TiposDocumento = lazy(() => import('./pages/interno/TiposDocumento').then((m) => ({ default: m.TiposDocumento })));
 const ConfigRotinas = lazy(() => import('./pages/interno/rotinas/ConfigRotinas').then((m) => ({ default: m.ConfigRotinas })));
 const Competencias = lazy(() => import('./pages/interno/rotinas/Competencias').then((m) => ({ default: m.Competencias })));
 const Divergencias = lazy(() => import('./pages/interno/Divergencias').then((m) => ({ default: m.Divergencias })));
@@ -195,6 +196,7 @@ export function App() {
             <Route path="/interno/parcelamentos" element={<SomenteInterno><ParcelamentosEmBreve /></SomenteInterno>} />
             <Route path="/interno/monitor-consistencia" element={<SomenteInterno><MonitorConsistenciaEmBreve /></SomenteInterno>} />
             <Route path="/interno/rotinas" element={<SomenteInterno><ConfigRotinas /></SomenteInterno>} />
+            <Route path="/interno/tipos-documento" element={<SomenteInterno cap="rotina.configurar"><TiposDocumento /></SomenteInterno>} />
             <Route path="/interno/competencias" element={<SomenteInterno><Competencias /></SomenteInterno>} />
             <Route path="/interno/empresas" element={<SomenteInterno><Empresas /></SomenteInterno>} />
             <Route path="/interno/empresas/:id" element={<SomenteInterno><EmpresaFicha /></SomenteInterno>} />

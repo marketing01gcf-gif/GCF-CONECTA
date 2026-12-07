@@ -59,7 +59,7 @@ export interface EntradaEtapaDoCliente {
   podeEnviarDocumentos: boolean;
   /** Perfil vê guias e entregas (entrega.visualizar) */
   veEntregas: boolean;
-  /** Pode confirmar o recebimento agora */
+  /** Este perfil ainda tem o recebimento a confirmar (o botão em si só aparece depois de abrir/baixar o documento) */
   podeConfirmar?: boolean;
   /** Há guia esperando a informação de pagamento que este perfil pode dar */
   podeInformarPagamento?: boolean;

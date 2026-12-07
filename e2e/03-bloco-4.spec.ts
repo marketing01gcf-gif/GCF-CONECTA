@@ -177,7 +177,7 @@ test.describe.serial('Bloco 4 — importação de documentos em lote e conferên
     await expect(page.getByLabel(/Documento não localizado/)).not.toBeChecked();
     await page.getByLabel(/Com divergência/).click();
     await expect(page.getByLabel(/Com divergência/)).toBeChecked();
-    await expect(page.locator('tbody tr').first()).toContainText('divergência(s)');
+    await expect(page.getByTestId('linha-empresa').first()).toBeVisible();
     await print(page, '50-fiscal1-painel-com-divergencia');
   });
 

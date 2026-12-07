@@ -1,0 +1,142 @@
+# Como continuar o projeto (passagem de máquina)
+
+Para: quem for retomar o GCF Conecta em outro computador, sem a conversa anterior com o Claude Code. Leia junto com o [`CLAUDE.md`](../CLAUDE.md) da raiz, que tem as regras.
+
+Atualizado em 07/12/2026.
+
+---
+
+## 1. Estado atual
+
+- **O sistema está completo até os ajustes do supervisor:** Blocos 1 a 9, a Simplificação (D219–D236) e os 9 ajustes pedidos depois da apresentação (D237–D251). Está tudo no git, na branch `main`. O repositório não tem remoto: o histórico vai junto com a pasta.
+- **Testes na última rodada (07/12/2026), todos passando:**
+
+  | Verificação | Resultado |
+  |---|---|
+  | `npm run typecheck` | sem erros |
+  | `npm test` (vitest) | 42 arquivos, 367 testes |
+  | `npm run e2e` (Playwright) | 20 roteiros, 111 cenários (cerca de 9 min) |
+  | `npm run contraste` | 147 pares, 0 abaixo do mínimo (73 no tema escuro, 74 no claro, AA) |
+
+- **Pacote de deploy:** `pacote/gcf-conecta-0.1.0-2026-12-07.zip`. A pasta fica fora do git; gere de novo com `npm run pacote`.
+- **Banco de demonstração:** `prisma/dev.db` foi recriado pelo seed depois das duas migrations novas.
+  - Backup de antes: `backups-antes-ajustes-supervisor-2026-12-07/`.
+  - Bancos e backups não vão para o git.
+- **Hospedagem decidida, ainda não publicada:** Hostinger + Cloudflare em `https://conecta.grupoconceitofiscal.app.br`. O passo a passo está no README, em "Publicação em produção".
+
+## 2. O que foi feito nesta sessão: os 9 ajustes do supervisor
+
+Os itens foram feitos na ordem, com os testes de cada bloco. Os detalhes de cada decisão estão em `DECISOES.md` → "Ajustes do supervisor depois da apresentação".
+
+| # | Pedido | Como ficou | Decisão |
+|---|---|---|---|
+| 1a | IE e IM na lista de empresas | Colunas "Insc. estadual" e "Insc. municipal" ao lado do Regime, com "—" quando vazias. No celular, aparecem numa linha embaixo da razão social, sem rolagem lateral. | D237 |
+| 1b | Agrupar por grupo | Ligado por padrão. Cada grupo tem um cabeçalho com o nome e a quantidade de empresas, e "Sem grupo" fica no fim. Busca e filtros funcionam antes de agrupar, e a escolha fica salva no navegador. | D238 |
+| 2a | Painel e Minha carteira por empresa | Uma linha por empresa, que abre as rotinas dela, com um alerta resumido ("2 rotinas · 1 pendente do cliente · vence 10/12"). A paginação é por empresa. | D239 |
+| 2b | Um status por rotina | Prioridade: Atrasada > Divergência crítica > Depende do cliente > Em andamento > Disponível > Concluída. O resto vai para o ícone "Detalhes" e a tela da rotina; nada foi apagado. A regra está em `shared/statusPrincipal.ts`. | D240 |
+| 2c | Fiscal sem a coluna "Responsável" | Gestor e Administrador continuam vendo a coluna. | D241 |
+| 3 | Faixa de vencimento | Três contadores clicáveis: Atrasadas, Vencem hoje e Próximos 3 dias. Contam o prazo interno e o vencimento, e o clique filtra a lista.<br>O Fiscal vê a faixa da carteira dele na Minha carteira; Gestor e Admin veem o escritório todo na Gestão.<br>Rota: `GET /api/interno/vencimentos`. | D242 |
+| 4 | Confirmar recebimento | **Como era antes:** abrir ou baixar não confirmava; o botão aparecia logo que a guia era publicada.<br>**Agora:** o botão só aparece depois que a guia foi aberta. O clique grava quem confirmou, a data e a hora, e fica na auditoria. A equipe vê "Recebimento confirmado por (nome) · (data)".<br>Guia de outra empresa → 404. A rota nova entrou na varredura de isolamento de `/api/cliente`. | D243, D244 |
+| 5 | "Próximos prazos" do cliente | Só os pedidos de documento da equipe (com o prazo que ela definiu) e as guias publicadas. O mesmo filtro vale para o Calendário do cliente. A equipe ganhou o campo "Prazo para o cliente" no pedido.<br>Sem nada: "Nenhum prazo pendente com o escritório". | D245, D246 |
+| 6 | Central de documentos dividida | Três seções na mesma página, com atalhos no topo:<br>• "Pedidos do escritório";<br>• "Meus envios" (Em análise / Aceito / Recusado);<br>• "Guias e documentos do escritório".<br>Os tipos de documento agora são cadastrados em **Cadastros → Tipos de documento** (Gestor e Admin), com 8 genéricos no seed. | D247, D248 |
+| 7 | Notificações ao entrar | Uma janela com até 5 não lidas, "Ver todas" e "Marcar como lidas". Abre uma vez por sessão da aba. O cliente vê só as da empresa aberta. | D249 |
+| 8 | Barra inferior no celular | Até 767 px. Itens por perfil, ação principal no meio e "Menu" numa folha que sobe de baixo. A barra respeita a área segura do iPhone. Tablet e computador ficaram iguais. | D250 |
+| 9 | Tema claro/escuro | Claro, Escuro e Automático, no cabeçalho e no Menu do celular. A escolha fica no navegador e o padrão continua escuro. Os mesmos componentes usam variáveis CSS diferentes. O `npm run contraste` confere os dois temas, e o `theme-color` não mudou. | D251 |
+
+Repetições retiradas, como pedido na revisão:
+- a seção "Prazos" da Minha carteira (a faixa substitui);
+- a lista "Entregas atrasadas" da Gestão (os números continuam);
+- o botão de confirmar duplicado quando a rotina tem um documento só.
+
+**Arquivos novos desta sessão:**
+- Migrations aditivas `20261207090000_guia_aberta` e `20261207100000_prazo_pedido_documento`.
+- `shared/statusPrincipal.ts`.
+- `server/src/modules/visaoGeral/vencimentos.service.ts`.
+- Componentes `avisosAoEntrar`, `layout/barraInferior`, `listaPorEmpresa`, `seletorTema` e `vencimentos`.
+- `web/src/lib/preferenciaTema.ts` e `web/public/tema-inicial.js`.
+- A tela `TiposDocumento`.
+- O e2e `20-ajustes-supervisor` (prints 260 a 286).
+- Testes vitest:
+  - `confirmarRecebimento`;
+  - `empresasAgrupadas`;
+  - `painelVencimentos`;
+  - `tiposDocumentoCentral`;
+  - `statusPrincipal`.
+
+## 3. O que ficou pendente
+
+**Depende do supervisor ou de outras pessoas** (detalhes em `docs/PILOTO.md`, seção 0):
+- **P1:** tipo de plano da Hostinger ("Aplicação Node.js" ou VPS) e os dados da conta em `.env.producao.exemplo`.
+- **P2:** dados do SMTP e do remetente (`SMTP_*`, `SMTP_FROM`, `EMAIL_TESTE`).
+- **P3:** lista das 5 a 10 empresas do piloto e dos usuários de cada cliente.
+- **P4:** arquivo original da logo (PNG transparente ou SVG). Hoje a imagem é provisória.
+- Quem será o Administrador do portal e a data de início do piloto.
+- **Lista real dos tipos de documento:** vem do responsável do fiscal. Cadastre pela tela **Cadastros → Tipos de documento**, não no código nem no seed.
+
+**Técnico (conhecido, sem urgência):**
+- O e2e `13-grupo-dividido` depende dos roteiros anteriores (o 01 monta as exceções do grupo). Ele passa na suíte completa e falha se rodar sozinho. Isso já era assim antes desta sessão.
+- Fora do escopo, a pedido: PWA (é de outra pessoa), WhatsApp, integração direta com o gestor/Domínio, parcelamentos detalhados e monitor de consistência fiscal. Os dois últimos aparecem como "Em breve" no menu.
+
+**Próximo passo sugerido:** mostrar as telas ao supervisor (roteiro em `docs/ROTEIRO_VERIFICACAO.md`, linhas 1.x a 5.x atualizadas) e, com os PENDENTES respondidos, seguir `docs/PILOTO.md`.
+
+## 4. Decisões que mais pesam no dia a dia
+
+A lista completa, numerada, está em `DECISOES.md`. A próxima decisão é a **D252**.
+
+- **Isolamento:** recurso de outra empresa responde **404**, nunca 403, para não revelar que existe. Toda rota nova de `/api/cliente` entra em `server/tests/isolamento.empresas.test.ts`.
+- **O cliente nunca vê status internos.** Ele vê só as etapas na linguagem dele: Enviar documentos, Escritório trabalhando, Guia disponível, Concluído.
+- **Tema:** quem nunca escolheu fica no escuro. Cor nova só como token em `web/src/index.css`, nos dois temas, e precisa passar no `npm run contraste`.
+- **Celular:** a barra inferior vai até 767 px; o tablet (768 a 1023 px) usa a gaveta; o computador, o menu lateral. Alvos de toque têm no mínimo 44x44 px, e nada pode ter rolagem lateral de 360 a 1920 px (o e2e `11-responsividade` confere).
+- **Na Central do cliente, "Recusado"** é o "complemento solicitado" pela equipe.
+- **"Outro documento"** (o envio avulso do cliente) não pode ser renomeado nem desativado.
+
+## 5. Montar a outra máquina
+
+Versões usadas aqui: **Node v26.14.0** e **npm 11.21.3**. O mínimo do projeto é Node 20.19. Use a mesma versão ou uma recente.
+
+Copiando a pasta inteira:
+1. **Não leve `node_modules/` nem `dist/`.** Eles têm binários desta máquina (Prisma, argon2, esbuild). Rode `npm install` na nova máquina; ele também gera o Prisma Client.
+2. **O `.env` vai junto com a pasta** (fica fora do git). Sem ele, copie `.env.example` para `.env` e gere uma `CHAVE_CRIPTOGRAFIA` nova. Nesse caso recrie o banco de demonstração (passo 4), porque os segredos de MFA do banco antigo foram cifrados com a chave antiga.
+3. **`amostras-das/` tem guias REAIS de clientes.** Só leve se precisar do `npm run das:diagnostico`; o resto do sistema não usa essa pasta. As pastas `backups-*`, `storage*` e `pacote/` também são opcionais.
+4. Banco de demonstração novo: `npx prisma migrate deploy` e depois `npm run seed`. O seed apaga o banco configurado, então faça antes uma cópia do `prisma/dev.db` que existir.
+5. Suba com `npm run dev` (ou `npm run dev:reiniciar`) e abra http://localhost:5173.
+   - Equipe: `/equipe/login`. Clientes: `/login`.
+   - Senha de todos os usuários do seed: `Gcf@2026Teste`. A tabela de e-mails está no README.
+6. Para conferir, rode `npm run typecheck`, `npm test` e `npm run contraste`. Se quiser, rode também o `npm run e2e`; na primeira vez, instale o navegador com `npx playwright install chromium`.
+
+Clonando pelo git em vez de copiar: o clone vem sem `.env`, bancos e arquivos. Siga os passos 2, 4 e 5.
+
+## 6. Comandos do dia a dia
+
+| Comando | Para quê |
+|---|---|
+| `npm run dev` | API (porta 3000) + interface (porta 5173) |
+| `npm run dev:reiniciar` | Encerra **só** os Node deste projeto, regenera o Prisma Client e sobe o dev. Opções: `-- -NovaJanela`, `-- -SemIniciar`, `-- -Simular`. |
+| `npm run typecheck` | Tipos do servidor e da interface |
+| `npm test` | Vitest (banco próprio `prisma/test.db`) |
+| `npm run e2e` | Build + Playwright (banco próprio `prisma/e2e.db`, porta 3100). Prints em `e2e/prints/`, logs em `e2e/logs/`. |
+| `npx playwright test e2e/20-ajustes-supervisor.spec.ts` | Um roteiro só (rode antes `npm run build`) |
+| `npm run contraste` | Contraste dos dois temas (`-- --markdown` gera a tabela) |
+| `npx prisma migrate dev --name <nome>` | Migration nova, **só aditiva** |
+| `npx prisma migrate deploy` + `npm run seed` | Recriar o banco de demonstração (com backup antes) |
+| `npm run pacote` | Build + ZIP de deploy em `pacote/` |
+| `npm run backup` / `backup:listar` / `backup:restaurar -- <pasta>` | Backup e restauração (precisa do build) |
+| `npm run verificar-producao` | Confere a configuração de produção sem mostrar segredos |
+
+Ao terminar cada bloco de trabalho:
+1. Rode o vitest e os e2e do bloco.
+2. Atualize `DECISOES.md`, `README.md`, `docs/API.md` e `docs/ROTEIRO_VERIFICACAO.md`, se aplicável.
+3. Ao fim de tudo, rode `typecheck`, `test`, `e2e`, `contraste` e `pacote`.
+
+## 7. Regras de segurança do projeto
+
+As regras completas, com as pegadinhas do Windows, estão no [`CLAUDE.md`](../CLAUDE.md). O essencial:
+
+1. **Isolamento por empresa:** uma empresa nunca vê, recebe nem altera dados de outra. Isso vale para rotas, notificações (`?empresaId=`), downloads e e-mails.
+2. **Nenhum dado real** em código, testes, seed, prints, documentação ou git. Use só dados sintéticos. Nada de `amostras-das/` sai da pasta, e o CNPJ vai mascarado em qualquer saída.
+3. **Não mexer no PWA/manifest** (nem no `theme-color`) **nem no TEXTO dos e-mails** (`server/src/modules/notificacoes/templates.ts`). São de outras pessoas.
+4. **Evoluir, não reconstruir.** As migrations são só aditivas.
+5. **Reiniciar com `npm run dev:reiniciar`.** Nunca encerre todos os `node.exe`.
+6. **Nunca** use `prisma migrate reset` / `npm run db:reset` sem autorização explícita. Faça backup do `dev.db` antes de recriar.
+7. **Commit só quando pedido.** Nunca versione `.env`, bancos, `storage*`, backups, pacotes ou `amostras-das/` (o `.gitignore` já cobre).
+8. As credenciais do seed **nunca** vão para produção; o seed se recusa a rodar com `NODE_ENV=production`.

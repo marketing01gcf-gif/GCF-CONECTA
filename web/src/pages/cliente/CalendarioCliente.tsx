@@ -19,7 +19,8 @@ export function CalendarioCliente() {
     placeholderData: (anterior, consultaAnterior) => (consultaAnterior?.queryKey[2] === empresaId ? anterior : undefined),
   });
 
-  const tipos: EventoCalendario['tipo'][] = ['VENCIMENTO'];
+  // Só o que a equipe adicionou ou publicou: pedidos de documento (prazo da equipe) e guias publicadas
+  const tipos: EventoCalendario['tipo'][] = [];
   if (temNaEmpresa(empresaId, 'documento.visualizar')) tipos.push('PRAZO_DOCUMENTOS');
   if (temNaEmpresa(empresaId, 'entrega.visualizar')) tipos.push('ENTREGA_DISPONIVEL', 'GUIA_VENCE');
 

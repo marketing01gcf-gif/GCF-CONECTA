@@ -186,7 +186,7 @@ export function Indicadores() {
                   <CartesianGrid vertical={false} stroke={GRADE} />
                   <XAxis dataKey="competencia" tick={{ fontSize: 12, fill: TINTA_SECUNDARIA }} axisLine={{ stroke: EIXO }} tickLine={false} />
                   <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: TINTA_SECUNDARIA }} axisLine={false} tickLine={false} />
-                  <Tooltip {...DICA_GRAFICO} cursor={{ fill: 'rgba(255,255,255,0.05)' }} formatter={(v) => [`${v} rotina(s)`, 'Documentação após o prazo']} />
+                  <Tooltip {...DICA_GRAFICO} cursor={{ fill: CORES_GRAFICO.tinta, fillOpacity: 0.06 }} formatter={(v) => [`${v} rotina(s)`, 'Documentação após o prazo']} />
                   <Bar dataKey="atrasoDocs" name="Documentação após o prazo" fill={SERIE[0]} radius={[4, 4, 0, 0]} maxBarSize={36}>
                     <LabelList dataKey="atrasoDocs" position="top" style={{ fontSize: 11, fill: TINTA_SECUNDARIA }} />
                   </Bar>

@@ -4,7 +4,7 @@ import { assinar, emitir, type EventosDominio } from '../src/lib/eventos';
 import { garantirCatalogoPadrao } from '../src/modules/rotinas/catalogo';
 import { importarDeFonte, type FonteEmpresas } from '../src/modules/empresas/importacao.service';
 import { calcularDigitosCnpj } from '../../shared/cnpj';
-import { PDF, criarEmpresa, criarUsuario, limparBanco, logar, vincular } from './helpers';
+import { PDF, abrirEntregasDaRotina, criarEmpresa, criarUsuario, limparBanco, logar, vincular } from './helpers';
 
 const esperar = () => new Promise((r) => setTimeout(r, 20));
 
@@ -45,6 +45,7 @@ describe('Pontos de extensão para integrações', () => {
     await admin.post(`/api/interno/rotinas/${rc.id}/status`, { para: 'EM_ANDAMENTO' });
     await admin.upload(`/api/interno/rotinas/${rc.id}/entregas`, { nome: 'guia.pdf', conteudo: PDF }, { tipo: 'GUIA', titulo: 'DAS' });
     const cli = await logar('cli@eventos.test');
+    await abrirEntregasDaRotina(cli, e.id, rc.id);
     await cli.post(`/api/cliente/empresas/${e.id}/rotinas/${rc.id}/confirmar`);
     await esperar();
     expect(eventos).toEqual(['competencia.aberta', 'rotina.statusAlterado', 'entrega.publicada', 'entrega.recebimentoConfirmado']);

@@ -60,6 +60,8 @@ test.describe.serial('8.5 — Grupo dividido: manter, reorganizar ou continuar m
     // Ficha do grupo: responsável único, todas as empresas seguem o grupo; histórico com o motivo
     await page.goto('/interno/grupos');
     await page.getByRole('row', { name: new RegExp(GRUPO) }).getByRole('link', { name: GRUPO }).click();
+    // Espera a ficha abrir: a lista de grupos também tem selos "Responsável único" (o seed tem mais de um grupo)
+    await expect(page.getByRole('heading', { level: 1, name: GRUPO })).toBeVisible();
     await expect(page.getByText('Responsável único')).toBeVisible();
     await expect(page.getByText('Responsável do grupo: Bruno Fiscal')).toBeVisible();
     await expect(page.getByText('Exceção autorizada')).toHaveCount(0);

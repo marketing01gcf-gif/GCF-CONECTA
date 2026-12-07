@@ -4,7 +4,7 @@ import { garantirCatalogoPadrao } from '../src/modules/rotinas/catalogo';
 import { garantirTiposDocumentoPadrao } from '../src/modules/documentos/catalogo';
 import { DESCRICAO_STATUS_ROTINA, ROTULO_STATUS_ROTINA } from '../../shared/dominio';
 import { ETAPAS_DO_CLIENTE } from '../../shared/etapaCliente';
-import { ClienteHttp, PDF, criarEmpresa, criarUsuario, limparBanco, logar, vincular } from './helpers';
+import { ClienteHttp, PDF, abrirEntregasDaRotina, criarEmpresa, criarUsuario, limparBanco, logar, vincular } from './helpers';
 
 /**
  * Tela do cliente pelos 4 passos dele (shared/etapaCliente.ts): Enviar documentos → Escritório trabalhando →
@@ -96,7 +96,8 @@ describe('Etapa do cliente (4 passos) e inscrições da empresa', () => {
     // Calendário: passo do cliente, nunca o status interno
     const cal = (await resp.get(`/api/cliente/empresas/${alfa.id}/calendario?${PERIODO}`)).body as { rotinaId: string; tipo: string; etapa: string; concluido: boolean }[];
     const daRotina = cal.filter((e) => e.rotinaId === rotinaId);
-    expect(daRotina.length).toBeGreaterThan(0);
+    // Prazos automáticos da rotina (vencimento, "enviar documentos" da configuração) não aparecem ao cliente
+    expect(daRotina.some((e) => e.tipo === 'VENCIMENTO')).toBe(false);
     expect(daRotina.every((e) => (ETAPAS_DO_CLIENTE as readonly string[]).includes(e.etapa))).toBe(true);
     const prazo = daRotina.find((e) => e.tipo === 'PRAZO_DOCUMENTOS');
     if (prazo) expect(prazo).toMatchObject({ etapa: 'ENVIAR_DOCUMENTOS', concluido: false });
@@ -142,7 +143,11 @@ describe('Etapa do cliente (4 passos) e inscrições da empresa', () => {
     const r = await etapaNoPainel(resp);
     expect(r).toMatchObject({ etapa: 'GUIA_DISPONIVEL', numero: 3, titulo: 'Guia disponível', acao: 'BAIXAR', dependeDeVoce: true });
     expect(r.proximoPasso).toMatch(/^Baixe a guia/);
+    // Abrir/baixar não confirma; o botão "Confirmar recebimento" só aparece depois que a guia foi aberta
+    expect((await dashboard(resp)).rotinas[0].podeConfirmar).toBe(false);
+    await abrirEntregasDaRotina(resp, alfa.id, rotinaId);
     expect((await dashboard(resp)).rotinas[0].podeConfirmar).toBe(true);
+    expect(await etapaNoPainel(resp)).toMatchObject({ etapa: 'GUIA_DISPONIVEL', dependeDeVoce: true });
     expect(await etapaNoPainel(fin)).toMatchObject({ etapa: 'GUIA_DISPONIVEL', acao: 'BAIXAR' });
 
     const ra = await etapaNoPainel(adm);

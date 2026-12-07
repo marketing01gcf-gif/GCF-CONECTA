@@ -137,3 +137,12 @@ export async function vincular(usuarioId: string, empresa: { id: string; cnpj: s
     data: { usuarioId, empresaId: empresa.id, cnpj: empresa.cnpj, perfil, status, origem: 'ESCRITORIO', aprovadoEm: new Date() },
   });
 }
+
+/**
+ * O cliente abre (baixa) os documentos publicados de uma rotina — pré-requisito do "Confirmar recebimento"
+ * (abrir/baixar não confirma sozinho; o botão só aparece depois da abertura).
+ */
+export async function abrirEntregasDaRotina(cliente: ClienteHttp, empresaId: string, rotinaId: string) {
+  const arquivos = await prisma.arquivo.findMany({ where: { empresaId, entrega: { rotinaCompetenciaId: rotinaId, canceladaEm: null, substituidaEm: null } } });
+  for (const a of arquivos) await cliente.get(`/api/cliente/empresas/${empresaId}/arquivos/${a.id}`);
+}

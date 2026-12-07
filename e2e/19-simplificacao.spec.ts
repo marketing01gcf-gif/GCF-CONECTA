@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { entrar, print } from './apoio';
+import { dispensarAvisosAoEntrar, entrar, print } from './apoio';
 
 /**
  * Simplificação depois da revisão do sistema (dados SINTÉTICOS do seed):
@@ -175,6 +175,7 @@ test.describe.serial('Simplificação — perfis, menu, telas únicas e redefini
 
     // Próximo acesso: troca obrigatória antes de qualquer tela
     await page.context().clearCookies();
+    await dispensarAvisosAoEntrar(page);
     await page.goto('/equipe/login');
     await page.getByLabel('E-mail').fill(email);
     await page.getByLabel('Senha').fill(senha);
@@ -202,14 +203,20 @@ test.describe.serial('Simplificação — perfis, menu, telas únicas e redefini
     await entrar(page, 'gestor@gcf.local');
     await page.getByTestId('menu-principal').getByRole('link', { name: 'Empresas', exact: true }).click();
     await expect(page.getByRole('columnheader', { name: 'Regime' })).toBeVisible();
-    await expect(page.getByRole('columnheader', { name: 'Inscrições' })).toBeVisible();
-    const inscricoes = page.getByTestId('inscricoes-empresa');
-    await expect(inscricoes.first()).toContainText('IE');
-    await expect(inscricoes.first()).toContainText('IM');
+    await expect(page.getByRole('columnheader', { name: 'Insc. estadual' })).toBeVisible();
+    await expect(page.getByRole('columnheader', { name: 'Insc. municipal' })).toBeVisible();
+    await expect(page.getByTestId('ie-empresa').first()).toBeVisible();
+    await expect(page.getByTestId('im-empresa').first()).toBeVisible();
+    await expect(page.getByTestId('inscricoes-empresa-celular').first()).toBeHidden();
     await print(page, '250-empresas-ie-im');
-    // Celular: as inscrições viram uma linha do cartão
+    // Celular: IE e IM numa segunda linha embaixo da razão social (as colunas somem do cartão)
     await page.setViewportSize({ width: 390, height: 844 });
-    await expect(inscricoes.first()).toBeVisible();
+    const linhaCelular = page.getByTestId('inscricoes-empresa-celular').first();
+    await expect(linhaCelular).toBeVisible();
+    await expect(linhaCelular).toContainText('IE');
+    await expect(linhaCelular).toContainText('IM');
+    await expect(page.getByTestId('ie-empresa').first()).toBeHidden();
+    expect(await page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')).toBe(true);
     await print(page, '250b-empresas-ie-im-celular');
     await page.setViewportSize({ width: 1366, height: 900 });
 
@@ -224,7 +231,8 @@ test.describe.serial('Simplificação — perfis, menu, telas únicas e redefini
     await page.context().clearCookies();
     await entrar(page, 'fiscal1@gcf.local');
     await page.goto('/interno/empresas');
-    await expect(page.getByRole('columnheader', { name: 'Inscrições' })).toBeVisible();
+    await expect(page.getByRole('columnheader', { name: 'Insc. estadual' })).toBeVisible();
+    await expect(page.getByRole('columnheader', { name: 'Insc. municipal' })).toBeVisible();
   });
 
   test('Cliente: etapas na linguagem dele (Enviar documentos → Escritório trabalhando → Guia disponível → Concluído), sem status internos', async ({ page }) => {

@@ -2,6 +2,7 @@ import type { Request } from 'express';
 import { prisma, type Tx } from '../../lib/prisma';
 import { erro } from '../../lib/erros';
 import { auditar } from '../auditoria/auditoria.service';
+import { NOME_OUTRO_DOCUMENTO } from './catalogo';
 
 // ─────────── Tipos de documento ───────────
 
@@ -10,6 +11,14 @@ export async function listarTiposDocumento() {
 }
 
 export async function salvarTipoDocumento(req: Request, id: string | null, dados: { nome: string; descricao?: string | null; ativo?: boolean }) {
+  if (id) {
+    const atual = await prisma.tipoDocumento.findUnique({ where: { id } });
+    if (!atual) throw erro.naoEncontrado('Tipo de documento não encontrado.');
+    // "Outro documento" é o tipo do envio avulso do cliente: pode mudar a descrição, não o nome nem ser inativado
+    if (atual.nome === NOME_OUTRO_DOCUMENTO && (dados.nome !== atual.nome || dados.ativo === false)) {
+      throw erro.regra(`"${NOME_OUTRO_DOCUMENTO}" é usado no envio avulso do cliente: não pode ser renomeado nem inativado.`);
+    }
+  }
   const duplicado = await prisma.tipoDocumento.findFirst({ where: { nome: dados.nome, ...(id ? { id: { not: id } } : {}) } });
   if (duplicado) throw erro.conflito('Já existe um tipo de documento com este nome.');
   const t = id ? await prisma.tipoDocumento.update({ where: { id }, data: dados }) : await prisma.tipoDocumento.create({ data: dados });

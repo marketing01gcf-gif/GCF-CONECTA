@@ -1,13 +1,13 @@
 import { useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, CheckCircle2, Download, FileUp } from 'lucide-react';
-import { api } from '../../lib/api';
+import { api, mensagemErro } from '../../lib/api';
 import { useAuth } from '../../auth/AuthContext';
 import { formatarData, formatarDataHora, formatarMoeda } from '../../lib/formato';
 import { ROTULO_TIPO_ENTREGA } from '@shared/dominio';
 import type { RotinaCliente } from '../../lib/tiposRotinas';
-import { Badge, Botao, CabecalhoPagina, Cartao, Carregando, cx, EstadoErro, EstadoVazio, ItemDefinicao } from '../../components/ui';
+import { Badge, Botao, CabecalhoPagina, Cartao, Carregando, cx, EstadoErro, EstadoVazio, ItemDefinicao, useToast } from '../../components/ui';
 import { BadgeAtrasada, BadgeEtapaDoCliente, BadgeNovo, BadgeStatusSolicitacao } from '../../components/status';
 import { ArquivosEntregaCliente, BadgeGuiaVencida, PagamentoGuiaCliente } from '../../components/pagamentos';
 import { PassoDoCliente } from '../../components/etapaCliente';
@@ -25,6 +25,16 @@ export function RotinaDetalhe() {
   });
   const confirmar = useConfirmarRecebimento(empresaId);
   const qc = useQueryClient();
+  const toast = useToast();
+  // Ajustes do supervisor (item 4): confirmar o recebimento de UMA guia/documento já aberto
+  const confirmarEntrega = useMutation({
+    mutationFn: (entregaId: string) => api.post(`/cliente/empresas/${empresaId}/entregas/${entregaId}/confirmar`),
+    onSuccess: () => {
+      toast('sucesso', 'Recebimento confirmado. Obrigado!');
+      void qc.invalidateQueries({ queryKey: ['cliente'] });
+    },
+    onError: (e) => toast('erro', mensagemErro(e)),
+  });
   // Bloco 8.6 — abrir a rotina registra a visualização (servidor): o selo "Novo" aparece nesta visita e some na próxima.
   // As listas do cliente (painel e Central) são recarregadas para refletir isso ao voltar.
   const tinhaNovo = !!r?.entregas.some((e) => e.novo);
@@ -44,6 +54,9 @@ export function RotinaDetalhe() {
   const principal = baixaveis.find((e) => e.tipo === 'GUIA') ?? baixaveis[0];
   const arquivoPrincipal = principal?.arquivos[0];
   const totalArquivos = baixaveis.reduce((n, e) => n + e.arquivos.length, 0);
+  // Com um único documento, o "Confirmar recebimento" fica só no próximo passo (sem botão repetido na lista);
+  // com vários, cada guia aberta pode ser confirmada na lista
+  const variosDocumentos = r.entregas.filter((e) => !e.substituida).length > 1;
 
   const acoes = (
     <>
@@ -57,8 +70,8 @@ export function RotinaDetalhe() {
           href={`/api/cliente/empresas/${empresaId}/arquivos/${arquivoPrincipal.id}`}
           download
           className={CLASSE_BAIXAR}
-          // Baixar tira o selo "Novo" (rastreio no servidor): recarrega as listas do cliente logo depois
-          onClick={principal.novo ? () => window.setTimeout(() => void qc.invalidateQueries({ queryKey: ['cliente'] }), 1000) : undefined}
+          // Baixar tira o selo "Novo" e libera o "Confirmar recebimento" (rastreio no servidor): recarrega as telas do cliente logo depois
+          onClick={principal.novo || !principal.aberta ? () => window.setTimeout(() => void qc.invalidateQueries({ queryKey: ['cliente'] }), 1000) : undefined}
         >
           <Download className="h-4 w-4" aria-hidden /> {principal.tipo === 'GUIA' ? 'Baixar a guia' : 'Baixar o documento'}
         </a>
@@ -127,6 +140,7 @@ export function RotinaDetalhe() {
                       </p>
                       <BadgeStatusSolicitacao status={s.status} />
                     </div>
+                    {s.prazo && <p className="mt-0.5 text-xs font-medium text-texto-secundario">Enviar até {formatarData(s.prazo)}</p>}
                     {s.instrucoes && <p className="mt-1 text-sm text-texto-secundario">{s.instrucoes}</p>}
                     {s.status === 'COMPLEMENTO_SOLICITADO' && s.motivoRecusa && <p className="mt-1 text-sm text-perigo">Motivo: {s.motivoRecusa}</p>}
                     {s.arquivos.length > 0 && (
@@ -164,8 +178,13 @@ export function RotinaDetalhe() {
                           </p>
                           <p className="text-xs text-texto-secundario">
                             {ROTULO_TIPO_ENTREGA[e.tipo]} · publicado em {formatarDataHora(e.publicadoEm)}
-                            {e.confirmadaEm && ` · recebimento confirmado em ${formatarDataHora(e.confirmadaEm)}`}
                           </p>
+                          {e.confirmadaEm && (
+                            <p className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-sucesso" data-testid="recebimento-confirmado">
+                              <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />
+                              Recebimento confirmado{e.confirmadaPor ? ` por ${e.confirmadaPor}` : ''} · {formatarDataHora(e.confirmadaEm)}
+                            </p>
+                          )}
                         </div>
                         <div className="text-right text-sm">
                           {e.valorCentavos !== null && <p className="font-semibold text-texto">{formatarMoeda(e.valorCentavos)}</p>}
@@ -173,8 +192,26 @@ export function RotinaDetalhe() {
                         </div>
                       </div>
                       {e.observacao && <p className="mt-1 text-sm text-texto-secundario">{e.observacao}</p>}
-                      <div className="mt-2 flex flex-wrap gap-2">
+                      <div className="mt-2 flex flex-wrap items-center gap-2">
                         <ArquivosEntregaCliente empresaId={empresaId} entrega={e} compacto />
+                        {/* Abrir ou baixar não confirma: o botão aparece depois que o documento foi aberto ao menos uma vez */}
+                        {e.podeConfirmar && (variosDocumentos || !r.podeConfirmar) && (
+                          <Botao
+                            tamanho="sm"
+                            variante="sucesso"
+                            icone={<CheckCircle2 className="h-4 w-4" />}
+                            carregando={confirmarEntrega.isPending && confirmarEntrega.variables === e.id}
+                            onClick={() => confirmarEntrega.mutate(e.id)}
+                            data-testid="confirmar-recebimento-entrega"
+                          >
+                            Confirmar recebimento
+                          </Botao>
+                        )}
+                        {!e.aberta && !e.confirmadaEm && !e.substituida && !e.bloqueio && temNaEmpresa(empresaId, 'entrega.confirmar') && (
+                          <span className="text-xs text-texto-secundario" data-testid="abrir-para-confirmar">
+                            Abra ou baixe o documento para confirmar o recebimento.
+                          </span>
+                        )}
                       </div>
                       <PagamentoGuiaCliente empresaId={empresaId} entrega={e} />
                     </li>

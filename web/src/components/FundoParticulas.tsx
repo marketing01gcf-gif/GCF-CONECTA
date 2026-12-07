@@ -1,6 +1,7 @@
 import { useEffect, useRef, type RefObject } from 'react';
 import { REDE, ajustarParticulas, avancar, hexParaRgb, ligacoes, opacidadeLigacao, type Particula, type Ponto } from '../lib/redeParticulas';
 import { VEU_TELA_PUBLICA } from '../lib/tema';
+import { useTema } from '../lib/preferenciaTema';
 
 /** O véu cobre a área protegida e esmaece nesta margem em volta dela (px). */
 const MARGEM_VEU_PX = 80;
@@ -18,6 +19,8 @@ const MARGEM_VEU_PX = 80;
  */
 export function FundoParticulas({ protegido }: { protegido?: RefObject<HTMLElement | null> }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  // A cor da rede é a "destaque" do tema em uso: ao trocar de tema, a rede é refeita com a cor nova
+  const { aplicado: tema } = useTema();
 
   useEffect(() => {
     const canvas = ref.current;
@@ -177,7 +180,7 @@ export function FundoParticulas({ protegido }: { protegido?: RefObject<HTMLEleme
       document.removeEventListener('visibilitychange', atualizarEstado);
       movimentoReduzido.removeEventListener('change', atualizarEstado);
     };
-  }, [protegido]);
+  }, [protegido, tema]);
 
   return <canvas ref={ref} aria-hidden="true" data-testid="fundo-particulas" className="pointer-events-none fixed inset-0 h-full w-full" />;
 }

@@ -8,6 +8,8 @@ import { ProvedorToast } from './components/ui';
 import { App } from './App';
 import { LimiteErro } from './components/TelasSistema';
 import './index.css';
+// Tema claro/escuro escolhido (aplicado antes por /tema-inicial.js; aqui acompanha o sistema e outras abas)
+import './lib/preferenciaTema';
 
 // Bloco 9: erros inesperados do navegador vão para o registro da /saude (a tela continua com mensagens em português)
 window.addEventListener('error', (e) => reportarErroTela(e.error ?? e.message));

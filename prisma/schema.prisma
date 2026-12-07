@@ -328,6 +328,9 @@ model SolicitacaoDocumento {
   instrucoes          String?
   obrigatorio         Boolean           @default(true)
   avulsa              Boolean           @default(false)
+  /// Prazo definido pela equipe para o cliente enviar (pedidos criados pela equipe). É o que aparece em
+  /// "Próximos prazos" e no calendário do cliente; os prazos automáticos das rotinas não aparecem para ele.
+  prazo               DateTime?
   /// ESCRITORIO (configuração ou pedido da equipe) | CLIENTE (envio avulso do cliente)
   origem              String            @default("ESCRITORIO")
   /// PENDENTE | EM_ANALISE | ACEITO | COMPLEMENTO_SOLICITADO
@@ -713,6 +716,9 @@ model Entrega {
   baixadaPorId             String?
   baixadaPor               Usuario?             @relation("EntregaBaixadaPor", fields: [baixadaPorId], references: [id], onDelete: SetNull)
   downloads                Int                  @default(0)
+  /// Primeira vez que o cliente ABRIU o arquivo (pré-visualizar ou baixar). Só depois disso aparece "Confirmar recebimento".
+  /// (Abrir o detalhe da rotina marca visualizadaEm, mas não abre a guia.)
+  abertaEm                 DateTime?
 
   arquivos     Arquivo[]
   confirmacoes ConfirmacaoRecebimento[]

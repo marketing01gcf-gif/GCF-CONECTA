@@ -249,7 +249,7 @@ function PagamentosPendentes({ empresaId, guias, pendentes, vencidas }: { empres
 
 const ROTULO_PEDIDO = { ABERTO: 'Aguardando o escritório', ATENDIDO: 'Atendido', ENCERRADO: 'Encerrado' } as const;
 const COR_PEDIDO = { ABERTO: 'ambar', ATENDIDO: 'verde', ENCERRADO: 'cinza' } as const;
-const ROTULO_PRAZO = { VENCIMENTO: 'Vencimento fiscal', PRAZO_DOCUMENTOS: 'Envio de documentos', GUIA_VENCE: 'Vencimento da guia' } as const;
+const ROTULO_PRAZO = { PRAZO_DOCUMENTOS: 'Documento pedido pelo escritório', GUIA_VENCE: 'Vencimento da guia' } as const;
 
 /**
  * Bloco 7 — documentos recentes, próximos prazos (30 dias), pendências e solicitações (todas as competências).
@@ -288,20 +288,30 @@ function PainelDoCliente({ empresaId, painel, veEntregas, veDocumentos }: { empr
 
       <BlocoPainel titulo="Próximos prazos (30 dias)" icone={<CalendarClock />} testid="proximos-prazos" acao={<Link to={`/empresas/${empresaId}/calendario`} className="text-xs link">Calendário</Link>}>
         {prazos.length === 0 ? (
-          <p className="px-4 py-5 text-sm text-texto-secundario">Nenhum prazo nos próximos 30 dias.</p>
+          <p className="px-4 py-5 text-sm text-texto-secundario" data-testid="sem-prazos">Nenhum prazo pendente com o escritório</p>
         ) : (
           <ul className="divide-y divide-borda">
             {prazos.map((p, i) => (
               <li key={`${p.tipo}-${p.rotinaId}-${i}`} className="flex items-start gap-3 px-4 py-2.5">
-                <span className={cx('w-12 shrink-0 rounded-md py-1 text-center text-xs font-semibold tabular-nums ring-1', p.concluido ? 'bg-superficie-elevada text-texto-secundario ring-borda' : 'bg-destaque-suave text-destaque ring-destaque/40')}>
+                <span
+                  className={cx(
+                    'w-12 shrink-0 rounded-md py-1 text-center text-xs font-semibold tabular-nums ring-1',
+                    p.concluido ? 'bg-superficie-elevada text-texto-secundario ring-borda' : p.atrasado ? 'bg-perigo-fundo text-perigo ring-perigo/40' : 'bg-destaque-suave text-destaque ring-destaque/40',
+                  )}
+                >
                   {formatarData(p.data).slice(0, 5)}
                 </span>
                 <span className="min-w-0">
-                  <Link to={`/empresas/${empresaId}/rotinas/${p.rotinaId}`} className="block text-sm font-medium text-texto hover:text-destaque-hover">
+                  <Link
+                    to={p.tipo === 'PRAZO_DOCUMENTOS' ? `/empresas/${empresaId}/documentos` : `/empresas/${empresaId}/rotinas/${p.rotinaId}`}
+                    className="block text-sm font-medium text-texto hover:text-destaque-hover"
+                    data-testid="prazo-cliente"
+                  >
                     {p.titulo}
                   </Link>
                   <span className="text-xs text-texto-secundario">
                     {ROTULO_PRAZO[p.tipo]}
+                    {p.atrasado && <span className="font-medium text-perigo"> · prazo vencido</span>}
                     {p.valorCentavos !== null && ` · ${formatarMoeda(p.valorCentavos)}`}
                     {p.concluido && ' · concluído'}
                   </span>

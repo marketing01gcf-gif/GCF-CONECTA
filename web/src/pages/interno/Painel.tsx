@@ -1,17 +1,15 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { AlarmClock, Building2, CheckCircle2, ClipboardCheck, FileSearch, FileUp, FolderInput, Hourglass, PackageCheck, Scale, Search, Send, TriangleAlert } from 'lucide-react';
+import { AlarmClock, Building2, CheckCircle2, ClipboardCheck, FileSearch, FileUp, FolderInput, Hourglass, PackageCheck, Scale, Search, Send } from 'lucide-react';
 import { api, qs } from '../../lib/api';
 import { useAuth } from '../../auth/AuthContext';
-import { formatarCnpj, formatarData } from '../../lib/formato';
-import { DESCRICAO_RECONCILIACAO, FILTROS_RECONCILIACAO, REGIMES, ROTULO_RECONCILIACAO, ROTULO_REGIME, ROTULO_STATUS_ROTINA, STATUS_ROTINA, type FiltroReconciliacao, type Regime } from '@shared/dominio';
+import { DESCRICAO_RECONCILIACAO, FILTROS_RECONCILIACAO, REGIMES, ROTULO_RECONCILIACAO, ROTULO_REGIME, ROTULO_STATUS_ROTINA, STATUS_ROTINA, type FiltroReconciliacao } from '@shared/dominio';
 import type { LinhaPainel, TipoRotina } from '../../lib/tiposRotinas';
 import { useCompetencias, chave } from '../../lib/competencias';
-import { Badge, Botao, CabecalhoPagina, Carregando, Checkbox, cx, EstadoErro, EstadoVazio, Paginacao, TabelaResponsiva, Dica, PainelFiltros } from '../../components/ui';
-import { BadgeAtrasada, BadgeEtapa, BadgeStatusRotina } from '../../components/status';
+import { Botao, CabecalhoPagina, Carregando, Checkbox, EstadoErro, EstadoVazio, Paginacao, TabelaResponsiva, Dica, PainelFiltros } from '../../components/ui';
 import { ModalDisponibilizarLote } from '../../components/entregas';
-import { BadgeGravidade } from '../../components/divergencias';
+import { CelulasRotinaSimples, ListaPorEmpresa } from '../../components/listaPorEmpresa';
 import { CartaoResumo } from '../cliente/Dashboard';
 import { useEquipe } from './Empresas';
 
@@ -20,7 +18,11 @@ interface RespostaPainel {
   resumo: { empresas: number; rotinas: number; porStatus: Record<string, number>; atrasadasCliente: number; atrasadasInterno: number; novosArquivos: number; prontosParaEnvio: number; documentoNaoLocalizado: number; comDivergencia: number; proximasDaRecomendada: number; semMovimento?: number; mesesSemMovimento?: number } | null;
   itens: LinhaPainel[];
   total: number;
+  /** Só no painel agrupado */
+  totalEmpresas?: number;
 }
+
+const CHAVE_AGRUPAR = 'gcf:painel:agrupar';
 
 const PARAMS = ['competencia', 'tipoRotinaId', 'status', 'responsavelId', 'regime', 'minhaCarteira', 'novosArquivos', 'prazoDias', 'atrasadas', 'aguardandoCliente', 'prontoParaEnvio', 'documentoNaoLocalizado', 'comDivergencia', 'proximasDaRecomendada', 'reconciliacao', 'semMovimento', 'busca', 'ordenar'] as const;
 
@@ -39,11 +41,42 @@ export function Painel() {
   const equipe = useEquipe();
   const tipos = useQuery({ queryKey: ['interno', 'tipos-rotina'], queryFn: () => api.get<TipoRotina[]>('/interno/tipos-rotina'), staleTime: 300_000 });
 
+  // Agrupar por empresa (ligado por padrão; a escolha fica salva neste navegador). Agrupado, a página conta empresas.
+  const [agrupar, setAgrupar] = useState(() => localStorage.getItem(CHAVE_AGRUPAR) !== 'nao');
+  const porPagina = agrupar ? 20 : 30;
+  // O Fiscal não vê a coluna "Responsável" (a carteira é dele); Gestor e Administrador continuam vendo
+  const mostrarResponsavel = sessao?.usuario.perfilInterno !== 'FISCAL';
+
   const { data, isLoading, error, refetch, isFetching } = useQuery({
-    queryKey: ['interno', 'painel', f, minhaCarteira, pagina],
-    queryFn: () => api.get<RespostaPainel>(`/interno/painel${qs({ ...f, minhaCarteira: minhaCarteira ? 'true' : '', pagina, porPagina: 30 })}`),
+    queryKey: ['interno', 'painel', f, minhaCarteira, pagina, agrupar],
+    queryFn: () => api.get<RespostaPainel>(`/interno/painel${qs({ ...f, minhaCarteira: minhaCarteira ? 'true' : '', agrupar: agrupar ? 'true' : '', pagina, porPagina })}`),
     placeholderData: (anterior) => anterior,
   });
+  const alternarSelecao = (id: string) =>
+    setSelecionadas((atual) => {
+      const n = new Set(atual);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
+  const prontas = (data?.itens ?? []).filter((l) => l.prontasParaEnvio > 0);
+  const caixaSelecionarPagina = (
+    <input
+      type="checkbox"
+      aria-label="Selecionar as rotinas desta página com documento pronto"
+      checked={prontas.length > 0 && prontas.every((l) => selecionadas.has(l.id))}
+      onChange={(e) =>
+        setSelecionadas((atual) => {
+          const n = new Set(atual);
+          for (const l of prontas) {
+            if (e.target.checked) n.add(l.id);
+            else n.delete(l.id);
+          }
+          return n;
+        })
+      }
+    />
+  );
 
   const definir = (mudancas: Partial<Record<(typeof PARAMS)[number], string>>) => {
     const novo = new URLSearchParams(sp);
@@ -235,6 +268,24 @@ export function Painel() {
           </Botao>
         </div>
       )}
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <Checkbox
+          rotulo="Agrupar por empresa"
+          checked={agrupar}
+          onChange={(e) => {
+            localStorage.setItem(CHAVE_AGRUPAR, e.target.checked ? 'sim' : 'nao');
+            setAgrupar(e.target.checked);
+            setPagina(1);
+          }}
+          data-testid="agrupar-por-empresa"
+        />
+        {data && (
+          <span className="text-xs text-texto-secundario">
+            {agrupar ? `${data.totalEmpresas ?? 0} empresa(s) · ` : ''}
+            {data.total} rotina(s)
+          </span>
+        )}
+      </div>
       <div className="rounded-xl border border-borda bg-superficie">
         {isLoading ? (
           <Carregando />
@@ -251,119 +302,46 @@ export function Painel() {
           <EstadoVazio icone={<CheckCircle2 className="h-10 w-10" />} titulo="Nenhuma rotina com estes filtros" />
         ) : (
           <>
-            <TabelaResponsiva>
-              <table className="tabela">
-                <thead>
-                  <tr>
-                    {podeDisponibilizar && (
-                      <th className="w-8">
-                        <input
-                          type="checkbox"
-                          aria-label="Selecionar as rotinas desta página com documento pronto"
-                          checked={data.itens.some((l) => l.prontasParaEnvio > 0) && data.itens.filter((l) => l.prontasParaEnvio > 0).every((l) => selecionadas.has(l.id))}
-                          onChange={(e) =>
-                            setSelecionadas((atual) => {
-                              const n = new Set(atual);
-                              for (const l of data.itens.filter((x) => x.prontasParaEnvio > 0)) {
-                                if (e.target.checked) n.add(l.id);
-                                else n.delete(l.id);
-                              }
-                              return n;
-                            })
-                          }
-                        />
-                      </th>
-                    )}
-                    <th>Empresa</th>
-                    <th>Rotina</th>
-                    <th>Responsável</th>
-                    <th>Prazo interno</th>
-                    <th>Vencimento</th>
-                    <th>Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-borda">
-                  {data.itens.map((l) => {
-                    const dependeCliente = l.status === 'AGUARDANDO_CLIENTE';
-                    return (
-                      <tr key={l.id} className={cx(dependeCliente && 'bg-atencao-fundo/45 hover:bg-atencao-fundo/70', l.atraso && 'border-l-4 border-l-perigo-solido')}>
+            {agrupar ? (
+              <ListaPorEmpresa
+                key={`${sp.toString()}|${pagina}`}
+                itens={data.itens}
+                mostrarResponsavel={mostrarResponsavel}
+                selecao={podeDisponibilizar ? { selecionadas, alternar: alternarSelecao } : undefined}
+                cabecalhoSelecao={caixaSelecionarPagina}
+              />
+            ) : (
+              <TabelaResponsiva>
+                <table className="tabela">
+                  <thead>
+                    <tr>
+                      {podeDisponibilizar && <th className="w-8">{caixaSelecionarPagina}</th>}
+                      <th>Empresa</th>
+                      <th>Rotina</th>
+                      {mostrarResponsavel && <th>Responsável</th>}
+                      <th>Prazo interno</th>
+                      <th>Vencimento</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-borda">
+                    {data.itens.map((l) => (
+                      <tr key={l.id} data-testid="linha-rotina">
                         {podeDisponibilizar && (
                           <td>
                             {l.prontasParaEnvio > 0 && (
-                              <input
-                                type="checkbox"
-                                aria-label={`Selecionar ${l.empresa.razaoSocial} — ${l.rotina.nome}`}
-                                checked={selecionadas.has(l.id)}
-                                onChange={() =>
-                                  setSelecionadas((atual) => {
-                                    const n = new Set(atual);
-                                    if (n.has(l.id)) n.delete(l.id);
-                                    else n.add(l.id);
-                                    return n;
-                                  })
-                                }
-                              />
+                              <input type="checkbox" aria-label={`Selecionar ${l.empresa.razaoSocial} — ${l.rotina.nome}`} checked={selecionadas.has(l.id)} onChange={() => alternarSelecao(l.id)} />
                             )}
                           </td>
                         )}
-                        <td>
-                          <Link to={`/interno/rotinas/${l.id}`} className="link">
-                            {l.empresa.razaoSocial}
-                          </Link>
-                          <p className="text-xs text-texto-secundario">
-                            <span className="font-mono">{formatarCnpj(l.empresa.cnpj)}</span>
-                            <span data-testid="regime-empresa-painel"> · {ROTULO_REGIME[l.empresa.regime as Regime] ?? l.empresa.regime}</span>
-                          </p>
-                        </td>
-                        <td>
-                          {l.rotina.nome}
-                          {!!l.documentosPendentes && <p className="text-xs font-medium text-atencao">{l.documentosPendentes} documento(s) pendente(s)</p>}
-                          {!!l.documentosEmAnalise && <p className="text-xs font-medium text-info">{l.documentosEmAnalise} para analisar</p>}
-                        </td>
-                        <td>{l.responsavel?.nome ?? <span className="text-texto-terciario">—</span>}</td>
-                        <td className="whitespace-nowrap">
-                          {formatarData(l.prazoInterno)}
-                          {l.dataRecomendada && (
-                            <p className="text-xs text-texto-secundario" title={l.dataRecomendadaOrigem === 'PREFERENCIA' ? 'Data recomendada pela preferência da empresa' : 'Data recomendada pela regra geral do escritório'}>
-                              Rec.: {formatarData(l.dataRecomendada)}
-                              {l.dataRecomendadaOrigem === 'PREFERENCIA' && ' (preferência)'}
-                            </p>
-                          )}
-                          {l.recomendadaNaoAtendida && <Badge cor="ambar">Preferência não atendida</Badge>}
-                        </td>
-                        <td className="whitespace-nowrap">
-                          {formatarData(l.vencimentoFiscal)}
-                          {l.alertaVencimento && (
-                            <span className="ml-1 inline-flex align-middle text-atencao" data-testid="alerta-vencimento">
-                              <Dica texto={l.alertaVencimento.mensagem} rotulo={`Alerta de vencimento: ${l.alertaVencimento.mensagem}`}>
-                                <TriangleAlert className="h-3.5 w-3.5" aria-hidden />
-                              </Dica>
-                            </span>
-                          )}
-                        </td>
-                        <td>
-                          <div className="flex flex-col items-start gap-1">
-                            <BadgeStatusRotina status={l.status} />
-                            <BadgeEtapa etapa={l.etapa} />
-                            {l.divergenciasAbertas > 0 && (
-                              <Link to={`/interno/rotinas/${l.id}`} title="Divergências abertas" className="inline-flex items-center gap-1">
-                                <BadgeGravidade gravidade={l.divergenciaMaisGrave} />
-                                <span className="text-xs text-texto-secundario">{l.divergenciasAbertas} divergência(s)</span>
-                              </Link>
-                            )}
-                            <BadgeAtrasada motivo={l.atraso} />
-                            {dependeCliente && <Badge cor="ambar">Depende do cliente</Badge>}
-                            {!!l.aguardandoConferencia && <Badge cor="ambar">Guia aguardando conferência</Badge>}
-                            {l.semMovimento && <Badge cor="ambar">Sem movimento há {l.semMovimento.meses} meses</Badge>}
-                          </div>
-                        </td>
+                        <CelulasRotinaSimples l={l} mostrarResponsavel={mostrarResponsavel} />
                       </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </TabelaResponsiva>
-            <Paginacao pagina={pagina} porPagina={30} total={data.total} aoMudar={setPagina} />
+                    ))}
+                  </tbody>
+                </table>
+              </TabelaResponsiva>
+            )}
+            <Paginacao pagina={pagina} porPagina={porPagina} total={agrupar ? (data.totalEmpresas ?? 0) : data.total} aoMudar={setPagina} />
           </>
         )}
       </div>

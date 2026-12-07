@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { validar, z, zBoolQuery, zCompetencia, zId, zPaginacao, zTextoOpcional } from '../../lib/validacao';
+import { validar, z, zBoolQuery, zCompetencia, zId, zPaginacao, zTextoOpcional, zDataDia } from '../../lib/validacao';
 import { requireCap } from '../../middleware/autenticacao';
 import { requireEmpresaAccess } from '../../middleware/empresaAcesso';
 import { erro } from '../../lib/erros';
@@ -58,7 +58,7 @@ rotasDocumentosInterno.post('/solicitacoes/:id/complemento', requireCap('documen
 
 rotasDocumentosInterno.post('/rotinas/:id/solicitacoes', requireCap('documento.solicitar'), async (req, res) => {
   const d = validar(
-    z.object({ tipoDocumentoId: zId, titulo: zTextoOpcional(150), instrucoes: zTextoOpcional(1000), obrigatorio: z.boolean().default(true) }),
+    z.object({ tipoDocumentoId: zId, titulo: zTextoOpcional(150), instrucoes: zTextoOpcional(1000), obrigatorio: z.boolean().default(true), prazo: zDataDia.nullish() }),
     req.body,
   );
   res.status(201).json(await docs.criarSolicitacaoAvulsa(req, String(req.params.id), d));

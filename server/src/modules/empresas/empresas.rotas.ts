@@ -62,6 +62,8 @@ rotasEmpresasInterno.get('/empresas', requireCap('empresa.visualizar'), async (r
       grupoId: zId.optional(),
       responsavelId: zId.optional(),
       minhaCarteira: zBoolQuery,
+      /** Agrupa por grupo empresarial (grupos em ordem alfabética, "Sem grupo" por último) */
+      agrupar: zBoolQuery,
     }),
     req.query,
   );

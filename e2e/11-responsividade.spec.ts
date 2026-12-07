@@ -145,14 +145,14 @@ async function empresaDoCliente(page: Page) {
 
 // Testes independentes (sem .serial): uma tela com problema não impede a varredura das outras
 test.describe('Antes do 8.5 — Central do Financeiro, logo e responsividade', () => {
-  test('Central por perfil: Responsável vê tudo; Financeiro só "Disponibilizados"; Administrativo só os pedidos', async ({ page }) => {
+  test('Central por perfil: Responsável vê tudo; Financeiro só "Guias e documentos do escritório"; Administrativo só os pedidos', async ({ page }) => {
     // Responsável: as duas partes
     await entrar(page, 'responsavel@alfa.local');
     const { empresaId } = await empresaDoCliente(page);
     await page.getByTestId('menu-principal').getByRole('link', { name: 'Central de documentos' }).click();
-    await expect(page.getByRole('heading', { name: 'Documentos solicitados' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Pedidos do escritório' })).toBeVisible();
     await expect(page.getByTestId('disponibilizados')).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Histórico de envios' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Meus envios' })).toBeVisible();
     // Modal no celular: tela inteira
     await page.setViewportSize({ width: 390, height: 844 });
     await page.getByRole('button', { name: 'Enviar outro documento' }).click();
@@ -174,8 +174,8 @@ test.describe('Antes do 8.5 — Central do Financeiro, logo e responsividade', (
     await expect(page.getByTestId('central-so-disponibilizados')).toBeVisible();
     await expect(page.getByTestId('disponibilizados')).toBeVisible();
     await expect(page.getByTestId('disponibilizado').first()).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Documentos solicitados' })).toHaveCount(0);
-    await expect(page.getByRole('heading', { name: 'Histórico de envios' })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Pedidos do escritório' })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Meus envios' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Enviar outro documento' })).toHaveCount(0);
     // Troca de competência pelo seletor da Central
     const seletor = page.getByLabel('Competência');
@@ -191,7 +191,7 @@ test.describe('Antes do 8.5 — Central do Financeiro, logo e responsividade', (
     await entrar(page, 'administrativo@alfa.local');
     await page.goto('/empresas/' + empresaId);
     await page.getByTestId('menu-principal').getByRole('link', { name: 'Central de documentos' }).click();
-    await expect(page.getByRole('heading', { name: 'Documentos solicitados' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Pedidos do escritório' })).toBeVisible();
     await expect(page.getByTestId('disponibilizados')).toHaveCount(0);
     expect((await page.request.get(`/api/cliente/empresas/${empresaId}/documentos/disponibilizados`)).status()).toBe(403);
   });
@@ -224,17 +224,19 @@ test.describe('Antes do 8.5 — Central do Financeiro, logo e responsividade', (
     await page.screenshot({ path: pasta('141-pagina-nao-encontrada-390') });
   });
 
-  test('menu em gaveta no celular: abre pelo botão, foco preso, fecha com Esc, clique fora e ao navegar', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
+  // No celular (até 767 px) o menu vira a barra inferior (ajustes do supervisor, item 8 — e2e/20); no tablet segue a gaveta
+  test('menu em gaveta no tablet: abre pelo botão, foco preso, fecha com Esc, clique fora e ao navegar', async ({ page }) => {
+    await page.setViewportSize({ width: 900, height: 844 });
     await entrar(page, 'gestor@gcf.local');
     await esperarTela(page);
     await expect(page.getByTestId('menu-principal')).toBeHidden(); // menu lateral fixo só a partir de 1024 px
+    await expect(page.getByTestId('barra-inferior')).toBeHidden(); // barra inferior só no celular
     const botao = page.getByTestId('abrir-menu');
     await botao.click();
     const gaveta = page.getByTestId('gaveta');
     await expect(gaveta).toBeVisible();
     await expect(gaveta).toHaveAttribute('aria-modal', 'true');
-    await page.screenshot({ path: pasta('142-menu-gaveta-aberto-390') });
+    await page.screenshot({ path: pasta('142-menu-gaveta-aberto-900') });
 
     // Foco preso: Tab e Shift+Tab não saem da gaveta
     for (let i = 0; i < 30; i++) {
@@ -253,7 +255,7 @@ test.describe('Antes do 8.5 — Central do Financeiro, logo e responsividade', (
     // Clique fora fecha
     await botao.click();
     await expect(gaveta).toBeVisible();
-    await page.mouse.click(375, 600);
+    await page.mouse.click(800, 600);
     await expect(gaveta).toHaveCount(0);
 
     // Navegar fecha
@@ -361,10 +363,10 @@ test.describe('Antes do 8.5 — Central do Financeiro, logo e responsividade', (
         expect(Math.round((await page.getByTestId('menu-lateral').boundingBox())!.y)).toBe(0);
       }
     }
-    // Celular: o menu em gaveta também rola até o último item
+    // Celular: o "Menu" da barra inferior abre a folha, que também rola até o último item
     await page.setViewportSize({ width: 390, height: 520 });
-    await page.getByTestId('abrir-menu').click();
-    const gaveta = page.getByTestId('gaveta');
+    await page.getByTestId('barra-menu').click();
+    const gaveta = page.getByTestId('folha-menu');
     const caixa = (await gaveta.boundingBox())!;
     await page.mouse.move(caixa.x + caixa.width / 2, caixa.y + 200);
     for (let i = 0; i < 6; i++) await page.mouse.wheel(0, 400);

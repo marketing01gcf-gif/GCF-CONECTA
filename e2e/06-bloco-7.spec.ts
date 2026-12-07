@@ -28,7 +28,9 @@ test.describe.serial('Bloco 7 — painéis e indicadores', () => {
     const api = await r.json();
     // Sem números do escritório inteiro: a Gama é da carteira do Bruno
     expect(JSON.stringify(api)).not.toContain('Empresa Gama');
-    const secoes = { guias: 'guiasParaConferir', divergencias: 'divergencias', prazos: 'prazosProximos', documentos: 'documentosParaAnalisar', aguardando: 'aguardandoCliente', pagamentos: 'pagamentosAConferir', pedidos: 'pedidosNovaGuia' } as const;
+    // Os prazos (atrasados, hoje e próximos dias) estão na faixa de vencimento do topo (roteiro 20)
+    await expect(page.getByTestId('faixa-vencimentos')).toBeVisible();
+    const secoes = { guias: 'guiasParaConferir', divergencias: 'divergencias', documentos: 'documentosParaAnalisar', aguardando: 'aguardandoCliente', pagamentos: 'pagamentosAConferir', pedidos: 'pedidosNovaGuia' } as const;
     let comItens = 0;
     for (const [chave, campo] of Object.entries(secoes)) {
       const total = api[campo].total as number;

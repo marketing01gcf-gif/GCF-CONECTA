@@ -97,6 +97,9 @@ async function empresa(dados: { razaoSocial: string; nomeFantasia?: string; cnpj
       uf: 'MA',
       municipio: dados.municipio ?? 'São Luís',
       inscricaoEstadual: dados.regime === 'MEI' ? null : String(120000000 + Math.floor(rnd() * 9999999)),
+      // Inscrição municipal sintética, tirada do próprio CNPJ (sem usar rnd(), para não mudar o resto do seed);
+      // algumas ficam vazias de propósito, para a lista mostrar "—"
+      inscricaoMunicipal: /[05]$/.test(dados.cnpj.slice(0, 8)) ? null : String((Number(dados.cnpj.slice(0, 8)) % 900000) + 100000),
       grupoId: dados.grupoId ?? null,
       responsavelFiscalId: dados.responsavelFiscalId,
       busca: montarBusca({ razaoSocial: dados.razaoSocial, nomeFantasia: dados.nomeFantasia, cnpj: dados.cnpj }),
@@ -535,6 +538,30 @@ async function demonstrarEnvioAvulso(alfaId: string, clienteId: string) {
   });
 }
 
+/**
+ * Ajustes do supervisor (itens 5 e 6) — pedido de documento criado pela EQUIPE, com o prazo que ela definiu:
+ * aparece em "Pedidos do escritório" (Central), em "Próximos prazos" e no calendário do cliente.
+ */
+async function demonstrarPedidoDaEquipe(alfaId: string, fiscalId: string) {
+  const rc = await prisma.rotinaCompetencia.findFirstOrThrow({ where: { empresaId: alfaId, tipoRotina: { codigo: 'SIMPLES_DAS' }, competencia: { ano: 2026, mes: 11 } } });
+  const tipo = await prisma.tipoDocumento.findUniqueOrThrow({ where: { nome: 'Notas fiscais de entrada (XML)' } });
+  await prisma.solicitacaoDocumento.create({
+    data: {
+      rotinaCompetenciaId: rc.id,
+      empresaId: alfaId,
+      competenciaId: rc.competenciaId,
+      tipoDocumentoId: tipo.id,
+      titulo: 'Notas de compra de mercadorias (novembro)',
+      instrucoes: 'Envie os XML das notas de compra do mês, para conferirmos o faturamento.',
+      obrigatorio: false,
+      avulsa: true,
+      origem: 'ESCRITORIO',
+      prazo: somarDias(hoje(), 5),
+      criadoPorId: fiscalId,
+    },
+  });
+}
+
 const padariaId = (outras: { id: string; razaoSocial: string }[]) => outras.find((e) => e.razaoSocial.startsWith('Padaria'))!.id;
 
 /**
@@ -700,6 +727,11 @@ async function main() {
       }),
     );
   }
+  // Segundo grupo (sintético) para a lista de Empresas mostrar o agrupamento: Clínica Bem Viver e Laboratório
+  // Análise Certa, as duas da Ana (o grupo segue o mesmo responsável, sem exceção)
+  const grupoSaude = await prisma.grupoEmpresarial.create({ data: { nome: 'Grupo Saúde Integrada', responsavelFiscalId: ana.id } });
+  await prisma.empresa.updateMany({ where: { id: { in: [outras[2].id, outras[14].id] } }, data: { grupoId: grupoSaude.id } });
+  await prisma.historicoResponsabilidade.create({ data: { alvo: 'GRUPO', grupoId: grupoSaude.id, novoId: ana.id, alteradoPorId: admin.id, origem: 'GRUPO' } });
 
   // ─── Clientes e vínculos (cada CNPJ com seu perfil) ───
   const carlos = await usuario('grupo@cliente.local', 'Carlos Almeida (Adm. do grupo)', 'EXTERNO', null, '98988880000');
@@ -848,6 +880,7 @@ async function main() {
 
   // ─── Bloco 7: envio avulso do cliente (painel do cliente e visão geral da equipe) ───
   await demonstrarEnvioAvulso(alfa.id, respAlfa.id);
+  await demonstrarPedidoDaEquipe(alfa.id, ana.id);
 
   // ─── 8.11: empresas sem movimento (dados sintéticos, como se viessem do sem_movimento.csv) ───
   // uma em alerta (3 competências seguidas) e outra com 2 (abaixo do alerta); o aviso sai na próxima avaliação

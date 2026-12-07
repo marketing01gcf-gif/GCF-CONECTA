@@ -354,14 +354,41 @@ export function Modal({ aberto, aoFechar, titulo, children, rodape, largura = 'm
 
 // ─────────── Gaveta (menu lateral no celular e tablet) ───────────
 /** Painel que desliza da esquerda: fecha com Esc, clique fora e (quem usa) ao navegar; foco preso enquanto aberta. */
-export function Gaveta({ aberto, aoFechar, rotulo, children, className }: { aberto: boolean; aoFechar: () => void; rotulo: string; children: ReactNode; className?: string }) {
+/** Menu em gaveta (lateral) ou, com `lado="baixo"`, numa folha que sobe do rodapé (celular). */
+export function Gaveta({
+  aberto,
+  aoFechar,
+  rotulo,
+  children,
+  className,
+  lado = 'esquerda',
+  testid,
+}: {
+  aberto: boolean;
+  aoFechar: () => void;
+  rotulo: string;
+  children: ReactNode;
+  className?: string;
+  lado?: 'esquerda' | 'baixo';
+  testid?: string;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   useFocoPreso(ref, aberto, aoFechar);
   if (!aberto) return null;
   return (
     <div className={cx('fixed inset-0 z-40', className)}>
       <div className="absolute inset-0 bg-black/60" onClick={aoFechar} aria-hidden data-testid="gaveta-fundo" />
-      <div ref={ref} role="dialog" aria-modal="true" aria-label={rotulo} className="absolute inset-y-0 left-0 flex w-72 max-w-[85%] flex-col overflow-y-auto bg-superficie shadow-xl shadow-black/40" data-testid="gaveta">
+      <div
+        ref={ref}
+        role="dialog"
+        aria-modal="true"
+        aria-label={rotulo}
+        className={cx(
+          'absolute flex flex-col overflow-y-auto overscroll-contain bg-superficie shadow-xl shadow-black/40',
+          lado === 'baixo' ? 'folha-inferior inset-x-0 bottom-0 max-h-[85dvh] rounded-t-2xl border-t border-borda' : 'inset-y-0 left-0 w-72 max-w-[85%]',
+        )}
+        data-testid={testid ?? (lado === 'baixo' ? 'folha-inferior' : 'gaveta')}
+      >
         {children}
       </div>
     </div>
@@ -634,7 +661,7 @@ export function ProvedorToast({ children }: { children: ReactNode }) {
   return (
     <ToastCtx.Provider value={mostrar}>
       {children}
-      <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-4 z-[60] flex flex-col items-center gap-2 px-4 sm:items-end">
+      <div aria-live="polite" className="area-toasts pointer-events-none fixed inset-x-0 bottom-4 z-[60] flex flex-col items-center gap-2 px-4 sm:items-end">
         {toasts.map((t) => (
           <div
             key={t.id}

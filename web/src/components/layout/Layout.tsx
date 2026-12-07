@@ -10,6 +10,7 @@ import {
   ChevronDown,
   ClipboardCheck,
   FileStack,
+  FileText,
   FolderInput,
   FolderUp,
   Gauge,
@@ -31,10 +32,13 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../../auth/AuthContext';
-import { api, mensagemErro, qs } from '../../lib/api';
+import { api, mensagemErro } from '../../lib/api';
 import { formatarCnpj } from '../../lib/formato';
 import { Alerta, Botao, Carregando, cx, Gaveta } from '../ui';
 import { LogoGCF } from '../LogoGCF';
+import { AvisosAoEntrar } from '../avisosAoEntrar';
+import { BarraInferior, useNaoLidas } from './barraInferior';
+import { OpcoesTema, SeletorTema } from '../seletorTema';
 import { consultaDeOutraEmpresa, escolherEmpresaAtual, salvarEmpresaAtual } from '../../lib/empresaAtual';
 import type { EmpresaAcesso } from '../../lib/tipos';
 import { podeVerEmBreve } from '../../pages/interno/EmBreve';
@@ -93,8 +97,20 @@ export function Layout() {
   useIsolarCacheDaEmpresa(interno ? null : (empresaAtual?.id ?? null));
 
   const fecharMenu = useCallback(() => setMenuAberto(false), []);
-  // A gaveta fecha ao navegar e quando a tela passa a ter o menu lateral fixo (1024 px ou mais)
-  useEffect(() => setMenuAberto(false), [local.pathname]);
+  // Celular (até 767 px): "Menu" da barra inferior abre o restante das opções numa folha que sobe de baixo
+  const [folhaAberta, setFolhaAberta] = useState(false);
+  const fecharFolha = useCallback(() => setFolhaAberta(false), []);
+  // A gaveta e a folha fecham ao navegar; a gaveta também quando a tela passa a ter o menu lateral fixo (1024 px ou mais)
+  useEffect(() => {
+    setMenuAberto(false);
+    setFolhaAberta(false);
+  }, [local.pathname, local.hash]);
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 768px)');
+    const f = () => mq.matches && setFolhaAberta(false);
+    mq.addEventListener('change', f);
+    return () => mq.removeEventListener('change', f);
+  }, []);
   useEffect(() => {
     const mq = window.matchMedia('(min-width: 1024px)');
     const f = () => mq.matches && setMenuAberto(false);
@@ -127,6 +143,7 @@ export function Layout() {
     const cadastros: ItemMenu[] = [];
     if (tem('empresa.visualizar')) cadastros.push({ para: '/interno/empresas', rotulo: 'Empresas', icone: <Building2 className={i} />, ativoEm: /^\/interno\/grupos(\/|$)/ });
     if (tem('rotina.configurar')) cadastros.push({ para: '/interno/rotinas', rotulo: 'Rotinas', icone: <ListChecks className={i} />, fim: true });
+    if (tem('rotina.configurar')) cadastros.push({ para: '/interno/tipos-documento', rotulo: 'Tipos de documento', icone: <FileText className={i} /> });
     if (tem('competencia.abrir')) cadastros.push({ para: '/interno/competencias', rotulo: 'Competências', icone: <FolderInput className={i} /> });
     secoes.push({ titulo: 'Cadastros', itens: cadastros });
 
@@ -154,7 +171,7 @@ export function Layout() {
     if (empresas.length > 1) cliente.push({ para: '/empresas', rotulo: 'Minhas empresas', icone: <Building2 className={i} />, fim: true });
     if (empresaAtual) {
       cliente.push({ para: `/empresas/${empresaAtual.id}`, rotulo: 'Meu acompanhamento', icone: <LayoutDashboard className={i} />, fim: true });
-      // Central: documentos pedidos (documento.visualizar) e/ou "Disponibilizados pelo escritório" (entrega.visualizar — Financeiro)
+      // Central: pedidos do escritório e meus envios (documento.visualizar) e/ou "Guias e documentos do escritório" (entrega.visualizar — Financeiro)
       if (empresaAtual.capacidades.includes('documento.visualizar') || empresaAtual.capacidades.includes('entrega.visualizar'))
         cliente.push({ para: `/empresas/${empresaAtual.id}/documentos`, rotulo: 'Central de documentos', icone: <FileStack className={i} /> });
       cliente.push({ para: `/empresas/${empresaAtual.id}/calendario`, rotulo: 'Calendário', icone: <CalendarDays className={i} /> });
@@ -210,7 +227,7 @@ export function Layout() {
   const primeiroNome = (sessao?.usuario.nome ?? '').trim().split(/\s+/)[0] ?? '';
 
   return (
-    <div className="min-h-screen lg:flex">
+    <div className="com-barra-inferior min-h-screen lg:flex">
       {/* Menu lateral — desktop: coluna fixa da altura da tela; o menu rola sozinho e a página rola sozinha */}
       <div className="hidden w-64 shrink-0 border-r border-borda bg-superficie lg:block">
         <aside className="sticky top-0 flex h-dvh flex-col" data-testid="menu-lateral">
@@ -230,9 +247,23 @@ export function Layout() {
         {menu}
       </Gaveta>
 
+      {/* Celular: o "Menu" da barra inferior abre todas as opções numa folha que sobe de baixo */}
+      <Gaveta aberto={folhaAberta} aoFechar={fecharFolha} rotulo="Menu" lado="baixo" className="md:hidden" testid="folha-menu">
+        <div className="flex items-center justify-between border-b border-borda py-1 pr-3 pl-5">
+          <p className="text-sm font-semibold text-texto">Menu</p>
+          <button type="button" onClick={fecharFolha} className="inline-flex items-center justify-center rounded-md p-2 text-texto-secundario hover:bg-superficie-elevada" aria-label="Fechar menu">
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+        {menu}
+        <div className="border-t border-borda">
+          <OpcoesTema />
+        </div>
+      </Gaveta>
+
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-borda bg-superficie/95 px-3 backdrop-blur sm:px-5">
-          <button type="button" onClick={() => setMenuAberto(true)} className="inline-flex shrink-0 items-center justify-center rounded-md p-2 text-texto-secundario hover:bg-superficie-elevada lg:hidden" aria-label="Abrir menu" aria-expanded={menuAberto} aria-haspopup="dialog" data-testid="abrir-menu">
+          <button type="button" onClick={() => setMenuAberto(true)} className="hidden shrink-0 items-center justify-center rounded-md p-2 text-texto-secundario hover:bg-superficie-elevada md:inline-flex lg:hidden" aria-label="Abrir menu" aria-expanded={menuAberto} aria-haspopup="dialog" data-testid="abrir-menu">
             <Menu className="h-5 w-5" />
           </button>
           {/* Logo no cabeçalho quando o menu lateral está recolhido */}
@@ -241,6 +272,8 @@ export function Layout() {
           </Link>
           {!interno && empresas.length > 0 && <SeletorEmpresa empresas={empresas} atual={empresaAtual} />}
           <div className="ml-auto flex min-w-0 items-center gap-1">
+            {/* Tema claro/escuro: no celular fica no "Menu" da barra inferior */}
+            <SeletorTema className="hidden md:block" />
             <SinoNotificacoes empresaId={interno ? null : (empresaAtual?.id ?? null)} />
             {/* Quem está usando e com qual perfil (ex.: "Gabriela · Gestor(a)", "Bruno · Fiscal") */}
             <Link
@@ -265,6 +298,9 @@ export function Layout() {
             <Outlet />
           </Suspense>
         </main>
+        {/* Notificações não lidas ao entrar (uma vez por sessão; cliente: só as da empresa aberta) */}
+        <AvisosAoEntrar cliente={!interno} empresaId={interno ? null : (empresaAtual?.id ?? null)} />
+        <BarraInferior interno={interno} perfilInterno={perfilInterno} empresaId={interno ? null : (empresaAtual?.id ?? null)} menuAberto={folhaAberta} abrirMenu={() => setFolhaAberta(true)} />
         <footer className="px-6 py-4 text-center text-xs text-texto-terciario">
           {NOME_SISTEMA} · Grupo Conceito Fiscal ·{' '}
           <Link to="/termos" className="hover:underline">
@@ -346,13 +382,7 @@ function SeletorEmpresa({ empresas, atual }: { empresas: EmpresaAcesso[]; atual:
 /** Cliente: conta só os avisos da empresa aberta (e os gerais da conta) — nunca soma empresas. */
 function SinoNotificacoes({ empresaId }: { empresaId: string | null }) {
   const qc = useQueryClient();
-  const { data } = useQuery({
-    queryKey: ['notificacoes', 'contagem', empresaId],
-    queryFn: () => api.get<{ naoLidas: number }>(`/notificacoes/contagem${qs({ empresaId })}`, { passiva: true }),
-    refetchInterval: 60_000,
-    refetchIntervalInBackground: false,
-  });
-  const n = data?.naoLidas ?? 0;
+  const n = useNaoLidas(empresaId);
   useEffect(() => {
     document.title = n > 0 ? `(${n}) ${NOME_SISTEMA}` : NOME_SISTEMA;
   }, [n]);

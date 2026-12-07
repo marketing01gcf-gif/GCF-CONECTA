@@ -1,6 +1,10 @@
 import { prisma } from '../../lib/prisma';
 
-/** Tipos de documento padrão (criados na inicialização; editáveis pelo administrador). */
+/**
+ * Tipos de documento GENÉRICOS de partida, criados só na primeira instalação (tabela vazia). A lista real é
+ * cadastrada pela Gestora/Admin em Cadastros → Tipos de documento: o que for renomeado ou inativado lá não volta
+ * sozinho ao reiniciar. "Outro documento" é o único garantido sempre (usado no envio avulso do cliente).
+ */
 export const TIPOS_DOCUMENTO_PADRAO = [
   { nome: 'Extratos bancários', descricao: 'Extratos de todas as contas bancárias do mês (PDF ou OFX).' },
   { nome: 'Relatório de operações interestaduais', descricao: 'Relatório de compras/vendas com outros estados.' },
@@ -12,7 +16,8 @@ export const TIPOS_DOCUMENTO_PADRAO = [
   { nome: 'Outro documento', descricao: 'Documento avulso enviado pelo cliente ou solicitado pela equipe.' },
 ] as const;
 
-export const NOME_OUTRO_DOCUMENTO = 'Outro documento';
+export { NOME_OUTRO_DOCUMENTO } from '../../../../shared/dominio';
+import { NOME_OUTRO_DOCUMENTO } from '../../../../shared/dominio';
 
 /** Documentos sugeridos por tipo de rotina (copiados ao atribuir a rotina a uma empresa). */
 export const PADROES_POR_ROTINA: Record<string, { documento: string; obrigatorio: boolean; instrucoes?: string }[]> = {
@@ -29,9 +34,11 @@ export const PADROES_POR_ROTINA: Record<string, { documento: string; obrigatorio
 };
 
 export async function garantirTiposDocumentoPadrao() {
-  for (const t of TIPOS_DOCUMENTO_PADRAO) {
-    await prisma.tipoDocumento.upsert({ where: { nome: t.nome }, create: { ...t, sistema: true }, update: {} });
+  if ((await prisma.tipoDocumento.count()) === 0) {
+    for (const t of TIPOS_DOCUMENTO_PADRAO) await prisma.tipoDocumento.create({ data: { ...t, sistema: t.nome === NOME_OUTRO_DOCUMENTO } });
   }
+  const outro = TIPOS_DOCUMENTO_PADRAO.find((t) => t.nome === NOME_OUTRO_DOCUMENTO)!;
+  await prisma.tipoDocumento.upsert({ where: { nome: NOME_OUTRO_DOCUMENTO }, create: { ...outro, sistema: true }, update: { sistema: true, ativo: true } });
   // Padrões por rotina: só cria quando o tipo de rotina ainda não tem nenhum padrão configurado
   const tiposDoc = new Map((await prisma.tipoDocumento.findMany()).map((t) => [t.nome, t.id]));
   for (const [codigo, docs] of Object.entries(PADROES_POR_ROTINA)) {

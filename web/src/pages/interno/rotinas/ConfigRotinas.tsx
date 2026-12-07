@@ -22,7 +22,7 @@ export function ConfigRotinas() {
         abas={[
           { id: 'catalogo', rotulo: 'Catálogo de rotinas' },
           { id: 'lote', rotulo: 'Atribuir em lote' },
-          { id: 'documentos', rotulo: 'Tipos de documento' },
+          { id: 'documentos', rotulo: 'Documentos por rotina' },
         ]}
         ativa={aba}
         aoMudar={setAba}

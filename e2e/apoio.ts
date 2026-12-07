@@ -8,7 +8,25 @@ export const SENHA_SEED = 'Gcf@2026Teste';
 export const ehEquipe = (email: string) => email.endsWith('@gcf.local');
 
 /** Entra pela tela de login certa (8.2) — equipe em /equipe/login, clientes em /login — e espera sair dela. */
-export async function entrar(page: Page, email: string) {
+/**
+ * A janela "notificações não lidas" (ajustes do supervisor, item 7) abre uma vez por sessão, logo depois de entrar.
+ * Os roteiros que não tratam dela a marcam como já vista (mesma regra da sessão), para não cobrir a tela.
+ */
+export async function dispensarAvisosAoEntrar(page: Page) {
+  const marcar = () => {
+    try {
+      sessionStorage.setItem('gcf:avisos-ao-entrar', 'visto');
+    } catch {
+      /* página sem armazenamento (ex.: about:blank) */
+    }
+  };
+  // Nas próximas páginas carregadas e, se já houver uma aberta, nela também (navegação interna não recarrega)
+  await page.addInitScript(marcar);
+  await page.evaluate(marcar).catch(() => undefined);
+}
+
+export async function entrar(page: Page, email: string, opcoes: { avisosAoEntrar?: boolean } = {}) {
+  if (!opcoes.avisosAoEntrar) await dispensarAvisosAoEntrar(page);
   await page.goto(ehEquipe(email) ? '/equipe/login' : '/login');
   await page.getByLabel('E-mail').fill(email);
   await page.getByLabel('Senha').fill(SENHA_SEED);

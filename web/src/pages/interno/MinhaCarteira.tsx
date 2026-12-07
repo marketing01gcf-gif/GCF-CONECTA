@@ -5,9 +5,9 @@ import { CheckCircle2 } from 'lucide-react';
 import { ROTULO_STATUS_PAGAMENTO, type StatusPagamento } from '@shared/dominio';
 import { api } from '../../lib/api';
 import { formatarData, formatarDataHora, formatarMoeda } from '../../lib/formato';
-import { Badge, CabecalhoPagina, Carregando, Cartao, EstadoErro } from '../../components/ui';
-import { BadgeStatusRotina } from '../../components/status';
+import { CabecalhoPagina, Carregando, Cartao, EstadoErro } from '../../components/ui';
 import { BadgeGravidade, rotuloTipoDivergencia } from '../../components/divergencias';
+import { Vencimentos } from '../../components/vencimentos';
 
 interface Ref {
   id: string;
@@ -58,21 +58,7 @@ export function MinhaCarteira() {
         <Item key={v.id} empresa={v.empresa.razaoSocial} detalhe={`${v.rotina.nome} · ${rotuloTipoDivergencia(v.tipo)}`} extra={<><BadgeGravidade gravidade={v.gravidade} /> <span className="text-xs text-texto-secundario">{v.mensagem}</span></>} acao={{ para: `/interno/rotinas/${v.rotina.id}`, rotulo: 'Resolver' }} />
       )),
     },
-    {
-      chave: 'prazos',
-      titulo: `Prazos nos próximos ${d.diasAntecedencia} dias (e atrasados)`,
-      total: d.prazosProximos.total,
-      verTodos: { para: `/interno/painel?prazoDias=${d.diasAntecedencia}&minhaCarteira=true&ordenar=prazo`, rotulo: 'Ver todos no Painel' },
-      conteudo: d.prazosProximos.itens.map((r) => (
-        <Item
-          key={r.id}
-          empresa={r.empresa.razaoSocial}
-          detalhe={`${r.rotina} · prazo interno ${formatarData(r.prazoInterno)}${r.vencimentoFiscal ? ` · vencimento ${formatarData(r.vencimentoFiscal)}` : ''}`}
-          extra={<>{r.atrasada && <Badge cor="vermelho">Atrasada</Badge>} <BadgeStatusRotina status={r.status} /></>}
-          acao={{ para: `/interno/rotinas/${r.id}`, rotulo: 'Abrir rotina' }}
-        />
-      )),
-    },
+    // Os prazos (atrasados, hoje e próximos dias) ficam na faixa de vencimento do topo, com a lista por empresa
     {
       chave: 'documentos',
       titulo: 'Documentos para analisar',
@@ -133,6 +119,7 @@ export function MinhaCarteira() {
   return (
     <>
       <CabecalhoPagina titulo="Minha carteira — o que fazer hoje" subtitulo={`Só as empresas e rotinas pelas quais você responde (${d.empresas} empresa${d.empresas === 1 ? '' : 's'}).`} />
+      <Vencimentos escopo="carteira" />
       {comPendencia.length === 0 ? (
         <Cartao>
           <p className="flex items-center gap-2 text-sm text-texto" data-testid="carteira-em-dia">

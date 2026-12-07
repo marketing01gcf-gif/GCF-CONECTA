@@ -375,17 +375,13 @@ export async function cancelarEntrega(req: Request, entregaId: string, motivo: s
 export async function confirmarRecebimento(req: Request, empresaId: string, rotinaId: string) {
   const rc = await prisma.rotinaCompetencia.findFirst({
     where: { id: rotinaId, empresaId },
-    include: {
-      entregas: { where: { ...ENTREGA_VISIVEL_AO_CLIENTE, substituidaEm: null }, select: { id: true } },
-      tipoRotina: { select: { nome: true } },
-      rotinaEmpresa: { select: { descricao: true } },
-      competencia: true,
-      empresa: { select: { razaoSocial: true, responsavelFiscalId: true } },
-    },
+    include: { entregas: { where: { ...ENTREGA_VISIVEL_AO_CLIENTE, substituidaEm: null }, select: { id: true, abertaEm: true, baixadaEm: true } } },
   });
   if (!rc) throw erro.naoEncontrado('Rotina não encontrada.');
   if (rc.status === 'RECEBIMENTO_CONFIRMADO') return { jaConfirmada: true };
   if (rc.status !== 'DISPONIVEL' || rc.entregas.length === 0) throw erro.regra('Não há entrega disponível para confirmar nesta rotina.');
+  // Abrir/baixar não confirma; mas só se confirma o que já foi aberto (ajustes do supervisor, item 4)
+  if (!rc.entregas.every(guiaAberta)) throw erro.regra('Abra ou baixe os documentos antes de confirmar o recebimento.');
 
   const usuario = req.auth!.usuario;
   const { ip, userAgent } = dadosDaRequisicao(req);
@@ -401,6 +397,16 @@ export async function confirmarRecebimento(req: Request, empresaId: string, roti
     await auditar({ req, acao: 'entrega.recebimento_confirmado', entidade: 'RotinaCompetencia', entidadeId: rc.id, empresaId, depois: { entregas: rc.entregas.map((e) => e.id) } }, tx);
   });
 
+  await avisarEquipeRecebimento(rc.id, empresaId, usuario);
+  return { jaConfirmada: false };
+}
+
+/** Rotina com recebimento confirmado: evento e aviso ao responsável da rotina e ao responsável fiscal da empresa. */
+async function avisarEquipeRecebimento(rotinaId: string, empresaId: string, usuario: { id: string; nome: string }) {
+  const rc = await prisma.rotinaCompetencia.findUniqueOrThrow({
+    where: { id: rotinaId },
+    include: { tipoRotina: { select: { nome: true } }, rotinaEmpresa: { select: { descricao: true } }, competencia: true, empresa: { select: { razaoSocial: true, responsavelFiscalId: true } } },
+  });
   emitir('entrega.recebimentoConfirmado', { rotinaId: rc.id, empresaId, usuarioId: usuario.id });
   const equipe = [rc.responsavelId, rc.empresa.responsavelFiscalId].filter((x): x is string => !!x);
   await notificar(equipe, {
@@ -410,7 +416,6 @@ export async function confirmarRecebimento(req: Request, empresaId: string, roti
     link: `/interno/rotinas/${rc.id}`,
     empresaId,
   });
-  return { jaConfirmada: false };
 }
 
 // ─────────── Rastreio do cliente (visualizado / baixado) ───────────
@@ -424,10 +429,55 @@ export async function registrarVisualizacao(usuarioId: string, entregaIds: strin
   });
 }
 
-/** Download/pré-visualização de arquivo de entrega pelo cliente. Download NÃO é confirmação de recebimento. */
+/**
+ * Download/pré-visualização de arquivo de entrega pelo cliente. Abrir ou baixar NÃO é confirmação de recebimento:
+ * só marca a guia como "aberta" (abertaEm), o que libera o botão "Confirmar recebimento".
+ */
 export async function registrarAcessoArquivoCliente(usuarioId: string, arquivo: Pick<Arquivo, 'entregaId'>, inline: boolean) {
   if (!arquivo.entregaId) return;
+  await prisma.entrega.updateMany({ where: { id: arquivo.entregaId, abertaEm: null }, data: { abertaEm: new Date() } });
   if (inline) return registrarVisualizacao(usuarioId, [arquivo.entregaId]);
   await prisma.entrega.updateMany({ where: { id: arquivo.entregaId, baixadaEm: null }, data: { baixadaEm: new Date(), baixadaPorId: usuarioId } });
   await prisma.entrega.update({ where: { id: arquivo.entregaId }, data: { downloads: { increment: 1 } } });
+}
+
+/** A guia já foi aberta pelo cliente (pré-visualizada ou baixada)? Dados anteriores à coluna abertaEm: vale o download. */
+export function guiaAberta(e: { abertaEm?: Date | null; baixadaEm: Date | null }) {
+  return !!(e.abertaEm ?? e.baixadaEm);
+}
+
+/**
+ * Confirmação de recebimento de UMA guia/documento (ajustes do supervisor, item 4).
+ * - só da empresa do acesso (empresaId do middleware): guia de outra empresa → 404, sem revelar que existe;
+ * - só depois de a guia ter sido aberta ao menos uma vez (abrir/baixar não confirma sozinho);
+ * - registra quem confirmou, data/hora e IP (ConfirmacaoRecebimento) e fica na auditoria;
+ * - quando todas as entregas válidas da rotina estão confirmadas, a rotina passa a "Recebimento confirmado".
+ */
+export async function confirmarRecebimentoEntrega(req: Request, empresaId: string, entregaId: string) {
+  const e = await prisma.entrega.findFirst({
+    where: { id: entregaId, empresaId, ...ENTREGA_VISIVEL_AO_CLIENTE, substituidaEm: null },
+    select: { id: true, titulo: true, abertaEm: true, baixadaEm: true, rotinaCompetenciaId: true },
+  });
+  if (!e) throw erro.naoEncontrado('Documento não encontrado.');
+  if (!guiaAberta(e)) throw erro.regra('Abra ou baixe o documento antes de confirmar o recebimento.');
+
+  const usuario = req.auth!.usuario;
+  const { ip, userAgent } = dadosDaRequisicao(req);
+  const existente = await prisma.confirmacaoRecebimento.findUnique({ where: { entregaId_usuarioId: { entregaId: e.id, usuarioId: usuario.id } } });
+  if (existente) return { jaConfirmada: true, confirmadaEm: existente.criadoEm, confirmadaPor: usuario.nome, rotinaConcluida: false };
+
+  const rotinaConcluida = await prisma.$transaction(async (tx) => {
+    const c = await tx.confirmacaoRecebimento.create({ data: { entregaId: e.id, usuarioId: usuario.id, ip, userAgent } });
+    await auditar({ req, acao: 'entrega.recebimento_confirmado', entidade: 'Entrega', entidadeId: e.id, empresaId, depois: { entrega: e.titulo, confirmadaEm: c.criadoEm.toISOString() } }, tx);
+    // Todas as entregas válidas da rotina confirmadas (por alguém da empresa) → a rotina fica "Recebimento confirmado"
+    const rc = await tx.rotinaCompetencia.findUniqueOrThrow({
+      where: { id: e.rotinaCompetenciaId },
+      select: { id: true, status: true, entregas: { where: { ...ENTREGA_VISIVEL_AO_CLIENTE, substituidaEm: null }, select: { _count: { select: { confirmacoes: true } } } } },
+    });
+    if (rc.status !== 'DISPONIVEL' || rc.entregas.some((x) => x._count.confirmacoes === 0)) return false;
+    await transicionar(tx, { rotinaId: rc.id, para: 'RECEBIMENTO_CONFIRMADO', ator: 'CLIENTE', usuarioId: usuario.id, req });
+    return true;
+  });
+  if (rotinaConcluida) await avisarEquipeRecebimento(e.rotinaCompetenciaId, empresaId, usuario);
+  return { jaConfirmada: false, confirmadaEm: new Date(), confirmadaPor: usuario.nome, rotinaConcluida };
 }

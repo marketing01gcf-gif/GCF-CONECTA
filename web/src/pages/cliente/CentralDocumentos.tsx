@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, ChevronRight, FileStack, FileUp, Inbox, RefreshCcw } from 'lucide-react';
 import { enviarArquivo, mensagemErro, qs, api } from '../../lib/api';
@@ -21,6 +21,10 @@ interface Solicitacao {
   instrucoes: string | null;
   obrigatorio: boolean;
   avulsa: boolean;
+  /** ESCRITORIO (pedido da equipe ou da configuração) | CLIENTE (envio avulso do cliente) */
+  origem: string;
+  /** Prazo definido pela equipe (pedidos criados por ela) */
+  prazo: string | null;
   status: string;
   motivoRecusa: string | null;
   rotina: { id: string; nome: string };
@@ -34,13 +38,34 @@ interface Central {
   solicitacoes: Solicitacao[];
   rotinas: { id: string; nome: string; status: string; prazoEnvio: string | null }[];
   historico: (ArquivoInfo & { solicitacao: string | null; status: string | null })[];
+  pendentesEmOutrasCompetencias?: { chave: string; rotulo: string; pendentes: number }[];
+}
+
+const STATUS_PENDENTE = ['PENDENTE', 'COMPLEMENTO_SOLICITADO'];
+
+/** Situação de um envio do cliente, na linguagem dele: Em análise / Aceito / Recusado. */
+const SITUACAO_ENVIO: Record<string, { rotulo: string; cor: 'azul' | 'verde' | 'vermelho' }> = {
+  EM_ANALISE: { rotulo: 'Em análise', cor: 'azul' },
+  ACEITO: { rotulo: 'Aceito', cor: 'verde' },
+  COMPLEMENTO_SOLICITADO: { rotulo: 'Recusado', cor: 'vermelho' },
+};
+
+function BadgeSituacaoEnvio({ status }: { status: string | null }) {
+  const s = status ? SITUACAO_ENVIO[status] : undefined;
+  if (!s) return <span className="text-texto-terciario">—</span>;
+  return (
+    <span data-testid="situacao-envio">
+      <Badge cor={s.cor}>{s.rotulo}</Badge>
+    </span>
+  );
 }
 
 /**
- * Central de documentos. Duas partes, cada uma com a sua permissão:
- * - documentos pedidos à empresa (solicitações, envio e histórico): `documento.visualizar`;
- * - "Disponibilizados pelo escritório" (guias, cálculos, recibos): `entrega.visualizar` (Bloco 8.6).
- * Quem só tem a segunda (Financeiro) vê a Central apenas com essa seção.
+ * Central de documentos, em três seções (ajustes do supervisor, item 6), cada parte com a sua permissão:
+ * - "Pedidos do escritório": o que a equipe pediu e falta enviar (`documento.visualizar`);
+ * - "Meus envios": o que o cliente mandou, com a situação Em análise / Aceito / Recusado (`documento.visualizar`);
+ * - "Guias e documentos do escritório": guias, cálculos e recibos publicados (`entrega.visualizar`, Bloco 8.6).
+ * Quem só tem a última (Financeiro) vê a Central apenas com essa seção.
  */
 export function CentralDocumentos() {
   const { empresaId = '' } = useParams();
@@ -59,6 +84,30 @@ export function CentralDocumentos() {
   );
 }
 
+const CLASSE_ATALHO = 'inline-flex items-center gap-1 rounded-full border border-borda bg-superficie px-3 py-1.5 text-sm font-medium text-texto hover:border-destaque hover:text-destaque';
+
+/**
+ * Rola até a seção do endereço (#pedidos-escritorio, #meus-envios, #guias-escritorio): os atalhos da barra inferior
+ * do celular (Enviar, Guias) abrem a Central já na parte certa. A navegação interna não rola sozinha, e a seção de
+ * guias tem consulta própria (pode chegar depois): tenta por até 3 s. Repetir o clique no mesmo atalho rola de novo.
+ */
+function useRolarParaSecao(pronto: boolean) {
+  const { hash, key } = useLocation();
+  useEffect(() => {
+    if (!pronto || !hash) return;
+    const id = decodeURIComponent(hash.slice(1));
+    let tentativas = 0;
+    let espera: number | undefined;
+    const tentar = () => {
+      const alvo = document.getElementById(id);
+      if (alvo) alvo.scrollIntoView({ block: 'start' });
+      else if (++tentativas < 30) espera = window.setTimeout(tentar, 100);
+    };
+    tentar();
+    return () => window.clearTimeout(espera);
+  }, [pronto, hash, key]);
+}
+
 function SeletorCompetencia({ competencias, valor, aoMudar }: { competencias: { chave: string; rotulo: string }[]; valor: string; aoMudar: (c: string) => void }) {
   if (competencias.length === 0) return null;
   return (
@@ -72,7 +121,7 @@ function SeletorCompetencia({ competencias, valor, aoMudar }: { competencias: { 
   );
 }
 
-/** Financeiro (entrega.visualizar sem documento.visualizar): a Central só com "Disponibilizados pelo escritório". */
+/** Financeiro (entrega.visualizar sem documento.visualizar): a Central só com "Guias e documentos do escritório". */
 function CentralSoDisponibilizados({ empresaId }: { empresaId: string }) {
   const [params, setParams] = useSearchParams();
   const competencia = params.get('competencia') ?? undefined;
@@ -81,6 +130,7 @@ function CentralSoDisponibilizados({ empresaId }: { empresaId: string }) {
     queryKey: ['cliente', 'disponibilizados', empresaId, competencia],
     queryFn: () => api.get<RespostaDisponibilizados>(`/cliente/empresas/${empresaId}/documentos/disponibilizados${qs({ competencia })}`),
   });
+  useRolarParaSecao(!!data);
   return (
     <>
       <CabecalhoPagina
@@ -109,97 +159,160 @@ function CentralCompleta({ empresaId, veEntregas }: { empresaId: string; veEntre
     queryKey: ['cliente', 'documentos', empresaId, competencia],
     queryFn: () => api.get<Central>(`/cliente/empresas/${empresaId}/documentos${qs({ competencia })}`),
   });
+  useRolarParaSecao(!!data);
+
+  // "Enviar" da barra inferior do celular (?enviar=1): com pedidos pendentes, a página já abre neles (#pedidos-escritorio);
+  // sem nenhum, abre direto o envio de outro documento. O parâmetro sai do endereço (voltar não reabre a janela).
+  const querEnviar = params.get('enviar') === '1';
+  const navigate = useNavigate();
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (!querEnviar || !data) return;
+    const semEnviar = new URLSearchParams(params);
+    semEnviar.delete('enviar');
+    navigate({ search: semEnviar.toString(), hash }, { replace: true });
+    const temPendentes = data.solicitacoes.some((s) => STATUS_PENDENTE.includes(s.status));
+    if (!temPendentes && podeEnviar && data.rotinas.length > 0) setAvulso(true);
+  }, [querEnviar, data, params, hash, navigate, podeEnviar]);
 
   if (isLoading) return <Carregando />;
   if (error || !data) return <EstadoErro erro={error} tentarNovamente={refetch} />;
 
-  const pendentes = data.solicitacoes.filter((s) => s.status === 'PENDENTE' || s.status === 'COMPLEMENTO_SOLICITADO');
-  const outras = data.solicitacoes.filter((s) => !pendentes.includes(s));
+  // Pedidos do escritório: o que a equipe pediu e ainda falta enviar (inclusive o que ela recusou e pediu de novo)
+  const pendentes = data.solicitacoes.filter((s) => STATUS_PENDENTE.includes(s.status));
+  // Meus envios: o que já foi mandado (em análise ou aceito), inclusive o que o cliente enviou por conta própria
+  const enviados = data.solicitacoes.filter((s) => !STATUS_PENDENTE.includes(s.status));
   const prazo = data.rotinas.filter((r) => r.status === 'AGUARDANDO_CLIENTE').map((r) => r.prazoEnvio).filter(Boolean).sort()[0];
+  const outrasCompetencias = data.pendentesEmOutrasCompetencias ?? [];
+  const trocarCompetencia = (c: string) => setParams({ competencia: c });
 
   return (
     <>
       <CabecalhoPagina
         titulo="Central de Documentos"
         subtitulo={<SubtituloEmpresaCliente empresaId={empresaId} />}
-        acoes={
-          <>
-            <SeletorCompetencia competencias={data.competencias} valor={data.competencia?.chave ?? ''} aoMudar={(c) => setParams({ competencia: c })} />
-            {podeEnviar && data.rotinas.length > 0 && (
-              <Botao variante="secundario" icone={<FileUp className="h-4 w-4" />} onClick={() => setAvulso(true)}>
-                Enviar outro documento
-              </Botao>
-            )}
-          </>
-        }
+        acoes={<SeletorCompetencia competencias={data.competencias} valor={data.competencia?.chave ?? ''} aoMudar={trocarCompetencia} />}
       />
 
       {!data.competencia ? (
-        <div className="rounded-xl border border-borda bg-superficie">
-          <EstadoVazio icone={<FileStack className="h-10 w-10" />} titulo="Nenhum documento solicitado ainda" />
+        <div className="space-y-5">
+          <div className="rounded-xl border border-borda bg-superficie">
+            <EstadoVazio icone={<FileStack className="h-10 w-10" />} titulo="Nenhum documento solicitado ainda" />
+          </div>
+          {veEntregas && <Disponibilizados empresaId={empresaId} competencia={undefined} aoTrocarCompetencia={trocarCompetencia} />}
         </div>
       ) : (
         <div className="space-y-5">
-          {pendentes.length > 0 ? (
-            <Alerta tipo="aviso" titulo={`${pendentes.length === 1 ? 'Falta 1 documento' : `Faltam ${pendentes.length} documentos`} na competência ${data.competencia.rotulo}`}>
-              {/* O que falta, como no passo "Enviar documentos" do painel (shared/etapaCliente.ts) */}
-              <span data-testid="faltam-documentos">{listarTitulos(pendentes.map((s) => (s.obrigatorio ? s.titulo : `${s.titulo} (opcional)`)))}.</span>{' '}
-              {prazo ? `Envie até ${formatarData(prazo)} para não atrasar a apuração.` : 'Envie assim que possível para não atrasar a apuração.'}
-            </Alerta>
-          ) : (
-            <Alerta tipo="sucesso">Nenhum documento pendente nesta competência. Obrigado!</Alerta>
-          )}
-
-          {podeEnviar && <EmpresaDoEnvio empresa={empresaAberta} />}
-
-          <Cartao titulo="Documentos solicitados" semPadding>
-            {data.solicitacoes.length === 0 ? (
-              <EstadoVazio titulo="Nenhum documento solicitado nesta competência" />
-            ) : (
-              <ul className="divide-y divide-borda">
-                {[...pendentes, ...outras].map((s) => (
-                  <ItemSolicitacao key={s.id} s={s} empresaId={empresaId} podeEnviar={podeEnviar} />
-                ))}
-              </ul>
+          {/* Atalhos para as três seções (no celular, evita rolar a página inteira) */}
+          <nav aria-label="Seções da Central de documentos" className="flex flex-wrap gap-2" data-testid="secoes-central">
+            <a href="#pedidos-escritorio" className={CLASSE_ATALHO}>
+              Pedidos do escritório <span className={cx('tabular-nums', pendentes.length > 0 && 'font-semibold text-atencao')}>({pendentes.length})</span>
+            </a>
+            <a href="#meus-envios" className={CLASSE_ATALHO}>
+              Meus envios <span className="tabular-nums">({data.historico.length})</span>
+            </a>
+            {veEntregas && (
+              <a href="#guias-escritorio" className={CLASSE_ATALHO}>
+                Guias e documentos do escritório
+              </a>
             )}
-          </Cartao>
+          </nav>
 
-          {veEntregas && <Disponibilizados empresaId={empresaId} competencia={data.competencia.chave} aoTrocarCompetencia={(c) => setParams({ competencia: c })} />}
-
-          <Cartao titulo="Histórico de envios" semPadding>
-            {data.historico.length === 0 ? (
-              <EstadoVazio titulo="Nenhum arquivo enviado nesta competência" />
+          <section id="pedidos-escritorio" className="scroll-mt-20 space-y-3" data-testid="secao-pedidos-escritorio">
+            {pendentes.length > 0 ? (
+              <Alerta tipo="aviso" titulo={`${pendentes.length === 1 ? 'Falta 1 documento' : `Faltam ${pendentes.length} documentos`} na competência ${data.competencia.rotulo}`}>
+                {/* O que falta, como no passo "Enviar documentos" do painel (shared/etapaCliente.ts) */}
+                <span data-testid="faltam-documentos">{listarTitulos(pendentes.map((s) => (s.obrigatorio ? s.titulo : `${s.titulo} (opcional)`)))}.</span>{' '}
+                {prazo ? `Envie até ${formatarData(prazo)} para não atrasar a apuração.` : 'Envie assim que possível para não atrasar a apuração.'}
+              </Alerta>
             ) : (
-              <TabelaResponsiva>
-                <table className="tabela">
-                  <thead>
-                    <tr>
-                      <th>Arquivo</th>
-                      <th>Documento</th>
-                      <th>Enviado por</th>
-                      <th>Data</th>
-                      <th>Situação</th>
-                      <th />
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-borda">
-                    {data.historico.map((a) => (
-                      <tr key={a.id}>
-                        <td className="max-w-56 truncate" title={a.nome}>
-                          {a.nome} <span className="text-xs text-texto-terciario">({formatarTamanho(a.tamanho)})</span>
-                        </td>
-                        <td>{a.solicitacao ?? '—'}</td>
-                        <td>{a.enviadoPor ?? '—'}</td>
-                        <td className="whitespace-nowrap">{formatarDataHora(a.criadoEm)}</td>
-                        <td>{a.status ? <BadgeStatusSolicitacao status={a.status} /> : '—'}</td>
-                        <td>{!a.removido && <AcoesArquivo url={`/api/cliente/empresas/${empresaId}/arquivos/${a.id}`} nome={a.nome} compacto />}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </TabelaResponsiva>
+              <Alerta tipo="sucesso">Nenhum documento pendente nesta competência. Obrigado!</Alerta>
             )}
-          </Cartao>
+            {podeEnviar && pendentes.length > 0 && <EmpresaDoEnvio empresa={empresaAberta} />}
+            <Cartao titulo="Pedidos do escritório" semPadding>
+              {outrasCompetencias.length > 0 && (
+                <p className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-borda bg-atencao-fundo px-4 py-2 text-sm text-atencao" data-testid="pedidos-outras-competencias">
+                  Também há pedidos pendentes em:
+                  {outrasCompetencias.map((c) => (
+                    <button key={c.chave} type="button" className="font-medium underline-offset-2 hover:underline" onClick={() => trocarCompetencia(c.chave)}>
+                      {c.rotulo} ({c.pendentes})
+                    </button>
+                  ))}
+                </p>
+              )}
+              {pendentes.length === 0 ? (
+                <EstadoVazio titulo="Nada pendente com o escritório nesta competência" descricao="Quando a equipe pedir um documento, ele aparece aqui e você é avisado." />
+              ) : (
+                <ul className="divide-y divide-borda">
+                  {pendentes.map((s) => (
+                    <ItemSolicitacao key={s.id} s={s} empresaId={empresaId} podeEnviar={podeEnviar} />
+                  ))}
+                </ul>
+              )}
+            </Cartao>
+          </section>
+
+          <section id="meus-envios" className="scroll-mt-20" data-testid="secao-meus-envios">
+            <Cartao
+              titulo="Meus envios"
+              semPadding
+              acoes={
+                podeEnviar &&
+                data.rotinas.length > 0 && (
+                  <Botao tamanho="sm" variante="secundario" icone={<FileUp className="h-4 w-4" />} onClick={() => setAvulso(true)}>
+                    Enviar outro documento
+                  </Botao>
+                )
+              }
+            >
+              {enviados.length > 0 && (
+                <ul className="divide-y divide-borda border-b border-borda">
+                  {enviados.map((s) => (
+                    <ItemSolicitacao key={s.id} s={s} empresaId={empresaId} podeEnviar={podeEnviar} envio />
+                  ))}
+                </ul>
+              )}
+              {data.historico.length === 0 ? (
+                <EstadoVazio titulo="Nenhum arquivo enviado nesta competência" />
+              ) : (
+                <>
+                  <h3 className="px-4 pt-3 text-sm font-semibold text-texto">Todos os arquivos enviados</h3>
+                  <TabelaResponsiva>
+                    <table className="tabela">
+                      <thead>
+                        <tr>
+                          <th>Arquivo</th>
+                          <th>Documento</th>
+                          <th>Enviado por</th>
+                          <th>Data</th>
+                          <th>Situação</th>
+                          <th />
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-borda">
+                        {data.historico.map((a) => (
+                          <tr key={a.id} data-testid="arquivo-enviado">
+                            <td className="max-w-56 truncate" title={a.nome}>
+                              {a.nome} <span className="text-xs text-texto-terciario">({formatarTamanho(a.tamanho)})</span>
+                            </td>
+                            <td>{a.solicitacao ?? '—'}</td>
+                            <td>{a.enviadoPor ?? '—'}</td>
+                            <td className="whitespace-nowrap">{formatarDataHora(a.criadoEm)}</td>
+                            <td>
+                              <BadgeSituacaoEnvio status={a.status} />
+                            </td>
+                            <td>{!a.removido && <AcoesArquivo url={`/api/cliente/empresas/${empresaId}/arquivos/${a.id}`} nome={a.nome} compacto />}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </TabelaResponsiva>
+                </>
+              )}
+            </Cartao>
+          </section>
+
+          {veEntregas && <Disponibilizados empresaId={empresaId} competencia={data.competencia.chave} aoTrocarCompetencia={trocarCompetencia} />}
         </div>
       )}
       {avulso && <ModalAvulso empresaId={empresaId} rotinas={data.rotinas} aoFechar={() => setAvulso(false)} />}
@@ -227,77 +340,81 @@ function Disponibilizados({ empresaId, competencia, aoTrocarCompetencia }: { emp
     queryFn: () => api.get<RespostaDisponibilizados>(`/cliente/empresas/${empresaId}/documentos/disponibilizados${qs({ competencia })}`),
   });
   return (
-    <Cartao
-      titulo={
-        <h2 className="flex flex-wrap items-center gap-2 text-base font-semibold text-texto">
-          Disponibilizados pelo escritório
-          {data && data.novos > 0 && <span className="text-sm font-medium text-info">· {textoDocumentosNovos(data.novos)}</span>}
-        </h2>
-      }
-      semPadding
-    >
-      <div data-testid="disponibilizados">
-        {isLoading ? (
-          <Carregando />
-        ) : error || !data ? (
-          <EstadoErro erro={error} tentarNovamente={refetch} />
-        ) : (
-          <>
-            {data.novosEmOutrasCompetencias.length > 0 && (
-              <p className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-borda bg-info-fundo px-4 py-2 text-sm text-info" data-testid="novos-outras-competencias">
-                Também há documentos novos em:
-                {data.novosEmOutrasCompetencias.map((c) => (
-                  <button key={c.chave} type="button" className="font-medium underline-offset-2 hover:underline" onClick={() => aoTrocarCompetencia(c.chave)}>
-                    {c.rotulo} ({c.novos})
-                  </button>
-                ))}
-              </p>
-            )}
-            {data.entregas.length === 0 ? (
-              <EstadoVazio icone={<Inbox className="h-10 w-10" />} titulo="Nada disponibilizado nesta competência ainda" descricao="Quando o escritório disponibilizar uma guia, cálculo ou recibo, ele aparece aqui e você é avisado." />
-            ) : (
-              <ul className="divide-y divide-borda">
-                {data.entregas.map((e) => (
-                  <li key={e.id} className={cx('flex flex-wrap items-start justify-between gap-3 px-4 py-3', e.substituida && 'opacity-60')} data-testid="disponibilizado">
-                    <div className="min-w-0">
-                      <p className="flex flex-wrap items-center gap-2 font-medium text-texto">
-                        <span>{e.titulo}</span>
-                        {e.novo && <BadgeNovo />}
-                        {e.substituida && <Badge cor="cinza">Substituída</Badge>}
-                        {e.bloqueio?.codigo === 'GUIA_VENCIDA' && <BadgeGuiaVencida />}
-                      </p>
-                      <p className="text-xs text-texto-secundario">
-                        {ROTULO_TIPO_ENTREGA[e.tipo]} · {e.rotina.nome} {e.rotina.competencia}
-                        {e.disponibilizadaEm && ` · disponível em ${formatarData(e.disponibilizadaEm)}`}
-                        {e.valorCentavos !== null && ` · ${formatarMoeda(e.valorCentavos)}`}
-                        {e.vencimento && ` · vence ${formatarData(e.vencimento)}`}
-                      </p>
-                    </div>
-                    <span className="flex flex-wrap items-center gap-1">
-                      <ArquivosEntregaCliente empresaId={empresaId} entrega={e} compacto />
-                      <Link to={`/empresas/${empresaId}/rotinas/${e.rotina.id}`} className="inline-flex items-center gap-0.5 text-xs link">
-                        Ver rotina <ChevronRight className="h-3.5 w-3.5" />
-                      </Link>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </>
-        )}
-      </div>
-    </Cartao>
+    <section id="guias-escritorio" className="scroll-mt-20" data-testid="secao-guias-escritorio">
+      <Cartao
+        titulo={
+          <h2 className="flex flex-wrap items-center gap-2 text-base font-semibold text-texto">
+            Guias e documentos do escritório
+            {data && data.novos > 0 && <span className="text-sm font-medium text-info">· {textoDocumentosNovos(data.novos)}</span>}
+          </h2>
+        }
+        semPadding
+      >
+        <div data-testid="disponibilizados">
+          {isLoading ? (
+            <Carregando />
+          ) : error || !data ? (
+            <EstadoErro erro={error} tentarNovamente={refetch} />
+          ) : (
+            <>
+              {data.novosEmOutrasCompetencias.length > 0 && (
+                <p className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-borda bg-info-fundo px-4 py-2 text-sm text-info" data-testid="novos-outras-competencias">
+                  Também há documentos novos em:
+                  {data.novosEmOutrasCompetencias.map((c) => (
+                    <button key={c.chave} type="button" className="font-medium underline-offset-2 hover:underline" onClick={() => aoTrocarCompetencia(c.chave)}>
+                      {c.rotulo} ({c.novos})
+                    </button>
+                  ))}
+                </p>
+              )}
+              {data.entregas.length === 0 ? (
+                <EstadoVazio icone={<Inbox className="h-10 w-10" />} titulo="Nada disponibilizado nesta competência ainda" descricao="Quando o escritório disponibilizar uma guia, cálculo ou recibo, ele aparece aqui e você é avisado." />
+              ) : (
+                <ul className="divide-y divide-borda">
+                  {data.entregas.map((e) => (
+                    <li key={e.id} className={cx('flex flex-wrap items-start justify-between gap-3 px-4 py-3', e.substituida && 'opacity-60')} data-testid="disponibilizado">
+                      <div className="min-w-0">
+                        <p className="flex flex-wrap items-center gap-2 font-medium text-texto">
+                          <span>{e.titulo}</span>
+                          {e.novo && <BadgeNovo />}
+                          {e.substituida && <Badge cor="cinza">Substituída</Badge>}
+                          {e.bloqueio?.codigo === 'GUIA_VENCIDA' && <BadgeGuiaVencida />}
+                        </p>
+                        <p className="text-xs text-texto-secundario">
+                          {ROTULO_TIPO_ENTREGA[e.tipo]} · {e.rotina.nome} {e.rotina.competencia}
+                          {e.disponibilizadaEm && ` · disponível em ${formatarData(e.disponibilizadaEm)}`}
+                          {e.valorCentavos !== null && ` · ${formatarMoeda(e.valorCentavos)}`}
+                          {e.vencimento && ` · vence ${formatarData(e.vencimento)}`}
+                        </p>
+                      </div>
+                      <span className="flex flex-wrap items-center gap-1">
+                        <ArquivosEntregaCliente empresaId={empresaId} entrega={e} compacto />
+                        <Link to={`/empresas/${empresaId}/rotinas/${e.rotina.id}`} className="inline-flex items-center gap-0.5 text-xs link">
+                          Ver rotina <ChevronRight className="h-3.5 w-3.5" />
+                        </Link>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
+          )}
+        </div>
+      </Cartao>
+    </section>
   );
 }
 
-function ItemSolicitacao({ s, empresaId, podeEnviar }: { s: Solicitacao; empresaId: string; podeEnviar: boolean }) {
+/** Um pedido do escritório (para enviar) ou, com `envio`, um envio já feito (com a situação Em análise / Aceito). */
+function ItemSolicitacao({ s, empresaId, podeEnviar, envio: modoEnvio = false }: { s: Solicitacao; empresaId: string; podeEnviar: boolean; envio?: boolean }) {
   const [progresso, setProgresso] = useState<number | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [substituir, setSubstituir] = useState<string | null>(null);
   const qc = useQueryClient();
   const toast = useToast();
   const envio = useEnvioParaEmpresa(empresaId);
-  const pendente = s.status === 'PENDENTE' || s.status === 'COMPLEMENTO_SOLICITADO';
+  const pendente = STATUS_PENDENTE.includes(s.status);
+  const prazoVencido = !!s.prazo && pendente && s.prazo.slice(0, 10) < new Date().toLocaleDateString('sv-SE');
   const atuais = s.arquivos.filter((a) => !a.substituido);
 
   async function enviar(arquivos: File[]) {
@@ -333,16 +450,24 @@ function ItemSolicitacao({ s, empresaId, podeEnviar }: { s: Solicitacao; empresa
   }
 
   return (
-    <li className={cx('px-4 py-4', pendente && 'border-l-4 border-l-atencao-solido bg-atencao-fundo/40')}>
+    <li className={cx('px-4 py-4', pendente && 'border-l-4 border-l-atencao-solido bg-atencao-fundo/40')} data-testid={modoEnvio ? 'meu-envio' : 'pedido-escritorio'}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="font-semibold text-texto">
             {s.titulo} {!s.obrigatorio && <span className="text-xs font-normal text-texto-secundario">(opcional)</span>}
           </p>
-          <p className="text-xs text-texto-secundario">{s.rotina.nome}</p>
+          <p className="text-xs text-texto-secundario">
+            {s.rotina.nome}
+            {s.origem === 'CLIENTE' && ' · enviado por você, sem pedido do escritório'}
+          </p>
+          {s.prazo && pendente && (
+            <p className={cx('mt-0.5 text-xs font-medium', prazoVencido ? 'text-perigo' : 'text-texto-secundario')} data-testid="prazo-pedido-cliente">
+              {prazoVencido ? `Prazo vencido em ${formatarData(s.prazo)}` : `Enviar até ${formatarData(s.prazo)}`}
+            </p>
+          )}
           {s.instrucoes && <p className="mt-1 text-sm text-texto-secundario">{s.instrucoes}</p>}
         </div>
-        <BadgeStatusSolicitacao status={s.status} />
+        {modoEnvio ? <BadgeSituacaoEnvio status={s.status} /> : <BadgeStatusSolicitacao status={s.status} />}
       </div>
       {s.status === 'COMPLEMENTO_SOLICITADO' && s.motivoRecusa && (
         <Alerta tipo="erro" className="mt-2" titulo="A equipe pediu complemento/substituição">
@@ -381,7 +506,7 @@ function ItemSolicitacao({ s, empresaId, podeEnviar }: { s: Solicitacao; empresa
           )}
         </div>
       )}
-      {s.status === 'ACEITO' && <Badge cor="verde" className="mt-2">Recebido e conferido pela equipe</Badge>}
+      {s.status === 'ACEITO' && <p className="mt-2 text-xs font-medium text-sucesso">Recebido e conferido pela equipe.</p>}
       <ModalPerguntaEnvio empresa={envio.empresa} pergunta={envio.pergunta} />
     </li>
   );

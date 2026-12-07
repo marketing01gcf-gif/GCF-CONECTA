@@ -59,8 +59,9 @@ function useAcaoCliente(sucesso: string, aoConcluir: () => void) {
 /** Arquivos da guia: com download, ou bloqueados (guia vencida sem pagamento / substituída). */
 export function ArquivosEntregaCliente({ empresaId, entrega, compacto }: { empresaId: string; entrega: EntregaCliente; compacto?: boolean }) {
   const qc = useQueryClient();
-  // Bloco 8.6 — ver ou baixar tira o selo "Novo" (rastreio no servidor): recarrega as listas do cliente logo depois
-  const aoAbrir = entrega.novo ? () => window.setTimeout(() => void qc.invalidateQueries({ queryKey: ['cliente'] }), 1000) : undefined;
+  // Ver ou baixar tira o selo "Novo" (8.6) e, na primeira vez, libera o "Confirmar recebimento" (rastreio no servidor):
+  // recarrega as telas do cliente logo depois
+  const aoAbrir = entrega.novo || !entrega.aberta ? () => window.setTimeout(() => void qc.invalidateQueries({ queryKey: ['cliente'] }), 1000) : undefined;
   if (entrega.bloqueio) {
     return (
       <span className="inline-flex items-center gap-1 rounded-lg border border-perigo-borda bg-perigo-fundo px-2 py-1 text-xs text-perigo">

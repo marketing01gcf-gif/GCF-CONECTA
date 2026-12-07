@@ -83,7 +83,7 @@ export async function validarReferencias(dados: Partial<DadosEmpresa>) {
 }
 
 export async function listarEmpresas(
-  f: { busca?: string; regime?: string; ativa?: boolean; grupoId?: string; responsavelId?: string; minhaCarteira?: boolean; pagina: number; porPagina: number },
+  f: { busca?: string; regime?: string; ativa?: boolean; grupoId?: string; responsavelId?: string; minhaCarteira?: boolean; agrupar?: boolean; pagina: number; porPagina: number },
   usuario: { id: string },
   visualizaTudo: boolean,
 ) {
@@ -97,21 +97,45 @@ export async function listarEmpresas(
       f.responsavelId ? { responsavelFiscalId: f.responsavelId } : {},
     ],
   };
+  const include = {
+    grupo: { select: { id: true, nome: true } },
+    responsavelFiscal: { select: { id: true, nome: true } },
+    _count: { select: { vinculos: { where: { status: 'APROVADO' } } } },
+  } satisfies Prisma.EmpresaInclude;
+  if (f.agrupar) return listarAgrupadas(where, include, f.pagina, f.porPagina);
   const [itens, total] = await Promise.all([
-    prisma.empresa.findMany({
-      where,
-      include: {
-        grupo: { select: { id: true, nome: true } },
-        responsavelFiscal: { select: { id: true, nome: true } },
-        _count: { select: { vinculos: { where: { status: 'APROVADO' } } } },
-      },
-      orderBy: { razaoSocial: 'asc' },
-      skip: (f.pagina - 1) * f.porPagina,
-      take: f.porPagina,
-    }),
+    prisma.empresa.findMany({ where, include, orderBy: { razaoSocial: 'asc' }, skip: (f.pagina - 1) * f.porPagina, take: f.porPagina }),
     prisma.empresa.count({ where }),
   ]);
   return { itens, total, pagina: f.pagina, porPagina: f.porPagina };
+}
+
+/**
+ * Lista agrupada por grupo empresarial: grupos em ordem alfabética, "Sem grupo" por último e, dentro de cada um,
+ * razão social. A ordem é montada com uma consulta leve (id, nome e grupo de todas as empresas do filtro) e só a
+ * página pedida é carregada inteira. `grupos` traz, para cada grupo que aparece na página, o total de empresas do
+ * filtro nesse grupo (o cabeçalho mostra o total, mesmo quando o grupo continua na página seguinte).
+ */
+async function listarAgrupadas(where: Prisma.EmpresaWhereInput, include: Prisma.EmpresaInclude, pagina: number, porPagina: number) {
+  const leves = await prisma.empresa.findMany({ where, select: { id: true, razaoSocial: true, grupoId: true, grupo: { select: { nome: true } } } });
+  const comparar = new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true }).compare;
+  leves.sort((a, b) => {
+    if (!a.grupo !== !b.grupo) return a.grupo ? -1 : 1;
+    const g = a.grupo && b.grupo ? comparar(a.grupo.nome, b.grupo.nome) || (a.grupoId! < b.grupoId! ? -1 : a.grupoId! > b.grupoId! ? 1 : 0) : 0;
+    return g || comparar(a.razaoSocial, b.razaoSocial);
+  });
+  const totais = new Map<string | null, number>();
+  for (const e of leves) totais.set(e.grupoId, (totais.get(e.grupoId) ?? 0) + 1);
+  const ids = leves.slice((pagina - 1) * porPagina, pagina * porPagina).map((e) => e.id);
+  const linhas = await prisma.empresa.findMany({ where: { id: { in: ids } }, include });
+  const porId = new Map(linhas.map((e) => [e.id, e]));
+  const itens = ids.map((id) => porId.get(id)!).filter(Boolean);
+  const grupos: { id: string | null; nome: string; total: number }[] = [];
+  for (const e of leves.slice((pagina - 1) * porPagina, pagina * porPagina)) {
+    if (grupos.some((g) => g.id === e.grupoId)) continue;
+    grupos.push({ id: e.grupoId, nome: e.grupo?.nome ?? 'Sem grupo', total: totais.get(e.grupoId) ?? 0 });
+  }
+  return { itens, total: leves.length, pagina, porPagina, grupos };
 }
 
 export async function obterEmpresa(id: string) {

@@ -43,8 +43,47 @@ export interface FiltrosPainel {
   semMovimento?: boolean;
   busca?: string;
   ordenar?: 'empresa' | 'prazo' | 'vencimento';
+  /** Ajustes do supervisor (item 2): uma linha por empresa; a paginação passa a ser por EMPRESA (porPagina = empresas) */
+  agrupar?: boolean;
   pagina: number;
   porPagina: number;
+}
+
+/**
+ * Página de rotinas agrupada por empresa: a empresa nunca fica dividida entre duas páginas.
+ * Empresas por razão social (ou pelo prazo interno/vencimento mais próximo, se `ordenar` pedir); dentro da empresa,
+ * na ordem do catálogo de rotinas (ou pelo prazo, quando a lista mistura competências).
+ */
+export async function paginarPorEmpresa(
+  where: Prisma.RotinaCompetenciaWhereInput,
+  pagina: number,
+  porPagina: number,
+  opcoes: { ordenar?: 'empresa' | 'prazo' | 'vencimento'; ordemDentro?: Prisma.RotinaCompetenciaOrderByWithRelationInput[] } = {},
+) {
+  const leves = await prisma.rotinaCompetencia.findMany({ where, select: { empresaId: true, prazoInterno: true, vencimentoFiscal: true, empresa: { select: { razaoSocial: true } } } });
+  const empresas = new Map<string, { razao: string; prazo: number; vencimento: number }>();
+  const tempo = (d: Date | null) => (d ? d.getTime() : Number.MAX_SAFE_INTEGER);
+  for (const r of leves) {
+    const e = empresas.get(r.empresaId) ?? { razao: r.empresa.razaoSocial, prazo: Number.MAX_SAFE_INTEGER, vencimento: Number.MAX_SAFE_INTEGER };
+    e.prazo = Math.min(e.prazo, tempo(r.prazoInterno));
+    e.vencimento = Math.min(e.vencimento, tempo(r.vencimentoFiscal));
+    empresas.set(r.empresaId, e);
+  }
+  const comparar = new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true }).compare;
+  const chave = opcoes.ordenar === 'prazo' ? 'prazo' : opcoes.ordenar === 'vencimento' ? 'vencimento' : null;
+  const ordem = [...empresas.entries()].sort(([, a], [, b]) => (chave ? a[chave] - b[chave] : 0) || comparar(a.razao, b.razao));
+  const ids = ordem.slice((pagina - 1) * porPagina, pagina * porPagina).map(([id]) => id);
+  const posicao = new Map(ids.map((id, i) => [id, i]));
+  const itens = ids.length
+    ? await prisma.rotinaCompetencia.findMany({
+        where: { AND: [where, { empresaId: { in: ids } }] },
+        include: incluirLinhaPainel,
+        orderBy: opcoes.ordemDentro ?? [{ tipoRotina: { ordem: 'asc' } }, { prazoInterno: 'asc' }],
+      })
+    : [];
+  // Ordem estável: empresas na ordem da página; dentro da empresa, a ordem que veio do banco
+  itens.sort((a, b) => posicao.get(a.empresaId)! - posicao.get(b.empresaId)!);
+  return { itens, totalEmpresas: empresas.size, totalRotinas: leves.length };
 }
 
 export async function painel(usuarioId: string, visualizaTudo: boolean, f: FiltrosPainel) {
@@ -93,15 +132,18 @@ export async function painel(usuarioId: string, visualizaTudo: boolean, f: Filtr
         ? [{ vencimentoFiscal: 'asc' }, { empresa: { razaoSocial: 'asc' } }]
         : [{ empresa: { razaoSocial: 'asc' } }, { tipoRotina: { ordem: 'asc' } }];
 
+  const agrupado = f.agrupar ? await paginarPorEmpresa(where, f.pagina, f.porPagina, { ordenar: f.ordenar }) : null;
   const [itens, total, porStatus, empresasDistintas, atrasadasCliente, atrasadasInterno, novos, prontos, naoLocalizados, comDivergencia, proximasDaRecomendada] = await Promise.all([
-    prisma.rotinaCompetencia.findMany({
-      where,
-      include: incluirLinhaPainel,
-      orderBy: ordem,
-      skip: (f.pagina - 1) * f.porPagina,
-      take: f.porPagina,
-    }),
-    prisma.rotinaCompetencia.count({ where }),
+    agrupado
+      ? agrupado.itens
+      : prisma.rotinaCompetencia.findMany({
+          where,
+          include: incluirLinhaPainel,
+          orderBy: ordem,
+          skip: (f.pagina - 1) * f.porPagina,
+          take: f.porPagina,
+        }),
+    agrupado ? agrupado.totalRotinas : prisma.rotinaCompetencia.count({ where }),
     prisma.rotinaCompetencia.groupBy({ by: ['status'], where: base, _count: { _all: true } }),
     prisma.rotinaCompetencia.groupBy({ by: ['empresaId'], where: base }),
     prisma.rotinaCompetencia.count({ where: { AND: [base, filtroAtrasadas('CLIENTE', dataHoje)] } }),
@@ -139,6 +181,8 @@ export async function painel(usuarioId: string, visualizaTudo: boolean, f: Filtr
       return { ...linhaPainel(r, dataHoje, calendario), semMovimento: s ? { meses: s.meses, desde: s.desde, ate: s.ate } : null };
     }),
     total,
+    /** Só no painel agrupado: empresas no filtro (a paginação conta empresas) */
+    ...(agrupado ? { totalEmpresas: agrupado.totalEmpresas } : {}),
     pagina: f.pagina,
     porPagina: f.porPagina,
   };

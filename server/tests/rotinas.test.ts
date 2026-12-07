@@ -115,7 +115,9 @@ describe('Rotinas, competência, publicação e confirmação', () => {
     const d = await resp.get(`/api/cliente/empresas/${alfa.id}/dashboard?competencia=2026-11`);
     expect(d.status).toBe(200);
     expect(d.body.resumo).toMatchObject({ concluidas: 1, aguardandoCliente: 0, total: 1 });
-    expect(d.body.rotinas[0].podeConfirmar).toBe(true);
+    // A guia ainda não foi aberta: o botão "Confirmar recebimento" não aparece (abrir/baixar não confirma sozinho)
+    expect(d.body.rotinas[0].podeConfirmar).toBe(false);
+    expect(d.body.rotinas[0].dependeDoCliente).toBe(true);
     expect(d.body.rotinas[0].observacoesCliente).toBe('Guia em preparação.');
     expect(JSON.stringify(d.body)).not.toContain('SEGREDO INTERNO');
     const det = await resp.get(`/api/cliente/empresas/${alfa.id}/rotinas/${rotinaAlfaId}`);

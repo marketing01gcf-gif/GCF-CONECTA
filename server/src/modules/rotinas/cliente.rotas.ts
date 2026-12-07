@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { validar, z, zCompetencia } from '../../lib/validacao';
 import { requireEmpresaAccess } from '../../middleware/empresaAcesso';
 import * as cliente from './cliente.service';
-import { confirmarRecebimento } from '../entregas/entregas.service';
+import { confirmarRecebimento, confirmarRecebimentoEntrega } from '../entregas/entregas.service';
 
 // Montado em /api/cliente. Toda rota passa por requireEmpresaAccess (isolamento por empresa).
 export const rotasRotinasCliente = Router();
@@ -28,4 +28,9 @@ rotasRotinasCliente.get('/empresas/:empresaId/documentos/disponibilizados', requ
 
 rotasRotinasCliente.post('/empresas/:empresaId/rotinas/:rotinaId/confirmar', requireEmpresaAccess('entrega.confirmar'), async (req, res) => {
   res.json(await confirmarRecebimento(req, req.empresaAcesso!.empresaId, String(req.params.rotinaId)));
+});
+
+/** "Confirmar recebimento" de uma guia/documento já aberto (guia de outra empresa → 404). */
+rotasRotinasCliente.post('/empresas/:empresaId/entregas/:entregaId/confirmar', requireEmpresaAccess('entrega.confirmar'), async (req, res) => {
+  res.json(await confirmarRecebimentoEntrega(req, req.empresaAcesso!.empresaId, String(req.params.entregaId)));
 });

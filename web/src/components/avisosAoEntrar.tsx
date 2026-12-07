@@ -1,0 +1,136 @@
+import { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Bell, CheckCheck } from 'lucide-react';
+import { api, mensagemErro, qs } from '../lib/api';
+import { formatarDataHora } from '../lib/formato';
+import type { Notificacao, Paginado } from '../lib/tipos';
+import { Alerta, Botao, Modal } from './ui';
+
+/** Já mostrado nesta sessão do navegador (aba): a janela não abre de novo; sai ao "Sair". */
+const CHAVE_AVISOS_VISTOS = 'gcf:avisos-ao-entrar';
+const MAXIMO = 5;
+
+function jaVistoNestaSessao() {
+  try {
+    return sessionStorage.getItem(CHAVE_AVISOS_VISTOS) === 'visto';
+  } catch {
+    return true; // sem armazenamento, melhor não insistir com a janela
+  }
+}
+
+function marcarVistoNestaSessao() {
+  try {
+    sessionStorage.setItem(CHAVE_AVISOS_VISTOS, 'visto');
+  } catch {
+    /* armazenamento indisponível */
+  }
+}
+
+/** Ao sair, a próxima entrada nesta aba volta a mostrar os avisos não lidos. */
+export function esquecerAvisosAoEntrar() {
+  try {
+    sessionStorage.removeItem(CHAVE_AVISOS_VISTOS);
+  } catch {
+    /* armazenamento indisponível */
+  }
+}
+
+/**
+ * Ajustes do supervisor, item 7 — depois de entrar, se houver notificações não lidas, abre uma janela com até 5
+ * delas, "Ver todas" e "Marcar como lidas". Uma vez por sessão. Cliente: só as da EMPRESA ABERTA (escopo
+ * ?empresaId=, o mesmo do sino) — sem empresa aberta (várias empresas, nenhuma escolhida), espera a escolha.
+ * Não mexe em push/PWA.
+ */
+export function AvisosAoEntrar({ cliente, empresaId }: { cliente: boolean; empresaId: string | null }) {
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  const [verificado, setVerificado] = useState(jaVistoNestaSessao);
+  const [avisos, setAvisos] = useState<{ itens: Notificacao[]; total: number; empresaId: string | null } | null>(null);
+  const pronto = !verificado && (!cliente || !!empresaId);
+
+  const { data } = useQuery({
+    queryKey: ['notificacoes', 'ao-entrar', empresaId],
+    queryFn: () => api.get<Paginado<Notificacao> & { naoLidas: number }>(`/notificacoes${qs({ pagina: 1, porPagina: MAXIMO, naoLidas: true, empresaId })}`, { passiva: true }),
+    enabled: pronto,
+    staleTime: Infinity,
+  });
+
+  useEffect(() => {
+    if (!pronto || !data) return;
+    // Verificado uma vez nesta sessão, com ou sem avisos: a janela não volta a abrir sozinha
+    marcarVistoNestaSessao();
+    setVerificado(true);
+    if (data.itens.length > 0) setAvisos({ itens: data.itens, total: data.total, empresaId });
+  }, [pronto, data, empresaId]);
+
+  const marcarLidas = useMutation({
+    mutationFn: async (ids: string[]) => {
+      for (const id of ids) await api.post(`/notificacoes/${id}/lida${qs({ empresaId: avisos?.empresaId })}`);
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['notificacoes'] });
+      setAvisos(null);
+    },
+  });
+
+  if (!avisos) return null;
+  const fechar = () => setAvisos(null);
+  const restantes = avisos.total - avisos.itens.length;
+
+  return (
+    <Modal
+      aberto
+      aoFechar={fechar}
+      titulo={
+        <span className="inline-flex items-center gap-2">
+          <Bell className="h-5 w-5 text-destaque" aria-hidden />
+          {avisos.total === 1 ? 'Você tem 1 notificação não lida' : `Você tem ${avisos.total} notificações não lidas`}
+        </span>
+      }
+      rodape={
+        <>
+          <Botao variante="secundario" onClick={fechar}>
+            Fechar
+          </Botao>
+          <Botao icone={<CheckCheck className="h-4 w-4" />} carregando={marcarLidas.isPending} onClick={() => marcarLidas.mutate(avisos.itens.map((n) => n.id))} data-testid="avisos-marcar-lidas">
+            Marcar como lidas
+          </Botao>
+        </>
+      }
+    >
+      <div className="space-y-3" data-testid="avisos-ao-entrar">
+        {marcarLidas.error && <Alerta tipo="erro">{mensagemErro(marcarLidas.error)}</Alerta>}
+        <ul className="divide-y divide-borda rounded-lg border border-borda">
+          {avisos.itens.map((n) => (
+            <li key={n.id} data-testid="aviso-ao-entrar">
+              <button
+                type="button"
+                className="block w-full px-3 py-2.5 text-left hover:bg-superficie-elevada"
+                onClick={() => {
+                  // Abrir um aviso marca só ele como lido (como na tela de notificações)
+                  void api.post(`/notificacoes/${n.id}/lida${qs({ empresaId: avisos.empresaId })}`).then(() => qc.invalidateQueries({ queryKey: ['notificacoes'] }));
+                  fechar();
+                  if (n.link) navigate(n.link);
+                }}
+              >
+                <span className="block text-sm font-medium text-texto">{n.titulo}</span>
+                <span className="mt-0.5 line-clamp-2 block text-xs whitespace-pre-line text-texto-secundario">{n.mensagem}</span>
+                <span className="mt-0.5 block text-xs text-texto-terciario">
+                  {n.empresa ? `${n.empresa.razaoSocial} · ` : ''}
+                  {formatarDataHora(n.criadoEm)}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        <p className="text-sm">
+          {restantes > 0 && <span className="text-texto-secundario">E mais {restantes}. </span>}
+          <Link to="/notificacoes" className="link" onClick={fechar} data-testid="avisos-ver-todas">
+            Ver todas
+          </Link>
+        </p>
+      </div>
+    </Modal>
+  );
+}

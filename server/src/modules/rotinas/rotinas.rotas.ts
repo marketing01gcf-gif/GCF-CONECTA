@@ -119,6 +119,7 @@ rotasRotinasInterno.get('/painel', requireCap('painel.visualizar'), async (req, 
       semMovimento: zBoolQuery,
       busca: z.string().trim().max(120).optional(),
       ordenar: z.enum(['empresa', 'prazo', 'vencimento']).optional(),
+      agrupar: zBoolQuery,
     }),
     req.query,
   );

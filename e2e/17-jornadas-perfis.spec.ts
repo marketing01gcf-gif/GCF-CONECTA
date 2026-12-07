@@ -48,7 +48,7 @@ test.describe('Bloco 9 — jornadas por perfil', () => {
     await print(page, '210-jornada-responsavel-painel');
     await page.getByTestId('menu-principal').getByRole('link', { name: 'Central de documentos' }).click();
     await expect(page.getByRole('heading', { name: 'Central de Documentos' })).toBeVisible();
-    await expect(page.getByText('Documentos solicitados').first()).toBeVisible();
+    await expect(page.getByText('Pedidos do escritório').first()).toBeVisible();
     await expect(page.getByTestId('disponibilizados')).toBeVisible();
     await print(page, '211-jornada-responsavel-documentos');
     await page.goto(`/empresas/${alfa}/calendario`);
@@ -73,7 +73,7 @@ test.describe('Bloco 9 — jornadas por perfil', () => {
     await expect(page.getByTestId('documentos-recentes')).toBeVisible();
     await page.goto(`/empresas/${alfa}/documentos`);
     await expect(page.getByTestId('disponibilizados')).toBeVisible();
-    await expect(page.getByText('Documentos solicitados')).toHaveCount(0);
+    await expect(page.getByText('Pedidos do escritório')).toHaveCount(0);
     await print(page, '212-jornada-financeiro-documentos');
 
     // Bloqueado no servidor: ver/enviar documentos pedidos e qualquer rota da equipe
@@ -93,7 +93,7 @@ test.describe('Bloco 9 — jornadas por perfil', () => {
     const alfa = await empresaDoCliente(page, 'Empresa Alfa');
     await page.goto(`/empresas/${alfa}/documentos`);
     await expect(page.getByRole('heading', { name: 'Central de Documentos' })).toBeVisible();
-    await expect(page.getByText('Documentos solicitados').first()).toBeVisible();
+    await expect(page.getByText('Pedidos do escritório').first()).toBeVisible();
     await expect(page.getByTestId('disponibilizados')).toHaveCount(0);
     await page.goto(`/empresas/${alfa}`);
     await expect(page.getByRole('button', { name: 'Informar pagamento' })).toHaveCount(0);

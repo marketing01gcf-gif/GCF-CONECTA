@@ -288,8 +288,10 @@ describe('Bloco 6 — calendário preventivo, preferências e feriados', () => {
     const cliente = await resp.get(`/api/cliente/empresas/${ids.alfa}/calendario?de=${de}&ate=${ate}`);
     expect(cliente.status).toBe(200);
     expect(cliente.body.some((e: { tipo: string }) => e.tipo === 'DATA_RECOMENDADA')).toBe(false);
-    // O cliente vê o passo dele (shared/etapaCliente.ts); a guia ainda não foi publicada
-    expect(['ENVIAR_DOCUMENTOS', 'ESCRITORIO_TRABALHANDO']).toContain(cliente.body.find((e: { rotinaId: string }) => e.rotinaId === ids.dasAlfa).etapa);
+    // A guia ainda não foi publicada: o vencimento automático da rotina não aparece ao cliente (só o que a equipe publicou/pediu)
+    expect(cliente.body.some((e: { rotinaId: string }) => e.rotinaId === ids.dasAlfa)).toBe(false);
+    // E o que aparece vem com o passo do cliente (shared/etapaCliente.ts), nunca o status interno
+    expect(cliente.body.every((e: { etapa: string }) => ['ENVIAR_DOCUMENTOS', 'ESCRITORIO_TRABALHANDO', 'GUIA_DISPONIVEL', 'CONCLUIDO'].includes(e.etapa))).toBe(true);
     expect(cliente.body.every((e: { alerta?: unknown }) => e.alerta === undefined)).toBe(true);
     // Nada do calendário preventivo chega ao cliente
     const respostas = [

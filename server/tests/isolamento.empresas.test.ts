@@ -78,6 +78,7 @@ const CASOS: Record<string, Caso> = {
   'GET /api/cliente/empresas/:empresaId/rotinas/:rotinaId': {},
   'GET /api/cliente/empresas/:empresaId/documentos/disponibilizados': {},
   'POST /api/cliente/empresas/:empresaId/rotinas/:rotinaId/confirmar': {},
+  'POST /api/cliente/empresas/:empresaId/entregas/:entregaId/confirmar': {},
   'GET /api/cliente/empresas/:empresaId/arquivos/:arquivoId': {},
   'GET /api/cliente/empresas/:empresaId/documentos': {},
   'POST /api/cliente/empresas/:empresaId/solicitacoes/:solicitacaoId/arquivos': {

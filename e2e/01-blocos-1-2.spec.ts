@@ -108,9 +108,15 @@ test.describe.serial('Blocos 1 e 2 — responsabilidade por grupo, evidência e 
     await print(page, '08-fiscal1-card-prontos-para-envio');
 
     await cartao.click();
-    const linhas = page.locator('tbody tr');
+    // Painel agrupado por empresa: até 3 empresas já vêm abertas; cada rotina pronta tem a caixa de seleção
+    await expect(page).toHaveURL(/prontoParaEnvio=true/);
+    await expect(page.getByText('atualizando')).toHaveCount(0);
+    await expect(page.getByTestId('linha-empresa').first()).toBeVisible();
+    const abrirTodas = page.getByTestId('abrir-todas-empresas');
+    if ((await abrirTodas.innerText()).includes('Abrir')) await abrirTodas.click();
+    const linhas = page.getByTestId('linha-rotina');
     await expect(linhas).toHaveCount(3);
-    await expect(page.getByText('Documento pronto (aguardando envio)')).toHaveCount(3);
+    await expect(linhas.getByRole('checkbox')).toHaveCount(3);
     await page.getByLabel('Selecionar as rotinas desta página com documento pronto').check();
     await expect(page.getByText('3 rotina(s) com documento pronto selecionada(s)')).toBeVisible();
     await print(page, '09-fiscal1-selecionadas');
@@ -152,7 +158,9 @@ test.describe.serial('Blocos 1 e 2 — responsabilidade por grupo, evidência e 
     const busca = page.getByPlaceholder('Razão social ou CNPJ');
     await busca.fill('Restaurante');
     await busca.press('Enter');
-    await page.getByRole('link', { name: 'Restaurante Sabor do Reviver Ltda' }).click();
+    // Painel agrupado por empresa: uma empresa só na busca, já aberta; a rotina é o link dentro dela
+    await expect(page.getByTestId('abrir-empresa').filter({ hasText: 'Restaurante Sabor do Reviver Ltda' })).toHaveAttribute('aria-expanded', 'true');
+    await page.getByTestId('linha-rotina').getByRole('link', { name: 'Simples Nacional / DAS' }).first().click();
     await expect(page.getByRole('heading', { name: 'Simples Nacional / DAS' })).toBeVisible();
 
     // Passos da linha do tempo da entrega (lista ordenada dentro do item da entrega)

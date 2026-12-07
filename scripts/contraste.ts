@@ -1,9 +1,10 @@
 /* eslint-disable no-console */
 /**
- * Validação de contraste do tema (Bloco 8.1) — npm run contraste [-- --markdown]
+ * Validação de contraste dos temas (Bloco 8.1; tema claro: ajustes do supervisor, item 9) — npm run contraste [-- --markdown]
  *
- * Lê os tokens de cor de web/src/index.css (@theme) e as cores das séries e o véu das telas públicas
- * de web/src/lib/tema.ts e confere cada par usado nas telas:
+ * Lê os tokens de cor de web/src/index.css nos DOIS temas — escuro (@theme e :root) e claro (bloco
+ * html[data-tema='claro'], que sobrepõe o escuro) —, as séries (--color-serie-N) e o véu das telas públicas
+ * (web/src/lib/tema.ts) e confere cada par usado nas telas, em cada tema:
  *  - texto sobre fundo: WCAG AA, mínimo 4,5:1;
  *  - bordas de campos, foco, marcadores e séries de gráfico (elementos não textuais): mínimo 3:1;
  *  - telas públicas: os textos fora do cartão contra o pior caso da rede de partículas
@@ -21,7 +22,10 @@ export interface Par {
   uso: string;
 }
 
+export type NomeTema = 'escuro' | 'claro';
+
 export interface ResultadoPar extends Par {
+  tema?: NomeTema;
   corFrente: string;
   corFundo: string;
   razao: number;
@@ -52,6 +56,24 @@ export function lerTokens(css: string): Record<string, string> {
   return tokens;
 }
 
+/** Blocos do tema claro: `html[data-tema='claro'] { ... }` (sem chaves aninhadas). */
+const BLOCO_CLARO = /html\[data-tema=['"]claro['"]\]\s*\{([^}]*)\}/g;
+
+/** Tokens dos dois temas: o escuro é o padrão (fora dos blocos do claro); o claro sobrepõe o escuro. */
+export function lerTemas(css: string): Record<NomeTema, Record<string, string>> {
+  const escuro = lerTokens(css.replace(BLOCO_CLARO, ''));
+  const claro = { ...escuro };
+  for (const m of css.matchAll(BLOCO_CLARO)) Object.assign(claro, lerTokens(m[1]));
+  return { escuro, claro };
+}
+
+/** Nomes das séries de gráfico (serie-1, serie-2...), na ordem. */
+export function nomesSeries(tokens: Record<string, string>): string[] {
+  return Object.keys(tokens)
+    .filter((n) => /^serie-\d+$/.test(n))
+    .sort((a, b) => Number(a.slice(6)) - Number(b.slice(6)));
+}
+
 /** Mistura (composição "source-over" em sRGB): a cor de cima com opacidade `alfa` sobre a de baixo. */
 export function misturar(cima: string, baixo: string, alfa: number) {
   const rgb = (h: string) => { const n = parseInt(h.replace('#', ''), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
@@ -68,8 +90,11 @@ export function lerVeu(ts: string): number | null {
 /** Margem de segurança sobre a opacidade do véu (o esmaecimento fica fora do conteúdo, mas a conta não depende disso). */
 export const MARGEM_VEU = 0.05;
 
-/** Textos fora do cartão nas telas públicas, sobre o pior caso da rede: "destaque" opaco sob o véu (com margem). */
-export function paresTelaPublica(tokens: Record<string, string>, veu: number): Par[] {
+/**
+ * Textos fora do cartão nas telas públicas, sobre o pior caso da rede: "destaque" opaco sob o véu (com margem).
+ * Logo: no escuro, o selo claro contra o fundo; no claro (selo branco), o contorno do selo (borda-forte).
+ */
+export function paresTelaPublica(tokens: Record<string, string>, veu: number, tema: NomeTema = 'escuro'): Par[] {
   const efetivo = Math.max(0, veu - MARGEM_VEU);
   const piorCaso = misturar(tokens.fundo, tokens.destaque, efetivo);
   const uso = `tela pública, fora do cartão (pior caso: rede opaca sob véu de ${Math.round(efetivo * 100)}%)`;
@@ -77,20 +102,16 @@ export function paresTelaPublica(tokens: Record<string, string>, veu: number): P
     { frente: 'destaque', fundo: piorCaso, minimo: 4.5, uso: `${uso} — nome do portal, links` },
     { frente: 'texto-secundario', fundo: piorCaso, minimo: 4.5, uso: `${uso} — subtítulo e rodapé` },
     { frente: 'texto-terciario', fundo: piorCaso, minimo: 4.5, uso: `${uso} — termo de uso` },
-    { frente: 'selo-marca', fundo: piorCaso, minimo: 3, uso: `${uso} — selo claro da logo` },
+    tema === 'claro'
+      ? { frente: 'borda-forte', fundo: piorCaso, minimo: 3, uso: `${uso} — contorno do selo da logo` }
+      : { frente: 'selo-marca', fundo: piorCaso, minimo: 3, uso: `${uso} — selo claro da logo` },
   ];
-}
-
-/** Cores das séries (SERIE = ['#..', ...]) de lib/tema.ts. */
-export function lerSeries(ts: string): string[] {
-  const m = ts.match(/export const SERIE = \[([^\]]+)\]/);
-  return m ? [...m[1].matchAll(/#[0-9a-fA-F]{6}/g)].map((x) => x[0].toLowerCase()) : [];
 }
 
 const PLANOS = ['fundo', 'superficie', 'superficie-elevada'];
 const STATUS = ['sucesso', 'atencao', 'perigo', 'info', 'andamento'];
 
-export function paresDoTema(series: string[]): Par[] {
+export function paresDoTema(series: string[], tema: NomeTema = 'escuro'): Par[] {
   const pares: Par[] = [];
   for (const fundo of PLANOS) {
     pares.push({ frente: 'texto', fundo, minimo: 4.5, uso: 'títulos e texto principal' });
@@ -114,11 +135,17 @@ export function paresDoTema(series: string[]): Par[] {
     pares.push({ frente: `${s}-solido`, fundo: 'superficie', minimo: 3, uso: `marcador de ${s}` });
   }
   for (const fundo of PLANOS) pares.push({ frente: 'borda-forte', fundo, minimo: 3, uso: 'borda de campo, chave liga/desliga' });
-  // Selo claro atrás da logo (<LogoGCF>): elemento gráfico, destaca a marca do tema escuro
-  for (const fundo of PLANOS) pares.push({ frente: 'selo-marca', fundo, minimo: 3, uso: 'selo claro da logo (menu, cabeçalho, carregamento, erro)' });
+  // Logo (<LogoGCF>): no escuro, o selo claro destaca a marca; no claro, o selo branco ganha contorno (borda-forte)
+  for (const fundo of PLANOS)
+    pares.push(
+      tema === 'claro'
+        ? { frente: 'borda-forte', fundo, minimo: 3, uso: 'contorno do selo da logo' }
+        : { frente: 'selo-marca', fundo, minimo: 3, uso: 'selo claro da logo (menu, cabeçalho, carregamento, erro)' },
+    );
+  if (tema === 'claro') pares.push({ frente: 'borda-forte', fundo: 'selo-marca', minimo: 3, uso: 'contorno do selo da logo (lado de dentro)' });
   pares.push({ frente: 'destaque', fundo: 'superficie', minimo: 3, uso: 'contorno de foco' });
-  series.forEach((cor, i) => {
-    for (const fundo of PLANOS) pares.push({ frente: cor, fundo, minimo: 3, uso: `série ${i + 1} (gráficos e calendário)` });
+  series.forEach((serie, i) => {
+    for (const fundo of PLANOS) pares.push({ frente: serie, fundo, minimo: 3, uso: `série ${i + 1} (gráficos e calendário)` });
   });
   return pares;
 }
@@ -133,26 +160,32 @@ export function verificarContraste(tokens: Record<string, string>, pares: Par[])
   });
 }
 
-/** Lê os arquivos do tema a partir da raiz do projeto e verifica todos os pares. */
-export function verificarTemaDoProjeto(raiz = process.cwd()) {
-  const tokens = lerTokens(fs.readFileSync(path.join(raiz, 'web', 'src', 'index.css'), 'utf8'));
-  const tema = fs.readFileSync(path.join(raiz, 'web', 'src', 'lib', 'tema.ts'), 'utf8');
-  const veu = lerVeu(tema);
+/** Lê os arquivos do tema a partir da raiz do projeto e verifica todos os pares, nos dois temas. */
+export function verificarTemaDoProjeto(raiz = process.cwd()): ResultadoPar[] {
+  const temas = lerTemas(fs.readFileSync(path.join(raiz, 'web', 'src', 'index.css'), 'utf8'));
+  const ts = fs.readFileSync(path.join(raiz, 'web', 'src', 'lib', 'tema.ts'), 'utf8');
+  const veu = lerVeu(ts);
   if (veu === null) throw new Error('VEU_TELA_PUBLICA não encontrado em web/src/lib/tema.ts');
-  return verificarContraste(tokens, [...paresDoTema(lerSeries(tema)), ...paresTelaPublica(tokens, veu)]);
+  return (['escuro', 'claro'] as const).flatMap((tema) => {
+    const tokens = temas[tema];
+    const series = nomesSeries(tokens);
+    if (series.length === 0) throw new Error(`Séries (--color-serie-N) não encontradas no tema ${tema}`);
+    return verificarContraste(tokens, [...paresDoTema(series, tema), ...paresTelaPublica(tokens, veu, tema)]).map((r) => ({ ...r, tema }));
+  });
 }
 
 function principal() {
   const resultado = verificarTemaDoProjeto();
   const falhas = resultado.filter((r) => !r.ok);
   if (process.argv.includes('--markdown')) {
-    console.log('| Frente | Fundo | Razão | Mínimo | Uso |\n|---|---|---|---|---|');
+    console.log('| Tema | Frente | Fundo | Razão | Mínimo | Uso |\n|---|---|---|---|---|---|');
     for (const r of resultado)
-      console.log(`| ${r.frente.startsWith('#') ? r.corFrente : `${r.frente} \`${r.corFrente}\``} | ${r.fundo.startsWith('#') ? `rede sob o véu (pior caso) \`${r.corFundo}\`` : `${r.fundo} \`${r.corFundo}\``} | ${r.razao.toFixed(2).replace('.', ',')}:1 | ${String(r.minimo).replace('.', ',')}:1 | ${r.uso} |`);
+      console.log(`| ${r.tema} | ${r.frente.startsWith('#') ? r.corFrente : `${r.frente} \`${r.corFrente}\``} | ${r.fundo.startsWith('#') ? `rede sob o véu (pior caso) \`${r.corFundo}\`` : `${r.fundo} \`${r.corFundo}\``} | ${r.razao.toFixed(2).replace('.', ',')}:1 | ${String(r.minimo).replace('.', ',')}:1 | ${r.uso} |`);
   } else {
-    console.table(resultado.map((r) => ({ frente: r.frente, fundo: r.fundo, razao: r.razao, minimo: r.minimo, resultado: r.ok ? 'ok' : 'FALHA' })));
+    console.table(resultado.map((r) => ({ tema: r.tema, frente: r.frente, fundo: r.fundo, razao: r.razao, minimo: r.minimo, resultado: r.ok ? 'ok' : 'FALHA' })));
   }
-  console.log(`${resultado.length} pares verificados; ${falhas.length} abaixo do mínimo.`);
+  const porTema = (t: NomeTema) => resultado.filter((r) => r.tema === t).length;
+  console.log(`${resultado.length} pares verificados (escuro: ${porTema('escuro')}; claro: ${porTema('claro')}); ${falhas.length} abaixo do mínimo.`);
   if (falhas.length) process.exit(1);
 }
 

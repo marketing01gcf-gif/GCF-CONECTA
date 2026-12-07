@@ -83,7 +83,8 @@ test.describe.serial('Blocos 8.3 + 8.6 — reconciliação da competência e doc
     const filtrado = await painelApi(page, `tipoRotinaId=${tipoDas}&reconciliacao=DIVERGENCIA&minhaCarteira=false`);
     expect(new Set(filtrado.itens.map((i) => i.empresa.id)).size).toBe(r.contagens.DIVERGENCIA);
     await expect(chip).toContainText(`${filtrado.total} rotina(s)`);
-    for (const i of filtrado.itens.slice(0, 5)) await expect(page.getByRole('link', { name: i.empresa.razaoSocial, exact: true }).first()).toBeVisible();
+    // Painel agrupado: uma linha por empresa (o nome abre as rotinas dela)
+    for (const i of filtrado.itens.slice(0, 5)) await expect(page.getByTestId('abrir-empresa').filter({ hasText: i.empresa.razaoSocial }).first()).toBeVisible();
     await print(page, '121-gestor-painel-filtrado-pela-reconciliacao');
 
     // Aguardando documento: idem
@@ -146,7 +147,9 @@ test.describe.serial('Blocos 8.3 + 8.6 — reconciliação da competência e doc
     // O número também abre o painel com a mesma regra
     await bloco.getByTestId('reconciliacao-NAO_CLASSIFICADA').click();
     await expect(page.getByTestId('filtro-reconciliacao')).toContainText('Não classificadas · Simples Nacional / DAS · 1 rotina(s)');
-    await expect(page.getByRole('link', { name: alvo.empresa.razaoSocial, exact: true }).first()).toBeVisible();
+    // Painel agrupado: a empresa numa linha, já aberta (uma só), com a rotina dentro
+    await expect(page.getByTestId('abrir-empresa').filter({ hasText: alvo.empresa.razaoSocial })).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.getByTestId('linha-rotina').getByRole('link', { name: 'Simples Nacional / DAS' })).toBeVisible();
     await print(page, '123-gestor-painel-nao-classificadas');
   });
 

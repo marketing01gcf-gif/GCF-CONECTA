@@ -326,10 +326,20 @@ describe('Bloco 7 — visão geral (operação e gestão) e painel do cliente', 
     const p = d.body.painel;
     expect(p.documentosRecentes.map((x: { titulo: string }) => x.titulo)).toEqual(['DAS Alfa']);
     expect(p.documentosRecentes[0]).toMatchObject({ tipo: 'GUIA', visualizada: false, rotina: { id: ids.dasAlfa } });
-    expect(p.prazos).toEqual(expect.arrayContaining([expect.objectContaining({ tipo: 'VENCIMENTO', rotinaId: ids.dasAlfa })]));
-    expect(p.prazos.every((x: { data: string }) => x.data >= iso(agora))).toBe(true);
     const pendentes = await prisma.solicitacaoDocumento.count({ where: { empresaId: ids.alfa, status: 'PENDENTE' } });
     expect(p.pendencias).toEqual({ documentosPendentes: pendentes, complementosSolicitados: 0 });
+    // Próximos prazos: só o que a equipe pediu ou publicou — o vencimento automático do DAS não aparece
+    expect(p.prazos.some((x: { tipo: string }) => x.tipo === 'VENCIMENTO')).toBe(false);
+    expect(p.prazos.some((x: { tipo: string }) => x.tipo === 'PRAZO_DOCUMENTOS')).toBe(false); // pedidos da configuração também não
+    const tipoDoc = await prisma.tipoDocumento.findFirstOrThrow({ where: { ativo: true } });
+    const pedido = await gestor.post(`/api/interno/rotinas/${ids.dasAlfa}/solicitacoes`, { tipoDocumentoId: tipoDoc.id, titulo: 'Contrato social atualizado', obrigatorio: false, prazo: iso(somarDias(agora, 10)) });
+    expect(pedido.status).toBe(201);
+    const comPedido = (await respAlfa.get(`/api/cliente/empresas/${ids.alfa}/dashboard`)).body.painel;
+    expect(comPedido.prazos).toEqual(expect.arrayContaining([expect.objectContaining({ tipo: 'PRAZO_DOCUMENTOS', rotinaId: ids.dasAlfa, titulo: expect.stringContaining('Contrato social atualizado'), atrasado: false })]));
+    expect(comPedido.prazos.every((x: { data: string }) => x.data >= iso(agora))).toBe(true);
+    // Sem prazo definido pela equipe, o pedido não entra nos prazos
+    await gestor.post(`/api/interno/rotinas/${ids.dasAlfa}/solicitacoes`, { tipoDocumentoId: tipoDoc.id, titulo: 'Pedido sem prazo', obrigatorio: false });
+    expect(JSON.stringify((await respAlfa.get(`/api/cliente/empresas/${ids.alfa}/dashboard`)).body.painel.prazos)).not.toContain('Pedido sem prazo');
     expect(p.solicitacoes.pedidos).toEqual([]); // o pedido é da Gama
     expect(JSON.stringify(d.body)).not.toMatch(/Empresa Gama|Empresa Beta|DAS Gama|DAS Beta/);
     expect(JSON.stringify(p)).not.toMatch(/dataRecomendada|prazoInterno|preferencia|responsavel|divergenc/i);

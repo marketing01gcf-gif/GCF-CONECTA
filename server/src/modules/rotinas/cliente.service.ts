@@ -7,7 +7,7 @@ import type { CapacidadeExterna } from '../acesso/capacidades';
 import { arquivoPublico } from '../arquivos/arquivos.service';
 import { documentosEmAtraso, motivoAtraso } from './atraso';
 import { solicitacoesParaCliente } from '../documentos/documentos.service';
-import { ENTREGA_NOVA_AO_CLIENTE, ENTREGA_VISIVEL_AO_CLIENTE, registrarVisualizacao } from '../entregas/entregas.service';
+import { ENTREGA_NOVA_AO_CLIENTE, ENTREGA_VISIVEL_AO_CLIENTE, guiaAberta, registrarVisualizacao } from '../entregas/entregas.service';
 import { etapaParaCliente, etapaReal } from '../../../../shared/etapa';
 import { ETAPAS_DO_CLIENTE, etapaDoCliente, type EtapaDoCliente } from '../../../../shared/etapaCliente';
 import { bloqueioDownloadCliente, guiaVencida, paraEtapa } from '../pagamentos/pagamentos.regras';
@@ -22,7 +22,9 @@ import { bloqueioDownloadCliente, guiaVencida, paraEtapa } from '../pagamentos/p
  */
 
 /** Pedido de documento ainda sem envio aceito: pendente ou com complemento pedido. */
-const SOLICITACAO_PENDENTE = ['PENDENTE', 'COMPLEMENTO_SOLICITADO'];
+export const SOLICITACAO_PENDENTE = ['PENDENTE', 'COMPLEMENTO_SOLICITADO'];
+/** Pedido de documento criado pela equipe (não o da configuração da rotina, nem o envio avulso do cliente) */
+export const FILTRO_PEDIDO_DA_EQUIPE = { avulsa: true, origem: 'ESCRITORIO' } as const;
 
 /** Entrega visível ao cliente, com o necessário para a etapa real, o pagamento e o bloqueio de download. */
 interface EntregaParaEtapaCliente {
@@ -30,6 +32,8 @@ interface EntregaParaEtapaCliente {
   disponibilizadaEm: Date | null;
   visualizadaEm: Date | null;
   baixadaEm: Date | null;
+  /** Primeira vez que o cliente abriu o arquivo (pré-visualizar ou baixar) */
+  abertaEm?: Date | null;
   canceladaEm: Date | null;
   substituidaEm: Date | null;
   vencimento: Date | null;
@@ -49,9 +53,13 @@ export function etapaClienteDaRotina(
 ) {
   const validas = r.entregas.filter((e) => !e.canceladaEm && !e.substituidaEm && !!e.disponibilizadaEm);
   const guias = validas.filter((e) => e.tipo === 'GUIA');
-  const podeConfirmar = r.status === 'DISPONIVEL' && caps.has('entrega.confirmar') && caps.has('entrega.visualizar') && validas.length > 0;
+  // Ainda falta este perfil confirmar o recebimento (o passo do cliente continua "Baixe e confirme")...
+  const confirmacaoPendente = r.status === 'DISPONIVEL' && caps.has('entrega.confirmar') && caps.has('entrega.visualizar') && validas.length > 0;
+  // ...mas o botão "Confirmar recebimento" só aparece depois que os documentos foram abertos (abrir/baixar não confirma sozinho)
+  const podeConfirmar = confirmacaoPendente && validas.every(guiaAberta);
   return {
     podeConfirmar,
+    confirmacaoPendente,
     etapaCliente: etapaDoCliente({
       status: r.status,
       etapaReal: etapaParaCliente(etapaReal({ status: r.status, entregas: r.entregas.map(paraEtapa) })),
@@ -61,7 +69,7 @@ export function etapaClienteDaRotina(
       veDocumentos: caps.has('documento.visualizar'),
       podeEnviarDocumentos: caps.has('documento.enviar'),
       veEntregas: caps.has('entrega.visualizar'),
-      podeConfirmar,
+      podeConfirmar: confirmacaoPendente,
       podeInformarPagamento: caps.has('pagamento.informar') && guias.some((g) => g.controlePagamento && g.pagamentoStatus === 'NAO_INFORMADO'),
     }),
   };
@@ -86,7 +94,7 @@ export async function competenciasDaEmpresa(empresaId: string) {
 const incluirEntregaCliente = {
   arquivos: { where: { removidoEm: null } },
   comprovantes: { where: { removidoEm: null }, include: { enviadoPor: { select: { nome: true } } } },
-  confirmacoes: { select: { criadoEm: true }, orderBy: { criadoEm: 'asc' as const } },
+  confirmacoes: { select: { criadoEm: true, usuario: { select: { nome: true } } }, orderBy: { criadoEm: 'asc' as const } },
   pedidos: { where: { status: 'ABERTO' }, select: { criadoEm: true } },
 } satisfies Prisma.EntregaInclude;
 
@@ -154,6 +162,12 @@ function entregaParaCliente(e: EntregaDoCliente, caps: Set<CapacidadeExterna>, d
     // Para o cliente, "publicado" = quando ficou disponível (a preparação interna não é exposta)
     publicadoEm: e.disponibilizadaEm ?? e.publicadoEm,
     confirmadaEm: e.confirmacoes[0]?.criadoEm ?? null,
+    /** Quem da empresa confirmou o recebimento (primeira confirmação) */
+    confirmadaPor: e.confirmacoes[0]?.usuario.nome ?? null,
+    /** O documento já foi aberto (pré-visualizado ou baixado) — abrir não confirma */
+    aberta: guiaAberta(e),
+    /** Botão "Confirmar recebimento" desta guia: depois de aberta, ainda sem confirmação, documento válido */
+    podeConfirmar: caps.has('entrega.confirmar') && guiaAberta(e) && e.confirmacoes.length === 0 && !e.substituidaEm && !e.canceladaEm,
     /** Bloco 8.6 — selo "Novo": ainda não visualizado nem baixado pelo cliente (no detalhe da rotina, o estado de ANTES desta visita) */
     novo: documentoNovo(e),
     arquivos: e.arquivos.map(arquivoPublico),
@@ -227,8 +241,11 @@ const selecaoRotina = { id: true, competencia: true, tipoRotina: { select: { nom
 
 /**
  * Bloco 7 — painel do cliente (todas as competências), sempre respeitando o perfil:
- * documentos recentes e pedidos de nova guia (quem vê entregas), próximos prazos (vencimentos; envio de
- * documentos para quem vê documentos; guias para quem vê entregas), pendências de documentos e envios avulsos.
+ * documentos recentes e pedidos de nova guia (quem vê entregas), próximos prazos, pendências de documentos e envios avulsos.
+ * "Próximos prazos" mostra SOMENTE o que a equipe adicionou ou publicou para o cliente (ajustes do supervisor, item 5):
+ * pedidos de documento criados pela equipe, com o prazo que ela definiu (quem vê documentos; os já vencidos e ainda
+ * pendentes continuam aparecendo), e guias publicadas com o vencimento delas (quem vê entregas). Os prazos gerados
+ * automaticamente pelas rotinas (vencimento fiscal, "enviar documentos" da configuração) ficam só para a equipe.
  * Nada interno (prazo interno, data recomendada, preferência) entra aqui.
  */
 async function painelCliente(empresaId: string, caps: Set<CapacidadeExterna>, dataHoje: Date) {
@@ -241,7 +258,7 @@ async function painelCliente(empresaId: string, caps: Set<CapacidadeExterna>, da
     competencia: rotuloCompetencia(r.competencia),
   });
 
-  const [recentes, vencimentos, prazosDocs, guias, pedidos, avulsos, pendentes] = await Promise.all([
+  const [recentes, pedidosDaEquipe, guias, pedidos, avulsos, pendentes] = await Promise.all([
     veEntregas
       ? prisma.entrega.findMany({
           where: { empresaId, ...ENTREGA_VISIVEL_AO_CLIENTE },
@@ -250,17 +267,11 @@ async function painelCliente(empresaId: string, caps: Set<CapacidadeExterna>, da
           take: 6,
         })
       : Promise.resolve([]),
-    prisma.rotinaCompetencia.findMany({
-      where: { empresaId, vencimentoFiscal: { gte: dataHoje, lte: limite } },
-      select: { ...selecaoRotina, vencimentoFiscal: true, status: true },
-      orderBy: { vencimentoFiscal: 'asc' },
-      take: 20,
-    }),
     veDocumentos
-      ? prisma.rotinaCompetencia.findMany({
-          where: { empresaId, status: 'AGUARDANDO_CLIENTE', inicioPrevisto: { gte: dataHoje, lte: limite } },
-          select: { ...selecaoRotina, inicioPrevisto: true },
-          orderBy: { inicioPrevisto: 'asc' },
+      ? prisma.solicitacaoDocumento.findMany({
+          where: { ...FILTRO_PEDIDO_DA_EQUIPE, empresaId, status: { in: SOLICITACAO_PENDENTE }, prazo: { not: null, lte: limite } },
+          select: { id: true, titulo: true, prazo: true, rotinaCompetencia: { select: selecaoRotina } },
+          orderBy: { prazo: 'asc' },
           take: 20,
         })
       : Promise.resolve([]),
@@ -299,9 +310,16 @@ async function painelCliente(empresaId: string, caps: Set<CapacidadeExterna>, da
   const rotinaDoPedido = new Map(rotinasPedidos.map((r) => [r.id, rotulo(r)]));
 
   const prazos = [
-    ...vencimentos.map((r) => ({ data: r.vencimentoFiscal!, tipo: 'VENCIMENTO' as const, titulo: `Vencimento — ${nomeDaRotina(r)} ${rotuloCompetencia(r.competencia)}`, rotinaId: r.id, concluido: r.status === 'RECEBIMENTO_CONFIRMADO', valorCentavos: null as number | null })),
-    ...prazosDocs.map((r) => ({ data: r.inicioPrevisto!, tipo: 'PRAZO_DOCUMENTOS' as const, titulo: `Enviar documentos — ${nomeDaRotina(r)} ${rotuloCompetencia(r.competencia)}`, rotinaId: r.id, concluido: false, valorCentavos: null as number | null })),
-    ...guias.map((g) => ({ data: g.vencimento!, tipo: 'GUIA_VENCE' as const, titulo: `Guia vence — ${g.titulo}`, rotinaId: g.rotinaCompetencia.id, concluido: false, valorCentavos: g.valorCentavos })),
+    ...pedidosDaEquipe.map((s) => ({
+      data: s.prazo!,
+      tipo: 'PRAZO_DOCUMENTOS' as const,
+      titulo: `Enviar ${s.titulo} — ${nomeDaRotina(s.rotinaCompetencia)} ${rotuloCompetencia(s.rotinaCompetencia.competencia)}`,
+      rotinaId: s.rotinaCompetencia.id,
+      concluido: false,
+      atrasado: s.prazo! < dataHoje,
+      valorCentavos: null as number | null,
+    })),
+    ...guias.map((g) => ({ data: g.vencimento!, tipo: 'GUIA_VENCE' as const, titulo: `Guia vence — ${g.titulo}`, rotinaId: g.rotinaCompetencia.id, concluido: false, atrasado: false, valorCentavos: g.valorCentavos })),
   ]
     .sort((a, b) => a.data.getTime() - b.data.getTime())
     .slice(0, 8);
@@ -429,7 +447,7 @@ export async function resumoEmpresas(empresaIds: string[]) {
       status: true,
       prazoInterno: true,
       vencimentoFiscal: true,
-      entregas: { where: ENTREGA_VISIVEL_AO_CLIENTE, select: { tipo: true, disponibilizadaEm: true, visualizadaEm: true, baixadaEm: true, canceladaEm: true, substituidaEm: true, vencimento: true, pagamentoStatus: true, controlePagamento: true } },
+      entregas: { where: ENTREGA_VISIVEL_AO_CLIENTE, select: { tipo: true, disponibilizadaEm: true, visualizadaEm: true, baixadaEm: true, abertaEm: true, canceladaEm: true, substituidaEm: true, vencimento: true, pagamentoStatus: true, controlePagamento: true } },
       solicitacoes: { select: { status: true, obrigatorio: true, titulo: true } },
     },
   });

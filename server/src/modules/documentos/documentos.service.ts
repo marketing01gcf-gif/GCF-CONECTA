@@ -2,6 +2,7 @@ import type { Request } from 'express';
 import type { Prisma } from '@prisma/client';
 import { prisma, type Tx } from '../../lib/prisma';
 import { erro } from '../../lib/erros';
+import { hoje } from '../../lib/datas';
 import { chaveCompetencia, rotuloCompetencia } from '../../../../shared/dominio';
 import type { CapacidadeExterna } from '../acesso/capacidades';
 import { auditar } from '../auditoria/auditoria.service';
@@ -259,7 +260,11 @@ async function enviarAvulsoSemTrava(
   return arquivoPublico(salvo);
 }
 
-/** Solicitações + histórico de envios da empresa numa competência (Central de Documentos). */
+/**
+ * Central de Documentos do cliente numa competência: pedidos do escritório (o que falta enviar), meus envios
+ * (o que o cliente mandou, com a situação) e — numa consulta à parte — guias e documentos do escritório.
+ * `pendentesEmOutrasCompetencias` avisa de pedidos pendentes fora da competência aberta.
+ */
 export async function centralDocumentos(empresaId: string, competencia?: { ano: number; mes: number }) {
   const competencias = await prisma.competencia.findMany({
     where: { rotinas: { some: { empresaId } } },
@@ -267,9 +272,9 @@ export async function centralDocumentos(empresaId: string, competencia?: { ano: 
     take: 24,
   });
   const comp = competencia ? competencias.find((c) => c.ano === competencia.ano && c.mes === competencia.mes) : competencias[0];
-  if (!comp) return { competencia: null, competencias: [], solicitacoes: [], rotinas: [], historico: [] };
+  if (!comp) return { competencia: null, competencias: [], solicitacoes: [], rotinas: [], historico: [], pendentesEmOutrasCompetencias: [] };
 
-  const [solicitacoes, rotinas, historico] = await Promise.all([
+  const [solicitacoes, rotinas, historico, pendentesPorCompetencia] = await Promise.all([
     prisma.solicitacaoDocumento.findMany({
       where: { empresaId, competenciaId: comp.id },
       include: {
@@ -289,7 +294,13 @@ export async function centralDocumentos(empresaId: string, competencia?: { ano: 
       orderBy: { criadoEm: 'desc' },
       take: 200,
     }),
+    prisma.solicitacaoDocumento.groupBy({
+      by: ['competenciaId'],
+      where: { empresaId, competenciaId: { not: comp.id }, origem: 'ESCRITORIO', status: { in: ['PENDENTE', 'COMPLEMENTO_SOLICITADO'] } },
+      _count: { _all: true },
+    }),
   ]);
+  const porId = new Map(competencias.map((c) => [c.id, c]));
 
   return {
     competencia: { chave: chaveCompetencia(comp), rotulo: rotuloCompetencia(comp) },
@@ -300,6 +311,10 @@ export async function centralDocumentos(empresaId: string, competencia?: { ano: 
       instrucoes: s.instrucoes,
       obrigatorio: s.obrigatorio,
       avulsa: s.avulsa,
+      /** ESCRITORIO (pedido da equipe ou da configuração) | CLIENTE (envio avulso do cliente) */
+      origem: s.origem,
+      /** Prazo definido pela equipe (pedidos criados por ela) */
+      prazo: s.prazo,
       status: s.status,
       motivoRecusa: s.status === 'COMPLEMENTO_SOLICITADO' ? s.motivoRecusa : null,
       rotina: { id: s.rotinaCompetencia.id, nome: nomeRotina(s.rotinaCompetencia) },
@@ -308,6 +323,11 @@ export async function centralDocumentos(empresaId: string, competencia?: { ano: 
     })),
     rotinas: rotinas.map((r) => ({ id: r.id, nome: nomeRotina(r), status: r.status, prazoEnvio: r.inicioPrevisto })),
     historico: historico.map((a) => ({ ...arquivoPublico(a), solicitacao: a.solicitacao?.titulo ?? null, status: a.solicitacao?.status ?? null })),
+    pendentesEmOutrasCompetencias: pendentesPorCompetencia
+      .map((p) => ({ c: porId.get(p.competenciaId), pendentes: p._count._all }))
+      .filter((p): p is { c: NonNullable<typeof p.c>; pendentes: number } => !!p.c)
+      .sort((a, b) => b.c.ano - a.c.ano || b.c.mes - a.c.mes)
+      .map((p) => ({ chave: chaveCompetencia(p.c), rotulo: rotuloCompetencia(p.c), pendentes: p.pendentes })),
   };
 }
 
@@ -324,6 +344,8 @@ export async function solicitacoesParaCliente(empresaId: string, rotinaId: strin
     titulo: s.titulo,
     instrucoes: s.instrucoes,
     obrigatorio: s.obrigatorio,
+    /** Prazo definido pela equipe (só nos pedidos criados por ela) */
+    prazo: s.prazo,
     status: s.status,
     motivoRecusa: s.status === 'COMPLEMENTO_SOLICITADO' ? s.motivoRecusa : null,
     arquivos: s.arquivos.map(arquivoPublico),
@@ -381,11 +403,16 @@ export async function solicitarComplemento(req: Request, id: string, motivo: str
   });
 }
 
-export async function criarSolicitacaoAvulsa(req: Request, rotinaId: string, dados: { tipoDocumentoId: string; titulo?: string | null; instrucoes?: string | null; obrigatorio: boolean }) {
+export async function criarSolicitacaoAvulsa(
+  req: Request,
+  rotinaId: string,
+  dados: { tipoDocumentoId: string; titulo?: string | null; instrucoes?: string | null; obrigatorio: boolean; prazo?: Date | null },
+) {
   await exigirOperacao(req, rotinaId);
+  if (dados.prazo && dados.prazo < hoje()) throw erro.requisicao('O prazo para o cliente não pode ser no passado.');
   const rc = await prisma.rotinaCompetencia.findUniqueOrThrow({ where: { id: rotinaId }, include: { tipoRotina: true, rotinaEmpresa: true, competencia: true } });
   const tipo = await prisma.tipoDocumento.findUnique({ where: { id: dados.tipoDocumentoId } });
-  if (!tipo) throw erro.requisicao('Tipo de documento inválido.');
+  if (!tipo || !tipo.ativo) throw erro.requisicao('Tipo de documento inválido ou inativo.');
   const usuarioId = req.auth!.usuario.id;
   const sol = await prisma.$transaction(async (tx) => {
     const s = await tx.solicitacaoDocumento.create({
@@ -399,6 +426,7 @@ export async function criarSolicitacaoAvulsa(req: Request, rotinaId: string, dad
         obrigatorio: dados.obrigatorio,
         avulsa: true,
         origem: 'ESCRITORIO',
+        prazo: dados.prazo ?? null,
         criadoPorId: usuarioId,
       },
     });

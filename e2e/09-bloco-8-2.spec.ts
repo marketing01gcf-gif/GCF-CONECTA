@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { SENHA_SEED, entrar, print } from './apoio';
+import { SENHA_SEED, dispensarAvisosAoEntrar, entrar, print } from './apoio';
 
 /**
  * Roteiro de revisão do Bloco 8.2 — login separado:
@@ -9,6 +9,7 @@ import { SENHA_SEED, entrar, print } from './apoio';
  */
 
 async function preencher(page: Page, email: string, senha = SENHA_SEED) {
+  await dispensarAvisosAoEntrar(page);
   await page.getByLabel('E-mail').fill(email);
   await page.getByLabel('Senha').fill(senha);
   await page.getByRole('button', { name: 'Entrar' }).click();

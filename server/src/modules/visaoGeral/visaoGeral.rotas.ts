@@ -1,9 +1,10 @@
 import { Router } from 'express';
-import { validar, z, zBoolQuery, zCompetencia, zId } from '../../lib/validacao';
+import { validar, z, zBoolQuery, zCompetencia, zId, zPaginacao } from '../../lib/validacao';
 import { requireCap } from '../../middleware/autenticacao';
 import { visaoGeral } from './visaoGeral.service';
 import { reconciliacao } from './reconciliacao.service';
 import { minhaCarteira } from './minhaCarteira.service';
+import { FAIXAS_VENCIMENTO, vencimentos } from './vencimentos.service';
 
 /** Bloco 7 — visão geral da equipe (operação na carteira + gestão para Administrador/Gestor). */
 export const rotasVisaoGeral = Router();
@@ -17,6 +18,24 @@ rotasVisaoGeral.get('/visao-geral', requireCap('painel.visualizar'), async (req,
 /** "Minha carteira — o que fazer hoje": sempre só a carteira de quem pede (tela inicial do Fiscal). */
 rotasVisaoGeral.get('/minha-carteira', requireCap('painel.visualizar'), async (req, res) => {
   res.json(await minhaCarteira(req.auth!.usuario.id));
+});
+
+/**
+ * Aviso de vencimento (faixa "Atrasadas · Vencem hoje · Vencem nos próximos 3 dias") com a lista agrupada por empresa.
+ * O Fiscal vê sempre a própria carteira (como na "Minha carteira"); Gestor e Administrador escolhem: a carteira
+ * deles ou o escritório todo (Gestão do escritório).
+ */
+rotasVisaoGeral.get('/vencimentos', requireCap('painel.visualizar'), async (req, res) => {
+  const f = validar(
+    zPaginacao.extend({
+      escopo: z.enum(['carteira', 'escritorio']).optional(),
+      faixa: z.enum(FAIXAS_VENCIMENTO).optional(),
+    }),
+    req.query,
+  );
+  const podeEscritorio = req.auth!.capacidades.has('indicadores.visualizar');
+  const escopo = podeEscritorio && f.escopo !== 'carteira' ? 'escritorio' : 'carteira';
+  res.json(await vencimentos(req.auth!.usuario.id, escopo, f));
 });
 
 /** Bloco 8.3 — reconciliação da competência (Gestão do escritório: sempre o escritório todo). */

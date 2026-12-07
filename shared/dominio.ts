@@ -258,6 +258,9 @@ export const DESCRICAO_STATUS_ROTINA: Record<StatusRotina, string> = {
   RECEBIMENTO_CONFIRMADO: 'Você confirmou o recebimento.',
 };
 
+/** Tipo de documento do envio avulso do cliente: não pode ser renomeado nem inativado */
+export const NOME_OUTRO_DOCUMENTO = 'Outro documento';
+
 export const ROTULO_STATUS_SOLICITACAO: Record<StatusSolicitacao, string> = {
   PENDENTE: 'Pendente',
   EM_ANALISE: 'Em análise',

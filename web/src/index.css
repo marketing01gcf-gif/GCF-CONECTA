@@ -59,6 +59,75 @@
   --font-sans: "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
 }
 
+/*
+ * Séries de gráfico e marcadores do calendário (lib/tema.ts): slots 1–3 da paleta categórica validada (azul, laranja,
+ * verde-água), no degrau de cada tema. Fora do @theme porque só são usadas por var() no código (sem classe utilitária).
+ */
+:root {
+  --color-serie-1: #338ced;
+  --color-serie-2: #e76624;
+  --color-serie-3: #00a888;
+}
+
+/*
+ * Ajustes do supervisor, item 9 — tema claro. Os mesmos tokens com outros valores (nenhum componente duplicado):
+ * o atributo data-tema="claro" no <html> é posto antes da primeira pintura por /tema-inicial.js e mantido por
+ * lib/preferenciaTema.ts (Claro, Escuro ou Automático, salvo no navegador). Sem atributo, vale o escuro acima.
+ * `npm run contraste` confere todos os pares nos dois temas (AA). O theme-color do index.html/PWA não muda.
+ * Sobre o sólido dos status vai texto branco (sobre-destaque), por isso os sólidos são escuros aqui.
+ */
+html[data-tema='claro'] {
+  color-scheme: light;
+  --color-fundo: #f3f6fa;
+  --color-superficie: #ffffff;
+  --color-superficie-elevada: #ebf0f6;
+  --color-borda: #d5dde8;
+  --color-borda-forte: #6b7a93;
+  --color-selo-marca: #ffffff;
+
+  --color-texto: #0f1a2b;
+  --color-texto-secundario: #44536b;
+  --color-texto-terciario: #505f76;
+
+  --color-destaque: #0958b0;
+  --color-destaque-hover: #084e98;
+  --color-destaque-suave: #e0edfb;
+  --color-sobre-destaque: #ffffff;
+
+  --color-sucesso: #0d6a42;
+  --color-sucesso-fundo: #e2f4ea;
+  --color-sucesso-borda: #97cfb2;
+  --color-sucesso-solido: #11804e;
+
+  --color-atencao: #855100;
+  --color-atencao-fundo: #fcf1d9;
+  --color-atencao-borda: #e4c47e;
+  --color-atencao-solido: #945b00;
+
+  --color-perigo: #b0251d;
+  --color-perigo-fundo: #fdeceb;
+  --color-perigo-borda: #efb4ae;
+  --color-perigo-solido: #bd3028;
+
+  --color-info: #0b5eab;
+  --color-info-fundo: #e3effb;
+  --color-info-borda: #a6c9ee;
+  --color-info-solido: #1565b5;
+
+  --color-andamento: #493ec2;
+  --color-andamento-fundo: #edecfd;
+  --color-andamento-borda: #c2bef3;
+  --color-andamento-solido: #5a4fd4;
+
+  --color-serie-1: #1f6fd0;
+  --color-serie-2: #c4530f;
+  --color-serie-3: #00806a;
+}
+/* Logo no tema claro: o selo branco ganha um contorno visível (no escuro, o próprio selo claro destaca a marca) */
+html[data-tema='claro'] .selo-logo {
+  --tw-ring-color: var(--color-borda-forte);
+}
+
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
@@ -66,6 +135,9 @@
   }
   body {
     @apply bg-fundo text-texto antialiased;
+    /* iPhone na horizontal: o conteúdo não entra embaixo do recorte da câmera (viewport-fit=cover no index.html) */
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
   }
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-destaque;
@@ -187,6 +259,10 @@
   .tabela-cartoes .tabela td:empty {
     display: none;
   }
+  /* Coluna que, no cartão, já aparece em outro lugar (ex.: IE/IM na linha embaixo da razão social) */
+  .tabela-cartoes .tabela td.so-tabela {
+    display: none;
+  }
 }
 
 /*
@@ -222,4 +298,28 @@
     height: 1.25rem;
     margin-top: 0;
   }
+}
+
+/*
+ * Ajustes do supervisor, item 8 — celular (até 767 px): barra de navegação fixa no rodapé, no lugar do menu.
+ * O conteúdo ganha espaço embaixo para não ficar escondido atrás dela; a barra respeita a área segura do iPhone
+ * (env(safe-area-inset-bottom), com viewport-fit=cover no index.html). Do tablet em diante nada muda.
+ */
+:root {
+  /* Altura total da barra (com a borda de cima); o botão do meio sobe 1.25rem acima dela */
+  --altura-barra-inferior: 4rem;
+}
+@media (max-width: 767.98px) {
+  .com-barra-inferior {
+    padding-bottom: calc(var(--altura-barra-inferior) + 1.25rem + env(safe-area-inset-bottom, 0px));
+  }
+  body:has(.barra-inferior) .area-toasts {
+    bottom: calc(var(--altura-barra-inferior) + env(safe-area-inset-bottom, 0px) + 0.75rem);
+  }
+}
+.barra-inferior {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.folha-inferior {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
 }

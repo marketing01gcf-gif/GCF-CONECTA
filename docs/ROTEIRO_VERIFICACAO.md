@@ -20,14 +20,17 @@ Legenda: ☐ OK · ☐ Problema — risque o que **não** se aplica.
 
 | # | Passo | Resultado esperado | Celular | Computador | Observação |
 |---|---|---|---|---|---|
-| 1.1 | Abrir `/login` e entrar | Abre o painel da **Empresa Alfa** | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
+| 1.1 | Abrir `/login` e entrar | Abre o painel da **Empresa Alfa**. Se houver notificações não lidas, abre **uma vez** a janela "Você tem N notificações não lidas" (até 5, **Ver todas** e **Marcar como lidas**), só com avisos da Alfa | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
 | 1.2 | Ver o painel | Cabeçalho com razão social, CNPJ e **regime**; cartões por etapa (Enviar documentos, Escritório trabalhando, Guia disponível, Concluídas, Atrasadas); cada rotina mostra a etapa e o **próximo passo**. Não aparece "Aguardando cliente" nem outro status interno; nada cortado na tela | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
 | 1.2a | Abrir uma rotina que ainda espera documento | "Etapa 1 de 4 — **Enviar documentos**", o que falta ("Faltam N documentos: …") e o botão **Enviar agora**; sem linha do tempo vazia | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
-| 1.3 | Abrir uma guia disponibilizada e baixar o PDF | O PDF abre ou baixa; a guia mostra vencimento e valor | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
+| 1.2b | Ver o cartão **Próximos prazos (30 dias)** | Só o que o escritório pediu (ex.: "Notas de compra de mercadorias (novembro)", com o prazo) e guias publicadas com o vencimento. **Não** aparecem prazos automáticos como "Enviar documentos — Simples Nacional" ou "Vencimento — DIFAL" | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
+| 1.3 | Abrir uma guia disponibilizada (Ver ou Baixar) | O PDF abre ou baixa; a guia mostra vencimento e valor. **Antes** de abrir não há botão de confirmar; **depois** de abrir aparece **Confirmar recebimento**. Confirmar mostra "Recebimento confirmado por (seu nome) · (data)" | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
 | 1.4 | Informar o pagamento de uma guia e anexar um comprovante (PDF ou foto) | Mensagem de sucesso; a guia passa a "Pagamento informado" | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
-| 1.5 | Central de documentos → enviar um documento pedido | Barra de envio chega a 100%; o documento aparece como enviado | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
+| 1.5 | Central de documentos | Três partes: **Pedidos do escritório** (o que falta enviar, com o prazo), **Meus envios** (situação Em análise / Aceito / Recusado) e **Guias e documentos do escritório**. Enviar um documento pedido: barra chega a 100% e ele passa para "Meus envios" | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
 | 1.6 | Tentar enviar um arquivo vazio ou um arquivo que não é PDF/imagem | Mensagem clara em português (sem código técnico); nada é enviado | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
-| 1.7 | Calendário | Mostra os vencimentos da Alfa | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
+| 1.7 | Calendário | Mostra os pedidos do escritório com prazo e as guias da Alfa (sem os prazos automáticos das rotinas) | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
+| 1.7a | **Só no celular:** barra embaixo | Início · Documentos · **Enviar** (no meio) · Guias · Menu; o item da tela atual fica destacado; "Guias" abre a Central nas guias; "Menu" abre as outras opções de baixo para cima; nada da página fica escondido atrás da barra | ☐ OK ☐ Problema | — | |
+| 1.7b | Trocar o tema (computador: ícone de sol/lua no topo; celular: **Menu** → Tema) | Claro, Escuro e Automático; a tela muda na hora, tudo legível (inclusive a logo); ao recarregar, a escolha continua | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
 | 1.8 | Notificações (sino) | Lista abre; marcar como lida funciona | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
 | 1.9 | Tentar abrir `/interno` pelo endereço | Não entra na área da equipe | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
 | 1.10 | Sair | Volta para a tela de login | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
@@ -39,7 +42,7 @@ Legenda: ☐ OK · ☐ Problema — risque o que **não** se aplica.
 | 2.1 | Entrar por `/login` | Vê as empresas **Alfa e Beta** | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
 | 2.2 | Abrir uma guia e baixar o PDF | Funciona | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
 | 2.3 | Informar o pagamento com comprovante | Funciona; a guia muda de situação | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
-| 2.4 | Central de documentos | Mostra **só** os "Disponibilizados pelo escritório" (não há botão de enviar documento pedido) | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
+| 2.4 | Central de documentos | Mostra **só** "Guias e documentos do escritório" (não há botão de enviar documento pedido) | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
 | 2.5 | Sair | Volta para o login | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
 
 ## 3. Cliente — Administrativo (`administrativo@alfa.local`)
@@ -55,10 +58,12 @@ Legenda: ☐ OK · ☐ Problema — risque o que **não** se aplica.
 
 | # | Passo | Resultado esperado | Celular | Computador | Observação |
 |---|---|---|---|---|---|
-| 4.1 | Entrar por `/equipe/login` | Abre **"Minha carteira — o que fazer hoje"**, só com a carteira da Ana; o cabeçalho mostra **"Ana · Fiscal"** | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
+| 4.1 | Entrar por `/equipe/login` | Abre **"Minha carteira — o que fazer hoje"**, só com a carteira da Ana; o cabeçalho mostra **"Ana · Fiscal"**. No topo, a faixa **Atrasadas · Vencem hoje · Vencem nos próximos 3 dias** (ou "Nada vencendo nos próximos dias"); tocar num número filtra a lista, agrupada por empresa | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
 | 4.1a | Em "Minha carteira", tocar no botão de um item (ex.: **Resolver**, **Conferir**, **Abrir rotina**) | Abre a tela certa, já no item | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
 | 4.1b | Ver o menu | Seções **Dia a dia** (Minha carteira, Painel de apuração, Conferência, Análise de documentos, Divergências, Calendário), **Cadastros** (Empresas) e **Importar**. **Não** aparecem Usuários, Acessos de clientes nem Administração | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
-| 4.2 | **Painel de apuração** → filtrar (status, competência, "Sem movimento há 3+ meses") | A lista muda; o número de filtros ativos aparece | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
+| 4.2 | **Painel de apuração** → filtrar (status, competência, "Sem movimento há 3+ meses") | A lista muda; o número de filtros ativos aparece. Uma linha por empresa com o resumo (ex.: "2 rotinas · 1 pendente do cliente · vence 10/12"), que abre as rotinas; cada rotina com **um** status (o resto em "Detalhes"); **sem** a coluna "Responsável" | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
+| 4.2a | Na rotina da Alfa (DAS 11/2026) → **Pedir documento** com um prazo | O pedido mostra "Prazo para o cliente: dd/mm"; o cliente vê o pedido na Central e em "Próximos prazos". Prazo no passado não é aceito | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
+| 4.2b | **Só no celular:** barra embaixo | Hoje · Carteira · **Importar** (no meio) · Notificações · Menu | ☐ OK ☐ Problema | — | |
 | 4.3 | Abrir uma rotina da Alfa e mudar o status | Status muda e aparece no histórico | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
 | 4.4 | Na rotina, marcar "sem movimento" com motivo e depois desmarcar | Os dois ficam registrados com o motivo | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
 | 4.5 | **Conferência** → aba **Guias para publicar**: abrir uma guia "Aguardando conferência" | PDF ao lado dos dados; CNPJ mascarado | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
@@ -72,15 +77,17 @@ Legenda: ☐ OK · ☐ Problema — risque o que **não** se aplica.
 
 | # | Passo | Resultado esperado | Celular | Computador | Observação |
 |---|---|---|---|---|---|
-| 5.1 | Entrar por `/equipe/login` | Abre a **Gestão do escritório** (todo o escritório); o cabeçalho mostra **"Gabriela · Gestor(a)"** | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
+| 5.1 | Entrar por `/equipe/login` | Abre a **Gestão do escritório** (todo o escritório); o cabeçalho mostra **"Gabriela · Gestor(a)"**; no topo, a faixa de vencimento do escritório todo. **Celular:** barra embaixo com Gestão · Painel · Empresas · Notificações · Menu | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
 | 5.2 | Na Gestão do escritório: reconciliação, **Carteiras dos fiscais** e "Empresas sem movimento há 3+ meses" | Carregam em até 2 segundos; tocar no nome de um fiscal abre o Painel de apuração com a carteira dele | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
 | 5.2a | Ver o menu | Seções **Dia a dia**, **Cadastros** (Empresas, Rotinas, Competências), **Importar**, **Acompanhamento** e **Administração** (Usuários, Acessos de clientes, Auditoria) | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
-| 5.3 | **Empresas** → ver as colunas **Regime** e **Inscrições** (IE e IM; "—" quando vazias) → abrir uma ficha | No topo da ficha: CNPJ, regime, inscrição estadual, inscrição municipal, município/UF e responsável fiscal; **Editar** → mudar a IE ou a IM → salva com mensagem de sucesso | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
+| 5.3 | **Empresas** → ver as colunas **Regime**, **Insc. estadual** e **Insc. municipal** ("—" quando vazias; no celular, IE · IM embaixo da razão social) → abrir uma ficha | No topo da ficha: CNPJ, regime, inscrição estadual, inscrição municipal, município/UF e responsável fiscal; **Editar** → mudar a IE ou a IM → salva com mensagem de sucesso | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
+| 5.3a | **Empresas** com **Agrupar por grupo** (já vem ligado) | Empresas do mesmo grupo juntas, sob o nome do grupo e a quantidade; "Sem grupo" no fim; a busca continua funcionando; desligar volta à lista simples | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
+| 5.3b | **Cadastros → Tipos de documento** → criar um tipo e depois editar o nome | Salva; o tipo novo aparece em "Pedir documento" da rotina. "Outro documento" não pode ser renomeado nem inativado | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
 | 5.4 | **Importar** → aba **Documentos** (lote) com uma guia de teste | Prévia mostra o resultado; reimportar a mesma guia mostra "Já importado" | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
 | 5.5 | **Importar** → aba **Sem movimento** com o modelo `sem_movimento.csv` | Prévia com CNPJ mascarado; confirmar funciona | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
 | 5.6 | Acessos de clientes → ver os pedidos pendentes | Vê os pedidos; **não** aparece o botão de aprovar (aprovar é só do Administrador) | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
 | 5.6a | **Usuários** → **Redefinir senha** de um Fiscal (ou, em Acessos de clientes, de um cliente) → **Gerar senha temporária** | A senha aparece **uma vez**, com **Copiar**; entrando com ela, a pessoa é obrigada a criar uma senha nova. Nas linhas de Administrador, de outro Gestor e na sua própria **não** aparece o botão | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
-| 5.7 | Tentar abrir Configurações ou Saúde do sistema (`/saude`); em Usuários, procurar "Novo usuário interno" | Configurações e Saúde não aparecem no menu (pelo endereço, sem permissão); Usuários abre sem o botão de criar | ☐ OK ☐ Problema | ☐ OK ☐ Problema | | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
+| 5.7 | Tentar abrir Configurações ou Saúde do sistema (`/saude`); em Usuários, procurar "Novo usuário interno" | Configurações e Saúde não aparecem no menu (pelo endereço, sem permissão); Usuários abre sem o botão de criar | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
 | 5.8 | Sair | Volta para o login da equipe | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
 
 ## 6. Equipe — Administrador (`admin@gcf.local`)

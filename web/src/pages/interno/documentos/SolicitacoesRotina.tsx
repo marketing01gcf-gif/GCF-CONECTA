@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, FilePlus2, MessageSquareWarning } from 'lucide-react';
 import { api, mensagemErro } from '../../../lib/api';
 import { useAuth } from '../../../auth/AuthContext';
-import { formatarDataHora } from '../../../lib/formato';
+import { formatarData, formatarDataHora } from '../../../lib/formato';
 import { Alerta, Badge, Botao, Campo, CampoSelect, CampoTexto, Cartao, Checkbox, EstadoVazio, Modal, useToast } from '../../../components/ui';
 import { BadgeStatusSolicitacao } from '../../../components/status';
 import { AcoesArquivo, type ArquivoInfo } from '../../../components/arquivos';
@@ -17,6 +17,8 @@ export interface SolicitacaoInterna {
   obrigatorio: boolean;
   avulsa: boolean;
   origem: string;
+  /** Prazo para o cliente (pedidos da equipe): é o que aparece nos "Próximos prazos" do cliente */
+  prazo: string | null;
   status: string;
   motivoRecusa: string | null;
   recebidoForaPortal: boolean;
@@ -64,6 +66,11 @@ export function SolicitacoesRotina({ rotina }: { rotina: DetalheInterno & { soli
                   <p className="font-medium text-texto">
                     {s.titulo} {!s.obrigatorio && <span className="text-xs font-normal text-texto-secundario">(opcional)</span>} {s.avulsa && <Badge>{s.origem === 'CLIENTE' ? 'enviado pelo cliente' : 'avulso'}</Badge>}
                   </p>
+                  {s.prazo && (
+                    <p className="text-xs text-texto-secundario" data-testid="prazo-pedido">
+                      Prazo para o cliente: {formatarData(s.prazo)}
+                    </p>
+                  )}
                   {s.motivoRecusa && s.status === 'COMPLEMENTO_SOLICITADO' && <p className="text-xs text-perigo">Complemento pedido: {s.motivoRecusa}</p>}
                   {s.analisadoPor && (
                     <p className="text-xs text-texto-secundario">
@@ -115,10 +122,10 @@ export function SolicitacoesRotina({ rotina }: { rotina: DetalheInterno & { soli
 
 function ModalNovaSolicitacao({ rotinaId, aoFechar }: { rotinaId: string; aoFechar: () => void }) {
   const tipos = useTiposDocumento();
-  const [f, setF] = useState({ tipoDocumentoId: '', titulo: '', instrucoes: '', obrigatorio: true });
+  const [f, setF] = useState({ tipoDocumentoId: '', titulo: '', instrucoes: '', obrigatorio: true, prazo: '' });
   const qc = useQueryClient();
   const m = useMutation({
-    mutationFn: () => api.post(`/interno/rotinas/${rotinaId}/solicitacoes`, { ...f, titulo: f.titulo || null, instrucoes: f.instrucoes || null }),
+    mutationFn: () => api.post(`/interno/rotinas/${rotinaId}/solicitacoes`, { ...f, titulo: f.titulo || null, instrucoes: f.instrucoes || null, prazo: f.prazo || null }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['interno'] });
       aoFechar();
@@ -138,6 +145,15 @@ function ModalNovaSolicitacao({ rotinaId, aoFechar }: { rotinaId: string; aoFech
         </CampoSelect>
         <Campo rotulo="Título (opcional)" value={f.titulo} onChange={(e) => setF({ ...f, titulo: e.target.value })} placeholder="Padrão: nome do tipo de documento" />
         <CampoTexto rotulo="Instruções ao cliente" value={f.instrucoes} onChange={(e) => setF({ ...f, instrucoes: e.target.value })} />
+        <Campo
+          rotulo="Prazo para o cliente enviar (opcional)"
+          type="date"
+          min={new Date().toLocaleDateString('sv-SE')}
+          value={f.prazo}
+          onChange={(e) => setF({ ...f, prazo: e.target.value })}
+          ajuda="Com prazo, o pedido aparece nos “Próximos prazos” e no calendário do cliente."
+          data-testid="prazo-novo-pedido"
+        />
         <Checkbox rotulo="Obrigatório (a rotina aguardará o cliente)" checked={f.obrigatorio} onChange={(e) => setF({ ...f, obrigatorio: e.target.checked })} />
         <p className="text-xs text-texto-secundario">O cliente será notificado.</p>
       </div>
