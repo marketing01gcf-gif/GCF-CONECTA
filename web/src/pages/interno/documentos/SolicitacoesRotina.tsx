@@ -7,6 +7,7 @@ import { formatarData, formatarDataHora } from '../../../lib/formato';
 import { Alerta, Badge, Botao, Campo, CampoSelect, CampoTexto, Cartao, Checkbox, EstadoVazio, Modal, useToast } from '../../../components/ui';
 import { BadgeStatusSolicitacao } from '../../../components/status';
 import { AcoesArquivo, type ArquivoInfo } from '../../../components/arquivos';
+import { LeituraClienteItem } from '../../../components/leituraCliente';
 import type { DetalheInterno } from '../RotinaExecucao';
 import { ModalComplemento } from './FilaDocumentos';
 
@@ -84,6 +85,7 @@ export function SolicitacoesRotina({ rotina }: { rotina: DetalheInterno & { soli
                       Recebido fora do portal (a empresa não recebe pedidos de documentos pelo portal)
                     </p>
                   )}
+                  <LeituraClienteItem itemId={s.id} leituras={rotina.leiturasCliente} />
                 </div>
                 <BadgeStatusSolicitacao status={s.status} />
               </div>

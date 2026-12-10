@@ -3,6 +3,7 @@ import { validar, z, zBoolQuery, zId, zPaginacao } from '../../lib/validacao';
 import { erro } from '../../lib/erros';
 import { acessosDaRequisicao } from '../acesso/acesso.service';
 import { auditar } from '../auditoria/auditoria.service';
+import { requireEmpresaAccess } from '../../middleware/empresaAcesso';
 import * as n from './notificacoes.service';
 
 // Montado em /api/notificacoes (qualquer usuário autenticado; sempre filtrado pelo próprio usuário)
@@ -41,4 +42,16 @@ rotasNotificacoes.post('/:id/lida', async (req, res) => {
 rotasNotificacoes.post('/ler-todas', async (req, res) => {
   await n.marcarTodasLidas(req.auth!.usuario.id, await escopoDa(req));
   res.json({ ok: true });
+});
+
+/**
+ * Montado em /api/cliente. "Li e estou ciente": confirma a leitura de uma notificação da empresa aberta.
+ * Empresa sem acesso, notificação de outra pessoa, de outra empresa ou inexistente → 404.
+ */
+export const rotasNotificacoesCliente = Router();
+rotasNotificacoesCliente.post('/empresas/:empresaId/notificacoes/:id/confirmar-leitura', requireEmpresaAccess('empresa.visualizar'), async (req, res) => {
+  const { id } = validar(z.object({ id: z.string().min(1).max(64) }), req.params);
+  const r = await n.confirmarLeitura(req, req.auth!.usuario.id, req.empresaAcesso!.empresaId, id);
+  if (!r) throw erro.naoEncontrado('Notificação não encontrada.');
+  res.json(r);
 });

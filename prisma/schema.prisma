@@ -926,6 +926,12 @@ model Notificacao {
   lidaEm         DateTime?
   emailEnviadoEm DateTime?
   criadoEm       DateTime  @default(now())
+  /// JSON com os ids das RotinaCompetencia ligadas ao aviso (a equipe vê a leitura na rotina).
+  rotinaIds      String?
+  /// JSON com os ids dos itens ligados (Entrega ou SolicitacaoDocumento).
+  itensIds       String?
+  /// Quando o cliente confirmou a leitura ("Li e estou ciente").
+  leituraConfirmadaEm DateTime?
 
   @@index([usuarioId, lidaEm])
   @@index([usuarioId, criadoEm])

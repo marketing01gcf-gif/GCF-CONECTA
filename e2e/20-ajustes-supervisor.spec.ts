@@ -126,7 +126,8 @@ test.describe.serial('Ajustes do supervisor', () => {
     // Tocar em "Atrasadas": a lista mostra só as atrasadas (por empresa, todas com o status "Atrasada")
     await faixa.getByTestId('contador-ATRASADAS').click();
     await expect(faixa.getByTestId('contador-ATRASADAS')).toHaveAttribute('aria-pressed', 'true');
-    await expect(faixa.getByTestId('titulo-lista-vencimentos')).toContainText(`Atrasadas (${daCarteira.atrasadas})`);
+    // Minhas atividades: o cartão da lista não tem título (os contadores já explicam); "Abrir todas" fica no topo
+    await expect(faixa.getByTestId('titulo-lista-vencimentos')).toHaveCount(0);
     // Até 3 empresas já vêm abertas; com mais, "Abrir todas"
     const abrirTodas = faixa.getByTestId('abrir-todas-empresas');
     if ((await abrirTodas.innerText()).includes('Abrir')) await abrirTodas.click();
@@ -137,7 +138,8 @@ test.describe.serial('Ajustes do supervisor', () => {
     // Tocar de novo tira o filtro
     await faixa.getByTestId('contador-ATRASADAS').click();
     await expect(faixa.getByTestId('contador-ATRASADAS')).toHaveAttribute('aria-pressed', 'false');
-    await expect(faixa.getByTestId('titulo-lista-vencimentos')).toContainText(`(${daCarteira.atrasadas + daCarteira.hoje + daCarteira.proximos})`);
+    await expect(faixa.getByTestId('titulo-lista-vencimentos')).toHaveCount(0);
+    await expect(faixa.getByTestId('abrir-todas-empresas')).toBeVisible();
 
     // Gestora: a mesma faixa na Gestão do escritório, olhando o escritório todo (nunca menos que a carteira da Ana)
     await page.context().clearCookies();

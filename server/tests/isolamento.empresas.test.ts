@@ -36,6 +36,8 @@ interface Ids {
   entregaY: string;
   arquivoGuiaY: string;
   arquivoClienteY: string;
+  /** Notificação do usuário da Y, da empresa Y (confirmação de leitura). */
+  notificacaoY: string;
 }
 
 // ─────────── Mapa de TODAS as rotas do cliente ───────────
@@ -94,6 +96,8 @@ const CASOS: Record<string, Caso> = {
   'POST /api/cliente/empresas/:empresaId/entregas/:entregaId/pagamento': { upload: true, corpo: () => ({ dataPagamento: '2026-12-01' }) },
   'POST /api/cliente/empresas/:empresaId/entregas/:entregaId/comprovante': { upload: true },
   'POST /api/cliente/empresas/:empresaId/entregas/:entregaId/nova-guia': { corpo: () => ({ mensagem: 'Tentativa entre empresas' }) },
+  // "Li e estou ciente": notificação de outra pessoa e de outra empresa → 404
+  'POST /api/cliente/empresas/:empresaId/notificacoes/:id/confirmar-leitura': {},
 };
 
 /** Valor da OUTRA empresa (Y) para cada parâmetro de rota. Parâmetro novo sem entrada aqui = teste falha. */
@@ -104,6 +108,7 @@ function idDaY(param: string, i: Ids): string {
     arquivoId: i.arquivoGuiaY,
     solicitacaoId: i.solicitacaoY,
     entregaId: i.entregaY,
+    id: i.notificacaoY,
   };
   if (!mapa[param]) throw new Error(`Parâmetro de rota sem caso de isolamento: ":${param}". Inclua-o em idDaY().`);
   return mapa[param];
@@ -185,6 +190,7 @@ describe('Isolamento entre empresas', () => {
     ids.entregaX = (await prisma.entrega.findFirstOrThrow({ where: { empresaId: x.id } })).id;
     ids.entregaY = (await prisma.entrega.findFirstOrThrow({ where: { empresaId: y.id } })).id;
     ids.arquivoGuiaY = (await prisma.arquivo.findFirstOrThrow({ where: { entregaId: ids.entregaY } })).id;
+    ids.notificacaoY = (await prisma.notificacao.findFirstOrThrow({ where: { usuarioId: usuario.soY, empresaId: y.id } })).id;
     await esperarEnvios();
   });
 
@@ -210,6 +216,7 @@ describe('Isolamento entre empresas', () => {
       pedidosY: await prisma.pedidoCliente.count({ where: { empresaId: ids.y.id } }),
       solicitacoesY: await prisma.solicitacaoDocumento.count({ where: { empresaId: ids.y.id } }),
       entregaY: await prisma.entrega.findUniqueOrThrow({ where: { id: ids.entregaY }, select: { pagamentoStatus: true, visualizadaEm: true, baixadaEm: true } }),
+      notificacaoY: await prisma.notificacao.findUniqueOrThrow({ where: { id: ids.notificacaoY }, select: { lidaEm: true, leituraConfirmadaEm: true } }),
     };
     let ataques = 0;
     for (const rota of rotasMontadas()) {
@@ -246,6 +253,7 @@ describe('Isolamento entre empresas', () => {
       pedidosY: await prisma.pedidoCliente.count({ where: { empresaId: ids.y.id } }),
       solicitacoesY: await prisma.solicitacaoDocumento.count({ where: { empresaId: ids.y.id } }),
       entregaY: await prisma.entrega.findUniqueOrThrow({ where: { id: ids.entregaY }, select: { pagamentoStatus: true, visualizadaEm: true, baixadaEm: true } }),
+      notificacaoY: await prisma.notificacao.findUniqueOrThrow({ where: { id: ids.notificacaoY }, select: { lidaEm: true, leituraConfirmadaEm: true } }),
     }).toEqual(antes);
   });
 

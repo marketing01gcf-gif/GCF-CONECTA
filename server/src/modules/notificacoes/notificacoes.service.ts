@@ -1,5 +1,7 @@
 import type { Prisma } from '@prisma/client';
+import type { Request } from 'express';
 import { prisma } from '../../lib/prisma';
+import { auditar } from '../auditoria/auditoria.service';
 import { canais, type MensagemCanal } from './canais';
 import type { TipoNotificacao } from './templates';
 import { capacidadesDoPerfilExterno, type Capacidade, type CapacidadeExterna } from '../acesso/capacidades';
@@ -16,6 +18,25 @@ export interface NovaNotificacao {
    * aqui, na hora do envio, junto com o vínculo — além do filtro de quem chamou.
    */
   capacidade?: CapacidadeExterna;
+  /** Rotinas (RotinaCompetencia) ligadas ao aviso: a equipe vê nelas a confirmação de leitura do cliente. */
+  rotinaIds?: string[];
+  /** Itens ligados (Entrega ou SolicitacaoDocumento). */
+  itensIds?: string[];
+}
+
+function jsonIds(ids?: string[]): string | null {
+  const unicos = [...new Set((ids ?? []).filter(Boolean))];
+  return unicos.length ? JSON.stringify(unicos) : null;
+}
+
+export function lerIds(json: string | null | undefined): string[] {
+  if (!json) return [];
+  try {
+    const v: unknown = JSON.parse(json);
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
 }
 
 /**
@@ -55,6 +76,8 @@ export async function notificar(usuarioIds: string[], n: NovaNotificacao): Promi
       mensagem: n.mensagem,
       link: n.link ?? null,
       empresaId: n.empresaId ?? null,
+      rotinaIds: jsonIds(n.rotinaIds),
+      itensIds: jsonIds(n.itensIds),
     })),
   });
 
@@ -167,6 +190,53 @@ export async function marcarLida(usuarioId: string, escopo: EscopoNotificacoes, 
   if (!n) return false;
   if (!n.lidaEm) await prisma.notificacao.update({ where: { id: n.id }, data: { lidaEm: new Date() } });
   return true;
+}
+
+/**
+ * Cliente confirma a leitura ("Li e estou ciente") de uma notificação da empresa aberta.
+ * Só a do PRÓPRIO usuário e da empresa `empresaId` (ou geral, sem empresa, que aparece na lista
+ * dessa empresa). Outra pessoa, outra empresa ou inexistente: null — a rota responde 404.
+ * Idempotente: confirmar de novo devolve a data já gravada, sem nova auditoria.
+ */
+export async function confirmarLeitura(req: Request, usuarioId: string, empresaId: string, notificacaoId: string) {
+  const n = await prisma.notificacao.findFirst({
+    where: { id: notificacaoId, usuarioId, OR: [{ empresaId }, { empresaId: null }] },
+    select: { id: true, titulo: true, lidaEm: true, leituraConfirmadaEm: true },
+  });
+  if (!n) return null;
+  if (n.leituraConfirmadaEm) return { id: n.id, lidaEm: n.lidaEm, leituraConfirmadaEm: n.leituraConfirmadaEm };
+  const agora = new Date();
+  // Só grava se ninguém confirmou no meio do caminho (duas abas): evita auditoria duplicada
+  const r = await prisma.notificacao.updateMany({
+    where: { id: n.id, leituraConfirmadaEm: null },
+    data: { leituraConfirmadaEm: agora, ...(n.lidaEm ? {} : { lidaEm: agora }) },
+  });
+  const atual = await prisma.notificacao.findUniqueOrThrow({ where: { id: n.id }, select: { id: true, lidaEm: true, leituraConfirmadaEm: true } });
+  if (r.count > 0) {
+    await auditar({
+      req,
+      acao: 'notificacao.leitura_confirmada',
+      entidade: 'Notificacao',
+      entidadeId: n.id,
+      empresaId,
+      depois: { titulo: n.titulo, confirmadaEm: atual.leituraConfirmadaEm },
+    });
+  }
+  return atual;
+}
+
+/**
+ * Equipe: avisos de usuários de CLIENTE ligados à rotina, com a confirmação de leitura.
+ * A visibilidade é a da rotina (quem chama já conferiu a carteira).
+ */
+export async function leiturasClienteDaRotina(rotinaId: string) {
+  const ns = await prisma.notificacao.findMany({
+    where: { rotinaIds: { contains: `"${rotinaId}"` }, usuario: { tipo: 'EXTERNO' } },
+    select: { id: true, titulo: true, criadoEm: true, lidaEm: true, leituraConfirmadaEm: true, itensIds: true, usuario: { select: { id: true, nome: true } } },
+    orderBy: { criadoEm: 'desc' },
+    take: 50,
+  });
+  return ns.map((n) => ({ ...n, itensIds: lerIds(n.itensIds) }));
 }
 
 export async function marcarTodasLidas(usuarioId: string, escopo: EscopoNotificacoes) {

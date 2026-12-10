@@ -17,6 +17,7 @@ import { reavaliarRotinas } from '../divergencias/divergencias.service';
 import { divergenciasDaRotina } from '../divergencias/divergencias.consulta';
 import { calendariosPara, recalcularDatasRecomendadas } from '../preventivo/preventivo.service';
 import { movimentoDaCompetencia } from '../movimento/semMovimento.service';
+import { leiturasClienteDaRotina } from '../notificacoes/notificacoes.service';
 
 /**
  * Carrega a rotina para a equipe, aplicando a visibilidade de carteira.
@@ -112,6 +113,8 @@ export async function detalheInterno(req: Request, id: string) {
     divergencias: await divergenciasDaRotina(id),
     // 8.11 — sem movimento nesta competência (só interno)
     movimento: await movimentoDaCompetencia(r.empresaId, chaveCompetencia(r.competencia)),
+    // Confirmação de leitura dos avisos do cliente ligados a esta rotina ("Li e estou ciente")
+    leiturasCliente: await leiturasClienteDaRotina(id),
   };
 }
 

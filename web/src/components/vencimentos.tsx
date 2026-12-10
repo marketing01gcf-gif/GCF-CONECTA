@@ -91,16 +91,28 @@ export function Vencimentos({ escopo }: { escopo: 'carteira' | 'escritorio' }) {
         </p>
       ) : (
         <div className="mt-3 rounded-xl border border-borda bg-superficie">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-borda px-4 py-2.5">
-            <h2 className="text-base font-semibold text-texto" data-testid="titulo-lista-vencimentos">
-              {TITULO_LISTA[faixa ?? 'TODAS']} <span className="text-texto-secundario">({data.total})</span>
-            </h2>
-            {faixa && (
-              <Botao tamanho="sm" variante="fantasma" onClick={() => setFaixa(null)}>
-                Ver todas as faixas
-              </Botao>
-            )}
-          </div>
+          {/* Minhas atividades: sem título no cartão (os 3 contadores de cima já explicam a lista); "Abrir todas" fica no topo. */}
+          {escopo === 'escritorio' ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-borda px-4 py-2.5">
+              <h2 className="text-base font-semibold text-texto" data-testid="titulo-lista-vencimentos">
+                {TITULO_LISTA[faixa ?? 'TODAS']} <span className="text-texto-secundario">({data.total})</span>
+              </h2>
+              {faixa && (
+                <Botao tamanho="sm" variante="fantasma" onClick={() => setFaixa(null)}>
+                  Ver todas as faixas
+                </Botao>
+              )}
+            </div>
+          ) : (
+            data.itens.length === 0 &&
+            faixa && (
+              <div className="flex justify-end border-b border-borda px-3 py-1.5">
+                <Botao tamanho="sm" variante="fantasma" onClick={() => setFaixa(null)}>
+                  Ver todas as faixas
+                </Botao>
+              </div>
+            )
+          )}
           {data.itens.length === 0 ? (
             <p className="px-4 py-6 text-center text-sm text-texto-secundario">Nenhuma rotina nesta faixa.</p>
           ) : (

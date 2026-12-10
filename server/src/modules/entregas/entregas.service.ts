@@ -196,6 +196,8 @@ async function notificarDisponibilizacao(
     link: `/empresas/${rc.empresaId}/rotinas/${rc.id}`,
     empresaId: rc.empresaId,
     capacidade: 'entrega.visualizar',
+    rotinaIds: [rc.id],
+    itensIds: entregas.map((e) => e.id),
   });
   await prisma.entrega.updateMany({ where: { id: { in: entregas.map((e) => e.id) }, notificadaEm: null }, data: { notificadaEm: new Date() } });
 }

@@ -75,6 +75,8 @@ Cliente (usuário externo): todas as rotas aceitam `?empresaId=` — a **empresa
 | POST | `/:id/lida` | Marca como lida. 404 se for de outra pessoa ou (cliente) de empresa sem acesso atual |
 | POST | `/ler-todas` | Marca todas como lidas (cliente: as da empresa aberta + gerais) |
 
+**Confirmação de leitura do cliente (D276–D278):** `POST /api/cliente/empresas/:empresaId/notificacoes/:id/confirmar-leitura` → `{ id, lidaEm, leituraConfirmadaEm }`. Marca como lida, grava `leituraConfirmadaEm` e audita `notificacao.leitura_confirmada`. Só vale para aviso do próprio usuário e da empresa `:empresaId`; outra pessoa, outra empresa ou aviso inexistente → **404**. É idempotente. Para a equipe, o JSON da rotina interna traz `leiturasCliente: [{ id, titulo, criadoEm, usuario: { id, nome }, lidaEm, leituraConfirmadaEm, itensIds }]`, com os avisos de cliente ligados à rotina (`rotinaIds`) e aos itens (`itensIds`, guias ou pedidos).
+
 ## Cliente — `/api/cliente` (somente usuários externos)
 | Método | Rota | Capability | Descrição |
 |---|---|---|---|

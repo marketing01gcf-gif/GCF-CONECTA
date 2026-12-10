@@ -168,6 +168,8 @@ export async function acaoEquipe(req: Request, entregaId: string, acao: AcaoEqui
       link: `/empresas/${e.empresaId}/rotinas/${e.rotinaCompetenciaId}`,
       empresaId: e.empresaId,
       capacidade: 'pagamento.informar',
+      rotinaIds: [e.rotinaCompetenciaId],
+      itensIds: [e.id],
     });
   }
   return { status: regra.para };

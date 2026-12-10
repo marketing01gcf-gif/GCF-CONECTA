@@ -16,6 +16,7 @@ import { ListaDivergenciasRotina, type Divergencia } from '../../components/dive
 import { AcoesArquivo, AreaUpload, ListaArquivosSelecionados, type ArquivoInfo } from '../../components/arquivos';
 import { useEquipe } from './Empresas';
 import { SolicitacoesRotina } from './documentos/SolicitacoesRotina';
+import { AvisosAoCliente, LeituraClienteItem, type LeituraCliente } from '../../components/leituraCliente';
 
 interface Transicao {
   para: StatusRotina;
@@ -61,6 +62,8 @@ export interface DetalheInterno {
   /** 8.11 — sem movimento nesta competência (só interno) */
   movimento?: MovimentoCompetenciaInfo;
   divergencias: Divergencia[];
+  /** Avisos aos usuários do cliente ligados a esta rotina, com a confirmação de leitura ("Li e estou ciente") */
+  leiturasCliente?: LeituraCliente[];
   historico: { id: string; de: string | null; para: string; ator: string; justificativa: string | null; criadoEm: string; usuario: { nome: string } | null }[];
   entregas: (RastreioEntrega &
     EntregaPronta &
@@ -260,6 +263,7 @@ export function RotinaExecucao() {
                           {e.conferidaEm && <Badge cor="verde">Conferida por {e.conferidaPor?.nome ?? '—'} em {formatarDataHora(e.conferidaEm)}</Badge>}
                         </div>
                         <ResumoLeitura json={e.leituraDocumento} />
+                        <LeituraClienteItem itemId={e.id} leituras={r.leiturasCliente} />
                       </div>
                       <div className="flex gap-1">
                         {e.aguardandoConferencia && r.podeOperar && tem('entrega.publicar') && (
@@ -296,6 +300,8 @@ export function RotinaExecucao() {
               </ul>
             )}
           </Cartao>
+
+          <AvisosAoCliente leituras={r.leiturasCliente} />
 
           <Observacoes r={r} aoSalvar={atualizar} />
         </div>

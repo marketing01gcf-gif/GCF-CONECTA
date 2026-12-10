@@ -128,7 +128,7 @@ async function notificarNovasSolicitacoes(rotinaIds: string[], rotulo: string) {
   const sols = await prisma.solicitacaoDocumento.findMany({
     // D263: só o que o cliente precisa enviar (os "recebido fora do portal" não geram aviso)
     where: { rotinaCompetenciaId: { in: rotinaIds }, status: { in: ['PENDENTE', 'COMPLEMENTO_SOLICITADO'] } },
-    select: { empresaId: true, titulo: true, obrigatorio: true, rotinaCompetencia: { select: { inicioPrevisto: true } } },
+    select: { id: true, rotinaCompetenciaId: true, empresaId: true, titulo: true, obrigatorio: true, rotinaCompetencia: { select: { inicioPrevisto: true } } },
   });
   const porEmpresa = new Map<string, typeof sols>();
   for (const s of sols) porEmpresa.set(s.empresaId, [...(porEmpresa.get(s.empresaId) ?? []), s]);
@@ -142,6 +142,8 @@ async function notificarNovasSolicitacoes(rotinaIds: string[], rotulo: string) {
       link: `/empresas/${empresaId}/documentos`,
       empresaId,
       capacidade: 'documento.enviar',
+      rotinaIds: [...new Set(lista.map((s) => s.rotinaCompetenciaId))],
+      itensIds: lista.map((s) => s.id),
     });
   }
 }

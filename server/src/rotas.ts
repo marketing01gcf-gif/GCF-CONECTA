@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { requireAuth, requireExterno, requireInterno } from './middleware/autenticacao';
 import { rotasAuth } from './modules/auth/auth.rotas';
-import { rotasNotificacoes } from './modules/notificacoes/notificacoes.rotas';
+import { rotasNotificacoes, rotasNotificacoesCliente } from './modules/notificacoes/notificacoes.rotas';
 import { rotasVinculosCliente, rotasVinculosInterno } from './modules/vinculos/vinculos.rotas';
 import { rotasUsuarios } from './modules/usuarios/usuarios.rotas';
 import { rotasAuditoria } from './modules/auditoria/auditoria.rotas';
@@ -49,6 +49,7 @@ export function montarRotas() {
   cliente.use(rotasDocumentosCliente);
   cliente.use(rotasCalendarioCliente);
   cliente.use(rotasPagamentosCliente);
+  cliente.use(rotasNotificacoesCliente);
   api.use('/cliente', cliente);
 
   const interno = Router();

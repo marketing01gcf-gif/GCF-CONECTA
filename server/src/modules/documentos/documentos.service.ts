@@ -133,7 +133,7 @@ export async function aplicarPedirDocumentosNasRotinasAbertas(req: Request, empr
   }
   await auditar({ req, acao: 'empresa.pedir_documentos_aplicado', entidade: 'Empresa', entidadeId: empresaId, empresaId, depois: { pedirDocumentosPortal: pedir, rotinas: afetadas.length, documentos } });
   if (pedir && documentos > 0) {
-    const pendentes = await prisma.solicitacaoDocumento.findMany({ where: { rotinaCompetenciaId: { in: afetadas }, status: 'PENDENTE' }, select: { titulo: true, obrigatorio: true } });
+    const pendentes = await prisma.solicitacaoDocumento.findMany({ where: { rotinaCompetenciaId: { in: afetadas }, status: 'PENDENTE' }, select: { id: true, rotinaCompetenciaId: true, titulo: true, obrigatorio: true } });
     const titulos = [...new Set(pendentes.map((s) => `• ${s.titulo}${s.obrigatorio ? '' : ' (opcional)'}`))];
     await notificar(await usuariosClienteComCapacidade(empresaId, 'documento.enviar'), {
       tipo: 'DOCUMENTO_SOLICITADO',
@@ -142,6 +142,8 @@ export async function aplicarPedirDocumentosNasRotinasAbertas(req: Request, empr
       link: `/empresas/${empresaId}/documentos`,
       empresaId,
       capacidade: 'documento.enviar',
+      rotinaIds: [...new Set(pendentes.map((s) => s.rotinaCompetenciaId))],
+      itensIds: pendentes.map((s) => s.id),
     });
   }
   return { rotinas: afetadas.length, documentos };
@@ -465,6 +467,8 @@ export async function solicitarComplemento(req: Request, id: string, motivo: str
     link: `/empresas/${sol.empresaId}/documentos`,
     empresaId: sol.empresaId,
     capacidade: 'documento.enviar',
+    rotinaIds: [sol.rotinaCompetenciaId],
+    itensIds: [sol.id],
   });
 }
 
@@ -506,6 +510,8 @@ export async function criarSolicitacaoAvulsa(
     link: `/empresas/${rc.empresaId}/documentos`,
     empresaId: rc.empresaId,
     capacidade: 'documento.enviar',
+    rotinaIds: [rc.id],
+    itensIds: [sol.id],
   });
   return sol;
 }

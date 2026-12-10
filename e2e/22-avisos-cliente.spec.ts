@@ -3,9 +3,10 @@ import { apiComo, entrar, print } from './apoio';
 
 /**
  * Ajustes de 10/12 — item 2 (D257): as notificações não lidas do CLIENTE ao entrar não podem ser fechadas.
- * Sem X, Esc, clique fora e "Marcar como lidas". Cada uma tem "Abrir" (marca como lida e leva ao link; sem link,
- * mostra o texto completo na janela). A janela volta na próxima tela enquanto houver não lidas dentre as mostradas.
- * "Sair" fica dentro da janela. A janela da EQUIPE não mudou (roteiro 20). Dados SINTÉTICOS do seed.
+ * Sem X, Esc, clique fora e "Marcar como lidas". Desde a confirmação de leitura, clicar numa notificação abre uma
+ * JANELA FLUTUANTE com o título, a data e o texto completo; só "Li e estou ciente" marca como lida (sem navegar).
+ * Com link, depois de confirmar aparece "Ir para …" (opcional). A janela volta na próxima tela enquanto houver não
+ * lidas dentre as mostradas. "Sair" fica dentro da janela. A janela da EQUIPE não mudou (roteiro 20). Dados SINTÉTICOS.
  */
 
 async function csrf(ctx: APIRequestContext) {
@@ -40,7 +41,7 @@ async function naoLidasDaAlfa(ctx: APIRequestContext, alfaId: string) {
 }
 
 test.describe.serial('Cliente: notificações ao entrar não podem ser fechadas', () => {
-  test('com 2 não lidas, Esc e clique fora não fecham; só abrindo as duas o cliente segue', async ({ page }) => {
+  test('com 2 não lidas, Esc e clique fora não fecham; só confirmando a leitura das duas o cliente segue', async ({ page }) => {
     const alfaId = await zerarAvisosDaAlfa();
     await pedirDocumentos(['Extrato bancário de novembro (teste e2e)', 'Notas de serviço de novembro (teste e2e)']);
 
@@ -70,16 +71,42 @@ test.describe.serial('Cliente: notificações ao entrar não podem ser fechadas'
     await expect(page.getByTestId('avisos-obrigatorios')).toBeVisible();
     await expect(page.getByTestId('aviso-obrigatorio')).toHaveCount(2);
 
-    // Abrir a primeira: marca como lida e leva ao link; na próxima tela a janela volta, só com a outra
+    // Abrir a primeira: janela flutuante com o texto completo, SEM navegar e SEM marcar como lida
+    const enderecoAntes = page.url();
     await page.getByTestId('aviso-abrir').first().click();
+    const flutuante = page.getByTestId('aviso-janela');
+    await expect(flutuante).toBeVisible();
+    await expect(flutuante.getByRole('heading')).toContainText(/Novo documento solicitado — (Extrato bancário|Notas de serviço) de novembro \(teste e2e\)/);
+    await expect(flutuante.getByTestId('aviso-data')).toBeVisible();
+    await expect(flutuante.getByTestId('aviso-texto-completo')).toContainText('A equipe fiscal solicitou "');
+    await expect(flutuante.getByTestId('aviso-ir-para')).toHaveCount(0);
+    expect(page.url()).toBe(enderecoAntes);
+    // A janela flutuante também não fecha por Esc nem por clique fora
+    await page.keyboard.press('Escape');
+    await page.getByTestId('aviso-janela-fundo').click({ position: { x: 5, y: 5 } });
+    await expect(flutuante).toBeVisible();
+    expect(await naoLidasDaAlfa(page.request, alfaId)).toBe(2);
+
+    // "Li e estou ciente": lida e confirmada; com link, aparece "Ir para …" (opcional)
+    await flutuante.getByTestId('aviso-confirmar').click();
+    await expect(flutuante).toContainText('Leitura confirmada.');
+    await expect(flutuante.getByTestId('aviso-ir-para')).toHaveText('Ir para a Central de documentos');
+    await expect(flutuante.getByTestId('aviso-voltar')).toHaveText('Voltar à lista');
+    expect(await naoLidasDaAlfa(page.request, alfaId)).toBe(1);
+    // "Ir para …" leva ao link; como ainda há uma não lida, a lista volta na tela seguinte, só com ela
+    await flutuante.getByTestId('aviso-ir-para').click();
+    await expect(page).toHaveURL(new RegExp(`/empresas/${alfaId}/documentos`));
     await expect(page.getByTestId('avisos-obrigatorios')).toBeVisible();
     await expect(page.getByTestId('aviso-obrigatorio')).toHaveCount(1);
     await expect(page.getByTestId('avisos-obrigatorios')).toContainText('Você tem 1 notificação não lida');
-    expect(await naoLidasDaAlfa(page.request, alfaId)).toBe(1);
     await print(page, '293-cliente-avisos-volta-com-a-restante');
 
-    // Abrir a segunda: lidas as duas, a janela some de vez
+    // A segunda: abrir, confirmar e "Continuar" (não sobrou nenhuma): a janela some de vez
     await page.getByTestId('aviso-abrir').click();
+    await page.getByTestId('aviso-confirmar').click();
+    await expect(page.getByTestId('aviso-voltar')).toHaveText('Continuar');
+    await page.getByTestId('aviso-voltar').click();
+    await expect(page.getByTestId('aviso-janela')).toHaveCount(0);
     await expect(page.getByTestId('avisos-obrigatorios')).toHaveCount(0);
     expect(await naoLidasDaAlfa(page.request, alfaId)).toBe(0);
     await page.goto(`/empresas/${alfaId}`);
@@ -90,7 +117,7 @@ test.describe.serial('Cliente: notificações ao entrar não podem ser fechadas'
     await print(page, '294-cliente-segue-depois-de-abrir');
   });
 
-  test('sem link: "Abrir" mostra o texto completo na janela; "Sair" funciona; lidas todas, "Continuar" fecha', async ({ page }) => {
+  test('sem link: a janela flutuante mostra o texto completo e, confirmada, volta direto à lista; "Sair" funciona', async ({ page }) => {
     const alfaId = await zerarAvisosDaAlfa();
     await pedirDocumentos(['Folha de pagamento de novembro (teste e2e)', 'Relatório de vendas de novembro (teste e2e)']);
     // Simula avisos SEM link (ex.: comunicado geral): a resposta da lista vem sem o campo "link"
@@ -105,23 +132,27 @@ test.describe.serial('Cliente: notificações ao entrar não podem ser fechadas'
     const janela = page.getByTestId('avisos-obrigatorios');
     await expect(janela.getByTestId('aviso-obrigatorio')).toHaveCount(2);
     await janela.getByTestId('aviso-abrir').first().click();
-    await expect(janela.getByTestId('aviso-texto-completo')).toHaveCount(1);
-    await expect(janela).toContainText('Lida');
-    await expect(janela).toContainText('Você tem 1 notificação não lida');
-    await expect(janela.getByTestId('avisos-continuar')).toHaveCount(0);
-    expect(await naoLidasDaAlfa(page.request, alfaId)).toBe(1);
+    const flutuante = page.getByTestId('aviso-janela');
+    await expect(flutuante.getByTestId('aviso-texto-completo')).toContainText('A equipe fiscal solicitou "');
+    await expect(flutuante.getByTestId('aviso-confirmar')).toHaveText('Li e estou ciente');
     await print(page, '295-cliente-aviso-sem-link-texto-completo');
+    // Sem link: confirmada, a janela flutuante fecha e a lista segue com a próxima (sem "Ir para …")
+    await flutuante.getByTestId('aviso-confirmar').click();
+    await expect(flutuante).toHaveCount(0);
+    await expect(janela.getByTestId('aviso-obrigatorio')).toHaveCount(1);
+    await expect(janela).toContainText('Você tem 1 notificação não lida');
+    expect(await naoLidasDaAlfa(page.request, alfaId)).toBe(1);
 
     // O cliente nunca fica preso: "Sair" dentro da janela
     await janela.getByTestId('avisos-sair').click();
     await expect(page).toHaveURL(/\/login/);
 
-    // Entrando de novo, só a que falta; aberta, aparece "Continuar", que fecha a janela
+    // Entrando de novo, só a que falta; confirmada, a janela some de vez
     await entrar(page, 'responsavel@alfa.local', { avisosAoEntrar: true });
     await expect(janela.getByTestId('aviso-obrigatorio')).toHaveCount(1);
     await janela.getByTestId('aviso-abrir').click();
-    await expect(janela.getByTestId('avisos-continuar')).toBeVisible();
-    await janela.getByTestId('avisos-continuar').click();
+    await flutuante.getByTestId('aviso-confirmar').click();
+    await expect(flutuante).toHaveCount(0);
     await expect(janela).toHaveCount(0);
     expect(await naoLidasDaAlfa(page.request, alfaId)).toBe(0);
   });
