@@ -18,11 +18,18 @@
   --color-borda-forte: #5d73a0;
   /* Selo claro atrás da logo (a imagem tem fundo cinza próprio; o selo a destaca do tema escuro) */
   --color-selo-marca: #f3f5f8;
+  /* Cabeçalho das tabelas (no escuro, o mesmo tom da superfície elevada; no claro, um pouco mais escuro que as linhas) */
+  --color-cabecalho-tabela: #1a2740;
+  /* Sub-linhas das tabelas que expandem (rotinas dentro da empresa): azul-acinzentado mais escuro que a superfície */
+  --color-subnivel: #0a1322;
+  --color-subnivel-hover: #0d1b35;
 
   /* Texto */
   --color-texto: #f1f5fb;
   --color-texto-secundario: #a9b7cd;
   --color-texto-terciario: #8798b3;
+  /* CNPJ · regime na linha da empresa (D282): mais forte que o secundário, um pouco menos que o nome */
+  --color-texto-dado: #cbd5e1;
 
   /* Destaque (botões, seleção, links e ações) */
   --color-destaque: #5cb6ff;
@@ -78,16 +85,21 @@
  */
 html[data-tema='claro'] {
   color-scheme: light;
-  --color-fundo: #f3f6fa;
-  --color-superficie: #ffffff;
+  /* Fundo cinza-azulado suave (não branco); cartões e tabelas um pouco mais claros, com borda e sombra suave */
+  --color-fundo: #e5eaf1;
+  --color-superficie: #f8fafc;
   --color-superficie-elevada: #ebf0f6;
-  --color-borda: #d5dde8;
-  --color-borda-forte: #6b7a93;
+  --color-borda: #cdd6e2;
+  --color-borda-forte: #64738c;
   --color-selo-marca: #ffffff;
+  --color-cabecalho-tabela: #e2e8f0;
+  --color-subnivel: #d8e1ed;
+  --color-subnivel-hover: #cad6e5;
 
   --color-texto: #0f1a2b;
   --color-texto-secundario: #44536b;
-  --color-texto-terciario: #505f76;
+  --color-texto-terciario: #4a586e;
+  --color-texto-dado: #334155;
 
   --color-destaque: #0958b0;
   --color-destaque-hover: #084e98;
@@ -148,6 +160,11 @@ html[data-tema='claro'] .selo-logo {
 }
 
 @layer components {
+  /* D282 — CNPJ e regime ao lado do nome da empresa, em todas as telas: 14 px, fonte normal (números alinhados),
+     peso médio e o token texto-dado (slate-300 no escuro, slate-700 no claro). Sem outra classe de cor/tamanho junto. */
+  .dado-empresa {
+    @apply text-sm font-medium text-texto-dado tabular-nums;
+  }
   .campo-input {
     @apply block w-full rounded-lg border border-borda-forte bg-fundo px-3 py-2 text-sm text-texto shadow-xs placeholder:text-texto-terciario focus:border-destaque focus:ring-2 focus:ring-destaque/30 focus:outline-none disabled:bg-superficie-elevada disabled:text-texto-terciario;
   }
@@ -155,7 +172,7 @@ html[data-tema='claro'] .selo-logo {
     @apply min-w-full divide-y divide-borda text-sm;
   }
   .tabela th {
-    @apply bg-superficie-elevada px-3 py-2 text-left text-xs font-semibold tracking-wide text-texto-secundario uppercase;
+    @apply bg-cabecalho-tabela px-3 py-2 text-left text-xs font-semibold tracking-wide text-texto-secundario uppercase;
   }
   .tabela td {
     @apply px-3 py-2.5 align-top text-texto;
@@ -163,6 +180,23 @@ html[data-tema='claro'] .selo-logo {
   /* D270 — listras suaves (entre as duas superfícies já validadas no contraste) e realce ao passar o mouse */
   .tabela > tbody > tr {
     @apply transition-colors duration-150 even:bg-superficie-elevada/35 hover:bg-superficie-elevada/70;
+  }
+  /*
+   * Sub-linhas das tabelas que expandem (rotinas abertas debaixo da empresa, components/listaPorEmpresa.tsx):
+   * fundo azul-acinzentado próprio (as listras não o apagam: mesma especificidade delas, mas esta regra vem depois),
+   * uma barra na cor de destaque à esquerda e, ao passar o mouse, um tom um pouco mais forte (só onde há mouse,
+   * como o hover: do Tailwind).
+   */
+  .tabela > tbody > tr.linha-subnivel {
+    background-color: var(--color-subnivel);
+  }
+  @media (hover: hover) {
+    .tabela > tbody > tr.linha-subnivel:hover {
+      background-color: var(--color-subnivel-hover);
+    }
+  }
+  .tabela > tbody > tr.linha-subnivel > td:first-child {
+    box-shadow: inset 4px 0 0 var(--color-destaque);
   }
   .link {
     @apply font-medium text-destaque hover:text-destaque-hover hover:underline;
@@ -204,6 +238,25 @@ html[data-tema='claro'] .selo-logo {
   .tabela-responsiva.rola .tabela[data-fixas='2'] > tbody > tr > td:first-child {
     box-shadow: none;
   }
+  /* Sub-linha com a 1ª coluna (e a 2ª, com seleção) fixa: a célula fixa leva o fundo da sub-linha e a barra de destaque */
+  .tabela-responsiva.rola .tabela > tbody > tr.linha-subnivel > td:first-child,
+  .tabela-responsiva.rola .tabela[data-fixas='2'] > tbody > tr.linha-subnivel > td:nth-child(2) {
+    background-color: var(--color-subnivel);
+  }
+  @media (hover: hover) {
+    .tabela-responsiva.rola .tabela > tbody > tr.linha-subnivel:hover > td:first-child,
+    .tabela-responsiva.rola .tabela[data-fixas='2'] > tbody > tr.linha-subnivel:hover > td:nth-child(2) {
+      background-color: var(--color-subnivel-hover);
+    }
+  }
+  .tabela-responsiva.rola .tabela > tbody > tr.linha-subnivel > td:first-child {
+    box-shadow:
+      inset 4px 0 0 var(--color-destaque),
+      1px 0 0 var(--color-borda);
+  }
+  .tabela-responsiva.rola .tabela[data-fixas='2'] > tbody > tr.linha-subnivel > td:first-child {
+    box-shadow: inset 4px 0 0 var(--color-destaque);
+  }
 
   /* D270 — sombra suave dos cartões (o escuro é o padrão; o claro tem sombra mais leve) */
   .sombra-suave {
@@ -213,8 +266,12 @@ html[data-tema='claro'] .selo-logo {
   }
   html[data-tema='claro'] .sombra-suave {
     box-shadow:
-      0 1px 2px rgb(15 26 43 / 0.05),
-      0 8px 24px -12px rgb(15 26 43 / 0.12);
+      0 1px 2px rgb(15 26 43 / 0.07),
+      0 8px 24px -12px rgb(15 26 43 / 0.16);
+  }
+  /* Tema claro: o fundo da página ficou cinza-azulado; o campo ativo usa a superfície (mais clara) e o desativado continua elevado */
+  html[data-tema='claro'] .campo-input:not(:disabled) {
+    background-color: var(--color-superficie);
   }
 
   /* D270 — esqueleto de carregamento (pulsa só sem "reduzir movimento") */
@@ -333,6 +390,10 @@ html[data-tema='claro'] .selo-logo {
   /* Coluna que, no cartão, já aparece em outro lugar (ex.: IE/IM na linha embaixo da razão social) */
   .tabela-cartoes .tabela td.so-tabela {
     display: none;
+  }
+  /* Sub-linha virando cartão: a barra de destaque passa para o cartão inteiro (a célula perde a sombra acima) */
+  .tabela-cartoes .tabela > tbody > tr.linha-subnivel {
+    box-shadow: inset 4px 0 0 var(--color-destaque);
   }
 }
 

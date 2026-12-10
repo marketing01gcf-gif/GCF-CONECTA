@@ -7,6 +7,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { escolherEmpresaAtual } from '../../lib/empresaAtual';
 import { formatarCnpj, formatarDataHora } from '../../lib/formato';
 import type { Notificacao, Paginado } from '../../lib/tipos';
+import { ItensDoAviso, lerItensDoAviso, useEnriquecimentoDoAviso } from '../../components/itensDoAviso';
 import { Botao, CabecalhoPagina, Carregando, Checkbox, cx, EstadoErro, EstadoVazio, Paginacao } from '../../components/ui';
 
 /**
@@ -27,6 +28,8 @@ export function Notificacoes() {
     queryKey: ['notificacoes', 'lista', empresaId, pagina, naoLidas],
     queryFn: () => api.get<Paginado<Notificacao> & { naoLidas: number }>(`/notificacoes${qs({ pagina, porPagina: 20, naoLidas, empresaId })}`),
   });
+  // Só a equipe consulta /api/interno (o hook confere o perfil); uma consulta por página, não por cartão
+  const enriquecimento = useEnriquecimentoDoAviso(data?.itens ?? []);
   const marcar = useMutation({
     mutationFn: (id: string) => api.post(`/notificacoes/${id}/lida${qs({ empresaId })}`),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['notificacoes'] }),
@@ -71,10 +74,13 @@ export function Notificacoes() {
         ) : (
           <>
             <ul className="divide-y divide-borda">
-              {data!.itens.map((n) => (
-                <li key={n.id} className={cx('flex gap-3 px-4 py-3', !n.lidaEm && 'bg-destaque-suave/60')}>
+              {data!.itens.map((n) => {
+                const estruturado = !!lerItensDoAviso(n.mensagem);
+                return (
+                // Com cartões, no celular o "Marcar como lida" desce para a linha de baixo (os cartões ficam com a largura toda)
+                <li key={n.id} className={cx('flex gap-3 px-4 py-3', estruturado && 'flex-wrap sm:flex-nowrap', !n.lidaEm && 'bg-destaque-suave/60')}>
                   <span className={cx('mt-1.5 h-2 w-2 shrink-0 rounded-full', n.lidaEm ? 'bg-transparent' : 'bg-destaque')} aria-hidden />
-                  <div className="min-w-0 flex-1">
+                  <div className={cx('min-w-0 flex-1', estruturado && 'basis-[calc(100%-1.25rem)] sm:basis-0')}>
                     <button
                       type="button"
                       className="text-left"
@@ -90,17 +96,20 @@ export function Notificacoes() {
                         </span>
                       )}
                       <p className="font-medium text-texto">{n.titulo}</p>
-                      <p className="text-sm whitespace-pre-line text-texto-secundario">{n.mensagem}</p>
+                      {!estruturado && <p className="text-sm break-words whitespace-pre-line text-texto-secundario">{n.mensagem}</p>}
                     </button>
+                    {/* Itens "• Empresa — Tributo MM/AAAA: …" viram cartões por empresa e rotina (mesma organização da janela ao entrar) */}
+                    {estruturado && <ItensDoAviso notificacao={n} enriquecimento={enriquecimento} />}
                     <p className="mt-1 text-xs text-texto-terciario">{formatarDataHora(n.criadoEm)}</p>
                   </div>
                   {!n.lidaEm && (
-                    <Botao variante="fantasma" tamanho="sm" onClick={() => marcar.mutate(n.id)}>
+                    <Botao variante="fantasma" tamanho="sm" className={cx(estruturado && 'ml-5 sm:ml-0')} onClick={() => marcar.mutate(n.id)}>
                       Marcar como lida
                     </Botao>
                   )}
                 </li>
-              ))}
+                );
+              })}
             </ul>
             <Paginacao pagina={pagina} porPagina={20} total={data!.total} aoMudar={setPagina} />
           </>

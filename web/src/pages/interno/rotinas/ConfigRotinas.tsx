@@ -200,7 +200,7 @@ function AtribuicaoLote() {
                   <Checkbox
                     rotulo={
                       <>
-                        {nomeComNumero(e)} <span className="font-mono text-xs text-texto-secundario">{formatarCnpj(e.cnpj)}</span> <span className="text-xs text-texto-terciario">· {ROTULO_REGIME[e.regime]}</span>
+                        {nomeComNumero(e)} <span className="dado-empresa">{formatarCnpj(e.cnpj)}</span> <span className="dado-empresa">· {ROTULO_REGIME[e.regime]}</span>
                       </>
                     }
                     checked={selecionadas.has(e.id)}

@@ -159,8 +159,8 @@ export function Divergencias() {
                           <Link to={`/interno/rotinas/${d.rotina.id}`} className="link">
                             {d.empresa.razaoSocial}
                           </Link>
-                          <p className="break-words text-sm text-texto-secundario">
-                            {d.rotina.nome} · {d.rotina.competencia} · <span className="text-sm text-texto-secundario tabular-nums">{formatarCnpj(d.empresa.cnpj)}</span>
+                          <p className="dado-empresa break-words">
+                            {d.rotina.nome} · {d.rotina.competencia} · <span className="dado-empresa">{formatarCnpj(d.empresa.cnpj)}</span>
                           </p>
                         </td>
                         <td className="text-sm">{d.responsavel?.nome ?? <span className="text-texto-terciario">—</span>}</td>

@@ -107,7 +107,7 @@ export function Vinculos() {
                         )}
                       </td>
                       <td>
-                        <p className="font-mono text-xs">{formatarCnpj(v.cnpj)}</p>
+                        <p className="dado-empresa">{formatarCnpj(v.cnpj)}</p>
                         {v.empresa ? (
                           <Link to={`/interno/empresas/${v.empresa.id}`} className="link">
                             {v.empresa.razaoSocial}

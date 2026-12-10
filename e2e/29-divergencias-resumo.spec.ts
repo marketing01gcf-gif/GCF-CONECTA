@@ -81,7 +81,7 @@ test.describe.serial('Divergências resumidas e CNPJ/regime mais visíveis', () 
     await print(page, '316-divergencias-celular-cartao-aberto');
   });
 
-  test('painel: CNPJ em fonte normal, cor secundária e do mesmo tamanho do regime', async ({ page }) => {
+  test('painel: CNPJ e regime em fonte normal, peso médio, cor própria (texto-dado) e 14 px', async ({ page }) => {
     await entrar(page, 'fiscal1@gcf.local');
     // Competência com rotinas no seed (a do mês corrente pode vir vazia na carteira da Ana)
     await page.goto('/interno/painel?competencia=2026-11');
@@ -92,11 +92,17 @@ test.describe.serial('Divergências resumidas e CNPJ/regime mais visíveis', () 
     const regime = empresa.getByTestId('regime-empresa-painel');
     await expect(cnpj).toBeVisible();
     await expect(cnpj).not.toHaveClass(/font-mono/);
-    await expect(cnpj).toHaveClass(/text-texto-secundario|text-texto(\s|$)/);
-    await expect(regime).toHaveClass(/text-texto-secundario|text-texto(\s|$)/);
-    // O mesmo tamanho (text-sm) no CNPJ e no regime, igual ao resto da linha
+    // D282: classe compartilhada .dado-empresa (token texto-dado, peso médio, 14 px)
+    await expect(cnpj).toHaveClass(/dado-empresa/);
+    await expect(regime).toHaveClass(/dado-empresa/);
     await expect(cnpj).toHaveCSS('font-size', '14px');
     await expect(regime).toHaveCSS('font-size', '14px');
+    await expect(cnpj).toHaveCSS('font-weight', '500');
+    // Cor do token texto-dado (#334155 no claro, #cbd5e1 no escuro); o nome da empresa tem cor própria, mais forte
+    const corDado = /rgb\((51, 65, 85|203, 213, 225)\)/;
+    await expect(cnpj).toHaveCSS('color', corDado);
+    await expect(regime).toHaveCSS('color', corDado);
+    await expect(empresa.getByTestId('abrir-empresa')).not.toHaveCSS('color', corDado);
     await print(page, '317-painel-cnpj-regime-visiveis');
   });
 });

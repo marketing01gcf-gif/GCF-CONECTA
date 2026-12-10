@@ -258,8 +258,8 @@ export function Empresas() {
                             </p>
                             {!e.ativa && <Badge cor="cinza">Inativa</Badge>}
                           </td>
-                          <td className="font-mono text-xs whitespace-nowrap">{formatarCnpj(e.cnpj)}</td>
-                          <td className="whitespace-nowrap">{ROTULO_REGIME[e.regime] ?? e.regime}</td>
+                          <td className="dado-empresa whitespace-nowrap">{formatarCnpj(e.cnpj)}</td>
+                          <td className="dado-empresa whitespace-nowrap">{ROTULO_REGIME[e.regime] ?? e.regime}</td>
                           <td className="so-tabela font-mono text-xs whitespace-nowrap" data-testid="ie-empresa">
                             {e.inscricaoEstadual ?? <span className="font-sans text-texto-terciario">—</span>}
                           </td>

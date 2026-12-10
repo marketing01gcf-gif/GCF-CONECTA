@@ -93,7 +93,7 @@ export function GrupoFicha() {
                         </Link>
                         {!e.ativa && <Badge className="ml-1">Inativa</Badge>}
                       </td>
-                      <td className="font-mono text-xs whitespace-nowrap">{formatarCnpj(e.cnpj)}</td>
+                      <td className="dado-empresa whitespace-nowrap">{formatarCnpj(e.cnpj)}</td>
                       <td>{e.responsavelFiscal?.nome ?? <span className="text-texto-terciario">—</span>}</td>
                       <td className="text-xs">
                         {e.responsavelExcecao ? (

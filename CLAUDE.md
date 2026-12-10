@@ -6,7 +6,7 @@ Stack: Express 5 + TypeScript, Prisma 6 (SQLite), React 19 + Vite + Tailwind 4, 
 
 Antes de começar, leia:
 - [`docs/CONTINUAR.md`](docs/CONTINUAR.md): estado atual, pendências e comandos;
-- [`DECISOES.md`](DECISOES.md): decisões numeradas; a próxima é a **D279**;
+- [`DECISOES.md`](DECISOES.md): decisões numeradas; a próxima é a **D283**;
 - [`README.md`](README.md).
 
 ## Regras invioláveis

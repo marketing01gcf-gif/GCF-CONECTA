@@ -119,6 +119,8 @@ export function paresDoTema(series: string[], tema: NomeTema = 'escuro'): Par[] 
     pares.push({ frente: 'texto-terciario', fundo, minimo: 4.5, uso: 'texto de apoio, placeholder, "—"' });
     pares.push({ frente: 'destaque', fundo, minimo: 4.5, uso: 'links e ações' });
   }
+  // D282 — CNPJ · regime na linha da empresa (classe .dado-empresa), sobre os planos e na linha selecionada
+  for (const fundo of [...PLANOS, 'destaque-suave']) pares.push({ frente: 'texto-dado', fundo, minimo: 4.5, uso: 'CNPJ e regime da empresa' });
   pares.push({ frente: 'destaque-hover', fundo: 'superficie', minimo: 4.5, uso: 'link em foco/hover' });
   pares.push({ frente: 'destaque', fundo: 'destaque-suave', minimo: 4.5, uso: 'item de menu ativo, selo da marca' });
   pares.push({ frente: 'texto', fundo: 'destaque-suave', minimo: 4.5, uso: 'linha/opção selecionada' });
@@ -144,6 +146,23 @@ export function paresDoTema(series: string[], tema: NomeTema = 'escuro'): Par[] 
     );
   if (tema === 'claro') pares.push({ frente: 'borda-forte', fundo: 'selo-marca', minimo: 3, uso: 'contorno do selo da logo (lado de dentro)' });
   pares.push({ frente: 'destaque', fundo: 'superficie', minimo: 3, uso: 'contorno de foco' });
+  // Cabeçalho das tabelas (.tabela th)
+  pares.push({ frente: 'texto-secundario', fundo: 'cabecalho-tabela', minimo: 4.5, uso: 'cabeçalho de tabela' });
+  pares.push({ frente: 'texto', fundo: 'cabecalho-tabela', minimo: 4.5, uso: 'texto no cabeçalho de tabela' });
+  pares.push({ frente: 'destaque', fundo: 'cabecalho-tabela', minimo: 4.5, uso: 'link/ação no cabeçalho de tabela' });
+  pares.push({ frente: 'borda-forte', fundo: 'cabecalho-tabela', minimo: 3, uso: 'caixa de seleção no cabeçalho de tabela' });
+  // Sub-linhas das tabelas que expandem (rotinas abertas debaixo da empresa), parada e com o mouse em cima
+  for (const fundo of ['subnivel', 'subnivel-hover']) {
+    const estado = fundo === 'subnivel' ? 'sub-linha' : 'sub-linha (hover)';
+    pares.push({ frente: 'texto', fundo, minimo: 4.5, uso: `${estado}: datas e responsável` });
+    pares.push({ frente: 'texto-secundario', fundo, minimo: 4.5, uso: `${estado}: competência, ícone de detalhes` });
+    pares.push({ frente: 'texto-terciario', fundo, minimo: 4.5, uso: `${estado}: "—" sem responsável` });
+    pares.push({ frente: 'destaque', fundo, minimo: 4.5, uso: `${estado}: link da rotina` });
+    pares.push({ frente: 'destaque-hover', fundo, minimo: 4.5, uso: `${estado}: link da rotina (hover)` });
+    pares.push({ frente: 'destaque', fundo, minimo: 3, uso: `${estado}: barra de destaque à esquerda` });
+    pares.push({ frente: 'atencao', fundo, minimo: 3, uso: `${estado}: ícone de alerta de vencimento` });
+    pares.push({ frente: 'borda-forte', fundo, minimo: 3, uso: `${estado}: caixa de seleção` });
+  }
   series.forEach((serie, i) => {
     for (const fundo of PLANOS) pares.push({ frente: serie, fundo, minimo: 3, uso: `série ${i + 1} (gráficos e calendário)` });
   });

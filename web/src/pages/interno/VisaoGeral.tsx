@@ -571,7 +571,7 @@ function Reconciliacao({ competencia, rotina, definir, competencias }: { compete
                   {data.naoClassificadas.map((e) => (
                     <li key={e.empresa.id} className="px-4 py-2.5" data-testid="nao-classificada">
                       <p className="font-medium text-texto">
-                        {e.empresa.razaoSocial} <span className="font-mono text-xs font-normal text-texto-secundario">{formatarCnpj(e.empresa.cnpj)}</span>
+                        {e.empresa.razaoSocial} <span className="dado-empresa">{formatarCnpj(e.empresa.cnpj)}</span>
                       </p>
                       {e.rotinas.map((r) => (
                         <p key={r.id} className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-texto-secundario">

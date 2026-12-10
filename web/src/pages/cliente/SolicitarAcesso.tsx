@@ -119,7 +119,7 @@ export function SolicitarAcesso() {
                   {vinculos.data!.map((v) => (
                     <tr key={v.id}>
                       <td>
-                        <p className="font-mono text-xs">{formatarCnpj(v.cnpj)}</p>
+                        <p className="dado-empresa">{formatarCnpj(v.cnpj)}</p>
                         {v.empresa && <p className="font-medium text-texto">{v.empresa.razaoSocial}</p>}
                         {v.motivo && <p className="text-xs text-perigo">Motivo: {v.motivo}</p>}
                       </td>

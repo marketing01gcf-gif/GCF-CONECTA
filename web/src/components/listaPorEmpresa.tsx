@@ -177,10 +177,10 @@ export function ListaPorEmpresa({
                           <NumeroEmpresa numero={e.numero} />
                           {e.razaoSocial}
                         </button>
-                        {/* CNPJ e regime mais visíveis: cor secundária, mesmo tamanho da linha, CNPJ em fonte normal */}
-                        <span className="break-words text-sm text-texto-secundario">
-                          <span className="text-sm text-texto-secundario tabular-nums" data-testid="cnpj-empresa-painel">{formatarCnpj(e.cnpj)}</span>
-                          <span className="text-sm text-texto-secundario" data-testid="regime-empresa-painel"> · {ROTULO_REGIME[e.regime as Regime] ?? e.regime}</span>
+                        {/* D282: CNPJ e regime legíveis (classe compartilhada .dado-empresa), um pouco menos fortes que o nome */}
+                        <span className="dado-empresa break-words">
+                          <span className="dado-empresa" data-testid="cnpj-empresa-painel">{formatarCnpj(e.cnpj)}</span>
+                          <span className="dado-empresa" data-testid="regime-empresa-painel"> · {ROTULO_REGIME[e.regime as Regime] ?? e.regime}</span>
                         </span>
                         <span className={cx('text-xs font-medium', COR_TEXTO_RESUMO[resumo.pior.cor])} data-testid="resumo-empresa">
                           {resumo.texto}
@@ -192,7 +192,8 @@ export function ListaPorEmpresa({
                   </tr>
                   {aberta &&
                     rotinas.map((l) => (
-                      <tr key={l.id} data-testid="linha-rotina">
+                      // Sub-linha da empresa: fundo azul-acinzentado próprio e barra de destaque à esquerda (.linha-subnivel no index.css)
+                      <tr key={l.id} className="linha-subnivel" data-testid="linha-rotina">
                         {selecao && (
                           <td>
                             {l.prontasParaEnvio > 0 && (
@@ -248,9 +249,9 @@ export function CelulasRotinaSimples({ l, mostrarResponsavel }: { l: LinhaPainel
           <NumeroEmpresa numero={l.empresa.numero} />
           {l.empresa.razaoSocial}
         </Link>
-        <p className="break-words text-sm text-texto-secundario">
-          <span className="text-sm text-texto-secundario tabular-nums" data-testid="cnpj-empresa-painel">{formatarCnpj(l.empresa.cnpj)}</span>
-          <span className="text-sm text-texto-secundario" data-testid="regime-empresa-painel"> · {ROTULO_REGIME[l.empresa.regime as Regime] ?? l.empresa.regime}</span>
+        <p className="dado-empresa break-words">
+          <span className="dado-empresa" data-testid="cnpj-empresa-painel">{formatarCnpj(l.empresa.cnpj)}</span>
+          <span className="dado-empresa" data-testid="regime-empresa-painel"> · {ROTULO_REGIME[l.empresa.regime as Regime] ?? l.empresa.regime}</span>
         </p>
       </td>
       <td>{l.rotina.nome}</td>

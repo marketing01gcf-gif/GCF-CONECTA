@@ -37,11 +37,11 @@ export function SubtituloEmpresaCliente({ empresaId }: { empresaId: string }) {
     <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5" data-testid="cabecalho-empresa-cliente">
       <span className="font-medium text-texto">{empresa.razaoSocial}</span>
       <span aria-hidden>·</span>
-      <span className="font-mono">{formatarCnpj(empresa.cnpj)}</span>
+      <span className="dado-empresa">{formatarCnpj(empresa.cnpj)}</span>
       {regime && (
         <>
           <span aria-hidden>·</span>
-          <span data-testid="regime-empresa-cliente">{ROTULO_REGIME[regime as Regime] ?? regime}</span>
+          <span className="dado-empresa" data-testid="regime-empresa-cliente">{ROTULO_REGIME[regime as Regime] ?? regime}</span>
         </>
       )}
     </span>

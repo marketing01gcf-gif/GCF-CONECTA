@@ -90,7 +90,7 @@ export function Vencimentos({ escopo }: { escopo: 'carteira' | 'escritorio' }) {
           <CheckCircle2 className="h-5 w-5 text-sucesso" aria-hidden /> Nada vencendo nos próximos dias
         </p>
       ) : (
-        <div className="mt-3 rounded-xl border border-borda bg-superficie">
+        <div className="sombra-suave mt-3 rounded-2xl border border-borda bg-superficie">
           {/* Minhas atividades: sem título no cartão (os 3 contadores de cima já explicam a lista); "Abrir todas" fica no topo. */}
           {escopo === 'escritorio' ? (
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-borda px-4 py-2.5">

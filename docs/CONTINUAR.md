@@ -63,6 +63,22 @@ Só apresentação: nenhuma regra ou permissão mudou. Um commit só, com os tes
 
 A migration nova (`20261210150000_notificacao_confirmacao_leitura`, só aditiva) foi aplicada ao `prisma/dev.db` com `migrate deploy`, sem recriar o banco. O backup de antes está em `backups-antes-confirmacao-leitura-10-12/`.
 
+### Ajustes visuais (10/12, 16h) e auditoria de integração PAUSADA
+
+- **Ajustes visuais (D279–D282):**
+  - notificações da equipe em cartões, agrupadas por empresa, na janela ao entrar e em "Ver todas";
+  - sub-linhas das empresas abertas com fundo próprio e borda de destaque;
+  - tema claro menos branco;
+  - CNPJ e regime legíveis em todas as tabelas de empresa (classe `.dado-empresa`).
+  - Prints antes e depois em `e2e/prints-ui/ajustes-visuais/` (fora do git), gerados pelo `e2e/32-visual-ajustes-claro.spec.ts`.
+- **Auditoria de integração ("as partes conversam bem?"): PAUSADA a pedido, sem descartar nada.**
+  - **O que já tinha terminado:** os auditores A (documentos), B (guias), C (sem movimento, divergências e contadores) e D (carteira e isolamento). Faltavam o auditor E (notificações) e os quatro revisores.
+  - **Onde está o material:** `backups-auditoria-pausada-10-12/` (fora do git). A pasta tem o `journal.jsonl` com os achados, os testes de sondagem (`server-tests-auditoria/`) e o `vitest.auditoria.config.ts`. Cada sondagem roda com banco próprio, fora do projeto: `AUDITORIA_ID=<letra> npx vitest run -c vitest.auditoria.config.ts`.
+  - **Para retomar:**
+    1. copie `server-tests-auditoria/` para `server/tests/auditoria/` e `vitest.auditoria.config.ts` para a raiz;
+    2. no Claude Code, retome o fluxo `wf_6f71ad02-825` (script `auditoria-integracao`); os auditores que terminaram vêm do cache.
+  - **Ao fechar:** apague as duas cópias antes do typecheck e do commit.
+
 ## 2b. Sessão anterior (07/12): os 9 ajustes do supervisor
 
 Os itens foram feitos na ordem, com os testes de cada bloco. Os detalhes de cada decisão estão em `DECISOES.md` → "Ajustes do supervisor depois da apresentação".
@@ -120,7 +136,7 @@ Repetições retiradas, como pedido na revisão:
 
 ## 4. Decisões que mais pesam no dia a dia
 
-A lista completa, numerada, está em `DECISOES.md`. A próxima decisão é a **D279**.
+A lista completa, numerada, está em `DECISOES.md`. A próxima decisão é a **D283**.
 
 - **Isolamento:** recurso de outra empresa responde **404**, nunca 403, para não revelar que existe. Toda rota nova de `/api/cliente` entra em `server/tests/isolamento.empresas.test.ts`.
 - **Carteira do Fiscal (D252):** o Fiscal vê e opera só a própria carteira, e o que é de outra carteira responde **404**. Rota interna nova precisa usar `restritoACarteira`, `exigirEmpresaVisivel` e `podeOperarRotina` (em `acesso.service.ts`) e entrar na varredura de `server/tests/carteiraFiscal.test.ts`.

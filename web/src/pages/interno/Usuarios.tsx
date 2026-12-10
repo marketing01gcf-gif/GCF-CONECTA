@@ -280,7 +280,7 @@ function ModalDetalheUsuario({ id, aoFechar, aoRedefinirSenha }: { id: string; a
                   <li key={v.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
                     <span>
                       {v.empresa ? <Link to={`/interno/empresas/${v.empresa.id}`} className="link">{v.empresa.razaoSocial}</Link> : 'CNPJ não cadastrado'}{' '}
-                      <span className="font-mono text-xs text-texto-secundario">{formatarCnpj(v.cnpj)}</span>
+                      <span className="dado-empresa">{formatarCnpj(v.cnpj)}</span>
                     </span>
                     <span className="flex items-center gap-2">
                       <span className="text-xs text-texto-secundario">{ROTULO_PERFIL_EXTERNO[v.perfil]}</span>

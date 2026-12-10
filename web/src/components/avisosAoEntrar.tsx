@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type UseMutationResult } from '@tanstack/react-query';
 import { Bell, CheckCheck } from 'lucide-react';
 import { api, mensagemErro, qs } from '../lib/api';
 import { formatarDataHora } from '../lib/formato';
 import type { Notificacao, Paginado } from '../lib/tipos';
+import { ItensDoAviso, lerItensDoAviso, useEnriquecimentoDoAviso } from './itensDoAviso';
 import { Alerta, Botao, Modal } from './ui';
 
 /** Já mostrado nesta sessão do navegador (aba): a janela não abre de novo; sai ao "Sair". */
@@ -72,7 +73,6 @@ export function guardarMostradasCliente(empresaId: string, itens: Notificacao[])
  */
 export function AvisosAoEntrar({ cliente, empresaId }: { cliente: boolean; empresaId: string | null }) {
   const qc = useQueryClient();
-  const navigate = useNavigate();
   const [verificado, setVerificado] = useState(jaVistoNestaSessao);
   const [avisos, setAvisos] = useState<{ itens: Notificacao[]; total: number; empresaId: string | null } | null>(null);
   const pronto = !verificado && (!cliente || !!empresaId);
@@ -103,12 +103,29 @@ export function AvisosAoEntrar({ cliente, empresaId }: { cliente: boolean; empre
   });
 
   if (!avisos) return null;
-  const fechar = () => setAvisos(null);
+  return <JanelaAvisos avisos={avisos} marcarLidas={marcarLidas} aoFechar={() => setAvisos(null)} />;
+}
+
+/** A janela em si (separada para o enriquecimento dos cartões só consultar quando ela abre). */
+function JanelaAvisos({
+  avisos,
+  marcarLidas,
+  aoFechar,
+}: {
+  avisos: { itens: Notificacao[]; total: number; empresaId: string | null };
+  marcarLidas: UseMutationResult<void, Error, string[]>;
+  aoFechar: () => void;
+}) {
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  const enriquecimento = useEnriquecimentoDoAviso(avisos.itens);
+  const fechar = aoFechar;
   const restantes = avisos.total - avisos.itens.length;
 
   return (
     <Modal
       aberto
+      largura="lg"
       aoFechar={fechar}
       titulo={
         <span className="inline-flex items-center gap-2">
@@ -129,29 +146,37 @@ export function AvisosAoEntrar({ cliente, empresaId }: { cliente: boolean; empre
     >
       <div className="space-y-3" data-testid="avisos-ao-entrar">
         {marcarLidas.error && <Alerta tipo="erro">{mensagemErro(marcarLidas.error)}</Alerta>}
-        <ul className="divide-y divide-borda rounded-lg border border-borda">
-          {avisos.itens.map((n) => (
-            <li key={n.id} data-testid="aviso-ao-entrar">
-              <button
-                type="button"
-                className="block w-full px-3 py-2.5 text-left hover:bg-superficie-elevada"
-                onClick={() => {
-                  // Abrir um aviso marca só ele como lido (como na tela de notificações)
-                  void api.post(`/notificacoes/${n.id}/lida${qs({ empresaId: avisos.empresaId })}`).then(() => qc.invalidateQueries({ queryKey: ['notificacoes'] }));
-                  fechar();
-                  if (n.link) navigate(n.link);
-                }}
-              >
-                <span className="block text-sm font-medium text-texto">{n.titulo}</span>
-                <span className="mt-0.5 line-clamp-2 block text-xs whitespace-pre-line text-texto-secundario">{n.mensagem}</span>
-                <span className="mt-0.5 block text-xs text-texto-terciario">
-                  {n.empresa ? `${n.empresa.razaoSocial} · ` : ''}
-                  {formatarDataHora(n.criadoEm)}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
+        {/* Área de rolagem com altura máxima: o rodapé (Fechar / Marcar como lidas) fica sempre visível */}
+        <div className="-mx-1 max-h-[min(60vh,36rem)] overflow-x-hidden overflow-y-auto px-1" data-testid="avisos-rolagem">
+          <ul className="flex flex-col gap-3">
+            {avisos.itens.map((n) => {
+              const estruturado = !!lerItensDoAviso(n.mensagem);
+              return (
+                <li key={n.id} className="min-w-0 rounded-lg border border-borda p-3" data-testid="aviso-ao-entrar">
+                  <button
+                    type="button"
+                    className="-m-1 block min-h-11 w-[calc(100%+0.5rem)] rounded-md p-1 text-left hover:bg-superficie-elevada"
+                    onClick={() => {
+                      // Abrir um aviso marca só ele como lido (como na tela de notificações)
+                      void api.post(`/notificacoes/${n.id}/lida${qs({ empresaId: avisos.empresaId })}`).then(() => qc.invalidateQueries({ queryKey: ['notificacoes'] }));
+                      fechar();
+                      if (n.link) navigate(n.link);
+                    }}
+                  >
+                    <span className="block text-sm font-semibold text-texto">{n.titulo}</span>
+                    {!estruturado && <span className="mt-0.5 line-clamp-2 block text-xs break-words whitespace-pre-line text-texto-secundario">{n.mensagem}</span>}
+                    <span className="mt-0.5 block text-xs text-texto-terciario">
+                      {n.empresa ? `${n.empresa.razaoSocial} · ` : ''}
+                      {formatarDataHora(n.criadoEm)}
+                    </span>
+                  </button>
+                  {/* "Abrir rotina" fecha a janela como o "Fechar" (sem marcar como lida) e navega */}
+                  {estruturado && <ItensDoAviso notificacao={n} enriquecimento={enriquecimento} aoAbrirRotina={fechar} />}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
         <p className="text-sm">
           {restantes > 0 && <span className="text-texto-secundario">E mais {restantes}. </span>}
           <Link to="/notificacoes" className="link" onClick={fechar} data-testid="avisos-ver-todas">

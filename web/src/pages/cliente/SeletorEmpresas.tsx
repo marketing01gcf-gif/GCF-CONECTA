@@ -96,8 +96,8 @@ export function SeletorEmpresas() {
                   <div className="min-w-0">
                     <p className="truncate font-semibold text-texto">{e.nomeFantasia || e.razaoSocial}</p>
                     {e.nomeFantasia && <p className="truncate text-xs text-texto-secundario">{e.razaoSocial}</p>}
-                    <p className="mt-0.5 text-xs text-texto-secundario">
-                      <span className="font-mono">{formatarCnpj(e.cnpj)}</span>
+                    <p className="dado-empresa mt-0.5">
+                      <span>{formatarCnpj(e.cnpj)}</span>
                       {e.regime && <> · {ROTULO_REGIME[e.regime as Regime] ?? e.regime}</>}
                     </p>
                   </div>

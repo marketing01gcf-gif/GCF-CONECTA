@@ -84,7 +84,7 @@ export function Perfil() {
                   {(vinculos.data ?? []).map((v) => (
                     <tr key={v.id}>
                       <td>
-                        <span className="font-mono text-xs">{formatarCnpj(v.cnpj)}</span>
+                        <span className="dado-empresa">{formatarCnpj(v.cnpj)}</span>
                         {v.empresa && <p className="font-medium">{v.empresa.razaoSocial}</p>}
                       </td>
                       <td>{ROTULO_PERFIL_EXTERNO[v.perfil]}</td>

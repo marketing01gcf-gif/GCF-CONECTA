@@ -28,7 +28,7 @@ const incluir = {
       tipoRotina: { select: { nome: true } },
       rotinaEmpresa: { select: { descricao: true } },
       responsavel: { select: { id: true, nome: true } },
-      empresa: { select: { id: true, razaoSocial: true, cnpj: true, responsavelFiscal: { select: { id: true, nome: true } } } },
+      empresa: { select: { id: true, razaoSocial: true, numero: true, cnpj: true, responsavelFiscal: { select: { id: true, nome: true } } } },
     },
   },
   resolvidaPor: { select: { nome: true } },
@@ -51,7 +51,7 @@ function linha(d: DivergenciaBruta) {
     resolucao: d.resolucao,
     conclusao: d.conclusao,
     rotina: { id: r.id, nome: r.rotinaEmpresa.descricao ? `${r.tipoRotina.nome} — ${r.rotinaEmpresa.descricao}` : r.tipoRotina.nome, status: r.status, competencia: rotuloCompetencia(r.competencia) },
-    empresa: { id: r.empresa.id, razaoSocial: r.empresa.razaoSocial, cnpj: r.empresa.cnpj },
+    empresa: { id: r.empresa.id, razaoSocial: r.empresa.razaoSocial, numero: r.empresa.numero, cnpj: r.empresa.cnpj },
     responsavel: r.responsavel ?? r.empresa.responsavelFiscal ?? null,
   };
 }

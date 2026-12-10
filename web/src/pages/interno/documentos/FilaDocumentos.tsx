@@ -113,7 +113,7 @@ function PainelAnalise({ item }: { item: ItemFila }) {
           <Link to={`/interno/empresas/${item.empresa.id}`} className="font-semibold link">
             {item.empresa.razaoSocial}
           </Link>
-          <p className="font-mono text-xs text-texto-secundario">{formatarCnpj(item.empresa.cnpj)}</p>
+          <p className="dado-empresa">{formatarCnpj(item.empresa.cnpj)}</p>
           <p className="mt-1 text-sm">
             <strong>{item.titulo}</strong> — <Link to={`/interno/rotinas/${item.rotina.id}`} className="link">{item.rotina.nome} {item.competencia}</Link>
           </p>

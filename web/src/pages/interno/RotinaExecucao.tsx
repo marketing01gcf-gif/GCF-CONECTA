@@ -133,7 +133,7 @@ export function RotinaExecucao() {
             <Link to={`/interno/empresas/${r.empresa.id}`} className="link">
               {r.empresa.razaoSocial}
             </Link>
-            <span className="font-mono">{formatarCnpj(r.empresa.cnpj)}</span>· Competência {r.competenciaRotulo}
+            <span className="dado-empresa">{formatarCnpj(r.empresa.cnpj)}</span>· Competência {r.competenciaRotulo}
           </span>
         }
         acoes={
