@@ -37,6 +37,7 @@ import { formatarCnpj } from '../../lib/formato';
 import { Alerta, Botao, Carregando, cx, Gaveta } from '../ui';
 import { LogoGCF } from '../LogoGCF';
 import { AvisosAoEntrar } from '../avisosAoEntrar';
+import { AvisosObrigatoriosCliente } from '../avisosCliente';
 import { BarraInferior, useNaoLidas } from './barraInferior';
 import { OpcoesTema, SeletorTema } from '../seletorTema';
 import { consultaDeOutraEmpresa, escolherEmpresaAtual, salvarEmpresaAtual } from '../../lib/empresaAtual';
@@ -298,8 +299,9 @@ export function Layout() {
             <Outlet />
           </Suspense>
         </main>
-        {/* Notificações não lidas ao entrar (uma vez por sessão; cliente: só as da empresa aberta) */}
-        <AvisosAoEntrar cliente={!interno} empresaId={interno ? null : (empresaAtual?.id ?? null)} />
+        {/* Notificações não lidas ao entrar. Equipe: uma vez por sessão. Cliente (D257): só as da empresa aberta, e a
+            janela não fecha — cada uma precisa ser aberta (o "Sair" fica dentro dela) */}
+        {interno ? <AvisosAoEntrar cliente={false} empresaId={null} /> : <AvisosObrigatoriosCliente empresaId={empresaAtual?.id ?? null} />}
         <BarraInferior interno={interno} perfilInterno={perfilInterno} empresaId={interno ? null : (empresaAtual?.id ?? null)} menuAberto={folhaAberta} abrirMenu={() => setFolhaAberta(true)} />
         <footer className="px-6 py-4 text-center text-xs text-texto-terciario">
           {NOME_SISTEMA} · Grupo Conceito Fiscal ·{' '}

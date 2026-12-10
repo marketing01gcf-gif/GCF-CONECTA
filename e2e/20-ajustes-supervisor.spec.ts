@@ -311,41 +311,9 @@ test.describe.serial('Ajustes do supervisor', () => {
     await expect(page.getByTestId('proximos-prazos').getByTestId('prazo-cliente').filter({ hasText: 'Contrato social atualizado' })).toBeVisible();
   });
 
-  test('Notificações ao entrar: janela com até 5 não lidas, "Ver todas" e "Marcar como lidas", uma vez por sessão; cliente só da empresa aberta', async ({ page }) => {
-    // Cliente da Alfa (os roteiros acima publicaram uma guia e pediram um documento: há avisos não lidos da Alfa)
-    const pedidoAvisos = page.waitForRequest((r) => /\/api\/notificacoes\?/.test(r.url()) && r.url().includes('naoLidas=true'));
-    await entrar(page, 'responsavel@alfa.local', { avisosAoEntrar: true });
-    const url = new URL((await pedidoAvisos).url());
-    const alfaId = url.searchParams.get('empresaId');
-    expect(alfaId, 'o cliente consulta os avisos da empresa aberta (?empresaId=)').toBeTruthy();
-    const janela = page.getByRole('dialog').filter({ has: page.getByTestId('avisos-ao-entrar') });
-    await expect(janela).toBeVisible();
-    await expect(janela).toContainText(/notificaç(ão|ões) não lidas?/);
-    const itens = janela.getByTestId('aviso-ao-entrar');
-    const n = await itens.count();
-    expect(n).toBeGreaterThan(0);
-    expect(n).toBeLessThanOrEqual(5);
-    // Os mesmos avisos que a API dá para a empresa aberta (escopo da Alfa, nunca de outra empresa)
-    const api = (await (await page.request.get(`/api/notificacoes?pagina=1&porPagina=5&naoLidas=true&empresaId=${alfaId}`)).json()) as { itens: { titulo: string; empresa?: { id: string } | null }[] };
-    expect(await itens.locator('span.font-medium').allInnerTexts()).toEqual(api.itens.map((i) => i.titulo));
-    expect(api.itens.every((i) => !i.empresa || i.empresa.id === alfaId)).toBe(true);
-    await expect(janela.getByTestId('avisos-ver-todas')).toHaveAttribute('href', '/notificacoes');
-    await print(page, '276-cliente-notificacoes-ao-entrar');
-
-    // "Ver todas" leva às notificações; voltar ao início não abre a janela de novo (mesma sessão)
-    await janela.getByTestId('avisos-ver-todas').click();
-    await expect(page).toHaveURL(/\/notificacoes$/);
-    await expect(page.getByTestId('avisos-ao-entrar')).toHaveCount(0);
-    await page.goto(`/empresas/${alfaId}`);
-    await expect(page.getByRole('heading', { name: 'Meu Acompanhamento Fiscal' })).toBeVisible();
-    await page.reload();
-    await expect(page.getByRole('heading', { name: 'Meu Acompanhamento Fiscal' })).toBeVisible();
-    await expect(page.getByTestId('avisos-ao-entrar')).toHaveCount(0);
-
-    // Equipe: "Marcar como lidas" marca os avisos mostrados
-    await page.getByRole('button', { name: 'Sair' }).click();
-    await expect(page).toHaveURL(/\/login/);
-    await page.context().clearCookies();
+  test('Notificações ao entrar (equipe): janela com até 5 não lidas, "Ver todas" e "Marcar como lidas", uma vez por sessão', async ({ page }) => {
+    // D257: a janela do CLIENTE mudou (não fecha; cada aviso precisa ser aberto) e tem o roteiro próprio, o 22.
+    // A da equipe continua como era.
     await entrar(page, 'fiscal1@gcf.local', { avisosAoEntrar: true });
     const antes = ((await (await page.request.get('/api/notificacoes/contagem')).json()) as { naoLidas: number }).naoLidas;
     expect(antes, 'a Fiscal tem avisos não lidos (seed e roteiros acima)').toBeGreaterThan(0);

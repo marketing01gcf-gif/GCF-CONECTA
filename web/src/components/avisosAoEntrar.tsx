@@ -31,16 +31,44 @@ function marcarVistoNestaSessao() {
 export function esquecerAvisosAoEntrar() {
   try {
     sessionStorage.removeItem(CHAVE_AVISOS_VISTOS);
+    for (const chave of Object.keys(sessionStorage)) if (chave.startsWith(PREFIXO_CLIENTE)) sessionStorage.removeItem(chave);
   } catch {
     /* armazenamento indisponível */
   }
 }
 
 /**
+ * Marca de sessão "avisos dispensados": a janela da equipe grava depois de mostrar. A do cliente (D257) NUNCA grava;
+ * só os roteiros automáticos (e2e) a usam, para a janela não cobrir as telas que eles testam.
+ */
+export function avisosDispensadosNestaSessao() {
+  return jaVistoNestaSessao();
+}
+
+/** D257: notificações MOSTRADAS ao cliente nesta sessão da aba, por empresa (a janela volta enquanto houver não lidas entre elas). */
+const PREFIXO_CLIENTE = 'gcf:avisos-cliente:';
+
+export function lerMostradasCliente(empresaId: string): Notificacao[] | null {
+  try {
+    const v = sessionStorage.getItem(PREFIXO_CLIENTE + empresaId);
+    return v ? (JSON.parse(v) as Notificacao[]) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function guardarMostradasCliente(empresaId: string, itens: Notificacao[]) {
+  try {
+    sessionStorage.setItem(PREFIXO_CLIENTE + empresaId, JSON.stringify(itens));
+  } catch {
+    /* armazenamento indisponível: a janela vale só enquanto a tela estiver aberta */
+  }
+}
+
+/**
  * Ajustes do supervisor, item 7 — depois de entrar, se houver notificações não lidas, abre uma janela com até 5
- * delas, "Ver todas" e "Marcar como lidas". Uma vez por sessão. Cliente: só as da EMPRESA ABERTA (escopo
- * ?empresaId=, o mesmo do sino) — sem empresa aberta (várias empresas, nenhuma escolhida), espera a escolha.
- * Não mexe em push/PWA.
+ * delas, "Ver todas" e "Marcar como lidas". Uma vez por sessão. Desde a D257 esta janela é só da EQUIPE; a do
+ * cliente (que não pode ser fechada) está em `avisosCliente.tsx`. Não mexe em push/PWA.
  */
 export function AvisosAoEntrar({ cliente, empresaId }: { cliente: boolean; empresaId: string | null }) {
   const qc = useQueryClient();

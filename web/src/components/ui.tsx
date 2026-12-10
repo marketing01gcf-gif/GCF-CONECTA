@@ -328,20 +328,45 @@ export function useFocoPreso(ref: RefObject<HTMLElement | null>, ativo: boolean,
 
 // ─────────── Modal ───────────
 /** Janela de diálogo: no celular ocupa a tela inteira; do tablet em diante, centralizada. */
-export function Modal({ aberto, aoFechar, titulo, children, rodape, largura = 'md' }: { aberto: boolean; aoFechar: () => void; titulo: ReactNode; children: ReactNode; rodape?: ReactNode; largura?: 'sm' | 'md' | 'lg' | 'xl' }) {
+/** Sem ação: usado quando a janela não pode ser fechada pelo X, pelo Esc nem pelo clique fora. */
+const nadaAFazer = () => undefined;
+
+export function Modal({
+  aberto,
+  aoFechar,
+  titulo,
+  children,
+  rodape,
+  largura = 'md',
+  fechavel = true,
+  testid,
+}: {
+  aberto: boolean;
+  aoFechar: () => void;
+  titulo: ReactNode;
+  children: ReactNode;
+  rodape?: ReactNode;
+  largura?: 'sm' | 'md' | 'lg' | 'xl';
+  /** `false`: sem X, sem Esc e sem clique fora (a saída fica por conta dos botões da própria janela) */
+  fechavel?: boolean;
+  testid?: string;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const idTitulo = useId();
-  useFocoPreso(ref, aberto, aoFechar);
+  const fechar = fechavel ? aoFechar : nadaAFazer;
+  useFocoPreso(ref, aberto, fechar);
   if (!aberto) return null;
   const larg = { sm: 'sm:max-w-sm', md: 'sm:max-w-lg', lg: 'sm:max-w-2xl', xl: 'sm:max-w-5xl' }[largura];
   return (
-    <div className="fixed inset-0 z-50 flex items-stretch justify-center bg-black/60 sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && aoFechar()}>
-      <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={idTitulo} className={cx('flex h-dvh w-full flex-col bg-superficie shadow-xl shadow-black/40 sm:h-auto sm:max-h-[92vh] sm:rounded-2xl sm:border sm:border-borda', larg)}>
+    <div className="fixed inset-0 z-50 flex items-stretch justify-center bg-black/60 sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && fechar()} data-testid={testid ? `${testid}-fundo` : undefined}>
+      <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={idTitulo} data-testid={testid} className={cx('flex h-dvh w-full flex-col bg-superficie shadow-xl shadow-black/40 sm:h-auto sm:max-h-[92vh] sm:rounded-2xl sm:border sm:border-borda', larg)}>
         <header className="flex items-center justify-between gap-4 border-b border-borda px-5 py-3">
           <h2 id={idTitulo} className="min-w-0 text-base font-semibold text-texto">{titulo}</h2>
-          <button type="button" onClick={aoFechar} className="inline-flex shrink-0 items-center justify-center rounded-md p-1 text-texto-terciario hover:bg-superficie-elevada hover:text-texto" aria-label="Fechar">
-            <X className="h-5 w-5" />
-          </button>
+          {fechavel && (
+            <button type="button" onClick={aoFechar} className="inline-flex shrink-0 items-center justify-center rounded-md p-1 text-texto-terciario hover:bg-superficie-elevada hover:text-texto" aria-label="Fechar">
+              <X className="h-5 w-5" />
+            </button>
+          )}
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 sm:flex-initial" data-foco-inicial>
           {children}
