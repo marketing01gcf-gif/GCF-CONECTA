@@ -37,6 +37,8 @@ export interface EmpresaInterna {
   preferenciaAtualizadaEm?: string | null;
   /** 8.4 — e-mails de contato (só vem na ficha; ausente = não carregado) */
   emailsContato?: string[];
+  /** D263 — pedir documentos ao cliente pelo portal (padrão: ligado) */
+  pedirDocumentosPortal?: boolean;
   _count?: { vinculos: number };
 }
 
@@ -416,7 +418,12 @@ export function FormEmpresa({ empresa, aoFechar }: { empresa?: EmpresaInterna; a
     preferenciaEntregaValor: empresa?.preferenciaEntregaValor ? String(empresa.preferenciaEntregaValor) : '',
     preferenciaEntregaObservacao: empresa?.preferenciaEntregaObservacao ?? '',
     emailsContato: (empresa?.emailsContato ?? []).join('\n'),
+    // D263 — pedir documentos ao cliente pelo portal (padrão: ligado)
+    pedirDocumentosPortal: empresa?.pedirDocumentosPortal ?? true,
   });
+  // D265 — mudou a opção numa empresa já cadastrada: vale para as próximas competências; a pergunta decide as rotinas em aberto
+  const mudouPedido = !!empresa && f.pedirDocumentosPortal !== (empresa.pedirDocumentosPortal ?? true);
+  const [aplicarAbertas, setAplicarAbertas] = useState<'nao' | 'sim' | ''>('');
   // 8.4 — a lista só é enviada quando foi carregada (ficha) ou na empresa nova: editar pela lista não apaga os contatos
   const editaContatos = !empresa || Array.isArray(empresa.emailsContato);
   const equipe = useEquipe();
@@ -438,11 +445,14 @@ export function FormEmpresa({ empresa, aoFechar }: { empresa?: EmpresaInterna; a
         preferenciaEntregaValor: f.preferenciaEntregaTipo && f.preferenciaEntregaTipo !== 'PRIMEIRO_DIA_UTIL' && f.preferenciaEntregaValor ? Number(f.preferenciaEntregaValor) : null,
         preferenciaEntregaObservacao: f.preferenciaEntregaObservacao.trim() || null,
         emailsContato: editaContatos ? f.emailsContato.split(/[;,\s]+/).filter(Boolean) : undefined,
+        ...(mudouPedido ? { aplicarRotinasAbertas: aplicarAbertas === 'sim' } : {}),
         ...corpoResolucao(resolucao),
       };
-      return empresa ? api.patch(`/interno/empresas/${empresa.id}`, corpo) : api.post('/interno/empresas', corpo);
+      return empresa
+        ? api.patch<{ rotinasAjustadas?: { rotinas: number; documentos: number } | null }>(`/interno/empresas/${empresa.id}`, corpo)
+        : api.post<{ rotinasAjustadas?: { rotinas: number; documentos: number } | null }>('/interno/empresas', corpo);
     },
-    onSuccess: (_r, resolucao) => {
+    onSuccess: (r, resolucao) => {
       const base = empresa ? 'Empresa atualizada.' : 'Empresa cadastrada.';
       const complemento =
         resolucao?.tipo === 'MANTER'
@@ -454,7 +464,13 @@ export function FormEmpresa({ empresa, aoFechar }: { empresa?: EmpresaInterna; a
             : resolucao?.tipo === 'EXCECAO'
               ? ' Exceção autorizada registrada.'
               : '';
-      toast('sucesso', base + complemento);
+      const ajuste = r?.rotinasAjustadas;
+      const documentos = ajuste
+        ? ajuste.documentos
+          ? ` ${ajuste.documentos} documento(s) em ${ajuste.rotinas} rotina(s) em aberto ${f.pedirDocumentosPortal ? 'voltaram a ser pedidos ao cliente' : 'ficaram como "recebido fora do portal"'}.`
+          : ' Nenhuma rotina em aberto precisou de ajuste.'
+        : '';
+      toast('sucesso', base + complemento + documentos);
       qc.invalidateQueries({ queryKey: ['interno'] });
       aoFechar();
     },
@@ -497,7 +513,7 @@ export function FormEmpresa({ empresa, aoFechar }: { empresa?: EmpresaInterna; a
           <Botao variante="secundario" onClick={aoFechar}>
             Cancelar
           </Botao>
-          <Botao carregando={m.isPending} disabled={!cnpjOk || !f.razaoSocial || !f.municipio || !prefOk || !numeroOk} onClick={() => m.mutate(undefined)}>
+          <Botao carregando={m.isPending} disabled={!cnpjOk || !f.razaoSocial || !f.municipio || !prefOk || !numeroOk || (mudouPedido && !aplicarAbertas)} onClick={() => m.mutate(undefined)}>
             Salvar
           </Botao>
         </>
@@ -561,6 +577,39 @@ export function FormEmpresa({ empresa, aoFechar }: { empresa?: EmpresaInterna; a
           ))}
         </CampoSelect>
         <Checkbox rotulo="Empresa ativa" checked={f.ativa} onChange={(e) => setF({ ...f, ativa: e.target.checked })} />
+        <fieldset className="rounded-lg border border-borda p-3 sm:col-span-2" data-testid="pedir-documentos-portal">
+          <legend className="px-1 text-sm font-medium text-texto">Documentos do cliente</legend>
+          <Checkbox
+            rotulo="Pedir documentos ao cliente pelo portal"
+            checked={f.pedirDocumentosPortal}
+            onChange={(e) => {
+              setF({ ...f, pedirDocumentosPortal: e.target.checked });
+              setAplicarAbertas('');
+            }}
+          />
+          <p className="mt-1 text-xs text-texto-secundario">
+            {f.pedirDocumentosPortal
+              ? 'Ligado: na abertura da competência, o cliente recebe os pedidos dos documentos exigidos e envia pelo portal.'
+              : 'Desligado: as rotinas não geram pedidos ao cliente. Os documentos exigidos ficam como "recebido fora do portal" e o cliente vê direto "Escritório trabalhando". A equipe ainda pode fazer um pedido avulso.'}
+          </p>
+          {mudouPedido && (
+            <div className="mt-3 rounded-lg border border-atencao-borda bg-atencao-fundo p-3" role="group" aria-labelledby="pergunta-rotinas-abertas" data-testid="pergunta-rotinas-abertas">
+              <p id="pergunta-rotinas-abertas" className="text-sm font-medium text-texto">
+                A mudança vale para as próximas competências. E nas rotinas desta empresa que ainda não foram concluídas?
+              </p>
+              <div className="mt-2 flex flex-col gap-1.5">
+                <label className="inline-flex min-h-11 items-center gap-2 text-sm text-texto">
+                  <input type="radio" name="aplicar-rotinas-abertas" checked={aplicarAbertas === 'sim'} onChange={() => setAplicarAbertas('sim')} />
+                  {f.pedirDocumentosPortal ? 'Aplicar também nelas (o cliente volta a receber os pedidos)' : 'Aplicar também nelas (os pedidos pendentes ficam como "recebido fora do portal")'}
+                </label>
+                <label className="inline-flex min-h-11 items-center gap-2 text-sm text-texto">
+                  <input type="radio" name="aplicar-rotinas-abertas" checked={aplicarAbertas === 'nao'} onChange={() => setAplicarAbertas('nao')} />
+                  Só nas próximas competências
+                </label>
+              </div>
+            </div>
+          )}
+        </fieldset>
         <fieldset className="rounded-lg border border-borda p-3 sm:col-span-2" data-testid="preferencia-entrega">
           <legend className="px-1 text-sm font-medium text-texto">Preferência de recebimento das entregas</legend>
           <p className="mb-2 text-xs text-texto-secundario">

@@ -4,7 +4,7 @@ import { prisma } from '../../lib/prisma';
 import { formatarData } from '../../lib/datas';
 import { rotuloCompetencia, type Regime } from '../../../../shared/dominio';
 import { auditar } from '../auditoria/auditoria.service';
-import { gerarSolicitacoes } from '../documentos/documentos.service';
+import { gerarSolicitacoes, reavaliarRotina } from '../documentos/documentos.service';
 import { emitir } from '../../lib/eventos';
 import { notificar, usuariosClienteComCapacidade } from '../notificacoes/notificacoes.service';
 
@@ -45,7 +45,7 @@ export async function abrirCompetencia(req: Request | null, f: FiltroAbertura, u
     where,
     include: {
       tipoRotina: true,
-      empresa: { select: { responsavelFiscalId: true } },
+      empresa: { select: { responsavelFiscalId: true, pedirDocumentosPortal: true } },
       documentosExigidos: { where: { ativo: true, obrigatorio: true, tipoDocumento: { ativo: true } }, select: { id: true } },
     },
   });
@@ -69,7 +69,9 @@ export async function abrirCompetencia(req: Request | null, f: FiltroAbertura, u
     }
     const datas = calcularDatas(re.tipoRotina, re, f.ano, f.mes);
     // Com documento obrigatório exigido → começa AGUARDANDO_CLIENTE; sem → PROGRAMADO.
-    const statusInicial = re.documentosExigidos.length > 0 ? 'AGUARDANDO_CLIENTE' : 'PROGRAMADO';
+    // D263: empresa que não recebe pedidos pelo portal → PROGRAMADO, com os documentos "recebido fora do portal"
+    const foraDoPortal = !re.empresa.pedirDocumentosPortal;
+    const statusInicial = re.documentosExigidos.length > 0 && !foraDoPortal ? 'AGUARDANDO_CLIENTE' : 'PROGRAMADO';
     try {
       const rc = await prisma.$transaction(async (tx) => {
         const criada = await tx.rotinaCompetencia.create({
@@ -84,7 +86,9 @@ export async function abrirCompetencia(req: Request | null, f: FiltroAbertura, u
             historico: { create: { de: null, para: statusInicial, ator: 'SISTEMA', usuarioId } },
           },
         });
-        await gerarSolicitacoes(tx, criada, usuarioId);
+        await gerarSolicitacoes(tx, criada, usuarioId, { foraDoPortal });
+        // Documentos todos "recebidos" (fora do portal): marca a rotina como com documentos aceitos
+        if (foraDoPortal) await reavaliarRotina(tx, criada.id, usuarioId);
         return criada;
       });
       criadas++;
@@ -122,7 +126,8 @@ export async function abrirCompetencia(req: Request | null, f: FiltroAbertura, u
 async function notificarNovasSolicitacoes(rotinaIds: string[], rotulo: string) {
   if (rotinaIds.length === 0) return;
   const sols = await prisma.solicitacaoDocumento.findMany({
-    where: { rotinaCompetenciaId: { in: rotinaIds } },
+    // D263: só o que o cliente precisa enviar (os "recebido fora do portal" não geram aviso)
+    where: { rotinaCompetenciaId: { in: rotinaIds }, status: { in: ['PENDENTE', 'COMPLEMENTO_SOLICITADO'] } },
     select: { empresaId: true, titulo: true, obrigatorio: true, rotinaCompetencia: { select: { inicioPrevisto: true } } },
   });
   const porEmpresa = new Map<string, typeof sols>();

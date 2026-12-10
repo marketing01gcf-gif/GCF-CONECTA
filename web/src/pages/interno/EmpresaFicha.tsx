@@ -58,9 +58,15 @@ export function EmpresaFicha() {
         titulo={e.razaoSocial}
         subtitulo={
           // D252: o selo "Fora da sua carteira" saiu — o Fiscal só abre empresas da carteira dele (as demais dão 404)
-          !e.ativa && (
+          (!e.ativa || e.pedirDocumentosPortal === false) && (
             <span className="flex flex-wrap items-center gap-2">
-              <Badge>Inativa</Badge>
+              {!e.ativa && <Badge>Inativa</Badge>}
+              {/* D263 — a empresa não recebe pedidos de documentos pelo portal */}
+              {e.pedirDocumentosPortal === false && (
+                <Badge cor="ambar" titulo="As rotinas desta empresa não geram pedidos ao cliente; os documentos ficam como recebidos fora do portal.">
+                  Documentos fora do portal
+                </Badge>
+              )}
             </span>
           )
         }

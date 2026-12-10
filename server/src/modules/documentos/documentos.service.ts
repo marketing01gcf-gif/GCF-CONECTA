@@ -3,7 +3,7 @@ import type { Prisma } from '@prisma/client';
 import { prisma, type Tx } from '../../lib/prisma';
 import { erro } from '../../lib/erros';
 import { hoje } from '../../lib/datas';
-import { chaveCompetencia, rotuloCompetencia } from '../../../../shared/dominio';
+import { chaveCompetencia, rotuloCompetencia, STATUS_CONCLUIDOS } from '../../../../shared/dominio';
 import type { CapacidadeExterna } from '../acesso/capacidades';
 import { auditar } from '../auditoria/auditoria.service';
 import { arquivoPublico, gravarArquivo } from '../arquivos/arquivos.service';
@@ -64,8 +64,17 @@ export async function reavaliarRotina(tx: Tx, rotinaId: string, usuarioId: strin
   if (!todasAceitas && rc.docsAceitosEm) await tx.rotinaCompetencia.update({ where: { id: rotinaId }, data: { docsAceitosEm: null } });
 }
 
-/** Cria as solicitações de uma rotina recém-aberta a partir dos documentos exigidos. */
-export async function gerarSolicitacoes(tx: Tx, rc: { id: string; empresaId: string; competenciaId: string; rotinaEmpresaId: string }, usuarioId: string | null) {
+/**
+ * Cria as solicitações de uma rotina recém-aberta a partir dos documentos exigidos.
+ * `foraDoPortal` (D263 — empresa com "Pedir documentos ao cliente pelo portal" desligado): os documentos já nascem
+ * ACEITOS como "recebido fora do portal", marcados pelo sistema (sem analista) — o cliente não recebe pedido nenhum.
+ */
+export async function gerarSolicitacoes(
+  tx: Tx,
+  rc: { id: string; empresaId: string; competenciaId: string; rotinaEmpresaId: string },
+  usuarioId: string | null,
+  opcoes: { foraDoPortal?: boolean } = {},
+) {
   const exigidos = await tx.documentoExigido.findMany({ where: { rotinaEmpresaId: rc.rotinaEmpresaId, ativo: true, tipoDocumento: { ativo: true } }, include: { tipoDocumento: true } });
   for (const d of exigidos) {
     await tx.solicitacaoDocumento.create({
@@ -79,10 +88,63 @@ export async function gerarSolicitacoes(tx: Tx, rc: { id: string; empresaId: str
         instrucoes: d.instrucoes ?? d.tipoDocumento.descricao,
         obrigatorio: d.obrigatorio,
         criadoPorId: usuarioId,
+        ...(opcoes.foraDoPortal ? { status: 'ACEITO', recebidoForaPortal: true, analisadoEm: new Date() } : {}),
       },
     });
   }
   return exigidos;
+}
+
+/**
+ * D264 — pedido DISPENSADO pela empresa: marcado "recebido fora do portal" pelo sistema (sem analista) e nunca
+ * enviado pelo cliente. A equipe vê; o cliente não (ele não tem nada a fazer com esse pedido).
+ */
+export const PEDIDO_DISPENSADO_PELA_EMPRESA: Prisma.SolicitacaoDocumentoWhereInput = { recebidoForaPortal: true, analisadoPorId: null, primeiroEnvioEm: null };
+
+/**
+ * D265 — "Pedir documentos ao cliente pelo portal" mudou e a equipe escolheu aplicar também às rotinas ainda não
+ * concluídas da empresa (sem isso, a mudança vale só para as próximas competências).
+ * - Desligado: os pedidos AUTOMÁTICOS (documento exigido da rotina) ainda pendentes viram "recebido fora do portal"
+ *   (marcados pelo sistema). Pedidos avulsos da equipe continuam como estão.
+ * - Ligado: os pedidos automáticos marcados assim pelo sistema, sem envio do cliente, voltam a pendente; a rotina
+ *   volta a esperar o cliente quando ainda não passou da apuração, e o cliente recebe o aviso.
+ */
+export async function aplicarPedirDocumentosNasRotinasAbertas(req: Request, empresaId: string, pedir: boolean) {
+  const usuarioId = req.auth!.usuario.id;
+  const rotinas = await prisma.rotinaCompetencia.findMany({ where: { empresaId, status: { notIn: [...STATUS_CONCLUIDOS] } }, select: { id: true } });
+  let documentos = 0;
+  const afetadas: string[] = [];
+  for (const r of rotinas) {
+    await prisma.$transaction(async (tx) => {
+      const n = pedir
+        ? await tx.solicitacaoDocumento.updateMany({
+            where: { AND: [{ rotinaCompetenciaId: r.id, documentoExigidoId: { not: null }, status: 'ACEITO' }, PEDIDO_DISPENSADO_PELA_EMPRESA] },
+            data: { status: 'PENDENTE', recebidoForaPortal: false, analisadoEm: null },
+          })
+        : await tx.solicitacaoDocumento.updateMany({
+            where: { rotinaCompetenciaId: r.id, documentoExigidoId: { not: null }, status: { in: ['PENDENTE', 'COMPLEMENTO_SOLICITADO'] } },
+            data: { status: 'ACEITO', recebidoForaPortal: true, analisadoPorId: null, analisadoEm: new Date(), motivoRecusa: null },
+          });
+      if (n.count === 0) return;
+      documentos += n.count;
+      afetadas.push(r.id);
+      await reavaliarRotina(tx, r.id, usuarioId, req, { reabrirParaCliente: pedir });
+    });
+  }
+  await auditar({ req, acao: 'empresa.pedir_documentos_aplicado', entidade: 'Empresa', entidadeId: empresaId, empresaId, depois: { pedirDocumentosPortal: pedir, rotinas: afetadas.length, documentos } });
+  if (pedir && documentos > 0) {
+    const pendentes = await prisma.solicitacaoDocumento.findMany({ where: { rotinaCompetenciaId: { in: afetadas }, status: 'PENDENTE' }, select: { titulo: true, obrigatorio: true } });
+    const titulos = [...new Set(pendentes.map((s) => `• ${s.titulo}${s.obrigatorio ? '' : ' (opcional)'}`))];
+    await notificar(await usuariosClienteComCapacidade(empresaId, 'documento.enviar'), {
+      tipo: 'DOCUMENTO_SOLICITADO',
+      titulo: 'Documentos pedidos pelo escritório',
+      mensagem: `Envie pelo portal os documentos abaixo:\n${titulos.join('\n')}`,
+      link: `/empresas/${empresaId}/documentos`,
+      empresaId,
+      capacidade: 'documento.enviar',
+    });
+  }
+  return { rotinas: afetadas.length, documentos };
 }
 
 function nomeRotina(r: { tipoRotina: { nome: string }; rotinaEmpresa: { descricao: string | null } }) {
@@ -277,7 +339,8 @@ export async function centralDocumentos(empresaId: string, competencia?: { ano: 
 
   const [solicitacoes, rotinas, historico, pendentesPorCompetencia] = await Promise.all([
     prisma.solicitacaoDocumento.findMany({
-      where: { empresaId, competenciaId: comp.id },
+      // D264 — pedido dispensado pela empresa (recebido fora do portal pelo sistema) não aparece para o cliente
+      where: { empresaId, competenciaId: comp.id, NOT: PEDIDO_DISPENSADO_PELA_EMPRESA },
       include: {
         rotinaCompetencia: { select: { id: true, tipoRotina: { select: { nome: true } }, rotinaEmpresa: { select: { descricao: true } } } },
         arquivos: { where: { removidoEm: null }, include: { enviadoPor: { select: { nome: true } }, substituidoPor: { select: { id: true } } }, orderBy: { criadoEm: 'desc' } },
@@ -336,7 +399,8 @@ export async function centralDocumentos(empresaId: string, competencia?: { ano: 
 export async function solicitacoesParaCliente(empresaId: string, rotinaId: string, caps: Set<CapacidadeExterna>) {
   if (!caps.has('documento.visualizar')) return undefined;
   const sols = await prisma.solicitacaoDocumento.findMany({
-    where: { empresaId, rotinaCompetenciaId: rotinaId },
+    // D264 — pedido dispensado pela empresa não aparece para o cliente
+    where: { empresaId, rotinaCompetenciaId: rotinaId, NOT: PEDIDO_DISPENSADO_PELA_EMPRESA },
     include: { arquivos: { where: { removidoEm: null }, orderBy: { criadoEm: 'desc' } } },
     orderBy: [{ obrigatorio: 'desc' }, { criadoEm: 'asc' }],
   });

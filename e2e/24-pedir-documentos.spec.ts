@@ -1,0 +1,81 @@
+import { expect, test, type Page } from '@playwright/test';
+import { abrirFichaEmpresa, entrar, print } from './apoio';
+
+/**
+ * Ajustes de 10/12 — item 4 (D263–D265): "Pedir documentos ao cliente pelo portal" no cadastro da empresa
+ * (dados SINTÉTICOS do seed).
+ * - Farmácia São Francisco (cliente5): a Gestora desliga e aplica nas rotinas em aberto.
+ * - Transportes Itaqui (cliente8): já vem desligada no seed.
+ * Desligada: o cliente não vê "Enviar documentos" nem pedidos; a equipe vê "recebido fora do portal".
+ */
+
+type RotinaCliente = { etapaCliente: { etapa: string } };
+
+async function etapasDoCliente(page: Page) {
+  const eu = (await (await page.request.get('/api/auth/me')).json()) as { empresas: { id: string }[] };
+  const empresaId = eu.empresas[0].id;
+  const painel = (await (await page.request.get(`/api/cliente/empresas/${empresaId}/dashboard`)).json()) as { rotinas: RotinaCliente[] };
+  const central = (await (await page.request.get(`/api/cliente/empresas/${empresaId}/documentos`)).json()) as { solicitacoes: { status: string }[] };
+  return { empresaId, etapas: painel.rotinas.map((r) => r.etapaCliente.etapa), pedidosPendentes: central.solicitacoes.filter((s) => s.status === 'PENDENTE' || s.status === 'COMPLEMENTO_SOLICITADO').length };
+}
+
+test.describe.serial('Pedir documentos ao cliente pelo portal (liga/desliga)', () => {
+  test('Gestora desliga na edição da empresa: a tela pergunta se aplica às rotinas em aberto', async ({ page }) => {
+    await entrar(page, 'gestor@gcf.local');
+    await abrirFichaEmpresa(page, 'Farmácia', 'Farmácia São Francisco Ltda');
+    await page.getByRole('button', { name: 'Editar' }).first().click();
+    const modal = page.getByRole('dialog');
+    const opcao = modal.getByLabel('Pedir documentos ao cliente pelo portal');
+    await expect(opcao).toBeChecked();
+    await expect(modal.getByTestId('pergunta-rotinas-abertas')).toHaveCount(0);
+    await opcao.uncheck();
+    // A pergunta aparece e o "Salvar" só libera depois da resposta
+    const pergunta = modal.getByTestId('pergunta-rotinas-abertas');
+    await expect(pergunta).toContainText('A mudança vale para as próximas competências');
+    await expect(modal.getByRole('button', { name: 'Salvar' })).toBeDisabled();
+    await pergunta.getByLabel(/Aplicar também nelas/).check();
+    await print(page, '301-empresa-pedir-documentos-pergunta');
+    await modal.getByRole('button', { name: 'Salvar' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByText(/ficaram como "recebido fora do portal"|Nenhuma rotina em aberto precisou de ajuste/)).toBeVisible();
+    await expect(page.getByText('Documentos fora do portal')).toBeVisible();
+    await print(page, '302-ficha-documentos-fora-do-portal');
+  });
+
+  test('cliente da empresa desligada: sem "Enviar documentos" e sem pedidos pendentes', async ({ page }) => {
+    await entrar(page, 'cliente5@cliente.local');
+    const { empresaId, etapas, pedidosPendentes } = await etapasDoCliente(page);
+    expect(etapas.length).toBeGreaterThan(0);
+    expect(etapas).not.toContain('ENVIAR_DOCUMENTOS');
+    expect(pedidosPendentes).toBe(0);
+    await page.goto(`/empresas/${empresaId}`);
+    await expect(page.getByRole('heading', { name: 'Meu Acompanhamento Fiscal' })).toBeVisible();
+    await expect(page.getByText('Escritório trabalhando').first()).toBeVisible();
+    await print(page, '303-cliente-sem-enviar-documentos');
+  });
+
+  test('empresa que já vem desligada no seed: o cliente vai direto para "Escritório trabalhando"; a equipe vê "recebido fora do portal"', async ({ page }) => {
+    await entrar(page, 'cliente8@cliente.local');
+    const { etapas, pedidosPendentes } = await etapasDoCliente(page);
+    expect(etapas).not.toContain('ENVIAR_DOCUMENTOS');
+    expect(pedidosPendentes).toBe(0);
+
+    await page.context().clearCookies();
+    await entrar(page, 'gestor@gcf.local');
+    const empresas = (await (await page.request.get('/api/interno/empresas?busca=Transportes%20Itaqui')).json()) as { itens: { cnpj: string; pedirDocumentosPortal: boolean }[] };
+    expect(empresas.itens[0].pedirDocumentosPortal).toBe(false);
+    const painel = (await (await page.request.get(`/api/interno/painel?competencia=2026-11&busca=${empresas.itens[0].cnpj}&porPagina=20`)).json()) as { itens: { id: string }[] };
+    let comDocumento: string | null = null;
+    for (const r of painel.itens) {
+      const det = (await (await page.request.get(`/api/interno/rotinas/${r.id}`)).json()) as { solicitacoes: { recebidoForaPortal: boolean }[] };
+      if (det.solicitacoes.some((s) => s.recebidoForaPortal)) {
+        comDocumento = r.id;
+        break;
+      }
+    }
+    expect(comDocumento, 'uma rotina da Transportes Itaqui com documento exigido').toBeTruthy();
+    await page.goto(`/interno/rotinas/${comDocumento}`);
+    await expect(page.getByTestId('recebido-fora-do-portal').first()).toBeVisible();
+    await print(page, '304-rotina-documento-recebido-fora-do-portal');
+  });
+});

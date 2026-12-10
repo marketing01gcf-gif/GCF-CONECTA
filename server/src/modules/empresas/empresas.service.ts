@@ -27,6 +27,8 @@ import type { PreferenciaEntrega } from '../../../../shared/dominio';
 export interface DadosEmpresa {
   /** D260 — número interno (opcional; único quando preenchido) */
   numero?: string | null;
+  /** D263 — pedir documentos ao cliente pelo portal (padrão: ligado) */
+  pedirDocumentosPortal?: boolean;
   razaoSocial: string;
   nomeFantasia?: string | null;
   cnpj: string;

@@ -94,6 +94,9 @@ model Empresa {
   preferenciaEntregaValor      Int?
   preferenciaEntregaObservacao String?
   preferenciaAtualizadaEm      DateTime?
+  /// D263 — pedir documentos ao cliente pelo portal. Desligado: as rotinas não geram pedidos automáticos
+  /// (os documentos exigidos nascem "recebido fora do portal") e o cliente vai direto para "Escritório trabalhando"
+  pedirDocumentosPortal        Boolean           @default(true)
   criadoEm                     DateTime          @default(now())
   atualizadoEm                 DateTime          @updatedAt
 

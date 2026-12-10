@@ -215,6 +215,13 @@ O **Fiscal vê e opera somente a própria carteira**, em todas as telas e na API
 - **Filtro "Grupo"** na lista de Empresas: cada grupo ou "Sem grupo".
 - No seed, números sintéticos: Alfa 474, Beta 514, Gama 521, Delta 533, as demais a partir de 601, e os MEI sem número.
 
+## Pedir documentos ao cliente pelo portal (D263–D265)
+
+No cadastro e na edição da empresa, em "Documentos do cliente", vem **ligado** por padrão.
+- **Desligado:** as rotinas não geram pedidos ao cliente. Os documentos exigidos ficam como "recebido fora do portal" (a equipe vê; a ficha mostra o selo "Documentos fora do portal"). O cliente não vê "Enviar documentos" nem pedidos e vai direto para "Escritório trabalhando". A equipe ainda pode fazer um pedido avulso.
+- **Mudar a opção** vale para as próximas competências. Para as rotinas ainda não concluídas, a tela pergunta se aplica também nelas.
+- No seed, a **Transportes Itaqui** (`cliente8@cliente.local`) já vem desligada.
+
 **Como testar**
 ```bash
 npx vitest run server/tests/isolamento.empresas.test.ts   # cenário X/Y completo (dados sintéticos)

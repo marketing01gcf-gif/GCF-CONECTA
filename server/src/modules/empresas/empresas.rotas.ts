@@ -12,6 +12,7 @@ import { receberArquivo } from '../arquivos/upload';
 import { sanitizarNome } from '../arquivos/upload';
 import { preferenciasNaoAtendidas } from '../preventivo/preventivo.service';
 import { situacaoEmpresa as situacaoEmpresaMovimento } from '../movimento/semMovimento.service';
+import { aplicarPedirDocumentosNasRotinasAbertas } from '../documentos/documentos.service';
 
 export const zEmpresa = z.object({
   // D260 — número interno (opcional; vazio = sem número; ausente = não altera)
@@ -39,6 +40,8 @@ export const zEmpresa = z.object({
   preferenciaEntregaObservacao: zTextoOpcional(500),
   // 8.4 — e-mails de contato (lista; validados e normalizados no serviço)
   emailsContato: z.array(z.string().trim().max(254)).max(50).optional(),
+  // D263 — pedir documentos ao cliente pelo portal (padrão: ligado)
+  pedirDocumentosPortal: z.boolean().optional(),
 });
 
 /**
@@ -144,7 +147,15 @@ rotasEmpresasInterno.post('/empresas', requireCap('empresa.gerenciar'), async (r
 
 rotasEmpresasInterno.patch('/empresas/:id', requireCap('empresa.gerenciar'), async (req, res) => {
   const dados = validar(zEmpresa.partial(), req.body);
-  res.json(await empresas.atualizarEmpresa(req, String(req.params.id), dados, validar(zDivisao, req.body)));
+  // D265 — mudou "Pedir documentos ao cliente pelo portal": vale para as próximas competências; com
+  // `aplicarRotinasAbertas`, também para as rotinas da empresa ainda não concluídas
+  const { aplicarRotinasAbertas } = validar(z.object({ aplicarRotinasAbertas: z.boolean().optional() }), req.body ?? {});
+  const id = String(req.params.id);
+  const antes = await prisma.empresa.findUnique({ where: { id }, select: { pedirDocumentosPortal: true } });
+  const empresa = await empresas.atualizarEmpresa(req, id, dados, validar(zDivisao, req.body));
+  const mudouPedido = !!antes && dados.pedirDocumentosPortal !== undefined && dados.pedirDocumentosPortal !== antes.pedirDocumentosPortal;
+  const rotinasAjustadas = mudouPedido && aplicarRotinasAbertas ? await aplicarPedirDocumentosNasRotinasAbertas(req, id, dados.pedirDocumentosPortal!) : null;
+  res.json({ ...empresa, rotinasAjustadas });
 });
 
 // ─── Grupos empresariais ───

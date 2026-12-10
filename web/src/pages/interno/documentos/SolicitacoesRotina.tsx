@@ -78,6 +78,12 @@ export function SolicitacoesRotina({ rotina }: { rotina: DetalheInterno & { soli
                       {s.recebidoForaPortal && ' · recebido fora do portal'}
                     </p>
                   )}
+                  {/* D263 — marcado pelo sistema: a empresa não recebe pedidos de documentos pelo portal */}
+                  {!s.analisadoPor && s.recebidoForaPortal && s.status === 'ACEITO' && (
+                    <p className="text-xs text-texto-secundario" data-testid="recebido-fora-do-portal">
+                      Recebido fora do portal (a empresa não recebe pedidos de documentos pelo portal)
+                    </p>
+                  )}
                 </div>
                 <BadgeStatusSolicitacao status={s.status} />
               </div>

@@ -736,6 +736,9 @@ async function main() {
   const grupoSaude = await prisma.grupoEmpresarial.create({ data: { nome: 'Grupo Saúde Integrada', responsavelFiscalId: ana.id } });
   await prisma.empresa.updateMany({ where: { id: { in: [outras[2].id, outras[14].id] } }, data: { grupoId: grupoSaude.id } });
   await prisma.historicoResponsabilidade.create({ data: { alvo: 'GRUPO', grupoId: grupoSaude.id, novoId: ana.id, alteradoPorId: admin.id, origem: 'GRUPO' } });
+  // D263 — uma empresa que NÃO recebe pedidos de documentos pelo portal (o escritório recebe por outro canal):
+  // as rotinas dela nascem com os documentos "recebido fora do portal" e o cliente vai direto para "Escritório trabalhando"
+  await prisma.empresa.update({ where: { id: outras[7].id }, data: { pedirDocumentosPortal: false } });
 
   // ─── Clientes e vínculos (cada CNPJ com seu perfil) ───
   const carlos = await usuario('grupo@cliente.local', 'Carlos Almeida (Adm. do grupo)', 'EXTERNO', null, '98988880000');
