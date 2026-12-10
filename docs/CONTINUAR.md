@@ -2,29 +2,48 @@
 
 Para: quem for retomar o GCF Conecta em outro computador, sem a conversa anterior com o Claude Code. Leia junto com o [`CLAUDE.md`](../CLAUDE.md) da raiz, que tem as regras.
 
-Atualizado em 07/12/2026.
+Atualizado em 10/12/2026.
 
 ---
 
 ## 1. Estado atual
 
-- **O sistema está completo até os ajustes do supervisor:** Blocos 1 a 9, a Simplificação (D219–D236) e os 9 ajustes pedidos depois da apresentação (D237–D251). Está tudo no git, na branch `main`. O repositório não tem remoto: o histórico vai junto com a pasta.
-- **Testes na última rodada (07/12/2026), todos passando:**
+- **O sistema está completo até os ajustes de 10/12:** Blocos 1 a 9, a Simplificação (D219–D236), os 9 ajustes depois da apresentação (D237–D251) e os 7 ajustes de 10/12 (D252–D270). Está tudo no git, na branch `main`, com um commit por item. O repositório não tem remoto: o histórico vai junto com a pasta.
+- **Testes na última rodada (10/12/2026), todos passando:**
 
   | Verificação | Resultado |
   |---|---|
   | `npm run typecheck` | sem erros |
-  | `npm test` (vitest) | 42 arquivos, 367 testes |
-  | `npm run e2e` (Playwright) | 20 roteiros, 111 cenários (cerca de 9 min) |
+  | `npm test` (vitest) | 45 arquivos, 385 testes |
+  | `npm run e2e` (Playwright) | 27 roteiros, 140 cenários (cerca de 12 min) |
   | `npm run contraste` | 147 pares, 0 abaixo do mínimo (73 no tema escuro, 74 no claro, AA) |
 
-- **Pacote de deploy:** `pacote/gcf-conecta-0.1.0-2026-12-07.zip`. A pasta fica fora do git; gere de novo com `npm run pacote`.
-- **Banco de demonstração:** `prisma/dev.db` foi recriado pelo seed depois das duas migrations novas.
-  - Backup de antes: `backups-antes-ajustes-supervisor-2026-12-07/`.
+- **Pacote de deploy:** gerado por `npm run pacote` em `pacote/` (fora do git). O mais recente é `pacote/gcf-conecta-0.1.0-2026-12-10.zip`, conferido sem `.env`, bancos, `storage`, backups, prints e `amostras-das/`.
+- **Banco de demonstração:** `prisma/dev.db` foi recriado pelo seed depois das duas migrations novas (`20261210110000_empresa_numero` e `20261210120000_empresa_pedir_documentos`, as duas só aditivas).
+  - Backups de antes: `backups-antes-ajustes-10-12/` e `backups-antes-recriar-10-12/`.
   - Bancos e backups não vão para o git.
+- **Prints antes e depois do item 7:** `e2e/prints-ui/antes` e `e2e/prints-ui/depois`, comparação em `e2e/prints-ui/comparacao.html` (fora do git).
 - **Hospedagem decidida, ainda não publicada:** Hostinger + Cloudflare em `https://conecta.grupoconceitofiscal.app.br`. O passo a passo está no README, em "Publicação em produção".
 
-## 2. O que foi feito nesta sessão: os 9 ajustes do supervisor
+## 2. O que foi feito em 10/12: os 7 ajustes do supervisor
+
+Os itens foram feitos na ordem, com os testes de cada item, um commit por item. Os detalhes estão em `DECISOES.md` → "Ajustes de 10/12/2026".
+
+| # | Pedido | Como ficou | Decisão |
+|---|---|---|---|
+| 1 | Fiscal vê só o que é dele | **O Fiscal vê e opera só a própria carteira**, em todas as telas e na API. "Ver tudo" ficou só para Gestor e Administrador, e a configuração `carteira.fiscalVisualizaTodas` saiu. Recurso de outra carteira → 404. Rotina segue a regra das listas: responder por outra rotina da empresa não abre a do colega. Na tela do Fiscal saíram os filtros de responsável, "Minha carteira" e o selo "Fora da sua carteira". | D252–D256 |
+| 2 | Notificações do cliente ao entrar | A janela do cliente **não fecha**: sem X, Esc, clique fora e "Marcar como lidas". Cada aviso tem "Abrir"; ela volta na próxima tela até todos serem abertos; "Sair" fica dentro dela. A janela da equipe não mudou. | D257–D259 |
+| 3 | Empresas: grupo e número | Filtro **"Grupo"** (cada grupo ou "Sem grupo"). Campo opcional **"Número"** (único quando preenchido): cadastro, coluna "Nº", busca, importação (`numero`), seed (Alfa 474, Beta 514...), Painel e seletores ("474 · Razão social"). | D260–D262 |
+| 4 | Pedir documentos pelo portal | Opção na empresa (padrão ligada). Desligada: a rotina começa programada, os documentos nascem "recebido fora do portal" e o cliente vai direto para "Escritório trabalhando". A tela pergunta se a mudança vale para as rotinas em aberto. Seed: Construtora Lençóis (`cliente4`) desligada. | D263–D265 |
+| 5 | Painel: filtros escondíveis | Botão **"Filtros (N)"**: começa escondido e guarda a escolha. Saíram as repetições (filtro "Status", três caixas e "Todas" em atrasadas). "Filtros em uso" com ✕; links antigos funcionam. Tabela antes → depois em `DECISOES.md`. | D266–D268 |
+| 6 | Calendário: expandir | Passar o mouse, focar ou tocar no dia abre um cartão com **todos** os eventos, sem cortar; a grade não se mexe. Vale para equipe e cliente. | D269 |
+| 7 | UI/UX | Acabamento geral nos componentes: hierarquia, cartões, botões, selos menores, tabelas com listras e cabeçalho fixo, esqueleto, estados vazios com orientação, transições que respeitam "reduzir movimento". | D270 |
+
+Arquivos novos: as duas migrations, `web/src/components/avisosCliente.tsx`, os testes `carteiraFiscal`, `empresasNumero` e `pedirDocumentosPortal`, e os roteiros e2e 21 a 27 (prints 287 a 311; os do item 7 ficam em `e2e/prints-ui/`).
+
+**Autoria dos commits de 10/12:** esta máquina não tinha nome e e-mail do git configurados. Os commits usaram a mesma identidade dos commits anteriores do repositório, passada só no comando, sem gravar na configuração. Se a autoria for de outra pessoa, ajuste com `git config user.name/user.email` e refaça a autoria dos commits de 10/12.
+
+## 2b. Sessão anterior (07/12): os 9 ajustes do supervisor
 
 Os itens foram feitos na ordem, com os testes de cada bloco. Os detalhes de cada decisão estão em `DECISOES.md` → "Ajustes do supervisor depois da apresentação".
 
@@ -81,9 +100,10 @@ Repetições retiradas, como pedido na revisão:
 
 ## 4. Decisões que mais pesam no dia a dia
 
-A lista completa, numerada, está em `DECISOES.md`. A próxima decisão é a **D252**.
+A lista completa, numerada, está em `DECISOES.md`. A próxima decisão é a **D271**.
 
 - **Isolamento:** recurso de outra empresa responde **404**, nunca 403, para não revelar que existe. Toda rota nova de `/api/cliente` entra em `server/tests/isolamento.empresas.test.ts`.
+- **Carteira do Fiscal (D252):** o Fiscal vê e opera só a própria carteira, e o que é de outra carteira responde **404**. Rota interna nova precisa usar `restritoACarteira`, `exigirEmpresaVisivel` e `podeOperarRotina` (em `acesso.service.ts`) e entrar na varredura de `server/tests/carteiraFiscal.test.ts`.
 - **O cliente nunca vê status internos.** Ele vê só as etapas na linguagem dele: Enviar documentos, Escritório trabalhando, Guia disponível, Concluído.
 - **Tema:** quem nunca escolheu fica no escuro. Cor nova só como token em `web/src/index.css`, nos dois temas, e precisa passar no `npm run contraste`.
 - **Celular:** a barra inferior vai até 767 px; o tablet (768 a 1023 px) usa a gaveta; o computador, o menu lateral. Alvos de toque têm no mínimo 44x44 px, e nada pode ter rolagem lateral de 360 a 1920 px (o e2e `11-responsividade` confere).
