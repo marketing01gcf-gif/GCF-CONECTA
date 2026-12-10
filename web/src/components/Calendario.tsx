@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { CalendarDays, ChevronLeft, ChevronRight, List, TriangleAlert } from 'lucide-react';
 import { ROTULO_ORIGEM_DATA_RECOMENDADA, type AlertaVencimento } from '@shared/dominio';
@@ -64,6 +64,91 @@ const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julh
 
 const iso = (d: Date) => `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
 
+/** Texto curto do evento na célula do dia (cortado com reticências). */
+const textoCurto = (e: EventoCalendario) => (e.empresa ? `${TIPOS_EVENTO[e.tipo].curto}: ${e.empresa.razaoSocial}` : e.titulo);
+/** Texto inteiro do evento no cartão do dia (D269). */
+const textoCompleto = (e: EventoCalendario) => `${TIPOS_EVENTO[e.tipo].curto}: ${e.empresa ? `${e.empresa.razaoSocial} — ` : ''}${e.titulo}`;
+
+/** Onde o cartão do dia aparece: sobre o dia, um pouco maior, sempre dentro da tela (posição fixa: a grade não se mexe). */
+interface PosicaoCartao {
+  left: number;
+  width: number;
+  top?: number;
+  bottom?: number;
+  maxHeight: number;
+}
+
+function posicionarCartao(el: HTMLElement): PosicaoCartao {
+  const r = el.getBoundingClientRect();
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const width = Math.min(Math.max(r.width * 1.6, 260), 380, vw - 16);
+  const left = Math.min(Math.max(8, r.left + r.width / 2 - width / 2), vw - width - 8);
+  const abaixo = vh - r.top - 8;
+  // Perto do rodapé da tela, o cartão cresce para cima (preso ao fim do dia)
+  if (abaixo >= 240) return { left, width, top: Math.max(8, r.top - 6), maxHeight: abaixo };
+  return { left, width, bottom: Math.max(8, vh - r.bottom - 6), maxHeight: Math.max(200, r.bottom - 8) };
+}
+
+/**
+ * D269 — cartão flutuante do dia: TODOS os eventos, sem cortar o texto, com as mesmas cores, marcadores e o riscado
+ * dos concluídos. O clique no evento abre a rotina. Fica DENTRO da célula no DOM (o Tab segue do dia para os eventos),
+ * mas com posição fixa (não empurra a grade nem cria rolagem lateral).
+ */
+function CartaoDoDia({
+  id,
+  rotulo,
+  eventos,
+  posicao,
+  linkDoEvento,
+  aoEntrar,
+  aoSair,
+}: {
+  id: string;
+  rotulo: string;
+  eventos: EventoCalendario[];
+  posicao: PosicaoCartao;
+  linkDoEvento: (e: EventoCalendario) => string;
+  aoEntrar: () => void;
+  aoSair: () => void;
+}) {
+  return (
+    <div
+      id={id}
+      role="group"
+      aria-label={`Eventos de ${rotulo}`}
+      data-cartao-dia
+      data-testid="cartao-dia"
+      className="cartao-dia fixed z-40 flex flex-col overflow-hidden rounded-xl border border-borda-forte bg-superficie shadow-xl shadow-black/30"
+      style={{ left: posicao.left, width: posicao.width, top: posicao.top, bottom: posicao.bottom, maxHeight: posicao.maxHeight }}
+      onMouseEnter={aoEntrar}
+      onMouseLeave={aoSair}
+    >
+      <p className="border-b border-borda px-3 py-2 text-xs font-semibold text-texto">
+        {rotulo} · {eventos.length} evento(s)
+      </p>
+      <ul className="min-h-0 space-y-0.5 overflow-y-auto p-1.5">
+        {eventos.map((e, i) => (
+          <li key={`${e.rotinaId}-${e.tipo}-${i}`}>
+            <Link
+              to={linkDoEvento(e)}
+              title={[TIPOS_EVENTO[e.tipo].rotulo, e.alerta?.mensagem].filter(Boolean).join('\n')}
+              className={cx('flex items-start gap-1.5 rounded-md px-1.5 py-1 text-xs leading-snug text-texto hover:bg-superficie-elevada', e.concluido && 'text-texto-terciario line-through')}
+              data-testid="evento-dia-completo"
+            >
+              <span className="mt-1 inline-flex">
+                <Marcador tipo={e.tipo} atraso={!!e.atraso} />
+              </span>
+              <span className="min-w-0 break-words">{textoCompleto(e)}</span>
+              <SinalAlerta alerta={e.alerta} />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 /** Período (de/até) que cobre a grade do mês (semanas completas). */
 export function periodoDaGrade(ano: number, mes: number) {
   const primeiro = new Date(Date.UTC(ano, mes - 1, 1));
@@ -127,6 +212,64 @@ export function Calendario({
   for (let t = inicio.getTime(); t <= fim.getTime(); t += 864e5) dias.push(new Date(t));
   const doMes = eventos.filter((e) => Number(e.data.slice(5, 7)) === mes && Number(e.data.slice(0, 4)) === ano);
 
+  // D269 — cartão do dia (um por vez): abre ao passar o mouse, focar com o teclado ou tocar; fecha ao sair, com Esc,
+  // ao rolar a tela ou ao mudar o tamanho da janela
+  const [aberto, setAberto] = useState<{ dia: string; posicao: PosicaoCartao } | null>(null);
+  const timer = useRef<number | null>(null);
+  const abertoEm = useRef(0);
+  // Depois do Esc o foco volta ao dia: esse foco não reabre o cartão
+  const ignorarProximoFoco = useRef(false);
+  const cancelarFechar = () => {
+    if (timer.current) window.clearTimeout(timer.current);
+    timer.current = null;
+  };
+  const fechar = () => {
+    cancelarFechar();
+    setAberto(null);
+  };
+  const agendarFechar = () => {
+    cancelarFechar();
+    timer.current = window.setTimeout(() => setAberto(null), 150);
+  };
+  const abrir = (dia: string, el: HTMLElement) => {
+    cancelarFechar();
+    setAberto((atual) => {
+      if (atual?.dia === dia) return atual;
+      abertoEm.current = Date.now();
+      return { dia, posicao: posicionarCartao(el) };
+    });
+  };
+  // No toque, o mesmo gesto dispara "entrar", "focar" e "clicar": o clique logo depois de abrir não fecha
+  const alternar = (dia: string, el: HTMLElement) => (aberto?.dia === dia && Date.now() - abertoEm.current > 400 ? fechar() : abrir(dia, el));
+  useEffect(() => {
+    if (!aberto) return;
+    // Fechou com o foco dentro do cartão (rolagem ou janela): o foco volta para o dia, em vez de se perder
+    const fecharDevolvendoFoco = () => {
+      const ativo = document.activeElement;
+      if (ativo && typeof ativo.closest === 'function' && ativo.closest('[data-cartao-dia]')) {
+        ignorarProximoFoco.current = true;
+        (document.querySelector(`[data-testid="dia-calendario"][data-dia="${aberto.dia}"]`) as HTMLElement | null)?.focus({ preventScroll: true });
+        ignorarProximoFoco.current = false;
+      }
+      setAberto(null);
+    };
+    const aoRolar = (ev: Event) => {
+      const alvo = ev.target as Element | null;
+      if (alvo && typeof alvo.closest === 'function' && alvo.closest('[data-cartao-dia]')) return; // rolagem dentro do cartão
+      fecharDevolvendoFoco();
+    };
+    const aoRedimensionar = () => fecharDevolvendoFoco();
+    window.addEventListener('scroll', aoRolar, true);
+    window.addEventListener('resize', aoRedimensionar);
+    return () => {
+      window.removeEventListener('scroll', aoRolar, true);
+      window.removeEventListener('resize', aoRedimensionar);
+    };
+  }, [aberto]);
+  useEffect(() => () => cancelarFechar(), []);
+  // Trocar de mês ou de visão fecha o cartão
+  useEffect(() => setAberto(null), [ano, mes, visao]);
+
   return (
     <div className="rounded-xl border border-borda bg-superficie">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-borda px-4 py-3">
@@ -186,25 +329,70 @@ export function Calendario({
               const k = iso(d);
               const doDia = porDia.get(k) ?? [];
               const foraDoMes = d.getUTCMonth() + 1 !== mes;
+              const rotuloDia = `${d.getUTCDate()} de ${MESES[d.getUTCMonth()].toLowerCase()}`;
               return (
-                <div key={k} className={cx('min-h-28 border-r border-b border-borda p-1.5', foraDoMes && 'bg-superficie-elevada/70')}>
-                  <p className={cx('mb-1 text-xs font-medium', k === hojeIso ? 'inline-flex h-5 w-5 items-center justify-center rounded-full bg-destaque text-sobre-destaque' : foraDoMes ? 'text-texto-terciario' : 'text-texto-secundario')}>{d.getUTCDate()}</p>
-                  <ul className="space-y-0.5">
-                    {doDia.slice(0, 4).map((e, i) => (
-                      <li key={`${e.rotinaId}-${e.tipo}-${i}`}>
-                        <Link
-                          to={linkDoEvento(e)}
-                          title={[`${TIPOS_EVENTO[e.tipo].rotulo}: ${e.empresa ? `${e.empresa.razaoSocial} — ` : ''}${e.titulo}`, e.alerta?.mensagem].filter(Boolean).join('\n')}
-                          className={cx('flex items-center gap-1 truncate rounded px-1 py-0.5 text-[11px] leading-tight text-texto hover:bg-superficie-elevada', e.concluido && 'text-texto-terciario line-through')}
+                <div
+                  key={k}
+                  className={cx('relative min-h-28 border-r border-b border-borda p-1.5', foraDoMes && 'bg-superficie-elevada/70', aberto?.dia === k && 'bg-destaque-suave/40')}
+                  onMouseLeave={() => doDia.length && agendarFechar()}
+                  onBlur={(ev) => {
+                    // Fecha quando o foco sai da célula e do cartão (o cartão está dentro da célula)
+                    if (!ev.currentTarget.contains(ev.relatedTarget as Node | null)) fechar();
+                  }}
+                  onKeyDown={(ev) => {
+                    if (ev.key === 'Escape' && aberto?.dia === k) {
+                      fechar();
+                      ignorarProximoFoco.current = true;
+                      (ev.currentTarget.querySelector('[data-testid="dia-calendario"]') as HTMLElement | null)?.focus();
+                      ignorarProximoFoco.current = false;
+                    }
+                  }}
+                >
+                  {/* D269 — o dia inteiro é o alvo (mouse, teclado e toque): abre o cartão com todos os eventos */}
+                  {doDia.length > 0 && (
+                    <button
+                      type="button"
+                      className="absolute inset-0 z-0 h-full w-full cursor-pointer rounded-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-destaque"
+                      aria-label={`${rotuloDia}: ${doDia.length} evento(s). Ver todos`}
+                      aria-expanded={aberto?.dia === k}
+                      aria-controls={aberto?.dia === k ? `cartao-dia-${k}` : undefined}
+                      onMouseEnter={(ev) => abrir(k, ev.currentTarget)}
+                      // Fechado pela rolagem com o mouse parado em cima: mexer o mouse reabre
+                      onMouseMove={(ev) => aberto?.dia !== k && abrir(k, ev.currentTarget)}
+                      onFocus={(ev) => !ignorarProximoFoco.current && abrir(k, ev.currentTarget)}
+                      onClick={(ev) => alternar(k, ev.currentTarget)}
+                      data-testid="dia-calendario"
+                      data-dia={k}
+                    />
+                  )}
+                  <div className="pointer-events-none relative" aria-hidden={doDia.length > 0 || undefined}>
+                    <p className={cx('mb-1 text-xs font-medium', k === hojeIso ? 'inline-flex h-5 w-5 items-center justify-center rounded-full bg-destaque text-sobre-destaque' : foraDoMes ? 'text-texto-terciario' : 'text-texto-secundario')}>{d.getUTCDate()}</p>
+                    <ul className="space-y-0.5">
+                      {doDia.slice(0, 4).map((e, i) => (
+                        <li
+                          key={`${e.rotinaId}-${e.tipo}-${i}`}
+                          className={cx('flex items-center gap-1 truncate rounded px-1 py-0.5 text-[11px] leading-tight text-texto', e.concluido && 'text-texto-terciario line-through')}
+                          data-testid="evento-dia-previa"
                         >
                           <Marcador tipo={e.tipo} atraso={!!e.atraso} />
-                          <span className="truncate">{e.empresa ? `${TIPOS_EVENTO[e.tipo].curto}: ${e.empresa.razaoSocial}` : e.titulo}</span>
+                          <span className="truncate">{textoCurto(e)}</span>
                           <SinalAlerta alerta={e.alerta} />
-                        </Link>
-                      </li>
-                    ))}
-                    {doDia.length > 4 && <li className="px-1 text-[11px] text-texto-secundario">+{doDia.length - 4} evento(s)</li>}
-                  </ul>
+                        </li>
+                      ))}
+                      {doDia.length > 4 && <li className="px-1 text-[11px] text-texto-secundario">+{doDia.length - 4} evento(s)</li>}
+                    </ul>
+                  </div>
+                  {aberto?.dia === k && (
+                    <CartaoDoDia
+                      id={`cartao-dia-${k}`}
+                      rotulo={rotuloDia}
+                      eventos={doDia}
+                      posicao={aberto.posicao}
+                      linkDoEvento={linkDoEvento}
+                      aoEntrar={cancelarFechar}
+                      aoSair={agendarFechar}
+                    />
+                  )}
                 </div>
               );
             })}

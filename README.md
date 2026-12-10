@@ -228,6 +228,10 @@ No cadastro e na edição da empresa, em "Documentos do cliente", vem **ligado**
 - **Cada função tem um caminho só.** Os cartões são os atalhos de situação, um por status, incluindo o novo "Confirmadas". Saíram o filtro "Status" e as caixas "Aguardando cliente", "Novos arquivos" e "Pronto para envio". "Atrasadas por" ficou só com os recortes cliente e interno, porque "todas" é o cartão. A tabela "antes e depois" está em `DECISOES.md`.
 - **"Filtros em uso"** mostra o que está filtrando (cada filtro sai no ✕), inclusive nos links antigos, que continuam funcionando.
 
+## Calendário: o dia expande (D269)
+
+Nos calendários da equipe e do cliente, na visão "Mês", passar o mouse sobre um dia, focá-lo com o teclado ou tocá-lo no celular abre um **cartão flutuante** com todos os eventos do dia, sem cortar o texto (inclusive os do "+N eventos"). As cores, a legenda e o riscado dos concluídos não mudam. O clique no evento abre a rotina. A grade não se mexe e não há rolagem lateral.
+
 **Como testar**
 ```bash
 npx vitest run server/tests/isolamento.empresas.test.ts   # cenário X/Y completo (dados sintéticos)

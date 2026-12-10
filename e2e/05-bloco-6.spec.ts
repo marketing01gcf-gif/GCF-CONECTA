@@ -96,8 +96,9 @@ test.describe.serial('Bloco 6 — calendário preventivo, preferências e feriad
     await entrar(page, 'fiscal1@gcf.local');
     await page.goto('/interno/calendario');
     await expect(page.getByText('Data recomendada de entrega').first()).toBeVisible();
-    // No mês, cada dia mostra poucos eventos ("+N evento(s)"); a Alfa é conferida na lista logo abaixo
-    await expect(page.getByRole('link', { name: /^Rec\.: / }).first()).toBeVisible();
+    // No mês, cada dia mostra poucos eventos ("+N evento(s)"); a Alfa é conferida na lista logo abaixo.
+    // D269: a prévia do dia é só visual; os links ficam no cartão que abre ao passar o mouse, focar ou tocar.
+    await expect(page.getByTestId('evento-dia-previa').filter({ hasText: /^Rec\.: / }).first()).toBeVisible();
     await print(page, '76-fiscal1-calendario-datas-recomendadas');
 
     await page.getByRole('button', { name: 'Lista' }).click();

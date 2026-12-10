@@ -507,3 +507,9 @@ Pedido em 7 itens, feitos na ordem, com os testes de cada item e um commit por i
 | Cartão **"Prontos para envio"** × **Conferência** | Ficou o cartão, com a diferença explicada na ajuda | Não é repetição: o cartão mostra o documento preparado pela equipe (publicação em lote no Painel). A Conferência cuida das guias importadas aguardando conferência, que o cartão não conta |
 | Cartão **"Atrasadas"** × **faixa de vencimento** | Ficaram os dois, em telas diferentes | A faixa (Atrasadas · Vencem hoje · Próximos 3 dias) fica na Minha carteira e na Gestão; no Painel, o cartão é o único caminho para as atrasadas |
 | — | **"Filtros em uso"** com ✕ em cada um e "Limpar filtros" | Com o painel escondido, é preciso ver o que está filtrando, inclusive nos links antigos |
+
+### Ajustes de 10/12/2026 — continuação
+
+| Nº | Decisão | Origem |
+|---|---|---|
+| D269 | **Calendário: o dia expande num cartão flutuante.** Vale no calendário da equipe e no do cliente (o componente é o mesmo). O dia inteiro virou o alvo: passar o mouse, focar com o teclado (Tab) ou tocar no celular abre um cartão um pouco maior que o dia, com **todos** os eventos, inclusive os que ficavam no "+N evento(s)". O texto não é cortado (quebra linha), e ficam as mesmas cores, marcadores, o anel de atraso, o aviso de fim de semana/feriado e o riscado dos concluídos. O clique no evento continua abrindo a rotina. A célula guarda a prévia de antes (só visual). O cartão tem **posição fixa**, calculada pelo dia e mantida dentro da tela (perto do rodapé, cresce para cima), então a grade não se mexe e não há rolagem lateral. No DOM ele fica dentro da célula, e por isso o Tab vai do dia para os eventos. Fecha ao sair com o mouse, com Esc (o foco volta ao dia), ao rolar a tela ou ao mudar o tamanho da janela; se o foco estava dentro, ele volta ao dia. No toque, o mesmo gesto não abre e fecha de uma vez. | Item 6. |
