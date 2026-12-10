@@ -196,7 +196,17 @@ Testes de ponta a ponta (Playwright, `npm run e2e`): 20 roteiros e 111 cenários
 - **Avisos e e-mails** só para quem tem, na hora do envio, vínculo ativo com a empresa do evento e a permissão do perfil; um aviso por empresa, com o nome dela; e-mail só com o aviso e o link (que exige login), sem anexo. A lista e o sino do cliente mostram a empresa aberta.
 - **Trocar de empresa** limpa do cache da tela as consultas da anterior: nada dela reaparece na nova, nem enquanto carrega.
 - **Entrada de documentos.** A equipe não consegue publicar para a X um PDF com o CNPJ de outra empresa (publicação bloqueada, com os dois CNPJs ocultos na mensagem). O cliente vê a empresa em destaque, confirma "Enviar para <empresa> – CNPJ <oculto>?" e, se o PDF trouxer o CNPJ de outra empresa (ex.: nota de fornecedor), confirma de novo; nada é bloqueado. Tudo vai para a auditoria.
-- A equipe GCF continua vendo todas as empresas, com o filtro "Somente minha carteira".
+- Gestor e Administrador veem todas as empresas, com os filtros "Responsável" e "Somente minha carteira".
+
+## Carteira do Fiscal (D252–D256)
+
+O **Fiscal vê e opera somente a própria carteira**, em todas as telas e na API (o servidor garante; a tela só esconde os filtros).
+- **Empresa** da carteira: o Fiscal responde por ela ou por alguma rotina dela. **Rotina** da carteira: ele responde por ela ou pela empresa dela. Responder por outra rotina da mesma empresa não abre a rotina do colega.
+- **Recurso de outra carteira → 404**, como no isolamento entre empresas: rotina, empresa e ficha, arquivo, guia e pagamento, pedido de documento, divergência, item da conferência, grupo e pedido do cliente. As ações em lote respondem "não encontrada", sem título nem empresa.
+- **Listas**: Painel, Minha carteira, Calendário, Conferência (as duas abas), Análise de documentos, Divergências, Empresas, Grupos, Importar, Visão geral, vencimentos, contagens e buscas só trazem a carteira. Pedir `responsavelId` ou `minhaCarteira=false` não muda nada para o Fiscal.
+- **Telas do Fiscal** sem "Todos os responsáveis"/"Responsável", sem "Minha carteira" e sem o selo "Fora da sua carteira". Gestor e Administrador continuam com esses filtros.
+- **Conferência**: item sem empresa reconhecida é da gestão; o Fiscal vê só os que vieram dos lotes que ele enviou.
+- A configuração "carteira.fiscalVisualizaTodas" saiu das Configurações (o registro antigo no banco é ignorado).
 
 **Como testar**
 ```bash

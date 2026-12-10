@@ -86,7 +86,8 @@ test.describe.serial('Bloco 3 — demandas do gestor atual, divergências e conf
   test('fiscal1: vê as divergências da carteira e resolve a nova com conclusão', async ({ page }) => {
     await entrar(page, 'fiscal1@gcf.local');
     await page.goto('/interno/divergencias');
-    await expect(page.getByLabel('Somente minha carteira')).toBeChecked();
+    // D252: o Fiscal vê só a própria carteira, sem o filtro "Somente minha carteira"
+    await expect(page.getByLabel('Somente minha carteira')).toHaveCount(0);
     const criticas = (await (await page.request.get('/api/interno/divergencias?gravidade=CRITICA&minhaCarteira=true&porPagina=1')).json()).total as number;
     await expect(page.getByRole('button', { name: /Críticas/ }).locator('span.text-2xl')).toHaveText(String(criticas));
     const linha = page.getByRole('row').filter({ hasText: alvo.empresa.razaoSocial }).filter({ hasText: 'Concluído sem evidência' });
@@ -110,14 +111,13 @@ test.describe.serial('Bloco 3 — demandas do gestor atual, divergências e conf
     await print(page, '25-fiscal1-divergencias-resolvidas');
   });
 
-  test('fiscal1: na conferência, descarta com motivo e vincula manualmente', async ({ page }) => {
-    await entrar(page, 'fiscal1@gcf.local');
+  test('conferência: a Gestora descarta com motivo o item sem empresa; a fiscal1 vincula manualmente o da carteira', async ({ page }) => {
+    // D254: linha da importação de demandas sem empresa reconhecida é da gestão — a Fiscal não vê
+    await entrar(page, 'gestor@gcf.local');
     await page.goto('/interno/conferencia?aba=documentos');
     await expect(page.getByRole('heading', { name: 'Área de conferência' })).toBeVisible();
     await expect(page.getByText('Empresa não cadastrada no portal (CNPJ 98.765.432/0001-98).')).toBeVisible();
     await expect(page.getByText(`Empresa não cadastrada no portal (CNPJ ${cnpjNovo}).`)).toBeVisible();
-    await expect(page.getByText('A rotina ICMS não está configurada para Padaria Pão da Ilha Ltda.')).toBeVisible();
-    await print(page, '26-fiscal1-conferencia-pendentes');
 
     // Descartar (CNPJ que não é cliente do escritório)
     const desconhecida = page.getByRole('row').filter({ hasText: '98.765.432/0001-98' });
@@ -127,6 +127,14 @@ test.describe.serial('Bloco 3 — demandas do gestor atual, divergências e conf
     await modal.getByRole('button', { name: 'Descartar' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.getByText('Empresa não cadastrada no portal (CNPJ 98.765.432/0001-98).')).toHaveCount(0);
+
+    await page.context().clearCookies();
+    await entrar(page, 'fiscal1@gcf.local');
+    await page.goto('/interno/conferencia?aba=documentos');
+    await expect(page.getByRole('heading', { name: 'Área de conferência' })).toBeVisible();
+    await expect(page.getByText('A rotina ICMS não está configurada para Padaria Pão da Ilha Ltda.')).toBeVisible();
+    await expect(page.getByText(`Empresa não cadastrada no portal (CNPJ ${cnpjNovo}).`)).toHaveCount(0);
+    await print(page, '26-fiscal1-conferencia-pendentes');
 
     // Vincular: no gestor atual a demanda da Padaria foi lançada como ICMS, mas é o DAS
     const padaria = page.getByRole('row').filter({ hasText: 'Padaria Pão da Ilha Ltda' });
@@ -140,8 +148,9 @@ test.describe.serial('Bloco 3 — demandas do gestor atual, divergências e conf
     await expect(page.getByText('A rotina ICMS não está configurada para Padaria Pão da Ilha Ltda.')).toHaveCount(0);
 
     await page.getByRole('tab', { name: 'Resolvidos' }).click();
-    await expect(page.getByRole('row').filter({ hasText: '98.765.432/0001-98' })).toContainText('CNPJ de empresa que não é cliente do escritório');
     await expect(page.getByRole('row').filter({ hasText: 'Padaria' })).toContainText('Vinculada a Padaria Pão da Ilha Ltda — Simples Nacional / DAS 11/2026');
+    // O item sem empresa descartado pela Gestora não aparece para a Fiscal (D254)
+    await expect(page.getByRole('row').filter({ hasText: '98.765.432/0001-98' })).toHaveCount(0);
     await print(page, '28-fiscal1-conferencia-resolvidos');
   });
 
@@ -151,17 +160,18 @@ test.describe.serial('Bloco 3 — demandas do gestor atual, divergências e conf
     const busca = page.getByPlaceholder('Razão social ou CNPJ');
     await busca.fill('Clínica');
     await busca.press('Enter');
-    // Um status por rotina: "Divergência" (de atenção); a gravidade e a quantidade ficam nos detalhes da linha
+    // Um status por rotina: "Divergência" (de atenção) ou, perto do prazo, "Divergência crítica" — a gravidade muda
+    // com a data de hoje (o seed calcula os prazos pelo dia); a gravidade e a quantidade ficam nos detalhes da linha
     await expect(page.getByTestId('resumo-empresa').first()).toContainText('com divergência');
-    const linha = page.getByTestId('linha-rotina').filter({ has: page.getByTestId('status-principal').filter({ hasText: /^Divergência$/ }) }).first();
+    const linha = page.getByTestId('linha-rotina').filter({ has: page.getByTestId('status-principal').filter({ hasText: /^Divergência( crítica)?$/ }) }).first();
     await expect(linha).toBeVisible();
     await linha.getByRole('button', { name: /^Detalhes de Clínica Bem Viver Ltda/ }).click();
-    await expect(page.getByTestId('detalhes-rotina')).toContainText('divergência(s) aberta(s) — a mais grave: Atenção');
+    await expect(page.getByTestId('detalhes-rotina')).toContainText(/divergência\(s\) aberta\(s\) — a mais grave: (Atenção|Crítica)/);
     await print(page, '29-fiscal1-painel-com-divergencia');
     await page.keyboard.press('Escape');
 
     await linha.getByRole('link').first().click();
-    await expect(page.getByText(/Divergências abertas \(1\)/)).toBeVisible();
+    await expect(page.getByText(/Divergências abertas \(\d+\)/)).toBeVisible();
     await expect(page.getByText('Gestor atual: Informado pelo fiscal')).toBeVisible();
     await expect(page.getByText('Documento: Não localizado')).toBeVisible();
     await print(page, '30-fiscal1-rotina-com-divergencia');

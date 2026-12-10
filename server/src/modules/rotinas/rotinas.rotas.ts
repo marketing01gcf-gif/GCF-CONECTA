@@ -3,7 +3,8 @@ import { validar, z, zBoolQuery, zCompetencia, zDataDia, zId, zPaginacao, zTexto
 import { requireCap } from '../../middleware/autenticacao';
 import { erro } from '../../lib/erros';
 import { AJUSTES_DIA_UTIL, FILTROS_RECONCILIACAO, PERIODICIDADES, REGIMES, STATUS_ROTINA, TIPOS_ENTREGA } from '../../../../shared/dominio';
-import { podeOperarEmpresa } from '../acesso/acesso.service';
+import { exigirEmpresaVisivel, restritoACarteira } from '../acesso/acesso.service';
+import { prisma } from '../../lib/prisma';
 import { receberVariosArquivos, validarArquivo } from '../arquivos/upload';
 import * as config from './configuracao.service';
 import * as competencias from './competencias.service';
@@ -51,7 +52,14 @@ const zRotinaEmpresa = z.object({
 });
 
 rotasRotinasInterno.get('/empresas/:empresaId/rotinas', requireCap('empresa.visualizar'), async (req, res) => {
-  res.json(await config.listarRotinasDaEmpresa(String(req.params.empresaId)));
+  const empresaId = String(req.params.empresaId);
+  // D252: o Fiscal vê a empresa da carteira e, nela, só as rotinas pelas quais responde (todas, se responde pela empresa)
+  await exigirEmpresaVisivel(req, empresaId);
+  const rotinas = await config.listarRotinasDaEmpresa(empresaId);
+  if (!restritoACarteira(req)) return res.json(rotinas);
+  const empresa = await prisma.empresa.findUnique({ where: { id: empresaId }, select: { responsavelFiscalId: true } });
+  const eu = req.auth!.usuario.id;
+  res.json(empresa?.responsavelFiscalId === eu ? rotinas : rotinas.filter((r) => r.responsavelId === eu));
 });
 rotasRotinasInterno.post('/empresas/:empresaId/rotinas', requireCap('rotina.configurar'), async (req, res) => {
   res.status(201).json(await config.adicionarRotina(req, String(req.params.empresaId), validar(zRotinaEmpresa, req.body)));
@@ -74,15 +82,14 @@ rotasRotinasInterno.post('/rotinas-empresa/lote', requireCap('rotina.configurar'
 });
 rotasRotinasInterno.get('/empresas/:empresaId/historico', requireCap('empresa.visualizar'), async (req, res) => {
   const empresaId = String(req.params.empresaId);
-  if (!req.auth!.capacidades.has('carteira.visualizarTudo') && !(await podeOperarEmpresa(req.auth!.usuario, empresaId))) {
-    throw erro.naoEncontrado('Empresa não encontrada.');
-  }
-  res.json(await execucao.historicoEmpresa(empresaId));
+  await exigirEmpresaVisivel(req, empresaId);
+  res.json(await execucao.historicoEmpresa(empresaId, restritoACarteira(req) ? req.auth!.usuario.id : undefined));
 });
 
 // ─────────── Competências ───────────
-rotasRotinasInterno.get('/competencias', async (_req, res) => {
-  res.json(await competencias.listarCompetencias());
+rotasRotinasInterno.get('/competencias', async (req, res) => {
+  // D252: para o Fiscal, as contagens por competência são só da carteira dele
+  res.json(await competencias.listarCompetencias(restritoACarteira(req) ? req.auth!.usuario.id : undefined));
 });
 rotasRotinasInterno.post('/competencias/abrir', requireCap('competencia.abrir'), async (req, res) => {
   const d = validar(
@@ -123,7 +130,9 @@ rotasRotinasInterno.get('/painel', requireCap('painel.visualizar'), async (req, 
     }),
     req.query,
   );
-  res.json(await painel(req.auth!.usuario.id, req.auth!.capacidades.has('carteira.visualizarTudo'), f));
+  // D252: o Fiscal fica sempre na própria carteira; o filtro de responsável é só de Gestor e Administrador
+  if (restritoACarteira(req)) f.responsavelId = undefined;
+  res.json(await painel(req.auth!.usuario.id, !restritoACarteira(req), f));
 });
 
 // ─────────── Execução da rotina ───────────
@@ -208,6 +217,10 @@ rotasRotinasInterno.post('/entregas/disponibilizar', requireCap('entrega.publica
 
 rotasRotinasInterno.post('/entregas/:id/disponibilizar', requireCap('entrega.publicar'), async (req, res) => {
   const d = validar(z.object({ confirmarSugestao: z.boolean().optional() }), req.body ?? {});
+  // D252: entrega inexistente ou de outra carteira → 404 (antes de qualquer regra da entrega)
+  const alvo = await prisma.entrega.findUnique({ where: { id: String(req.params.id) }, select: { rotinaCompetenciaId: true } });
+  if (!alvo) throw erro.naoEncontrado('Entrega não encontrada.');
+  await execucao.carregarRotinaInterna(req, alvo.rotinaCompetenciaId);
   const r = await entregas.disponibilizarEntregas(req, { entregaIds: [String(req.params.id)] }, { confirmarSugestoes: d.confirmarSugestao });
   if (r.disponibilizadas === 0) throw erro.regra(r.ignoradas[0]?.motivo ?? 'Não foi possível disponibilizar a entrega.', 'NAO_DISPONIBILIZADA');
   res.json(r);

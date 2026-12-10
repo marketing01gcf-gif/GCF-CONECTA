@@ -27,8 +27,9 @@ export function Divergencias() {
   const [resolver, setResolver] = useState<Divergencia | null>(null);
   const f = Object.fromEntries(PARAMS.map((k) => [k, sp.get(k) ?? ''])) as Record<Param, string>;
   const status = f.status === 'RESOLVIDA' ? 'RESOLVIDA' : 'ABERTA';
-  // Como no painel: o Fiscal abre na própria carteira
-  const minhaCarteira = f.minhaCarteira ? f.minhaCarteira === 'true' : sessao?.usuario.perfilInterno === 'FISCAL';
+  // D252: o Fiscal vê só a própria carteira (o servidor garante) e não tem os filtros "Responsável" e "Minha carteira"
+  const veTudo = tem('carteira.visualizarTudo');
+  const minhaCarteira = veTudo && f.minhaCarteira === 'true';
   const equipe = useEquipe();
   const competencias = useCompetencias();
   const { data, isLoading, error, refetch, isFetching } = useQuery({
@@ -76,14 +77,16 @@ export function Divergencias() {
             </option>
           ))}
         </select>
-        <select className="campo-input" aria-label="Responsável" value={f.responsavelId} onChange={(e) => definir({ responsavelId: e.target.value })}>
-          <option value="">Todos os responsáveis</option>
-          {(equipe.data ?? []).map((u) => (
-            <option key={u.id} value={u.id}>
-              {u.nome}
-            </option>
-          ))}
-        </select>
+        {veTudo && (
+          <select className="campo-input" aria-label="Responsável" value={f.responsavelId} onChange={(e) => definir({ responsavelId: e.target.value })}>
+            <option value="">Todos os responsáveis</option>
+            {(equipe.data ?? []).map((u) => (
+              <option key={u.id} value={u.id}>
+                {u.nome}
+              </option>
+            ))}
+          </select>
+        )}
         <select className="campo-input" aria-label="Competência" value={f.competencia} onChange={(e) => definir({ competencia: e.target.value })}>
           <option value="">Todas as competências</option>
           {(competencias.data ?? []).map((c) => (
@@ -93,7 +96,7 @@ export function Divergencias() {
           ))}
         </select>
         <div className="flex items-center gap-3">
-          <Checkbox rotulo="Somente minha carteira" checked={minhaCarteira} onChange={(e) => definir({ minhaCarteira: e.target.checked ? 'true' : 'false' })} />
+          {veTudo && <Checkbox rotulo="Somente minha carteira" checked={minhaCarteira} onChange={(e) => definir({ minhaCarteira: e.target.checked ? 'true' : 'false' })} />}
           {isFetching && <span className="text-xs text-texto-terciario">atualizando...</span>}
         </div>
       </div>

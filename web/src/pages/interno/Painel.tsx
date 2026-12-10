@@ -34,9 +34,10 @@ export function Painel() {
   const [disponibilizar, setDisponibilizar] = useState(false);
   const podeDisponibilizar = tem('entrega.publicar');
   const f = Object.fromEntries(PARAMS.map((k) => [k, sp.get(k) ?? ''])) as Record<(typeof PARAMS)[number], string>;
-  // Fiscal abre o painel na própria carteira; Administrador e Gestor veem tudo.
-  // Sem o parâmetro na URL vale o padrão do perfil; desmarcar grava "false" explicitamente.
-  const minhaCarteira = f.minhaCarteira ? f.minhaCarteira === 'true' : sessao?.usuario.perfilInterno === 'FISCAL';
+  // D252: o Fiscal vê SÓ a própria carteira (o servidor garante) e não tem os filtros "Responsável" nem "Minha carteira".
+  // Administrador e Gestor veem tudo e podem restringir à carteira deles.
+  const veTudo = tem('carteira.visualizarTudo');
+  const minhaCarteira = veTudo && f.minhaCarteira === 'true';
   const competencias = useCompetencias();
   const equipe = useEquipe();
   const tipos = useQuery({ queryKey: ['interno', 'tipos-rotina'], queryFn: () => api.get<TipoRotina[]>('/interno/tipos-rotina'), staleTime: 300_000 });
@@ -100,7 +101,7 @@ export function Painel() {
 
   // Filtros em uso (para o botão "Filtros" no celular e tablet)
   const filtrosAtivos =
-    (['tipoRotinaId', 'status', 'responsavelId', 'regime', 'novosArquivos', 'prazoDias', 'atrasadas', 'aguardandoCliente', 'prontoParaEnvio', 'documentoNaoLocalizado', 'comDivergencia', 'proximasDaRecomendada', 'semMovimento', 'busca'] as const).filter((k) => f[k]).length +
+    (['tipoRotinaId', 'status', 'responsavelId', 'regime', 'novosArquivos', 'prazoDias', 'atrasadas', 'aguardandoCliente', 'prontoParaEnvio', 'documentoNaoLocalizado', 'comDivergencia', 'proximasDaRecomendada', 'semMovimento', 'busca'] as const).filter((k) => f[k] && (veTudo || k !== 'responsavelId')).length +
     (minhaCarteira ? 1 : 0);
 
   return (
@@ -165,14 +166,16 @@ export function Painel() {
               </option>
             ))}
           </select>
-          <select className="campo-input" aria-label="Responsável" value={f.responsavelId} onChange={(e) => definir({ responsavelId: e.target.value })}>
-            <option value="">Todos os responsáveis</option>
-            {(equipe.data ?? []).map((u) => (
-              <option key={u.id} value={u.id}>
-                {u.nome}
-              </option>
-            ))}
-          </select>
+          {veTudo && (
+            <select className="campo-input" aria-label="Responsável" value={f.responsavelId} onChange={(e) => definir({ responsavelId: e.target.value })}>
+              <option value="">Todos os responsáveis</option>
+              {(equipe.data ?? []).map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.nome}
+                </option>
+              ))}
+            </select>
+          )}
           <select className="campo-input" aria-label="Regime" value={f.regime} onChange={(e) => definir({ regime: e.target.value })}>
             <option value="">Todos os regimes</option>
             {REGIMES.map((g) => (
@@ -183,7 +186,7 @@ export function Painel() {
           </select>
         </div>
         <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-2">
-          <Checkbox rotulo="Somente minha carteira" checked={minhaCarteira} onChange={(e) => definir({ minhaCarteira: e.target.checked ? 'true' : 'false' })} />
+          {veTudo && <Checkbox rotulo="Somente minha carteira" checked={minhaCarteira} onChange={(e) => definir({ minhaCarteira: e.target.checked ? 'true' : 'false' })} />}
           <Checkbox rotulo="Novos arquivos" checked={f.novosArquivos === 'true'} onChange={(e) => definir({ novosArquivos: e.target.checked ? 'true' : '' })} />
           <Checkbox rotulo="Aguardando cliente" checked={f.aguardandoCliente === 'true'} onChange={(e) => definir({ aguardandoCliente: e.target.checked ? 'true' : '' })} />
           <Checkbox rotulo="Pronto para envio" checked={f.prontoParaEnvio === 'true'} onChange={(e) => definir({ prontoParaEnvio: e.target.checked ? 'true' : '' })} />

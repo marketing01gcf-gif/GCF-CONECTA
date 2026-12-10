@@ -67,8 +67,9 @@ Legenda: ☐ OK · ☐ Problema — risque o que **não** se aplica.
 | 4.3 | Abrir uma rotina da Alfa e mudar o status | Status muda e aparece no histórico | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
 | 4.4 | Na rotina, marcar "sem movimento" com motivo e depois desmarcar | Os dois ficam registrados com o motivo | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
 | 4.5 | **Conferência** → aba **Guias para publicar**: abrir uma guia "Aguardando conferência" | PDF ao lado dos dados; CNPJ mascarado | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
-| 4.6 | Na mesma lista, ver uma guia da carteira do Bruno (as guias de demonstração são dele) | Aparece o selo "Fora da sua carteira" e a Ana não consegue publicar | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
-| 4.7 | Abrir uma rotina da carteira do Bruno (ex.: Gama) | Pode ver, mas não consegue alterar (mensagem clara) | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
+| 4.6 | Na mesma lista, procurar guias da carteira do Bruno (as guias de demonstração são dele) | **Não aparecem**: a Ana só vê as guias da carteira dela, e não existe mais o selo "Fora da sua carteira" | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
+| 4.7 | Procurar uma empresa do Bruno (ex.: Gama) em Empresas, no Painel e no Calendário. Depois, abrir uma rotina dela pelo endereço (peça o link ao Gestor) | A Gama não aparece em nenhuma lista. No **Painel** e no **Calendário** não existem os filtros "Todos os responsáveis"/"Responsável" nem "Minha carteira". A rotina aberta pelo endereço mostra "Rotina não encontrada." | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
+| 4.7a | Ver o "Grupo Exemplo Participações" em Empresas | O grupo mostra só as 2 empresas da Ana (Alfa e Beta) | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
 | 4.8 | Tentar abrir Configurações, Saúde do sistema (`/saude`), Usuários (`/interno/usuarios`) ou Acessos de clientes (`/interno/vinculos`) | Não aparecem no menu; pelo endereço, Usuários e Acessos de clientes voltam para "Minha carteira" e as outras mostram que não há permissão. Em **Importar** só existe a aba **Documentos** | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
 | 4.8a | Abrir a ficha de uma empresa da carteira → aba de usuários | Vê quem acessa a empresa, **sem** botões de aprovar, revogar ou redefinir senha | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
 | 4.9 | Sair | Volta para o login da equipe | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |

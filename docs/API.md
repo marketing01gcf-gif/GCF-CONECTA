@@ -21,7 +21,13 @@ API REST/JSON servida pelo mesmo processo Node, em `/api`. Ela é usada pela int
 
 **Permissões:** cada rota declara a *capability* exigida (ver `server/src/modules/acesso/capacidades.ts`).
 - Rotas `/api/cliente/empresas/:empresaId/...` validam o `empresaId` contra os vínculos **aprovados** do usuário (middleware `requireEmpresaAccess`). Os recursos são sempre buscados com `empresaId` **e** `id` juntos.
-- Rotas `/api/interno/...` exigem usuário interno e a capability do perfil. O Fiscal opera só na própria carteira.
+- Rotas `/api/interno/...` exigem usuário interno e a capability do perfil.
+- **Carteira do Fiscal** (D252–D255): o Fiscal vê e opera **só** a própria carteira. `carteira.visualizarTudo` é só de Gestor e Administrador; a configuração `carteira.fiscalVisualizaTodas` deixou de existir.
+  - **Empresa** da carteira: o Fiscal responde por ela ou por alguma rotina dela.
+  - **Rotina** da carteira: o Fiscal responde por ela ou pela empresa dela.
+  - Recurso de outra carteira → **404**, como no isolamento entre empresas. Vale para rotina, empresa e ficha, arquivo, guia e pagamento, pedido de documento, divergência, item da conferência, grupo e pedido do cliente.
+  - Ações em lote respondem "não encontrada", sem título nem empresa.
+  - Nas listas e contagens, `responsavelId` e `minhaCarteira=false` são ignorados para o Fiscal, e `GET /equipe` devolve só ele.
 - **Isolamento entre empresas** (D164–D170): recurso de outra empresa → **404** (nunca 403, para não revelar que existe); 403 só quando a empresa é da pessoa e o perfil não tem a permissão. O perfil vale por empresa e o acesso é recalculado a cada pedido (vínculo removido perde o acesso no pedido seguinte). CNPJ em mensagens e auditoria vai **oculto** (`12.***.***/****-95`).
 
 ---

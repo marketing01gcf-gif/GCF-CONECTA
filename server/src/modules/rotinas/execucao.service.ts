@@ -3,7 +3,8 @@ import { prisma } from '../../lib/prisma';
 import { erro } from '../../lib/erros';
 import { hoje } from '../../lib/datas';
 import { chaveCompetencia, descreverPreferencia, rotuloCompetencia, textoAlertaPreferencia, type StatusRotina } from '../../../../shared/dominio';
-import { podeOperarEmpresa } from '../acesso/acesso.service';
+import { podeOperarRotina, restritoACarteira } from '../acesso/acesso.service';
+import { filtroCarteiraRotina } from './painel.service';
 import { auditar } from '../auditoria/auditoria.service';
 import { arquivoPublico } from '../arquivos/arquivos.service';
 import { motivoAtraso } from './atraso';
@@ -25,8 +26,9 @@ export async function carregarRotinaInterna(req: Request, id: string) {
   const usuario = req.auth!.usuario;
   const rc = await prisma.rotinaCompetencia.findUnique({ where: { id }, select: { id: true, empresaId: true, competenciaId: true, responsavelId: true, status: true } });
   if (!rc) throw erro.naoEncontrado('Rotina não encontrada.');
-  const podeOperar = await podeOperarEmpresa(usuario, rc.empresaId, rc.responsavelId);
-  if (!podeOperar && !req.auth!.capacidades.has('carteira.visualizarTudo')) throw erro.naoEncontrado('Rotina não encontrada.');
+  // D252: rotina de outra carteira não existe para o Fiscal (404, como no isolamento entre empresas)
+  const podeOperar = await podeOperarRotina(usuario, rc);
+  if (!podeOperar && restritoACarteira(req)) throw erro.naoEncontrado('Rotina não encontrada.');
   return { ...rc, podeOperar };
 }
 
@@ -151,9 +153,10 @@ export async function alterarResponsavel(req: Request, id: string, responsavelId
 }
 
 /** Histórico por competência de uma empresa (ficha da empresa). */
-export async function historicoEmpresa(empresaId: string) {
+/** `somenteCarteiraDe`: D252 — para o Fiscal, só as rotinas da carteira dele (a empresa pode ter rotinas de outro Fiscal). */
+export async function historicoEmpresa(empresaId: string, somenteCarteiraDe?: string) {
   const rotinas = await prisma.rotinaCompetencia.findMany({
-    where: { empresaId },
+    where: { AND: [{ empresaId }, somenteCarteiraDe ? filtroCarteiraRotina(somenteCarteiraDe) : {}] },
     include: {
       competencia: true,
       tipoRotina: { select: { nome: true } },

@@ -5,7 +5,7 @@ import { erro } from '../../lib/erros';
 import { normalizarBusca } from '../../lib/texto';
 import { rotuloCompetencia, type MotivoConferencia, type OrigemConferencia } from '../../../../shared/dominio';
 import { auditar } from '../auditoria/auditoria.service';
-import { filtroCarteira, podeOperarEmpresa } from '../acesso/acesso.service';
+import { filtroCarteira, podeOperarEmpresa, podeOperarRotina, restritoACarteira } from '../acesso/acesso.service';
 import { recalcularEvidencia } from '../evidencia/evidencia.service';
 import { reavaliarRotinas } from '../divergencias/divergencias.service';
 import { filtroCarteiraRotina } from '../rotinas/painel.service';
@@ -119,18 +119,34 @@ async function idsCarteira(usuarioId: string) {
   return (await prisma.empresa.findMany({ where: filtroCarteira(usuarioId, false), select: { id: true } })).map((e) => e.id);
 }
 
+/**
+ * Itens da conferência na carteira (D252):
+ * - item ligado a rotina segue a rotina (como no painel);
+ * - item com empresa e sem rotina segue a empresa;
+ * - item sem empresa reconhecida (ex.: CNPJ não cadastrado): Gestor e Administrador veem todos ("do escritório");
+ *   o Fiscal vê só os dos lotes que ele mesmo enviou.
+ */
+export async function filtroItensDaCarteira(usuarioId: string, visualizaTudo: boolean): Promise<Prisma.ItemConferenciaWhereInput> {
+  const carteira = await idsCarteira(usuarioId);
+  return {
+    OR: [
+      visualizaTudo ? { empresaId: null } : { empresaId: null, lote: { enviadoPorId: usuarioId } },
+      { rotinaCompetenciaId: null, empresaId: { in: carteira } },
+      { rotinaCompetencia: filtroCarteiraRotina(usuarioId) },
+    ],
+  };
+}
+
 export async function listarConferencia(usuarioId: string, visualizaTudo: boolean, f: FiltrosConferencia) {
   const restringir = !visualizaTudo || f.minhaCarteira;
-  const carteira = restringir ? await idsCarteira(usuarioId) : [];
+  const daCarteira = restringir ? await filtroItensDaCarteira(usuarioId, visualizaTudo) : {};
   const termo = f.busca ? normalizarBusca(f.busca) : '';
   const where: Prisma.ItemConferenciaWhereInput = {
     AND: [
       f.status === 'PENDENTE' ? { status: 'PENDENTE' } : { status: { not: 'PENDENTE' } },
       f.origem ? { origem: f.origem } : {},
       f.motivo ? { motivo: f.motivo } : {},
-      // Itens sem empresa reconhecida (ex.: CNPJ não cadastrado) são do escritório todo;
-      // itens ligados a uma rotina seguem também o responsável da rotina (como no painel)
-      restringir ? { OR: [{ empresaId: null }, { empresaId: { in: carteira } }, { rotinaCompetencia: filtroCarteiraRotina(usuarioId) }] } : {},
+      daCarteira,
       termo ? { OR: [{ titulo: { contains: f.busca!.trim() } }, { titulo: { contains: termo } }, { mensagem: { contains: f.busca!.trim() } }] } : {},
     ],
   };
@@ -146,7 +162,7 @@ export async function listarConferencia(usuarioId: string, visualizaTudo: boolea
       take: f.porPagina,
     }),
     prisma.itemConferencia.count({ where }),
-    prisma.itemConferencia.groupBy({ by: ['motivo'], where: { AND: [{ status: 'PENDENTE' }, restringir ? { OR: [{ empresaId: null }, { empresaId: { in: carteira } }, { rotinaCompetencia: filtroCarteiraRotina(usuarioId) }] } : {}] }, _count: { _all: true } }),
+    prisma.itemConferencia.groupBy({ by: ['motivo'], where: { AND: [{ status: 'PENDENTE' }, daCarteira] }, _count: { _all: true } }),
   ]);
   const empresas = new Map(
     (await prisma.empresa.findMany({ where: { id: { in: itens.map((i) => i.empresaId).filter((x): x is string => !!x) } }, select: { id: true, razaoSocial: true, cnpj: true } })).map((e) => [e.id, e]),
@@ -186,10 +202,15 @@ export async function listarConferencia(usuarioId: string, visualizaTudo: boolea
   };
 }
 
-/** Rotinas de uma empresa (opções para o vínculo manual). */
-export async function opcoesVinculo(empresaId: string, competencia?: { ano: number; mes: number }) {
+/** Rotinas de uma empresa (opções para o vínculo manual). `somenteCarteiraDe`: D252 — o Fiscal só vincula na carteira dele. */
+export async function opcoesVinculo(empresaId: string, competencia?: { ano: number; mes: number }, somenteCarteiraDe?: string) {
   const rotinas = await prisma.rotinaCompetencia.findMany({
-    where: { empresaId, ...(competencia ? { competencia: { ano: competencia.ano, mes: competencia.mes } } : {}) },
+    where: {
+      AND: [
+        { empresaId, ...(competencia ? { competencia: { ano: competencia.ano, mes: competencia.mes } } : {}) },
+        somenteCarteiraDe ? filtroCarteiraRotina(somenteCarteiraDe) : {},
+      ],
+    },
     select: { id: true, status: true, competencia: true, tipoRotina: { select: { nome: true, ordem: true } }, rotinaEmpresa: { select: { descricao: true } } },
     orderBy: [{ competencia: { ano: 'desc' } }, { competencia: { mes: 'desc' } }, { tipoRotina: { ordem: 'asc' } }],
     take: 100,
@@ -199,18 +220,28 @@ export async function opcoesVinculo(empresaId: string, competencia?: { ano: numb
 
 // ─────────── Ações ───────────
 
-/** O usuário opera o item? Considera a empresa e, quando houver, o responsável da rotina ligada ao item. */
-async function podeOperarItem(req: Request, item: { empresaId: string | null; rotinaCompetenciaId: string | null }) {
-  if (!item.empresaId) return true;
-  const rc = item.rotinaCompetenciaId ? await prisma.rotinaCompetencia.findUnique({ where: { id: item.rotinaCompetenciaId }, select: { responsavelId: true } }) : null;
-  return podeOperarEmpresa(req.auth!.usuario, item.empresaId, rc?.responsavelId ?? null);
+/**
+ * O usuário opera o item? (D252) Item de rotina segue a rotina; com empresa e sem rotina, a empresa; sem empresa,
+ * Gestor e Administrador operam todos e o Fiscal só os dos lotes que ele mesmo enviou.
+ */
+async function podeOperarItem(req: Request, item: { empresaId: string | null; rotinaCompetenciaId: string | null; loteId: string | null }) {
+  const usuario = req.auth!.usuario;
+  if (item.rotinaCompetenciaId) {
+    const rc = await prisma.rotinaCompetencia.findUnique({ where: { id: item.rotinaCompetenciaId }, select: { empresaId: true, responsavelId: true } });
+    if (rc) return podeOperarRotina(usuario, rc);
+  }
+  if (item.empresaId) return podeOperarEmpresa(usuario, item.empresaId);
+  if (!restritoACarteira(req)) return true;
+  if (!item.loteId) return false;
+  const lote = await prisma.loteDocumentos.findUnique({ where: { id: item.loteId }, select: { enviadoPorId: true } });
+  return lote?.enviadoPorId === usuario.id;
 }
 
-/** Item visível ao usuário (para consulta/download), respeitando a carteira. */
+/** Item visível ao usuário (para consulta/download), respeitando a carteira (D252: fora dela, 404). */
 export async function carregarVisivel(req: Request, id: string) {
   const item = await prisma.itemConferencia.findUnique({ where: { id } });
   if (!item) throw erro.naoEncontrado('Item não encontrado.');
-  if (!req.auth!.capacidades.has('carteira.visualizarTudo') && !(await podeOperarItem(req, item))) throw erro.naoEncontrado('Item não encontrado.');
+  if (restritoACarteira(req) && !(await podeOperarItem(req, item))) throw erro.naoEncontrado('Item não encontrado.');
   return item;
 }
 
@@ -261,11 +292,11 @@ export async function reprocessarItem(req: Request, id: string) {
 
 /** Reprocessa todos os pendentes de uma origem (ex.: depois de cadastrar empresas ou abrir a competência). */
 export async function reprocessarPendentes(req: Request, origem: OrigemConferencia) {
-  const pendentes = await prisma.itemConferencia.findMany({ where: { status: 'PENDENTE', origem }, select: { id: true, empresaId: true }, take: 2000 });
+  const pendentes = await prisma.itemConferencia.findMany({ where: { status: 'PENDENTE', origem }, select: { id: true, empresaId: true, rotinaCompetenciaId: true, loteId: true }, take: 2000 });
   let resolvidos = 0;
   let ignorados = 0;
   for (const p of pendentes) {
-    if (p.empresaId && !(await podeOperarEmpresa(req.auth!.usuario, p.empresaId))) {
+    if (!(await podeOperarItem(req, p))) {
       ignorados++;
       continue;
     }

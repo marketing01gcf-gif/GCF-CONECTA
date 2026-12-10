@@ -1,6 +1,7 @@
 import type { Request } from 'express';
-import type { Usuario } from '@prisma/client';
+import type { Prisma, Usuario } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
+import { erro } from '../../lib/erros';
 import type { PerfilExterno } from '../../../../shared/dominio';
 import {
   type Capacidade,
@@ -8,7 +9,6 @@ import {
   capacidadesDoPerfilExterno,
   capacidadesDoPerfilInterno,
 } from './capacidades';
-import { obterConfig } from '../config/config.service';
 
 export interface AcessoEmpresa {
   empresaId: string;
@@ -63,14 +63,65 @@ export async function acessosDaRequisicao(req: Request): Promise<Map<string, Ace
   return r._acessos;
 }
 
-/** Capabilities globais de um usuário interno (considera configurações). */
+/**
+ * Capabilities globais de um usuário interno.
+ * D252: o Fiscal vê e opera SOMENTE a própria carteira — 'carteira.visualizarTudo' é só de Gestor e Administrador
+ * (a antiga configuração "carteira.fiscalVisualizaTodas" deixou de existir).
+ */
 export async function capacidadesInternas(usuario: Pick<Usuario, 'tipo' | 'perfilInterno'>): Promise<Set<Capacidade>> {
   if (usuario.tipo !== 'INTERNO') return new Set();
-  const caps = new Set<Capacidade>(capacidadesDoPerfilInterno(usuario.perfilInterno));
-  if (usuario.perfilInterno === 'FISCAL' && (await obterConfig('carteira.fiscalVisualizaTodas'))) {
-    caps.add('carteira.visualizarTudo');
-  }
-  return caps;
+  return new Set<Capacidade>(capacidadesDoPerfilInterno(usuario.perfilInterno));
+}
+
+/** D252: quem não tem 'carteira.visualizarTudo' (o Fiscal) fica preso à própria carteira em toda a API interna. */
+export function restritoACarteira(req: Request): boolean {
+  return !req.auth!.capacidades.has('carteira.visualizarTudo');
+}
+
+/** D252: empresa fora da carteira não existe para o Fiscal (404, como no isolamento entre empresas). */
+export async function exigirEmpresaVisivel(req: Request, empresaId: string): Promise<void> {
+  if (restritoACarteira(req) && !(await podeOperarEmpresa(req.auth!.usuario, empresaId))) throw erro.naoEncontrado('Empresa não encontrada.');
+}
+
+/**
+ * D252: a rotina está na carteira de quem responde por ela ou pela empresa dela — a mesma regra de
+ * `filtroCarteiraRotina` (listas). Responder por OUTRA rotina da mesma empresa não basta.
+ * Administrador e Gestor operam todas.
+ */
+export async function podeOperarRotina(
+  usuario: Pick<Usuario, 'id' | 'tipo' | 'perfilInterno'>,
+  rotina: { empresaId: string; responsavelId: string | null },
+): Promise<boolean> {
+  if (usuario.tipo !== 'INTERNO') return false;
+  if (usuario.perfilInterno === 'ADMIN' || usuario.perfilInterno === 'GESTOR') return true;
+  if (rotina.responsavelId === usuario.id) return true;
+  const empresa = await prisma.empresa.findUnique({ where: { id: rotina.empresaId }, select: { responsavelFiscalId: true } });
+  return !!empresa && empresa.responsavelFiscalId === usuario.id;
+}
+
+/**
+ * D252: filtro de arquivos da carteira. Arquivo ligado a rotina (direto, pela entrega, pelo pedido de documento ou
+ * como comprovante) segue a rotina; arquivo sem rotina segue a empresa (a rota confere a empresa antes).
+ */
+export function filtroArquivoDaCarteira(usuarioId: string): Prisma.ArquivoWhereInput {
+  const daCarteira: Prisma.RotinaCompetenciaWhereInput = { OR: [{ responsavelId: usuarioId }, { empresa: { responsavelFiscalId: usuarioId } }] };
+  return {
+    OR: [
+      { rotinaCompetenciaId: null, entregaId: null, solicitacaoId: null, comprovanteEntregaId: null },
+      { rotinaCompetencia: daCarteira },
+      { entrega: { rotinaCompetencia: daCarteira } },
+      { solicitacao: { rotinaCompetencia: daCarteira } },
+      { comprovanteEntrega: { rotinaCompetencia: daCarteira } },
+    ],
+  };
+}
+
+/** D252: o arquivo está na carteira? (mesma regra de `filtroArquivoDaCarteira`, para um arquivo só) */
+export async function arquivoNaCarteira(usuario: Pick<Usuario, 'id' | 'tipo' | 'perfilInterno'>, arquivoId: string): Promise<boolean> {
+  if (usuario.tipo !== 'INTERNO') return false;
+  if (usuario.perfilInterno === 'ADMIN' || usuario.perfilInterno === 'GESTOR') return true;
+  const a = await prisma.arquivo.findFirst({ where: { AND: [{ id: arquivoId }, filtroArquivoDaCarteira(usuario.id)] }, select: { empresaId: true } });
+  return !!a && (await podeOperarEmpresa(usuario, a.empresaId));
 }
 
 /**

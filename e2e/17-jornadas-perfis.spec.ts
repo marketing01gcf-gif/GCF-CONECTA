@@ -1,5 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
-import { entrar, print } from './apoio';
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { apiComo, entrar, print } from './apoio';
 
 /**
  * Bloco 9 — Jornadas completas, uma por perfil (dados SINTÉTICOS do seed): do login até sair, passando pelas
@@ -24,10 +24,10 @@ async function empresaDoCliente(page: Page, prefixo: string) {
   return (me.empresas as { id: string; razaoSocial: string }[]).find((e) => e.razaoSocial.startsWith(prefixo))!.id;
 }
 
-async function rotinaDas(page: Page, busca: string) {
-  const empresas = await (await page.request.get(`/api/interno/empresas?busca=${encodeURIComponent(busca)}&porPagina=5`)).json();
+async function rotinaDas(req: APIRequestContext, busca: string) {
+  const empresas = await (await req.get(`/api/interno/empresas?busca=${encodeURIComponent(busca)}&porPagina=5`)).json();
   const cnpj = empresas.itens[0].cnpj as string;
-  const painel = await (await page.request.get(`/api/interno/painel?competencia=2026-11&minhaCarteira=false&busca=${cnpj}&porPagina=20`)).json();
+  const painel = await (await req.get(`/api/interno/painel?competencia=2026-11&minhaCarteira=false&busca=${cnpj}&porPagina=20`)).json();
   return (painel.itens as { id: string; tipoRotina?: { codigo: string }; tipo?: { codigo: string } }[])[0].id;
 }
 
@@ -105,7 +105,7 @@ test.describe('Bloco 9 — jornadas por perfil', () => {
     await sair(page, /\/login/);
   });
 
-  test('Fiscal: minha carteira, painel e rotina da carteira; fora da carteira só olha; telas de gestão bloqueadas', async ({ page }) => {
+  test('Fiscal: minha carteira, painel e rotina da carteira; fora da carteira não existe (404); telas de gestão bloqueadas', async ({ page }) => {
     await entrar(page, 'fiscal1@gcf.local');
     await expect(page.getByRole('heading', { name: 'Minha carteira — o que fazer hoje' })).toBeVisible();
     const menu = page.getByTestId('menu-principal');
@@ -128,15 +128,20 @@ test.describe('Bloco 9 — jornadas por perfil', () => {
       await expect(page).toHaveURL(/\/interno\/minha-carteira$/);
     }
 
-    const daCarteira = await rotinaDas(page, 'Alfa');
+    const daCarteira = await rotinaDas(page.request, 'Alfa');
     await page.goto(`/interno/rotinas/${daCarteira}`);
     await expect(page.getByTestId('movimento-rotina')).toBeVisible();
     await print(page, '215-jornada-fiscal-rotina');
 
-    // Gama é da carteira do Bruno: a Ana vê, mas não opera
-    const foraDaCarteira = await rotinaDas(page, 'Gama');
-    expect(await api(page, 'POST', `/api/interno/rotinas/${foraDaCarteira}/status`, { para: 'EM_ANDAMENTO', justificativa: 'Tentativa fora da carteira' })).toBe(403);
-    expect(await api(page, 'POST', `/api/interno/rotinas/${foraDaCarteira}/movimento`, { semMovimento: true, motivo: 'Tentativa fora da carteira' })).toBe(403);
+    // D252: Gama é da carteira do Bruno — para a Ana ela "não existe" (404), nem para olhar.
+    // O ID vem de uma sessão do Gestor (a Ana não acha a Gama em nenhuma lista).
+    const gestor = await apiComo('gestor@gcf.local');
+    const foraDaCarteira = await rotinaDas(gestor, 'Gama');
+    await gestor.dispose();
+    expect((await (await page.request.get('/api/interno/empresas?busca=Gama&porPagina=5')).json()).itens).toHaveLength(0);
+    expect(await api(page, 'GET', `/api/interno/rotinas/${foraDaCarteira}`)).toBe(404);
+    expect(await api(page, 'POST', `/api/interno/rotinas/${foraDaCarteira}/status`, { para: 'EM_ANDAMENTO', justificativa: 'Tentativa fora da carteira' })).toBe(404);
+    expect(await api(page, 'POST', `/api/interno/rotinas/${foraDaCarteira}/movimento`, { semMovimento: true, motivo: 'Tentativa fora da carteira' })).toBe(404);
     // Gestão: cadastro, configurações, importações e saúde do sistema
     expect(await api(page, 'POST', '/api/interno/empresas', { razaoSocial: 'Tentativa Ltda' })).toBe(403);
     expect(await api(page, 'PUT', '/api/interno/configuracoes/alertas.semMovimento.meses', { valor: 2 })).toBe(403);

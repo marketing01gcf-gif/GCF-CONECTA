@@ -8,7 +8,7 @@ import { rotuloCompetencia } from '../../../../shared/dominio';
 import { auditar } from '../auditoria/auditoria.service';
 import { disponibilizarEntregas } from '../entregas/entregas.service';
 import { exigirCnpjDaEmpresa } from '../isolamento/cnpjDocumento';
-import { podeOperarEmpresa } from '../acesso/acesso.service';
+import { podeOperarRotina } from '../acesso/acesso.service';
 import { filtroCarteiraRotina } from '../rotinas/painel.service';
 import { lerConteudoGuardado } from './lotes.service';
 
@@ -95,7 +95,7 @@ export async function listarGuiasAguardando(req: Request, f: FiltrosGuiasImporta
       // O nome da automação traz o CNPJ (SN_DAS_<CNPJ>_<AAAA-MM>.pdf): também sai mascarado
       arquivos: e.arquivos.map((a) => ({ id: a.id, nome: nomeComCnpjMascarado(a.nomeOriginal), mime: a.mime })),
       lote: e.lote ? { id: e.lote.id, nome: e.lote.nome, criadoEm: e.lote.criadoEm } : null,
-      podeOperar: await podeOperarEmpresa(usuario, e.empresaId, e.rotinaCompetencia.responsavelId),
+      podeOperar: await podeOperarRotina(usuario, { empresaId: e.empresaId, responsavelId: e.rotinaCompetencia.responsavelId }),
     });
   }
   return { itens, total: itens.length };
@@ -143,9 +143,9 @@ export async function conferirEPublicar(req: Request, entregaIds: string[]): Pro
     const liberadas: typeof entregas = [];
     for (const e of grupo) {
       const base = { entregaId: e.id, titulo: e.titulo, empresa: e.empresa.razaoSocial };
-      // Carteira: fora dela, nem confirma que a guia existe com detalhes
-      if (!(await podeOperarEmpresa(usuario, e.empresaId, e.rotinaCompetencia.responsavelId))) {
-        resultado.ignoradas.push({ ...base, motivo: 'Empresa fora da sua carteira.' });
+      // D252: fora da carteira, a guia "não existe" — nem título nem empresa na resposta (como no isolamento entre empresas)
+      if (!(await podeOperarRotina(usuario, { empresaId: e.empresaId, responsavelId: e.rotinaCompetencia.responsavelId }))) {
+        resultado.ignoradas.push({ entregaId: e.id, titulo: '—', empresa: '—', motivo: 'Guia não encontrada.' });
         continue;
       }
       if (e.canceladaEm) {

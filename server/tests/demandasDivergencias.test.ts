@@ -176,7 +176,8 @@ describe('Bloco 3 — importação de demandas, divergências e conferência', (
     await ana.patch(`/api/interno/rotinas/${ids.pgfnAlfa}`, { prazoInterno: iso(somarDias(hoje(), -2)) });
     const d = await prisma.divergencia.findFirstOrThrow({ where: { rotinaCompetenciaId: ids.pgfnAlfa, tipo: 'ENTREGA_ATRASADA', status: 'ABERTA' } });
     expect(d.gravidade).toBe('CRITICA');
-    expect((await bruno.post(`/api/interno/divergencias/${d.id}/resolver`, { conclusao: 'Tentativa de outra carteira' })).status).toBe(403);
+    // D252: divergência de outra carteira não existe para o Fiscal (404)
+    expect((await bruno.post(`/api/interno/divergencias/${d.id}/resolver`, { conclusao: 'Tentativa de outra carteira' })).status).toBe(404);
     expect((await ana.post(`/api/interno/divergencias/${d.id}/resolver`, { conclusao: 'curta' })).status).toBe(400);
     expect((await ana.post(`/api/interno/divergencias/${d.id}/resolver`, { conclusao: 'Cliente pediu para segurar a parcela até a renegociação.' })).status).toBe(200);
     const resolvida = await prisma.divergencia.findUniqueOrThrow({ where: { id: d.id } });
@@ -203,31 +204,32 @@ describe('Bloco 3 — importação de demandas, divergências e conferência', (
     const cliente = await logar('cliente@alfa.test');
     expect((await cliente.get('/api/interno/divergencias')).status).toBe(403);
     expect((await cliente.get('/api/interno/conferencia')).status).toBe(403);
-    // Fiscal sem "visualizar todas" só enxerga a própria carteira, mesmo sem marcar o filtro
-    await prisma.configuracao.create({ data: { chave: 'carteira.fiscalVisualizaTodas', valor: 'false' } });
-    limparCacheConfig();
+    // D252: o Fiscal só enxerga a própria carteira, mesmo sem marcar o filtro (e mesmo pedindo "minhaCarteira=false")
     expect((await bruno.get('/api/interno/divergencias')).body.itens).toHaveLength(0);
-    await prisma.configuracao.delete({ where: { chave: 'carteira.fiscalVisualizaTodas' } });
-    limparCacheConfig();
+    expect((await bruno.get('/api/interno/divergencias?minhaCarteira=false')).body.itens).toHaveLength(0);
   });
 
   describe('área de conferência', () => {
     const item = (trecho: string) => prisma.itemConferencia.findFirstOrThrow({ where: { mensagem: { contains: trecho } } });
 
-    it('lista os pendentes; o fiscal vê os da carteira e os sem empresa', async () => {
+    it('lista os pendentes; o fiscal vê só os da carteira (sem empresa: Gestor e Administrador)', async () => {
       const todos = await gestor.get('/api/interno/conferencia');
       expect(todos.body.total).toBe(4);
+      expect(todos.body.itens.map((i: { mensagem: string }) => i.mensagem).join(' | ')).toContain('Empresa não cadastrada');
       const doBruno = await bruno.get('/api/interno/conferencia?minhaCarteira=true');
       const titulos = doBruno.body.itens.map((i: { mensagem: string }) => i.mensagem).join(' | ');
-      expect(titulos).toContain('Empresa não cadastrada');
+      // D252: linha da importação do Gestor sem empresa reconhecida não é de nenhuma carteira — o Fiscal não vê
+      expect(titulos).not.toContain('Empresa não cadastrada');
       expect(titulos).toContain('não está configurada');
       expect(titulos).not.toContain('mais de uma rotina');
     });
 
     it('descartar exige motivo; a linha descartada aparece como tal ao reimportar', async () => {
       const desconhecida = await item('Empresa não cadastrada');
-      expect((await bruno.post(`/api/interno/conferencia/${desconhecida.id}/descartar`, { motivo: 'x' })).status).toBe(400);
-      expect((await bruno.post(`/api/interno/conferencia/${desconhecida.id}/descartar`, { motivo: 'Empresa encerrada, fora da carteira' })).status).toBe(200);
+      // D252: o Fiscal não opera item sem empresa que não veio de um lote dele (404); o Gestor descarta
+      expect((await bruno.post(`/api/interno/conferencia/${desconhecida.id}/descartar`, { motivo: 'Empresa encerrada, fora da carteira' })).status).toBe(404);
+      expect((await gestor.post(`/api/interno/conferencia/${desconhecida.id}/descartar`, { motivo: 'x' })).status).toBe(400);
+      expect((await gestor.post(`/api/interno/conferencia/${desconhecida.id}/descartar`, { motivo: 'Empresa encerrada, fora da carteira' })).status).toBe(200);
       const previa = await gestor.upload('/api/interno/demandas/importacao/previa', { nome: 'demandas.csv', conteudo: planilha() });
       expect(previa.body.resumo.descartadas).toBe(1);
       expect(await prisma.auditLog.count({ where: { acao: 'conferencia.descartado' } })).toBe(1);
@@ -235,7 +237,8 @@ describe('Bloco 3 — importação de demandas, divergências e conferência', (
 
     it('vincular manualmente aplica a situação; só na carteira; a reimportação usa o vínculo', async () => {
       const ambigua = await item('mais de uma rotina');
-      expect((await bruno.post(`/api/interno/conferencia/${ambigua.id}/vincular`, { rotinaCompetenciaId: ids.estadualAlfa })).status).toBe(403);
+      // D252: item de outra carteira não existe para o Fiscal (404)
+      expect((await bruno.post(`/api/interno/conferencia/${ambigua.id}/vincular`, { rotinaCompetenciaId: ids.estadualAlfa })).status).toBe(404);
       const r = await ana.post(`/api/interno/conferencia/${ambigua.id}/vincular`, { rotinaCompetenciaId: ids.estadualAlfa });
       expect(r.status).toBe(200);
       expect(r.body.resolucao).toContain('Vinculada a Empresa Alfa');

@@ -8,6 +8,7 @@ import type { Paginado } from '../../../lib/tipos';
 import { Alerta, Badge, Botao, CabecalhoPagina, CampoTexto, Carregando, Checkbox, cx, EstadoErro, EstadoVazio, Modal, Paginacao, useToast } from '../../../components/ui';
 import { BadgeStatusRotina } from '../../../components/status';
 import { AcoesArquivo, type ArquivoInfo } from '../../../components/arquivos';
+import { useAuth } from '../../../auth/AuthContext';
 
 interface ItemFila {
   id: string;
@@ -27,6 +28,7 @@ interface ItemFila {
 const PREVIA = /\.(pdf|png|jpe?g|gif|webp)$/i;
 
 export function FilaDocumentos() {
+  const veTudo = useAuth().tem('carteira.visualizarTudo');
   const [busca, setBusca] = useState('');
   const [minha, setMinha] = useState(false);
   const [pagina, setPagina] = useState(1);
@@ -50,7 +52,8 @@ export function FilaDocumentos() {
           <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-texto-terciario" />
           <input className="campo-input pl-9" placeholder="Empresa ou CNPJ" value={busca} onChange={(e) => { setBusca(e.target.value); setPagina(1); }} />
         </div>
-        <Checkbox rotulo="Somente minha carteira" checked={minha} onChange={(e) => { setMinha(e.target.checked); setPagina(1); }} />
+        {/* D252: o Fiscal já vê só a carteira dele; o filtro é de Gestor e Administrador */}
+        {veTudo && <Checkbox rotulo="Somente minha carteira" checked={minha} onChange={(e) => { setMinha(e.target.checked); setPagina(1); }} />}
       </div>
       {isLoading ? (
         <Carregando />

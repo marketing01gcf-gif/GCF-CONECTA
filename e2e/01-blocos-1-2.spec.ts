@@ -102,7 +102,8 @@ test.describe.serial('Blocos 1 e 2 — responsabilidade por grupo, evidência e 
     await expect(page.getByRole('heading', { name: 'Minha carteira — o que fazer hoje' })).toBeVisible();
     await page.getByTestId('menu-principal').getByRole('link', { name: 'Painel de apuração' }).click();
     await expect(page.getByRole('heading', { name: 'Painel de apuração fiscal' })).toBeVisible();
-    await expect(page.getByLabel('Somente minha carteira')).toBeChecked();
+    // D252: o Fiscal vê só a própria carteira, sem o filtro "Somente minha carteira"
+    await expect(page.getByLabel('Somente minha carteira')).toHaveCount(0);
     const cartao = page.getByRole('button', { name: /Prontos para envio/ });
     await expect(cartao.locator('span.text-2xl')).toHaveText('3');
     await print(page, '08-fiscal1-card-prontos-para-envio');

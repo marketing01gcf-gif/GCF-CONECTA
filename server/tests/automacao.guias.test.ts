@@ -152,9 +152,9 @@ describe('8.8 — importar as guias da automação e "Conferir e publicar"', () 
 
   it('tela de conferência: carteira respeitada, CNPJ da guia mascarado e situação do CNPJ', async () => {
     const daAna = (await ana.get('/api/interno/guias-importadas')).body;
-    // A equipe enxerga tudo (como no painel), mas só confere o que é da sua carteira
+    // D252: o Fiscal só recebe as guias da própria carteira (Gestor e Administrador veem todas)
     const porEmpresa = Object.fromEntries(daAna.itens.map((i: { empresa: { razaoSocial: string }; podeOperar: boolean }) => [i.empresa.razaoSocial, i.podeOperar]));
-    expect(porEmpresa).toEqual({ 'Empresa Alfa': true, 'Empresa Beta': false });
+    expect(porEmpresa).toEqual({ 'Empresa Alfa': true });
     const g = daAna.itens.find((i: { empresa: { razaoSocial: string } }) => i.empresa.razaoSocial === 'Empresa Alfa');
     expect(g).toMatchObject({ situacaoCnpj: 'CONFERE', valorCentavos: 123401, competencia: `${MM}/${comp.ano}`, podeOperar: true });
     expect(g.cnpjGuia).toMatch(/^11\.\*\*\*\.\*\*\*\/\*\*\*\*-\d{2}$/);
@@ -169,7 +169,8 @@ describe('8.8 — importar as guias da automação e "Conferir e publicar"', () 
     const r = await bruno.post('/api/interno/guias-importadas/conferir', { entregaIds: [entrega.alfa] });
     expect(r.status).toBe(200);
     expect(r.body.publicadas).toEqual([]);
-    expect(r.body.ignoradas[0].motivo).toContain('fora da sua carteira');
+    // D252: fora da carteira a guia "não existe" — sem título nem empresa na resposta
+    expect(r.body.ignoradas[0]).toMatchObject({ titulo: '—', empresa: '—', motivo: 'Guia não encontrada.' });
     const d = await ana.post(`/api/interno/entregas/${entrega.alfa}/disponibilizar`, { confirmarSugestao: true });
     expect(d.status).toBe(422);
     expect(d.body.erro?.mensagem ?? d.body.mensagem ?? JSON.stringify(d.body)).toContain('Conferir e publicar');

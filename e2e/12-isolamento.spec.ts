@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { pdfDasSintetico, pdfDemo } from '../prisma/seed-util';
 import { calcularDigitosCnpj, formatarCnpj, ocultarCnpj } from '../shared/cnpj';
-import { entrar, print } from './apoio';
+import { apiComo, entrar, print } from './apoio';
 
 /**
  * Isolamento entre empresas — telas. Dados do seed de demonstração (fictícios) e PDFs sintéticos.
@@ -151,7 +151,10 @@ test.describe('Isolamento entre empresas', () => {
     };
     const rotina = painel.itens.find((i) => i.empresa.razaoSocial.includes('Alfa'));
     expect(rotina, 'rotina da Alfa na carteira').toBeTruthy();
-    const beta = (await (await page.request.get('/api/interno/empresas?busca=Empresa Beta')).json()) as { itens: { razaoSocial: string; cnpj: string }[] };
+    // D252: a Beta não é da carteira da Ana — o CNPJ vem de uma sessão do Gestor
+    const gestor = await apiComo('gestor@gcf.local');
+    const beta = (await (await gestor.get('/api/interno/empresas?busca=Empresa Beta')).json()) as { itens: { razaoSocial: string; cnpj: string }[] };
+    await gestor.dispose();
     const cnpjBeta = beta.itens.find((e) => e.razaoSocial.includes('Beta'))!.cnpj;
     const antes = (await (await page.request.get(`/api/interno/rotinas/${rotina!.id}`)).json()) as { entregas: unknown[] };
 

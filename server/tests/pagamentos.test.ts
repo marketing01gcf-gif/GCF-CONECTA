@@ -125,7 +125,8 @@ describe('Pagamento de guias e guia vencida', () => {
   });
 
   it('equipe: fiscal de outra carteira não confere; conferir → confirmar; transições inválidas recusadas', async () => {
-    expect((await bruno.post(`/api/interno/entregas/${guiaAlfa}/pagamento/conferir`)).status).toBe(403);
+    // D252: guia de outra carteira não existe para o Fiscal (404)
+    expect((await bruno.post(`/api/interno/entregas/${guiaAlfa}/pagamento/conferir`)).status).toBe(404);
     expect((await respAlfa.post(`/api/interno/entregas/${guiaAlfa}/pagamento/conferir`)).status).toBe(403);
     expect((await ana.post(`/api/interno/entregas/${guiaAlfa}/pagamento/conferir`)).body.status).toBe('CONFERIDO');
     const de2 = await ana.post(`/api/interno/entregas/${guiaAlfa}/pagamento/conferir`);
@@ -206,10 +207,11 @@ describe('Pagamento de guias e guia vencida', () => {
     const det = await respBeta.get(`/api/cliente/empresas/${beta.id}/rotinas/${rotinaBeta}`);
     expect(det.body.entregas[0].pagamento.pedidoNovaGuiaEm).not.toBeNull();
 
-    // Pedidos na visão da equipe: Bruno vê; Ana, filtrando a própria carteira, não
+    // Pedidos na visão da equipe: Bruno vê; Ana não (D252: nem desmarcando a carteira) e o encerrar responde 404
     expect((await bruno.get('/api/interno/pedidos-cliente')).body).toHaveLength(1);
     expect((await ana.get('/api/interno/pedidos-cliente?minhaCarteira=true')).body).toHaveLength(0);
-    expect((await ana.post(`/api/interno/pedidos-cliente/${p.body.pedido.id}/encerrar`, { resposta: 'Não é da minha carteira' })).status).toBe(403);
+    expect((await ana.get('/api/interno/pedidos-cliente?minhaCarteira=false')).body).toHaveLength(0);
+    expect((await ana.post(`/api/interno/pedidos-cliente/${p.body.pedido.id}/encerrar`, { resposta: 'Não é da minha carteira' })).status).toBe(404);
   });
 
   it('nova guia na mesma rotina SUBSTITUI a anterior: histórico preservado, pedido atendido, guia antiga bloqueada', async () => {

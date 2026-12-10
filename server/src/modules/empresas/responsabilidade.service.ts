@@ -2,6 +2,7 @@ import type { Request } from 'express';
 import { prisma, type Tx } from '../../lib/prisma';
 import { AppError, erro } from '../../lib/erros';
 import { auditar } from '../auditoria/auditoria.service';
+import { filtroCarteira } from '../acesso/acesso.service';
 
 /**
  * Responsabilidade por grupo empresarial (Bloco 1).
@@ -592,15 +593,38 @@ export interface ResumoGrupo {
   _count: { empresas: number };
 }
 
-/** Grupos com o resumo de responsabilidade. "Dividido" = mais de um responsável (grupo + empresas ativas). */
-export async function resumoGrupos(f: { divididos?: boolean } = {}): Promise<ResumoGrupo[]> {
+/**
+ * Grupos com o resumo de responsabilidade. "Dividido" = mais de um responsável (grupo + empresas ativas).
+ * `somenteCarteiraDe` (D252, Fiscal): só os grupos com empresa da carteira dele, contando só essas empresas e sem
+ * mostrar a divisão entre outros responsáveis.
+ */
+export async function resumoGrupos(f: { divididos?: boolean; somenteCarteiraDe?: string } = {}): Promise<ResumoGrupo[]> {
+  const eu = f.somenteCarteiraDe;
+  const daCarteira = eu ? filtroCarteira(eu, false) : {};
   const grupos = await prisma.grupoEmpresarial.findMany({
+    where: eu ? { empresas: { some: daCarteira } } : {},
     include: {
       responsavelFiscal: { select: { id: true, nome: true } },
-      empresas: { select: { ativa: true, responsavelExcecao: true, responsavelFiscal: { select: { id: true, nome: true } } } },
+      empresas: { where: daCarteira, select: { ativa: true, responsavelExcecao: true, responsavelFiscal: { select: { id: true, nome: true } } } },
     },
     orderBy: { nome: 'asc' },
   });
+  if (eu) {
+    const proprio = await prisma.usuario.findUnique({ where: { id: eu }, select: { id: true, nome: true } });
+    return grupos.map((g) => {
+      const ativas = g.empresas.filter((x) => x.ativa).length;
+      return {
+        id: g.id,
+        nome: g.nome,
+        responsavelFiscal: g.responsavelFiscal,
+        empresas: g.empresas.length,
+        responsaveis: proprio ? [{ ...proprio, empresas: ativas }] : [],
+        dividido: false,
+        excecoes: g.empresas.filter((e) => e.responsavelExcecao).length,
+        _count: { empresas: g.empresas.length },
+      };
+    });
+  }
   const lista = grupos.map((g) => {
     const mapa = new Map<string, { id: string | null; nome: string; empresas: number }>();
     if (g.responsavelFiscal) mapa.set(g.responsavelFiscal.id, { ...g.responsavelFiscal, empresas: 0 });

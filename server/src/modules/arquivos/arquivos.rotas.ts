@@ -4,7 +4,7 @@ import { erro } from '../../lib/erros';
 import { zBoolQuery, validar, z } from '../../lib/validacao';
 import { requireCap } from '../../middleware/autenticacao';
 import { requireEmpresaAccess } from '../../middleware/empresaAcesso';
-import { podeOperarEmpresa } from '../acesso/acesso.service';
+import { arquivoNaCarteira, restritoACarteira } from '../acesso/acesso.service';
 import { auditar } from '../auditoria/auditoria.service';
 import { enviarArquivo } from './arquivos.service';
 import { registrarAcessoArquivoCliente } from '../entregas/entregas.service';
@@ -66,8 +66,8 @@ export const rotasArquivosInterno = Router();
 rotasArquivosInterno.get('/arquivos/:id', requireCap('arquivo.baixar'), async (req, res) => {
   const arquivo = await prisma.arquivo.findUnique({ where: { id: String(req.params.id) } });
   if (!arquivo) throw erro.naoEncontrado('Arquivo não encontrado.');
-  const visualizaTudo = req.auth!.capacidades.has('carteira.visualizarTudo');
-  if (!visualizaTudo && !(await podeOperarEmpresa(req.auth!.usuario, arquivo.empresaId))) throw erro.naoEncontrado('Arquivo não encontrado.');
+  // D252: arquivo de outra carteira (inclusive de rotina de outro Fiscal na mesma empresa) não existe para o Fiscal
+  if (restritoACarteira(req) && !(await arquivoNaCarteira(req.auth!.usuario, arquivo.id))) throw erro.naoEncontrado('Arquivo não encontrado.');
   const { inline } = validar(zInline, req.query);
   await enviarArquivo(req, res, arquivo, inline);
 });

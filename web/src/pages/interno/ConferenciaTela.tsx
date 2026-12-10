@@ -15,10 +15,11 @@ type AbaConferencia = 'guias' | 'documentos';
  * O endereço antigo /interno/conferencia/guias leva à primeira aba, com os mesmos filtros.
  */
 export function ConferenciaTela() {
-  const { tem, sessao } = useAuth();
+  const { tem } = useAuth();
   const [sp, setSp] = useSearchParams();
   const abas: { id: AbaConferencia; rotulo: string; testid: string }[] = [];
-  const minhaCarteira = sessao?.usuario.perfilInterno === 'FISCAL';
+  // D252: a contagem do Fiscal já vem só da carteira dele (o servidor garante)
+  const minhaCarteira = false;
 
   // Contagens das abas (a de guias usa a mesma consulta da aba, sem filtro de lote/rotina)
   const guias = useQuery({

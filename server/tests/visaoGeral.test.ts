@@ -174,17 +174,12 @@ describe('Bloco 7 — visão geral (operação e gestão) e painel do cliente', 
     expect(v.operacao.pagamentosAConferir.map((p: { titulo: string }) => p.titulo)).toEqual(['DAS Beta']);
     expect(JSON.stringify(v)).not.toContain('Empresa Gama');
 
-    // Configuração padrão: o Fiscal pode desmarcar a carteira e ver a operação do escritório (nunca a gestão)
-    const tudo = await visao(ana, '&minhaCarteira=false');
-    expect(tudo.operacao.escopo).toBe('ESCRITORIO');
-    expect(tudo.operacao.cartoes.empresas).toBe(3);
-    expect(tudo.gestao).toBeNull();
-    // Com "carteira.fiscalVisualizaTodas" desligada, fica na carteira mesmo pedindo o escritório
-    expect((await admin.put('/api/interno/configuracoes/carteira.fiscalVisualizaTodas', { valor: false })).status).toBe(200);
-    const restrito = await visao(await logar('ana@gcf.test'), '&minhaCarteira=false');
+    // D252: o Fiscal fica na própria carteira mesmo pedindo o escritório (nunca a gestão); a configuração antiga saiu
+    const restrito = await visao(ana, '&minhaCarteira=false');
     expect(restrito.operacao.escopo).toBe('CARTEIRA');
     expect(restrito.operacao.cartoes.empresas).toBe(2);
-    expect((await admin.put('/api/interno/configuracoes/carteira.fiscalVisualizaTodas', { valor: true })).status).toBe(200);
+    expect(restrito.gestao).toBeNull();
+    expect((await admin.put('/api/interno/configuracoes/carteira.fiscalVisualizaTodas', { valor: true })).status).toBe(404);
 
     const b = await visao(bruno, '&minhaCarteira=true');
     expect(b.operacao.cartoes.empresas).toBe(1);

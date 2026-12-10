@@ -4,10 +4,13 @@ import { api, qs } from '../../lib/api';
 import { CabecalhoPagina, Checkbox, EstadoErro } from '../../components/ui';
 import { Calendario, periodoDaGrade, useMesCalendario, type EventoCalendario } from '../../components/Calendario';
 import { useEquipe } from './Empresas';
+import { useAuth } from '../../auth/AuthContext';
 
 export function CalendarioInterno() {
   const m = useMesCalendario();
   const { de, ate } = periodoDaGrade(m.ano, m.mes);
+  // D252: o Fiscal vê só a própria carteira (o servidor garante) e não tem os filtros "Responsável" e "Minha carteira"
+  const veTudo = useAuth().tem('carteira.visualizarTudo');
   const [minhaCarteira, setMinhaCarteira] = useState(false);
   const [somentePendentes, setSomentePendentes] = useState(true);
   const [responsavelId, setResponsavelId] = useState('');
@@ -35,15 +38,19 @@ export function CalendarioInterno() {
           linkDoEvento={(e) => `/interno/rotinas/${e.rotinaId}`}
           extraCabecalho={
             <>
-              <select className="campo-input w-44 py-1 text-xs" aria-label="Responsável" value={responsavelId} onChange={(e) => setResponsavelId(e.target.value)}>
-                <option value="">Todos os responsáveis</option>
-                {(equipe.data ?? []).map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.nome}
-                  </option>
-                ))}
-              </select>
-              <Checkbox rotulo="Minha carteira" checked={minhaCarteira} onChange={(e) => setMinhaCarteira(e.target.checked)} />
+              {veTudo && (
+                <>
+                  <select className="campo-input w-44 py-1 text-xs" aria-label="Responsável" value={responsavelId} onChange={(e) => setResponsavelId(e.target.value)}>
+                    <option value="">Todos os responsáveis</option>
+                    {(equipe.data ?? []).map((u) => (
+                      <option key={u.id} value={u.id}>
+                        {u.nome}
+                      </option>
+                    ))}
+                  </select>
+                  <Checkbox rotulo="Minha carteira" checked={minhaCarteira} onChange={(e) => setMinhaCarteira(e.target.checked)} />
+                </>
+              )}
               <Checkbox rotulo="Só pendentes" checked={somentePendentes} onChange={(e) => setSomentePendentes(e.target.checked)} />
             </>
           }

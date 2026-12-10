@@ -4,8 +4,7 @@ import { prisma } from '../../lib/prisma';
 export const CONFIG_PADRAO = {
   /** Exige MFA (TOTP) para todos os usuários internos */
   'mfa.obrigatorioInternos': false,
-  /** Fiscal visualiza (sem operar) empresas fora da própria carteira */
-  'carteira.fiscalVisualizaTodas': true,
+  // D252: "carteira.fiscalVisualizaTodas" saiu — o Fiscal vê só a própria carteira (o registro antigo no banco é ignorado)
   /** Dias de antecedência para alertas de prazo e vencimento */
   'alertas.diasAntecedencia': 3,
   /** Abre automaticamente a competência anterior no dia 1º de cada mês */
@@ -31,7 +30,6 @@ type ValorConfig<K extends ChaveConfig> = (typeof CONFIG_PADRAO)[K] extends bool
 
 export const DESCRICAO_CONFIG: Record<ChaveConfig, string> = {
   'mfa.obrigatorioInternos': 'Exigir autenticação em dois fatores (MFA) para a equipe interna',
-  'carteira.fiscalVisualizaTodas': 'Fiscal pode visualizar empresas fora da própria carteira (sem operar)',
   'alertas.diasAntecedencia': 'Dias de antecedência para alertas de prazo e vencimento',
   'competencia.aberturaAutomatica': 'Abrir automaticamente a competência anterior no dia 1º de cada mês',
   'retencao.anosArquivos': 'Prazo de guarda dos arquivos (anos)',

@@ -277,7 +277,7 @@ export async function atualizarEmpresa(req: Request | undefined, id: string, ent
 
 // ─────────── Grupos empresariais ───────────
 
-export async function listarGrupos(f: { divididos?: boolean } = {}) {
+export async function listarGrupos(f: { divididos?: boolean; somenteCarteiraDe?: string } = {}) {
   return resumoGrupos(f);
 }
 

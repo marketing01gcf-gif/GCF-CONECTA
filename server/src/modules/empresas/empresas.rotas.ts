@@ -3,7 +3,7 @@ import { validar, z, zBoolQuery, zCnpj, zId, zPaginacao, zTextoOpcional } from '
 import { requireCap } from '../../middleware/autenticacao';
 import { erro } from '../../lib/erros';
 import { PREFERENCIAS_ENTREGA, REGIMES, UFS } from '../../../../shared/dominio';
-import { podeOperarEmpresa } from '../acesso/acesso.service';
+import { exigirEmpresaVisivel, podeOperarEmpresa, restritoACarteira } from '../acesso/acesso.service';
 import { prisma } from '../../lib/prisma';
 import * as empresas from './empresas.service';
 import * as importacao from './importacao.service';
@@ -47,10 +47,9 @@ const zDivisao = z.object({
 
 export const rotasEmpresasInterno = Router();
 
-/** Fiscal sem "visualizar tudo" só enxerga empresas da própria carteira (404 nas demais). */
+/** D252: o Fiscal só enxerga empresas da própria carteira (404 nas demais). */
 async function exigirVisibilidadeEmpresa(req: Request, empresaId: string) {
-  const visualizaTudo = req.auth!.capacidades.has('carteira.visualizarTudo');
-  if (!visualizaTudo && !(await podeOperarEmpresa(req.auth!.usuario, empresaId))) throw erro.naoEncontrado('Empresa não encontrada.');
+  await exigirEmpresaVisivel(req, empresaId);
 }
 
 rotasEmpresasInterno.get('/empresas', requireCap('empresa.visualizar'), async (req, res) => {
@@ -67,7 +66,9 @@ rotasEmpresasInterno.get('/empresas', requireCap('empresa.visualizar'), async (r
     }),
     req.query,
   );
-  res.json(await empresas.listarEmpresas(f, req.auth!.usuario, req.auth!.capacidades.has('carteira.visualizarTudo')));
+  // D252: o Fiscal fica sempre na própria carteira; o filtro de responsável é só de Gestor e Administrador
+  if (restritoACarteira(req)) f.responsavelId = undefined;
+  res.json(await empresas.listarEmpresas(f, req.auth!.usuario, !restritoACarteira(req)));
 });
 
 // ─── Importação em massa (CSV/XLSX) ───
@@ -139,7 +140,8 @@ rotasEmpresasInterno.patch('/empresas/:id', requireCap('empresa.gerenciar'), asy
 // ─── Grupos empresariais ───
 rotasEmpresasInterno.get('/grupos', requireCap('empresa.visualizar'), async (req, res) => {
   const { divididos } = validar(z.object({ divididos: zBoolQuery }), req.query);
-  res.json(await empresas.listarGrupos({ divididos }));
+  // D252: o Fiscal vê só os grupos com empresa da carteira dele (e só essas empresas na contagem)
+  res.json(await empresas.listarGrupos({ divididos, somenteCarteiraDe: restritoACarteira(req) ? req.auth!.usuario.id : undefined }));
 });
 
 rotasEmpresasInterno.get('/grupos/:id', requireCap('empresa.visualizar'), async (req, res) => {
@@ -164,12 +166,16 @@ rotasEmpresasInterno.get('/grupos/:id', requireCap('empresa.visualizar'), async 
     },
   });
   if (!g) throw erro.naoEncontrado('Grupo não encontrado.');
-  // Fiscal sem "visualizar tudo": só vê grupos em que responde pelo grupo ou por alguma empresa
-  if (!req.auth!.capacidades.has('carteira.visualizarTudo')) {
-    const usuarioId = req.auth!.usuario.id;
-    let visivel = g.responsavelFiscalId === usuarioId;
-    for (const e of g.empresas) if (!visivel && (await podeOperarEmpresa(req.auth!.usuario, e.id))) visivel = true;
-    if (!visivel) throw erro.naoEncontrado('Grupo não encontrado.');
+  if (restritoACarteira(req)) {
+    // D252: o Fiscal só vê o grupo se tiver empresa dele no grupo — e, no grupo, só as empresas e o histórico da carteira dele
+    const eu = req.auth!.usuario.id;
+    const visiveis: typeof g.empresas = [];
+    for (const e of g.empresas) if (await podeOperarEmpresa(req.auth!.usuario, e.id)) visiveis.push(e);
+    if (visiveis.length === 0) throw erro.naoEncontrado('Grupo não encontrado.');
+    const ids = new Set(visiveis.map((e) => e.id));
+    const resumo = (await responsabilidade.resumoGrupos({ somenteCarteiraDe: eu })).find((x) => x.id === id);
+    const historico = (await responsabilidade.historicoGrupo(id)).filter((h) => (h.empresaId ? ids.has(h.empresaId) : h.anteriorId === eu || h.novoId === eu));
+    return res.json({ ...g, empresas: visiveis, responsaveis: resumo?.responsaveis ?? [], dividido: false, historico });
   }
   const resumo = (await responsabilidade.resumoGrupos()).find((x) => x.id === id);
   res.json({ ...g, responsaveis: resumo?.responsaveis ?? [], dividido: resumo?.dividido ?? false, historico: await responsabilidade.historicoGrupo(id) });

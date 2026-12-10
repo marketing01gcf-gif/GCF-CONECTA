@@ -3,11 +3,14 @@ import { validar, z, zEmail, zPaginacao } from '../../lib/validacao';
 import { requireCap } from '../../middleware/autenticacao';
 import { PERFIS_INTERNOS, STATUS_USUARIO, TIPOS_USUARIO } from '../../../../shared/dominio';
 import * as usuarios from './usuarios.service';
+import { restritoACarteira } from '../acesso/acesso.service';
 
 export const rotasUsuarios = Router();
 
-rotasUsuarios.get('/equipe', async (_req, res) => {
-  res.json(await usuarios.listarEquipe());
+rotasUsuarios.get('/equipe', async (req, res) => {
+  const equipe = await usuarios.listarEquipe();
+  // D252: o Fiscal não escolhe nem filtra por outro responsável — a lista dele traz só ele mesmo
+  res.json(restritoACarteira(req) ? equipe.filter((u) => u.id === req.auth!.usuario.id) : equipe);
 });
 
 rotasUsuarios.get('/usuarios', requireCap('usuario.visualizar'), async (req, res) => {

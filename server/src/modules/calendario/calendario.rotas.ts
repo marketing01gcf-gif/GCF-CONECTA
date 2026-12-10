@@ -3,6 +3,7 @@ import { validar, z, zBoolQuery, zDataDia, zId } from '../../lib/validacao';
 import { requireCap } from '../../middleware/autenticacao';
 import { requireEmpresaAccess } from '../../middleware/empresaAcesso';
 import { calendarioCliente, calendarioInterno } from './calendario.service';
+import { restritoACarteira } from '../acesso/acesso.service';
 
 const zPeriodo = z.object({ de: zDataDia, ate: zDataDia });
 
@@ -15,5 +16,7 @@ rotasCalendarioCliente.get('/empresas/:empresaId/calendario', requireEmpresaAcce
 export const rotasCalendarioInterno = Router();
 rotasCalendarioInterno.get('/calendario', requireCap('calendario.visualizar'), async (req, res) => {
   const f = validar(zPeriodo.extend({ responsavelId: zId.optional(), minhaCarteira: zBoolQuery, somentePendentes: zBoolQuery }), req.query);
-  res.json(await calendarioInterno(req.auth!.usuario.id, req.auth!.capacidades.has('carteira.visualizarTudo'), f));
+  // D252: o Fiscal fica sempre na própria carteira; o filtro de responsável é só de Gestor e Administrador
+  if (restritoACarteira(req)) f.responsavelId = undefined;
+  res.json(await calendarioInterno(req.auth!.usuario.id, !restritoACarteira(req), f));
 });

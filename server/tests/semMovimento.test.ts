@@ -162,7 +162,8 @@ describe('8.11 — empresa sem movimento', () => {
 
   it('marcação manual na rotina: com motivo, auditada, só na carteira; prevalece sobre o arquivo; sem repetir aviso da mesma sequência', async () => {
     // Bruno não tem a Alfa na carteira; motivo é obrigatório
-    expect((await bruno.post(`/api/interno/rotinas/${ids.rotinaA07}/movimento`, { semMovimento: true, motivo: 'Cliente informou.' })).status).toBe(403);
+    // D252: rotina de outra carteira não existe para o Fiscal (404)
+    expect((await bruno.post(`/api/interno/rotinas/${ids.rotinaA07}/movimento`, { semMovimento: true, motivo: 'Cliente informou.' })).status).toBe(404);
     expect((await ana.post(`/api/interno/rotinas/${ids.rotinaA07}/movimento`, { semMovimento: true, motivo: '' })).status).toBe(400);
 
     const r = await ana.post(`/api/interno/rotinas/${ids.rotinaA07}/movimento`, { semMovimento: true, motivo: 'Cliente informou que não faturou em julho.' });

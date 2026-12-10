@@ -170,7 +170,7 @@ export function ConferirGuias() {
                       </p>
                       <div className="mt-1 flex flex-wrap gap-1">
                         <SituacaoCnpj g={g} />
-                        {!g.podeOperar && <Badge cor="cinza">Fora da sua carteira</Badge>}
+                        {/* D252: o selo "Fora da sua carteira" saiu — o Fiscal só recebe guias da carteira dele */}
                         {g.rotina.status === 'AGUARDANDO_CLIENTE' && <Badge cor="ambar">Rotina aguardando o cliente</Badge>}
                       </div>
                     </button>

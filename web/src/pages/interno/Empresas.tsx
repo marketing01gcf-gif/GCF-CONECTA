@@ -153,7 +153,8 @@ export function Empresas() {
           <option value="false">Inativas</option>
           <option value="">Todas</option>
         </CampoSelect>
-        <Checkbox rotulo="Somente minha carteira" checked={f.minhaCarteira} onChange={(e) => set('minhaCarteira', e.target.checked)} className="pb-2" />
+        {/* D252: o Fiscal já vê só a carteira dele; o filtro é de Gestor e Administrador */}
+        {tem('carteira.visualizarTudo') && <Checkbox rotulo="Somente minha carteira" checked={f.minhaCarteira} onChange={(e) => set('minhaCarteira', e.target.checked)} className="pb-2" />}
         <Checkbox
           rotulo="Agrupar por grupo"
           checked={f.agrupar}

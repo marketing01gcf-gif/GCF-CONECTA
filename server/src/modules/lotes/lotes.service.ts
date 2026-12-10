@@ -585,7 +585,43 @@ export async function adicionarArquivos(req: Request, loteId: string, arquivos: 
   const ctx: ContextoLote = { loteId, usuarioId: req.auth!.usuario.id, req, padroes: await carregarPadroes() };
   const resultados: ResultadoArquivo[] = [];
   for (const a of arquivos) resultados.push(await processarArquivo(ctx, a));
-  return { resultados, lote: await prisma.loteDocumentos.findUniqueOrThrow({ where: { id: loteId } }) };
+  return { resultados: await ocultarForaDaCarteira(req, resultados), lote: await prisma.loteDocumentos.findUniqueOrThrow({ where: { id: loteId } }) };
+}
+
+const TEXTO_OUTRA_CARTEIRA = 'Documento identificado para uma empresa de outra carteira: segue para a conferência do responsável.';
+
+/** D252: rotinas (dentre as informadas) que estão na carteira do Fiscal. */
+async function rotinasDaCarteira(usuarioId: string, rotinaIds: string[]) {
+  if (!rotinaIds.length) return new Set<string>();
+  const doFiscal = { OR: [{ responsavelId: usuarioId }, { empresa: { responsavelFiscalId: usuarioId } }] };
+  const r = await prisma.rotinaCompetencia.findMany({ where: { AND: [{ id: { in: rotinaIds } }, doFiscal] }, select: { id: true } });
+  return new Set(r.map((x) => x.id));
+}
+
+/**
+ * D252: o Fiscal envia um lote e o sistema pode identificar documento de empresa de OUTRA carteira (ele segue para
+ * a conferência do responsável). Para quem enviou, o resultado não mostra a empresa nem a rotina de fora da carteira.
+ */
+async function ocultarForaDaCarteira(req: Request, resultados: ResultadoArquivo[]): Promise<ResultadoArquivo[]> {
+  if (req.auth!.capacidades.has('carteira.visualizarTudo')) return resultados;
+  const eu = req.auth!.usuario.id;
+  const entregas = await prisma.entrega.findMany({ where: { id: { in: resultados.map((r) => r.entregaId).filter((x): x is string => !!x) } }, select: { id: true, rotinaCompetenciaId: true } });
+  const itens = await prisma.itemConferencia.findMany({ where: { id: { in: resultados.map((r) => r.itemId).filter((x): x is string => !!x) } }, select: { id: true, empresaId: true, rotinaCompetenciaId: true } });
+  const minhas = await rotinasDaCarteira(eu, [...entregas.map((e) => e.rotinaCompetenciaId), ...itens.map((i) => i.rotinaCompetenciaId).filter((x): x is string => !!x)]);
+  const empresasMinhas = new Set(
+    (await prisma.empresa.findMany({ where: { id: { in: itens.map((i) => i.empresaId).filter((x): x is string => !!x) }, OR: [{ responsavelFiscalId: eu }, { rotinas: { some: { responsavelId: eu, ativa: true } } }] }, select: { id: true } })).map((e) => e.id),
+  );
+  const rotinaDaEntrega = new Map(entregas.map((e) => [e.id, e.rotinaCompetenciaId]));
+  const itemPorId = new Map(itens.map((i) => [i.id, i]));
+  return resultados.map((r) => {
+    let fora = false;
+    if (r.entregaId) fora = !minhas.has(rotinaDaEntrega.get(r.entregaId) ?? '');
+    else if (r.itemId) {
+      const i = itemPorId.get(r.itemId);
+      fora = !!i && (i.rotinaCompetenciaId ? !minhas.has(i.rotinaCompetenciaId) : !!i.empresaId && !empresasMinhas.has(i.empresaId));
+    }
+    return fora ? { ...r, empresa: 'Outra carteira', rotina: null, mensagem: TEXTO_OUTRA_CARTEIRA } : r;
+  });
 }
 
 /** Fonte ZIP: lista as entradas (com limites contra arquivos "bomba"). */
@@ -623,7 +659,7 @@ export async function adicionarZip(req: Request, loteId: string, conteudo: Buffe
   const ctx: ContextoLote = { loteId, usuarioId: req.auth!.usuario.id, req, padroes: await carregarPadroes() };
   const resultados: ResultadoArquivo[] = [];
   for await (const a of fonteZip(conteudo, nome).listar()) resultados.push(await processarArquivo(ctx, a));
-  return { resultados, lote: await prisma.loteDocumentos.findUniqueOrThrow({ where: { id: loteId } }) };
+  return { resultados: await ocultarForaDaCarteira(req, resultados), lote: await prisma.loteDocumentos.findUniqueOrThrow({ where: { id: loteId } }) };
 }
 
 export async function concluirLote(req: Request | null, loteId: string) {
@@ -691,8 +727,14 @@ export async function obterLote(req: Request, id: string) {
     },
   });
   if (!lote) throw erro.naoEncontrado('Lote não encontrado.');
-  if (!req.auth!.capacidades.has('carteira.visualizarTudo') && lote.enviadoPorId !== req.auth!.usuario.id) throw erro.naoEncontrado('Lote não encontrado.');
-  return lote;
+  if (req.auth!.capacidades.has('carteira.visualizarTudo')) return lote;
+  if (lote.enviadoPorId !== req.auth!.usuario.id) throw erro.naoEncontrado('Lote não encontrado.');
+  // D252: no lote do próprio Fiscal, documento que foi para outra carteira aparece sem empresa e sem título
+  const minhas = await rotinasDaCarteira(req.auth!.usuario.id, lote.entregas.map((e) => e.rotinaCompetenciaId));
+  return {
+    ...lote,
+    entregas: lote.entregas.map((e) => (minhas.has(e.rotinaCompetenciaId) ? e : { ...e, titulo: TEXTO_OUTRA_CARTEIRA, empresa: { razaoSocial: 'Outra carteira' } })),
+  };
 }
 
 // ─────────── Conferência de documentos (vincular / reprocessar / ver arquivo) ───────────

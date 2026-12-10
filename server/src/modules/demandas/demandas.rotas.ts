@@ -8,6 +8,7 @@ import { GRAVIDADES, MOTIVOS_CONFERENCIA, ORIGENS_CONFERENCIA, TIPOS_DIVERGENCIA
 import { listarDivergencias } from '../divergencias/divergencias.consulta';
 import { resolverDivergencia } from '../divergencias/divergencias.acoes';
 import * as conferencia from '../conferencia/conferencia.service';
+import { exigirEmpresaVisivel, restritoACarteira } from '../acesso/acesso.service';
 
 /** Montado em /api/interno: importação de demandas, divergências e área de conferência (Bloco 3). */
 export const rotasGestorFiscal = Router();
@@ -54,7 +55,9 @@ rotasGestorFiscal.get('/divergencias', requireCap('painel.visualizar'), async (r
     }),
     req.query,
   );
-  res.json(await listarDivergencias(req.auth!.usuario.id, req.auth!.capacidades.has('carteira.visualizarTudo'), f));
+  // D252: o Fiscal fica sempre na própria carteira; o filtro de responsável é só de Gestor e Administrador
+  if (restritoACarteira(req)) f.responsavelId = undefined;
+  res.json(await listarDivergencias(req.auth!.usuario.id, !restritoACarteira(req), f));
 });
 
 rotasGestorFiscal.post('/divergencias/:id/resolver', requireCap('divergencia.resolver'), async (req, res) => {
@@ -75,12 +78,14 @@ rotasGestorFiscal.get('/conferencia', requireCap('conferencia.operar'), async (r
     }),
     req.query,
   );
-  res.json(await conferencia.listarConferencia(req.auth!.usuario.id, req.auth!.capacidades.has('carteira.visualizarTudo'), f));
+  res.json(await conferencia.listarConferencia(req.auth!.usuario.id, !restritoACarteira(req), f));
 });
 
 rotasGestorFiscal.get('/conferencia/opcoes-vinculo', requireCap('conferencia.operar'), async (req, res) => {
   const f = validar(z.object({ empresaId: zId, competencia: zCompetencia.optional() }), req.query);
-  res.json(await conferencia.opcoesVinculo(f.empresaId, f.competencia));
+  // D252: empresa fora da carteira → 404; na empresa, só as rotinas da carteira do Fiscal
+  await exigirEmpresaVisivel(req, f.empresaId);
+  res.json(await conferencia.opcoesVinculo(f.empresaId, f.competencia, restritoACarteira(req) ? req.auth!.usuario.id : undefined));
 });
 
 rotasGestorFiscal.post('/conferencia/reprocessar', requireCap('conferencia.operar'), async (req, res) => {

@@ -40,7 +40,7 @@ const PARAMS = ['status', 'origem', 'motivo', 'busca', 'minhaCarteira'] as const
 type Param = (typeof PARAMS)[number];
 
 export function Conferencia() {
-  const { sessao } = useAuth();
+  const { tem } = useAuth();
   const [sp, setSp] = useSearchParams();
   const [pagina, setPagina] = useState(1);
   const [acao, setAcao] = useState<{ tipo: 'vincular' | 'descartar'; item: ItemConferencia } | null>(null);
@@ -48,7 +48,9 @@ export function Conferencia() {
   const toast = useToast();
   const f = Object.fromEntries(PARAMS.map((k) => [k, sp.get(k) ?? ''])) as Record<Param, string>;
   const status = f.status === 'RESOLVIDO' ? 'RESOLVIDO' : 'PENDENTE';
-  const minhaCarteira = f.minhaCarteira ? f.minhaCarteira === 'true' : sessao?.usuario.perfilInterno === 'FISCAL';
+  // D252: o Fiscal vê só a própria carteira (o servidor garante) e não tem o filtro "Minha carteira"
+  const veTudo = tem('carteira.visualizarTudo');
+  const minhaCarteira = veTudo && f.minhaCarteira === 'true';
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['interno', 'conferencia', f, minhaCarteira, pagina],
     queryFn: () => api.get<Resposta>(`/interno/conferencia${qs({ ...f, status, minhaCarteira: minhaCarteira ? 'true' : '', pagina, porPagina: 30 })}`),
@@ -120,7 +122,7 @@ export function Conferencia() {
             </option>
           ))}
         </select>
-        <Checkbox rotulo="Somente minha carteira" checked={minhaCarteira} onChange={(e) => definir({ minhaCarteira: e.target.checked ? 'true' : 'false' })} className="pt-2" />
+        {veTudo && <Checkbox rotulo="Somente minha carteira" checked={minhaCarteira} onChange={(e) => definir({ minhaCarteira: e.target.checked ? 'true' : 'false' })} className="pt-2" />}
       </div>
       <div className="rounded-xl border border-borda bg-superficie">
         {isLoading ? (

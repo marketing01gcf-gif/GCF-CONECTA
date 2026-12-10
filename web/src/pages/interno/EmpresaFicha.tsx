@@ -57,10 +57,10 @@ export function EmpresaFicha() {
         }
         titulo={e.razaoSocial}
         subtitulo={
-          (!e.ativa || !e.podeOperar) && (
+          // D252: o selo "Fora da sua carteira" saiu — o Fiscal só abre empresas da carteira dele (as demais dão 404)
+          !e.ativa && (
             <span className="flex flex-wrap items-center gap-2">
-              {!e.ativa && <Badge>Inativa</Badge>}
-              {!e.podeOperar && <Badge cor="ambar">Fora da sua carteira (somente leitura)</Badge>}
+              <Badge>Inativa</Badge>
             </span>
           )
         }

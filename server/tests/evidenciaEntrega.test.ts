@@ -84,12 +84,13 @@ describe('Evidência, preparação e rastreio da entrega', () => {
   });
 
   it('fiscal de outra carteira não ajusta nem disponibiliza', async () => {
-    expect((await bruno.patch(`/api/interno/entregas/${entregaPronta}`, { valorCentavos: 100 })).status).toBe(403);
+    // D252: entrega de outra carteira não existe para o Fiscal (404) — nem título nem empresa na resposta
+    expect((await bruno.patch(`/api/interno/entregas/${entregaPronta}`, { valorCentavos: 100 })).status).toBe(404);
     const r = await bruno.post(`/api/interno/entregas/${entregaPronta}/disponibilizar`, { confirmarSugestao: true });
-    expect(r.status).toBe(422);
-    expect(r.body.erro).toContain('fora da sua carteira');
+    expect(r.status).toBe(404);
     const lote = await bruno.post('/api/interno/entregas/disponibilizar', { rotinaIds: [rotinaAlfa], confirmarSugestoes: true });
     expect(lote.body).toMatchObject({ disponibilizadas: 0 });
+    expect(JSON.stringify(lote.body)).not.toContain('Alfa');
     expect((await prisma.entrega.findUniqueOrThrow({ where: { id: entregaPronta } })).disponibilizadaEm).toBeNull();
     // Cliente não usa as rotas internas
     expect((await cliAlfa.post('/api/interno/entregas/disponibilizar', { rotinaIds: [rotinaAlfa] })).status).toBe(403);

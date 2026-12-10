@@ -58,7 +58,7 @@ describe('Rotinas, competência, publicação e confirmação', () => {
     expect(await prisma.historicoStatus.count({ where: { rotinaCompetenciaId: rc.id } })).toBe(1);
   });
 
-  it('painel lista a rotina e o fiscal fora da carteira só visualiza', async () => {
+  it('painel lista a rotina e o fiscal fora da carteira não a vê (D252)', async () => {
     const p = await fiscalA.get('/api/interno/painel?competencia=2026-11');
     expect(p.status).toBe(200);
     expect(p.body.itens).toHaveLength(1);
@@ -66,10 +66,10 @@ describe('Rotinas, competência, publicação e confirmação', () => {
 
     const minhaB = await fiscalB.get('/api/interno/painel?competencia=2026-11&minhaCarteira=true');
     expect(minhaB.body.itens).toHaveLength(0);
-    const det = await fiscalB.get(`/api/interno/rotinas/${rotinaAlfaId}`);
-    expect(det.status).toBe(200);
-    expect(det.body.podeOperar).toBe(false);
-    expect((await fiscalB.post(`/api/interno/rotinas/${rotinaAlfaId}/status`, { para: 'EM_ANDAMENTO' })).status).toBe(403);
+    // D252: nem desmarcando a carteira o Fiscal B vê a rotina do A; o detalhe e as ações respondem 404
+    expect((await fiscalB.get('/api/interno/painel?competencia=2026-11&minhaCarteira=false')).body.itens).toHaveLength(0);
+    expect((await fiscalB.get(`/api/interno/rotinas/${rotinaAlfaId}`)).status).toBe(404);
+    expect((await fiscalB.post(`/api/interno/rotinas/${rotinaAlfaId}/status`, { para: 'EM_ANDAMENTO' })).status).toBe(404);
   });
 
   it('publicar exige rotina em andamento', async () => {

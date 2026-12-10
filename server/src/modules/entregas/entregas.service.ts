@@ -240,7 +240,8 @@ export async function disponibilizarEntregas(
     if (req) {
       const acesso = await carregarRotinaInterna(req, rotinaId).catch(() => null);
       if (!acesso?.podeOperar) {
-        for (const e of entregas) ignorar(e, 'Rotina fora da sua carteira.');
+        // D252: rotina de outra carteira "não existe" — sem título nem empresa na resposta
+        for (const e of entregas) resultado.ignoradas.push({ entregaId: e.id, titulo: '—', empresa: '—', motivo: 'Entrega não está pronta para envio (já disponibilizada, cancelada ou inexistente).' });
         continue;
       }
     }

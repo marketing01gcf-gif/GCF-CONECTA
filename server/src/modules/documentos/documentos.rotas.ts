@@ -3,7 +3,8 @@ import { validar, z, zBoolQuery, zCompetencia, zId, zPaginacao, zTextoOpcional, 
 import { requireCap } from '../../middleware/autenticacao';
 import { requireEmpresaAccess } from '../../middleware/empresaAcesso';
 import { erro } from '../../lib/erros';
-import { podeOperarEmpresa } from '../acesso/acesso.service';
+import { exigirEmpresaVisivel, podeOperarRotina, restritoACarteira } from '../acesso/acesso.service';
+import { prisma } from '../../lib/prisma';
 import { receberArquivo, validarArquivo } from '../arquivos/upload';
 import * as docs from './documentos.service';
 import * as config from './configuracao.service';
@@ -41,7 +42,9 @@ rotasDocumentosInterno.get('/documentos/fila', requireCap('documento.analisar'),
     zPaginacao.extend({ competencia: zCompetencia.optional(), busca: z.string().trim().max(120).optional(), minhaCarteira: zBoolQuery, responsavelId: zId.optional() }),
     req.query,
   );
-  res.json(await docs.filaAnalise(req.auth!.usuario, req.auth!.capacidades.has('carteira.visualizarTudo'), f));
+  // D252: o Fiscal fica sempre na própria carteira; o filtro de responsável é só de Gestor e Administrador
+  if (restritoACarteira(req)) f.responsavelId = undefined;
+  res.json(await docs.filaAnalise(req.auth!.usuario, !restritoACarteira(req), f));
 });
 
 rotasDocumentosInterno.post('/solicitacoes/:id/aceitar', requireCap('documento.analisar'), async (req, res) => {
@@ -66,9 +69,10 @@ rotasDocumentosInterno.post('/rotinas/:id/solicitacoes', requireCap('documento.s
 
 rotasDocumentosInterno.get('/empresas/:empresaId/arquivos', requireCap('empresa.visualizar'), async (req, res) => {
   const empresaId = String(req.params.empresaId);
-  if (!req.auth!.capacidades.has('carteira.visualizarTudo') && !(await podeOperarEmpresa(req.auth!.usuario, empresaId))) throw erro.naoEncontrado('Empresa não encontrada.');
+  await exigirEmpresaVisivel(req, empresaId);
   const { competencia } = validar(z.object({ competencia: zCompetencia.optional() }), req.query);
-  res.json(await docs.arquivosDaEmpresa(empresaId, competencia));
+  // D252: arquivos de rotina de outro Fiscal (na mesma empresa) ficam de fora
+  res.json(await docs.arquivosDaEmpresa(empresaId, competencia, restritoACarteira(req) ? req.auth!.usuario.id : undefined));
 });
 
 // Catálogo de tipos de documento e configuração
@@ -95,7 +99,13 @@ rotasDocumentosInterno.put('/tipos-rotina/:id/documentos', requireCap('rotina.co
 });
 
 rotasDocumentosInterno.get('/rotinas-empresa/:id/documentos', requireCap('empresa.visualizar'), async (req, res) => {
-  res.json(await config.listarExigidos(String(req.params.id)));
+  const id = String(req.params.id);
+  if (restritoACarteira(req)) {
+    // D252: rotina configurada de outra carteira não existe para o Fiscal
+    const re = await prisma.rotinaEmpresa.findUnique({ where: { id }, select: { empresaId: true, responsavelId: true } });
+    if (!re || !(await podeOperarRotina(req.auth!.usuario, re))) throw erro.naoEncontrado('Rotina não encontrada.');
+  }
+  res.json(await config.listarExigidos(id));
 });
 rotasDocumentosInterno.post('/rotinas-empresa/:id/documentos', requireCap('rotina.configurar'), async (req, res) => {
   const d = validar(z.object({ tipoDocumentoId: zId, obrigatorio: z.boolean().default(true), instrucoes: zTextoOpcional(1000) }), req.body);

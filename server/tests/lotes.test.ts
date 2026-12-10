@@ -182,7 +182,8 @@ describe('Bloco 4 — importação de documentos em lote, conferência e disponi
 
   it('vincular manualmente cria a entrega pronta (só na carteira); o conteúdo passa para a entrega', async () => {
     const id = resultados.semPadrao.itemId!;
-    expect((await bruno.post(`/api/interno/conferencia/${id}/vincular`, { rotinaCompetenciaId: ids.dasAlfa })).status).toBe(403);
+    // D252: item de lote de outro Fiscal (sem empresa reconhecida) não existe para o Bruno (404)
+    expect((await bruno.post(`/api/interno/conferencia/${id}/vincular`, { rotinaCompetenciaId: ids.dasAlfa })).status).toBe(404);
     const r = await ana.post(`/api/interno/conferencia/${id}/vincular`, { rotinaCompetenciaId: ids.dasAlfa, tipo: 'RELATORIO', titulo: 'Extrato do Simples Nacional' });
     expect(r.status).toBe(200);
     const item = await prisma.itemConferencia.findUniqueOrThrow({ where: { id } });

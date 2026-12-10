@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { expect, type Page } from '@playwright/test';
+import { expect, request, type APIRequestContext, type Page } from '@playwright/test';
 
 /** Senha de todos os usuários do seed de demonstração. */
 export const SENHA_SEED = 'Gcf@2026Teste';
@@ -32,6 +32,18 @@ export async function entrar(page: Page, email: string, opcoes: { avisosAoEntrar
   await page.getByLabel('Senha').fill(SENHA_SEED);
   await page.getByRole('button', { name: 'Entrar' }).click();
   await expect(page).not.toHaveURL(/\/login/);
+}
+
+/**
+ * Chamadas de API em uma sessão SEPARADA, logada como outra pessoa (sem mexer na página aberta).
+ * Uso típico (D252): o Gestor descobre o ID de algo fora da carteira do Fiscal, para conferir que o Fiscal recebe 404.
+ */
+export async function apiComo(email: string): Promise<APIRequestContext> {
+  const ctx = await request.newContext({ baseURL: 'http://localhost:3100' });
+  const { csrfToken } = (await (await ctx.get('/api/auth/csrf')).json()) as { csrfToken: string };
+  const r = await ctx.post('/api/auth/login', { headers: { 'X-CSRF-Token': csrfToken }, data: { email, senha: SENHA_SEED, contexto: ehEquipe(email) ? 'EQUIPE' : 'CLIENTE' } });
+  expect(r.status(), await r.text()).toBe(200);
+  return ctx;
 }
 
 /** Print de página inteira em e2e/prints/<nome>.png */

@@ -13,6 +13,7 @@ import { notificar, usuariosClienteComCapacidade } from '../notificacoes/notific
 import { transicionar } from '../rotinas/rotinaStatus.service';
 import { exigirOperacao } from '../rotinas/execucao.service';
 import { filtroCarteiraRotina } from '../rotinas/painel.service';
+import { filtroArquivoDaCarteira } from '../acesso/acesso.service';
 import { filtroBuscaEmpresa } from '../empresas/empresas.service';
 import { NOME_OUTRO_DOCUMENTO } from './catalogo';
 import { emitir } from '../../lib/eventos';
@@ -521,9 +522,15 @@ export async function filaAnalise(
 }
 
 /** Arquivos de uma empresa (ficha da empresa). */
-export async function arquivosDaEmpresa(empresaId: string, competencia?: { ano: number; mes: number }) {
+/** `somenteCarteiraDe`: D252 — para o Fiscal, só os arquivos das rotinas da carteira dele (e os sem rotina). */
+export async function arquivosDaEmpresa(empresaId: string, competencia?: { ano: number; mes: number }, somenteCarteiraDe?: string) {
   const arquivos = await prisma.arquivo.findMany({
-    where: { empresaId, ...(competencia ? { rotinaCompetencia: { competencia: { ano: competencia.ano, mes: competencia.mes } } } : {}) },
+    where: {
+      AND: [
+        { empresaId, ...(competencia ? { rotinaCompetencia: { competencia: { ano: competencia.ano, mes: competencia.mes } } } : {}) },
+        somenteCarteiraDe ? filtroArquivoDaCarteira(somenteCarteiraDe) : {},
+      ],
+    },
     include: {
       enviadoPor: { select: { nome: true } },
       solicitacao: { select: { titulo: true, status: true } },

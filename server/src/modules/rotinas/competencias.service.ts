@@ -141,9 +141,14 @@ async function notificarNovasSolicitacoes(rotinaIds: string[], rotulo: string) {
   }
 }
 
-export async function listarCompetencias() {
+/** `somenteCarteiraDe`: D252 — contagens só da carteira do Fiscal. */
+export async function listarCompetencias(somenteCarteiraDe?: string) {
   const comps = await prisma.competencia.findMany({ orderBy: [{ ano: 'desc' }, { mes: 'desc' }], take: 36 });
-  const contagens = await prisma.rotinaCompetencia.groupBy({ by: ['competenciaId', 'status'], _count: { _all: true } });
+  const contagens = await prisma.rotinaCompetencia.groupBy({
+    by: ['competenciaId', 'status'],
+    where: somenteCarteiraDe ? { OR: [{ responsavelId: somenteCarteiraDe }, { empresa: { responsavelFiscalId: somenteCarteiraDe } }] } : {},
+    _count: { _all: true },
+  });
   return comps.map((c) => {
     const porStatus: Record<string, number> = {};
     for (const g of contagens.filter((x) => x.competenciaId === c.id)) porStatus[g.status] = g._count._all;

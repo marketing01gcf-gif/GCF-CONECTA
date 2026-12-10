@@ -12,6 +12,7 @@ import { filtroProximasDaRecomendada } from '../preventivo/preventivo.service';
 import { resumoGrupos } from '../empresas/responsabilidade.service';
 import { paraEtapa } from '../pagamentos/pagamentos.regras';
 import { empresasComAlerta, mesesParaAlerta } from '../movimento/semMovimento.service';
+import { filtroItensDaCarteira } from '../conferencia/conferencia.service';
 
 /**
  * Bloco 7 — visão geral (painéis que refletem o processo real: evidência, entrega, pagamento e divergência).
@@ -95,7 +96,7 @@ export async function visaoGeral(usuarioId: string, caps: { visualizaTudo: boole
     prisma.entrega.count({ where: { ...GUIA_VALIDA, pagamentoStatus: { in: ['INFORMADO', 'COMPROVANTE_ANEXADO', 'CONFERIDO'] }, rotinaCompetencia: escopoRotina } }),
     prisma.entrega.count({ where: { ...GUIA_VALIDA, pagamentoStatus: 'NAO_INFORMADO', vencimento: { lt: dataHoje }, rotinaCompetencia: escopoRotina } }),
     prisma.entrega.count({ where: { ...GUIA_VALIDA, pagamentoStatus: 'NAO_INFORMADO', OR: [{ vencimento: null }, { vencimento: { gte: dataHoje } }], rotinaCompetencia: escopoRotina } }),
-    contarConferencia(usuarioId, carteira),
+    contarConferencia(usuarioId, carteira, caps.visualizaTudo),
     competencia
       ? prisma.rotinaCompetencia.groupBy({
           by: ['competenciaId'],
@@ -178,13 +179,10 @@ export async function visaoGeral(usuarioId: string, caps: { visualizaTudo: boole
   return { operacao, gestao: caps.gestao ? await painelGestao(dataHoje, competencia) : null };
 }
 
-async function contarConferencia(usuarioId: string, carteira: boolean) {
+async function contarConferencia(usuarioId: string, carteira: boolean, visualizaTudo: boolean) {
   if (!carteira) return prisma.itemConferencia.count({ where: { status: 'PENDENTE' } });
-  const ids = (await prisma.empresa.findMany({ where: filtroCarteira(usuarioId, false), select: { id: true } })).map((e) => e.id);
-  // Mesma regra da tela de conferência (D97): sem empresa = do escritório todo; com rotina = segue o responsável da rotina
-  return prisma.itemConferencia.count({
-    where: { status: 'PENDENTE', OR: [{ empresaId: null }, { empresaId: { in: ids } }, { rotinaCompetencia: filtroCarteiraRotina(usuarioId) }] },
-  });
+  // Mesma regra da tela de conferência (D97 + D252): o item segue a rotina ou a empresa; sem empresa, o Fiscal só conta os lotes dele
+  return prisma.itemConferencia.count({ where: { AND: [{ status: 'PENDENTE' }, await filtroItensDaCarteira(usuarioId, visualizaTudo)] } });
 }
 
 // ─────────── Administrador / Gestor ───────────
