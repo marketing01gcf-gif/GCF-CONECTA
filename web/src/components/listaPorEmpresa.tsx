@@ -177,9 +177,10 @@ export function ListaPorEmpresa({
                           <NumeroEmpresa numero={e.numero} />
                           {e.razaoSocial}
                         </button>
-                        <span className="text-xs text-texto-secundario">
-                          <span className="font-mono">{formatarCnpj(e.cnpj)}</span>
-                          <span data-testid="regime-empresa-painel"> · {ROTULO_REGIME[e.regime as Regime] ?? e.regime}</span>
+                        {/* CNPJ e regime mais visíveis: cor secundária, mesmo tamanho da linha, CNPJ em fonte normal */}
+                        <span className="break-words text-sm text-texto-secundario">
+                          <span className="text-sm text-texto-secundario tabular-nums" data-testid="cnpj-empresa-painel">{formatarCnpj(e.cnpj)}</span>
+                          <span className="text-sm text-texto-secundario" data-testid="regime-empresa-painel"> · {ROTULO_REGIME[e.regime as Regime] ?? e.regime}</span>
                         </span>
                         <span className={cx('text-xs font-medium', COR_TEXTO_RESUMO[resumo.pior.cor])} data-testid="resumo-empresa">
                           {resumo.texto}
@@ -247,9 +248,9 @@ export function CelulasRotinaSimples({ l, mostrarResponsavel }: { l: LinhaPainel
           <NumeroEmpresa numero={l.empresa.numero} />
           {l.empresa.razaoSocial}
         </Link>
-        <p className="text-xs text-texto-secundario">
-          <span className="font-mono">{formatarCnpj(l.empresa.cnpj)}</span>
-          <span data-testid="regime-empresa-painel"> · {ROTULO_REGIME[l.empresa.regime as Regime] ?? l.empresa.regime}</span>
+        <p className="break-words text-sm text-texto-secundario">
+          <span className="text-sm text-texto-secundario tabular-nums" data-testid="cnpj-empresa-painel">{formatarCnpj(l.empresa.cnpj)}</span>
+          <span className="text-sm text-texto-secundario" data-testid="regime-empresa-painel"> · {ROTULO_REGIME[l.empresa.regime as Regime] ?? l.empresa.regime}</span>
         </p>
       </td>
       <td>{l.rotina.nome}</td>

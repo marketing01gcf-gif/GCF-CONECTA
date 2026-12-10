@@ -50,9 +50,9 @@ test.describe.serial('Simplificação — perfis, menu, telas únicas e redefini
     await print(page, '240b-gestora-gestao-do-escritorio');
   });
 
-  test('Fiscal: menu enxuto (sem Administração), "Minha carteira" como tela inicial', async ({ page }) => {
+  test('Fiscal: menu enxuto (sem Administração), "Minhas atividades" como tela inicial', async ({ page }) => {
     await entrar(page, 'fiscal1@gcf.local');
-    await expect(page.getByRole('heading', { name: 'Minha carteira — o que fazer hoje' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Minhas atividades' })).toBeVisible();
     await expect(page.getByTestId('cabecalho-usuario')).toHaveText('Ana · Fiscal');
     expect((await secoesDoMenu(page)).map((t) => t.toUpperCase())).toEqual(['DIA A DIA', 'CADASTROS']);
     const menu = page.getByTestId('menu-lateral').getByTestId('menu-principal');
@@ -65,7 +65,7 @@ test.describe.serial('Simplificação — perfis, menu, telas únicas e redefini
     await page.context().clearCookies();
     await entrar(page, 'fiscal2@gcf.local');
     await expect(page.getByTestId('cabecalho-usuario')).toHaveText('Bruno · Fiscal');
-    await expect(page.getByRole('heading', { name: 'Minha carteira — o que fazer hoje' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Minhas atividades' })).toBeVisible();
   });
 
   test('Importar: uma tela com abas; os endereços antigos abrem a aba certa', async ({ page }) => {

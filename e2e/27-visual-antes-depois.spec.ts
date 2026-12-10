@@ -49,11 +49,11 @@ for (const tema of TEMAS) {
       await printTela(page, `3-painel-${tema}`);
     });
 
-    test(`Minha carteira (${tema})`, async ({ page }) => {
+    test(`Minhas atividades (${tema})`, async ({ page }) => {
       await comTema(page, tema);
       await entrar(page, 'fiscal1@gcf.local');
       await page.goto('/interno/minha-carteira');
-      await expect(page.getByRole('heading', { name: 'Minha carteira — o que fazer hoje' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Minhas atividades' })).toBeVisible();
       await printTela(page, `4-minha-carteira-${tema}`);
     });
 

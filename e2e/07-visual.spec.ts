@@ -94,7 +94,7 @@ test.describe.serial(`Identidade visual — prints (${ETAPA})`, () => {
 
     // Depois de entrar, nenhuma tela interna tem o fundo
     await entrar(page, 'fiscal1@gcf.local');
-    await expect(page.getByTestId('menu-principal').getByRole('link', { name: 'Minha carteira' })).toBeVisible();
+    await expect(page.getByTestId('menu-principal').getByRole('link', { name: 'Minhas atividades' })).toBeVisible();
     await expect(fundo).toHaveCount(0);
   });
 

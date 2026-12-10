@@ -316,7 +316,7 @@ function ModalVincular({ item, aoFechar, aoConcluir }: { item: ItemConferencia; 
         {empresa ? (
           <div className="flex items-center justify-between gap-2 rounded-lg border border-borda px-3 py-2 text-sm">
             <span>
-              <strong>{empresa.razaoSocial}</strong> <span className="font-mono text-xs text-texto-secundario">{formatarCnpj(empresa.cnpj)}</span>
+              <strong>{empresa.razaoSocial}</strong> <span className="text-sm text-texto-secundario tabular-nums">{formatarCnpj(empresa.cnpj)}</span>
             </span>
             <Botao tamanho="sm" variante="fantasma" onClick={() => { setEmpresa(null); setRotinaId(''); }}>
               Trocar
@@ -329,7 +329,7 @@ function ModalVincular({ item, aoFechar, aoConcluir }: { item: ItemConferencia; 
               {(candidatas.data?.itens ?? []).map((e) => (
                 <li key={e.id}>
                   <button type="button" className="w-full px-3 py-2 text-left text-sm hover:bg-superficie-elevada" onClick={() => setEmpresa({ id: e.id, razaoSocial: nomeComNumero(e), cnpj: e.cnpj })} data-testid="opcao-empresa">
-                    {nomeComNumero(e)} <span className="font-mono text-xs text-texto-secundario">{formatarCnpj(e.cnpj)}</span>
+                    {nomeComNumero(e)} <span className="text-sm text-texto-secundario tabular-nums">{formatarCnpj(e.cnpj)}</span>
                   </button>
                 </li>
               ))}

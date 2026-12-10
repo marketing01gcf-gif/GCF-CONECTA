@@ -99,7 +99,7 @@ test.describe.serial('Blocos 1 e 2 — responsabilidade por grupo, evidência e 
   test('fiscal1: o card "Prontos para envio" mostra 3 na carteira; disponibilizar em lote funciona', async ({ page }) => {
     await entrar(page, 'fiscal1@gcf.local');
     // O Fiscal entra em "Minha carteira"; o painel já abre em "Somente minha carteira" (Administrador e Gestor veem tudo).
-    await expect(page.getByRole('heading', { name: 'Minha carteira — o que fazer hoje' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Minhas atividades' })).toBeVisible();
     await page.getByTestId('menu-principal').getByRole('link', { name: 'Painel de apuração' }).click();
     await expect(page.getByRole('heading', { name: 'Painel de apuração fiscal' })).toBeVisible();
     // D252: o Fiscal vê só a própria carteira, sem o filtro "Somente minha carteira"

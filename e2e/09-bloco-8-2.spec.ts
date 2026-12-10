@@ -73,7 +73,7 @@ test.describe.serial('Bloco 8.2 — login separado: cliente × equipe', () => {
     await expect(page.getByTestId('aviso-tela-de-login')).toHaveCount(0);
     await page.getByLabel('Senha').fill(SENHA_SEED);
     await page.getByRole('button', { name: 'Entrar' }).click();
-    await expect(page.getByRole('heading', { name: 'Minha carteira — o que fazer hoje' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Minhas atividades' })).toBeVisible();
 
     // Sair da área interna volta ao login da equipe
     await page.getByRole('button', { name: 'Sair' }).click();

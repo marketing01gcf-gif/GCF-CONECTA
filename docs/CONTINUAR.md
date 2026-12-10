@@ -8,14 +8,14 @@ Atualizado em 10/12/2026.
 
 ## 1. Estado atual
 
-- **O sistema está completo até os ajustes de 10/12:** Blocos 1 a 9, a Simplificação (D219–D236), os 9 ajustes depois da apresentação (D237–D251) e os 7 ajustes de 10/12 (D252–D270). Está tudo no git, na branch `main`, com um commit por item. O repositório não tem remoto: o histórico vai junto com a pasta.
+- **O sistema está completo até os ajustes de 10/12:** Blocos 1 a 9, a Simplificação (D219–D236), os 9 ajustes depois da apresentação (D237–D251) e os 7 ajustes de 10/12 (D252–D270), mais 4 ajustes rápidos depois da revisão das telas (D271–D274). Está tudo no git, na branch `main`, com um commit por item. O repositório não tem remoto: o histórico vai junto com a pasta.
 - **Testes na última rodada (10/12/2026), todos passando:**
 
   | Verificação | Resultado |
   |---|---|
   | `npm run typecheck` | sem erros |
   | `npm test` (vitest) | 45 arquivos, 385 testes |
-  | `npm run e2e` (Playwright) | 27 roteiros, 140 cenários (cerca de 12 min) |
+  | `npm run e2e` (Playwright) | 30 roteiros, 146 cenários (cerca de 12 min) |
   | `npm run contraste` | 147 pares, 0 abaixo do mínimo (73 no tema escuro, 74 no claro, AA) |
 
 - **Pacote de deploy:** gerado por `npm run pacote` em `pacote/` (fora do git). O mais recente é `pacote/gcf-conecta-0.1.0-2026-12-10.zip`, conferido sem `.env`, bancos, `storage`, backups, prints e `amostras-das/`.
@@ -42,6 +42,17 @@ Os itens foram feitos na ordem, com os testes de cada item, um commit por item. 
 Arquivos novos: as duas migrations, `web/src/components/avisosCliente.tsx`, os testes `carteiraFiscal`, `empresasNumero` e `pedirDocumentosPortal`, e os roteiros e2e 21 a 27 (prints 287 a 311; os do item 7 ficam em `e2e/prints-ui/`).
 
 **Autoria dos commits de 10/12:** esta máquina não tinha nome e e-mail do git configurados. Os commits usaram a mesma identidade dos commits anteriores do repositório, passada só no comando, sem gravar na configuração. Se a autoria for de outra pessoa, ajuste com `git config user.name/user.email` e refaça a autoria dos commits de 10/12.
+
+### Ajustes rápidos depois da revisão das telas (10/12, à tarde)
+
+Só apresentação: nenhuma regra ou permissão mudou. Um commit só, com os testes rodados. Roteiros e2e novos: 28 (gavetas), 29 (divergências e CNPJ) e 30 (calendário sem concluídos), com os prints 312 a 319.
+
+| # | Pedido | Como ficou | Decisão |
+|---|---|---|---|
+| 1 | "Minha carteira" → "Minhas atividades" | O título é só "Minhas atividades", sem subtítulo, e o menu tem o mesmo nome. O endereço não mudou. As seções de baixo viraram gavetas, que começam fechadas e mostram a quantidade e uma seta. Gaveta com "(0)" não abre. As abertas ficam guardadas no navegador. | D271 |
+| 2 | CNPJ e regime mais visíveis | Cor secundária, o mesmo tamanho do resto da linha e o CNPJ em fonte normal, no Painel, em Minhas atividades, em Divergências e na Conferência. | D272 |
+| 3 | Divergências resumidas | Uma linha por divergência: gravidade, empresa, rotina e competência, título e Resolver. A descrição e os detalhes abrem ao clicar na linha. | D273 |
+| 4 | Calendário sem os concluídos | Os eventos concluídos não aparecem mais, na equipe e no cliente. Saiu a caixa "Só pendentes". | D274 |
 
 ## 2b. Sessão anterior (07/12): os 9 ajustes do supervisor
 
@@ -100,7 +111,7 @@ Repetições retiradas, como pedido na revisão:
 
 ## 4. Decisões que mais pesam no dia a dia
 
-A lista completa, numerada, está em `DECISOES.md`. A próxima decisão é a **D271**.
+A lista completa, numerada, está em `DECISOES.md`. A próxima decisão é a **D275**.
 
 - **Isolamento:** recurso de outra empresa responde **404**, nunca 403, para não revelar que existe. Toda rota nova de `/api/cliente` entra em `server/tests/isolamento.empresas.test.ts`.
 - **Carteira do Fiscal (D252):** o Fiscal vê e opera só a própria carteira, e o que é de outra carteira responde **404**. Rota interna nova precisa usar `restritoACarteira`, `exigirEmpresaVisivel` e `podeOperarRotina` (em `acesso.service.ts`) e entrar na varredura de `server/tests/carteiraFiscal.test.ts`.

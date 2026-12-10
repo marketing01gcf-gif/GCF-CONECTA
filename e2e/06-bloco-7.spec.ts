@@ -3,7 +3,7 @@ import { entrar, print } from './apoio';
 
 /**
  * Roteiro de revisão do Bloco 7 — painéis e indicadores:
- * "Minha carteira" do Fiscal (só a carteira, botão direto em cada item), "Gestão do escritório" do Gestor/Administrador, indicadores do processo
+ * "Minhas atividades" do Fiscal (só a carteira, botão direto em cada item), "Gestão do escritório" do Gestor/Administrador, indicadores do processo
  * e o painel do cliente por perfil (Responsável, Administrativo e Financeiro), mantendo o "Depende de você".
  */
 
@@ -16,10 +16,10 @@ async function visaoApi(page: Page, q = '') {
 const cartao = (page: Page, rotulo: string) => page.getByTestId('cartao-numero').filter({ hasText: rotulo });
 
 test.describe.serial('Bloco 7 — painéis e indicadores', () => {
-  test('fiscal1: entra em "Minha carteira — o que fazer hoje": só a carteira dela, cada item com botão direto', async ({ page }) => {
+  test('fiscal1: entra em "Minhas atividades": só a carteira dela, cada item com botão direto', async ({ page }) => {
     await entrar(page, 'fiscal1@gcf.local');
     await expect(page).toHaveURL(/\/interno\/minha-carteira$/);
-    await expect(page.getByRole('heading', { name: 'Minha carteira — o que fazer hoje' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Minhas atividades' })).toBeVisible();
     // Cabeçalho deixa claro de quem é a tela
     await expect(page.getByTestId('cabecalho-usuario')).toHaveText('Ana · Fiscal');
 
@@ -32,10 +32,18 @@ test.describe.serial('Bloco 7 — painéis e indicadores', () => {
     await expect(page.getByTestId('faixa-vencimentos')).toBeVisible();
     const secoes = { guias: 'guiasParaConferir', divergencias: 'divergencias', documentos: 'documentosParaAnalisar', aguardando: 'aguardandoCliente', pagamentos: 'pagamentosAConferir', pedidos: 'pedidosNovaGuia' } as const;
     let comItens = 0;
+    // D271: cada seção é uma gaveta fechada; abre-se a gaveta para ver os itens (vazia mostra "(0)" e não abre)
     for (const [chave, campo] of Object.entries(secoes)) {
       const total = api[campo].total as number;
+      const gaveta = page.getByTestId(`gaveta-${chave}`);
+      await expect(gaveta).toContainText(`(${total})`);
+      await expect(gaveta).toHaveAttribute('aria-expanded', 'false');
+      if (total > 0) {
+        await gaveta.click();
+        await expect(gaveta).toHaveAttribute('aria-expanded', 'true');
+        comItens++;
+      }
       await expect(page.getByTestId(`carteira-${chave}`).locator('li')).toHaveCount(Math.min(total, 8));
-      if (total > 0) comItens++;
     }
     expect(comItens).toBeGreaterThan(0);
     await expect(page.getByTestId('visao-gestao')).toHaveCount(0);

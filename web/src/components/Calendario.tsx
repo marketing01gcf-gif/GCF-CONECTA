@@ -91,8 +91,8 @@ function posicionarCartao(el: HTMLElement): PosicaoCartao {
 }
 
 /**
- * D269 — cartão flutuante do dia: TODOS os eventos, sem cortar o texto, com as mesmas cores, marcadores e o riscado
- * dos concluídos. O clique no evento abre a rotina. Fica DENTRO da célula no DOM (o Tab segue do dia para os eventos),
+ * D269 — cartão flutuante do dia: TODOS os eventos (pendentes: os concluídos não aparecem no calendário), sem cortar o
+ * texto, com as mesmas cores e marcadores. O clique no evento abre a rotina. Fica DENTRO da célula no DOM (o Tab segue do dia para os eventos),
  * mas com posição fixa (não empurra a grade nem cria rolagem lateral).
  */
 function CartaoDoDia({
@@ -133,7 +133,7 @@ function CartaoDoDia({
             <Link
               to={linkDoEvento(e)}
               title={[TIPOS_EVENTO[e.tipo].rotulo, e.alerta?.mensagem].filter(Boolean).join('\n')}
-              className={cx('flex items-start gap-1.5 rounded-md px-1.5 py-1 text-xs leading-snug text-texto hover:bg-superficie-elevada', e.concluido && 'text-texto-terciario line-through')}
+              className="flex items-start gap-1.5 rounded-md px-1.5 py-1 text-xs leading-snug text-texto hover:bg-superficie-elevada"
               data-testid="evento-dia-completo"
             >
               <span className="mt-1 inline-flex">
@@ -195,14 +195,17 @@ export function Calendario({
 }) {
   const [visao, setVisao] = useState<'mes' | 'lista'>(() => (typeof window !== 'undefined' && window.innerWidth < 768 ? 'lista' : 'mes'));
   const { inicio, fim } = periodoDaGrade(ano, mes);
+  // Ajustes de 10/12 (revisão das telas), item 4: os eventos concluídos não aparecem em lugar nenhum do calendário (prévia, "+N",
+  // cartão do dia, lista e contagens), para a equipe e para o cliente. Daqui para baixo, só "visiveis".
+  const visiveis = useMemo(() => eventos.filter((e) => !e.concluido), [eventos]);
   const porDia = useMemo(() => {
     const m = new Map<string, EventoCalendario[]>();
-    for (const e of eventos) {
+    for (const e of visiveis) {
       const k = e.data.slice(0, 10);
       m.set(k, [...(m.get(k) ?? []), e]);
     }
     return m;
-  }, [eventos]);
+  }, [visiveis]);
   const hojeIso = (() => {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -210,7 +213,7 @@ export function Calendario({
 
   const dias: Date[] = [];
   for (let t = inicio.getTime(); t <= fim.getTime(); t += 864e5) dias.push(new Date(t));
-  const doMes = eventos.filter((e) => Number(e.data.slice(5, 7)) === mes && Number(e.data.slice(0, 4)) === ano);
+  const doMes = visiveis.filter((e) => Number(e.data.slice(5, 7)) === mes && Number(e.data.slice(0, 4)) === ano);
 
   // D269 — cartão do dia (um por vez): abre ao passar o mouse, focar com o teclado ou tocar; fecha ao sair, com Esc,
   // ao rolar a tela ou ao mudar o tamanho da janela
@@ -371,7 +374,7 @@ export function Calendario({
                       {doDia.slice(0, 4).map((e, i) => (
                         <li
                           key={`${e.rotinaId}-${e.tipo}-${i}`}
-                          className={cx('flex items-center gap-1 truncate rounded px-1 py-0.5 text-[11px] leading-tight text-texto', e.concluido && 'text-texto-terciario line-through')}
+                          className="flex items-center gap-1 truncate rounded px-1 py-0.5 text-[11px] leading-tight text-texto"
                           data-testid="evento-dia-previa"
                         >
                           <Marcador tipo={e.tipo} atraso={!!e.atraso} />
@@ -412,7 +415,7 @@ export function Calendario({
                   <li key={`${e.rotinaId}-${e.tipo}-${i}`} className="flex flex-wrap items-center gap-2 text-sm" data-testid="evento-calendario">
                     <Marcador tipo={e.tipo} tamanho="md" />
                     <span className="text-xs text-texto-secundario">{TIPOS_EVENTO[e.tipo].rotulo}</span>
-                    <Link to={linkDoEvento(e)} className={cx('link', e.concluido && 'text-texto-terciario line-through')}>
+                    <Link to={linkDoEvento(e)} className="link">
                       {e.empresa ? `${e.empresa.razaoSocial} — ` : ''}
                       {e.titulo}
                     </Link>

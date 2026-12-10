@@ -107,12 +107,12 @@ test.describe('Bloco 9 — jornadas por perfil', () => {
 
   test('Fiscal: minha carteira, painel e rotina da carteira; fora da carteira não existe (404); telas de gestão bloqueadas', async ({ page }) => {
     await entrar(page, 'fiscal1@gcf.local');
-    await expect(page.getByRole('heading', { name: 'Minha carteira — o que fazer hoje' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Minhas atividades' })).toBeVisible();
     const menu = page.getByTestId('menu-principal');
     // Menu do Fiscal: sem Administração (Usuários, Acessos de clientes, Configurações, Saúde) e sem a Gestão do escritório
     for (const item of ['Gestão do escritório', 'Usuários', 'Acessos de clientes', 'Auditoria', 'Configurações', 'Saúde do sistema', 'Rotinas', 'Competências'])
       await expect(menu.getByRole('link', { name: item, exact: true })).toHaveCount(0);
-    for (const item of ['Minha carteira', 'Painel de apuração', 'Conferência', 'Análise de documentos', 'Divergências', 'Calendário', 'Empresas', 'Importar'])
+    for (const item of ['Minhas atividades', 'Painel de apuração', 'Conferência', 'Análise de documentos', 'Divergências', 'Calendário', 'Empresas', 'Importar'])
       await expect(menu.getByRole('link', { name: item, exact: true })).toBeVisible();
     await expect(menu.getByText('Administração', { exact: true })).toHaveCount(0);
     await print(page, '214-jornada-fiscal-minha-carteira');

@@ -91,6 +91,8 @@ test.describe.serial('Bloco 3 — demandas do gestor atual, divergências e conf
     const criticas = (await (await page.request.get('/api/interno/divergencias?gravidade=CRITICA&minhaCarteira=true&porPagina=1')).json()).total as number;
     await expect(page.getByRole('button', { name: /Críticas/ }).locator('span.text-2xl')).toHaveText(String(criticas));
     const linha = page.getByRole('row').filter({ hasText: alvo.empresa.razaoSocial }).filter({ hasText: 'Concluído sem evidência' });
+    // A linha vem resumida: a descrição aparece ao abrir
+    await linha.getByTestId('divergencia-expandir').click();
     await expect(linha).toContainText('o gestor anterior informa que a apuração foi concluída');
     await expect(linha).toContainText('Atenção');
     await print(page, '23-fiscal1-divergencias-abertas');
@@ -106,6 +108,7 @@ test.describe.serial('Bloco 3 — demandas do gestor atual, divergências e conf
 
     await page.getByRole('tab', { name: 'Resolvidas' }).click();
     const resolvida = page.getByRole('row').filter({ hasText: alvo.empresa.razaoSocial }).filter({ hasText: 'Concluído sem evidência' });
+    await resolvida.getByTestId('divergencia-expandir').click();
     await expect(resolvida).toContainText('Resolvida por Ana Fiscal');
     await expect(resolvida).toContainText('a guia será publicada no portal hoje');
     await print(page, '25-fiscal1-divergencias-resolvidas');

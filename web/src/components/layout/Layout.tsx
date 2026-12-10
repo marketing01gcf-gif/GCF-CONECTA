@@ -128,7 +128,7 @@ export function Layout() {
   if (interno) {
     // Tela inicial de cada perfil: o Fiscal começa pela própria carteira; Gestor e Administrador, pelo escritório todo
     const inicio: ItemMenu[] = [];
-    if (perfilInterno === 'FISCAL') inicio.push({ para: '/interno/minha-carteira', rotulo: 'Minha carteira', icone: <Briefcase className={i} /> });
+    if (perfilInterno === 'FISCAL') inicio.push({ para: '/interno/minha-carteira', rotulo: 'Minhas atividades', icone: <Briefcase className={i} /> });
     else if (tem('painel.visualizar')) inicio.push({ para: '/interno/gestao', rotulo: 'Gestão do escritório', icone: <LayoutDashboard className={i} /> });
     secoes.push({ itens: inicio });
 

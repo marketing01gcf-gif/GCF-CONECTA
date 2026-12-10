@@ -10,17 +10,21 @@ async function print(page: Page, nome: string) {
 /**
  * Ajustes de 10/12 — item 6 (D269): no calendário da equipe e do cliente, passar o mouse, focar com o teclado ou
  * tocar num dia abre um cartão flutuante um pouco maior com TODOS os eventos do dia, sem cortar o texto (inclusive os
- * do "+N eventos"), com as cores, a legenda e o riscado dos concluídos. O clique no evento abre a rotina. A grade não
+ * do "+N eventos"), com as cores e a legenda (os concluídos não aparecem: ajustes de 10/12, item 4). O clique no evento abre a rotina. A grade não
  * se mexe e não há rolagem lateral. Dados SINTÉTICOS do seed.
  */
 
 type Evento = { data: string; concluido: boolean };
 
-/** Dia com mais eventos na grade mostrada, pela mesma resposta que a tela usou. */
+/**
+ * Dia com mais eventos na grade mostrada, pela mesma resposta que a tela usou. Ajustes de 10/12, item 4: os concluídos
+ * não aparecem no calendário, então só os pendentes contam (a escolha do dia continua dinâmica).
+ */
 async function diaMaisCheio(resposta: Promise<Response>) {
-  const eventos = (await (await resposta).json()) as Evento[];
+  const eventos = ((await (await resposta).json()) as Evento[]).filter((e) => !e.concluido);
   const porDia = new Map<string, number>();
   for (const e of eventos) porDia.set(e.data.slice(0, 10), (porDia.get(e.data.slice(0, 10)) ?? 0) + 1);
+  expect(porDia.size, 'há eventos pendentes na grade do mês').toBeGreaterThan(0);
   const [dia, total] = [...porDia.entries()].sort((a, b) => b[1] - a[1])[0];
   return { dia, total };
 }
@@ -48,10 +52,10 @@ test.describe.serial('Calendário: o dia expande num cartão com todos os evento
     // A grade não se mexe e a página não ganha rolagem lateral
     expect(await celula.boundingBox()).toEqual(caixaAntes);
     await semRolagemLateral(page);
-    // Os concluídos continuam riscados
-    const concluidos = await cartao.locator('[data-testid="evento-dia-completo"].line-through').count();
-    const riscadosNaPrevia = await page.locator(`[data-testid="dia-calendario"][data-dia="${dia}"] ~ div [data-testid="evento-dia-previa"].line-through`).count();
-    expect(concluidos).toBeGreaterThanOrEqual(riscadosNaPrevia);
+    // Ajustes de 10/12, item 4: nada riscado — o cartão tem só os pendentes (o "total" acima já desconta os concluídos)
+    // e a prévia mostra até 4 deles
+    await expect(cartao.locator('[data-testid="evento-dia-completo"].line-through')).toHaveCount(0);
+    await expect(page.locator(`[data-testid="dia-calendario"][data-dia="${dia}"] ~ div [data-testid="evento-dia-previa"]`)).toHaveCount(Math.min(total, 4));
     await print(page, '308-calendario-equipe-dia-expandido');
 
     // O clique no evento (o cartão continua aberto: o print desta tela não rola a página)

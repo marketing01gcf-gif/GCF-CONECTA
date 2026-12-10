@@ -1,7 +1,7 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { CheckCircle2 } from 'lucide-react';
+import { CheckCircle2, ChevronRight } from 'lucide-react';
 import { ROTULO_STATUS_PAGAMENTO, type StatusPagamento } from '@shared/dominio';
 import { api } from '../../lib/api';
 import { formatarData, formatarDataHora, formatarMoeda } from '../../lib/formato';
@@ -29,12 +29,42 @@ interface RespostaCarteira {
   pedidosNovaGuia: Lista<{ id: string; mensagem: string | null; criadoEm: string; guia: string | null; solicitadoPor: string | null; empresa: Ref; rotina: { id: string; nome: string } }>;
 }
 
+// D271 — as seções viram gavetas (começam fechadas); as abertas ficam guardadas no navegador
+const CHAVE_ABERTAS = 'gcf:minhas-atividades:abertas';
+
+function lerAbertas(): string[] {
+  try {
+    const bruto = window.localStorage.getItem(CHAVE_ABERTAS);
+    if (!bruto) return [];
+    const lista: unknown = JSON.parse(bruto);
+    return Array.isArray(lista) ? lista.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+function gravarAbertas(abertas: string[]) {
+  try {
+    window.localStorage.setItem(CHAVE_ABERTAS, JSON.stringify(abertas));
+  } catch {
+    // navegador sem armazenamento (modo privado etc.): só não guarda
+  }
+}
+
 /**
- * Tela inicial do Fiscal: só a carteira dele, o que precisa ser feito, e um botão direto em cada item.
+ * Tela inicial do Fiscal ("Minhas atividades"): só a carteira dele, o que precisa ser feito, e um botão direto em cada item.
  * Sem números do escritório inteiro (esses ficam na "Gestão do escritório", do Gestor e do Administrador).
  */
 export function MinhaCarteira() {
   const { data, isLoading, error, refetch } = useQuery({ queryKey: ['interno', 'minha-carteira'], queryFn: () => api.get<RespostaCarteira>('/interno/minha-carteira') });
+  const [abertas, setAbertas] = useState<string[]>(lerAbertas);
+  const alternar = (chave: string) => {
+    setAbertas((atual) => {
+      const nova = atual.includes(chave) ? atual.filter((c) => c !== chave) : [...atual, chave];
+      gravarAbertas(nova);
+      return nova;
+    });
+  };
   if (isLoading) return <Carregando />;
   if (error || !data) return <EstadoErro erro={error} tentarNovamente={refetch} />;
   const d = data;
@@ -113,49 +143,64 @@ export function MinhaCarteira() {
       )),
     },
   ];
-  const comPendencia = secoes.filter((s) => s.total > 0);
-  const emDia = secoes.filter((s) => s.total === 0);
+  const tudoEmDia = secoes.every((s) => s.total === 0);
 
   return (
     <>
-      <CabecalhoPagina titulo="Minha carteira — o que fazer hoje" subtitulo={`Só as empresas e rotinas pelas quais você responde (${d.empresas} empresa${d.empresas === 1 ? '' : 's'}).`} />
+      <CabecalhoPagina titulo="Minhas atividades" />
       <Vencimentos escopo="carteira" />
-      {comPendencia.length === 0 ? (
-        <Cartao>
-          <p className="flex items-center gap-2 text-sm text-texto" data-testid="carteira-em-dia">
-            <CheckCircle2 className="h-5 w-5 text-sucesso" aria-hidden /> Tudo em dia na sua carteira.
-          </p>
-        </Cartao>
-      ) : (
-        <div className="grid gap-5 xl:grid-cols-2" data-testid="minha-carteira">
-          {comPendencia.map((s) => (
-            <Cartao
-              key={s.chave}
-              semPadding
-              titulo={
-                <h2 className="text-base font-semibold text-texto">
-                  {s.titulo} <span className="text-texto-secundario">({s.total})</span>
-                </h2>
-              }
-              acoes={
-                <Link to={s.verTodos.para} className="text-xs link">
-                  {s.verTodos.rotulo}
-                </Link>
-              }
-            >
-              <ul className="divide-y divide-borda" data-testid={`carteira-${s.chave}`}>
-                {s.conteudo}
-              </ul>
-              {s.total > 8 && <p className="border-t border-borda px-4 py-2 text-xs text-texto-secundario">Mostrando os 8 mais urgentes de {s.total}.</p>}
-            </Cartao>
-          ))}
-        </div>
-      )}
-      {emDia.length > 0 && comPendencia.length > 0 && (
-        <p className="mt-5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-texto-secundario" data-testid="carteira-em-dia">
-          <CheckCircle2 className="h-4 w-4 text-sucesso" aria-hidden /> Em dia: {emDia.map((s) => s.titulo.replace(/ \(e atrasados\)$/, '')).join(' · ')}
+      {tudoEmDia && (
+        <p className="mb-3 flex items-center gap-2 text-sm text-texto-secundario" data-testid="carteira-em-dia">
+          <CheckCircle2 className="h-4 w-4 text-sucesso" aria-hidden /> Tudo em dia.
         </p>
       )}
+      <div className="flex min-w-0 flex-col gap-3" data-testid="minha-carteira">
+        {secoes.map((s) => {
+          const vazia = s.total === 0;
+          // Seção que ficou vazia aparece fechada (mesmo que estivesse aberta antes)
+          const aberta = !vazia && abertas.includes(s.chave);
+          const idPainel = `gaveta-painel-${s.chave}`;
+          return (
+            <Cartao key={s.chave} semPadding className="min-w-0">
+              <h2 className="text-base font-semibold text-texto">
+                <button
+                  type="button"
+                  data-testid={`gaveta-${s.chave}`}
+                  aria-expanded={aberta}
+                  aria-controls={aberta ? idPainel : undefined}
+                  aria-disabled={vazia || undefined}
+                  onClick={() => {
+                    if (!vazia) alternar(s.chave);
+                  }}
+                  className={
+                    'flex min-h-11 w-full items-center gap-2 px-4 py-2 text-left transition-colors duration-150 ' +
+                    (aberta ? 'rounded-t-2xl ' : 'rounded-2xl ') +
+                    (vazia ? 'cursor-default text-texto-secundario' : 'text-texto hover:bg-superficie-elevada')
+                  }
+                >
+                  <span className="min-w-0 break-words">
+                    {s.titulo} <span className="text-texto-secundario">({s.total})</span>
+                  </span>
+                  <ChevronRight className={'h-4 w-4 shrink-0 text-texto-secundario transition-transform duration-150' + (aberta ? ' rotate-90' : '')} aria-hidden />
+                </button>
+              </h2>
+              {aberta && (
+                <div id={idPainel} data-testid={idPainel} className="border-t border-borda">
+                  <ul className="divide-y divide-borda" data-testid={`carteira-${s.chave}`}>
+                    {s.conteudo}
+                  </ul>
+                  {s.total > 8 && <p className="border-t border-borda px-4 py-2 text-xs text-texto-secundario">Mostrando os 8 mais urgentes de {s.total}.</p>}
+                  <div className="border-t border-borda px-4 py-2">
+                    <Link to={s.verTodos.para} className="inline-flex min-h-11 items-center text-sm link">
+                      {s.verTodos.rotulo}
+                    </Link>
+                  </div>
+                </div>
+              )}
+            </Cartao>
+          );
+        })}
+      </div>
     </>
   );
 }

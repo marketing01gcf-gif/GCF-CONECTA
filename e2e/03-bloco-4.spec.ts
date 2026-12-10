@@ -161,7 +161,9 @@ test.describe.serial('Bloco 4 — importação de documentos em lote e conferên
     await print(page, '48-fiscal1-conferencia-documentos-resolvidos');
 
     await page.goto('/interno/divergencias?status=RESOLVIDA');
-    await expect(page.getByRole('row').filter({ hasText: incompativel.empresa.razaoSocial }).filter({ hasText: 'Documento incompatível' })).toContainText('Resolvida automaticamente');
+    const resolvidaAuto = page.getByRole('row').filter({ hasText: incompativel.empresa.razaoSocial }).filter({ hasText: 'Documento incompatível' });
+    await resolvidaAuto.getByTestId('divergencia-expandir').click(); // a linha vem resumida
+    await expect(resolvidaAuto).toContainText('Resolvida automaticamente');
   });
 
   test('fiscal1: o painel filtra "documento não localizado" e "com divergência"', async ({ page }) => {

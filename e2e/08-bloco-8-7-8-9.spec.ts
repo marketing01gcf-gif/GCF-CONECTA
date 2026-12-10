@@ -59,13 +59,13 @@ test.describe.serial('Bloco 8.7 + 8.9 — GCF Conecta, vocabulário do documento
     await print(page, '102-admin-monitor-em-breve');
   });
 
-  test('fiscal1: sem os itens "Em breve" (endereço direto volta à Minha carteira) e alerta de preferência na rotina da Alfa', async ({ page }) => {
+  test('fiscal1: sem os itens "Em breve" (endereço direto volta a Minhas atividades) e alerta de preferência na rotina da Alfa', async ({ page }) => {
     await entrar(page, 'fiscal1@gcf.local');
-    await expect(menu(page).getByRole('link', { name: /^Minha carteira/ })).toBeVisible();
+    await expect(menu(page).getByRole('link', { name: /^Minhas atividades/ })).toBeVisible();
     await expect(menu(page).getByRole('link', { name: /^Parcelamentos/ })).toHaveCount(0);
     await expect(menu(page).getByRole('link', { name: /^Monitor de consistência/ })).toHaveCount(0);
     await page.goto('/interno/parcelamentos');
-    await expect(page.getByRole('heading', { name: 'Minha carteira — o que fazer hoje' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Minhas atividades' })).toBeVisible();
     await expect(page).toHaveURL(/\/interno\/minha-carteira$/);
     await expect(page.getByTestId('tela-em-breve')).toHaveCount(0);
 

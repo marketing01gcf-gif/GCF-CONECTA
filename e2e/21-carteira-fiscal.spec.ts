@@ -44,15 +44,16 @@ test.describe.serial('Fiscal vê só a própria carteira', () => {
     await print(page, '287-fiscal-painel-sem-filtro-de-responsavel');
   });
 
-  test('Calendário do Fiscal: sem "Todos os responsáveis" nem "Minha carteira"; só pendentes continua', async ({ page }) => {
+  test('Calendário do Fiscal: sem "Todos os responsáveis", "Minha carteira" nem "Só pendentes"', async ({ page }) => {
     await entrar(page, 'fiscal1@gcf.local');
     await page.goto('/interno/calendario');
     await expect(page.getByRole('heading', { name: 'Calendário interno' })).toBeVisible();
     await expect(page.getByLabel('Responsável', { exact: true })).toHaveCount(0);
     await expect(page.getByRole('option', { name: 'Todos os responsáveis' })).toHaveCount(0);
     await expect(page.getByLabel('Minha carteira', { exact: true })).toHaveCount(0);
-    await expect(page.getByLabel('Só pendentes')).toBeVisible();
-    // Os eventos do mês só trazem empresas da carteira dela
+    // Ajustes de 10/12, item 4: o calendário mostra só os pendentes, sem a caixa "Só pendentes"
+    await expect(page.getByLabel('Só pendentes')).toHaveCount(0);
+    // Os eventos do mês só trazem empresas da carteira dela (pela API, inclusive os concluídos)
     const { deOutro } = await empresasDeTeste(page);
     const eventos = (await (await page.request.get('/api/interno/calendario?de=2026-11-01&ate=2027-01-31&somentePendentes=false')).json()) as { empresa?: { razaoSocial?: string } | string }[];
     expect(JSON.stringify(eventos)).not.toContain(deOutro.razaoSocial);

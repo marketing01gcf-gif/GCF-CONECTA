@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { CircleAlert, Info, ShieldCheck, TriangleAlert } from 'lucide-react';
+import { ChevronDown, ChevronRight, CircleAlert, Info, ShieldCheck, TriangleAlert } from 'lucide-react';
 import { api, qs } from '../../lib/api';
 import { useAuth } from '../../auth/AuthContext';
 import { formatarCnpj, formatarDataHora } from '../../lib/formato';
@@ -25,8 +25,24 @@ export function Divergencias() {
   const [sp, setSp] = useSearchParams();
   const [pagina, setPagina] = useState(1);
   const [resolver, setResolver] = useState<Divergencia | null>(null);
+  // Linhas abertas (detalhes à mostra); começam todas fechadas
+  const [abertas, setAbertas] = useState<Set<string>>(() => new Set());
+  const alternar = (id: string) =>
+    setAbertas((atual) => {
+      const novo = new Set(atual);
+      if (novo.has(id)) novo.delete(id);
+      else novo.add(id);
+      return novo;
+    });
   const f = Object.fromEntries(PARAMS.map((k) => [k, sp.get(k) ?? ''])) as Record<Param, string>;
   const status = f.status === 'RESOLVIDA' ? 'RESOLVIDA' : 'ABERTA';
+  // D273: cada aba começa com as linhas resumidas. Sem isto, a divergência aberta em "Abertas" e depois resolvida
+  // já apareceria aberta em "Resolvidas". Zera durante a renderização (padrão do React), sem piscar a linha aberta.
+  const [abaDasAbertas, setAbaDasAbertas] = useState(status);
+  if (abaDasAbertas !== status) {
+    setAbaDasAbertas(status);
+    setAbertas(new Set());
+  }
   // D252: o Fiscal vê só a própria carteira (o servidor garante) e não tem os filtros "Responsável" e "Minha carteira"
   const veTudo = tem('carteira.visualizarTudo');
   const minhaCarteira = veTudo && f.minhaCarteira === 'true';
@@ -117,51 +133,78 @@ export function Divergencias() {
                     <th>Empresa / rotina</th>
                     <th>Responsável</th>
                     <th>Divergência</th>
-                    <th>{status === 'ABERTA' ? 'Aberta em' : 'Resolução'}</th>
                     {status === 'ABERTA' && <th />}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-borda">
-                  {data!.itens.map((d) => (
-                    <tr key={d.id}>
-                      <td>
-                        <BadgeGravidade gravidade={d.gravidade} />
-                      </td>
-                      <td>
-                        <Link to={`/interno/rotinas/${d.rotina.id}`} className="link">
-                          {d.empresa.razaoSocial}
-                        </Link>
-                        <p className="text-xs text-texto-secundario">
-                          {d.rotina.nome} · {d.rotina.competencia} · <span className="font-mono">{formatarCnpj(d.empresa.cnpj)}</span>
-                        </p>
-                      </td>
-                      <td className="text-sm">{d.responsavel?.nome ?? <span className="text-texto-terciario">—</span>}</td>
-                      <td className="max-w-md">
-                        <p className="text-sm font-medium text-texto">{rotuloTipoDivergencia(d.tipo)}</p>
-                        <p className="text-xs text-texto-secundario">{d.mensagem}</p>
-                      </td>
-                      <td className="text-xs">
-                        {status === 'ABERTA' ? (
-                          formatarDataHora(d.abertaEm)
-                        ) : (
-                          <>
-                            <p className="font-medium">{d.resolucao === 'AUTOMATICA' ? 'Resolvida automaticamente' : `Resolvida por ${d.resolvidaPor ?? '—'}`}</p>
-                            <p className="text-texto-secundario">{formatarDataHora(d.resolvidaEm)}</p>
-                            {d.resolucao === 'MANUAL' && d.conclusao && <p className="mt-1 text-texto">“{d.conclusao}”</p>}
-                          </>
-                        )}
-                      </td>
-                      {status === 'ABERTA' && (
-                        <td className="text-right">
-                          {tem('divergencia.resolver') && (
-                            <Botao tamanho="sm" variante="secundario" onClick={() => setResolver(d)}>
-                              Resolver
-                            </Botao>
+                  {data!.itens.map((d) => {
+                    // Linha resumida: a descrição e os detalhes aparecem ao abrir (clique na linha ou na seta)
+                    const aberta = abertas.has(d.id);
+                    const idDetalhes = `divergencia-detalhes-${d.id}`;
+                    return (
+                      <tr
+                        key={d.id}
+                        className="cursor-pointer"
+                        data-testid="divergencia-linha"
+                        onClick={(e) => {
+                          // Botões, links e campos da própria linha (Resolver, empresa, a seta) não alternam por aqui
+                          if ((e.target as HTMLElement).closest('a, button, input, select, textarea, label')) return;
+                          alternar(d.id);
+                        }}
+                      >
+                        <td>
+                          <BadgeGravidade gravidade={d.gravidade} />
+                        </td>
+                        <td>
+                          <Link to={`/interno/rotinas/${d.rotina.id}`} className="link">
+                            {d.empresa.razaoSocial}
+                          </Link>
+                          <p className="break-words text-sm text-texto-secundario">
+                            {d.rotina.nome} · {d.rotina.competencia} · <span className="text-sm text-texto-secundario tabular-nums">{formatarCnpj(d.empresa.cnpj)}</span>
+                          </p>
+                        </td>
+                        <td className="text-sm">{d.responsavel?.nome ?? <span className="text-texto-terciario">—</span>}</td>
+                        <td className="max-w-md">
+                          <button
+                            type="button"
+                            className="-ml-1 inline-flex min-h-11 items-center gap-1 rounded-lg px-1 text-left text-sm font-medium text-texto hover:text-destaque"
+                            aria-expanded={aberta}
+                            aria-controls={aberta ? idDetalhes : undefined}
+                            onClick={() => alternar(d.id)}
+                            data-testid="divergencia-expandir"
+                          >
+                            {aberta ? <ChevronDown className="h-4 w-4 shrink-0" aria-hidden /> : <ChevronRight className="h-4 w-4 shrink-0" aria-hidden />}
+                            <span>{rotuloTipoDivergencia(d.tipo)}</span>
+                            <span className="sr-only">{aberta ? ' (ocultar detalhes)' : ' (mostrar detalhes)'}</span>
+                          </button>
+                          {aberta && (
+                            <div id={idDetalhes} className="mt-1 space-y-1 text-sm" data-testid="divergencia-detalhes">
+                              <p className="break-words text-texto-secundario">{d.mensagem}</p>
+                              <p className="text-texto-secundario">Aberta em {formatarDataHora(d.abertaEm)}</p>
+                              {status === 'RESOLVIDA' && (
+                                <>
+                                  <p className="font-medium text-texto">
+                                    {d.resolucao === 'AUTOMATICA' ? 'Resolvida automaticamente' : `Resolvida por ${d.resolvidaPor ?? '—'}`}
+                                    {d.resolvidaEm && <span className="font-normal text-texto-secundario"> em {formatarDataHora(d.resolvidaEm)}</span>}
+                                  </p>
+                                  {d.resolucao === 'MANUAL' && d.conclusao && <p className="break-words text-texto">“{d.conclusao}”</p>}
+                                </>
+                              )}
+                            </div>
                           )}
                         </td>
-                      )}
-                    </tr>
-                  ))}
+                        {status === 'ABERTA' && (
+                          <td className="text-right">
+                            {tem('divergencia.resolver') && (
+                              <Botao tamanho="sm" variante="secundario" onClick={() => setResolver(d)}>
+                                Resolver
+                              </Botao>
+                            )}
+                          </td>
+                        )}
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </TabelaResponsiva>

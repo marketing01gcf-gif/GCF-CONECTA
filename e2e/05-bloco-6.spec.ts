@@ -148,13 +148,16 @@ test.describe.serial('Bloco 6 — calendário preventivo, preferências e feriad
     const me = await (await page.request.get('/api/auth/me')).json();
     const alfaId = (me.empresas as { id: string; razaoSocial: string }[]).find((e) => e.razaoSocial.startsWith('Empresa Alfa'))!.id;
     const api = await page.request.get(`/api/cliente/empresas/${alfaId}/calendario?de=2026-11-29&ate=2027-01-02`);
-    const corpo = JSON.stringify(await api.json());
+    const lista = (await api.json()) as { data: string; tipo: string; concluido: boolean }[];
+    const corpo = JSON.stringify(lista);
     expect(corpo).not.toMatch(/DATA_RECOMENDADA|dataRecomendada|preferencia|alerta/);
     await page.goto(`/empresas/${alfaId}/calendario`);
     await page.getByRole('button', { name: 'Lista' }).click();
-    // O cliente vê só o que a equipe pediu ou publicou (ajustes do supervisor, item 5): aqui, o vencimento da guia publicada
+    // O cliente vê só o que a equipe pediu ou publicou (ajustes do supervisor, item 5): aqui, o vencimento da guia publicada.
+    // Ajustes de 10/12, item 4: os concluídos não aparecem; sem guia pendente no mês, confere a etapa no primeiro evento.
     await expect(page.getByTestId('evento-calendario').filter({ hasText: 'Vencimento fiscal' })).toHaveCount(0);
-    const evento = page.getByTestId('evento-calendario').filter({ hasText: 'Vencimento da guia' }).first();
+    const guiaPendente = lista.some((e) => e.tipo === 'GUIA_VENCE' && !e.concluido && e.data.startsWith('2026-12'));
+    const evento = guiaPendente ? page.getByTestId('evento-calendario').filter({ hasText: 'Vencimento da guia' }).first() : page.getByTestId('evento-calendario').first();
     await expect(evento.locator('span').filter({ hasText: /Enviar documentos|Escritório trabalhando|Guia disponível|Documento disponível|Concluído/ }).first()).toBeVisible();
     await expect(page.getByText('Data recomendada')).toHaveCount(0);
     await expect(page.getByTestId('alerta-vencimento')).toHaveCount(0);
