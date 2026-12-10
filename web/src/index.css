@@ -165,6 +165,39 @@ html[data-tema='claro'] .selo-logo {
   .dado-empresa {
     @apply text-sm font-medium text-texto-dado tabular-nums;
   }
+  /* D283 — linha da empresa (listaPorEmpresa): divisor vertical fino entre os blocos nome | CNPJ · regime | resumo.
+     Cada .bloco-dividido desenha o divisor à esquerda (1 px × 16 px, borda-forte), com 12 px de cada lado; o ::before
+     não tem conteúdo e por isso não é lido por leitor de tela. A lista é puxada 25 px para a esquerda e o contêiner
+     corta só na horizontal (overflow-x: clip): o bloco que começa uma linha (inclusive quando o texto quebra no
+     celular) fica com o divisor fora da área visível. 8 px de folga à esquerda mantêm a seta e o contorno de foco. */
+  .blocos-divididos {
+    margin-left: -8px;
+    padding-left: 8px;
+    overflow-x: clip;
+  }
+  .blocos-divididos-lista {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    row-gap: 0.25rem;
+    margin-left: -25px;
+  }
+  .bloco-dividido {
+    position: relative;
+    min-width: 0;
+    margin-left: 12px;
+    padding-left: 13px;
+  }
+  .bloco-dividido::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 0;
+    width: 1px;
+    height: 1rem;
+    transform: translateY(-50%);
+    background-color: var(--color-borda-forte);
+  }
   .campo-input {
     @apply block w-full rounded-lg border border-borda-forte bg-fundo px-3 py-2 text-sm text-texto shadow-xs placeholder:text-texto-terciario focus:border-destaque focus:ring-2 focus:ring-destaque/30 focus:outline-none disabled:bg-superficie-elevada disabled:text-texto-terciario;
   }

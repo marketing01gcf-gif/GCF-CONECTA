@@ -165,28 +165,33 @@ export function ListaPorEmpresa({
                   <tr className="bg-superficie-elevada/40" data-testid="linha-empresa">
                     {selecao && <td />}
                     <td colSpan={colunas - (selecao ? 1 : 0)}>
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                        <button
-                          type="button"
-                          className="-ml-1 inline-flex items-center gap-1 rounded text-left font-semibold text-texto hover:text-destaque"
-                          aria-expanded={aberta}
-                          onClick={() => alternar(e.id)}
-                          data-testid="abrir-empresa"
-                        >
-                          {aberta ? <ChevronDown className="h-4 w-4 shrink-0" aria-hidden /> : <ChevronRight className="h-4 w-4 shrink-0" aria-hidden />}
-                          <NumeroEmpresa numero={e.numero} />
-                          {e.razaoSocial}
-                        </button>
-                        {/* D282: CNPJ e regime legíveis (classe compartilhada .dado-empresa), um pouco menos fortes que o nome */}
-                        <span className="dado-empresa break-words">
-                          <span className="dado-empresa" data-testid="cnpj-empresa-painel">{formatarCnpj(e.cnpj)}</span>
-                          <span className="dado-empresa" data-testid="regime-empresa-painel"> · {ROTULO_REGIME[e.regime as Regime] ?? e.regime}</span>
-                        </span>
-                        <span className={cx('text-xs font-medium', COR_TEXTO_RESUMO[resumo.pior.cor])} data-testid="resumo-empresa">
-                          {resumo.texto}
-                          {/* "Sem movimento" é da empresa (não de uma rotina): entra no mesmo alerta resumido */}
-                          {rotinas[0].semMovimento && ` · sem movimento há ${rotinas[0].semMovimento.meses} meses`}
-                        </span>
+                      {/* D283: nome | CNPJ · regime | resumo, com divisor fino entre os blocos (some no começo de cada linha) */}
+                      <div className="blocos-divididos" data-testid="blocos-empresa">
+                        <div className="blocos-divididos-lista">
+                          <span className="bloco-dividido">
+                            <button
+                              type="button"
+                              className="-ml-1 inline-flex items-center gap-1 rounded text-left font-semibold text-texto hover:text-destaque"
+                              aria-expanded={aberta}
+                              onClick={() => alternar(e.id)}
+                              data-testid="abrir-empresa"
+                            >
+                              {aberta ? <ChevronDown className="h-4 w-4 shrink-0" aria-hidden /> : <ChevronRight className="h-4 w-4 shrink-0" aria-hidden />}
+                              <NumeroEmpresa numero={e.numero} />
+                              {e.razaoSocial}
+                            </button>
+                          </span>
+                          {/* D282: CNPJ e regime legíveis (classe compartilhada .dado-empresa), um pouco menos fortes que o nome */}
+                          <span className="bloco-dividido dado-empresa break-words">
+                            <span className="dado-empresa" data-testid="cnpj-empresa-painel">{formatarCnpj(e.cnpj)}</span>
+                            <span className="dado-empresa" data-testid="regime-empresa-painel"> · {ROTULO_REGIME[e.regime as Regime] ?? e.regime}</span>
+                          </span>
+                          <span className={cx('bloco-dividido text-xs font-medium', COR_TEXTO_RESUMO[resumo.pior.cor])} data-testid="resumo-empresa">
+                            {resumo.texto}
+                            {/* "Sem movimento" é da empresa (não de uma rotina): entra no mesmo alerta resumido */}
+                            {rotinas[0].semMovimento && ` · sem movimento há ${rotinas[0].semMovimento.meses} meses`}
+                          </span>
+                        </div>
                       </div>
                     </td>
                   </tr>

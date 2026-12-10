@@ -106,4 +106,40 @@ test.describe.serial('Minhas atividades — gavetas', () => {
     await expect(gavetaVazia).toHaveAttribute('aria-expanded', 'false');
     await expect(page.getByTestId(`gaveta-painel-${vazia.chave}`)).toHaveCount(0);
   });
+
+  test('linha da empresa: divisor fino entre nome | CNPJ · regime | resumo, que some no começo de cada linha (D283)', async ({ page }) => {
+    // Posição de cada bloco e se o divisor dele (o ::before na borda esquerda) cai dentro da área visível do contêiner
+    type Bloco = { topo: number; base: number; visivel: boolean };
+    const blocos = () =>
+      page.evaluate<Bloco[]>(`(() => {
+        const c = document.querySelector('[data-testid="blocos-empresa"]');
+        const borda = c.getBoundingClientRect().left;
+        return Array.from(c.querySelectorAll('.bloco-dividido')).map((b) => {
+          const r = b.getBoundingClientRect();
+          return { topo: r.top, base: r.bottom, visivel: r.left >= borda - 0.5 };
+        });
+      })()`);
+    const conferir = (lista: Bloco[]) => {
+      expect(lista).toHaveLength(3);
+      lista.forEach((b, i) => {
+        const comecaLinha = i === 0 || b.topo >= lista[i - 1].base - 1;
+        expect(b.visivel, `bloco ${i + 1}: divisor ${comecaLinha ? 'escondido no começo da linha' : 'visível entre os blocos'}`).toBe(!comecaLinha);
+      });
+    };
+
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await entrar(page, 'fiscal1@gcf.local');
+    await page.goto('/interno/minha-carteira');
+    await expect(page.getByTestId('blocos-empresa').first()).toBeVisible();
+    // Computador (tela larga): os três blocos na mesma linha, com os dois divisores à mostra
+    const largo = await blocos();
+    conferir(largo);
+    expect(largo.filter((b) => b.visivel)).toHaveLength(2);
+
+    // Celular: quando quebra de linha, nenhum divisor sobra no começo da linha; e a tela não rola para o lado
+    await page.setViewportSize({ width: 360, height: 800 });
+    await expect(page.getByTestId('blocos-empresa').first()).toBeVisible();
+    conferir(await blocos());
+    expect(await page.evaluate<boolean>('document.documentElement.scrollWidth <= window.innerWidth')).toBe(true);
+  });
 });

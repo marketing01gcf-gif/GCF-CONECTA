@@ -65,11 +65,12 @@ A migration nova (`20261210150000_notificacao_confirmacao_leitura`, só aditiva)
 
 ### Ajustes visuais (10/12, 16h) e auditoria de integração PAUSADA
 
-- **Ajustes visuais (D279–D282):**
+- **Ajustes visuais (D279–D283):**
   - notificações da equipe em cartões, agrupadas por empresa, na janela ao entrar e em "Ver todas";
   - sub-linhas das empresas abertas com fundo próprio e borda de destaque;
   - tema claro menos branco;
-  - CNPJ e regime legíveis em todas as tabelas de empresa (classe `.dado-empresa`).
+  - CNPJ e regime legíveis em todas as tabelas de empresa (classe `.dado-empresa`);
+  - divisor fino entre nome, CNPJ · regime e resumo na linha da empresa, que some no começo de linha.
   - Prints antes e depois em `e2e/prints-ui/ajustes-visuais/` (fora do git), gerados pelo `e2e/32-visual-ajustes-claro.spec.ts`.
 - **Auditoria de integração ("as partes conversam bem?"): PAUSADA a pedido, sem descartar nada.**
   - **O que já tinha terminado:** os auditores A (documentos), B (guias), C (sem movimento, divergências e contadores) e D (carteira e isolamento). Faltavam o auditor E (notificações) e os quatro revisores.
@@ -136,7 +137,7 @@ Repetições retiradas, como pedido na revisão:
 
 ## 4. Decisões que mais pesam no dia a dia
 
-A lista completa, numerada, está em `DECISOES.md`. A próxima decisão é a **D283**.
+A lista completa, numerada, está em `DECISOES.md`. A próxima decisão é a **D284**.
 
 - **Isolamento:** recurso de outra empresa responde **404**, nunca 403, para não revelar que existe. Toda rota nova de `/api/cliente` entra em `server/tests/isolamento.empresas.test.ts`.
 - **Carteira do Fiscal (D252):** o Fiscal vê e opera só a própria carteira, e o que é de outra carteira responde **404**. Rota interna nova precisa usar `restritoACarteira`, `exigirEmpresaVisivel` e `podeOperarRotina` (em `acesso.service.ts`) e entrar na varredura de `server/tests/carteiraFiscal.test.ts`.
