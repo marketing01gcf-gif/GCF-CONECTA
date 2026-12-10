@@ -60,6 +60,23 @@ export type StatusVinculo = (typeof STATUS_VINCULO)[number];
 export const ORIGENS_VINCULO = ['CONVITE', 'CODIGO', 'SOLICITACAO', 'ESCRITORIO', 'EMAIL_CONTATO'] as const;
 export type OrigemVinculo = (typeof ORIGENS_VINCULO)[number];
 
+/**
+ * D260 — número interno da empresa no escritório (ex.: 474). Opcional; único quando preenchido. Até 20 caracteres:
+ * letras e números, podendo ter ponto, barra ou hífen depois do primeiro (sempre gravado em maiúsculas).
+ */
+export const REGEX_NUMERO_EMPRESA = /^[0-9A-Z][0-9A-Z./-]{0,19}$/;
+export const MENSAGEM_NUMERO_EMPRESA = 'Número da empresa: use até 20 letras ou números (pode ter ponto, barra ou hífen).';
+
+export function normalizarNumeroEmpresa(valor: string | null | undefined): string | null {
+  const t = (valor ?? '').trim().toUpperCase();
+  return t || null;
+}
+
+/** "474 · Razão social" (sem número, só a razão social). */
+export function nomeComNumero(e: { razaoSocial: string; numero?: string | null }): string {
+  return e.numero ? `${e.numero} · ${e.razaoSocial}` : e.razaoSocial;
+}
+
 export const REGIMES = ['SIMPLES_NACIONAL', 'LUCRO_PRESUMIDO', 'LUCRO_REAL', 'MEI'] as const;
 export type Regime = (typeof REGIMES)[number];
 

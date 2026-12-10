@@ -208,6 +208,13 @@ O **Fiscal vê e opera somente a própria carteira**, em todas as telas e na API
 - **Conferência**: item sem empresa reconhecida é da gestão; o Fiscal vê só os que vieram dos lotes que ele enviou.
 - A configuração "carteira.fiscalVisualizaTodas" saiu das Configurações (o registro antigo no banco é ignorado).
 
+## Número da empresa e filtro por grupo (D260–D262)
+
+- **Número da empresa** é o número interno do escritório (ex.: 474). É opcional e único quando preenchido. Aparece na coluna "Nº" da lista de Empresas, no cadastro ("Número da empresa"), no Painel ("474 · Razão social") e nos seletores de empresa da equipe. A busca de empresas encontra pelo número.
+- **Importação**: coluna opcional `numero`. Em branco não altera; repetido ou de outra empresa vira erro na linha.
+- **Filtro "Grupo"** na lista de Empresas: cada grupo ou "Sem grupo".
+- No seed, números sintéticos: Alfa 474, Beta 514, Gama 521, Delta 533, as demais a partir de 601, e os MEI sem número.
+
 **Como testar**
 ```bash
 npx vitest run server/tests/isolamento.empresas.test.ts   # cenário X/Y completo (dados sintéticos)

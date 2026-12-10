@@ -87,9 +87,11 @@ async function usuario(email: string, nome: string, tipo: 'INTERNO' | 'EXTERNO',
   });
 }
 
-async function empresa(dados: { razaoSocial: string; nomeFantasia?: string; cnpj: string; regime: Regime; municipio?: string; grupoId?: string; responsavelFiscalId: string }) {
+async function empresa(dados: { numero?: string | null; razaoSocial: string; nomeFantasia?: string; cnpj: string; regime: Regime; municipio?: string; grupoId?: string; responsavelFiscalId: string }) {
   return prisma.empresa.create({
     data: {
+      // D260 — número interno SINTÉTICO (opcional)
+      numero: dados.numero ?? null,
       razaoSocial: dados.razaoSocial,
       nomeFantasia: dados.nomeFantasia ?? null,
       cnpj: dados.cnpj,
@@ -102,7 +104,7 @@ async function empresa(dados: { razaoSocial: string; nomeFantasia?: string; cnpj
       inscricaoMunicipal: /[05]$/.test(dados.cnpj.slice(0, 8)) ? null : String((Number(dados.cnpj.slice(0, 8)) % 900000) + 100000),
       grupoId: dados.grupoId ?? null,
       responsavelFiscalId: dados.responsavelFiscalId,
-      busca: montarBusca({ razaoSocial: dados.razaoSocial, nomeFantasia: dados.nomeFantasia, cnpj: dados.cnpj }),
+      busca: montarBusca({ razaoSocial: dados.razaoSocial, nomeFantasia: dados.nomeFantasia, cnpj: dados.cnpj, numero: dados.numero ?? null }),
     },
   });
 }
@@ -669,10 +671,10 @@ async function main() {
 
   // ─── Grupo empresarial do documento ───
   const grupo = await prisma.grupoEmpresarial.create({ data: { nome: 'Grupo Exemplo Participações' } });
-  const alfa = await empresa({ razaoSocial: 'Empresa Alfa Comércio Ltda', nomeFantasia: 'Alfa', cnpj: cnpj('12345678'), regime: 'SIMPLES_NACIONAL', grupoId: grupo.id, responsavelFiscalId: ana.id });
-  const beta = await empresa({ razaoSocial: 'Empresa Beta Serviços Ltda', nomeFantasia: 'Beta', cnpj: cnpj('23456789'), regime: 'SIMPLES_NACIONAL', grupoId: grupo.id, responsavelFiscalId: ana.id });
-  const gama = await empresa({ razaoSocial: 'Empresa Gama Indústria Ltda', nomeFantasia: 'Gama', cnpj: cnpj('34567890'), regime: 'LUCRO_PRESUMIDO', grupoId: grupo.id, responsavelFiscalId: bruno.id, municipio: 'São José de Ribamar' });
-  const delta = await empresa({ razaoSocial: 'Empresa Delta Distribuidora Ltda', nomeFantasia: 'Delta', cnpj: cnpj('45678901'), regime: 'SIMPLES_NACIONAL', grupoId: grupo.id, responsavelFiscalId: bruno.id });
+  const alfa = await empresa({ numero: '474', razaoSocial: 'Empresa Alfa Comércio Ltda', nomeFantasia: 'Alfa', cnpj: cnpj('12345678'), regime: 'SIMPLES_NACIONAL', grupoId: grupo.id, responsavelFiscalId: ana.id });
+  const beta = await empresa({ numero: '514', razaoSocial: 'Empresa Beta Serviços Ltda', nomeFantasia: 'Beta', cnpj: cnpj('23456789'), regime: 'SIMPLES_NACIONAL', grupoId: grupo.id, responsavelFiscalId: ana.id });
+  const gama = await empresa({ numero: '521', razaoSocial: 'Empresa Gama Indústria Ltda', nomeFantasia: 'Gama', cnpj: cnpj('34567890'), regime: 'LUCRO_PRESUMIDO', grupoId: grupo.id, responsavelFiscalId: bruno.id, municipio: 'São José de Ribamar' });
+  const delta = await empresa({ numero: '533', razaoSocial: 'Empresa Delta Distribuidora Ltda', nomeFantasia: 'Delta', cnpj: cnpj('45678901'), regime: 'SIMPLES_NACIONAL', grupoId: grupo.id, responsavelFiscalId: bruno.id });
 
   // Bloco 1 — responsável do grupo: Ana. Gama e Delta seguem com o Bruno como EXCEÇÃO autorizada
   // pelo Administrador (o grupo aparece como "dividido" no painel do administrador).
@@ -718,6 +720,8 @@ async function main() {
     const [razaoSocial, nomeFantasia, regime] = nomes[i];
     outras.push(
       await empresa({
+        // Números sintéticos em sequência; os dois MEI ficam sem número (a lista mostra "—")
+        numero: regime === 'MEI' ? null : String(601 + i * 7),
         razaoSocial,
         nomeFantasia: nomeFantasia ?? undefined,
         cnpj: cnpj(String(56000000 + i * 1379).padStart(8, '0')),

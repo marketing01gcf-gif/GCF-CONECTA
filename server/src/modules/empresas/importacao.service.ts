@@ -5,7 +5,7 @@ import { erro } from '../../lib/erros';
 import { lerMatriz } from '../../lib/planilha';
 import { normalizarBusca } from '../../lib/texto';
 import { cnpjValido, formatarCnpj, normalizarCnpj } from '../../../../shared/cnpj';
-import { REGIMES, UFS, type Regime } from '../../../../shared/dominio';
+import { MENSAGEM_NUMERO_EMPRESA, REGEX_NUMERO_EMPRESA, REGIMES, UFS, normalizarNumeroEmpresa, type Regime } from '../../../../shared/dominio';
 import { auditar } from '../auditoria/auditoria.service';
 import { montarBusca } from './empresas.service';
 import { vincularSolicitacoesOrfas } from '../vinculos/vinculos.service';
@@ -22,6 +22,8 @@ import type { PreferenciaEntrega } from '../../../../shared/dominio';
  */
 
 export const COLUNAS = [
+  // D260 — número interno da empresa no escritório (opcional; em branco = não altera)
+  { chave: 'numero', titulo: 'numero', obrigatoria: false, exemplo: '' },
   { chave: 'cnpj', titulo: 'cnpj', obrigatoria: true, exemplo: '12.345.678/0001-95' },
   { chave: 'razaoSocial', titulo: 'razao_social', obrigatoria: true, exemplo: 'Empresa Exemplo Ltda' },
   { chave: 'nomeFantasia', titulo: 'nome_fantasia', obrigatoria: false, exemplo: 'Exemplo' },
@@ -72,6 +74,8 @@ export interface LinhaValidada {
   /** Conflito de responsabilidade de grupo (exige confirmação do Administrador) */
   conflito: string | null;
   dados?: {
+    /** D260 — número interno: ausente = não altera */
+    numero?: string;
     cnpj: string;
     razaoSocial: string;
     nomeFantasia: string | null;
@@ -173,6 +177,10 @@ export async function validarLinhas(linhas: LinhaBruta[], ctx: ContextoImportaca
   const existentesLista = await prisma.empresa.findMany({ where: { cnpj: { in: cnpjs } }, select: { id: true, cnpj: true, responsavelFiscalId: true, grupoId: true } });
   const existentes = new Set(existentesLista.map((e) => e.cnpj));
   const vistos = new Map<string, number>();
+  // D260 — número interno: único na planilha e no cadastro (o da própria empresa pode se repetir)
+  const numeros = linhas.map((l) => normalizarNumeroEmpresa(l.numero)).filter((n): n is string => !!n);
+  const donoDoNumero = new Map((await prisma.empresa.findMany({ where: { numero: { in: numeros } }, select: { numero: true, cnpj: true, razaoSocial: true } })).map((e) => [e.numero!, e]));
+  const numerosVistos = new Map<string, number>();
 
   const validadas = linhas.map((l, i): LinhaValidada => {
     const linha = i + 2; // +1 cabeçalho, +1 base 1
@@ -183,6 +191,15 @@ export async function validarLinhas(linhas: LinhaBruta[], ctx: ContextoImportaca
     else if (!cnpjValido(cnpj)) erros.push('CNPJ inválido (dígito verificador)');
     else if (vistos.has(cnpj)) erros.push(`CNPJ repetido na planilha (linha ${vistos.get(cnpj)})`);
     else vistos.set(cnpj, linha);
+
+    const numero = normalizarNumeroEmpresa(l.numero);
+    if (numero) {
+      const dono = donoDoNumero.get(numero);
+      if (!REGEX_NUMERO_EMPRESA.test(numero)) erros.push(MENSAGEM_NUMERO_EMPRESA);
+      else if (numerosVistos.has(numero)) erros.push(`Número ${numero} repetido na planilha (linha ${numerosVistos.get(numero)})`);
+      else if (dono && dono.cnpj !== cnpj) erros.push(`O número ${numero} já é da empresa ${dono.razaoSocial}`);
+      numerosVistos.set(numero, numerosVistos.get(numero) ?? linha);
+    }
 
     const razaoSocial = (l.razaoSocial ?? '').trim();
     if (razaoSocial.length < 2) erros.push('Razão social não informada');
@@ -221,6 +238,7 @@ export async function validarLinhas(linhas: LinhaBruta[], ctx: ContextoImportaca
         acao === 'ERRO'
           ? undefined
           : {
+              ...(numero ? { numero } : {}),
               cnpj,
               razaoSocial,
               nomeFantasia: (l.nomeFantasia ?? '').trim() || null,
@@ -342,16 +360,17 @@ export async function importarDeFonte(req: Request | undefined, fonte: FonteEmpr
       if (!grupos.has(chave)) grupos.set(chave, (await prisma.grupoEmpresarial.create({ data: { nome: grupoNome } })).id);
       grupoId = grupos.get(chave);
     }
+    const existente = await prisma.empresa.findUnique({ where: { cnpj: d.cnpj }, select: { id: true, responsavelFiscalId: true, numero: true } });
     const dados = {
       ...d,
-      busca: montarBusca(d),
+      // D260 — a busca inclui o número; sem número na planilha, vale o que a empresa já tem
+      busca: montarBusca({ ...d, numero: d.numero ?? existente?.numero ?? null }),
       ...(grupoId !== undefined ? { grupoId } : {}),
       ...(preferencia ?? {}),
       ...(preferenciaObservacao ? { preferenciaEntregaObservacao: preferenciaObservacao } : {}),
       ...(preferencia || preferenciaObservacao ? { preferenciaAtualizadaEm: new Date() } : {}),
     };
     if (preferencia || preferenciaObservacao) comPreferencia.add(d.cnpj);
-    const existente = await prisma.empresa.findUnique({ where: { cnpj: d.cnpj }, select: { id: true, responsavelFiscalId: true } });
     const motivoLinha = l.conflito ? motivoDivisao : null;
     if (existente) {
       // Atualização não apaga responsável existente quando a planilha não informa

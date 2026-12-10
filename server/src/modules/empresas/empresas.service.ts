@@ -25,6 +25,8 @@ import { definirEmailsContato, exigirEmailsContatoValidos } from './emailsContat
 import type { PreferenciaEntrega } from '../../../../shared/dominio';
 
 export interface DadosEmpresa {
+  /** D260 — número interno (opcional; único quando preenchido) */
+  numero?: string | null;
   razaoSocial: string;
   nomeFantasia?: string | null;
   cnpj: string;
@@ -54,8 +56,16 @@ export function normalizarPreferencia(tipo: string | null | undefined, valor: nu
 
 const CAMPOS_PREFERENCIA = ['preferenciaEntregaTipo', 'preferenciaEntregaValor', 'preferenciaEntregaObservacao'] as const;
 
-export function montarBusca(e: { razaoSocial: string; nomeFantasia?: string | null; cnpj: string }) {
-  return [normalizarBusca(e.razaoSocial), normalizarBusca(e.nomeFantasia), e.cnpj.toLowerCase()].filter(Boolean).join(' ');
+/** Texto de busca: número interno (D260) + razão social + fantasia + CNPJ, normalizados. */
+export function montarBusca(e: { razaoSocial: string; nomeFantasia?: string | null; cnpj: string; numero?: string | null }) {
+  return [e.numero ? e.numero.toLowerCase() : '', normalizarBusca(e.razaoSocial), normalizarBusca(e.nomeFantasia), e.cnpj.toLowerCase()].filter(Boolean).join(' ');
+}
+
+/** D260 — o número interno é único quando preenchido (mensagem clara em vez do erro do banco). */
+export async function exigirNumeroLivre(numero: string | null | undefined, empresaId: string | null) {
+  if (!numero) return;
+  const outra = await prisma.empresa.findUnique({ where: { numero }, select: { id: true, razaoSocial: true } });
+  if (outra && outra.id !== empresaId) throw erro.conflito(`O número ${numero} já é da empresa ${outra.razaoSocial}.`);
 }
 
 /** Filtro de busca por razão social, nome fantasia ou CNPJ (com ou sem máscara). */
@@ -83,7 +93,7 @@ export async function validarReferencias(dados: Partial<DadosEmpresa>) {
 }
 
 export async function listarEmpresas(
-  f: { busca?: string; regime?: string; ativa?: boolean; grupoId?: string; responsavelId?: string; minhaCarteira?: boolean; agrupar?: boolean; pagina: number; porPagina: number },
+  f: { busca?: string; regime?: string; ativa?: boolean; grupoId?: string; semGrupo?: boolean; responsavelId?: string; minhaCarteira?: boolean; agrupar?: boolean; pagina: number; porPagina: number },
   usuario: { id: string },
   visualizaTudo: boolean,
 ) {
@@ -93,7 +103,8 @@ export async function listarEmpresas(
       filtroBuscaEmpresa(f.busca),
       f.regime ? { regime: f.regime } : {},
       f.ativa !== undefined ? { ativa: f.ativa } : {},
-      f.grupoId ? { grupoId: f.grupoId } : {},
+      // D261 — filtro "Grupo": um grupo ou "Sem grupo"
+      f.semGrupo ? { grupoId: null } : f.grupoId ? { grupoId: f.grupoId } : {},
       f.responsavelId ? { responsavelFiscalId: f.responsavelId } : {},
     ],
   };
@@ -107,6 +118,9 @@ export async function listarEmpresas(
     prisma.empresa.findMany({ where, include, orderBy: { razaoSocial: 'asc' }, skip: (f.pagina - 1) * f.porPagina, take: f.porPagina }),
     prisma.empresa.count({ where }),
   ]);
+  // D260 — buscando pelo número, a empresa com esse número exato vem primeiro (o resto segue a razão social)
+  const numeroBuscado = f.busca ? f.busca.trim().toUpperCase() : '';
+  if (numeroBuscado) itens.sort((a, b) => Number(b.numero === numeroBuscado) - Number(a.numero === numeroBuscado));
   return { itens, total, pagina: f.pagina, porPagina: f.porPagina };
 }
 
@@ -167,6 +181,7 @@ export async function criarEmpresa(req: Request | undefined, entrada: DadosEmpre
   const cnpj = normalizarCnpj(dados.cnpj);
   if (!cnpjValido(cnpj)) throw erro.requisicao('CNPJ inválido.');
   if (await prisma.empresa.findUnique({ where: { cnpj } })) throw erro.conflito('Já existe uma empresa com este CNPJ.');
+  await exigirNumeroLivre(dados.numero, null);
   await validarReferencias(dados);
   if (dados.grupoId && !dados.responsavelFiscalId) {
     const g = await prisma.grupoEmpresarial.findUnique({ where: { id: dados.grupoId }, select: { responsavelFiscalId: true } });
@@ -219,6 +234,7 @@ export async function atualizarEmpresa(req: Request | undefined, id: string, ent
     }
     dados.cnpj = cnpj;
   }
+  await exigirNumeroLivre(dados.numero, id);
   await validarReferencias(dados);
   const conflitos = await avaliarConflitos([
     {

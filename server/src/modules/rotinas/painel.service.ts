@@ -204,7 +204,7 @@ export function filtroNovosArquivos(): Prisma.RotinaCompetenciaWhereInput {
 }
 
 export const incluirLinhaPainel = {
-  empresa: { select: { id: true, razaoSocial: true, nomeFantasia: true, cnpj: true, regime: true, uf: true, municipio: true } },
+  empresa: { select: { id: true, numero: true, razaoSocial: true, nomeFantasia: true, cnpj: true, regime: true, uf: true, municipio: true } },
   tipoRotina: { select: { id: true, nome: true, codigo: true } },
   rotinaEmpresa: { select: { descricao: true } },
   responsavel: { select: { id: true, nome: true } },

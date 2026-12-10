@@ -69,6 +69,8 @@ model Empresa {
   nomeFantasia                 String?
   /// 14 caracteres, sem máscara, maiúsculos (suporta CNPJ alfanumérico)
   cnpj                         String            @unique
+  /// Número interno da empresa no escritório (ex.: 474). Opcional; único quando preenchido (D260)
+  numero                       String?           @unique
   /// SIMPLES_NACIONAL | LUCRO_PRESUMIDO | LUCRO_REAL | MEI
   regime                       String
   uf                           String

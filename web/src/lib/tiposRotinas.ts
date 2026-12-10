@@ -134,7 +134,8 @@ export interface PainelCliente {
 export interface LinhaPainel {
   id: string;
   status: StatusRotina;
-  empresa: { id: string; razaoSocial: string; nomeFantasia: string | null; cnpj: string; regime: string };
+  /** `numero`: D260 — número interno da empresa no escritório */
+  empresa: { id: string; numero?: string | null; razaoSocial: string; nomeFantasia: string | null; cnpj: string; regime: string };
   rotina: { id: string; nome: string; codigo: string };
   competencia: string;
   responsavel: { id: string; nome: string } | null;

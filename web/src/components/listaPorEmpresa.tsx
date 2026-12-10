@@ -174,6 +174,7 @@ export function ListaPorEmpresa({
                           data-testid="abrir-empresa"
                         >
                           {aberta ? <ChevronDown className="h-4 w-4 shrink-0" aria-hidden /> : <ChevronRight className="h-4 w-4 shrink-0" aria-hidden />}
+                          <NumeroEmpresa numero={e.numero} />
                           {e.razaoSocial}
                         </button>
                         <span className="text-xs text-texto-secundario">
@@ -227,12 +228,23 @@ export function ListaPorEmpresa({
   );
 }
 
+/** D260 — "474 · " antes da razão social (sem número, nada). */
+export function NumeroEmpresa({ numero }: { numero?: string | null }) {
+  if (!numero) return null;
+  return (
+    <span className="font-mono text-texto-secundario" data-testid="numero-empresa-painel">
+      {numero} ·{' '}
+    </span>
+  );
+}
+
 /** Linha da lista simples (sem agrupar): também com um status só e "Detalhes". */
 export function CelulasRotinaSimples({ l, mostrarResponsavel }: { l: LinhaPainel; mostrarResponsavel: boolean }) {
   return (
     <>
       <td>
         <Link to={`/interno/rotinas/${l.id}`} className="link">
+          <NumeroEmpresa numero={l.empresa.numero} />
           {l.empresa.razaoSocial}
         </Link>
         <p className="text-xs text-texto-secundario">

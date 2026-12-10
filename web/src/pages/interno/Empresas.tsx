@@ -5,13 +5,15 @@ import { Building2, FileUp, Plus, Search, Users2 } from 'lucide-react';
 import { api, mensagemErro, qs } from '../../lib/api';
 import { useAuth } from '../../auth/AuthContext';
 import { cnpjValido, formatarCnpj, mascararCnpj } from '../../lib/formato';
-import { PREFERENCIAS_ENTREGA, REGIMES, ROTULO_PREFERENCIA_ENTREGA, ROTULO_REGIME, UFS, type PreferenciaEntrega, type Regime } from '@shared/dominio';
+import { MENSAGEM_NUMERO_EMPRESA, PREFERENCIAS_ENTREGA, REGEX_NUMERO_EMPRESA, REGIMES, ROTULO_PREFERENCIA_ENTREGA, ROTULO_REGIME, UFS, normalizarNumeroEmpresa, type PreferenciaEntrega, type Regime } from '@shared/dominio';
 import type { Paginado } from '../../lib/tipos';
 import { Alerta, Badge, Botao, CabecalhoPagina, Campo, CampoSelect, CampoTexto, Carregando, Checkbox, EstadoErro, EstadoVazio, MenuMaisAcoes, Modal, Paginacao, TabelaResponsiva, useToast } from '../../components/ui';
 import { corpoResolucao, extrairConflito, ModalConflitoResponsabilidade, type DadosConflito, type ResolucaoConflito } from '../../components/responsabilidade';
 
 export interface EmpresaInterna {
   id: string;
+  /** D260 — número interno da empresa no escritório (ex.: 474) */
+  numero: string | null;
   razaoSocial: string;
   nomeFantasia: string | null;
   cnpj: string;
@@ -71,23 +73,31 @@ interface GrupoDaLista {
 }
 
 const CHAVE_AGRUPAR = 'gcf:empresas:agrupar';
+const SEM_GRUPO = 'SEM_GRUPO';
 
 export function Empresas() {
   const { tem } = useAuth();
   // "Agrupar por grupo" vem ligado; a escolha fica salva neste navegador
-  const [f, setF] = useState(() => ({ busca: '', regime: '', ativa: 'true', minhaCarteira: false, agrupar: localStorage.getItem(CHAVE_AGRUPAR) !== 'nao' }));
+  // D261 — filtro "Grupo": '' = todos; SEM_GRUPO = só as sem grupo; senão, o id do grupo
+  const [f, setF] = useState(() => ({ busca: '', regime: '', ativa: 'true', grupo: '', minhaCarteira: false, agrupar: localStorage.getItem(CHAVE_AGRUPAR) !== 'nao' }));
   const [pagina, setPagina] = useState(1);
   const [nova, setNova] = useState(false);
   const [selecionadas, setSelecionadas] = useState<Set<string>>(new Set());
   const [redistribuir, setRedistribuir] = useState(false);
   const podeRedistribuir = tem('carteira.redistribuir');
+  const grupos = useGrupos();
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['interno', 'empresas', f, pagina],
-    queryFn: () => api.get<Paginado<EmpresaInterna> & { grupos?: GrupoDaLista[] }>(`/interno/empresas${qs({ ...f, pagina, porPagina: 25 })}`),
+    queryFn: () => {
+      const { grupo, ...resto } = f;
+      return api.get<Paginado<EmpresaInterna> & { grupos?: GrupoDaLista[] }>(
+        `/interno/empresas${qs({ ...resto, grupoId: grupo && grupo !== SEM_GRUPO ? grupo : '', semGrupo: grupo === SEM_GRUPO ? 'true' : '', pagina, porPagina: 25 })}`,
+      );
+    },
   });
   const agrupada = f.agrupar && !!data?.grupos;
   // Colunas da tabela (para o cabeçalho do grupo ocupar a linha inteira)
-  const colunas = (podeRedistribuir ? 1 : 0) + (agrupada ? 8 : 9);
+  const colunas = (podeRedistribuir ? 1 : 0) + (agrupada ? 9 : 10);
   const set = (k: keyof typeof f, v: string | boolean) => {
     setF({ ...f, [k]: v });
     setPagina(1);
@@ -138,8 +148,17 @@ export function Empresas() {
       <div className="mb-3 flex flex-wrap items-end gap-3">
         <div className="relative w-full max-w-sm">
           <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-texto-terciario" />
-          <input className="campo-input pl-9" placeholder="Razão social, fantasia ou CNPJ" value={f.busca} onChange={(e) => set('busca', e.target.value)} />
+          <input className="campo-input pl-9" placeholder="Número, razão social, fantasia ou CNPJ" aria-label="Buscar empresa" value={f.busca} onChange={(e) => set('busca', e.target.value)} />
         </div>
+        <CampoSelect aria-label="Grupo" value={f.grupo} onChange={(e) => set('grupo', e.target.value)} className="w-56">
+          <option value="">Todos os grupos</option>
+          {(grupos.data ?? []).map((g) => (
+            <option key={g.id} value={g.id}>
+              {g.nome}
+            </option>
+          ))}
+          <option value={SEM_GRUPO}>Sem grupo</option>
+        </CampoSelect>
         <CampoSelect aria-label="Regime" value={f.regime} onChange={(e) => set('regime', e.target.value)} className="w-48">
           <option value="">Todos os regimes</option>
           {REGIMES.map((r) => (
@@ -198,6 +217,7 @@ export function Empresas() {
                         />
                       </th>
                     )}
+                    <th data-rotulo="Número">Nº</th>
                     <th>Empresa</th>
                     <th>CNPJ</th>
                     <th>Regime</th>
@@ -222,6 +242,9 @@ export function Empresas() {
                               <input type="checkbox" aria-label={`Selecionar ${e.razaoSocial}`} checked={selecionadas.has(e.id)} onChange={() => alternar(e.id)} />
                             </td>
                           )}
+                          <td className="font-mono text-xs whitespace-nowrap" data-testid="numero-empresa">
+                            {e.numero ?? <span className="font-sans text-texto-terciario">—</span>}
+                          </td>
                           <td>
                             <Link to={`/interno/empresas/${e.id}`} className="link">
                               {e.razaoSocial}
@@ -377,6 +400,7 @@ function ModalRedistribuir({ empresaIds, aoFechar, aoConcluir }: { empresaIds: s
 
 export function FormEmpresa({ empresa, aoFechar }: { empresa?: EmpresaInterna; aoFechar: () => void }) {
   const [f, setF] = useState({
+    numero: empresa?.numero ?? '',
     razaoSocial: empresa?.razaoSocial ?? '',
     nomeFantasia: empresa?.nomeFantasia ?? '',
     cnpj: empresa ? formatarCnpj(empresa.cnpj) : '',
@@ -404,6 +428,7 @@ export function FormEmpresa({ empresa, aoFechar }: { empresa?: EmpresaInterna; a
     mutationFn: (resolucao?: ResolucaoConflito) => {
       const corpo = {
         ...f,
+        numero: normalizarNumeroEmpresa(f.numero),
         nomeFantasia: f.nomeFantasia || null,
         inscricaoEstadual: f.inscricaoEstadual || null,
         inscricaoMunicipal: f.inscricaoMunicipal || null,
@@ -437,6 +462,8 @@ export function FormEmpresa({ empresa, aoFechar }: { empresa?: EmpresaInterna; a
   });
   const s = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setF({ ...f, [k]: k === 'cnpj' ? mascararCnpj(e.target.value) : e.target.value });
   const cnpjOk = cnpjValido(f.cnpj);
+  const numeroNormalizado = normalizarNumeroEmpresa(f.numero);
+  const numeroOk = !numeroNormalizado || REGEX_NUMERO_EMPRESA.test(numeroNormalizado);
   const valorPref = Number(f.preferenciaEntregaValor);
   const maxPref = f.preferenciaEntregaTipo === 'ATE_DIA' ? 31 : 60;
   const precisaValor = f.preferenciaEntregaTipo === 'ATE_DIA' || f.preferenciaEntregaTipo === 'DIAS_ANTES';
@@ -470,7 +497,7 @@ export function FormEmpresa({ empresa, aoFechar }: { empresa?: EmpresaInterna; a
           <Botao variante="secundario" onClick={aoFechar}>
             Cancelar
           </Botao>
-          <Botao carregando={m.isPending} disabled={!cnpjOk || !f.razaoSocial || !f.municipio || !prefOk} onClick={() => m.mutate(undefined)}>
+          <Botao carregando={m.isPending} disabled={!cnpjOk || !f.razaoSocial || !f.municipio || !prefOk || !numeroOk} onClick={() => m.mutate(undefined)}>
             Salvar
           </Botao>
         </>
@@ -478,7 +505,17 @@ export function FormEmpresa({ empresa, aoFechar }: { empresa?: EmpresaInterna; a
     >
       <div className="grid gap-3 sm:grid-cols-2">
         {m.error && !extrairConflito(m.error) && <Alerta tipo="erro" className="sm:col-span-2">{mensagemErro(m.error)}</Alerta>}
-        <Campo rotulo="Razão social" value={f.razaoSocial} onChange={s('razaoSocial')} obrigatorio className="sm:col-span-2" />
+        <Campo
+          rotulo="Número da empresa"
+          value={f.numero}
+          onChange={s('numero')}
+          maxLength={20}
+          inputMode="text"
+          ajuda="Opcional. O número interno do escritório (ex.: 474). Não pode repetir."
+          erro={!numeroOk ? MENSAGEM_NUMERO_EMPRESA : null}
+          data-testid="campo-numero-empresa"
+        />
+        <Campo rotulo="Razão social" value={f.razaoSocial} onChange={s('razaoSocial')} obrigatorio />
         <Campo rotulo="Nome fantasia" value={f.nomeFantasia} onChange={s('nomeFantasia')} />
         <Campo rotulo="CNPJ" value={f.cnpj} onChange={s('cnpj')} erro={f.cnpj.length >= 18 && !cnpjOk ? 'CNPJ inválido' : null} obrigatorio />
         <CampoSelect rotulo="Regime tributário" value={f.regime} onChange={s('regime')}>

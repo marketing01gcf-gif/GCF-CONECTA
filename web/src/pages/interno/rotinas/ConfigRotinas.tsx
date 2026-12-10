@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Pencil, Plus } from 'lucide-react';
 import { api, mensagemErro, qs } from '../../../lib/api';
 import { formatarCnpj } from '../../../lib/formato';
-import { AJUSTES_DIA_UTIL, PERIODICIDADES, REGIMES, ROTULO_AJUSTE_DIA_UTIL, ROTULO_PERIODICIDADE, ROTULO_REGIME, type Regime } from '@shared/dominio';
+import { AJUSTES_DIA_UTIL, PERIODICIDADES, REGIMES, ROTULO_AJUSTE_DIA_UTIL, ROTULO_PERIODICIDADE, ROTULO_REGIME, nomeComNumero, type Regime } from '@shared/dominio';
 import type { TipoRotina } from '../../../lib/tiposRotinas';
 import { Abas, Alerta, Badge, Botao, CabecalhoPagina, Campo, CampoSelect, CampoTexto, Cartao, Carregando, Checkbox, EstadoErro, Modal, TabelaResponsiva, useToast } from '../../../components/ui';
 import { useEquipe } from '../Empresas';
@@ -149,7 +149,7 @@ function AtribuicaoLote() {
   const [selecionadas, setSelecionadas] = useState<Map<string, string>>(new Map());
   const empresas = useQuery({
     queryKey: ['interno', 'empresas', 'lote', busca],
-    queryFn: () => api.get<{ itens: { id: string; razaoSocial: string; cnpj: string; regime: Regime }[] }>(`/interno/empresas${qs({ busca, ativa: 'true', porPagina: 50 })}`),
+    queryFn: () => api.get<{ itens: { id: string; numero: string | null; razaoSocial: string; cnpj: string; regime: Regime }[] }>(`/interno/empresas${qs({ busca, ativa: 'true', porPagina: 50 })}`),
     enabled: modo === 'selecao',
   });
   const m = useMutation({
@@ -193,14 +193,14 @@ function AtribuicaoLote() {
           </CampoSelect>
         ) : (
           <div className="sm:col-span-2">
-            <input className="campo-input mb-2" placeholder="Buscar empresa por nome ou CNPJ" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar empresa" />
+            <input className="campo-input mb-2" placeholder="Buscar empresa por número, nome ou CNPJ" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar empresa" />
             <ul className="max-h-64 divide-y divide-borda overflow-y-auto rounded-lg border border-borda">
               {(empresas.data?.itens ?? []).map((e) => (
                 <li key={e.id} className="px-3 py-1.5">
                   <Checkbox
                     rotulo={
                       <>
-                        {e.razaoSocial} <span className="font-mono text-xs text-texto-secundario">{formatarCnpj(e.cnpj)}</span> <span className="text-xs text-texto-terciario">· {ROTULO_REGIME[e.regime]}</span>
+                        {nomeComNumero(e)} <span className="font-mono text-xs text-texto-secundario">{formatarCnpj(e.cnpj)}</span> <span className="text-xs text-texto-terciario">· {ROTULO_REGIME[e.regime]}</span>
                       </>
                     }
                     checked={selecionadas.has(e.id)}

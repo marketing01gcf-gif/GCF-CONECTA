@@ -5,7 +5,7 @@ import { Eye, Inbox, Link2, RefreshCw, Trash2 } from 'lucide-react';
 import { api, mensagemErro, qs } from '../../lib/api';
 import { useAuth } from '../../auth/AuthContext';
 import { formatarCnpj, formatarData, formatarDataHora, formatarMoeda, normalizarCnpj } from '../../lib/formato';
-import { MOTIVOS_CONFERENCIA, ORIGENS_CONFERENCIA, ROTULO_MOTIVO_CONFERENCIA, ROTULO_ORIGEM_CONFERENCIA, ROTULO_STATUS_CONFERENCIA, ROTULO_TIPO_ENTREGA, TIPOS_ENTREGA, type MotivoConferencia, type OrigemConferencia, type StatusConferencia, type TipoEntrega } from '@shared/dominio';
+import { MOTIVOS_CONFERENCIA, ORIGENS_CONFERENCIA, ROTULO_MOTIVO_CONFERENCIA, ROTULO_ORIGEM_CONFERENCIA, ROTULO_STATUS_CONFERENCIA, ROTULO_TIPO_ENTREGA, TIPOS_ENTREGA, nomeComNumero, type MotivoConferencia, type OrigemConferencia, type StatusConferencia, type TipoEntrega } from '@shared/dominio';
 import { useCompetencias, chave } from '../../lib/competencias';
 import type { Paginado } from '../../lib/tipos';
 import { Abas, Alerta, Badge, Botao, CabecalhoPagina, Campo, CampoSelect, CampoTexto, Carregando, Checkbox, EstadoErro, EstadoVazio, Modal, Paginacao, TabelaResponsiva, useToast } from '../../components/ui';
@@ -328,8 +328,8 @@ function ModalVincular({ item, aoFechar, aoConcluir }: { item: ItemConferencia; 
             <ul className="mt-1 max-h-48 divide-y divide-borda overflow-y-auto rounded-lg border border-borda">
               {(candidatas.data?.itens ?? []).map((e) => (
                 <li key={e.id}>
-                  <button type="button" className="w-full px-3 py-2 text-left text-sm hover:bg-superficie-elevada" onClick={() => setEmpresa({ id: e.id, razaoSocial: e.razaoSocial, cnpj: e.cnpj })}>
-                    {e.razaoSocial} <span className="font-mono text-xs text-texto-secundario">{formatarCnpj(e.cnpj)}</span>
+                  <button type="button" className="w-full px-3 py-2 text-left text-sm hover:bg-superficie-elevada" onClick={() => setEmpresa({ id: e.id, razaoSocial: nomeComNumero(e), cnpj: e.cnpj })} data-testid="opcao-empresa">
+                    {nomeComNumero(e)} <span className="font-mono text-xs text-texto-secundario">{formatarCnpj(e.cnpj)}</span>
                   </button>
                 </li>
               ))}

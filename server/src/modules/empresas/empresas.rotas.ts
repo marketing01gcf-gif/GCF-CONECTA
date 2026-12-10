@@ -2,7 +2,7 @@ import { Router, type Request } from 'express';
 import { validar, z, zBoolQuery, zCnpj, zId, zPaginacao, zTextoOpcional } from '../../lib/validacao';
 import { requireCap } from '../../middleware/autenticacao';
 import { erro } from '../../lib/erros';
-import { PREFERENCIAS_ENTREGA, REGIMES, UFS } from '../../../../shared/dominio';
+import { MENSAGEM_NUMERO_EMPRESA, PREFERENCIAS_ENTREGA, REGEX_NUMERO_EMPRESA, REGIMES, UFS, normalizarNumeroEmpresa } from '../../../../shared/dominio';
 import { exigirEmpresaVisivel, podeOperarEmpresa, restritoACarteira } from '../acesso/acesso.service';
 import { prisma } from '../../lib/prisma';
 import * as empresas from './empresas.service';
@@ -14,6 +14,14 @@ import { preferenciasNaoAtendidas } from '../preventivo/preventivo.service';
 import { situacaoEmpresa as situacaoEmpresaMovimento } from '../movimento/semMovimento.service';
 
 export const zEmpresa = z.object({
+  // D260 — número interno (opcional; vazio = sem número; ausente = não altera)
+  numero: z
+    .string()
+    .max(40)
+    .nullable()
+    .optional()
+    .transform((v) => (v === undefined ? undefined : normalizarNumeroEmpresa(v)))
+    .refine((v) => v == null || REGEX_NUMERO_EMPRESA.test(v), MENSAGEM_NUMERO_EMPRESA),
   razaoSocial: z.string().trim().min(2).max(200),
   nomeFantasia: zTextoOpcional(200),
   cnpj: zCnpj,
@@ -59,6 +67,8 @@ rotasEmpresasInterno.get('/empresas', requireCap('empresa.visualizar'), async (r
       regime: z.enum(REGIMES).optional(),
       ativa: z.enum(['true', 'false']).optional().transform((v) => (v === undefined ? undefined : v === 'true')),
       grupoId: zId.optional(),
+      /** D261 — só as empresas sem grupo empresarial */
+      semGrupo: zBoolQuery,
       responsavelId: zId.optional(),
       minhaCarteira: zBoolQuery,
       /** Agrupa por grupo empresarial (grupos em ordem alfabética, "Sem grupo" por último) */
