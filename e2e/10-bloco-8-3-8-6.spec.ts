@@ -194,6 +194,8 @@ test.describe.serial('Blocos 8.3 + 8.6 — reconciliação da competência e doc
 
     // Central de documentos → "Disponibilizados pelo escritório"
     await page.getByRole('navigation', { name: 'Menu principal' }).getByRole('link', { name: 'Central de documentos' }).click();
+    // A tela anterior (que também tem "Competência") fica à mostra enquanto a Central carrega: espera a Central
+    await expect(page.getByRole('heading', { name: 'Central de Documentos' })).toBeVisible();
     await page.getByLabel('Competência').selectOption('2026-11');
     const secao = page.getByTestId('disponibilizados');
     await expect(secao).toBeVisible();

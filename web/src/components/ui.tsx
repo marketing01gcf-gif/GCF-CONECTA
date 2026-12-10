@@ -24,11 +24,12 @@ export function cx(...c: (string | false | null | undefined)[]) {
 
 // ─────────── Botão ───────────
 type Variante = 'primario' | 'secundario' | 'perigo' | 'fantasma' | 'sucesso';
+// D270 — mesmos estados em todos os botões: hover, foco (contorno do tema), clique (afunda 1 px) e desabilitado
 const VARIANTES: Record<Variante, string> = {
-  primario: 'bg-destaque text-sobre-destaque hover:bg-destaque-hover',
+  primario: 'bg-destaque text-sobre-destaque shadow-xs hover:bg-destaque-hover',
   secundario: 'bg-superficie-elevada text-texto border border-borda-forte hover:bg-borda',
-  perigo: 'bg-perigo-solido text-sobre-destaque hover:brightness-110',
-  sucesso: 'bg-sucesso-solido text-sobre-destaque hover:brightness-110',
+  perigo: 'bg-perigo-solido text-sobre-destaque shadow-xs hover:brightness-110',
+  sucesso: 'bg-sucesso-solido text-sobre-destaque shadow-xs hover:brightness-110',
   fantasma: 'text-texto-secundario hover:bg-superficie-elevada hover:text-texto',
 };
 
@@ -48,7 +49,7 @@ export function Botao({
       {...props}
       disabled={disabled || carregando}
       className={cx(
-        'inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50',
+        'inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-[background-color,color,border-color,box-shadow,filter,transform] duration-150 enabled:active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:shrink-0',
         tamanho === 'sm' ? 'px-2.5 py-1.5 text-xs' : tamanho === 'lg' ? 'px-5 py-3 text-base' : 'px-4 py-2 text-sm',
         VARIANTES[variante],
         className,
@@ -133,10 +134,10 @@ export function Checkbox({ rotulo, className, ...props }: InputHTMLAttributes<HT
 // ─────────── Estrutura ───────────
 export function Cartao({ titulo, acoes, children, className, semPadding }: { titulo?: ReactNode; acoes?: ReactNode; children: ReactNode; className?: string; semPadding?: boolean }) {
   return (
-    <section className={cx('rounded-xl border border-borda bg-superficie shadow-xs', className)}>
+    <section className={cx('sombra-suave rounded-2xl border border-borda bg-superficie', className)}>
       {(titulo || acoes) && (
         <header className="flex flex-wrap items-center justify-between gap-2 border-b border-borda px-4 py-3">
-          {typeof titulo === 'string' ? <h2 className="text-base font-semibold text-texto">{titulo}</h2> : titulo}
+          {typeof titulo === 'string' ? <h2 className="text-base font-semibold tracking-tight text-texto">{titulo}</h2> : titulo}
           {acoes && <div className="flex flex-wrap items-center gap-2">{acoes}</div>}
         </header>
       )}
@@ -166,12 +167,12 @@ export function CabecalhoPagina({ titulo, subtitulo, acoes, voltar }: { titulo: 
     );
   }
   return (
-    <div className="mb-5">
+    <div className="mb-6">
       {voltar && <div className="mb-2">{voltar}</div>}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-xl font-bold text-texto sm:text-2xl">{titulo}</h1>
-          {subtitulo && <div className="mt-1 text-sm text-texto-secundario">{subtitulo}</div>}
+          <h1 className="text-xl font-bold tracking-tight text-texto sm:text-2xl">{titulo}</h1>
+          {subtitulo && <div className="mt-1.5 text-sm text-texto-secundario">{subtitulo}</div>}
         </div>
         {acoes && <div className="flex flex-wrap items-center gap-2">{acoes}</div>}
       </div>
@@ -193,27 +194,42 @@ export type CorBadge = keyof typeof CORES_BADGE;
 
 export function Badge({ cor = 'cinza', children, className, titulo }: { cor?: CorBadge; children: ReactNode; className?: string; titulo?: string }) {
   return (
-    <span title={titulo} className={cx('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ring-1 ring-inset', CORES_BADGE[cor], className)}>
+    // D270 — selos menores e mais discretos (mesmas cores validadas no contraste)
+    <span title={titulo} className={cx('inline-flex items-center gap-1 rounded-full px-1.5 py-px text-[11px] leading-4 font-medium whitespace-nowrap ring-1 ring-inset [&_svg]:h-3 [&_svg]:w-3', CORES_BADGE[cor], className)}>
       {children}
     </span>
   );
 }
 
 // ─────────── Estados ───────────
-export function Carregando({ texto = 'Carregando...' }: { texto?: string }) {
+/**
+ * D270 — carregamento com esqueleto (linhas que pulsam) em vez do texto "Carregando...". O texto continua para os
+ * leitores de tela (e para quem espera a tela assentar).
+ */
+export function Carregando({ texto = 'Carregando...', linhas = 4 }: { texto?: string; linhas?: number }) {
   return (
-    <div role="status" className="flex items-center justify-center gap-2 py-10 text-sm text-texto-secundario">
-      <Loader2 className="h-5 w-5 animate-spin" aria-hidden /> {texto}
+    <div role="status" aria-busy="true" className="space-y-3 p-4" data-testid="carregando">
+      <span className="sr-only">{texto}</span>
+      {Array.from({ length: linhas }, (_, i) => (
+        <div key={i} className="flex items-center gap-3" aria-hidden>
+          <div className="esqueleto h-9 w-9 shrink-0 rounded-lg" />
+          <div className="min-w-0 flex-1 space-y-2">
+            <div className="esqueleto h-3" style={{ width: `${72 - i * 9}%` }} />
+            <div className="esqueleto h-2.5 w-2/5" />
+          </div>
+        </div>
+      ))}
     </div>
   );
 }
 
+/** D270 — estado vazio com orientação: sem descrição própria, diz o que fazer ("Nada por aqui — …"). */
 export function EstadoVazio({ titulo, descricao, icone, acao }: { titulo: string; descricao?: ReactNode; icone?: ReactNode; acao?: ReactNode }) {
   return (
     <div className="flex flex-col items-center justify-center px-4 py-10 text-center">
-      {icone && <div className="mb-3 text-texto-terciario">{icone}</div>}
+      {icone && <div className="mb-3 inline-flex rounded-full bg-superficie-elevada p-3 text-texto-terciario [&_svg]:h-7 [&_svg]:w-7">{icone}</div>}
       <p className="font-medium text-texto">{titulo}</p>
-      {descricao && <p className="mt-1 max-w-md text-sm text-texto-secundario">{descricao}</p>}
+      <p className="mt-1 max-w-md text-sm text-texto-secundario">{descricao ?? 'Nada por aqui — quando houver algo, aparece nesta lista.'}</p>
       {acao && <div className="mt-4">{acao}</div>}
     </div>
   );
@@ -359,7 +375,7 @@ export function Modal({
   const larg = { sm: 'sm:max-w-sm', md: 'sm:max-w-lg', lg: 'sm:max-w-2xl', xl: 'sm:max-w-5xl' }[largura];
   return (
     <div className="fixed inset-0 z-50 flex items-stretch justify-center bg-black/60 sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && fechar()} data-testid={testid ? `${testid}-fundo` : undefined}>
-      <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={idTitulo} data-testid={testid} className={cx('flex h-dvh w-full flex-col bg-superficie shadow-xl shadow-black/40 sm:h-auto sm:max-h-[92vh] sm:rounded-2xl sm:border sm:border-borda', larg)}>
+      <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={idTitulo} data-testid={testid} className={cx('surgir flex h-dvh w-full flex-col bg-superficie shadow-xl shadow-black/40 sm:h-auto sm:max-h-[92vh] sm:rounded-2xl sm:border sm:border-borda', larg)}>
         <header className="flex items-center justify-between gap-4 border-b border-borda px-5 py-3">
           <h2 id={idTitulo} className="min-w-0 text-base font-semibold text-texto">{titulo}</h2>
           {fechavel && (
@@ -776,7 +792,7 @@ export function ItemDefinicao({ rotulo, children, className }: { rotulo: ReactNo
  * - `cartoes={false}`: mantém a grade também no celular (rolagem interna), para tabelas que só fazem sentido
  *   assim (ex.: matrizes de números).
  */
-export function TabelaResponsiva({ children, cartoes = true }: { children: ReactNode; cartoes?: boolean }) {
+export function TabelaResponsiva({ children, cartoes = true, cabecalhoFixo = false }: { children: ReactNode; cartoes?: boolean; /** D270 — lista longa: o cabeçalho fica fixo e a lista rola dentro do quadro (do tablet em diante) */ cabecalhoFixo?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const raiz = ref.current;
@@ -817,7 +833,7 @@ export function TabelaResponsiva({ children, cartoes = true }: { children: React
     };
   }, []);
   return (
-    <div ref={ref} className={cx('tabela-responsiva', cartoes && 'tabela-cartoes')}>
+    <div ref={ref} className={cx('tabela-responsiva', cartoes && 'tabela-cartoes', cabecalhoFixo && 'cabecalho-fixo')}>
       {children}
     </div>
   );

@@ -271,7 +271,7 @@ export function Calendario({
   useEffect(() => setAberto(null), [ano, mes, visao]);
 
   return (
-    <div className="rounded-xl border border-borda bg-superficie">
+    <div className="sombra-suave rounded-2xl border border-borda bg-superficie">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-borda px-4 py-3">
         <div className="flex items-center gap-1">
           <Botao variante="secundario" tamanho="sm" aria-label="Mês anterior" onClick={() => aoMover(-1)} icone={<ChevronLeft className="h-4 w-4" />} />
@@ -399,7 +399,7 @@ export function Calendario({
           </div>
         </AreaRolagemHorizontal>
       ) : doMes.length === 0 ? (
-        <EstadoVazio icone={<CalendarDays className="h-10 w-10" />} titulo="Nada agendado neste mês" />
+        <EstadoVazio icone={<CalendarDays className="h-10 w-10" />} titulo="Nada agendado neste mês" descricao="Nada por aqui — use as setas no topo para ver outro mês." />
       ) : (
         <ul className="divide-y divide-borda">
           {[...new Set(doMes.map((e) => e.data.slice(0, 10)))].map((dia) => (

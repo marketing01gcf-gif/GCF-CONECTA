@@ -100,16 +100,16 @@ export function Divergencias() {
           {isFetching && <span className="text-xs text-texto-terciario">atualizando...</span>}
         </div>
       </div>
-      <div className="rounded-xl border border-borda bg-superficie">
+      <div className="sombra-suave rounded-2xl border border-borda bg-superficie">
         {isLoading ? (
           <Carregando />
         ) : error ? (
           <EstadoErro erro={error} tentarNovamente={refetch} />
         ) : data!.itens.length === 0 ? (
-          <EstadoVazio icone={<ShieldCheck className="h-10 w-10" />} titulo={status === 'ABERTA' ? 'Nenhuma divergência aberta com estes filtros' : 'Nenhuma divergência resolvida com estes filtros'} />
+          <EstadoVazio icone={<ShieldCheck className="h-10 w-10" />} titulo={status === 'ABERTA' ? 'Nenhuma divergência aberta com estes filtros' : 'Nenhuma divergência resolvida com estes filtros'} descricao="Nada por aqui — mude os filtros acima ou troque a aba para ver as demais." />
         ) : (
           <>
-            <TabelaResponsiva>
+            <TabelaResponsiva cabecalhoFixo>
               <table className="tabela">
                 <thead>
                   <tr>

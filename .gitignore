@@ -25,3 +25,4 @@ storage-restaurado*/
 *.antes-restauracao-*
 .env.producao
 .env.*.local
+e2e/prints-ui/

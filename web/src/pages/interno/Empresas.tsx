@@ -187,7 +187,7 @@ export function Empresas() {
           data-testid="agrupar-por-grupo"
         />
       </div>
-      <div className="rounded-xl border border-borda bg-superficie">
+      <div className="sombra-suave rounded-2xl border border-borda bg-superficie">
         {isLoading ? (
           <Carregando />
         ) : error ? (
@@ -196,7 +196,7 @@ export function Empresas() {
           <EstadoVazio icone={<Building2 className="h-10 w-10" />} titulo="Nenhuma empresa encontrada" descricao="Cadastre empresas individualmente ou importe uma planilha com a carteira." />
         ) : (
           <>
-            <TabelaResponsiva>
+            <TabelaResponsiva cabecalhoFixo>
               <table className="tabela">
                 <thead>
                   <tr>

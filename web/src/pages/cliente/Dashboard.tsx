@@ -101,7 +101,7 @@ export function Dashboard() {
       />
 
       {!data.competencia ? (
-        <div className="rounded-xl border border-borda bg-superficie">
+        <div className="sombra-suave rounded-2xl border border-borda bg-superficie">
           <EstadoVazio icone={<ListChecks className="h-10 w-10" />} titulo="Ainda não há rotinas para esta empresa" descricao="Assim que o escritório programar as rotinas da competência, elas aparecerão aqui." />
         </div>
       ) : (
@@ -192,8 +192,8 @@ export function Dashboard() {
             )}
           </div>
           {lista.length === 0 ? (
-            <div className="rounded-xl border border-borda bg-superficie">
-              <EstadoVazio titulo="Nenhuma rotina neste filtro" />
+            <div className="sombra-suave rounded-2xl border border-borda bg-superficie">
+              <EstadoVazio titulo="Nenhuma rotina neste filtro" descricao="Nada por aqui — toque em outro cartão acima para ver as demais rotinas." />
             </div>
           ) : (
             <ul className="space-y-3">
@@ -430,7 +430,7 @@ export function CartaoResumo({ rotulo, valor, icone, cor, ativo, aoClicar, ajuda
       onClick={aoClicar}
       disabled={!aoClicar}
       aria-pressed={ativo}
-      className={cx('flex h-full w-full min-w-0 items-center gap-3 rounded-xl border bg-superficie p-3 text-left shadow-xs transition enabled:hover:shadow-md sm:p-4', ajuda && 'pr-10', ativo ? 'border-destaque ring-2 ring-destaque/40' : 'border-borda')}
+      className={cx('flex h-full w-full min-w-0 items-center gap-3 sombra-suave rounded-2xl border bg-superficie p-3 text-left transition duration-150 enabled:hover:-translate-y-px enabled:hover:shadow-md sm:p-4', ajuda && 'pr-10', ativo ? 'border-destaque ring-2 ring-destaque/40' : 'border-borda')}
     >
       <span className={cx('flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ring-1 [&_svg]:h-5 [&_svg]:w-5', CORES_CARTAO[cor])}>{icone}</span>
       <span className="min-w-0">

@@ -140,7 +140,7 @@ export function ListaPorEmpresa({
           {todasAbertas ? 'Fechar todas' : 'Abrir todas'}
         </Botao>
       </div>
-      <TabelaResponsiva>
+      <TabelaResponsiva cabecalhoFixo>
         <table className="tabela">
           <thead>
             <tr>

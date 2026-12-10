@@ -77,7 +77,7 @@ export function CentralDocumentos() {
   return (
     <>
       <CabecalhoPagina titulo="Central de Documentos" />
-      <div className="rounded-xl border border-borda bg-superficie">
+      <div className="sombra-suave rounded-2xl border border-borda bg-superficie">
         <EstadoVazio icone={<FileStack className="h-10 w-10" />} titulo="Seu acesso não inclui a Central de documentos desta empresa" descricao="Fale com o responsável pela empresa ou com o escritório se precisar desse acesso." />
       </div>
     </>
@@ -196,8 +196,8 @@ function CentralCompleta({ empresaId, veEntregas }: { empresaId: string; veEntre
 
       {!data.competencia ? (
         <div className="space-y-5">
-          <div className="rounded-xl border border-borda bg-superficie">
-            <EstadoVazio icone={<FileStack className="h-10 w-10" />} titulo="Nenhum documento solicitado ainda" />
+          <div className="sombra-suave rounded-2xl border border-borda bg-superficie">
+            <EstadoVazio icone={<FileStack className="h-10 w-10" />} titulo="Nenhum documento solicitado ainda" descricao="Nada por aqui — quando o escritório pedir um documento, ele aparece nesta lista e você recebe um aviso." />
           </div>
           {veEntregas && <Disponibilizados empresaId={empresaId} competencia={undefined} aoTrocarCompetencia={trocarCompetencia} />}
         </div>
@@ -273,7 +273,7 @@ function CentralCompleta({ empresaId, veEntregas }: { empresaId: string; veEntre
                 </ul>
               )}
               {data.historico.length === 0 ? (
-                <EstadoVazio titulo="Nenhum arquivo enviado nesta competência" />
+                <EstadoVazio titulo="Nenhum arquivo enviado nesta competência" descricao="Nada por aqui — os arquivos que você enviar nesta competência aparecem nesta lista." />
               ) : (
                 <>
                   <h3 className="px-4 pt-3 text-sm font-semibold text-texto">Todos os arquivos enviados</h3>

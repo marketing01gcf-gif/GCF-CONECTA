@@ -140,6 +140,9 @@ test.describe.serial('Blocos 1 e 2 — responsabilidade por grupo, evidência e 
     await expect(page.getByRole('heading', { name: 'Meu Acompanhamento Fiscal' })).toBeVisible();
     await page.getByRole('link', { name: 'Simples Nacional / DAS', exact: true }).click();
     await expect(page).toHaveURL(/\/rotinas\//);
+    // A tela anterior fica à mostra enquanto a da rotina carrega: espera a tela da rotina antes de procurar o texto
+    await expect(page.getByRole('link', { name: 'Meu acompanhamento' }).first()).toBeVisible();
+    await expect(page.getByTestId('rotina-cliente')).toHaveCount(0);
     await expect(page.getByText('Simples Nacional / DAS 11/2026', { exact: true })).toBeVisible();
     await print(page, '12-cliente7-guia-disponivel');
 

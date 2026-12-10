@@ -736,9 +736,6 @@ async function main() {
   const grupoSaude = await prisma.grupoEmpresarial.create({ data: { nome: 'Grupo Saúde Integrada', responsavelFiscalId: ana.id } });
   await prisma.empresa.updateMany({ where: { id: { in: [outras[2].id, outras[14].id] } }, data: { grupoId: grupoSaude.id } });
   await prisma.historicoResponsabilidade.create({ data: { alvo: 'GRUPO', grupoId: grupoSaude.id, novoId: ana.id, alteradoPorId: admin.id, origem: 'GRUPO' } });
-  // D263 — uma empresa que NÃO recebe pedidos de documentos pelo portal (o escritório recebe por outro canal):
-  // as rotinas dela nascem com os documentos "recebido fora do portal" e o cliente vai direto para "Escritório trabalhando"
-  await prisma.empresa.update({ where: { id: outras[7].id }, data: { pedirDocumentosPortal: false } });
 
   // ─── Clientes e vínculos (cada CNPJ com seu perfil) ───
   const carlos = await usuario('grupo@cliente.local', 'Carlos Almeida (Adm. do grupo)', 'EXTERNO', null, '98988880000');
@@ -900,6 +897,24 @@ async function main() {
     ],
   });
   console.log(`Sem movimento (demonstração): ${semMov3.razaoSocial} em alerta (3 meses); ${semMov2.razaoSocial} com 2 meses.`);
+
+  // D263 — Construtora Lençóis (cliente4@cliente.local) NÃO recebe pedidos de documentos pelo portal (o escritório
+  // recebe por outro canal). Desligada no FIM do seed (o sorteio do resto da demonstração fica igual) e aplicada às
+  // rotinas em aberto, como a tela faz com "Aplicar também nelas": os pedidos automáticos pendentes viram
+  // "recebido fora do portal" e o cliente sai de "Enviar documentos".
+  const semPedidosPeloPortal = outras[3];
+  await prisma.empresa.update({ where: { id: semPedidosPeloPortal.id }, data: { pedirDocumentosPortal: false } });
+  const abertasSemPortal = await prisma.rotinaCompetencia.findMany({ where: { empresaId: semPedidosPeloPortal.id, status: { notIn: ['DISPONIVEL', 'RECEBIMENTO_CONFIRMADO'] } }, select: { id: true } });
+  for (const r of abertasSemPortal) {
+    await prisma.$transaction(async (tx) => {
+      const n = await tx.solicitacaoDocumento.updateMany({
+        where: { rotinaCompetenciaId: r.id, documentoExigidoId: { not: null }, status: { in: ['PENDENTE', 'COMPLEMENTO_SOLICITADO'] } },
+        data: { status: 'ACEITO', recebidoForaPortal: true, analisadoPorId: null, analisadoEm: new Date(), motivoRecusa: null },
+      });
+      if (n.count) await reavaliarRotina(tx, r.id, admin.id);
+    });
+  }
+  console.log(`Pedir documentos pelo portal (demonstração): desligado na ${semPedidosPeloPortal.razaoSocial}.`);
 
   await prisma.auditLog.deleteMany(); // a auditoria começa limpa no ambiente de demonstração
 

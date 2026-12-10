@@ -5,7 +5,7 @@ import { abrirFichaEmpresa, entrar, print } from './apoio';
  * Ajustes de 10/12 — item 4 (D263–D265): "Pedir documentos ao cliente pelo portal" no cadastro da empresa
  * (dados SINTÉTICOS do seed).
  * - Farmácia São Francisco (cliente5): a Gestora desliga e aplica nas rotinas em aberto.
- * - Transportes Itaqui (cliente8): já vem desligada no seed.
+ * - Construtora Lençóis (cliente4): vem desligada no seed (no fim, aplicada às rotinas em aberto).
  * Desligada: o cliente não vê "Enviar documentos" nem pedidos; a equipe vê "recebido fora do portal".
  */
 
@@ -55,14 +55,14 @@ test.describe.serial('Pedir documentos ao cliente pelo portal (liga/desliga)', (
   });
 
   test('empresa que já vem desligada no seed: o cliente vai direto para "Escritório trabalhando"; a equipe vê "recebido fora do portal"', async ({ page }) => {
-    await entrar(page, 'cliente8@cliente.local');
+    await entrar(page, 'cliente4@cliente.local');
     const { etapas, pedidosPendentes } = await etapasDoCliente(page);
     expect(etapas).not.toContain('ENVIAR_DOCUMENTOS');
     expect(pedidosPendentes).toBe(0);
 
     await page.context().clearCookies();
     await entrar(page, 'gestor@gcf.local');
-    const empresas = (await (await page.request.get('/api/interno/empresas?busca=Transportes%20Itaqui')).json()) as { itens: { cnpj: string; pedirDocumentosPortal: boolean }[] };
+    const empresas = (await (await page.request.get('/api/interno/empresas?busca=Construtora%20Len%C3%A7%C3%B3is')).json()) as { itens: { cnpj: string; pedirDocumentosPortal: boolean }[] };
     expect(empresas.itens[0].pedirDocumentosPortal).toBe(false);
     const painel = (await (await page.request.get(`/api/interno/painel?competencia=2026-11&busca=${empresas.itens[0].cnpj}&porPagina=20`)).json()) as { itens: { id: string }[] };
     let comDocumento: string | null = null;
@@ -73,7 +73,7 @@ test.describe.serial('Pedir documentos ao cliente pelo portal (liga/desliga)', (
         break;
       }
     }
-    expect(comDocumento, 'uma rotina da Transportes Itaqui com documento exigido').toBeTruthy();
+    expect(comDocumento, 'uma rotina da Construtora Lençóis com documento recebido fora do portal').toBeTruthy();
     await page.goto(`/interno/rotinas/${comDocumento}`);
     await expect(page.getByTestId('recebido-fora-do-portal').first()).toBeVisible();
     await print(page, '304-rotina-documento-recebido-fora-do-portal');

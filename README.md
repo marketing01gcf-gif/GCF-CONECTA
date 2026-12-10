@@ -220,7 +220,7 @@ O **Fiscal vê e opera somente a própria carteira**, em todas as telas e na API
 No cadastro e na edição da empresa, em "Documentos do cliente", vem **ligado** por padrão.
 - **Desligado:** as rotinas não geram pedidos ao cliente. Os documentos exigidos ficam como "recebido fora do portal" (a equipe vê; a ficha mostra o selo "Documentos fora do portal"). O cliente não vê "Enviar documentos" nem pedidos e vai direto para "Escritório trabalhando". A equipe ainda pode fazer um pedido avulso.
 - **Mudar a opção** vale para as próximas competências. Para as rotinas ainda não concluídas, a tela pergunta se aplica também nelas.
-- No seed, a **Transportes Itaqui** (`cliente8@cliente.local`) já vem desligada.
+- No seed, a **Construtora Lençóis** (`cliente4@cliente.local`) vem desligada: as rotinas em aberto dela já mostram os documentos como "recebido fora do portal".
 
 ## Painel de apuração: filtros escondíveis e sem repetição (D266–D268)
 
@@ -231,6 +231,20 @@ No cadastro e na edição da empresa, em "Documentos do cliente", vem **ligado**
 ## Calendário: o dia expande (D269)
 
 Nos calendários da equipe e do cliente, na visão "Mês", passar o mouse sobre um dia, focá-lo com o teclado ou tocá-lo no celular abre um **cartão flutuante** com todos os eventos do dia, sem cortar o texto (inclusive os do "+N eventos"). As cores, a legenda e o riscado dos concluídos não mudam. O clique no evento abre a rotina. A grade não se mexe e não há rolagem lateral.
+
+## Interface mais moderna (D270)
+
+Acabamento geral nos componentes compartilhados, sem mudar regras, permissões, fluxos, layout, textos nem as cores dos dois temas:
+- títulos mais claros;
+- cartões com cantos e sombras suaves;
+- botões com os mesmos estados;
+- selos menores;
+- tabelas com listras suaves e cabeçalho fixo nas listas longas;
+- esqueleto no carregamento;
+- estados vazios com orientação ("Nada por aqui — …");
+- transições curtas, que respeitam "reduzir movimento".
+
+Prints antes e depois das 6 telas principais nos dois temas: `PRINTS_UI=antes npx playwright test e2e/27-visual-antes-depois.spec.ts` (o `npm run e2e` gera os "depois"). Ficam em `e2e/prints-ui/`, fora do git; abra `e2e/prints-ui/comparacao.html` para ver lado a lado.
 
 **Como testar**
 ```bash

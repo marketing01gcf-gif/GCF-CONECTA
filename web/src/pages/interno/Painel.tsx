@@ -336,7 +336,7 @@ export function Painel() {
           </span>
         )}
       </div>
-      <div className="rounded-xl border border-borda bg-superficie">
+      <div className="sombra-suave rounded-2xl border border-borda bg-superficie">
         {isLoading ? (
           <Carregando />
         ) : error ? (
@@ -349,7 +349,7 @@ export function Painel() {
             acao={tem('competencia.abrir') && <Link to="/interno/competencias"><Botao>Abrir competência</Botao></Link>}
           />
         ) : data.itens.length === 0 ? (
-          <EstadoVazio icone={<CheckCircle2 className="h-10 w-10" />} titulo="Nenhuma rotina com estes filtros" />
+          <EstadoVazio icone={<CheckCircle2 className="h-10 w-10" />} titulo="Nenhuma rotina com estes filtros" descricao={"Nada por aqui — tire um filtro em \"Filtros em uso\", toque em outro cartão ou escolha outra competência."} />
         ) : (
           <>
             {agrupar ? (
@@ -361,7 +361,7 @@ export function Painel() {
                 cabecalhoSelecao={caixaSelecionarPagina}
               />
             ) : (
-              <TabelaResponsiva>
+              <TabelaResponsiva cabecalhoFixo>
                 <table className="tabela">
                   <thead>
                     <tr>

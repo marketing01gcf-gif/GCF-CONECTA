@@ -124,16 +124,16 @@ export function Conferencia() {
         </select>
         {veTudo && <Checkbox rotulo="Somente minha carteira" checked={minhaCarteira} onChange={(e) => definir({ minhaCarteira: e.target.checked ? 'true' : 'false' })} className="pt-2" />}
       </div>
-      <div className="rounded-xl border border-borda bg-superficie">
+      <div className="sombra-suave rounded-2xl border border-borda bg-superficie">
         {isLoading ? (
           <Carregando />
         ) : error ? (
           <EstadoErro erro={error} tentarNovamente={refetch} />
         ) : data!.itens.length === 0 ? (
-          <EstadoVazio icone={<Inbox className="h-10 w-10" />} titulo={status === 'PENDENTE' ? 'Nenhum item pendente de conferência' : 'Nenhum item resolvido'} />
+          <EstadoVazio icone={<Inbox className="h-10 w-10" />} titulo={status === 'PENDENTE' ? 'Nenhum item pendente de conferência' : 'Nenhum item resolvido'} descricao={status === 'PENDENTE' ? 'Nada por aqui — tudo o que chegou já foi identificado. Novos itens aparecem nesta lista.' : 'Nada por aqui — os itens resolvidos aparecem nesta lista.'} />
         ) : (
           <>
-            <TabelaResponsiva>
+            <TabelaResponsiva cabecalhoFixo>
               <table className="tabela">
                 <thead>
                   <tr>

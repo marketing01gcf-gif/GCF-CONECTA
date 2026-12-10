@@ -1,5 +1,23 @@
-import { expect, test } from '@playwright/test';
-import { apiComo, entrar, print } from './apoio';
+import { expect, test, type Page } from '@playwright/test';
+import { abrirFiltros, apiComo, entrar, print } from './apoio';
+
+type LinhaPainel = { id: string; empresa: { id: string; razaoSocial: string } };
+
+/**
+ * Uma empresa da carteira da Ana e uma rotina/empresa de OUTRA carteira, com rotinas em 11/2026 — pela API, porque os
+ * roteiros anteriores mudam o seed (ex.: o 13 leva o Grupo Exemplo, com a Alfa, para o Bruno).
+ */
+async function empresasDeTeste(page: Page) {
+  const daAna = ((await (await page.request.get('/api/interno/painel?competencia=2026-11&porPagina=200')).json()) as { itens: LinhaPainel[] }).itens;
+  const idsAna = new Set(daAna.map((l) => l.empresa.id));
+  const gestor = await apiComo('gestor@gcf.local');
+  const todas = ((await (await gestor.get('/api/interno/painel?competencia=2026-11&porPagina=200')).json()) as { itens: LinhaPainel[] }).itens;
+  await gestor.dispose();
+  const deOutro = todas.find((l) => !idsAna.has(l.empresa.id));
+  expect(daAna.length, 'a Ana tem rotinas em 11/2026').toBeGreaterThan(0);
+  expect(deOutro, 'há rotina de outra carteira em 11/2026').toBeTruthy();
+  return { daAna: daAna[0].empresa, deOutro: deOutro!.empresa, rotinaDeOutro: deOutro!.id };
+}
 
 /**
  * Ajustes de 10/12 — item 1 (D252): o Fiscal vê e opera SOMENTE a própria carteira (dados SINTÉTICOS do seed).
@@ -16,13 +34,13 @@ test.describe.serial('Fiscal vê só a própria carteira', () => {
     await expect(page.getByLabel('Responsável', { exact: true })).toHaveCount(0);
     await expect(page.getByRole('option', { name: 'Todos os responsáveis' })).toHaveCount(0);
     await expect(page.getByLabel('Somente minha carteira')).toHaveCount(0);
-    await expect(page.getByText('Empresa Alfa Comércio Ltda').first()).toBeVisible();
-    await expect(page.getByText('Empresa Gama Indústria Ltda')).toHaveCount(0);
-    await expect(page.getByText('Empresa Delta Distribuidora Ltda')).toHaveCount(0);
+    const { daAna, deOutro } = await empresasDeTeste(page);
+    await expect(page.getByText(daAna.razaoSocial).first()).toBeVisible();
+    await expect(page.getByText(deOutro.razaoSocial)).toHaveCount(0);
     // Link antigo pedindo o escritório todo ou outro responsável: continua só a carteira dela
     await page.goto('/interno/painel?competencia=2026-11&minhaCarteira=false');
-    await expect(page.getByText('Empresa Alfa Comércio Ltda').first()).toBeVisible();
-    await expect(page.getByText('Empresa Gama Indústria Ltda')).toHaveCount(0);
+    await expect(page.getByText(daAna.razaoSocial).first()).toBeVisible();
+    await expect(page.getByText(deOutro.razaoSocial)).toHaveCount(0);
     await print(page, '287-fiscal-painel-sem-filtro-de-responsavel');
   });
 
@@ -35,37 +53,34 @@ test.describe.serial('Fiscal vê só a própria carteira', () => {
     await expect(page.getByLabel('Minha carteira', { exact: true })).toHaveCount(0);
     await expect(page.getByLabel('Só pendentes')).toBeVisible();
     // Os eventos do mês só trazem empresas da carteira dela
+    const { deOutro } = await empresasDeTeste(page);
     const eventos = (await (await page.request.get('/api/interno/calendario?de=2026-11-01&ate=2027-01-31&somentePendentes=false')).json()) as { empresa?: { razaoSocial?: string } | string }[];
-    expect(JSON.stringify(eventos)).not.toContain('Gama');
-    expect(JSON.stringify(eventos)).not.toContain('Delta');
+    expect(JSON.stringify(eventos)).not.toContain(deOutro.razaoSocial);
     await print(page, '288-fiscal-calendario-sem-filtro-de-responsavel');
   });
 
   test('Fora da carteira: empresas, grupos e rotina do Bruno não aparecem; o endereço direto dá "não encontrada"', async ({ page }) => {
-    // O ID da rotina da Gama vem de uma sessão do Gestor
-    const gestor = await apiComo('gestor@gcf.local');
-    const empresas = await (await gestor.get('/api/interno/empresas?busca=Gama&porPagina=5')).json();
-    const cnpj = empresas.itens[0].cnpj as string;
-    const painel = await (await gestor.get(`/api/interno/painel?competencia=2026-11&busca=${cnpj}&porPagina=5`)).json();
-    const rotinaGama = painel.itens[0].id as string;
-    const empresaGama = empresas.itens[0].id as string;
-    await gestor.dispose();
-
     await entrar(page, 'fiscal1@gcf.local');
+    const { daAna, deOutro, rotinaDeOutro } = await empresasDeTeste(page);
     await page.goto('/interno/empresas');
-    await expect(page.getByText('Empresa Alfa Comércio Ltda').first()).toBeVisible();
-    await expect(page.getByText('Empresa Gama Indústria Ltda')).toHaveCount(0);
+    await page.getByPlaceholder('Número, razão social, fantasia ou CNPJ').fill(daAna.razaoSocial);
+    await expect(page.getByRole('link', { name: daAna.razaoSocial })).toBeVisible();
+    await page.getByPlaceholder('Número, razão social, fantasia ou CNPJ').fill(deOutro.razaoSocial);
+    await expect(page.getByRole('link', { name: deOutro.razaoSocial })).toHaveCount(0);
+    await page.getByPlaceholder('Número, razão social, fantasia ou CNPJ').fill('');
     await expect(page.getByLabel('Somente minha carteira')).toHaveCount(0);
-    // O grupo dividido (4 empresas para o Gestor) mostra só as empresas dela
-    const grupos = (await (await page.request.get('/api/interno/grupos')).json()) as { nome: string; empresas: number }[];
-    const meu = grupos.find((g) => g.nome === 'Grupo Exemplo Participações')!;
-    expect(meu.empresas).toBeLessThan(4);
-    await expect(page.getByTestId('cabecalho-grupo').filter({ hasText: 'Grupo Exemplo Participações' })).toContainText(`${meu.empresas} empresa${meu.empresas === 1 ? '' : 's'}`);
+    // Grupo: só os grupos com empresa dela, contando só as empresas dela (nunca mais do que o Gestor vê)
+    const grupos = (await (await page.request.get('/api/interno/grupos')).json()) as { id: string; nome: string; empresas: number }[];
+    const gestor = await apiComo('gestor@gcf.local');
+    const gruposGestor = (await (await gestor.get('/api/interno/grupos')).json()) as { id: string; empresas: number }[];
+    await gestor.dispose();
+    for (const g of grupos) expect(g.empresas).toBeLessThanOrEqual(gruposGestor.find((x) => x.id === g.id)!.empresas);
+    if (grupos[0]) await expect(page.getByTestId('cabecalho-grupo').filter({ hasText: grupos[0].nome })).toContainText(`${grupos[0].empresas} empresa${grupos[0].empresas === 1 ? '' : 's'}`);
     await print(page, '289-fiscal-empresas-so-da-carteira');
 
-    expect((await page.request.get(`/api/interno/rotinas/${rotinaGama}`)).status()).toBe(404);
-    expect((await page.request.get(`/api/interno/empresas/${empresaGama}`)).status()).toBe(404);
-    await page.goto(`/interno/rotinas/${rotinaGama}`);
+    expect((await page.request.get(`/api/interno/rotinas/${rotinaDeOutro}`)).status()).toBe(404);
+    expect((await page.request.get(`/api/interno/empresas/${deOutro.id}`)).status()).toBe(404);
+    await page.goto(`/interno/rotinas/${rotinaDeOutro}`);
     await expect(page.getByText('Rotina não encontrada.')).toBeVisible();
     await print(page, '290-fiscal-rotina-de-outra-carteira-nao-encontrada');
 
@@ -77,6 +92,7 @@ test.describe.serial('Fiscal vê só a própria carteira', () => {
   test('Gestor continua com "Todos os responsáveis" e "Minha carteira" no Painel e no Calendário', async ({ page }) => {
     await entrar(page, 'gestor@gcf.local');
     await page.goto('/interno/painel?competencia=2026-11');
+    await abrirFiltros(page); // D266: o painel de filtros começa escondido
     await expect(page.getByLabel('Responsável', { exact: true })).toBeVisible();
     await expect(page.getByLabel('Somente minha carteira')).toBeVisible();
     await page.goto('/interno/calendario');
