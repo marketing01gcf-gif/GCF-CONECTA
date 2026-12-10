@@ -425,25 +425,74 @@ export function Gaveta({
  * Filtros de uma lista: do notebook (1024 px) em diante ficam à mostra; abaixo disso viram um botão "Filtros"
  * (com a quantidade de filtros em uso) que abre e fecha o painel com os mesmos campos.
  */
-export function PainelFiltros({ children, ativos = 0, className }: { children: ReactNode; ativos?: number; className?: string }) {
-  const [aberto, setAberto] = useState(false);
+export function PainelFiltros({
+  children,
+  ativos = 0,
+  className,
+  sempreRecolhivel = false,
+  chaveArmazenamento,
+  aoLadoDoBotao,
+}: {
+  children: ReactNode;
+  ativos?: number;
+  className?: string;
+  /** D266 — o botão "Filtros" vale em qualquer tamanho de tela (o painel começa escondido) */
+  sempreRecolhivel?: boolean;
+  /** Guarda neste navegador se o painel ficou aberto ou fechado */
+  chaveArmazenamento?: string;
+  /** Conteúdo sempre à mostra ao lado do botão (ex.: a busca) */
+  aoLadoDoBotao?: ReactNode;
+}) {
+  const [aberto, setAberto] = useState(() => {
+    if (!chaveArmazenamento) return false;
+    try {
+      return localStorage.getItem(chaveArmazenamento) === 'aberto';
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    if (!chaveArmazenamento) return;
+    try {
+      localStorage.setItem(chaveArmazenamento, aberto ? 'aberto' : 'fechado');
+    } catch {
+      /* armazenamento indisponível: vale só nesta tela */
+    }
+  }, [aberto, chaveArmazenamento]);
   const id = useId();
+  const botao = (
+    <button
+      type="button"
+      className={cx(
+        'inline-flex min-h-11 items-center gap-2 rounded-lg border border-borda-forte bg-superficie-elevada px-3 py-2 text-sm font-medium text-texto hover:bg-borda',
+        !sempreRecolhivel && 'lg:hidden',
+      )}
+      aria-expanded={aberto}
+      aria-controls={id}
+      onClick={() => setAberto((a) => !a)}
+      data-testid="botao-filtros"
+    >
+      <SlidersHorizontal className="h-4 w-4" aria-hidden />
+      Filtros
+      {ativos > 0 && (
+        <span className="rounded-full bg-destaque px-1.5 text-xs font-semibold text-sobre-destaque" data-testid="filtros-em-uso-contagem" aria-label={`${ativos} em uso`}>
+          {ativos}
+        </span>
+      )}
+      <ChevronDown className={cx('h-4 w-4 transition-transform', aberto && 'rotate-180')} aria-hidden />
+    </button>
+  );
   return (
     <div className={className}>
-      <button
-        type="button"
-        className="inline-flex items-center gap-2 rounded-lg border border-borda-forte bg-superficie-elevada px-3 py-2 text-sm font-medium text-texto hover:bg-borda lg:hidden"
-        aria-expanded={aberto}
-        aria-controls={id}
-        onClick={() => setAberto((a) => !a)}
-        data-testid="botao-filtros"
-      >
-        <SlidersHorizontal className="h-4 w-4" aria-hidden />
-        Filtros
-        {ativos > 0 && <span className="rounded-full bg-destaque px-1.5 text-xs font-semibold text-sobre-destaque">{ativos}</span>}
-        <ChevronDown className={cx('h-4 w-4 transition-transform', aberto && 'rotate-180')} aria-hidden />
-      </button>
-      <div id={id} className={cx(aberto ? 'mt-3 block' : 'hidden', 'lg:mt-0 lg:block')} data-testid="painel-filtros">
+      {aoLadoDoBotao ? (
+        <div className="flex flex-wrap items-center gap-2">
+          {botao}
+          {aoLadoDoBotao}
+        </div>
+      ) : (
+        botao
+      )}
+      <div id={id} className={cx(aberto ? 'mt-3 block' : 'hidden', !sempreRecolhivel && 'lg:mt-0 lg:block')} data-testid="painel-filtros">
         {children}
       </div>
     </div>

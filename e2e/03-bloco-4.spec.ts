@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { pdfDasSintetico } from '../prisma/seed-util';
-import { entrar, print } from './apoio';
+import { abrirFiltros, entrar, print } from './apoio';
 
 /**
  * Roteiro de revisão do Bloco 4 — importação de documentos em lote (pasta), identificação pelo
@@ -167,16 +167,17 @@ test.describe.serial('Bloco 4 — importação de documentos em lote e conferên
   test('fiscal1: o painel filtra "documento não localizado" e "com divergência"', async ({ page }) => {
     await entrar(page, 'fiscal1@gcf.local');
     await page.goto('/interno/painel'); // o Fiscal entra em "Minha carteira"
-    await expect(page.getByLabel(/Documento não localizado \(\d+\)/)).toBeVisible(); // painel carregado
-    await page.getByLabel(/Documento não localizado/).click();
-    await expect(page.getByLabel(/Documento não localizado/)).toBeChecked();
+    await abrirFiltros(page); // D266: o painel de filtros começa escondido
+    await expect(page.getByRole('checkbox', { name: /Documento não localizado \(\d+\)/ })).toBeVisible(); // painel carregado
+    await page.getByRole('checkbox', { name: /Documento não localizado/ }).click();
+    await expect(page.getByRole('checkbox', { name: /Documento não localizado/ })).toBeChecked();
     await expect(page.getByRole('row').filter({ hasText: incompativel.empresa.razaoSocial }).first()).toBeVisible();
     await expect(page.getByRole('row').filter({ hasText: identificada.empresa.razaoSocial })).toHaveCount(0);
     await print(page, '49-fiscal1-painel-documento-nao-localizado');
-    await page.getByLabel(/Documento não localizado/).click();
-    await expect(page.getByLabel(/Documento não localizado/)).not.toBeChecked();
-    await page.getByLabel(/Com divergência/).click();
-    await expect(page.getByLabel(/Com divergência/)).toBeChecked();
+    await page.getByRole('checkbox', { name: /Documento não localizado/ }).click();
+    await expect(page.getByRole('checkbox', { name: /Documento não localizado/ })).not.toBeChecked();
+    await page.getByRole('checkbox', { name: /Com divergência/ }).click();
+    await expect(page.getByRole('checkbox', { name: /Com divergência/ })).toBeChecked();
     await expect(page.getByTestId('linha-empresa').first()).toBeVisible();
     await print(page, '50-fiscal1-painel-com-divergencia');
   });

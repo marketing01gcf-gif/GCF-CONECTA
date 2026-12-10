@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { calcularDigitosCnpj } from '../shared/cnpj';
-import { entrar, print } from './apoio';
+import { abrirFiltros, entrar, print } from './apoio';
 
 /**
  * 8.11 — Alerta de empresa sem movimento (dados SINTÉTICOS). Arquivo da automação: UTF-8 com BOM, ";",
@@ -33,6 +33,7 @@ test.describe('8.11 — empresa sem movimento', () => {
     await print(page, '200-visao-geral-sem-movimento');
 
     await page.goto('/interno/painel?competencia=2026-11&minhaCarteira=false');
+    await abrirFiltros(page); // D266: o painel de filtros começa escondido
     const filtro = page.getByTestId('filtro-sem-movimento').getByRole('checkbox');
     await expect(filtro).toBeVisible();
     await filtro.click();

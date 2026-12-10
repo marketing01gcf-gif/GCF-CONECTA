@@ -54,6 +54,14 @@ export async function print(page: Page, nome: string) {
   await page.screenshot({ path: path.resolve(process.cwd(), 'e2e', 'prints', `${nome}.png`), fullPage: true });
 }
 
+/** D266 — o painel de filtros do Painel começa escondido: abre (se ainda estiver fechado) pelo botão "Filtros". */
+export async function abrirFiltros(page: Page) {
+  const botao = page.getByTestId('botao-filtros');
+  await expect(botao).toBeVisible();
+  if ((await botao.getAttribute('aria-expanded')) !== 'true') await botao.click();
+  await expect(page.getByTestId('painel-filtros')).toBeVisible();
+}
+
 /** Abre a ficha de uma empresa pela busca da lista de empresas. */
 export async function abrirFichaEmpresa(page: Page, busca: string, razaoSocial: string) {
   await page.goto('/interno/empresas');

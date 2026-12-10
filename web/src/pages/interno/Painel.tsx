@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { AlarmClock, Building2, CheckCircle2, ClipboardCheck, FileSearch, FileUp, FolderInput, Hourglass, PackageCheck, Scale, Search, Send } from 'lucide-react';
+import { AlarmClock, Building2, CheckCircle2, ClipboardCheck, FileSearch, FileUp, FolderInput, Hourglass, PackageCheck, Scale, Search, Send, X } from 'lucide-react';
 import { api, qs } from '../../lib/api';
 import { useAuth } from '../../auth/AuthContext';
-import { DESCRICAO_RECONCILIACAO, FILTROS_RECONCILIACAO, REGIMES, ROTULO_RECONCILIACAO, ROTULO_REGIME, ROTULO_STATUS_ROTINA, STATUS_ROTINA, type FiltroReconciliacao } from '@shared/dominio';
+import { DESCRICAO_RECONCILIACAO, FILTROS_RECONCILIACAO, REGIMES, ROTULO_RECONCILIACAO, ROTULO_REGIME, ROTULO_STATUS_ROTINA, type FiltroReconciliacao, type Regime, type StatusRotina } from '@shared/dominio';
 import type { LinhaPainel, TipoRotina } from '../../lib/tiposRotinas';
 import { useCompetencias, chave } from '../../lib/competencias';
 import { Botao, CabecalhoPagina, Carregando, Checkbox, EstadoErro, EstadoVazio, Paginacao, TabelaResponsiva, Dica, PainelFiltros } from '../../components/ui';
@@ -23,6 +23,8 @@ interface RespostaPainel {
 }
 
 const CHAVE_AGRUPAR = 'gcf:painel:agrupar';
+/** D266 — painel de filtros aberto ou fechado (começa fechado) */
+const CHAVE_FILTROS = 'gcf:painel:filtros';
 
 const PARAMS = ['competencia', 'tipoRotinaId', 'status', 'responsavelId', 'regime', 'minhaCarteira', 'novosArquivos', 'prazoDias', 'atrasadas', 'aguardandoCliente', 'prontoParaEnvio', 'documentoNaoLocalizado', 'comDivergencia', 'proximasDaRecomendada', 'reconciliacao', 'semMovimento', 'busca', 'ordenar'] as const;
 
@@ -99,10 +101,32 @@ export function Painel() {
   const reconciliacao = (FILTROS_RECONCILIACAO as readonly string[]).includes(f.reconciliacao) ? (f.reconciliacao as FiltroReconciliacao) : null;
   const tipoReconciliacao = (tipos.data ?? []).find((t) => t.id === f.tipoRotinaId)?.nome;
 
-  // Filtros em uso (para o botão "Filtros" no celular e tablet)
-  const filtrosAtivos =
-    (['tipoRotinaId', 'status', 'responsavelId', 'regime', 'novosArquivos', 'prazoDias', 'atrasadas', 'aguardandoCliente', 'prontoParaEnvio', 'documentoNaoLocalizado', 'comDivergencia', 'proximasDaRecomendada', 'semMovimento', 'busca'] as const).filter((k) => f[k] && (veTudo || k !== 'responsavelId')).length +
-    (minhaCarteira ? 1 : 0);
+  // D268 — filtros em uso: a contagem do botão "Filtros" e a linha "Filtros em uso" (cada um removível). Vale também
+  // para os parâmetros de links antigos que não têm mais controle no painel (ex.: ?aguardandoCliente=true, ?status=...).
+  // A reconciliação tem a faixa própria (abaixo).
+  type Param = (typeof PARAMS)[number];
+  const nomeRotina = (tipos.data ?? []).find((t) => t.id === f.tipoRotinaId)?.nome ?? 'a escolhida';
+  const nomeResponsavel = (equipe.data ?? []).find((u) => u.id === f.responsavelId)?.nome ?? 'o escolhido';
+  const ROTULO_ATRASADAS: Record<string, string> = { TODAS: 'Atrasadas', CLIENTE: 'Atrasadas por documentação do cliente', INTERNO: 'Atrasadas internamente' };
+  const ligado = (k: Param, rotulo: string) => (f[k] === 'true' ? [{ chave: k, rotulo, limpar: { [k]: '' } as Partial<Record<Param, string>> }] : []);
+  const comValor = (k: Param, rotulo: string, ok = true) => (f[k] && ok ? [{ chave: k, rotulo, limpar: { [k]: '' } as Partial<Record<Param, string>> }] : []);
+  const filtrosEmUso: { chave: string; rotulo: string; limpar: Partial<Record<Param, string>> }[] = [
+    ...comValor('busca', `Busca: "${f.busca}"`),
+    ...comValor('status', ROTULO_STATUS_ROTINA[f.status as StatusRotina] ?? f.status),
+    ...ligado('aguardandoCliente', 'Aguardando cliente'),
+    ...ligado('novosArquivos', 'Novos arquivos'),
+    ...ligado('prontoParaEnvio', 'Prontos para envio'),
+    ...comValor('atrasadas', ROTULO_ATRASADAS[f.atrasadas] ?? 'Atrasadas'),
+    ...comValor('tipoRotinaId', `Rotina: ${nomeRotina}`),
+    ...comValor('responsavelId', `Responsável: ${nomeResponsavel}`, veTudo),
+    ...comValor('regime', `Regime: ${ROTULO_REGIME[f.regime as Regime] ?? f.regime}`),
+    ...(minhaCarteira ? [{ chave: 'minhaCarteira', rotulo: 'Somente minha carteira', limpar: { minhaCarteira: '' } as Partial<Record<Param, string>> }] : []),
+    ...ligado('documentoNaoLocalizado', 'Documento não localizado'),
+    ...ligado('comDivergencia', 'Com divergência'),
+    ...ligado('proximasDaRecomendada', 'Perto da data recomendada'),
+    ...ligado('semMovimento', 'Sem movimento'),
+    ...comValor('prazoDias', `Prazo nos próximos ${f.prazoDias} dia(s)`),
+  ];
 
   return (
     <>
@@ -129,40 +153,51 @@ export function Painel() {
         }
       />
 
-      {/* 9 cartões: 2 por linha no celular, 3 no tablet/notebook pequeno, 5 do notebook em diante (em 1366 px, nove numa linha ficavam apertados) */}
+      {/* D267 — 10 cartões = os atalhos de situação (cada status tem o seu; o filtro "Status" saiu por repetir os cartões).
+          2 por linha no celular, 3 no tablet/notebook pequeno, 5 do notebook em diante. */}
       {r && (
-        <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+        <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5" data-testid="cartoes-painel">
           <CartaoResumo rotulo="Empresas" valor={r.empresas} icone={<Building2 />} cor="marca" ativo={!f.status && !f.atrasadas && !f.aguardandoCliente && !f.novosArquivos && !f.prontoParaEnvio && !f.reconciliacao} aoClicar={() => filtroRapido({})} ajuda="Total de empresas com rotinas na competência (limpa os filtros de situação)" />
-          <CartaoResumo rotulo="Docs pendentes" valor={ps.AGUARDANDO_CLIENTE ?? 0} icone={<FileUp />} cor="ambar" ativo={ativo({ status: 'AGUARDANDO_CLIENTE' })} aoClicar={() => filtroRapido({ status: 'AGUARDANDO_CLIENTE' })} />
-          <CartaoResumo rotulo="Novos arquivos" valor={r.novosArquivos} icone={<FileSearch />} cor="azul" ativo={ativo({ novosArquivos: 'true' })} aoClicar={() => filtroRapido({ novosArquivos: 'true' })} />
+          <CartaoResumo rotulo="Docs pendentes" valor={ps.AGUARDANDO_CLIENTE ?? 0} icone={<FileUp />} cor="ambar" ativo={ativo({ status: 'AGUARDANDO_CLIENTE' }) || f.aguardandoCliente === 'true'} aoClicar={() => filtroRapido({ status: 'AGUARDANDO_CLIENTE' })} ajuda="Aguardando documentos do cliente" />
+          <CartaoResumo rotulo="Novos arquivos" valor={r.novosArquivos} icone={<FileSearch />} cor="azul" ativo={ativo({ novosArquivos: 'true' })} aoClicar={() => filtroRapido({ novosArquivos: 'true' })} ajuda="Arquivo do cliente esperando a análise da equipe" />
           <CartaoResumo rotulo="Docs em análise" valor={ps.DOCUMENTOS_EM_ANALISE ?? 0} icone={<ClipboardCheck />} cor="azul" ativo={ativo({ status: 'DOCUMENTOS_EM_ANALISE' })} aoClicar={() => filtroRapido({ status: 'DOCUMENTOS_EM_ANALISE' })} />
           <CartaoResumo rotulo="Em apuração" valor={ps.EM_ANDAMENTO ?? 0} icone={<Hourglass />} cor="indigo" ativo={ativo({ status: 'EM_ANDAMENTO' })} aoClicar={() => filtroRapido({ status: 'EM_ANDAMENTO' })} />
           <CartaoResumo rotulo="Programadas" valor={ps.PROGRAMADO ?? 0} icone={<FolderInput />} cor="cinza" ativo={ativo({ status: 'PROGRAMADO' })} aoClicar={() => filtroRapido({ status: 'PROGRAMADO' })} />
-          <CartaoResumo rotulo="Prontos para envio" valor={r.prontosParaEnvio} icone={<Send />} cor="marca" ativo={ativo({ prontoParaEnvio: 'true' })} aoClicar={() => filtroRapido({ prontoParaEnvio: 'true' })} ajuda="Documento identificado, ainda não visível ao cliente" />
-          <CartaoResumo rotulo="Disponíveis / confirmadas" valor={`${ps.DISPONIVEL ?? 0} / ${ps.RECEBIMENTO_CONFIRMADO ?? 0}`} icone={<PackageCheck />} cor="verde" ativo={ativo({ status: 'DISPONIVEL' })} aoClicar={() => filtroRapido({ status: 'DISPONIVEL' })} />
-          <CartaoResumo rotulo={`Atrasadas (${r.atrasadasCliente} cliente)`} valor={r.atrasadasCliente + r.atrasadasInterno} icone={<AlarmClock />} cor="vermelho" ativo={ativo({ atrasadas: 'TODAS' })} aoClicar={() => filtroRapido({ atrasadas: 'TODAS' })} />
+          <CartaoResumo rotulo="Prontos para envio" valor={r.prontosParaEnvio} icone={<Send />} cor="marca" ativo={ativo({ prontoParaEnvio: 'true' })} aoClicar={() => filtroRapido({ prontoParaEnvio: 'true' })} ajuda="Documento preparado pela equipe, ainda não visível ao cliente (as guias importadas aguardando conferência ficam em Conferência)" />
+          <CartaoResumo rotulo="Disponíveis" valor={ps.DISPONIVEL ?? 0} icone={<PackageCheck />} cor="verde" ativo={ativo({ status: 'DISPONIVEL' })} aoClicar={() => filtroRapido({ status: 'DISPONIVEL' })} />
+          <CartaoResumo rotulo="Confirmadas" valor={ps.RECEBIMENTO_CONFIRMADO ?? 0} icone={<CheckCircle2 />} cor="verde" ativo={ativo({ status: 'RECEBIMENTO_CONFIRMADO' })} aoClicar={() => filtroRapido({ status: 'RECEBIMENTO_CONFIRMADO' })} ajuda="Recebimento confirmado pelo cliente" />
+          <CartaoResumo rotulo={`Atrasadas (${r.atrasadasCliente} cliente)`} valor={r.atrasadasCliente + r.atrasadasInterno} icone={<AlarmClock />} cor="vermelho" ativo={!!f.atrasadas} aoClicar={() => filtroRapido({ atrasadas: 'TODAS' })} />
         </div>
       )}
 
-      <PainelFiltros ativos={filtrosAtivos} className="mb-3">
-        <div className="mb-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-6">
-          <div className="relative lg:col-span-2">
+      {/* D266 — "Filtros" (com a quantidade em uso) mostra e esconde o painel; começa escondido e a escolha fica salva.
+          A busca fica sempre à mostra, ao lado do botão. */}
+      <PainelFiltros
+        ativos={filtrosEmUso.length}
+        className="mb-3"
+        sempreRecolhivel
+        chaveArmazenamento={CHAVE_FILTROS}
+        aoLadoDoBotao={
+          <div className="relative w-full sm:w-80">
             <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-texto-terciario" />
-            <input className="campo-input pl-9" placeholder="Razão social ou CNPJ" defaultValue={f.busca} onKeyDown={(e) => e.key === 'Enter' && definir({ busca: (e.target as HTMLInputElement).value })} onBlur={(e) => e.target.value !== f.busca && definir({ busca: e.target.value })} />
+            <input
+              key={f.busca}
+              className="campo-input pl-9"
+              placeholder="Número, razão social ou CNPJ"
+              aria-label="Buscar empresa"
+              defaultValue={f.busca}
+              onKeyDown={(e) => e.key === 'Enter' && definir({ busca: (e.target as HTMLInputElement).value })}
+              onBlur={(e) => e.target.value !== f.busca && definir({ busca: e.target.value })}
+            />
           </div>
+        }
+      >
+        <div className="mb-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
           <select className="campo-input" aria-label="Rotina" value={f.tipoRotinaId} onChange={(e) => definir({ tipoRotinaId: e.target.value })}>
             <option value="">Todas as rotinas</option>
             {(tipos.data ?? []).map((t) => (
               <option key={t.id} value={t.id}>
                 {t.nome}
-              </option>
-            ))}
-          </select>
-          <select className="campo-input" aria-label="Status" value={f.status} onChange={(e) => definir({ status: e.target.value })}>
-            <option value="">Todos os status</option>
-            {STATUS_ROTINA.map((s) => (
-              <option key={s} value={s}>
-                {ROTULO_STATUS_ROTINA[s]}
               </option>
             ))}
           </select>
@@ -184,12 +219,15 @@ export function Painel() {
               </option>
             ))}
           </select>
+          {/* D267 — "Todas as atrasadas" é o cartão; aqui ficam só os dois recortes */}
+          <select className="campo-input" aria-label="Atrasadas por" value={f.atrasadas === 'CLIENTE' || f.atrasadas === 'INTERNO' ? f.atrasadas : ''} onChange={(e) => definir({ atrasadas: e.target.value })}>
+            <option value="">Atrasadas: qualquer motivo</option>
+            <option value="CLIENTE">Atrasadas por documentação do cliente</option>
+            <option value="INTERNO">Atrasadas internamente</option>
+          </select>
         </div>
         <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-2">
           {veTudo && <Checkbox rotulo="Somente minha carteira" checked={minhaCarteira} onChange={(e) => definir({ minhaCarteira: e.target.checked ? 'true' : 'false' })} />}
-          <Checkbox rotulo="Novos arquivos" checked={f.novosArquivos === 'true'} onChange={(e) => definir({ novosArquivos: e.target.checked ? 'true' : '' })} />
-          <Checkbox rotulo="Aguardando cliente" checked={f.aguardandoCliente === 'true'} onChange={(e) => definir({ aguardandoCliente: e.target.checked ? 'true' : '' })} />
-          <Checkbox rotulo="Pronto para envio" checked={f.prontoParaEnvio === 'true'} onChange={(e) => definir({ prontoParaEnvio: e.target.checked ? 'true' : '' })} />
           <Checkbox rotulo={`Documento não localizado${r ? ` (${r.documentoNaoLocalizado})` : ''}`} checked={f.documentoNaoLocalizado === 'true'} onChange={(e) => definir({ documentoNaoLocalizado: e.target.checked ? 'true' : '' })} />
           <Checkbox rotulo={`Com divergência${r ? ` (${r.comDivergencia})` : ''}`} checked={f.comDivergencia === 'true'} onChange={(e) => definir({ comDivergencia: e.target.checked ? 'true' : '' })} />
           <span className="inline-flex items-center gap-1">
@@ -208,15 +246,6 @@ export function Painel() {
             />
             <Dica texto="Empresas com competências SEGUIDAS sem movimento (arquivo da automação ou marcação da equipe). Aviso só interno." rotulo="Sobre o filtro Sem movimento" className="text-texto-terciario" />
           </span>
-          <label className="inline-flex items-center gap-2 text-sm text-texto">
-            Atrasadas
-            <select className="campo-input w-40 py-1" value={f.atrasadas} onChange={(e) => definir({ atrasadas: e.target.value })}>
-              <option value="">—</option>
-              <option value="TODAS">Todas</option>
-              <option value="CLIENTE">Por documentação do cliente</option>
-              <option value="INTERNO">Internamente</option>
-            </select>
-          </label>
           <label className="inline-flex items-center gap-2 text-sm text-texto">
             Prazo nos próximos
             <select className="campo-input w-24 py-1" value={f.prazoDias} onChange={(e) => definir({ prazoDias: e.target.value })}>
@@ -239,6 +268,24 @@ export function Painel() {
           {isFetching && <span className="text-xs text-texto-terciario">atualizando...</span>}
         </div>
       </PainelFiltros>
+
+      {/* D268 — filtros em uso sempre à mostra (inclusive os de links antigos, sem controle no painel), cada um com ✕ */}
+      {filtrosEmUso.length > 0 && (
+        <div className="mb-3 flex flex-wrap items-center gap-2" data-testid="filtros-em-uso">
+          <span className="text-xs text-texto-secundario">Filtros em uso:</span>
+          {filtrosEmUso.map((x) => (
+            <span key={x.chave} className="inline-flex items-center gap-1 rounded-full border border-borda-forte bg-superficie-elevada py-0.5 pr-0.5 pl-2.5 text-xs text-texto" data-testid="filtro-em-uso">
+              {x.rotulo}
+              <button type="button" className="inline-flex h-7 w-7 items-center justify-center rounded-full text-texto-secundario hover:bg-borda hover:text-texto" aria-label={`Remover filtro: ${x.rotulo}`} onClick={() => definir(x.limpar)}>
+                <X className="h-3.5 w-3.5" aria-hidden />
+              </button>
+            </span>
+          ))}
+          <Botao tamanho="sm" variante="fantasma" onClick={() => definir(Object.assign({}, ...filtrosEmUso.map((x) => x.limpar)))} data-testid="limpar-filtros">
+            Limpar filtros
+          </Botao>
+        </div>
+      )}
 
       {reconciliacao && (
         <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-destaque/40 bg-destaque-suave px-4 py-2 text-sm" data-testid="filtro-reconciliacao">

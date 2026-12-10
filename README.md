@@ -222,6 +222,12 @@ No cadastro e na edição da empresa, em "Documentos do cliente", vem **ligado**
 - **Mudar a opção** vale para as próximas competências. Para as rotinas ainda não concluídas, a tela pergunta se aplica também nelas.
 - No seed, a **Transportes Itaqui** (`cliente8@cliente.local`) já vem desligada.
 
+## Painel de apuração: filtros escondíveis e sem repetição (D266–D268)
+
+- O botão **"Filtros (N)"** mostra e esconde o painel de filtros. Ele começa escondido, a escolha fica salva no navegador e a busca fica sempre à mostra.
+- **Cada função tem um caminho só.** Os cartões são os atalhos de situação, um por status, incluindo o novo "Confirmadas". Saíram o filtro "Status" e as caixas "Aguardando cliente", "Novos arquivos" e "Pronto para envio". "Atrasadas por" ficou só com os recortes cliente e interno, porque "todas" é o cartão. A tabela "antes e depois" está em `DECISOES.md`.
+- **"Filtros em uso"** mostra o que está filtrando (cada filtro sai no ✕), inclusive nos links antigos, que continuam funcionando.
+
 **Como testar**
 ```bash
 npx vitest run server/tests/isolamento.empresas.test.ts   # cenário X/Y completo (dados sintéticos)
