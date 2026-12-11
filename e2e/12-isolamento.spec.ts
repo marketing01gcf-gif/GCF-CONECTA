@@ -120,6 +120,8 @@ test.describe('Isolamento entre empresas', () => {
     await expect(destaque).toContainText(`CNPJ ${ocultarCnpj(alfa.cnpj)}`);
     await print(page, '154-isolamento-central-empresa-em-destaque');
 
+    // "Enviar outro documento" fica na aba "Meus envios"
+    await page.getByTestId('aba-central-envios').click();
     await page.getByRole('button', { name: 'Enviar outro documento' }).click();
     const modal = page.getByRole('dialog', { name: 'Enviar outro documento' });
     await expect(modal.getByTestId('empresa-do-envio')).toContainText(alfa.razaoSocial);

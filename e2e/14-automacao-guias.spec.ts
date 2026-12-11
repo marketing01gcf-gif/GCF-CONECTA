@@ -137,7 +137,9 @@ test.describe.serial('8.8 — guias da automação: aguardando conferência, "J�
     expect(((await disp.json()).entregas as { valorCentavos: number | null }[]).some((e) => e.valorCentavos === alvos[0].valor)).toBe(false);
     const notif = await page.request.get('/api/notificacoes?porPagina=50');
     expect(JSON.stringify(await notif.json())).not.toContain('DAS 11/2026');
-    await page.goto(`/empresas/${alvos[0].empresa.id}/documentos?competencia=2026-11`);
+    // Documentos, aba "Guias do escritório"
+    await page.goto(`/empresas/${alvos[0].empresa.id}/documentos?competencia=2026-11&aba=guias`);
+    await expect(page.getByTestId('disponibilizados')).toBeVisible();
     await expect(page.getByText(alvos[0].rotulo)).toHaveCount(0);
     await print(page, '172-cliente-nao-ve-guia-aguardando-conferencia');
   });
@@ -207,7 +209,8 @@ test.describe.serial('8.8 — guias da automação: aguardando conferência, "J�
     expect(((await disp.json()).entregas as { valorCentavos: number | null }[]).some((e) => e.valorCentavos === alvos[0].valor)).toBe(true);
     await page.goto('/notificacoes');
     await expect(page.getByText('Guia disponível — Simples Nacional / DAS 11/2026').first()).toBeVisible();
-    await page.goto(`/empresas/${alvos[0].empresa.id}/documentos?competencia=2026-11`);
+    // Documentos, aba "Guias do escritório"
+    await page.goto(`/empresas/${alvos[0].empresa.id}/documentos?competencia=2026-11&aba=guias`);
     await expect(page.getByText(alvos[0].rotulo).first()).toBeVisible();
     await print(page, '177-cliente-ve-guia-publicada');
   });

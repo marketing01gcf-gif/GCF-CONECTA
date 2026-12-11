@@ -3,6 +3,7 @@ import { validar, z, zBoolQuery, zCompetencia, zId, zPaginacao, zTextoOpcional, 
 import { requireCap } from '../../middleware/autenticacao';
 import { requireEmpresaAccess } from '../../middleware/empresaAcesso';
 import { erro } from '../../lib/erros';
+import { REGIMES } from '../../../../shared/dominio';
 import { exigirEmpresaVisivel, podeOperarRotina, restritoACarteira } from '../acesso/acesso.service';
 import { prisma } from '../../lib/prisma';
 import { receberArquivo, validarArquivo } from '../arquivos/upload';
@@ -39,12 +40,26 @@ export const rotasDocumentosInterno = Router();
 
 rotasDocumentosInterno.get('/documentos/fila', requireCap('documento.analisar'), async (req, res) => {
   const f = validar(
-    zPaginacao.extend({ competencia: zCompetencia.optional(), busca: z.string().trim().max(120).optional(), minhaCarteira: zBoolQuery, responsavelId: zId.optional() }),
+    zPaginacao.extend({
+      competencia: zCompetencia.optional(),
+      busca: z.string().trim().max(120).optional(),
+      minhaCarteira: zBoolQuery,
+      responsavelId: zId.optional(),
+      // Item 4 (tributação): na tela o nome é "Tributação"; o parâmetro continua `regime` (como no Painel e em Empresas)
+      regime: z.enum(REGIMES).optional(),
+    }),
     req.query,
   );
   // D252: o Fiscal fica sempre na própria carteira; o filtro de responsável é só de Gestor e Administrador
   if (restritoACarteira(req)) f.responsavelId = undefined;
   res.json(await docs.filaAnalise(req.auth!.usuario, !restritoACarteira(req), f));
+});
+
+// Item 4 (tributação) — "Documentos por tributação" (aba da Análise de documentos): a mesma capacidade e o mesmo
+// recorte de carteira da fila (o Fiscal só a carteira dele; Gestor e Administrador, tudo)
+rotasDocumentosInterno.get('/documentos/por-tributacao', requireCap('documento.analisar'), async (req, res) => {
+  const { competencia } = validar(z.object({ competencia: zCompetencia.optional() }), req.query);
+  res.json(await docs.documentosPorTributacao(req.auth!.usuario, !restritoACarteira(req), competencia));
 });
 
 rotasDocumentosInterno.post('/solicitacoes/:id/aceitar', requireCap('documento.analisar'), async (req, res) => {

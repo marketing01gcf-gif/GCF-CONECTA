@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, ChevronRight, FileStack, FileUp, Inbox, RefreshCcw } from 'lucide-react';
 import { enviarArquivo, mensagemErro, qs, api } from '../../lib/api';
@@ -10,7 +10,7 @@ import { listarTitulos } from '@shared/etapaCliente';
 import { SubtituloEmpresaCliente } from '../../components/empresaCliente';
 import type { EntregaCliente } from '../../lib/tiposRotinas';
 import { ArquivosEntregaCliente, BadgeGuiaVencida } from '../../components/pagamentos';
-import { Alerta, Badge, Botao, CabecalhoPagina, Campo, CampoSelect, Cartao, Carregando, cx, EstadoErro, EstadoVazio, Modal, TabelaResponsiva, useToast } from '../../components/ui';
+import { Abas, Alerta, Badge, Botao, CabecalhoPagina, Campo, CampoSelect, Cartao, Carregando, cx, EstadoErro, EstadoVazio, Modal, TabelaResponsiva, useToast } from '../../components/ui';
 import { BadgeNovo, BadgeStatusSolicitacao } from '../../components/status';
 import { AcoesArquivo, AreaUpload, type ArquivoInfo } from '../../components/arquivos';
 import { BotoesPerguntaEnvio, CorpoPerguntaEnvio, EmpresaDoEnvio, ModalPerguntaEnvio, useEnvioParaEmpresa } from '../../components/envioParaEmpresa';
@@ -61,11 +61,12 @@ function BadgeSituacaoEnvio({ status }: { status: string | null }) {
 }
 
 /**
- * Central de documentos, em três seções (ajustes do supervisor, item 6), cada parte com a sua permissão:
- * - "Pedidos do escritório": o que a equipe pediu e falta enviar (`documento.visualizar`);
+ * Documentos do cliente ("Documentos" no menu e na barra do celular), em abas (?aba=), cada uma com a sua permissão
+ * (ajustes do supervisor, item 6):
+ * - "Pedidos": o que a equipe pediu e falta enviar (`documento.visualizar`) — a aba padrão;
  * - "Meus envios": o que o cliente mandou, com a situação Em análise / Aceito / Recusado (`documento.visualizar`);
- * - "Guias e documentos do escritório": guias, cálculos e recibos publicados (`entrega.visualizar`, Bloco 8.6).
- * Quem só tem a última (Financeiro) vê a Central apenas com essa seção.
+ * - "Guias do escritório": guias, cálculos e recibos publicados (`entrega.visualizar`, Bloco 8.6).
+ * Quem só tem a última (Financeiro) vê a tela apenas com as guias, sem a faixa de abas.
  */
 export function CentralDocumentos() {
   const { empresaId = '' } = useParams();
@@ -84,28 +85,83 @@ export function CentralDocumentos() {
   );
 }
 
-const CLASSE_ATALHO = 'inline-flex items-center gap-1 rounded-full border border-borda bg-superficie px-3 py-1.5 text-sm font-medium text-texto hover:border-destaque hover:text-destaque';
+type AbaDocumentos = 'pedidos' | 'envios' | 'guias';
+
+/** Endereços de antes das abas (avisos e e-mails já enviados, atalhos antigos): cada âncora abre a aba equivalente. */
+const ABA_DA_ANCORA: Record<string, AbaDocumentos> = { '#pedidos-escritorio': 'pedidos', '#meus-envios': 'envios', '#guias-escritorio': 'guias' };
 
 /**
- * Rola até a seção do endereço (#pedidos-escritorio, #meus-envios, #guias-escritorio): os atalhos da barra inferior
- * do celular (Enviar, Guias) abrem a Central já na parte certa. A navegação interna não rola sozinha, e a seção de
- * guias tem consulta própria (pode chegar depois): tenta por até 3 s. Repetir o clique no mesmo atalho rola de novo.
+ * Aba aberta (?aba=pedidos|envios|guias); trocar a aba ou a competência (?competencia=AAAA-MM) mantém a outra.
+ * O endereço é corrigido sem criar histórico: a âncora antiga vira a aba; a aba que o perfil não tem vira a primeira
+ * que ele tem; e, para quem não envia documentos, o ?enviar=1 de um link repassado sai. `corrigindo` fica ligado até
+ * a correção chegar ao endereço (o ?enviar=1 espera por ela).
  */
-function useRolarParaSecao(pronto: boolean) {
-  const { hash, key } = useLocation();
+function useAbaDocumentos(disponiveis: AbaDocumentos[], podeEnviar: boolean) {
+  const [params, setParams] = useSearchParams();
+  const { hash } = useLocation();
+  const daAncora = ABA_DA_ANCORA[hash];
+  const pedida = daAncora ?? params.get('aba');
+  const ativa = disponiveis.find((a) => a === pedida) ?? disponiveis[0];
+  const corrigindo = !!daAncora || (params.has('aba') && params.get('aba') !== ativa) || (!podeEnviar && params.has('enviar'));
   useEffect(() => {
-    if (!pronto || !hash) return;
-    const id = decodeURIComponent(hash.slice(1));
-    let tentativas = 0;
-    let espera: number | undefined;
-    const tentar = () => {
-      const alvo = document.getElementById(id);
-      if (alvo) alvo.scrollIntoView({ block: 'start' });
-      else if (++tentativas < 30) espera = window.setTimeout(tentar, 100);
-    };
-    tentar();
-    return () => window.clearTimeout(espera);
-  }, [pronto, hash, key]);
+    if (!corrigindo) return;
+    const novos = new URLSearchParams(params);
+    if (daAncora || novos.has('aba')) novos.set('aba', ativa);
+    if (!podeEnviar) novos.delete('enviar');
+    // Trocar só a busca tira a âncora do endereço
+    setParams(novos, { replace: true });
+  }, [corrigindo, daAncora, ativa, podeEnviar, params, setParams]);
+
+  /** Troca parâmetros do endereço mantendo os demais. */
+  const trocar = useCallback(
+    (mudar: (p: URLSearchParams) => void, opcoes?: { replace?: boolean }) => {
+      const novos = new URLSearchParams(params);
+      mudar(novos);
+      setParams(novos, opcoes);
+    },
+    [params, setParams],
+  );
+  return {
+    ativa,
+    corrigindo,
+    params,
+    trocar,
+    // Trocar de aba não cria histórico (como nas outras telas com abas)
+    mudarAba: (aba: AbaDocumentos) =>
+      trocar(
+        (p) => {
+          p.set('aba', aba);
+          p.delete('enviar');
+        },
+        { replace: true },
+      ),
+    mudarCompetencia: (c: string) => trocar((p) => p.set('competencia', c)),
+  };
+}
+
+/**
+ * Trocar de aba com a página rolada para baixo (toque na aba, "Documentos" ou "Enviar" da barra do celular, outra
+ * competência) traz o começo das abas de volta à vista — o papel que a âncora fazia. Com as abas à vista, nada rola.
+ */
+function useAbasAVista(pronto: boolean) {
+  const ref = useRef<HTMLDivElement>(null);
+  const { key } = useLocation();
+  useEffect(() => {
+    const el = ref.current;
+    // 56 px: altura do cabeçalho fixo (h-14), que cobre o topo da página
+    if (pronto && el && el.getBoundingClientRect().top < 56) el.scrollIntoView({ block: 'start' });
+  }, [pronto, key]);
+  return ref;
+}
+
+/** "Guias do escritório" (no celular, só "Guias", para as três abas caberem a 360 px), com os documentos novos da competência. */
+function rotuloAbaGuias(novos: number): ReactNode {
+  return (
+    <>
+      Guias<span className="hidden sm:inline"> do escritório</span>
+      {novos > 0 && ` (${novos} ${novos === 1 ? 'novo' : 'novos'})`}
+    </>
+  );
 }
 
 function SeletorCompetencia({ competencias, valor, aoMudar }: { competencias: { chave: string; rotulo: string }[]; valor: string; aoMudar: (c: string) => void }) {
@@ -121,59 +177,62 @@ function SeletorCompetencia({ competencias, valor, aoMudar }: { competencias: { 
   );
 }
 
-/** Financeiro (entrega.visualizar sem documento.visualizar): a Central só com "Guias e documentos do escritório". */
+/** Financeiro (entrega.visualizar sem documento.visualizar): só as guias do escritório, sem a faixa de abas. */
 function CentralSoDisponibilizados({ empresaId }: { empresaId: string }) {
-  const [params, setParams] = useSearchParams();
+  // Link antigo ou repassado (#pedidos-escritorio, ?aba=pedidos, ?enviar=1): cai nas guias, que é o que ele vê
+  const { params, mudarCompetencia } = useAbaDocumentos(['guias'], false);
   const competencia = params.get('competencia') ?? undefined;
   // Mesma chave da seção: a lista e o seletor saem de uma consulta só
   const { data } = useQuery({
     queryKey: ['cliente', 'disponibilizados', empresaId, competencia],
     queryFn: () => api.get<RespostaDisponibilizados>(`/cliente/empresas/${empresaId}/documentos/disponibilizados${qs({ competencia })}`),
   });
-  useRolarParaSecao(!!data);
   return (
     <>
       <CabecalhoPagina
         titulo="Central de Documentos"
         subtitulo={<SubtituloEmpresaCliente empresaId={empresaId} />}
-        acoes={data && <SeletorCompetencia competencias={data.competencias} valor={data.competencia?.chave ?? ''} aoMudar={(c) => setParams({ competencia: c })} />}
+        acoes={data && <SeletorCompetencia competencias={data.competencias} valor={data.competencia?.chave ?? ''} aoMudar={mudarCompetencia} />}
       />
       <div className="space-y-5" data-testid="central-so-disponibilizados">
         <Alerta tipo="info">Aqui ficam as guias, cálculos e recibos que o escritório disponibilizou para a empresa. Os documentos pedidos à empresa ficam com quem cuida do envio.</Alerta>
-        <Disponibilizados empresaId={empresaId} competencia={competencia} aoTrocarCompetencia={(c) => setParams({ competencia: c })} />
+        <Disponibilizados empresaId={empresaId} competencia={competencia} aoTrocarCompetencia={mudarCompetencia} />
       </div>
     </>
   );
 }
 
 function CentralCompleta({ empresaId, veEntregas }: { empresaId: string; veEntregas: boolean }) {
-  const [params, setParams] = useSearchParams();
-  const competencia = params.get('competencia') ?? undefined;
-  const { temNaEmpresa } = useAuth();
+  const { temNaEmpresa, sessao } = useAuth();
   const podeEnviar = temNaEmpresa(empresaId, 'documento.enviar');
+  const { ativa, corrigindo, params, trocar, mudarAba, mudarCompetencia } = useAbaDocumentos(veEntregas ? ['pedidos', 'envios', 'guias'] : ['pedidos', 'envios'], podeEnviar);
+  const competencia = params.get('competencia') ?? undefined;
   const [avulso, setAvulso] = useState(false);
-  const { sessao } = useAuth();
   const empresaAberta = sessao?.empresas.find((e) => e.id === empresaId) ?? null;
 
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['cliente', 'documentos', empresaId, competencia],
     queryFn: () => api.get<Central>(`/cliente/empresas/${empresaId}/documentos${qs({ competencia })}`),
   });
-  useRolarParaSecao(!!data);
+  // Documentos novos da competência, no rótulo da aba das guias (mesma consulta da aba: um pedido só ao servidor)
+  const competenciaAberta = data?.competencia?.chave;
+  const { data: guias } = useQuery({
+    queryKey: ['cliente', 'disponibilizados', empresaId, competenciaAberta],
+    queryFn: () => api.get<RespostaDisponibilizados>(`/cliente/empresas/${empresaId}/documentos/disponibilizados${qs({ competencia: competenciaAberta })}`),
+    enabled: veEntregas && !!competenciaAberta,
+  });
+  const refAbas = useAbasAVista(!!data);
 
-  // "Enviar" da barra inferior do celular (?enviar=1): com pedidos pendentes, a página já abre neles (#pedidos-escritorio);
-  // sem nenhum, abre direto o envio de outro documento. O parâmetro sai do endereço (voltar não reabre a janela).
+  // "Enviar" (círculo da barra do celular; no computador, o botão do topo) abre ?aba=pedidos&enviar=1: com pedido
+  // pendente na competência, a aba Pedidos já mostra onde enviar; sem nenhum, abre direto o envio de outro documento.
+  // O parâmetro sai do endereço (voltar não reabre a janela).
   const querEnviar = params.get('enviar') === '1';
-  const navigate = useNavigate();
-  const { hash } = useLocation();
   useEffect(() => {
-    if (!querEnviar || !data) return;
-    const semEnviar = new URLSearchParams(params);
-    semEnviar.delete('enviar');
-    navigate({ search: semEnviar.toString(), hash }, { replace: true });
+    if (!querEnviar || !data || corrigindo) return;
+    trocar((p) => p.delete('enviar'), { replace: true });
     const temPendentes = data.solicitacoes.some((s) => STATUS_PENDENTE.includes(s.status));
     if (!temPendentes && podeEnviar && data.rotinas.length > 0) setAvulso(true);
-  }, [querEnviar, data, params, hash, navigate, podeEnviar]);
+  }, [querEnviar, data, corrigindo, trocar, podeEnviar]);
 
   if (isLoading) return <Carregando />;
   if (error || !data) return <EstadoErro erro={error} tentarNovamente={refetch} />;
@@ -184,14 +243,40 @@ function CentralCompleta({ empresaId, veEntregas }: { empresaId: string; veEntre
   const enviados = data.solicitacoes.filter((s) => !STATUS_PENDENTE.includes(s.status));
   const prazo = data.rotinas.filter((r) => r.status === 'AGUARDANDO_CLIENTE').map((r) => r.prazoEnvio).filter(Boolean).sort()[0];
   const outrasCompetencias = data.pendentesEmOutrasCompetencias ?? [];
-  const trocarCompetencia = (c: string) => setParams({ competencia: c });
+  const abas: { id: AbaDocumentos; rotulo: ReactNode; testid: string }[] = [
+    { id: 'pedidos', rotulo: `Pedidos (${pendentes.length})`, testid: 'aba-central-pedidos' },
+    // Conta os envios que a aba lista (não os arquivos: um envio pode ter vários)
+    { id: 'envios', rotulo: `Meus envios (${enviados.length})`, testid: 'aba-central-envios' },
+  ];
+  if (veEntregas) abas.push({ id: 'guias', rotulo: rotuloAbaGuias(guias?.novos ?? 0), testid: 'aba-central-guias' });
+  // "Enviar documento" (computador): o mesmo caminho do "Enviar" da barra do celular
+  const pedirEnvio = () =>
+    trocar(
+      (p) => {
+        p.set('aba', 'pedidos');
+        p.set('enviar', '1');
+      },
+      { replace: true },
+    );
 
   return (
     <>
       <CabecalhoPagina
         titulo="Central de Documentos"
         subtitulo={<SubtituloEmpresaCliente empresaId={empresaId} />}
-        acoes={<SeletorCompetencia competencias={data.competencias} valor={data.competencia?.chave ?? ''} aoMudar={trocarCompetencia} />}
+        acoes={
+          <>
+            <SeletorCompetencia competencias={data.competencias} valor={data.competencia?.chave ?? ''} aoMudar={mudarCompetencia} />
+            {/* Do tablet em diante; no celular, o "Enviar" é o círculo da barra de baixo */}
+            {podeEnviar && data.rotinas.length > 0 && (
+              <span className="hidden md:inline-flex">
+                <Botao icone={<FileUp className="h-4 w-4" />} onClick={pedirEnvio} data-testid="botao-enviar-documento">
+                  Enviar documento
+                </Botao>
+              </span>
+            )}
+          </>
+        }
       />
 
       {!data.competencia ? (
@@ -199,121 +284,117 @@ function CentralCompleta({ empresaId, veEntregas }: { empresaId: string; veEntre
           <div className="sombra-suave rounded-2xl border border-borda bg-superficie">
             <EstadoVazio icone={<FileStack className="h-10 w-10" />} titulo="Nenhum documento solicitado ainda" descricao="Nada por aqui — quando o escritório pedir um documento, ele aparece nesta lista e você recebe um aviso." />
           </div>
-          {veEntregas && <Disponibilizados empresaId={empresaId} competencia={undefined} aoTrocarCompetencia={trocarCompetencia} />}
+          {veEntregas && <Disponibilizados empresaId={empresaId} competencia={undefined} aoTrocarCompetencia={mudarCompetencia} />}
         </div>
       ) : (
-        <div className="space-y-5">
-          {/* Atalhos para as três seções (no celular, evita rolar a página inteira) */}
-          <nav aria-label="Seções da Central de documentos" className="flex flex-wrap gap-2" data-testid="secoes-central">
-            <a href="#pedidos-escritorio" className={CLASSE_ATALHO}>
-              Pedidos do escritório <span className={cx('tabular-nums', pendentes.length > 0 && 'font-semibold text-atencao')}>({pendentes.length})</span>
-            </a>
-            <a href="#meus-envios" className={CLASSE_ATALHO}>
-              Meus envios <span className="tabular-nums">({data.historico.length})</span>
-            </a>
-            {veEntregas && (
-              <a href="#guias-escritorio" className={CLASSE_ATALHO}>
-                Guias e documentos do escritório
-              </a>
-            )}
-          </nav>
+        <>
+          {/* Uma aba por vez (antes eram três seções na mesma página, com atalhos) */}
+          <div ref={refAbas} className="scroll-mt-20" data-testid="secoes-central">
+            <Abas rotulo="Seções de Documentos" abas={abas} ativa={ativa} aoMudar={mudarAba} />
+          </div>
 
-          <section id="pedidos-escritorio" className="scroll-mt-20 space-y-3" data-testid="secao-pedidos-escritorio">
-            {pendentes.length > 0 ? (
-              <Alerta tipo="aviso" titulo={`${pendentes.length === 1 ? 'Falta 1 documento' : `Faltam ${pendentes.length} documentos`} na competência ${data.competencia.rotulo}`}>
-                {/* O que falta, como no passo "Enviar documentos" do painel (shared/etapaCliente.ts) */}
-                <span data-testid="faltam-documentos">{listarTitulos(pendentes.map((s) => (s.obrigatorio ? s.titulo : `${s.titulo} (opcional)`)))}.</span>{' '}
-                {prazo ? `Envie até ${formatarData(prazo)} para não atrasar a apuração.` : 'Envie assim que possível para não atrasar a apuração.'}
-              </Alerta>
-            ) : (
-              <Alerta tipo="sucesso">Nenhum documento pendente nesta competência. Obrigado!</Alerta>
-            )}
-            {podeEnviar && pendentes.length > 0 && <EmpresaDoEnvio empresa={empresaAberta} />}
-            <Cartao titulo="Pedidos do escritório" semPadding>
-              {outrasCompetencias.length > 0 && (
-                <p className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-borda bg-atencao-fundo px-4 py-2 text-sm text-atencao" data-testid="pedidos-outras-competencias">
-                  Também há pedidos pendentes em:
-                  {outrasCompetencias.map((c) => (
-                    <button key={c.chave} type="button" className="font-medium underline-offset-2 hover:underline" onClick={() => trocarCompetencia(c.chave)}>
-                      {c.rotulo} ({c.pendentes})
-                    </button>
-                  ))}
-                </p>
-              )}
-              {pendentes.length === 0 ? (
-                <EstadoVazio titulo="Nada pendente com o escritório nesta competência" descricao="Quando a equipe pedir um documento, ele aparece aqui e você é avisado." />
+          {ativa === 'pedidos' && (
+            <section id="pedidos-escritorio" className="scroll-mt-20 space-y-3" data-testid="secao-pedidos-escritorio">
+              {pendentes.length > 0 ? (
+                <Alerta tipo="aviso" titulo={`${pendentes.length === 1 ? 'Falta 1 documento' : `Faltam ${pendentes.length} documentos`} na competência ${data.competencia.rotulo}`}>
+                  {/* O que falta, como no passo "Enviar documentos" do painel (shared/etapaCliente.ts) */}
+                  <span data-testid="faltam-documentos">{listarTitulos(pendentes.map((s) => (s.obrigatorio ? s.titulo : `${s.titulo} (opcional)`)))}.</span>{' '}
+                  {prazo ? `Envie até ${formatarData(prazo)} para não atrasar a apuração.` : 'Envie assim que possível para não atrasar a apuração.'}
+                </Alerta>
               ) : (
-                <ul className="divide-y divide-borda">
-                  {pendentes.map((s) => (
-                    <ItemSolicitacao key={s.id} s={s} empresaId={empresaId} podeEnviar={podeEnviar} />
-                  ))}
-                </ul>
+                <Alerta tipo="sucesso">Nenhum documento pendente nesta competência. Obrigado!</Alerta>
               )}
-            </Cartao>
-          </section>
+              {podeEnviar && pendentes.length > 0 && <EmpresaDoEnvio empresa={empresaAberta} />}
+              <Cartao titulo="Pedidos do escritório" semPadding>
+                {outrasCompetencias.length > 0 && (
+                  <p className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-borda bg-atencao-fundo px-4 py-2 text-sm text-atencao" data-testid="pedidos-outras-competencias">
+                    Também há pedidos pendentes em:
+                    {outrasCompetencias.map((c) => (
+                      <button key={c.chave} type="button" className="font-medium underline-offset-2 hover:underline" onClick={() => mudarCompetencia(c.chave)}>
+                        {c.rotulo} ({c.pendentes})
+                      </button>
+                    ))}
+                  </p>
+                )}
+                {pendentes.length === 0 ? (
+                  <EstadoVazio titulo="Nada pendente com o escritório nesta competência" descricao="Quando a equipe pedir um documento, ele aparece aqui e você é avisado." />
+                ) : (
+                  <ul className="divide-y divide-borda">
+                    {pendentes.map((s) => (
+                      <ItemSolicitacao key={s.id} s={s} empresaId={empresaId} podeEnviar={podeEnviar} />
+                    ))}
+                  </ul>
+                )}
+              </Cartao>
+            </section>
+          )}
 
-          <section id="meus-envios" className="scroll-mt-20" data-testid="secao-meus-envios">
-            <Cartao
-              titulo="Meus envios"
-              semPadding
-              acoes={
-                podeEnviar &&
-                data.rotinas.length > 0 && (
-                  <Botao tamanho="sm" variante="secundario" icone={<FileUp className="h-4 w-4" />} onClick={() => setAvulso(true)}>
-                    Enviar outro documento
-                  </Botao>
-                )
-              }
-            >
-              {enviados.length > 0 && (
-                <ul className="divide-y divide-borda border-b border-borda">
-                  {enviados.map((s) => (
-                    <ItemSolicitacao key={s.id} s={s} empresaId={empresaId} podeEnviar={podeEnviar} envio />
-                  ))}
-                </ul>
-              )}
-              {data.historico.length === 0 ? (
-                <EstadoVazio titulo="Nenhum arquivo enviado nesta competência" descricao="Nada por aqui — os arquivos que você enviar nesta competência aparecem nesta lista." />
-              ) : (
-                <>
-                  <h3 className="px-4 pt-3 text-sm font-semibold text-texto">Todos os arquivos enviados</h3>
-                  <TabelaResponsiva>
-                    <table className="tabela">
-                      <thead>
-                        <tr>
-                          <th>Arquivo</th>
-                          <th>Documento</th>
-                          <th>Enviado por</th>
-                          <th>Data</th>
-                          <th>Situação</th>
-                          <th />
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-borda">
-                        {data.historico.map((a) => (
-                          <tr key={a.id} data-testid="arquivo-enviado">
-                            <td className="max-w-56 truncate" title={a.nome}>
-                              {a.nome} <span className="text-xs text-texto-terciario">({formatarTamanho(a.tamanho)})</span>
-                            </td>
-                            <td>{a.solicitacao ?? '—'}</td>
-                            <td>{a.enviadoPor ?? '—'}</td>
-                            <td className="whitespace-nowrap">{formatarDataHora(a.criadoEm)}</td>
-                            <td>
-                              <BadgeSituacaoEnvio status={a.status} />
-                            </td>
-                            <td>{!a.removido && <AcoesArquivo url={`/api/cliente/empresas/${empresaId}/arquivos/${a.id}`} nome={a.nome} compacto />}</td>
+          {ativa === 'envios' && (
+            <section id="meus-envios" className="scroll-mt-20 space-y-3" data-testid="secao-meus-envios">
+              {/* D170: onde ainda dá para mandar arquivos (envio em análise), a empresa de destino fica em destaque, como na aba Pedidos */}
+              {podeEnviar && enviados.some((s) => s.podeEnviar) && <EmpresaDoEnvio empresa={empresaAberta} />}
+              <Cartao
+                titulo="Meus envios"
+                semPadding
+                acoes={
+                  podeEnviar &&
+                  data.rotinas.length > 0 && (
+                    <Botao tamanho="sm" variante="secundario" icone={<FileUp className="h-4 w-4" />} onClick={() => setAvulso(true)}>
+                      Enviar outro documento
+                    </Botao>
+                  )
+                }
+              >
+                {enviados.length > 0 && (
+                  <ul className="divide-y divide-borda border-b border-borda">
+                    {enviados.map((s) => (
+                      <ItemSolicitacao key={s.id} s={s} empresaId={empresaId} podeEnviar={podeEnviar} envio />
+                    ))}
+                  </ul>
+                )}
+                {data.historico.length === 0 ? (
+                  <EstadoVazio titulo="Nenhum arquivo enviado nesta competência" descricao="Nada por aqui — os arquivos que você enviar nesta competência aparecem nesta lista." />
+                ) : (
+                  <>
+                    <h3 className="px-4 pt-3 text-sm font-semibold text-texto">Todos os arquivos enviados</h3>
+                    <TabelaResponsiva>
+                      <table className="tabela">
+                        <thead>
+                          <tr>
+                            <th>Arquivo</th>
+                            <th>Documento</th>
+                            <th>Enviado por</th>
+                            <th>Data</th>
+                            <th>Situação</th>
+                            <th />
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </TabelaResponsiva>
-                </>
-              )}
-            </Cartao>
-          </section>
+                        </thead>
+                        <tbody className="divide-y divide-borda">
+                          {data.historico.map((a) => (
+                            <tr key={a.id} data-testid="arquivo-enviado">
+                              <td className="max-w-56 truncate" title={a.nome}>
+                                {a.nome} <span className="text-xs text-texto-terciario">({formatarTamanho(a.tamanho)})</span>
+                              </td>
+                              <td>{a.solicitacao ?? '—'}</td>
+                              <td>{a.enviadoPor ?? '—'}</td>
+                              <td className="whitespace-nowrap">{formatarDataHora(a.criadoEm)}</td>
+                              <td>
+                                <BadgeSituacaoEnvio status={a.status} />
+                              </td>
+                              <td>{!a.removido && <AcoesArquivo url={`/api/cliente/empresas/${empresaId}/arquivos/${a.id}`} nome={a.nome} compacto />}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </TabelaResponsiva>
+                  </>
+                )}
+              </Cartao>
+            </section>
+          )}
 
-          {veEntregas && <Disponibilizados empresaId={empresaId} competencia={data.competencia.chave} aoTrocarCompetencia={trocarCompetencia} />}
-        </div>
+          {ativa === 'guias' && <Disponibilizados empresaId={empresaId} competencia={data.competencia.chave} aoTrocarCompetencia={mudarCompetencia} />}
+        </>
       )}
       {avulso && <ModalAvulso empresaId={empresaId} rotinas={data.rotinas} aoFechar={() => setAvulso(false)} />}
     </>

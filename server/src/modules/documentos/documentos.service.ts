@@ -3,7 +3,7 @@ import type { Prisma } from '@prisma/client';
 import { prisma, type Tx } from '../../lib/prisma';
 import { erro } from '../../lib/erros';
 import { hoje } from '../../lib/datas';
-import { chaveCompetencia, rotuloCompetencia, STATUS_CONCLUIDOS } from '../../../../shared/dominio';
+import { chaveCompetencia, REGIMES, ROTULO_REGIME, rotuloCompetencia, STATUS_CONCLUIDOS, type Regime } from '../../../../shared/dominio';
 import type { CapacidadeExterna } from '../acesso/capacidades';
 import { auditar } from '../auditoria/auditoria.service';
 import { arquivoPublico, gravarArquivo } from '../arquivos/arquivos.service';
@@ -13,6 +13,7 @@ import { notificar, usuariosClienteComCapacidade } from '../notificacoes/notific
 import { transicionar } from '../rotinas/rotinaStatus.service';
 import { exigirOperacao } from '../rotinas/execucao.service';
 import { filtroCarteiraRotina } from '../rotinas/painel.service';
+import { competenciaMaisRecente } from '../rotinas/competencias.service';
 import { filtroArquivoDaCarteira } from '../acesso/acesso.service';
 import { filtroBuscaEmpresa } from '../empresas/empresas.service';
 import { NOME_OUTRO_DOCUMENTO } from './catalogo';
@@ -533,7 +534,7 @@ export async function solicitacoesInternas(rotinaId: string) {
 export async function filaAnalise(
   usuario: { id: string },
   visualizaTudo: boolean,
-  f: { competencia?: { ano: number; mes: number }; busca?: string; minhaCarteira?: boolean; responsavelId?: string; pagina: number; porPagina: number },
+  f: { competencia?: { ano: number; mes: number }; busca?: string; minhaCarteira?: boolean; responsavelId?: string; regime?: string; pagina: number; porPagina: number },
 ) {
   const where: Prisma.SolicitacaoDocumentoWhereInput = {
     status: 'EM_ANALISE',
@@ -542,6 +543,8 @@ export async function filaAnalise(
         !visualizaTudo || f.minhaCarteira ? filtroCarteiraRotina(usuario.id) : {},
         f.responsavelId ? { responsavelId: f.responsavelId } : {},
         f.busca ? { empresa: filtroBuscaEmpresa(f.busca) } : {},
+        // Item 4 (tributação) — filtro "Tributação" (parâmetro `regime`, como no Painel): pela tributação da empresa da rotina
+        f.regime ? { empresa: { regime: f.regime } } : {},
         f.competencia ? { competencia: { ano: f.competencia.ano, mes: f.competencia.mes } } : {},
       ],
     },
@@ -559,7 +562,7 @@ export async function filaAnalise(
             competencia: true,
             tipoRotina: { select: { nome: true } },
             rotinaEmpresa: { select: { descricao: true } },
-            empresa: { select: { id: true, razaoSocial: true, cnpj: true } },
+            empresa: { select: { id: true, razaoSocial: true, cnpj: true, regime: true } },
           },
         },
         arquivos: { where: { removidoEm: null }, include: { enviadoPor: { select: { nome: true } }, substituidoPor: { select: { id: true } } }, orderBy: { criadoEm: 'desc' } },
@@ -589,6 +592,110 @@ export async function filaAnalise(
     pagina: f.pagina,
     porPagina: f.porPagina,
   };
+}
+
+/**
+ * Item 4 (tributação) — "Documentos por tributação" (equipe; aba da Análise de documentos), numa competência.
+ * O catálogo NÃO liga tipo de rotina nem tipo de documento à tributação (nenhum campo de regime): a visão mostra o que
+ * está CONFIGURADO nas empresas de cada tributação, sem inventar regra. Para cada tributação com empresas no recorte
+ * (na ordem de REGIMES):
+ * - empresas: as que têm rotina na competência (o mesmo número do cartão "Empresas" do Painel com ?regime=);
+ * - rotinas: cada tipo de rotina e em quantas empresas;
+ * - documentos pedidos na competência, por tipo de documento: pendentes (PENDENTE + COMPLEMENTO_SOLICITADO),
+ *   em análise (EM_ANALISE — a mesma fila de "Aguardando análise", com os envios avulsos do cliente) e recebidos
+ *   (ACEITO, inclusive os recebidos fora do portal).
+ * Recorte: o Fiscal só a carteira dele (filtroCarteiraRotina, a regra do Painel e da fila); Gestor e Administrador,
+ * tudo. Competência padrão: a mais recente com rotinas (a mesma do Painel).
+ */
+export async function documentosPorTributacao(usuario: { id: string }, visualizaTudo: boolean, competencia?: { ano: number; mes: number }) {
+  const comp = competencia
+    ? await prisma.competencia.findUnique({ where: { ano_mes: { ano: competencia.ano, mes: competencia.mes } } })
+    : await competenciaMaisRecente();
+  if (!comp) return { competencia: null, tributacoes: [] };
+
+  const recorte: Prisma.RotinaCompetenciaWhereInput = { AND: [{ competenciaId: comp.id }, visualizaTudo ? {} : filtroCarteiraRotina(usuario.id)] };
+  const [rotinas, pedidos] = await Promise.all([
+    prisma.rotinaCompetencia.findMany({
+      where: recorte,
+      select: { empresaId: true, tipoRotinaId: true, empresa: { select: { regime: true } }, tipoRotina: { select: { nome: true, ordem: true } } },
+    }),
+    prisma.solicitacaoDocumento.findMany({
+      // SolicitacaoDocumento.empresaId não tem relação: a tributação vem da empresa da rotina (o mesmo recorte acima)
+      where: { competenciaId: comp.id, rotinaCompetencia: recorte },
+      select: { status: true, recebidoForaPortal: true, tipoDocumentoId: true, tipoDocumento: { select: { nome: true } }, rotinaCompetencia: { select: { empresaId: true, empresa: { select: { regime: true } } } } },
+    }),
+  ]);
+
+  interface Documento {
+    tipoDocumentoId: string;
+    nome: string;
+    empresas: Set<string>;
+    pendentes: number;
+    emAnalise: number;
+    recebidos: number;
+    recebidosForaPortal: number;
+  }
+  interface Grupo {
+    empresas: Set<string>;
+    rotinas: Map<string, { tipoRotinaId: string; nome: string; ordem: number; empresas: Set<string> }>;
+    documentos: Map<string, Documento>;
+  }
+  const grupos = new Map<string, Grupo>();
+  const grupoDe = (regime: string) => {
+    let g = grupos.get(regime);
+    if (!g) {
+      g = { empresas: new Set(), rotinas: new Map(), documentos: new Map() };
+      grupos.set(regime, g);
+    }
+    return g;
+  };
+  for (const r of rotinas) {
+    const g = grupoDe(r.empresa.regime);
+    g.empresas.add(r.empresaId);
+    const rotina = g.rotinas.get(r.tipoRotinaId) ?? { tipoRotinaId: r.tipoRotinaId, nome: r.tipoRotina.nome, ordem: r.tipoRotina.ordem, empresas: new Set<string>() };
+    rotina.empresas.add(r.empresaId);
+    g.rotinas.set(r.tipoRotinaId, rotina);
+  }
+  for (const s of pedidos) {
+    const g = grupoDe(s.rotinaCompetencia.empresa.regime);
+    const d = g.documentos.get(s.tipoDocumentoId) ?? { tipoDocumentoId: s.tipoDocumentoId, nome: s.tipoDocumento.nome, empresas: new Set<string>(), pendentes: 0, emAnalise: 0, recebidos: 0, recebidosForaPortal: 0 };
+    d.empresas.add(s.rotinaCompetencia.empresaId);
+    if (s.status === 'PENDENTE' || s.status === 'COMPLEMENTO_SOLICITADO') d.pendentes++;
+    else if (s.status === 'EM_ANALISE') d.emAnalise++;
+    else if (s.status === 'ACEITO') {
+      d.recebidos++;
+      if (s.recebidoForaPortal) d.recebidosForaPortal++;
+    }
+    g.documentos.set(s.tipoDocumentoId, d);
+  }
+
+  const comparar = new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true }).compare;
+  // Na ordem de REGIMES; uma tributação fora da lista (dado antigo) vai para o fim em vez de sumir
+  const conhecidas: readonly string[] = REGIMES;
+  const ordem = [...REGIMES, ...[...grupos.keys()].filter((r) => !conhecidas.includes(r)).sort(comparar)];
+  const tributacoes = ordem
+    .filter((regime) => (grupos.get(regime)?.empresas.size ?? 0) > 0)
+    .map((regime) => {
+      const g = grupos.get(regime)!;
+      const documentos = [...g.documentos.values()]
+        .map(({ empresas, ...d }) => ({ ...d, empresas: empresas.size }))
+        .sort((a, b) => b.empresas - a.empresas || comparar(a.nome, b.nome));
+      return {
+        regime,
+        rotulo: ROTULO_REGIME[regime as Regime] ?? regime,
+        empresas: g.empresas.size,
+        rotinas: [...g.rotinas.values()]
+          .sort((a, b) => a.ordem - b.ordem || comparar(a.nome, b.nome))
+          .map((r) => ({ tipoRotinaId: r.tipoRotinaId, nome: r.nome, empresas: r.empresas.size })),
+        documentos,
+        totais: {
+          pendentes: documentos.reduce((t, d) => t + d.pendentes, 0),
+          emAnalise: documentos.reduce((t, d) => t + d.emAnalise, 0),
+          recebidos: documentos.reduce((t, d) => t + d.recebidos, 0),
+        },
+      };
+    });
+  return { competencia: { chave: chaveCompetencia(comp), rotulo: rotuloCompetencia(comp) }, tributacoes };
 }
 
 /** Arquivos de uma empresa (ficha da empresa). */

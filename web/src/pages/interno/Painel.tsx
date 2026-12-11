@@ -119,7 +119,7 @@ export function Painel() {
     ...comValor('atrasadas', ROTULO_ATRASADAS[f.atrasadas] ?? 'Atrasadas'),
     ...comValor('tipoRotinaId', `Rotina: ${nomeRotina}`),
     ...comValor('responsavelId', `Responsável: ${nomeResponsavel}`, veTudo),
-    ...comValor('regime', `Regime: ${ROTULO_REGIME[f.regime as Regime] ?? f.regime}`),
+    ...comValor('regime', `Tributação: ${ROTULO_REGIME[f.regime as Regime] ?? f.regime}`),
     ...(minhaCarteira ? [{ chave: 'minhaCarteira', rotulo: 'Somente minha carteira', limpar: { minhaCarteira: '' } as Partial<Record<Param, string>> }] : []),
     ...ligado('documentoNaoLocalizado', 'Documento não localizado'),
     ...ligado('comDivergencia', 'Com divergência'),
@@ -211,8 +211,9 @@ export function Painel() {
               ))}
             </select>
           )}
-          <select className="campo-input" aria-label="Regime" value={f.regime} onChange={(e) => definir({ regime: e.target.value })}>
-            <option value="">Todos os regimes</option>
+          {/* Item 4: na tela o filtro se chama "Tributação"; o parâmetro continua `regime` (links antigos valem) */}
+          <select className="campo-input" aria-label="Tributação" value={f.regime} onChange={(e) => definir({ regime: e.target.value })}>
+            <option value="">Todas as tributações</option>
             {REGIMES.map((g) => (
               <option key={g} value={g}>
                 {ROTULO_REGIME[g]}

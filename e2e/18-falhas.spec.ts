@@ -75,7 +75,8 @@ test.describe('Bloco 9 — falhas', () => {
     test.setTimeout(120_000);
     await entrar(page, 'responsavel@alfa.local');
     const alfa = await alfaDoCliente(page);
-    await page.goto(`/empresas/${alfa}/documentos`);
+    // Documentos, aba "Meus envios" (onde fica "Enviar outro documento")
+    await page.goto(`/empresas/${alfa}/documentos?aba=envios`);
 
     let modal = await enviarAvulso(page, { name: 'vazio.pdf', mimeType: 'application/pdf', buffer: Buffer.alloc(0) });
     await expect(modal.getByRole('alert').filter({ hasText: 'O arquivo está vazio.' })).toBeVisible();
@@ -103,7 +104,7 @@ test.describe('Bloco 9 — falhas', () => {
   test('cliente: sessão expirada no meio do envio leva ao login com aviso (nada é gravado)', async ({ page }) => {
     await entrar(page, 'responsavel@alfa.local');
     const alfa = await alfaDoCliente(page);
-    await page.goto(`/empresas/${alfa}/documentos`);
+    await page.goto(`/empresas/${alfa}/documentos?aba=envios`);
     await page.getByRole('button', { name: 'Enviar outro documento' }).click();
     const modal = page.getByRole('dialog', { name: 'Enviar outro documento' });
     await modal.getByLabel('Do que se trata?').fill('Enviado depois de a sessão expirar');

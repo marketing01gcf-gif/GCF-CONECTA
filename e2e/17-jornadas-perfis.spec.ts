@@ -46,9 +46,10 @@ test.describe('Bloco 9 — jornadas por perfil', () => {
     await page.goto(`/empresas/${alfa}`);
     await expect(page.getByRole('heading', { name: 'Meu Acompanhamento Fiscal' })).toBeVisible();
     await print(page, '210-jornada-responsavel-painel');
-    await page.getByTestId('menu-principal').getByRole('link', { name: 'Central de documentos' }).click();
+    await page.getByTestId('menu-principal').getByRole('link', { name: 'Documentos', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Central de Documentos' })).toBeVisible();
     await expect(page.getByText('Pedidos do escritório').first()).toBeVisible();
+    await page.getByTestId('aba-central-guias').click();
     await expect(page.getByTestId('disponibilizados')).toBeVisible();
     await print(page, '211-jornada-responsavel-documentos');
     await page.goto(`/empresas/${alfa}/calendario`);
