@@ -14,6 +14,7 @@ import {
   FolderInput,
   FolderUp,
   Gauge,
+  House,
   Inbox,
   KeyRound,
   Landmark,
@@ -125,6 +126,8 @@ export function Layout() {
   const i = 'h-4 w-4';
   const perfilInterno = sessao?.usuario.perfilInterno ?? null;
   const secoes: SecaoMenu[] = [];
+  // Cliente com 2 ou mais empresas: visão do grupo (no menu lateral e na folha do celular)
+  const minhasEmpresas: ItemMenu = { para: '/empresas', rotulo: 'Minhas empresas', icone: <Building2 className={i} />, fim: true };
   if (interno) {
     // Tela inicial de cada perfil: o Fiscal começa pela própria carteira; Gestor e Administrador, pelo escritório todo
     const inicio: ItemMenu[] = [];
@@ -168,20 +171,24 @@ export function Layout() {
     if (tem('sistema.saude')) administracao.push({ para: '/saude', rotulo: 'Saúde do sistema', icone: <Stethoscope className={i} /> });
     secoes.push({ titulo: 'Administração', itens: administracao });
   } else {
+    // Cliente: os mesmos nomes da barra de baixo do celular (Início, Documentos, Calendário)
     const cliente: ItemMenu[] = [];
-    if (empresas.length > 1) cliente.push({ para: '/empresas', rotulo: 'Minhas empresas', icone: <Building2 className={i} />, fim: true });
+    if (empresas.length > 1) cliente.push(minhasEmpresas);
     if (empresaAtual) {
-      cliente.push({ para: `/empresas/${empresaAtual.id}`, rotulo: 'Meu acompanhamento', icone: <LayoutDashboard className={i} />, fim: true });
-      // Central: pedidos do escritório e meus envios (documento.visualizar) e/ou "Guias e documentos do escritório" (entrega.visualizar — Financeiro)
-      if (empresaAtual.capacidades.includes('documento.visualizar') || empresaAtual.capacidades.includes('entrega.visualizar'))
-        cliente.push({ para: `/empresas/${empresaAtual.id}/documentos`, rotulo: 'Central de documentos', icone: <FileStack className={i} /> });
-      cliente.push({ para: `/empresas/${empresaAtual.id}/calendario`, rotulo: 'Calendário', icone: <CalendarDays className={i} /> });
+      const base = `/empresas/${empresaAtual.id}`;
+      const caps = empresaAtual.capacidades;
+      // "Início" também fica marcado na rotina aberta (como na barra do celular)
+      cliente.push({ para: base, rotulo: 'Início', icone: <House className={i} />, fim: true, ativoEm: new RegExp(`^${base}/rotinas(/|$)`) });
+      // Documentos: abas Pedidos e Meus envios (documento.visualizar) e/ou Guias do escritório (entrega.visualizar — Financeiro)
+      if (caps.includes('documento.visualizar') || caps.includes('entrega.visualizar')) cliente.push({ para: `${base}/documentos`, rotulo: 'Documentos', icone: <FileStack className={i} /> });
+      if (caps.includes('calendario.visualizar')) cliente.push({ para: `${base}/calendario`, rotulo: 'Calendário', icone: <CalendarDays className={i} /> });
     }
-    cliente.push({ para: '/solicitar-acesso', rotulo: 'Solicitar acesso', icone: <KeyRound className={i} /> });
     secoes.push({ itens: cliente });
   }
   // "Notificações" saiu do menu: o sino do cabeçalho (sempre à mostra, com a contagem) leva à mesma tela
   const conta: ItemMenu[] = [{ para: '/perfil', rotulo: 'Meu perfil', icone: <UserCircle className={i} /> }];
+  // Cliente: "Solicitar acesso" (uso raro) fica no bloco da conta, junto de "Meu perfil" e "Sair"
+  if (!interno) conta.push({ para: '/solicitar-acesso', rotulo: 'Solicitar acesso', icone: <KeyRound className={i} /> });
 
   const link = (item: ItemMenu) => (
     <NavLink
@@ -198,6 +205,17 @@ export function Layout() {
     </NavLink>
   );
 
+  const botaoSair = (
+    <button
+      type="button"
+      onClick={() => sair(interno ? ROTA_LOGIN.EQUIPE : ROTA_LOGIN.CLIENTE)}
+      className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-texto-secundario hover:bg-superficie-elevada"
+      data-testid="menu-sair"
+    >
+      <LogOut className={i} /> Sair
+    </button>
+  );
+
   // Rolagem própria do menu (altura da tela): rola até o último item e não "empurra" a página quando chega ao fim
   const menu = (
     <nav className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain p-3" aria-label="Menu principal" data-testid="menu-principal">
@@ -211,16 +229,26 @@ export function Layout() {
         ))}
       <div className="mt-auto flex flex-col gap-0.5 border-t border-borda pt-3" data-testid="menu-conta">
         {conta.map(link)}
-        <button
-          type="button"
-          onClick={() => sair(interno ? ROTA_LOGIN.EQUIPE : ROTA_LOGIN.CLIENTE)}
-          className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-texto-secundario hover:bg-superficie-elevada"
-          data-testid="menu-sair"
-        >
-          <LogOut className={i} /> Sair
-        </button>
+        {botaoSair}
       </div>
     </nav>
+  );
+
+  // Folha do "Menu" do CLIENTE no celular: só o que não está na barra de baixo (Início, Documentos, Enviar e Calendário
+  // já estão lá; sem empresa aberta, o "Início" da barra já é "Minhas empresas"). A gaveta do tablet e o menu lateral
+  // continuam com o menu inteiro.
+  const folhaCliente = (
+    <>
+      <nav className="flex flex-col gap-0.5 p-3" aria-label="Menu principal" data-testid="menu-principal">
+        {(empresas.length > 1 && empresaAtual ? [minhasEmpresas, ...conta] : conta).map(link)}
+      </nav>
+      <div className="border-t border-borda">
+        <OpcoesTema />
+      </div>
+      <div className="border-t border-borda p-3" data-testid="menu-conta">
+        {botaoSair}
+      </div>
+    </>
   );
 
   const perfilEmpresa = !interno && empresaAtual ? empresaAtual.perfis.map((p) => ROTULO_PERFIL_EXTERNO[p as PerfilExterno] ?? p).join(', ') : '';
@@ -248,7 +276,7 @@ export function Layout() {
         {menu}
       </Gaveta>
 
-      {/* Celular: o "Menu" da barra inferior abre todas as opções numa folha que sobe de baixo */}
+      {/* Celular: o "Menu" da barra inferior abre as outras opções numa folha que sobe de baixo (equipe: o menu inteiro) */}
       <Gaveta aberto={folhaAberta} aoFechar={fecharFolha} rotulo="Menu" lado="baixo" className="md:hidden" testid="folha-menu">
         <div className="flex items-center justify-between border-b border-borda py-1 pr-3 pl-5">
           <p className="text-sm font-semibold text-texto">Menu</p>
@@ -256,10 +284,16 @@ export function Layout() {
             <X className="h-5 w-5" />
           </button>
         </div>
-        {menu}
-        <div className="border-t border-borda">
-          <OpcoesTema />
-        </div>
+        {interno ? (
+          <>
+            {menu}
+            <div className="border-t border-borda">
+              <OpcoesTema />
+            </div>
+          </>
+        ) : (
+          folhaCliente
+        )}
       </Gaveta>
 
       <div className="flex min-w-0 flex-1 flex-col">
@@ -275,7 +309,7 @@ export function Layout() {
           <div className="ml-auto flex min-w-0 items-center gap-1">
             {/* Tema claro/escuro: no celular fica no "Menu" da barra inferior */}
             <SeletorTema className="hidden md:block" />
-            <SinoNotificacoes empresaId={interno ? null : (empresaAtual?.id ?? null)} />
+            <SinoNotificacoes empresaId={interno ? null : (empresaAtual?.id ?? null)} destacarNaTela={!interno} />
             {/* Quem está usando e com qual perfil (ex.: "Gabriela · Gestor(a)", "Bruno · Fiscal") */}
             <Link
               to="/perfil"
@@ -336,6 +370,19 @@ function SeletorEmpresa({ empresas, atual }: { empresas: EmpresaAcesso[]; atual:
     return () => document.removeEventListener('mousedown', fora);
   }, []);
 
+  // Uma empresa só: não há o que escolher — só o nome e o CNPJ, sem seta e sem lista
+  if (empresas.length === 1 && atual) {
+    return (
+      <div className="flex max-w-md min-w-0 flex-1 items-center gap-2 px-1 py-1.5 text-left text-sm sm:flex-initial" data-testid="empresa-aberta">
+        <Building2 className="h-4 w-4 shrink-0 text-destaque" aria-hidden />
+        <span className="min-w-0">
+          <span className="block truncate font-medium text-texto">{atual.nomeFantasia || atual.razaoSocial}</span>
+          <span className="block truncate text-xs text-texto-secundario">{formatarCnpj(atual.cnpj)}</span>
+        </span>
+      </div>
+    );
+  }
+
   return (
     <div ref={ref} className="relative min-w-0 flex-1 sm:flex-initial">
       <button
@@ -381,10 +428,16 @@ function SeletorEmpresa({ empresas, atual }: { empresas: EmpresaAcesso[]; atual:
   );
 }
 
-/** Cliente: conta só os avisos da empresa aberta (e os gerais da conta) — nunca soma empresas. */
-function SinoNotificacoes({ empresaId }: { empresaId: string | null }) {
+/**
+ * Cliente: conta só os avisos da empresa aberta (e os gerais da conta) — nunca soma empresas.
+ * Para o cliente (`destacarNaTela`), é o único caminho para Notificações: com a tela aberta, fica destacado como o
+ * item atual do menu. A equipe continua como antes (no celular, o "Notificações" da barra dela já fica destacado).
+ */
+function SinoNotificacoes({ empresaId, destacarNaTela }: { empresaId: string | null; destacarNaTela: boolean }) {
   const qc = useQueryClient();
   const n = useNaoLidas(empresaId);
+  const { pathname } = useLocation();
+  const aberto = destacarNaTela && pathname.startsWith('/notificacoes');
   useEffect(() => {
     document.title = n > 0 ? `(${n}) ${NOME_SISTEMA}` : NOME_SISTEMA;
   }, [n]);
@@ -392,7 +445,11 @@ function SinoNotificacoes({ empresaId }: { empresaId: string | null }) {
     <Link
       to="/notificacoes"
       onClick={() => qc.invalidateQueries({ queryKey: ['notificacoes'] })}
-      className="relative inline-flex items-center justify-center rounded-lg p-2 text-texto-secundario hover:bg-superficie-elevada"
+      aria-current={aberto ? 'page' : undefined}
+      className={cx(
+        'relative inline-flex items-center justify-center rounded-lg p-2',
+        aberto ? 'bg-destaque-suave text-destaque ring-1 ring-destaque/30 ring-inset' : 'text-texto-secundario hover:bg-superficie-elevada',
+      )}
       aria-label={n > 0 ? `${n} notificações não lidas` : 'Notificações'}
       data-testid="sino-notificacoes"
     >

@@ -192,11 +192,15 @@ test.describe.serial('Blocos 8.3 + 8.6 — reconciliação da competência e doc
     for (const t of novos11) await expect(cartao.getByRole('listitem').filter({ hasText: t }).getByTestId('selo-novo')).toBeVisible();
     await print(page, '124-cliente-painel-documentos-novos');
 
-    // Central de documentos → "Disponibilizados pelo escritório"
-    await page.getByRole('navigation', { name: 'Menu principal' }).getByRole('link', { name: 'Central de documentos' }).click();
+    // Documentos → aba "Guias do escritório" (os documentos novos aparecem no rótulo da aba)
+    await page.getByRole('navigation', { name: 'Menu principal' }).getByRole('link', { name: 'Documentos', exact: true }).click();
     // A tela anterior (que também tem "Competência") fica à mostra enquanto a Central carrega: espera a Central
     await expect(page.getByRole('heading', { name: 'Central de Documentos' })).toBeVisible();
     await page.getByLabel('Competência').selectOption('2026-11');
+    await expect(page.getByTestId('aba-central-guias')).toContainText(/\(\d+ novos?\)/);
+    await page.getByTestId('aba-central-guias').click();
+    await expect(page).toHaveURL(/aba=guias/);
+    await expect(page).toHaveURL(/competencia=2026-11/);
     const secao = page.getByTestId('disponibilizados');
     await expect(secao).toBeVisible();
     for (const t of novos11) await expect(secao.getByTestId('disponibilizado').filter({ hasText: t }).getByTestId('selo-novo')).toBeVisible();

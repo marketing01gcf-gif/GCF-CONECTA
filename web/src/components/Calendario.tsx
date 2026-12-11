@@ -276,7 +276,8 @@ export function Calendario({
   return (
     <div className="sombra-suave rounded-2xl border border-borda bg-superficie">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-borda px-4 py-3">
-        <div className="flex items-center gap-1">
+        {/* D293: quebra a linha no celular — o "carregando..." passava da largura da tela (rolagem lateral) enquanto o mês carregava */}
+        <div className="flex flex-wrap items-center gap-1">
           <Botao variante="secundario" tamanho="sm" aria-label="Mês anterior" onClick={() => aoMover(-1)} icone={<ChevronLeft className="h-4 w-4" />} />
           <h2 className="min-w-40 text-center font-semibold text-texto">
             {MESES[mes - 1]} de {ano}

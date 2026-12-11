@@ -14,7 +14,7 @@ async function printTela(page: Page, nome: string) {
  *  2/3. Painel agrupado por empresa, status principal e faixa de vencimento.
  *  4. Cliente: "Confirmar recebimento" só depois de abrir a guia; quem confirmou aparece para a equipe.
  *  5. Cliente: "Próximos prazos" e calendário só com o que a equipe pediu ou publicou.
- *  6. Tipos de documento cadastráveis; Central do cliente em três seções.
+ *  6. Tipos de documento cadastráveis; Documentos do cliente em três abas (antes, três seções).
  *  7. Notificações não lidas ao entrar.
  *  8. Celular: barra de navegação embaixo.
  *  9. Tema claro, escuro e automático.
@@ -290,24 +290,34 @@ test.describe.serial('Ajustes do supervisor', () => {
     const [a, m, d] = prazo.split('-');
     await expect(page.getByTestId('prazo-pedido').filter({ hasText: `${d}/${m}/${a}` })).toBeVisible();
 
-    // Cliente: Central em três seções
+    // Cliente: Documentos em três abas (Pedidos, a padrão · Meus envios · Guias do escritório), uma seção por aba
     await page.context().clearCookies();
     await entrar(page, 'responsavel@alfa.local');
     await page.goto(`/empresas/${das.empresa.id}/documentos?competencia=2026-11`);
-    await expect(page.getByTestId('secoes-central')).toBeVisible();
+    await expect(page.getByTestId('secoes-central').getByRole('tab')).toHaveCount(3);
+    await expect(page.getByTestId('aba-central-pedidos')).toHaveAttribute('aria-selected', 'true');
     const pedidos = page.getByTestId('secao-pedidos-escritorio');
     const envios = page.getByTestId('secao-meus-envios');
     const guias = page.getByTestId('secao-guias-escritorio');
     await expect(pedidos.getByRole('heading', { name: 'Pedidos do escritório' })).toBeVisible();
-    await expect(envios.getByRole('heading', { name: 'Meus envios' })).toBeVisible();
-    await expect(guias.getByRole('heading', { name: /Guias e documentos do escritório/ })).toBeVisible();
+    await expect(envios).toHaveCount(0);
+    await expect(guias).toHaveCount(0);
     const pedido = pedidos.getByTestId('pedido-escritorio').filter({ hasText: 'Contrato social atualizado' });
     await expect(pedido).toBeVisible();
     await expect(pedido.getByTestId('prazo-pedido-cliente')).toHaveText(`Enviar até ${d}/${m}/${a}`);
-    // Meus envios: o que o cliente mandou, com a situação (o seed tem um envio avulso em análise)
+    await print(page, '275-cliente-documentos-aba-pedidos');
+    // Meus envios: o que o cliente mandou, com a situação (o seed tem um envio avulso em análise); a competência continua
+    await page.getByTestId('aba-central-envios').click();
+    await expect(page).toHaveURL(/aba=envios/);
+    await expect(page).toHaveURL(/competencia=2026-11/);
+    await expect(envios.getByRole('heading', { name: 'Meus envios' })).toBeVisible();
+    await expect(pedidos).toHaveCount(0);
     await expect(envios.getByTestId('situacao-envio').first()).toBeVisible();
     for (const s of await envios.getByTestId('situacao-envio').allInnerTexts()) expect(['Em análise', 'Aceito', 'Recusado']).toContain(s.trim());
-    await print(page, '275-cliente-central-tres-secoes');
+    // Guias do escritório
+    await page.getByTestId('aba-central-guias').click();
+    await expect(guias.getByRole('heading', { name: /Guias e documentos do escritório/ })).toBeVisible();
+    await expect(envios).toHaveCount(0);
     // E o pedido com prazo entra nos "Próximos prazos"
     await page.goto(`/empresas/${das.empresa.id}`);
     await expect(page.getByTestId('proximos-prazos').getByTestId('prazo-cliente').filter({ hasText: 'Contrato social atualizado' })).toBeVisible();
@@ -349,13 +359,13 @@ test.describe.serial('Ajustes do supervisor', () => {
       await page.evaluate('window.scrollTo(0, 0)');
     };
 
-    // Cliente: Início · Documentos · Enviar (destaque) · Guias · Menu
+    // Cliente: Início · Documentos · Enviar (destaque) · Calendário · Menu — um destino por item
     await entrar(page, 'responsavel@alfa.local');
     const sessao = (await (await page.request.get('/api/auth/me')).json()) as { empresas: { id: string; razaoSocial: string }[] };
     const alfaId = (sessao.empresas.find((e) => e.razaoSocial.includes('Alfa')) ?? sessao.empresas[0]).id;
     await page.goto(`/empresas/${alfaId}`);
     await expect(barra).toBeVisible();
-    await expect.poll(itens).toEqual(['barra-inicio', 'barra-documentos', 'barra-enviar', 'barra-guias', 'barra-menu']);
+    await expect.poll(itens).toEqual(['barra-inicio', 'barra-documentos', 'barra-enviar', 'barra-calendario', 'barra-menu']);
     await expect(barra.getByTestId('barra-enviar')).toContainText('Enviar');
     await expect.poll(atual).toBe('barra-inicio');
     await expect(logo).toBeVisible();
@@ -363,39 +373,49 @@ test.describe.serial('Ajustes do supervisor', () => {
     await nadaAtrasDaBarra();
     await printTela(page, '278-celular-barra-inferior-cliente');
 
-    // Guias: abre a Central já na seção das guias
-    await barra.getByTestId('barra-guias').click();
-    await expect(page).toHaveURL(new RegExp(`/empresas/${alfaId}/documentos#guias-escritorio$`));
+    // Documentos: uma tela com abas; o item fica destacado em qualquer aba
+    await barra.getByTestId('barra-documentos').click();
+    await expect(page).toHaveURL(new RegExp(`/empresas/${alfaId}/documentos$`));
+    await expect.poll(atual).toBe('barra-documentos');
+    await page.getByTestId('aba-central-guias').click();
     await expect(page.getByTestId('secao-guias-escritorio')).toBeInViewport();
-    await expect.poll(atual).toBe('barra-guias');
-    // Enviar: com pedido pendente, abre nos pedidos; sem nenhum, abre o envio de outro documento
+    await expect.poll(atual).toBe('barra-documentos');
+    // Enviar (ação, nunca destacado): abre Documentos na aba Pedidos; sem nenhum pedido pendente, abre o envio de outro documento
     const central = (await (await page.request.get(`/api/cliente/empresas/${alfaId}/documentos`)).json()) as { solicitacoes: { status: string }[] };
     const pendentes = central.solicitacoes.filter((s) => ['PENDENTE', 'COMPLEMENTO_SOLICITADO'].includes(s.status)).length;
     await barra.getByTestId('barra-enviar').click();
-    await expect(page).toHaveURL(new RegExp(`/empresas/${alfaId}/documentos#pedidos-escritorio$`)); // o ?enviar=1 sai do endereço
+    await expect(page).toHaveURL(new RegExp(`/empresas/${alfaId}/documentos\\?aba=pedidos$`)); // o enviar=1 sai do endereço
+    await expect(page.getByTestId('aba-central-pedidos')).toHaveAttribute('aria-selected', 'true');
     if (pendentes > 0) await expect(page.getByTestId('secao-pedidos-escritorio')).toBeInViewport();
-    else await expect(page.getByRole('dialog', { name: 'Enviar outro documento' })).toBeVisible();
-    await expect.poll(atual).toBe('barra-enviar');
-    await barra.getByTestId('barra-documentos').click();
+    else {
+      await expect(page.getByRole('dialog', { name: 'Enviar outro documento' })).toBeVisible();
+      await page.keyboard.press('Escape');
+    }
     await expect.poll(atual).toBe('barra-documentos');
+    // Calendário: na barra, destacado na tela dele
+    await barra.getByTestId('barra-calendario').click();
+    await expect(page).toHaveURL(new RegExp(`/empresas/${alfaId}/calendario$`));
+    await expect.poll(atual).toBe('barra-calendario');
 
-    // Menu: o restante das opções numa folha que sobe de baixo; Esc fecha e devolve o foco
+    // Menu: só o que não está na barra, numa folha que sobe de baixo; Esc fecha e devolve o foco
     await barra.getByTestId('barra-menu').click();
     const folha = page.getByTestId('folha-menu');
     await expect(folha).toBeVisible();
     await expect(folha).toHaveAttribute('aria-modal', 'true');
     await expect(folha.getByTestId('menu-sair')).toBeVisible();
+    for (const naBarra of ['Início', 'Documentos', 'Calendário']) await expect(folha.getByRole('link', { name: naBarra, exact: true })).toHaveCount(0);
     const caixaFolha = (await folha.boundingBox())!;
     expect(Math.round(caixaFolha.y + caixaFolha.height)).toBe(844);
     await printTela(page, '279-celular-menu-em-folha');
     await page.keyboard.press('Escape');
     await expect(folha).toHaveCount(0);
     await expect(barra.getByTestId('barra-menu')).toBeFocused();
-    // Navegar pela folha fecha a folha
+    // Navegar pela folha fecha a folha; em "Meu perfil", o "Menu" fica destacado
     await barra.getByTestId('barra-menu').click();
-    await folha.getByRole('link', { name: 'Calendário' }).click();
-    await expect(page).toHaveURL(/\/calendario/);
+    await folha.getByRole('link', { name: 'Meu perfil' }).click();
+    await expect(page).toHaveURL(/\/perfil$/);
     await expect(folha).toHaveCount(0);
+    await expect.poll(atual).toBe('barra-menu');
     await page.context().clearCookies();
 
     // Fiscal: Hoje · Carteira · Importar (destaque) · Notificações · Menu

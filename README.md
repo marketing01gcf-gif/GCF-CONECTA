@@ -132,9 +132,9 @@ Se sobrar tempo: **Importar** (aba Documentos: o lote de demonstração do Bruno
 
 Quem abrir a tela errada com a senha certa recebe o aviso com o link para a tela certa, com o e-mail já preenchido (D145). Ao abrir um endereço da área interna sem estar logado, o portal leva ao login da equipe.
 
-**Central de documentos por perfil do cliente:** três seções — "Pedidos do escritório", "Meus envios" (Em análise / Aceito / Recusado) e "Guias e documentos do escritório" (D247). O Responsável vê as três; o Administrativo, só os pedidos e os envios; o Financeiro, só as guias e documentos do escritório (D155).
+**Documentos do cliente, por perfil** ("Documentos" no menu; na tela, "Central de Documentos"): três **abas**, "Pedidos" (a padrão), "Meus envios" (Em análise / Aceito / Recusado) e "Guias do escritório" (D247, D289). A aba fica no endereço (`?aba=pedidos|envios|guias`), e os endereços antigos com âncora (`#pedidos-escritorio`, `#guias-escritorio`) abrem a aba certa (D290). O Responsável vê as três; o Administrativo, Pedidos e Meus envios; o Financeiro, só as guias, sem abas (D155).
 
-**No celular:** o portal funciona de 360 px em diante; até 767 px a navegação fica numa barra fixa embaixo (o "Menu" dela abre todas as opções, inclusive o tema); no tablet, o menu abre pelo botão ☰ do cabeçalho (D250).
+**No celular:** o portal funciona de 360 px em diante; até 767 px a navegação fica numa barra fixa embaixo. A barra da equipe segue a D250. A do cliente é **Início · Documentos · Enviar · Calendário · Menu**, um destino por item, e o "Menu" abre só o que não está na barra: perfil, solicitar acesso, tema e sair (D288, D291). No tablet, o menu abre pelo botão ☰ do cabeçalho.
 
 **Tema:** claro, escuro ou automático (segue o aparelho), pelo ícone de sol/lua do cabeçalho ou pelo "Menu" do celular; fica salvo no navegador e começa no escuro (D251).
 

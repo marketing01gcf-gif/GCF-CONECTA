@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Bell, Building2, CalendarCheck, FileStack, FolderUp, Gauge, House, LayoutDashboard, Menu, Receipt, Upload } from 'lucide-react';
+import { Bell, Building2, CalendarCheck, CalendarDays, FileStack, FolderUp, Gauge, House, LayoutDashboard, Menu, Upload } from 'lucide-react';
 import { useAuth } from '../../auth/AuthContext';
 import { api, qs } from '../../lib/api';
 import { cx } from '../ui';
@@ -34,6 +34,10 @@ interface ItemBarra {
  * de app: 4 ou 5 itens com ícone e texto curto, o item atual destacado, a ação principal no meio e "Menu" por último
  * (abre todas as opções numa folha que sobe de baixo). Cada item só aparece para quem tem a permissão da tela.
  * Do tablet em diante (768 px ou mais) a barra não aparece e nada muda.
+ *
+ * Cliente: Início · Documentos · Enviar · Calendário · Menu, um destino por item (Documentos é uma tela só, com abas;
+ * a folha do "Menu" traz só o que não está aqui). "Enviar" é ação: abre Documentos na aba Pedidos e nunca fica
+ * destacado. Sem documento.enviar (Financeiro), não há o círculo do meio.
  */
 export function BarraInferior({
   interno,
@@ -49,26 +53,28 @@ export function BarraInferior({
   abrirMenu: () => void;
 }) {
   const { tem, temNaEmpresa } = useAuth();
-  const { pathname, hash } = useLocation();
+  const { pathname } = useLocation();
   const naoLidas = useNaoLidas(empresaId);
   const i = 'h-5 w-5';
   const em = (re: RegExp) => re.test(pathname);
   const notificacoes: ItemBarra = { id: 'notificacoes', para: '/notificacoes', rotulo: 'Notificações', icone: <Bell className={i} />, ativo: em(/^\/notificacoes/), contador: naoLidas };
+  // Cliente: as telas que só se abrem pela folha do "Menu" deixam o "Menu" destacado (Minhas empresas, com uma empresa aberta)
+  const naFolhaDoMenu = !interno && (pathname === '/perfil' || pathname === '/solicitar-acesso' || (!!empresaId && pathname === '/empresas'));
 
   const itens: ItemBarra[] = [];
   if (!interno) {
     const base = empresaId ? `/empresas/${empresaId}` : null;
-    const naCentral = !!base && pathname === `${base}/documentos`;
     itens.push({ id: 'inicio', para: base ?? '/empresas', rotulo: 'Início', icone: <House className={i} />, ativo: base ? pathname === base || pathname.startsWith(`${base}/rotinas`) : pathname === '/empresas' });
     if (base && empresaId) {
-      if (temNaEmpresa(empresaId, 'documento.visualizar')) {
-        itens.push({ id: 'documentos', para: `${base}/documentos`, rotulo: 'Documentos', icone: <FileStack className={i} />, ativo: naCentral && hash !== '#guias-escritorio' && hash !== '#pedidos-escritorio' });
+      // Documentos: uma tela só, com as abas Pedidos, Meus envios e Guias do escritório — destacado em qualquer aba
+      if (temNaEmpresa(empresaId, 'documento.visualizar') || temNaEmpresa(empresaId, 'entrega.visualizar')) {
+        itens.push({ id: 'documentos', para: `${base}/documentos`, rotulo: 'Documentos', icone: <FileStack className={i} />, ativo: pathname.startsWith(`${base}/documentos`) });
       }
       if (temNaEmpresa(empresaId, 'documento.enviar')) {
-        itens.push({ id: 'enviar', para: `${base}/documentos?enviar=1#pedidos-escritorio`, rotulo: 'Enviar', icone: <Upload className={i} />, ativo: naCentral && hash === '#pedidos-escritorio', destaque: true });
+        itens.push({ id: 'enviar', para: `${base}/documentos?aba=pedidos&enviar=1`, rotulo: 'Enviar', icone: <Upload className={i} />, ativo: false, destaque: true });
       }
-      if (temNaEmpresa(empresaId, 'entrega.visualizar')) {
-        itens.push({ id: 'guias', para: `${base}/documentos#guias-escritorio`, rotulo: 'Guias', icone: <Receipt className={i} />, ativo: naCentral && hash === '#guias-escritorio' });
+      if (temNaEmpresa(empresaId, 'calendario.visualizar')) {
+        itens.push({ id: 'calendario', para: `${base}/calendario`, rotulo: 'Calendário', icone: <CalendarDays className={i} />, ativo: pathname.startsWith(`${base}/calendario`) });
       }
     }
   } else if (perfilInterno === 'FISCAL') {
@@ -121,11 +127,13 @@ export function BarraInferior({
             onClick={abrirMenu}
             aria-haspopup="dialog"
             aria-expanded={menuAberto}
-            className={cx('relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg px-1 text-[11px] font-medium', menuAberto ? 'text-destaque' : 'text-texto-secundario hover:text-texto')}
+            aria-current={naFolhaDoMenu ? 'page' : undefined}
+            className={cx('relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg px-1 text-[11px] font-medium', menuAberto || naFolhaDoMenu ? 'text-destaque' : 'text-texto-secundario hover:text-texto')}
             data-testid="barra-menu"
           >
             <Menu className={i} />
             <span>Menu</span>
+            {naFolhaDoMenu && <span className="absolute top-0 h-0.5 w-8 rounded-full bg-destaque" aria-hidden />}
           </button>
         </li>
       </ul>

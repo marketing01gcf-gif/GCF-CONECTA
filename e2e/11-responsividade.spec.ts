@@ -146,12 +146,14 @@ async function empresaDoCliente(page: Page) {
 // Testes independentes (sem .serial): uma tela com problema não impede a varredura das outras
 test.describe('Antes do 8.5 — Central do Financeiro, logo e responsividade', () => {
   test('Central por perfil: Responsável vê tudo; Financeiro só "Guias e documentos do escritório"; Administrativo só os pedidos', async ({ page }) => {
-    // Responsável: as duas partes
+    // Responsável: as três abas (Pedidos, a padrão; Guias do escritório; Meus envios)
     await entrar(page, 'responsavel@alfa.local');
     const { empresaId } = await empresaDoCliente(page);
-    await page.getByTestId('menu-principal').getByRole('link', { name: 'Central de documentos' }).click();
+    await page.getByTestId('menu-principal').getByRole('link', { name: 'Documentos', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Pedidos do escritório' })).toBeVisible();
+    await page.getByTestId('aba-central-guias').click();
     await expect(page.getByTestId('disponibilizados')).toBeVisible();
+    await page.getByTestId('aba-central-envios').click();
     await expect(page.getByRole('heading', { name: 'Meus envios' })).toBeVisible();
     // Modal no celular: tela inteira
     await page.setViewportSize({ width: 390, height: 844 });
@@ -166,10 +168,10 @@ test.describe('Antes do 8.5 — Central do Financeiro, logo e responsividade', (
     await page.setViewportSize({ width: 1366, height: 900 });
     await page.context().clearCookies();
 
-    // Financeiro: a Central aparece no menu, só com a seção dos disponibilizados
+    // Financeiro: "Documentos" aparece no menu, só com a seção dos disponibilizados (sem abas)
     await entrar(page, 'financeiro@alfa.local');
     await page.goto('/empresas/' + empresaId);
-    await page.getByTestId('menu-principal').getByRole('link', { name: 'Central de documentos' }).click();
+    await page.getByTestId('menu-principal').getByRole('link', { name: 'Documentos', exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/empresas/${empresaId}/documentos`));
     await expect(page.getByTestId('central-so-disponibilizados')).toBeVisible();
     await expect(page.getByTestId('disponibilizados')).toBeVisible();
@@ -187,11 +189,13 @@ test.describe('Antes do 8.5 — Central do Financeiro, logo e responsividade', (
     expect((await page.request.get(`/api/cliente/empresas/${empresaId}/documentos`)).status()).toBe(403);
     await page.context().clearCookies();
 
-    // Administrativo: pedidos, sem a seção dos disponibilizados
+    // Administrativo: pedidos, sem a aba das guias
     await entrar(page, 'administrativo@alfa.local');
     await page.goto('/empresas/' + empresaId);
-    await page.getByTestId('menu-principal').getByRole('link', { name: 'Central de documentos' }).click();
+    await page.getByTestId('menu-principal').getByRole('link', { name: 'Documentos', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Pedidos do escritório' })).toBeVisible();
+    await expect(page.getByTestId('aba-central-envios')).toBeVisible();
+    await expect(page.getByTestId('aba-central-guias')).toHaveCount(0);
     await expect(page.getByTestId('disponibilizados')).toHaveCount(0);
     expect((await page.request.get(`/api/cliente/empresas/${empresaId}/documentos/disponibilizados`)).status()).toBe(403);
   });
