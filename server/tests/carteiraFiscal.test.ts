@@ -164,6 +164,8 @@ describe('D252 — o Fiscal vê e opera só a própria carteira', () => {
       '/api/interno/divergencias',
       `/api/interno/divergencias?responsavelId=${ids.bruno}&minhaCarteira=false`,
       '/api/interno/documentos/fila',
+      '/api/interno/documentos/por-tributacao',
+      '/api/interno/documentos/por-tributacao?competencia=2026-11',
       '/api/interno/empresas?porPagina=100',
       '/api/interno/empresas?porPagina=100&agrupar=true',
       `/api/interno/empresas?porPagina=100&responsavelId=${ids.bruno}`,

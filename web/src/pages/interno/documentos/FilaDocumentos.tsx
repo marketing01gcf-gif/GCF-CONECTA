@@ -1,14 +1,18 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, ClipboardCheck, FileQuestion, MessageSquareWarning, Search } from 'lucide-react';
+import { REGIMES, ROTULO_REGIME, type Regime } from '@shared/dominio';
 import { api, mensagemErro, qs } from '../../../lib/api';
 import { formatarCnpj, formatarData, formatarDataHora, formatarTamanho } from '../../../lib/formato';
 import type { Paginado } from '../../../lib/tipos';
-import { Alerta, Badge, Botao, CabecalhoPagina, CampoTexto, Carregando, Checkbox, cx, EstadoErro, EstadoVazio, Modal, Paginacao, useToast } from '../../../components/ui';
+import { chave, rotuloDeChave, useCompetencias } from '../../../lib/competencias';
+import { Abas, Alerta, Badge, Botao, CabecalhoPagina, CampoTexto, Carregando, Checkbox, cx, EstadoErro, EstadoVazio, Modal, Paginacao, PainelFiltros, useToast } from '../../../components/ui';
 import { BadgeStatusRotina } from '../../../components/status';
 import { AcoesArquivo, type ArquivoInfo } from '../../../components/arquivos';
 import { useAuth } from '../../../auth/AuthContext';
+import { FiltrosEmUso, regimeDaUrl, type FiltroEmUso } from '../Empresas';
+import { competenciaDaUrl, DocumentosPorTributacao } from './DocumentosPorTributacao';
 
 interface ItemFila {
   id: string;
@@ -18,7 +22,7 @@ interface ItemFila {
   avulsa: boolean;
   origem: string;
   ultimoEnvioEm: string;
-  empresa: { id: string; razaoSocial: string; cnpj: string };
+  empresa: { id: string; razaoSocial: string; cnpj: string; regime: string };
   rotina: { id: string; nome: string; status: string; prazoInterno: string | null };
   competencia: string;
   responsavel: string | null;
@@ -26,16 +30,39 @@ interface ItemFila {
 }
 
 const PREVIA = /\.(pdf|png|jpe?g|gif|webp)$/i;
+/** Item 4 — painel "Filtros" da fila aberto ou fechado (começa fechado; a escolha fica salva neste navegador) */
+const CHAVE_FILTROS = 'gcf:documentos:filtros';
+type AbaAnalise = 'fila' | 'tributacao';
 
+/** "CNPJ · Tributação" da empresa (classe .dado-empresa, D282). */
+function dadoEmpresa(e: { cnpj: string; regime: string }) {
+  return `${formatarCnpj(e.cnpj)} · ${ROTULO_REGIME[e.regime as Regime] ?? e.regime}`;
+}
+
+/**
+ * Análise de documentos (equipe), em duas abas — sem item novo no menu:
+ * - "Aguardando análise (N)": a fila (pedidos com arquivo do cliente esperando a validação da equipe);
+ * - "Por tributação" (?aba=tributacao): o que está configurado nas empresas de cada tributação, com as contagens.
+ * Item 4 — os filtros da fila ficam na URL (?regime=, ?competencia=, ?minhaCarteira=) e dentro de "Filtros", como no
+ * Painel; a busca fica sempre à mostra. A carteira do Fiscal continua valendo (o servidor garante).
+ */
 export function FilaDocumentos() {
   const veTudo = useAuth().tem('carteira.visualizarTudo');
+  const [sp, setSp] = useSearchParams();
+  const aba: AbaAnalise = sp.get('aba') === 'tributacao' ? 'tributacao' : 'fila';
+  const regime = regimeDaUrl(sp.get('regime'));
+  const competencia = competenciaDaUrl(sp.get('competencia'));
+  // D252: o Fiscal já vê só a carteira dele; o filtro é de Gestor e Administrador
+  const minha = veTudo && sp.get('minhaCarteira') === 'true';
   const [busca, setBusca] = useState('');
-  const [minha, setMinha] = useState(false);
   const [pagina, setPagina] = useState(1);
   const [selecionado, setSelecionado] = useState<string | null>(null);
+  const competencias = useCompetencias();
+  // A fila carrega também na outra aba: o número dela fica no nome da aba
   const { data, isLoading, error, refetch } = useQuery({
-    queryKey: ['interno', 'fila', busca, minha, pagina],
-    queryFn: () => api.get<Paginado<ItemFila>>(`/interno/documentos/fila${qs({ busca, minhaCarteira: minha, pagina, porPagina: 20 })}`),
+    queryKey: ['interno', 'fila', busca, regime, competencia, minha, pagina],
+    queryFn: () => api.get<Paginado<ItemFila>>(`/interno/documentos/fila${qs({ busca, regime, competencia, minhaCarteira: minha, pagina, porPagina: 20 })}`),
+    placeholderData: (anterior) => anterior,
   });
   const itens = data?.itens ?? [];
   const atual = itens.find((i) => i.id === selecionado) ?? itens[0] ?? null;
@@ -44,47 +71,126 @@ export function FilaDocumentos() {
     if (itens.length && !itens.some((i) => i.id === selecionado)) setSelecionado(itens[0].id);
   }, [itens, selecionado]);
 
+  /** Grava na URL (vazio = tira o parâmetro); filtro novo volta à primeira página. */
+  const definir = (mudancas: Record<string, string>) => {
+    const novo = new URLSearchParams(sp);
+    for (const [k, v] of Object.entries(mudancas)) {
+      if (v) novo.set(k, v);
+      else novo.delete(k);
+    }
+    setSp(novo, { replace: true });
+    setPagina(1);
+  };
+  const mudarBusca = (valor: string) => {
+    setBusca(valor);
+    setPagina(1);
+  };
+  const filtrosEmUso: FiltroEmUso[] = [
+    ...(busca ? [{ chave: 'busca', rotulo: `Busca: "${busca}"`, limpar: () => mudarBusca('') }] : []),
+    ...(regime ? [{ chave: 'regime', rotulo: `Tributação: ${ROTULO_REGIME[regime]}`, limpar: () => definir({ regime: '' }) }] : []),
+    ...(competencia ? [{ chave: 'competencia', rotulo: `Competência: ${rotuloDeChave(competencia)}`, limpar: () => definir({ competencia: '' }) }] : []),
+    ...(minha ? [{ chave: 'minhaCarteira', rotulo: 'Somente minha carteira', limpar: () => definir({ minhaCarteira: '' }) }] : []),
+  ];
+  const limparFiltros = () => {
+    mudarBusca('');
+    definir({ regime: '', competencia: '', minhaCarteira: '' });
+  };
+
   return (
     <>
-      <CabecalhoPagina titulo="Análise de documentos" subtitulo={data ? `${data.total} documento(s) aguardando validação` : undefined} />
-      <div className="mb-3 flex flex-wrap items-center gap-3">
-        <div className="relative w-full max-w-sm">
-          <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-texto-terciario" />
-          <input className="campo-input pl-9" placeholder="Empresa ou CNPJ" value={busca} onChange={(e) => { setBusca(e.target.value); setPagina(1); }} />
-        </div>
-        {/* D252: o Fiscal já vê só a carteira dele; o filtro é de Gestor e Administrador */}
-        {veTudo && <Checkbox rotulo="Somente minha carteira" checked={minha} onChange={(e) => { setMinha(e.target.checked); setPagina(1); }} />}
-      </div>
-      {isLoading ? (
-        <Carregando />
-      ) : error ? (
-        <EstadoErro erro={error} tentarNovamente={refetch} />
-      ) : itens.length === 0 ? (
-        <div className="rounded-xl border border-borda bg-superficie">
-          <EstadoVazio icone={<ClipboardCheck className="h-10 w-10" />} titulo="Nenhum documento aguardando análise" descricao="Quando um cliente enviar arquivos, eles aparecerão aqui." />
-        </div>
+      <CabecalhoPagina titulo="Análise de documentos" />
+      <Abas<AbaAnalise>
+        rotulo="Visões da análise de documentos"
+        abas={[
+          { id: 'fila', rotulo: `Aguardando análise${data ? ` (${data.total})` : ''}`, testid: 'aba-documentos-fila' },
+          { id: 'tributacao', rotulo: 'Por tributação', testid: 'aba-documentos-tributacao' },
+        ]}
+        ativa={aba}
+        aoMudar={(nova) => definir({ aba: nova === 'fila' ? '' : nova })}
+      />
+      {aba === 'tributacao' ? (
+        // "Ver na fila (N em análise)" leva a tributação e a competência; a busca digitada antes sai, para a fila mostrar o mesmo N
+        <DocumentosPorTributacao aoAbrirFila={() => mudarBusca('')} />
       ) : (
-        <div className="grid gap-4 lg:grid-cols-5">
-          <div className="rounded-xl border border-borda bg-superficie lg:col-span-2">
-            <ul className="max-h-[70vh] divide-y divide-borda overflow-y-auto">
-              {itens.map((i) => (
-                <li key={i.id}>
-                  <button type="button" onClick={() => setSelecionado(i.id)} className={cx('w-full px-4 py-3 text-left hover:bg-superficie-elevada', atual?.id === i.id && 'bg-destaque-suave hover:bg-destaque-suave')}>
-                    <p className="truncate font-medium text-texto">{i.empresa.razaoSocial}</p>
-                    <p className="text-sm text-texto">
-                      {i.titulo} {i.avulsa && <Badge cor="cinza">avulso</Badge>} {!i.obrigatorio && <span className="text-xs text-texto-terciario">(opcional)</span>}
-                    </p>
-                    <p className="text-xs text-texto-secundario">
-                      {i.rotina.nome} {i.competencia} · enviado {formatarDataHora(i.ultimoEnvioEm)}
-                    </p>
-                  </button>
-                </li>
-              ))}
-            </ul>
-            <Paginacao pagina={pagina} porPagina={20} total={data!.total} aoMudar={setPagina} />
-          </div>
-          <div className="lg:col-span-3">{atual && <PainelAnalise key={atual.id} item={atual} />}</div>
-        </div>
+        <>
+          <PainelFiltros
+            ativos={filtrosEmUso.length}
+            className="mb-3"
+            sempreRecolhivel
+            chaveArmazenamento={CHAVE_FILTROS}
+            aoLadoDoBotao={
+              <div className="relative w-full sm:w-80">
+                <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-texto-terciario" />
+                <input className="campo-input pl-9" placeholder="Número, razão social ou CNPJ" aria-label="Buscar empresa" value={busca} onChange={(e) => mudarBusca(e.target.value)} />
+              </div>
+            }
+          >
+            <div className="mb-3 grid gap-2 sm:grid-cols-2 lg:max-w-2xl">
+              {/* Na tela o filtro se chama "Tributação"; o parâmetro continua `regime` (como no Painel e em Empresas) */}
+              <select className="campo-input" aria-label="Tributação" value={regime} onChange={(e) => definir({ regime: e.target.value })}>
+                <option value="">Todas as tributações</option>
+                {REGIMES.map((r) => (
+                  <option key={r} value={r}>
+                    {ROTULO_REGIME[r]}
+                  </option>
+                ))}
+              </select>
+              <select className="campo-input" aria-label="Competência" value={competencia} onChange={(e) => definir({ competencia: e.target.value })}>
+                <option value="">Todas as competências</option>
+                {(competencias.data ?? []).map((c) => (
+                  <option key={c.id} value={chave(c)}>
+                    {c.rotulo}
+                  </option>
+                ))}
+              </select>
+            </div>
+            {veTudo && (
+              <div className="mb-3">
+                <Checkbox rotulo="Somente minha carteira" checked={minha} onChange={(e) => definir({ minhaCarteira: e.target.checked ? 'true' : '' })} />
+              </div>
+            )}
+          </PainelFiltros>
+          <FiltrosEmUso filtros={filtrosEmUso} limparTodos={limparFiltros} />
+          {isLoading ? (
+            <Carregando />
+          ) : error ? (
+            <EstadoErro erro={error} tentarNovamente={refetch} />
+          ) : itens.length === 0 ? (
+            <div className="rounded-xl border border-borda bg-superficie">
+              {filtrosEmUso.length > 0 ? (
+                <EstadoVazio icone={<ClipboardCheck className="h-10 w-10" />} titulo="Nenhum documento com estes filtros" descricao={'Nada por aqui — tire um filtro em "Filtros em uso" ou mude a busca.'} />
+              ) : (
+                <EstadoVazio icone={<ClipboardCheck className="h-10 w-10" />} titulo="Nenhum documento aguardando análise" descricao="Quando um cliente enviar arquivos, eles aparecerão aqui." />
+              )}
+            </div>
+          ) : (
+            <div className="grid gap-4 lg:grid-cols-5">
+              <div className="rounded-xl border border-borda bg-superficie lg:col-span-2">
+                <ul className="max-h-[70vh] divide-y divide-borda overflow-y-auto">
+                  {itens.map((i) => (
+                    <li key={i.id}>
+                      <button type="button" onClick={() => setSelecionado(i.id)} className={cx('w-full px-4 py-3 text-left hover:bg-superficie-elevada', atual?.id === i.id && 'bg-destaque-suave hover:bg-destaque-suave')} data-testid="item-fila">
+                        <p className="truncate font-medium text-texto">{i.empresa.razaoSocial}</p>
+                        {/* Item 4: CNPJ e tributação da empresa (mesma classe do Painel, D282) */}
+                        <p className="dado-empresa break-words" data-testid="dado-empresa-fila">
+                          {dadoEmpresa(i.empresa)}
+                        </p>
+                        <p className="text-sm text-texto">
+                          {i.titulo} {i.avulsa && <Badge cor="cinza">avulso</Badge>} {!i.obrigatorio && <span className="text-xs text-texto-terciario">(opcional)</span>}
+                        </p>
+                        <p className="text-xs text-texto-secundario">
+                          {i.rotina.nome} {i.competencia} · enviado {formatarDataHora(i.ultimoEnvioEm)}
+                        </p>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                <Paginacao pagina={pagina} porPagina={20} total={data!.total} aoMudar={setPagina} />
+              </div>
+              <div className="lg:col-span-3">{atual && <PainelAnalise key={atual.id} item={atual} />}</div>
+            </div>
+          )}
+        </>
       )}
     </>
   );
@@ -113,7 +219,7 @@ function PainelAnalise({ item }: { item: ItemFila }) {
           <Link to={`/interno/empresas/${item.empresa.id}`} className="font-semibold link">
             {item.empresa.razaoSocial}
           </Link>
-          <p className="dado-empresa">{formatarCnpj(item.empresa.cnpj)}</p>
+          <p className="dado-empresa">{dadoEmpresa(item.empresa)}</p>
           <p className="mt-1 text-sm">
             <strong>{item.titulo}</strong> — <Link to={`/interno/rotinas/${item.rotina.id}`} className="link">{item.rotina.nome} {item.competencia}</Link>
           </p>

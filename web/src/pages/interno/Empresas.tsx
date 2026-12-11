@@ -1,13 +1,13 @@
 import { Fragment, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Building2, FileUp, Plus, Search, Users2 } from 'lucide-react';
+import { Building2, FileUp, Plus, Search, Users2, X } from 'lucide-react';
 import { api, mensagemErro, qs } from '../../lib/api';
 import { useAuth } from '../../auth/AuthContext';
 import { cnpjValido, formatarCnpj, mascararCnpj } from '../../lib/formato';
 import { MENSAGEM_NUMERO_EMPRESA, PREFERENCIAS_ENTREGA, REGEX_NUMERO_EMPRESA, REGIMES, ROTULO_PREFERENCIA_ENTREGA, ROTULO_REGIME, UFS, normalizarNumeroEmpresa, type PreferenciaEntrega, type Regime } from '@shared/dominio';
 import type { Paginado } from '../../lib/tipos';
-import { Alerta, Badge, Botao, CabecalhoPagina, Campo, CampoSelect, CampoTexto, Carregando, Checkbox, EstadoErro, EstadoVazio, MenuMaisAcoes, Modal, Paginacao, TabelaResponsiva, useToast } from '../../components/ui';
+import { Alerta, Badge, Botao, CabecalhoPagina, Campo, CampoSelect, CampoTexto, Carregando, Checkbox, EstadoErro, EstadoVazio, MenuMaisAcoes, Modal, Paginacao, PainelFiltros, TabelaResponsiva, useToast } from '../../components/ui';
 import { corpoResolucao, extrairConflito, ModalConflitoResponsabilidade, type DadosConflito, type ResolucaoConflito } from '../../components/responsabilidade';
 
 export interface EmpresaInterna {
@@ -75,13 +75,64 @@ interface GrupoDaLista {
 }
 
 const CHAVE_AGRUPAR = 'gcf:empresas:agrupar';
+/** Item 4 — painel "Filtros" aberto ou fechado (começa fechado; a escolha fica salva neste navegador) */
+const CHAVE_FILTROS = 'gcf:empresas:filtros';
 const SEM_GRUPO = 'SEM_GRUPO';
+
+/** Um filtro em uso: o texto do chip e como tirá-lo. */
+export interface FiltroEmUso {
+  chave: string;
+  rotulo: string;
+  limpar: () => void;
+}
+
+/**
+ * "Filtros em uso" (o mesmo desenho do Painel, D268): cada filtro com ✕ e, no fim, "Limpar filtros".
+ * Item 4 — usado em Empresas e na Análise de documentos.
+ */
+export function FiltrosEmUso({ filtros, limparTodos }: { filtros: FiltroEmUso[]; limparTodos: () => void }) {
+  if (filtros.length === 0) return null;
+  return (
+    <div className="mb-3 flex flex-wrap items-center gap-2" data-testid="filtros-em-uso">
+      <span className="text-xs text-texto-secundario">Filtros em uso:</span>
+      {filtros.map((x) => (
+        <span key={x.chave} className="inline-flex items-center gap-1 rounded-full border border-borda-forte bg-superficie-elevada py-0.5 pr-0.5 pl-2.5 text-xs text-texto" data-testid="filtro-em-uso">
+          {x.rotulo}
+          <button type="button" className="inline-flex h-7 w-7 items-center justify-center rounded-full text-texto-secundario hover:bg-borda hover:text-texto" aria-label={`Remover filtro: ${x.rotulo}`} onClick={x.limpar}>
+            <X className="h-3.5 w-3.5" aria-hidden />
+          </button>
+        </span>
+      ))}
+      <Botao tamanho="sm" variante="fantasma" onClick={limparTodos} data-testid="limpar-filtros">
+        Limpar filtros
+      </Botao>
+    </div>
+  );
+}
+
+/** Tributação vinda da URL: só os valores conhecidos (um link com valor estranho abre sem o filtro, em vez de dar erro). */
+export function regimeDaUrl(valor: string | null): Regime | '' {
+  return valor && (REGIMES as readonly string[]).includes(valor) ? (valor as Regime) : '';
+}
 
 export function Empresas() {
   const { tem } = useAuth();
+  const veTudo = tem('carteira.visualizarTudo');
+  // Item 4 — os filtros moram na URL (?regime=, ?grupoId=, ?semGrupo=, ?ativa=, ?minhaCarteira=): um link abre a lista
+  // já filtrada. D261 — "Grupo": '' = todos; SEM_GRUPO = só as sem grupo; senão, o id do grupo.
+  // Situação: sem parâmetro = só as ativas (o padrão); ?ativa=false = inativas; ?ativa=todas = ativas e inativas.
+  const [sp, setSp] = useSearchParams();
+  const regime = regimeDaUrl(sp.get('regime'));
+  const grupo = sp.get('semGrupo') === 'true' ? SEM_GRUPO : (sp.get('grupoId') ?? '');
+  const ativaUrl = sp.get('ativa');
+  const ativa = ativaUrl === 'false' ? 'false' : ativaUrl === 'todas' || ativaUrl === '' ? 'todas' : 'true';
+  // D252: o Fiscal já vê só a carteira dele; o filtro é de Gestor e Administrador
+  const minhaCarteira = veTudo && sp.get('minhaCarteira') === 'true';
+  // A busca filtra a cada tecla e fica só nesta tela
+  const [busca, setBusca] = useState('');
   // "Agrupar por grupo" vem ligado; a escolha fica salva neste navegador
-  // D261 — filtro "Grupo": '' = todos; SEM_GRUPO = só as sem grupo; senão, o id do grupo
-  const [f, setF] = useState(() => ({ busca: '', regime: '', ativa: 'true', grupo: '', minhaCarteira: false, agrupar: localStorage.getItem(CHAVE_AGRUPAR) !== 'nao' }));
+  const [agrupar, setAgrupar] = useState(() => localStorage.getItem(CHAVE_AGRUPAR) !== 'nao');
+  const f = { busca, regime, ativa, grupo, minhaCarteira, agrupar };
   const [pagina, setPagina] = useState(1);
   const [nova, setNova] = useState(false);
   const [selecionadas, setSelecionadas] = useState<Set<string>>(new Set());
@@ -90,19 +141,52 @@ export function Empresas() {
   const grupos = useGrupos();
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['interno', 'empresas', f, pagina],
-    queryFn: () => {
-      const { grupo, ...resto } = f;
-      return api.get<Paginado<EmpresaInterna> & { grupos?: GrupoDaLista[] }>(
-        `/interno/empresas${qs({ ...resto, grupoId: grupo && grupo !== SEM_GRUPO ? grupo : '', semGrupo: grupo === SEM_GRUPO ? 'true' : '', pagina, porPagina: 25 })}`,
-      );
-    },
+    queryFn: () =>
+      api.get<Paginado<EmpresaInterna> & { grupos?: GrupoDaLista[] }>(
+        `/interno/empresas${qs({
+          busca,
+          regime,
+          ativa: ativa === 'todas' ? '' : ativa,
+          grupoId: grupo && grupo !== SEM_GRUPO ? grupo : '',
+          semGrupo: grupo === SEM_GRUPO ? 'true' : '',
+          minhaCarteira,
+          agrupar,
+          pagina,
+          porPagina: 25,
+        })}`,
+      ),
   });
-  const agrupada = f.agrupar && !!data?.grupos;
+  const agrupada = agrupar && !!data?.grupos;
   // Colunas da tabela (para o cabeçalho do grupo ocupar a linha inteira)
   const colunas = (podeRedistribuir ? 1 : 0) + (agrupada ? 9 : 10);
-  const set = (k: keyof typeof f, v: string | boolean) => {
-    setF({ ...f, [k]: v });
+  /** Grava os filtros na URL (vazio = tira o parâmetro) e volta à primeira página. */
+  const definir = (mudancas: Record<string, string>) => {
+    const novo = new URLSearchParams(sp);
+    for (const [k, v] of Object.entries(mudancas)) {
+      if (v) novo.set(k, v);
+      else novo.delete(k);
+    }
+    setSp(novo, { replace: true });
     setPagina(1);
+  };
+  const escolherGrupo = (g: string) => definir({ grupoId: g && g !== SEM_GRUPO ? g : '', semGrupo: g === SEM_GRUPO ? 'true' : '' });
+  const escolherSituacao = (s: string) => definir({ ativa: s === 'true' ? '' : s });
+  const mudarBusca = (valor: string) => {
+    setBusca(valor);
+    setPagina(1);
+  };
+  const nomeGrupo = (grupos.data ?? []).find((g) => g.id === grupo)?.nome ?? 'o escolhido';
+  // Filtros em uso (a quantidade vai no botão "Filtros"); a Situação "Ativas" é o padrão e não conta
+  const filtrosEmUso: FiltroEmUso[] = [
+    ...(busca ? [{ chave: 'busca', rotulo: `Busca: "${busca}"`, limpar: () => mudarBusca('') }] : []),
+    ...(grupo ? [{ chave: 'grupo', rotulo: grupo === SEM_GRUPO ? 'Sem grupo' : `Grupo: ${nomeGrupo}`, limpar: () => escolherGrupo('') }] : []),
+    ...(regime ? [{ chave: 'regime', rotulo: `Tributação: ${ROTULO_REGIME[regime]}`, limpar: () => definir({ regime: '' }) }] : []),
+    ...(ativa !== 'true' ? [{ chave: 'ativa', rotulo: ativa === 'false' ? 'Situação: inativas' : 'Situação: ativas e inativas', limpar: () => escolherSituacao('true') }] : []),
+    ...(minhaCarteira ? [{ chave: 'minhaCarteira', rotulo: 'Somente minha carteira', limpar: () => definir({ minhaCarteira: '' }) }] : []),
+  ];
+  const limparFiltros = () => {
+    mudarBusca('');
+    definir({ regime: '', grupoId: '', semGrupo: '', ativa: '', minhaCarteira: '' });
   };
   const alternar = (id: string) =>
     setSelecionadas((s) => {
@@ -147,53 +231,81 @@ export function Empresas() {
           </Botao>
         </div>
       )}
-      <div className="mb-3 flex flex-wrap items-end gap-3">
-        <div className="relative w-full max-w-sm">
-          <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-texto-terciario" />
-          <input className="campo-input pl-9" placeholder="Número, razão social, fantasia ou CNPJ" aria-label="Buscar empresa" value={f.busca} onChange={(e) => set('busca', e.target.value)} />
+      {/* Item 4 — como no Painel (D266): "Filtros" (com a quantidade em uso) mostra e esconde Grupo, Tributação, Situação
+          e "Somente minha carteira"; começa escondido e a escolha fica salva. A busca e "Agrupar por grupo" ficam à mostra. */}
+      <PainelFiltros
+        ativos={filtrosEmUso.length}
+        className="mb-3"
+        sempreRecolhivel
+        chaveArmazenamento={CHAVE_FILTROS}
+        aoLadoDoBotao={
+          <>
+            <div className="relative w-full sm:w-96">
+              <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-texto-terciario" />
+              <input className="campo-input pl-9" placeholder="Número, razão social, fantasia ou CNPJ" aria-label="Buscar empresa" value={busca} onChange={(e) => mudarBusca(e.target.value)} />
+            </div>
+            <Checkbox
+              rotulo="Agrupar por grupo"
+              checked={agrupar}
+              onChange={(e) => {
+                localStorage.setItem(CHAVE_AGRUPAR, e.target.checked ? 'sim' : 'nao');
+                setAgrupar(e.target.checked);
+                setPagina(1);
+              }}
+              className="sm:ml-2"
+              data-testid="agrupar-por-grupo"
+            />
+          </>
+        }
+      >
+        <div className="mb-3 grid gap-2 sm:grid-cols-3 lg:max-w-4xl">
+          <CampoSelect aria-label="Grupo" value={grupo} onChange={(e) => escolherGrupo(e.target.value)}>
+            <option value="">Todos os grupos</option>
+            {(grupos.data ?? []).map((g) => (
+              <option key={g.id} value={g.id}>
+                {g.nome}
+              </option>
+            ))}
+            <option value={SEM_GRUPO}>Sem grupo</option>
+          </CampoSelect>
+          {/* Na tela o filtro se chama "Tributação"; o parâmetro continua `regime` (links antigos valem) */}
+          <CampoSelect aria-label="Tributação" value={regime} onChange={(e) => definir({ regime: e.target.value })}>
+            <option value="">Todas as tributações</option>
+            {REGIMES.map((r) => (
+              <option key={r} value={r}>
+                {ROTULO_REGIME[r]}
+              </option>
+            ))}
+          </CampoSelect>
+          <CampoSelect aria-label="Situação" value={ativa} onChange={(e) => escolherSituacao(e.target.value)}>
+            <option value="true">Empresas ativas</option>
+            <option value="false">Empresas inativas</option>
+            <option value="todas">Ativas e inativas</option>
+          </CampoSelect>
         </div>
-        <CampoSelect aria-label="Grupo" value={f.grupo} onChange={(e) => set('grupo', e.target.value)} className="w-56">
-          <option value="">Todos os grupos</option>
-          {(grupos.data ?? []).map((g) => (
-            <option key={g.id} value={g.id}>
-              {g.nome}
-            </option>
-          ))}
-          <option value={SEM_GRUPO}>Sem grupo</option>
-        </CampoSelect>
-        <CampoSelect aria-label="Regime" value={f.regime} onChange={(e) => set('regime', e.target.value)} className="w-48">
-          <option value="">Todos os regimes</option>
-          {REGIMES.map((r) => (
-            <option key={r} value={r}>
-              {ROTULO_REGIME[r]}
-            </option>
-          ))}
-        </CampoSelect>
-        <CampoSelect aria-label="Situação" value={f.ativa} onChange={(e) => set('ativa', e.target.value)} className="w-36">
-          <option value="true">Ativas</option>
-          <option value="false">Inativas</option>
-          <option value="">Todas</option>
-        </CampoSelect>
         {/* D252: o Fiscal já vê só a carteira dele; o filtro é de Gestor e Administrador */}
-        {tem('carteira.visualizarTudo') && <Checkbox rotulo="Somente minha carteira" checked={f.minhaCarteira} onChange={(e) => set('minhaCarteira', e.target.checked)} className="pb-2" />}
-        <Checkbox
-          rotulo="Agrupar por grupo"
-          checked={f.agrupar}
-          onChange={(e) => {
-            localStorage.setItem(CHAVE_AGRUPAR, e.target.checked ? 'sim' : 'nao');
-            set('agrupar', e.target.checked);
-          }}
-          className="pb-2"
-          data-testid="agrupar-por-grupo"
-        />
-      </div>
+        {veTudo && (
+          <div className="mb-3">
+            <Checkbox rotulo="Somente minha carteira" checked={minhaCarteira} onChange={(e) => definir({ minhaCarteira: e.target.checked ? 'true' : '' })} />
+          </div>
+        )}
+      </PainelFiltros>
+      <FiltrosEmUso filtros={filtrosEmUso} limparTodos={limparFiltros} />
       <div className="sombra-suave rounded-2xl border border-borda bg-superficie">
         {isLoading ? (
           <Carregando />
         ) : error ? (
           <EstadoErro erro={error} tentarNovamente={refetch} />
         ) : data!.itens.length === 0 ? (
-          <EstadoVazio icone={<Building2 className="h-10 w-10" />} titulo="Nenhuma empresa encontrada" descricao="Cadastre empresas individualmente ou importe uma planilha com a carteira." />
+          filtrosEmUso.length > 0 ? (
+            <EstadoVazio icone={<Building2 className="h-10 w-10" />} titulo="Nenhuma empresa com estes filtros" descricao={'Nada por aqui — tire um filtro em "Filtros em uso" ou mude a busca.'} />
+          ) : (
+            <EstadoVazio
+              icone={<Building2 className="h-10 w-10" />}
+              titulo="Nenhuma empresa encontrada"
+              descricao={tem('empresa.gerenciar') ? 'Cadastre empresas individualmente ou importe uma planilha com a carteira.' : 'Nenhuma empresa na sua carteira por enquanto.'}
+            />
+          )
         ) : (
           <>
             <TabelaResponsiva cabecalhoFixo>

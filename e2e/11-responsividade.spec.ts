@@ -284,6 +284,8 @@ test.describe('Antes do 8.5 — Central do Financeiro, logo e responsividade', (
     await varrer(page, 'conferência — guias para publicar', '/interno/conferencia?aba=guias');
     await varrer(page, 'conferência — documentos não identificados', '/interno/conferencia?aba=documentos');
     await varrer(page, 'análise de documentos', '/interno/documentos');
+    // Item 4: a aba "Por tributação" da Análise de documentos (cartões por tributação com a tabela de documentos)
+    await varrer(page, 'análise de documentos — por tributação', '/interno/documentos?aba=tributacao');
     await varrer(page, 'empresas (tabela larga)', '/interno/empresas', '135-tabela-larga-empresas');
     await varrer(page, 'ficha da empresa', `/interno/empresas/${empresaId}`);
     await varrer(page, 'rotina (execução)', `/interno/rotinas/${rotinaId}`);
