@@ -2,30 +2,59 @@
 
 Para: quem for retomar o GCF Conecta em outro computador, sem a conversa anterior com o Claude Code. Leia junto com o [`CLAUDE.md`](../CLAUDE.md) da raiz, que tem as regras.
 
-Atualizado em 10/12/2026.
+Atualizado em 11/12/2026 (dia da entrega).
 
 ---
 
 ## 1. Estado atual
 
-- **O sistema está completo até os ajustes de 10/12:** Blocos 1 a 9, a Simplificação (D219–D236), os 9 ajustes depois da apresentação (D237–D251) e os 7 ajustes de 10/12 (D252–D270), mais 4 ajustes rápidos depois da revisão das telas (D271–D274). Está tudo no git, na branch `main`, com um commit por item. O repositório não tem remoto: o histórico vai junto com a pasta.
-- **Testes na última rodada (10/12/2026), todos passando:**
+- **O sistema está completo até a entrega de 11/12:** Blocos 1 a 9, a Simplificação (D219–D236), os 9 ajustes depois da apresentação (D237–D251), os ajustes de 10/12 (D252–D283) e, em 11/12, o **item 4, tributação (D284–D287)**, e o **item 2, navegação do cliente (D288–D293)**. Está tudo no git, na branch `main`, com um commit por item. O repositório não tem remoto: o histórico vai junto com a pasta.
+- **O item 3 (Início novo do cliente) NÃO entrou.** As peças estão guardadas no branch `wip-cliente-10-12`, sem ligar nem testar. Veja a seção 2.
+- **Testes na última rodada (11/12/2026):**
 
   | Verificação | Resultado |
   |---|---|
   | `npm run typecheck` | sem erros |
-  | `npm test` (vitest) | 45 arquivos, 385 testes |
-  | `npm run e2e` (Playwright) | 30 roteiros, 146 cenários (cerca de 12 min) |
-  | `npm run contraste` | 147 pares, 0 abaixo do mínimo (73 no tema escuro, 74 no claro, AA) |
+  | `npm test` (vitest) | 47 arquivos, 397 testes |
+  | `npm run e2e` (Playwright) | 35 roteiros, 169 cenários (cerca de 11 min): **164 passam**; 1 falha que depende da data (`02-bloco-3`, aviso de divergências críticas; veja a seção 3), e os 4 cenários seguintes do mesmo bloco serial não rodam. Nenhuma falha nos itens de 11/12 |
+  | `npm run contraste` | 195 pares, 0 abaixo do mínimo (97 no tema escuro, 98 no claro, AA) |
 
-- **Pacote de deploy:** gerado por `npm run pacote` em `pacote/` (fora do git). O mais recente é `pacote/gcf-conecta-0.1.0-2026-12-10.zip`, conferido sem `.env`, bancos, `storage`, backups, prints e `amostras-das/`.
-- **Banco de demonstração:** `prisma/dev.db` foi recriado pelo seed depois das duas migrations novas (`20261210110000_empresa_numero` e `20261210120000_empresa_pedir_documentos`, as duas só aditivas).
-  - Backups de antes: `backups-antes-ajustes-10-12/` e `backups-antes-recriar-10-12/`.
+- **Pacote de deploy:** gerado por `npm run pacote` em `pacote/` (fora do git). O mais recente é `pacote/gcf-conecta-0.1.0-2026-12-11.zip` (87 arquivos, 816 KB), conferido sem `.env`, bancos, `storage`, backups, prints e `amostras-das/`.
+- **Banco de demonstração:** `prisma/dev.db` **não foi recriado** em 11/12 (nenhuma migration nova). Backup de antes da retomada: `backups-antes-retomada-11-12/`.
+  - Backups anteriores: `backups-antes-ajustes-10-12/`, `backups-antes-recriar-10-12/` e `backups-antes-confirmacao-leitura-10-12/`.
   - Bancos e backups não vão para o git.
 - **Prints antes e depois do item 7:** `e2e/prints-ui/antes` e `e2e/prints-ui/depois`, comparação em `e2e/prints-ui/comparacao.html` (fora do git).
+- **Prints da área do cliente (11/12):** `e2e/prints-ui/cliente/antes` (do levantamento, antes das mudanças) e `e2e/prints-ui/cliente/depois` (com os itens 4 e 2), a 390 px e a 1366 px, gerados pelo `e2e/33-cliente-telas-visual.spec.ts` (fora do git).
 - **Hospedagem decidida, ainda não publicada:** Hostinger + Cloudflare em `https://conecta.grupoconceitofiscal.app.br`. O passo a passo está no README, em "Publicação em produção".
 
-## 2. O que foi feito em 10/12: os 7 ajustes do supervisor
+## 2. Entrega de 11/12: tributação e navegação do cliente
+
+O trabalho de 10/12 parou no meio, sem commit. Em 11/12 foi retomado assim:
+1. backup do `prisma/dev.db` em `backups-antes-retomada-11-12/`;
+2. tudo o que estava sem commit guardado no branch **`wip-cliente-10-12`** (commit `504e543`, só para segurança, sem testar);
+3. cada item terminado, testado e commitado, um por vez. O levantamento que deu origem aos três itens está em `docs/LEVANTAMENTO_CLIENTE.md`.
+
+| # | Pedido | Como ficou | Decisão |
+|---|---|---|---|
+| 4 | Filtro "Tributação" e documentos por tributação | **Entrou.** "Tributação" no Painel, em Empresas e na Análise de documentos; o parâmetro continua `regime`, e os links antigos valem. Empresas e a fila ganharam "Filtros (N)" e "Filtros em uso", com os filtros na URL. A Análise de documentos ganhou a aba **"Por tributação"**, que mostra o que está configurado nas empresas (o cadastro ainda não liga documento à tributação). Rota nova `GET /api/interno/documentos/por-tributacao`, na varredura de carteira. Prints 330 a 335. | D284–D287 |
+| 2 | Barra do cliente e Documentos em abas | **Entrou.** A barra ficou Início · Documentos · Enviar · Calendário · Menu, um destino por item. Documentos tem as abas Pedidos / Meus envios / Guias (`?aba=`), e as âncoras antigas abrem a aba certa. O menu diz "Início" e "Documentos"; "Solicitar acesso" foi para o bloco da conta; a folha do celular não repete a barra. "Enviar agora" da rotina e o prazo do Calendário abrem na competência certa. O cabeçalho do calendário deixou de criar rolagem lateral enquanto carrega. Prints 324 a 329. | D288–D293 |
+| 3 | Início novo do cliente (4 cartões, `/empresas/:id/rotinas?filtro=`) | **Ficou para depois** (veja abaixo). | — |
+
+**O item 3 está no branch `wip-cliente-10-12`.** São as peças `web/src/pages/cliente/InicioCliente.tsx`, `RotinasCliente.tsx`, `web/src/components/cliente/*` e `web/src/lib/filtrosInicioCliente.ts`. Para terminar:
+- ligar a rota no `App.tsx` e trocar o `Dashboard.tsx`;
+- escrever o vitest das contagens e o e2e "cartão = lista";
+- ajustar os e2e 01, 04, 06, 08, 10, 11, 17, 19, 20 e 27, que leem os blocos do Início atual.
+
+Para trazer as peças: `git checkout wip-cliente-10-12 -- web/src/pages/cliente/InicioCliente.tsx web/src/pages/cliente/RotinasCliente.tsx web/src/components/cliente web/src/lib/filtrosInicioCliente.ts`.
+
+**Também ficou para depois (do levantamento):**
+- **"Confirmar recebimento" no "Depende de você" do Início** (gravidade alta): aparece antes de a guia ser aberta, porque não olha `r.podeConfirmar` (`Dashboard.tsx`, bloco "Depende de você"). O servidor recusa com uma mensagem clara, então nada errado é gravado. A correção é de uma linha, mas entra junto com o item 3.
+- Os "Enviar agora" e o "Enviar" de Pendências do Início ainda abrem Documentos sem a competência.
+- O `?enviar=1` (Enviar da barra) só olha os pedidos da competência aberta: se o único pendente for de uma competência anterior, abre "Enviar outro documento".
+- "Envios avulsos" do Início mistura pedidos avulsos da equipe com os envios do cliente (filtrar `origem = CLIENTE` em `cliente.service.ts`).
+- A regra "documentos por tributação" de verdade depende da lista do responsável do fiscal (pendente).
+
+## 2a. O que foi feito em 10/12: os 7 ajustes do supervisor
 
 Os itens foram feitos na ordem, com os testes de cada item, um commit por item. Os detalhes estão em `DECISOES.md` → "Ajustes de 10/12/2026".
 
@@ -131,13 +160,18 @@ Repetições retiradas, como pedido na revisão:
 
 **Técnico (conhecido, sem urgência):**
 - O e2e `13-grupo-dividido` depende dos roteiros anteriores (o 01 monta as exceções do grupo). Ele passa na suíte completa e falha se rodar sozinho. Isso já era assim antes desta sessão.
+- O e2e `10-bloco-8-3-8-6` (cenário do selo "Novo") também depende dos anteriores. Rodando só ele, a rotina escolhida ainda tem a guia "Novo" do seed; abrir a rotina marca essa guia como vista, e o contador fica 1 abaixo do esperado. Na suíte completa, os roteiros anteriores já abriram essa guia. Conferido em 11/12: falha igual com e sem as mudanças do dia.
+- O e2e `02-bloco-3` (cenário "fiscal1: recebe o aviso agrupado das divergências críticas") depende da data. Ele compara o número do aviso, gravado no seed (10), com as críticas de HOJE. Em 11/12, a divergência aberta pela importação do cenário anterior também já é crítica (11), e o cenário falha, e os 4 seguintes do mesmo bloco (serial) não chegam a rodar. Em 10/12 passava. Nenhuma das mudanças de 11/12 toca em divergências, importação ou notificações. Para corrigir: comparar com o número escrito no próprio aviso, ou contar as críticas antes da importação.
 - Fora do escopo, a pedido: PWA (é de outra pessoa), WhatsApp, integração direta com o gestor/Domínio, parcelamentos detalhados e monitor de consistência fiscal. Os dois últimos aparecem como "Em breve" no menu.
 
-**Próximo passo sugerido:** mostrar as telas ao supervisor (roteiro em `docs/ROTEIRO_VERIFICACAO.md`, linhas 1.x a 5.x atualizadas) e, com os PENDENTES respondidos, seguir `docs/PILOTO.md`.
+- **Item 3 e os pontos do levantamento que ficaram para depois:** veja a seção 2.
+- **Auditoria de integração pausada em 10/12:** continua pausada (veja "Ajustes visuais (10/12, 16h)" na seção 2a).
+
+**Próximo passo sugerido:** conferir as telas novas no navegador (roteiro em `docs/ROTEIRO_VERIFICACAO.md`: 1.2a, 1.5, 1.7a, 1.7d, 2.4, 3.2, 4.2f, 5.3c, 5.3g e 5.3h). Depois, terminar o item 3 a partir do branch `wip-cliente-10-12` e, com os PENDENTES respondidos, seguir `docs/PILOTO.md`.
 
 ## 4. Decisões que mais pesam no dia a dia
 
-A lista completa, numerada, está em `DECISOES.md`. A próxima decisão é a **D284**.
+A lista completa, numerada, está em `DECISOES.md`. A próxima decisão é a **D294**, e o último print usado é o **335**.
 
 - **Isolamento:** recurso de outra empresa responde **404**, nunca 403, para não revelar que existe. Toda rota nova de `/api/cliente` entra em `server/tests/isolamento.empresas.test.ts`.
 - **Carteira do Fiscal (D252):** o Fiscal vê e opera só a própria carteira, e o que é de outra carteira responde **404**. Rota interna nova precisa usar `restritoACarteira`, `exigirEmpresaVisivel` e `podeOperarRotina` (em `acesso.service.ts`) e entrar na varredura de `server/tests/carteiraFiscal.test.ts`.
