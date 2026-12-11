@@ -120,13 +120,13 @@ test.describe.serial('Bloco 8.2 — login separado: cliente × equipe', () => {
     const id = ((await r.json()).itens as { id: string }[])[0].id;
     await page.goto(`/interno/rotinas/${id}`);
     await expect(page.getByRole('link', { name: 'Painel', exact: true })).toBeVisible();
-    await expect(itemMenu(page, /^Rotinas$/)).not.toHaveClass(/bg-destaque-suave/);
-    await expect(itemMenu(page, /^Painel de apuração/)).toHaveClass(/bg-destaque-suave/);
+    await expect(itemMenu(page, /^Rotinas$/)).not.toHaveClass(/bg-menu-ativo/);
+    await expect(itemMenu(page, /^Painel de apuração/)).toHaveClass(/bg-menu-ativo/);
     await print(page, '114-admin-rotina-menu');
 
     // A própria tela de configuração continua marcada
     await itemMenu(page, /^Rotinas$/).click();
-    await expect(itemMenu(page, /^Rotinas$/)).toHaveClass(/bg-destaque-suave/);
-    await expect(itemMenu(page, /^Painel de apuração/)).not.toHaveClass(/bg-destaque-suave/);
+    await expect(itemMenu(page, /^Rotinas$/)).toHaveClass(/bg-menu-ativo/);
+    await expect(itemMenu(page, /^Painel de apuração/)).not.toHaveClass(/bg-menu-ativo/);
   });
 });

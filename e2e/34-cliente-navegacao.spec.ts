@@ -227,7 +227,7 @@ test.describe('Navegação do cliente: barra de baixo, menu e Documentos em abas
     if (painel.rotinas[0]) {
       await page.goto(`/empresas/${alfaId}/rotinas/${painel.rotinas[0].id}`);
       await expect(page.getByTestId('passo-do-cliente')).toBeVisible();
-      await expect(menu.getByRole('link', { name: 'Início', exact: true })).toHaveClass(/bg-destaque-suave/);
+      await expect(menu.getByRole('link', { name: 'Início', exact: true })).toHaveClass(/bg-menu-ativo/);
     }
 
     // Documentos: abas com o nome inteiro e o botão "Enviar documento" no topo

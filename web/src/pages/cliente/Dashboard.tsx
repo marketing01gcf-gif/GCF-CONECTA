@@ -421,6 +421,16 @@ const CORES_CARTAO = {
   cinza: 'text-texto bg-superficie-elevada ring-borda',
   marca: 'text-destaque bg-destaque-suave ring-destaque/40',
 };
+/** D294 — faixa fina no topo do cartão (só no tema claro), na cor do ícone */
+const FAIXA_CARTAO: Record<keyof typeof CORES_CARTAO, string> = {
+  verde: 'faixa-sucesso',
+  indigo: 'faixa-andamento',
+  ambar: 'faixa-atencao',
+  vermelho: 'faixa-perigo',
+  azul: 'faixa-info',
+  cinza: 'faixa-neutra',
+  marca: 'faixa-destaque',
+};
 
 /** Cartão de resumo (também filtro rápido). A explicação (`ajuda`) abre por toque ou clique no "i" — não depende de passar o mouse. */
 export function CartaoResumo({ rotulo, valor, icone, cor, ativo, aoClicar, ajuda }: { rotulo: string; valor: number | string; icone: React.ReactNode; cor: keyof typeof CORES_CARTAO; ativo?: boolean; aoClicar?: () => void; ajuda?: string }) {
@@ -430,7 +440,7 @@ export function CartaoResumo({ rotulo, valor, icone, cor, ativo, aoClicar, ajuda
       onClick={aoClicar}
       disabled={!aoClicar}
       aria-pressed={ativo}
-      className={cx('flex h-full w-full min-w-0 items-center gap-3 sombra-suave rounded-2xl border bg-superficie p-3 text-left transition duration-150 enabled:hover:-translate-y-px enabled:hover:shadow-md sm:p-4', ajuda && 'pr-10', ativo ? 'border-destaque ring-2 ring-destaque/40' : 'border-borda')}
+      className={cx('faixa-topo', FAIXA_CARTAO[cor], 'flex h-full w-full min-w-0 items-center gap-3 sombra-suave rounded-2xl border bg-superficie p-3 text-left transition duration-150 enabled:hover:-translate-y-px enabled:hover:shadow-md sm:p-4', ajuda && 'pr-10', ativo ? 'border-destaque ring-2 ring-destaque/40' : 'border-borda')}
     >
       <span className={cx('flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ring-1 [&_svg]:h-5 [&_svg]:w-5', CORES_CARTAO[cor])}>{icone}</span>
       <span className="min-w-0">

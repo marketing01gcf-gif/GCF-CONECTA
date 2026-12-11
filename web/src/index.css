@@ -23,6 +23,10 @@
   /* Sub-linhas das tabelas que expandem (rotinas dentro da empresa): azul-acinzentado mais escuro que a superfície */
   --color-subnivel: #0a1322;
   --color-subnivel-hover: #0d1b35;
+  /* Menu lateral (D294): no escuro, os mesmos tons de antes (superfície; superfície elevada no hover; destaque suave no item ativo) */
+  --color-menu: #111b2e;
+  --color-menu-hover: #1a2740;
+  --color-menu-ativo: #12304f;
 
   /* Texto */
   --color-texto: #f1f5fb;
@@ -85,16 +89,23 @@
  */
 html[data-tema='claro'] {
   color-scheme: light;
-  /* Fundo cinza-azulado suave (não branco); cartões e tabelas um pouco mais claros, com borda e sombra suave */
-  --color-fundo: #e5eaf1;
-  --color-superficie: #f8fafc;
-  --color-superficie-elevada: #ebf0f6;
-  --color-borda: #cdd6e2;
+  /* D294 — fundo azul bem claro; cartões, tabelas e cabeçalho do topo brancos, com borda azul clara e sombra suave */
+  --color-fundo: #eef4fb;
+  --color-superficie: #ffffff;
+  --color-superficie-elevada: #e8f0fa;
+  --color-borda: #d6e4f5;
   --color-borda-forte: #64738c;
   --color-selo-marca: #ffffff;
-  --color-cabecalho-tabela: #e2e8f0;
-  --color-subnivel: #d8e1ed;
-  --color-subnivel-hover: #cad6e5;
+  --color-cabecalho-tabela: #e8f0fa;
+  /* Linha da empresa (listaPorEmpresa) em azul bem claro; as sub-linhas das rotinas um tom acima */
+  --color-linha-empresa: #edf4fc;
+  --color-linha-empresa-hover: #e2ecf9;
+  --color-subnivel: #dce9f8;
+  --color-subnivel-hover: #cfe0f5;
+  /* Menu lateral azul claro; item ativo um tom acima, com texto e ícone na cor de destaque */
+  --color-menu: #e3edf9;
+  --color-menu-hover: #d8e6f8;
+  --color-menu-ativo: #d0e2f7;
 
   --color-texto: #0f1a2b;
   --color-texto-secundario: #44536b;
@@ -138,6 +149,41 @@ html[data-tema='claro'] {
 /* Logo no tema claro: o selo branco ganha um contorno visível (no escuro, o próprio selo claro destaca a marca) */
 html[data-tema='claro'] .selo-logo {
   --tw-ring-color: var(--color-borda-forte);
+}
+
+/*
+ * D294 — ajuste visual do tema claro (11/12). Regras fora das camadas de propósito: só assim valem sobre as classes
+ * utilitárias (bg-*, ring-*, sombra) — e todas começam por html[data-tema='claro'], então o escuro não muda.
+ * Faixa fina no topo dos contadores (Atrasadas / Vencem hoje / Próximos 3 dias) e dos cartões de resumo, na cor do
+ * próprio ícone: sombra interna de 3 px, somada ao anel do cartão ativo e à sombra suave.
+ */
+.faixa-sucesso { --cor-faixa: var(--color-sucesso); }
+.faixa-atencao { --cor-faixa: var(--color-atencao); }
+.faixa-perigo { --cor-faixa: var(--color-perigo); }
+.faixa-info { --cor-faixa: var(--color-info); }
+.faixa-andamento { --cor-faixa: var(--color-andamento); }
+.faixa-destaque { --cor-faixa: var(--color-destaque); }
+.faixa-neutra { --cor-faixa: var(--color-borda-forte); }
+html[data-tema='claro'] .faixa-topo {
+  box-shadow:
+    inset 0 3px 0 0 var(--cor-faixa, var(--color-borda-forte)),
+    var(--tw-ring-offset-shadow, 0 0 #0000),
+    var(--tw-ring-shadow, 0 0 #0000),
+    0 1px 2px rgb(15 26 43 / 0.07),
+    0 8px 24px -12px rgb(15 26 43 / 0.16);
+}
+/* Linha da empresa (components/listaPorEmpresa.tsx) em azul bem claro, também na 1ª coluna fixa da tabela que rola */
+html[data-tema='claro'] .tabela > tbody > tr.linha-empresa,
+html[data-tema='claro'] .tabela-responsiva.rola .tabela > tbody > tr.linha-empresa > td:first-child,
+html[data-tema='claro'] .tabela-responsiva.rola .tabela[data-fixas='2'] > tbody > tr.linha-empresa > td:nth-child(2) {
+  background-color: var(--color-linha-empresa);
+}
+@media (hover: hover) {
+  html[data-tema='claro'] .tabela > tbody > tr.linha-empresa:hover,
+  html[data-tema='claro'] .tabela-responsiva.rola .tabela > tbody > tr.linha-empresa:hover > td:first-child,
+  html[data-tema='claro'] .tabela-responsiva.rola .tabela[data-fixas='2'] > tbody > tr.linha-empresa:hover > td:nth-child(2) {
+    background-color: var(--color-linha-empresa-hover);
+  }
 }
 
 @layer base {

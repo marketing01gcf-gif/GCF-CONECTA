@@ -163,6 +163,27 @@ export function paresDoTema(series: string[], tema: NomeTema = 'escuro'): Par[] 
     pares.push({ frente: 'atencao', fundo, minimo: 3, uso: `${estado}: ícone de alerta de vencimento` });
     pares.push({ frente: 'borda-forte', fundo, minimo: 3, uso: `${estado}: caixa de seleção` });
   }
+  // D294 — menu lateral (fundo próprio), com o mouse em cima e o item ativo
+  for (const fundo of ['menu', 'menu-hover']) {
+    pares.push({ frente: 'texto-secundario', fundo, minimo: 4.5, uso: `item do menu (${fundo})` });
+    pares.push({ frente: 'texto', fundo, minimo: 4.5, uso: `item do menu, nome da conta (${fundo})` });
+    pares.push({ frente: 'destaque', fundo, minimo: 4.5, uso: `link no menu (${fundo})` });
+  }
+  pares.push({ frente: 'destaque', fundo: 'menu-ativo', minimo: 4.5, uso: 'item ativo do menu (texto e ícone)' });
+  pares.push({ frente: 'borda-forte', fundo: 'menu', minimo: 3, uso: 'contorno do selo da logo / "Em breve" no menu' });
+  // D294 — linha da empresa (só no tema claro tem fundo próprio)
+  if (tema === 'claro') {
+    for (const fundo of ['linha-empresa', 'linha-empresa-hover']) {
+      const estado = fundo === 'linha-empresa' ? 'linha da empresa' : 'linha da empresa (hover)';
+      pares.push({ frente: 'texto', fundo, minimo: 4.5, uso: `${estado}: nome` });
+      pares.push({ frente: 'texto-dado', fundo, minimo: 4.5, uso: `${estado}: CNPJ · regime` });
+      pares.push({ frente: 'texto-secundario', fundo, minimo: 4.5, uso: `${estado}: resumo e ícones` });
+      pares.push({ frente: 'texto-terciario', fundo, minimo: 4.5, uso: `${estado}: "—"` });
+      pares.push({ frente: 'destaque', fundo, minimo: 4.5, uso: `${estado}: abrir a empresa` });
+      for (const s of STATUS) pares.push({ frente: s, fundo, minimo: 4.5, uso: `${estado}: selo de ${s}` });
+      pares.push({ frente: 'borda-forte', fundo, minimo: 3, uso: `${estado}: caixa de seleção` });
+    }
+  }
   series.forEach((serie, i) => {
     for (const fundo of PLANOS) pares.push({ frente: serie, fundo, minimo: 3, uso: `série ${i + 1} (gráficos e calendário)` });
   });

@@ -162,7 +162,7 @@ export function ListaPorEmpresa({
               );
               return (
                 <Fragment key={e.id}>
-                  <tr className="bg-superficie-elevada/40" data-testid="linha-empresa">
+                  <tr className="linha-empresa bg-superficie-elevada/40" data-testid="linha-empresa">
                     {selecao && <td />}
                     <td colSpan={colunas - (selecao ? 1 : 0)}>
                       {/* D283: nome | CNPJ · regime | resumo, com divisor fino entre os blocos (some no começo de cada linha) */}

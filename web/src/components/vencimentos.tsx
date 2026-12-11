@@ -27,10 +27,10 @@ interface RespostaVencimentos {
 
 const POR_PAGINA = 10;
 
-const CONTADORES: { faixa: Faixa; rotulo: string; icone: typeof AlarmClock; cor: string; ativo: string }[] = [
-  { faixa: 'ATRASADAS', rotulo: 'Atrasadas', icone: AlarmClock, cor: 'text-perigo', ativo: 'border-perigo-borda bg-perigo-fundo' },
-  { faixa: 'HOJE', rotulo: 'Vencem hoje', icone: CalendarClock, cor: 'text-atencao', ativo: 'border-atencao-borda bg-atencao-fundo' },
-  { faixa: 'PROXIMOS_3', rotulo: 'Vencem nos próximos 3 dias', icone: CalendarDays, cor: 'text-info', ativo: 'border-info-borda bg-info-fundo' },
+const CONTADORES: { faixa: Faixa; rotulo: string; icone: typeof AlarmClock; cor: string; listra: string; ativo: string }[] = [
+  { faixa: 'ATRASADAS', rotulo: 'Atrasadas', icone: AlarmClock, cor: 'text-perigo', listra: 'faixa-perigo', ativo: 'border-perigo-borda bg-perigo-fundo' },
+  { faixa: 'HOJE', rotulo: 'Vencem hoje', icone: CalendarClock, cor: 'text-atencao', listra: 'faixa-atencao', ativo: 'border-atencao-borda bg-atencao-fundo' },
+  { faixa: 'PROXIMOS_3', rotulo: 'Vencem nos próximos 3 dias', icone: CalendarDays, cor: 'text-info', listra: 'faixa-info', ativo: 'border-info-borda bg-info-fundo' },
 ];
 
 const TITULO_LISTA: Record<Faixa | 'TODAS', string> = {
@@ -62,14 +62,16 @@ export function Vencimentos({ escopo }: { escopo: 'carteira' | 'escritorio' }) {
   return (
     <section className="mb-6" aria-label="Aviso de vencimento" data-testid="faixa-vencimentos">
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-        {CONTADORES.map(({ faixa: f, rotulo, icone: Icone, cor, ativo }) => (
+        {CONTADORES.map(({ faixa: f, rotulo, icone: Icone, cor, listra, ativo }) => (
           <button
             key={f}
             type="button"
             aria-pressed={faixa === f}
             onClick={() => escolher(f)}
             className={cx(
-              'flex items-center gap-3 rounded-xl border px-4 py-3 text-left transition-colors hover:border-borda-forte',
+              'faixa-topo flex items-center gap-3 rounded-xl border px-4 py-3 text-left transition-colors hover:border-borda-forte',
+              // D294: faixa fina no topo (só no tema claro), na cor do ícone
+              c[f] > 0 ? listra : 'faixa-neutra',
               faixa === f ? ativo : 'border-borda bg-superficie',
             )}
             data-testid={`contador-${f}`}

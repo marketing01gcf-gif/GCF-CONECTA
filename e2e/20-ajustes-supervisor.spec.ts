@@ -456,7 +456,7 @@ test.describe.serial('Ajustes do supervisor', () => {
     const fundoDaPagina = () => page.evaluate<string>('getComputedStyle(document.body).backgroundColor');
     const salvo = () => page.evaluate<string | null>('localStorage.getItem("gcf:tema")');
     const ESCURO = 'rgb(11, 18, 32)';
-    const CLARO = 'rgb(229, 234, 241)'; // D281: fundo do tema claro #e5eaf1 (cinza-azulado suave; antes #f3f6fa)
+    const CLARO = 'rgb(238, 244, 251)'; // D294: fundo do tema claro #eef4fb (azul bem claro; antes #e5eaf1, D281)
 
     // Quem nunca escolheu continua no escuro de sempre
     await entrar(page, 'gestor@gcf.local');

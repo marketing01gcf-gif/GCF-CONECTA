@@ -196,7 +196,7 @@ export function Layout() {
       to={item.para}
       end={item.fim}
       className={({ isActive }) =>
-        cx('flex min-w-0 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium', isActive || item.ativoEm?.test(local.pathname) ? 'bg-destaque-suave text-destaque ring-1 ring-destaque/30 ring-inset' : 'text-texto-secundario hover:bg-superficie-elevada hover:text-texto')
+        cx('flex min-w-0 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium', isActive || item.ativoEm?.test(local.pathname) ? 'bg-menu-ativo text-destaque ring-1 ring-destaque/30 ring-inset' : 'text-texto-secundario hover:bg-menu-hover hover:text-texto')
       }
     >
       <span className="shrink-0">{item.icone}</span>
@@ -209,7 +209,7 @@ export function Layout() {
     <button
       type="button"
       onClick={() => sair(interno ? ROTA_LOGIN.EQUIPE : ROTA_LOGIN.CLIENTE)}
-      className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-texto-secundario hover:bg-superficie-elevada"
+      className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-texto-secundario hover:bg-menu-hover"
       data-testid="menu-sair"
     >
       <LogOut className={i} /> Sair
@@ -258,7 +258,7 @@ export function Layout() {
   return (
     <div className="com-barra-inferior min-h-screen lg:flex">
       {/* Menu lateral — desktop: coluna fixa da altura da tela; o menu rola sozinho e a página rola sozinha */}
-      <div className="hidden w-64 shrink-0 border-r border-borda bg-superficie lg:block">
+      <div className="hidden w-64 shrink-0 border-r border-borda bg-menu lg:block">
         <aside className="sticky top-0 flex h-dvh flex-col" data-testid="menu-lateral">
           <Marca interno={interno} />
           {menu}
