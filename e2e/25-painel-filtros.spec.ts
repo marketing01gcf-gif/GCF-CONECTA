@@ -1,10 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
-import { entrar, print } from './apoio';
+import { abrirVerMais, entrar, print } from './apoio';
 
 /**
  * Ajustes de 10/12 — item 5 (D266–D268): Painel de apuração com filtros escondíveis e sem repetição
  * (dados SINTÉTICOS do seed).
  * - "Filtros" (com a quantidade em uso) mostra e esconde o painel; começa escondido; a escolha fica no navegador.
+ *   Na gestão (D301) o botão é "Mais filtros": Responsável e Rotina ficam à vista e a quantidade conta só o que está dentro.
  * - Saíram as repetições: filtro "Status" (= cartões), "Novos arquivos", "Aguardando cliente" e "Pronto para envio"
  *   (= cartões) e a opção "Todas" de atrasadas (= cartão "Atrasadas").
  * - Links antigos com esses filtros na URL continuam funcionando e aparecem em "Filtros em uso".
@@ -38,8 +39,10 @@ test.describe.serial('Painel: filtros escondíveis e sem repetição', () => {
     for (const rotulo of ['Novos arquivos', 'Aguardando cliente', 'Pronto para envio']) await expect(painel.getByRole('checkbox', { name: rotulo, exact: true })).toHaveCount(0);
     const atrasadas = painel.getByLabel('Atrasadas por');
     await expect(atrasadas.locator('option')).toHaveText(['Atrasadas: qualquer motivo', 'Atrasadas por documentação do cliente', 'Atrasadas internamente']);
-    // Os cartões cobrem cada status (inclusive "Confirmadas", antes só no número do cartão "Disponíveis / confirmadas")
+    // Os cartões cobrem cada status: 6 à vista e os outros em "Ver mais situações" (D301)
     const cartoes = page.getByTestId('cartoes-painel');
+    await expect(cartoes.locator('button[aria-pressed]')).toHaveCount(6);
+    await abrirVerMais(page, 'situacoes');
     for (const rotulo of ['Docs pendentes', 'Novos arquivos', 'Docs em análise', 'Em apuração', 'Programadas', 'Prontos para envio', 'Disponíveis', 'Confirmadas', 'Atrasadas']) await expect(cartoes.getByRole('button', { name: new RegExp(rotulo) }).first()).toBeVisible();
     await print(page, '306-painel-filtros-abertos');
 
@@ -48,14 +51,19 @@ test.describe.serial('Painel: filtros escondíveis e sem repetição', () => {
     await expect(page.getByTestId('painel-filtros')).toBeHidden();
   });
 
-  test('cartão vira filtro em uso (com a quantidade no botão) e sai pelo ✕', async ({ page }) => {
+  test('cartão vira filtro em uso e sai pelo ✕; o botão "Mais filtros" conta só os filtros de dentro dele', async ({ page }) => {
     await entrar(page, 'gestor@gcf.local');
     await page.goto('/interno/painel?competencia=2026-11');
     await page.getByTestId('cartoes-painel').getByRole('button', { name: /Docs pendentes/ }).click();
     await expect(page).toHaveURL(/status=AGUARDANDO_CLIENTE/);
     const emUso = page.getByTestId('filtros-em-uso');
     await expect(emUso.getByTestId('filtro-em-uso')).toHaveText(['Aguardando cliente']);
+    // O cartão está à vista: não entra na contagem do botão; um filtro de dentro dele entra
+    await expect(page.getByTestId('filtros-em-uso-contagem')).toHaveCount(0);
+    await page.goto('/interno/painel?competencia=2026-11&status=AGUARDANDO_CLIENTE&comDivergencia=true');
     await expect(page.getByTestId('filtros-em-uso-contagem')).toHaveText('1');
+    await emUso.getByRole('button', { name: 'Remover filtro: Com divergência' }).click();
+    await expect(page.getByTestId('filtros-em-uso-contagem')).toHaveCount(0);
     await emUso.getByRole('button', { name: 'Remover filtro: Aguardando cliente' }).click();
     await expect(page).not.toHaveURL(/status=/);
     await expect(page.getByTestId('filtros-em-uso')).toHaveCount(0);

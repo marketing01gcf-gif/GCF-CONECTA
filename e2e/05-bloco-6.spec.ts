@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { abrirFichaEmpresa, entrar, print } from './apoio';
+import { abrirFichaEmpresa, abrirVerMais, entrar, print } from './apoio';
 
 /**
  * Roteiro de revisão do Bloco 6 — calendário preventivo:
@@ -120,6 +120,7 @@ test.describe.serial('Bloco 6 — calendário preventivo, preferências e feriad
   test('administrador: preferência na ficha da Alfa (com histórico de não atendidas) e alteração que recalcula', async ({ page }) => {
     await entrar(page, 'admin@gcf.local');
     await abrirFichaEmpresa(page, 'Alfa', 'Empresa Alfa Comércio Ltda');
+    await abrirVerMais(page, 'ficha-preferencia'); // D306: seção recolhida da ficha
     const cartao = page.getByTestId('ficha-preferencia');
     await expect(cartao).toContainText('Receber até o dia 10');
     await expect(cartao).toContainText('O financeiro programa os pagamentos no dia 10');

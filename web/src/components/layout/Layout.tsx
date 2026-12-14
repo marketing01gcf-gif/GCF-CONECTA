@@ -41,6 +41,7 @@ import { AvisosAoEntrar } from '../avisosAoEntrar';
 import { AvisosObrigatoriosCliente } from '../avisosCliente';
 import { BarraInferior, useNaoLidas } from './barraInferior';
 import { OpcoesTema, SeletorTema } from '../seletorTema';
+import { useGestao } from '../verMais';
 import { consultaDeOutraEmpresa, escolherEmpresaAtual, salvarEmpresaAtual } from '../../lib/empresaAtual';
 import type { EmpresaAcesso } from '../../lib/tipos';
 import { podeVerEmBreve } from '../../pages/interno/EmBreve';
@@ -124,6 +125,8 @@ export function Layout() {
   }, [empresaAtual]);
 
   const i = 'h-4 w-4';
+  const gestao = useGestao();
+  const [emBreveAberto, setEmBreveAberto] = useState(false);
   const perfilInterno = sessao?.usuario.perfilInterno ?? null;
   const secoes: SecaoMenu[] = [];
   // Cliente com 2 ou mais empresas: visão do grupo (no menu lateral e na folha do celular)
@@ -216,15 +219,38 @@ export function Layout() {
     </button>
   );
 
+  // D299 — os módulos "Em breve" ficam recolhidos no fim da seção (abertos quando a tela deles está aberta)
+  const itensDaSecao = (s: SecaoMenu) => {
+    const emBreve = s.itens.filter((x) => x.emBreve);
+    if (emBreve.length === 0) return s.itens.map(link);
+    const aberto = emBreveAberto || emBreve.some((x) => local.pathname.startsWith(x.para));
+    return (
+      <>
+        {s.itens.filter((x) => !x.emBreve).map(link)}
+        <button
+          type="button"
+          onClick={() => setEmBreveAberto(!aberto)}
+          aria-expanded={aberto}
+          className="flex items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium text-texto-secundario hover:bg-menu-hover hover:text-texto"
+          data-testid="menu-em-breve"
+        >
+          <ChevronDown className={cx(i, 'shrink-0 transition-transform', !aberto && '-rotate-90')} aria-hidden />
+          Em breve ({emBreve.length})
+        </button>
+        {aberto && emBreve.map(link)}
+      </>
+    );
+  };
+
   // Rolagem própria do menu (altura da tela): rola até o último item e não "empurra" a página quando chega ao fim
-  const menu = (
+  const montarMenu = (lista: SecaoMenu[]) => (
     <nav className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain p-3" aria-label="Menu principal" data-testid="menu-principal">
-      {secoes
+      {lista
         .filter((s) => s.itens.length > 0)
         .map((s, n) => (
           <div key={s.titulo ?? `secao-${n}`} className={cx('flex flex-col gap-0.5', n > 0 && 'mt-3 border-t border-borda pt-3')} data-testid="menu-secao">
             {s.titulo && <p className="px-3 pb-1 text-[11px] font-semibold tracking-wide text-texto-terciario uppercase">{s.titulo}</p>}
-            {s.itens.map(link)}
+            {itensDaSecao(s)}
           </div>
         ))}
       <div className="mt-auto flex flex-col gap-0.5 border-t border-borda pt-3" data-testid="menu-conta">
@@ -233,6 +259,10 @@ export function Layout() {
       </div>
     </nav>
   );
+  const menu = montarMenu(secoes);
+  // D299 — folha do "Menu" da gestão no celular: sem o que já está na barra de baixo (Gestão, Painel e Empresas)
+  const NA_BARRA = ['/interno/gestao', '/interno/painel', '/interno/empresas'];
+  const menuDaFolha = gestao ? montarMenu(secoes.map((s) => ({ ...s, itens: s.itens.filter((x) => !NA_BARRA.includes(x.para)) }))) : menu;
 
   // Folha do "Menu" do CLIENTE no celular: só o que não está na barra de baixo (Início, Documentos e Calendário
   // já estão lá; sem empresa aberta, o "Início" da barra já é "Minhas empresas"). A gaveta do tablet e o menu lateral
@@ -256,7 +286,8 @@ export function Layout() {
   const primeiroNome = (sessao?.usuario.nome ?? '').trim().split(/\s+/)[0] ?? '';
 
   return (
-    <div className="com-barra-inferior min-h-screen lg:flex">
+    // data-area: ajustes visuais só da área de gestão (index.css, D300)
+    <div className="com-barra-inferior min-h-screen lg:flex" data-area={gestao ? 'gestao' : undefined}>
       {/* Menu lateral — desktop: coluna fixa da altura da tela; o menu rola sozinho e a página rola sozinha */}
       <div className="hidden w-64 shrink-0 border-r border-borda bg-menu lg:block">
         <aside className="sticky top-0 flex h-dvh flex-col" data-testid="menu-lateral">
@@ -266,7 +297,7 @@ export function Layout() {
       </div>
 
       {/* Menu em gaveta — abaixo de 1024 px (fecha com Esc, clique fora e ao navegar; foco preso enquanto aberta) */}
-      <Gaveta aberto={menuAberto} aoFechar={fecharMenu} rotulo="Menu" className="lg:hidden">
+      <Gaveta aberto={menuAberto} aoFechar={fecharMenu} rotulo="Menu" className={cx('lg:hidden', gestao && 'gaveta-menu')}>
         <div className="flex items-center justify-between pr-3">
           <Marca interno={interno} />
           <button type="button" onClick={fecharMenu} className="inline-flex items-center justify-center rounded-md p-2 text-texto-secundario hover:bg-superficie-elevada" aria-label="Fechar menu">
@@ -277,7 +308,7 @@ export function Layout() {
       </Gaveta>
 
       {/* Celular: o "Menu" da barra inferior abre as outras opções numa folha que sobe de baixo (equipe: o menu inteiro) */}
-      <Gaveta aberto={folhaAberta} aoFechar={fecharFolha} rotulo="Menu" lado="baixo" className="md:hidden" testid="folha-menu">
+      <Gaveta aberto={folhaAberta} aoFechar={fecharFolha} rotulo="Menu" lado="baixo" className={cx('md:hidden', gestao && 'gaveta-menu')} testid="folha-menu">
         <div className="flex items-center justify-between border-b border-borda py-1 pr-3 pl-5">
           <p className="text-sm font-semibold text-texto">Menu</p>
           <button type="button" onClick={fecharFolha} className="inline-flex items-center justify-center rounded-md p-2 text-texto-secundario hover:bg-superficie-elevada" aria-label="Fechar menu">
@@ -286,7 +317,7 @@ export function Layout() {
         </div>
         {interno ? (
           <>
-            {menu}
+            {menuDaFolha}
             <div className="border-t border-borda">
               <OpcoesTema />
             </div>

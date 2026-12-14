@@ -6,7 +6,7 @@ import { api } from '../../lib/api';
 import { useAuth } from '../../auth/AuthContext';
 import { formatarCnpj, formatarData, formatarDataHora } from '../../lib/formato';
 import { descreverPreferencia, ROTULO_ORIGEM_DATA_RECOMENDADA, ROTULO_PERFIL_EXTERNO, ROTULO_REGIME, type PerfilExterno } from '@shared/dominio';
-import { Abas, Alerta, Badge, Botao, CabecalhoPagina, Cartao, Carregando, EstadoErro, EstadoVazio, ItemDefinicao, TabelaResponsiva, useToast } from '../../components/ui';
+import { Abas, Alerta, Badge, Botao, CabecalhoPagina, Cartao, Carregando, EstadoErro, EstadoVazio, ItemDefinicao, SemMoldura, TabelaResponsiva, useToast } from '../../components/ui';
 import { BadgeStatusVinculo } from '../../components/status';
 import { FormEmpresa, type EmpresaInterna } from './Empresas';
 import { ModalAcaoVinculo, ModalConvite, type VinculoInterno } from './Vinculos';
@@ -14,7 +14,8 @@ import { Auditoria } from './Auditoria';
 import { AbaRotinasEmpresa } from './rotinas/AbaRotinasEmpresa';
 import { AbaHistoricoEmpresa } from './rotinas/AbaHistoricoEmpresa';
 import { AbaArquivosEmpresa } from './documentos/AbaArquivosEmpresa';
-import { CartaoMovimentoEmpresa } from '../../components/movimento';
+import { CartaoMovimentoEmpresa, useMovimentoEmpresa } from '../../components/movimento';
+import { SecaoRecolhida, useGestao } from '../../components/verMais';
 import { TabelaHistoricoResponsabilidade, type ItemHistoricoResponsabilidade } from '../../components/responsabilidade';
 import { BotaoRedefinirSenha } from '../../components/redefinirSenha';
 
@@ -31,6 +32,7 @@ type Aba = 'dados' | 'usuarios' | 'rotinas' | 'historico' | 'arquivos' | 'audito
 export function EmpresaFicha() {
   const { id } = useParams();
   const { tem } = useAuth();
+  const gestao = useGestao();
   const [aba, setAba] = useState<Aba>('dados');
   const [editando, setEditando] = useState(false);
   const { data: e, isLoading, error, refetch } = useQuery({ queryKey: ['interno', 'empresa', id], queryFn: () => api.get<Ficha>(`/interno/empresas/${id}`) });
@@ -84,7 +86,7 @@ export function EmpresaFicha() {
         <div className="space-y-5">
         <Cartao>
           {/* Razão social, CNPJ, regime, inscrições, município/UF e responsável fiscal ficam no cabeçalho da ficha (sem repetir aqui) */}
-          <dl className="grid gap-4 sm:grid-cols-3">
+          <dl className={gestao ? 'grid grid-cols-2 gap-4 sm:grid-cols-3' : 'grid gap-4 sm:grid-cols-3'}>
             <ItemDefinicao rotulo="Nome fantasia">{e.nomeFantasia ?? '—'}</ItemDefinicao>
             <ItemDefinicao rotulo="Grupo empresarial">
               {e.grupo ? (
@@ -97,7 +99,7 @@ export function EmpresaFicha() {
             </ItemDefinicao>
             <ItemDefinicao rotulo="Responsável do grupo">{e.grupo ? (e.grupo.responsavelFiscal?.nome ?? 'não definido') : '—'}</ItemDefinicao>
             <ItemDefinicao rotulo="Cadastrada em">{formatarData(e.criadoEm)}</ItemDefinicao>
-            <ItemDefinicao rotulo="E-mails de contato" className="sm:col-span-3">
+            <ItemDefinicao rotulo="E-mails de contato" className={gestao ? 'col-span-2 sm:col-span-3' : 'sm:col-span-3'}>
               <span data-testid="ficha-emails-contato">
                 {(e.emailsContato ?? []).length ? (e.emailsContato ?? []).join(', ') : '—'}
               </span>
@@ -112,9 +114,15 @@ export function EmpresaFicha() {
             </Alerta>
           )}
         </Cartao>
-        <CartaoMovimentoEmpresa empresaId={e.id} />
-        <PreferenciaEntregaEmpresa empresa={e} podeEditar={tem('empresa.gerenciar')} aoEditar={() => setEditando(true)} />
-        <HistoricoResponsabilidadeEmpresa empresaId={e.id} />
+        {gestao ? (
+          <SecoesDaFicha empresa={e} podeEditar={tem('empresa.gerenciar')} aoEditar={() => setEditando(true)} />
+        ) : (
+          <>
+            <CartaoMovimentoEmpresa empresaId={e.id} />
+            <PreferenciaEntregaEmpresa empresa={e} podeEditar={tem('empresa.gerenciar')} aoEditar={() => setEditando(true)} />
+            <HistoricoResponsabilidadeEmpresa empresaId={e.id} />
+          </>
+        )}
         </div>
       )}
       {aba === 'usuarios' && <AbaUsuarios empresa={e} />}
@@ -135,6 +143,36 @@ export function EmpresaFicha() {
   );
 }
 
+/** D306 — na gestão, movimento, preferência e histórico ficam recolhidos, com o resumo na própria linha. */
+function SecoesDaFicha({ empresa: e, podeEditar, aoEditar }: { empresa: Ficha; podeEditar: boolean; aoEditar: () => void }) {
+  const movimento = useMovimentoEmpresa(e.id).data;
+  const descricao = descreverPreferencia(e.preferenciaEntregaTipo, e.preferenciaEntregaValor);
+  return (
+    <div className="space-y-2">
+      <SecaoRecolhida
+        id="ficha-movimento"
+        nivel={2}
+        titulo="Movimento"
+        resumo={movimento?.alerta && movimento.sequencia ? <Badge cor="ambar">Sem movimento há {movimento.sequencia.meses} meses</Badge> : movimento ? 'Sem alerta' : undefined}
+      >
+        <SemMoldura>
+          <CartaoMovimentoEmpresa empresaId={e.id} />
+        </SemMoldura>
+      </SecaoRecolhida>
+      <SecaoRecolhida id="ficha-preferencia" nivel={2} titulo="Preferência de recebimento" resumo={descricao ? `Receber ${descricao}` : 'Regra geral'}>
+        <SemMoldura>
+          <PreferenciaEntregaEmpresa empresa={e} podeEditar={podeEditar} aoEditar={aoEditar} />
+        </SemMoldura>
+      </SecaoRecolhida>
+      <SecaoRecolhida id="ficha-responsabilidade" nivel={2} titulo="Histórico de responsabilidade">
+        <SemMoldura>
+          <HistoricoResponsabilidadeEmpresa empresaId={e.id} />
+        </SemMoldura>
+      </SecaoRecolhida>
+    </div>
+  );
+}
+
 /**
  * Cabeçalho da ficha (visível em todas as abas): CNPJ, regime, inscrições estadual e municipal, município/UF e
  * responsável fiscal — a razão social é o título da página. "—" quando o dado não foi informado.
@@ -142,10 +180,12 @@ export function EmpresaFicha() {
  */
 function CabecalhoEmpresa({ empresa: e }: { empresa: Ficha }) {
   const valor = 'text-sm font-semibold text-texto sm:text-base [overflow-wrap:anywhere]';
+  const gestao = useGestao();
   return (
     <dl className="mb-5 grid grid-cols-2 gap-x-4 gap-y-3 rounded-xl border border-borda bg-superficie p-4 shadow-xs sm:grid-cols-3 xl:grid-cols-6" data-testid="cabecalho-empresa">
       <ItemDefinicao rotulo="CNPJ" className="col-span-2 sm:col-span-1">
-        <span className={`${valor} font-mono`}>{formatarCnpj(e.cnpj)}</span>
+        {/* Na gestão, o CNPJ não quebra de linha */}
+        <span className={gestao ? 'text-sm font-semibold whitespace-nowrap text-texto' : `${valor} font-mono`}>{formatarCnpj(e.cnpj)}</span>
       </ItemDefinicao>
       <ItemDefinicao rotulo="Regime">
         <span className={valor}>{ROTULO_REGIME[e.regime] ?? e.regime}</span>

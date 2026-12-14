@@ -5,7 +5,8 @@ import { FileArchive, FileCheck2, FileWarning, FolderOpen, Files, Upload } from 
 import { api, enviarFormulario, ErroApi, mensagemErro, qs } from '../../lib/api';
 import { formatarDataHora, formatarTamanho } from '../../lib/formato';
 import type { Paginado } from '../../lib/tipos';
-import { Abas, Alerta, Badge, Botao, CabecalhoPagina, Cartao, TabelaResponsiva, cx, type CorBadge } from '../../components/ui';
+import { Abas, Alerta, Badge, Botao, CabecalhoPagina, Cartao, Dica, TabelaResponsiva, cx, type CorBadge } from '../../components/ui';
+import { SecaoRecolhida, useGestao } from '../../components/verMais';
 import { CartaoResumo } from '../cliente/Dashboard';
 
 type Resultado = 'IDENTIFICADO' | 'CONFERENCIA' | 'INCOMPATIVEL' | 'DUPLICADO' | 'INVALIDO' | 'IGNORADO' | 'JA_IMPORTADO' | 'SEM_EMPRESA' | 'NAO_ENVIADO';
@@ -59,7 +60,43 @@ const POR_ENVIO = 10;
 
 type Modo = 'pasta' | 'arquivos' | 'zip';
 
+/** D304 — lote na gestão: a soma do que ficou para resolver; a conta aberta vai no detalhe da linha. */
+function LinhaLoteGestao({ l }: { l: Lote }) {
+  const resolver = l.conferencia + l.semEmpresa + l.duplicados;
+  const conta: [string, number][] = [
+    ['Na conferência', l.conferencia],
+    ['Sem empresa cadastrada', l.semEmpresa],
+    ['Em conflito', l.duplicados],
+    ['Já importados', l.jaImportados],
+  ];
+  return (
+    <tr>
+      <td>
+        {l.nome ?? '—'} {l.status === 'ABERTO' && <Badge cor="ambar">Em andamento</Badge>}
+        <p className="text-xs text-texto-secundario">
+          {formatarDataHora(l.criadoEm)} · {l.enviadoPor?.nome ?? (l.origem === 'API' ? 'Integração' : '—')}
+        </p>
+      </td>
+      <td className="tabular-nums">{l.totalArquivos}</td>
+      <td className="tabular-nums">{l.identificados}</td>
+      <td className="whitespace-nowrap tabular-nums">
+        {resolver}{' '}
+        <Dica
+          rotulo={`Detalhe do lote ${l.nome ?? ''}`.trim()}
+          texto={conta.map(([rotulo, n]) => (
+            <span key={rotulo} className="flex justify-between gap-3">
+              <span>{rotulo}</span>
+              <span className="tabular-nums">{n}</span>
+            </span>
+          ))}
+        />
+      </td>
+    </tr>
+  );
+}
+
 export function ImportacaoDocumentos() {
+  const gestao = useGestao();
   const [modo, setModo] = useState<Modo>('pasta');
   const [arquivos, setArquivos] = useState<File[]>([]);
   const [zip, setZip] = useState<File | null>(null);
@@ -140,11 +177,17 @@ export function ImportacaoDocumentos() {
   const visiveis = (resultados ?? []).filter((r) => !filtro || r.resultado === filtro);
   const alternar = (r: Resultado) => setFiltro(filtro === r ? '' : r);
 
+  const regraDoNome = (
+    <p className="text-xs text-texto-secundario">
+      Nome esperado: <span className="font-mono">PREFIXO_CNPJ_AAAA-MM.pdf</span> (prefixos em <Link to="/interno/padroes-documento" className="link">Padrões de nome</Link>). A subpasta pode ter qualquer nome (ex.: a pasta da automação, <span className="font-mono">RAZÃO SOCIAL - MM.AAAA</span>). Tudo o que for identificado entra como <strong>aguardando conferência</strong> e só aparece ao cliente depois de alguém da equipe conferir e clicar em “Publicar para o cliente” (<Link to="/interno/conferencia?aba=guias" className="link">Conferência › Guias para publicar</Link>). A mesma guia importada de novo não duplica (“Já importado”). Arquivos não identificados, inválidos, em conflito ou incompatíveis vão para a <Link to="/interno/conferencia?aba=documentos&origem=DOCUMENTO" className="link">Conferência</Link>.
+    </p>
+  );
+
   return (
     <>
       <CabecalhoPagina
         titulo="Importar documentos"
-        subtitulo="Envie a pasta com os documentos produzidos (ex.: Fiscal/Simples Nacional/2026/10/<CNPJ>/SN_DAS_<CNPJ>_2026-10.pdf). O portal identifica empresa, rotina e competência pelo nome e pela pasta, confere o conteúdo do PDF e prepara as entregas — nada fica visível ao cliente antes de você disponibilizar."
+        subtitulo={gestao ? 'O portal identifica empresa, rotina e competência pelo nome do arquivo e pela pasta.' : "Envie a pasta com os documentos produzidos (ex.: Fiscal/Simples Nacional/2026/10/<CNPJ>/SN_DAS_<CNPJ>_2026-10.pdf). O portal identifica empresa, rotina e competência pelo nome e pela pasta, confere o conteúdo do PDF e prepara as entregas — nada fica visível ao cliente antes de você disponibilizar."}
       />
       <div className="grid gap-5 lg:grid-cols-3">
         <Cartao titulo="1. Documentos">
@@ -227,9 +270,7 @@ export function ImportacaoDocumentos() {
               </div>
             )}
             {erro && <Alerta tipo="erro">{erro}</Alerta>}
-            <p className="text-xs text-texto-secundario">
-              Nome esperado: <span className="font-mono">PREFIXO_CNPJ_AAAA-MM.pdf</span> (prefixos em <Link to="/interno/padroes-documento" className="link">Padrões de nome</Link>). A subpasta pode ter qualquer nome (ex.: a pasta da automação, <span className="font-mono">RAZÃO SOCIAL - MM.AAAA</span>). Tudo o que for identificado entra como <strong>aguardando conferência</strong> e só aparece ao cliente depois de alguém da equipe conferir e clicar em “Publicar para o cliente” (<Link to="/interno/conferencia?aba=guias" className="link">Conferência › Guias para publicar</Link>). A mesma guia importada de novo não duplica (“Já importado”). Arquivos não identificados, inválidos, em conflito ou incompatíveis vão para a <Link to="/interno/conferencia?aba=documentos&origem=DOCUMENTO" className="link">Conferência</Link>.
-            </p>
+            {!gestao && regraDoNome}
           </div>
         </Cartao>
 
@@ -258,16 +299,39 @@ export function ImportacaoDocumentos() {
                   {conta('SEM_EMPRESA')} arquivo(s) de empresa(s) que não existe(m) no portal. Nada foi cadastrado automaticamente: cadastre a empresa (se for do escritório) e use “Reprocessar” na Conferência.
                 </Alerta>
               )}
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
-                <CartaoResumo rotulo="Identificados" valor={conta('IDENTIFICADO')} icone={<FileCheck2 />} cor="verde" ativo={filtro === 'IDENTIFICADO'} aoClicar={() => alternar('IDENTIFICADO')} />
-                <CartaoResumo rotulo="Conferência" valor={conta('CONFERENCIA')} icone={<FileWarning />} cor="ambar" ativo={filtro === 'CONFERENCIA'} aoClicar={() => alternar('CONFERENCIA')} />
-                <CartaoResumo rotulo="Incompatíveis" valor={conta('INCOMPATIVEL')} icone={<FileWarning />} cor="vermelho" ativo={filtro === 'INCOMPATIVEL'} aoClicar={() => alternar('INCOMPATIVEL')} />
-                <CartaoResumo rotulo="Já importados" valor={conta('JA_IMPORTADO')} icone={<Files />} cor="cinza" ativo={filtro === 'JA_IMPORTADO'} aoClicar={() => alternar('JA_IMPORTADO')} />
-                <CartaoResumo rotulo="Sem empresa" valor={conta('SEM_EMPRESA')} icone={<FileWarning />} cor="vermelho" ativo={filtro === 'SEM_EMPRESA'} aoClicar={() => alternar('SEM_EMPRESA')} />
-                <CartaoResumo rotulo="Em conflito" valor={conta('DUPLICADO')} icone={<Files />} cor="ambar" ativo={filtro === 'DUPLICADO'} aoClicar={() => alternar('DUPLICADO')} />
-                <CartaoResumo rotulo="Inválidos" valor={conta('INVALIDO') + conta('NAO_ENVIADO')} icone={<FileWarning />} cor="vermelho" ativo={filtro === 'INVALIDO'} aoClicar={() => alternar('INVALIDO')} />
-                <CartaoResumo rotulo="Ignorados" valor={conta('IGNORADO')} icone={<Files />} cor="cinza" ativo={filtro === 'IGNORADO'} aoClicar={() => alternar('IGNORADO')} />
-              </div>
+              {/* D304 — gestão: só os resultados que aconteceram neste lote */}
+              {gestao && (
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {(
+                    [
+                      ['Identificados', 'IDENTIFICADO', conta('IDENTIFICADO'), <FileCheck2 key="i" />, 'verde'],
+                      ['Conferência', 'CONFERENCIA', conta('CONFERENCIA'), <FileWarning key="i" />, 'ambar'],
+                      ['Incompatíveis', 'INCOMPATIVEL', conta('INCOMPATIVEL'), <FileWarning key="i" />, 'vermelho'],
+                      ['Sem empresa', 'SEM_EMPRESA', conta('SEM_EMPRESA'), <FileWarning key="i" />, 'vermelho'],
+                      ['Em conflito', 'DUPLICADO', conta('DUPLICADO'), <Files key="i" />, 'ambar'],
+                      ['Inválidos', 'INVALIDO', conta('INVALIDO') + conta('NAO_ENVIADO'), <FileWarning key="i" />, 'vermelho'],
+                      ['Já importados', 'JA_IMPORTADO', conta('JA_IMPORTADO'), <Files key="i" />, 'cinza'],
+                      ['Ignorados', 'IGNORADO', conta('IGNORADO'), <Files key="i" />, 'cinza'],
+                    ] as const
+                  )
+                    .filter(([, id, valor]) => valor > 0 || id === 'IDENTIFICADO')
+                    .map(([rotulo, id, valor, icone, cor]) => (
+                      <CartaoResumo key={id} rotulo={rotulo} valor={valor} icone={icone} cor={cor} ativo={filtro === id} aoClicar={() => alternar(id)} />
+                    ))}
+                </div>
+              )}
+              {!gestao && (
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+                  <CartaoResumo rotulo="Identificados" valor={conta('IDENTIFICADO')} icone={<FileCheck2 />} cor="verde" ativo={filtro === 'IDENTIFICADO'} aoClicar={() => alternar('IDENTIFICADO')} />
+                  <CartaoResumo rotulo="Conferência" valor={conta('CONFERENCIA')} icone={<FileWarning />} cor="ambar" ativo={filtro === 'CONFERENCIA'} aoClicar={() => alternar('CONFERENCIA')} />
+                  <CartaoResumo rotulo="Incompatíveis" valor={conta('INCOMPATIVEL')} icone={<FileWarning />} cor="vermelho" ativo={filtro === 'INCOMPATIVEL'} aoClicar={() => alternar('INCOMPATIVEL')} />
+                  <CartaoResumo rotulo="Já importados" valor={conta('JA_IMPORTADO')} icone={<Files />} cor="cinza" ativo={filtro === 'JA_IMPORTADO'} aoClicar={() => alternar('JA_IMPORTADO')} />
+                  <CartaoResumo rotulo="Sem empresa" valor={conta('SEM_EMPRESA')} icone={<FileWarning />} cor="vermelho" ativo={filtro === 'SEM_EMPRESA'} aoClicar={() => alternar('SEM_EMPRESA')} />
+                  <CartaoResumo rotulo="Em conflito" valor={conta('DUPLICADO')} icone={<Files />} cor="ambar" ativo={filtro === 'DUPLICADO'} aoClicar={() => alternar('DUPLICADO')} />
+                  <CartaoResumo rotulo="Inválidos" valor={conta('INVALIDO') + conta('NAO_ENVIADO')} icone={<FileWarning />} cor="vermelho" ativo={filtro === 'INVALIDO'} aoClicar={() => alternar('INVALIDO')} />
+                  <CartaoResumo rotulo="Ignorados" valor={conta('IGNORADO')} icone={<Files />} cor="cinza" ativo={filtro === 'IGNORADO'} aoClicar={() => alternar('IGNORADO')} />
+                </div>
+              )}
               <Cartao titulo={`Resultado por arquivo (${resultados.length})`} semPadding>
                 <TabelaResponsiva>
                   <table className="tabela">
@@ -302,46 +366,74 @@ export function ImportacaoDocumentos() {
               </Cartao>
             </>
           )}
-          <Cartao titulo="Lotes recentes" semPadding>
-            {(lotes.data?.itens ?? []).length === 0 ? (
-              <p className="px-4 py-6 text-center text-sm text-texto-secundario">Nenhum lote enviado ainda.</p>
-            ) : (
-              <TabelaResponsiva>
-                <table className="tabela">
-                  <thead>
-                    <tr>
-                      <th>Enviado em</th>
-                      <th>Lote</th>
-                      <th>Por</th>
-                      <th>Arquivos</th>
-                      <th>Identificados</th>
-                      <th>Conferência</th>
-                      <th>Já importados</th>
-                      <th>Sem empresa</th>
-                      <th>Em conflito</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-borda">
-                    {lotes.data!.itens.map((l) => (
-                      <tr key={l.id}>
-                        <td className="text-xs whitespace-nowrap">{formatarDataHora(l.criadoEm)}</td>
-                        <td>
-                          {l.nome ?? '—'} {l.status === 'ABERTO' && <Badge cor="ambar">Em andamento</Badge>}
-                        </td>
-                        <td className="text-sm">{l.enviadoPor?.nome ?? (l.origem === 'API' ? 'Integração' : '—')}</td>
-                        <td className="text-center">{l.totalArquivos}</td>
-                        <td className="text-center">{l.identificados}</td>
-                        <td className="text-center">{l.conferencia}</td>
-                        <td className="text-center">{l.jaImportados}</td>
-                        <td className="text-center">{l.semEmpresa}</td>
-                        <td className="text-center">{l.duplicados}</td>
+          {gestao && (
+            <>
+              <SecaoRecolhida id="lotes" titulo="Lotes recentes" total={lotes.data?.itens.length ?? 0}>
+                <TabelaResponsiva>
+                  <table className="tabela">
+                    <thead>
+                      <tr>
+                        <th data-rotulo="">Lote</th>
+                        <th>Arquivos</th>
+                        <th>Identificados</th>
+                        <th>Para resolver</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </TabelaResponsiva>
-            )}
-          </Cartao>
+                    </thead>
+                    <tbody className="divide-y divide-borda">
+                      {(lotes.data?.itens ?? []).map((l) => (
+                        <LinhaLoteGestao key={l.id} l={l} />
+                      ))}
+                    </tbody>
+                  </table>
+                </TabelaResponsiva>
+              </SecaoRecolhida>
+              <SecaoRecolhida id="regra-nome" titulo="Como nomear os arquivos">
+                <div className="p-4">{regraDoNome}</div>
+              </SecaoRecolhida>
+            </>
+          )}
+          {!gestao && (
+            <Cartao titulo="Lotes recentes" semPadding>
+              {(lotes.data?.itens ?? []).length === 0 ? (
+                <p className="px-4 py-6 text-center text-sm text-texto-secundario">Nenhum lote enviado ainda.</p>
+              ) : (
+                <TabelaResponsiva>
+                  <table className="tabela">
+                    <thead>
+                      <tr>
+                        <th>Enviado em</th>
+                        <th>Lote</th>
+                        <th>Por</th>
+                        <th>Arquivos</th>
+                        <th>Identificados</th>
+                        <th>Conferência</th>
+                        <th>Já importados</th>
+                        <th>Sem empresa</th>
+                        <th>Em conflito</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-borda">
+                      {lotes.data!.itens.map((l) => (
+                        <tr key={l.id}>
+                          <td className="text-xs whitespace-nowrap">{formatarDataHora(l.criadoEm)}</td>
+                          <td>
+                            {l.nome ?? '—'} {l.status === 'ABERTO' && <Badge cor="ambar">Em andamento</Badge>}
+                          </td>
+                          <td className="text-sm">{l.enviadoPor?.nome ?? (l.origem === 'API' ? 'Integração' : '—')}</td>
+                          <td className="text-center">{l.totalArquivos}</td>
+                          <td className="text-center">{l.identificados}</td>
+                          <td className="text-center">{l.conferencia}</td>
+                          <td className="text-center">{l.jaImportados}</td>
+                          <td className="text-center">{l.semEmpresa}</td>
+                          <td className="text-center">{l.duplicados}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </TabelaResponsiva>
+              )}
+            </Cartao>
+          )}
         </div>
       </div>
     </>

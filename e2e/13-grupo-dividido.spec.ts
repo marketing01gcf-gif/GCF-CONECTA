@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { abrirFichaEmpresa, entrar, print } from './apoio';
+import { abrirFichaEmpresa, abrirVerMais, entrar, print } from './apoio';
 
 /**
  * 8.5 — Grupo dividido: as três saídas do alerta de conflito de responsabilidade.
@@ -31,6 +31,7 @@ test.describe.serial('8.5 — Grupo dividido: manter, reorganizar ou continuar m
     await expect(page.getByText('A troca foi cancelada: o grupo continua com o fiscal atual.')).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveCount(0);
 
+    await abrirVerMais(page, 'ficha-responsabilidade'); // D306: histórico recolhido na ficha
     const linha = page.getByRole('row', { name: /Grupo mantido/ });
     await expect(linha).toContainText(`Troca para Bruno Fiscal cancelada: o ${GRUPO} continua com Ana Fiscal.`);
     await expect(linha).toContainText('Gabriela Gestora');

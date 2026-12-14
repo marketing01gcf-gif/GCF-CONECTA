@@ -8,6 +8,7 @@ import { escolherEmpresaAtual } from '../../lib/empresaAtual';
 import { formatarCnpj, formatarDataHora } from '../../lib/formato';
 import type { Notificacao, Paginado } from '../../lib/tipos';
 import { ItensDoAviso, lerItensDoAviso, useEnriquecimentoDoAviso } from '../../components/itensDoAviso';
+import { useGestao } from '../../components/verMais';
 import { Botao, CabecalhoPagina, Carregando, Checkbox, cx, EstadoErro, EstadoVazio, Paginacao } from '../../components/ui';
 
 /**
@@ -20,6 +21,7 @@ export function Notificacoes() {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const { sessao } = useAuth();
+  const gestao = useGestao();
   const cliente = sessao?.usuario.tipo === 'EXTERNO';
   const empresas = sessao?.empresas ?? [];
   const empresa = cliente ? escolherEmpresaAtual(empresas) : null;
@@ -46,7 +48,7 @@ export function Notificacoes() {
         subtitulo={
           cliente && empresa
             ? `${empresa.razaoSocial} · CNPJ ${formatarCnpj(empresa.cnpj)}${data ? ` · ${data.naoLidas} não lida(s)` : ''}`
-            : data
+            : data && !gestao // D305 — na gestão, o número já está no sino
               ? `${data.naoLidas} não lida(s)`
               : undefined
         }
@@ -64,7 +66,7 @@ export function Notificacoes() {
           Os avisos são mostrados por empresa. Escolha uma empresa no seletor do topo para ver os avisos dela; aqui aparecem só os avisos gerais da sua conta.
         </p>
       )}
-      <div className="rounded-xl border border-borda bg-superficie">
+      <div className={gestao ? 'sombra-suave overflow-hidden rounded-2xl border border-borda bg-superficie' : 'rounded-xl border border-borda bg-superficie'}>
         {isLoading ? (
           <Carregando />
         ) : error ? (

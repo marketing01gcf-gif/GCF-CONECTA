@@ -99,6 +99,7 @@ export function ListaPorEmpresa({
   selecao,
   mostrarCompetencia,
   cabecalhoSelecao,
+  titulo,
 }: {
   itens: LinhaPainel[];
   mostrarResponsavel: boolean;
@@ -106,6 +107,8 @@ export function ListaPorEmpresa({
   /** Lista com várias competências (faixa de vencimento): mostra a competência ao lado da rotina */
   mostrarCompetencia?: boolean;
   cabecalhoSelecao?: ReactNode;
+  /** D298 — título na mesma linha de "Abrir todas" (Gestão do escritório) */
+  titulo?: ReactNode;
 }) {
   const grupos = useMemo(() => {
     const m = new Map<string, LinhaPainel[]>();
@@ -135,7 +138,8 @@ export function ListaPorEmpresa({
 
   return (
     <>
-      <div className="flex justify-end border-b border-borda px-3 py-1.5">
+      <div className={titulo ? 'flex flex-wrap items-center justify-between gap-2 rounded-t-2xl border-b border-borda bg-cabecalho-tabela py-1.5 pr-3 pl-4' : 'flex justify-end border-b border-borda px-3 py-1.5'}>
+        {titulo}
         <Botao tamanho="sm" variante="fantasma" onClick={() => setAbertas(todasAbertas ? new Set() : new Set(grupos.map((g) => g[0].empresa.id)))} data-testid="abrir-todas-empresas">
           {todasAbertas ? 'Fechar todas' : 'Abrir todas'}
         </Botao>

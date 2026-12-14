@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { calcularDigitosCnpj, formatarCnpj } from '../shared/cnpj';
-import { abrirFiltros, entrar, print } from './apoio';
+import { entrar, print } from './apoio';
 
 /** CNPJ SINTÉTICO (raiz inventada + dígitos calculados) para a empresa criada no teste. */
 const CNPJ_NOVO = (() => {
@@ -33,8 +33,7 @@ test.describe.serial('Empresas: número da empresa e filtro por grupo', () => {
     await print(page, '296-empresas-busca-pelo-numero');
     await page.getByPlaceholder('Número, razão social, fantasia ou CNPJ').fill('');
 
-    // Filtro "Grupo": só as empresas do grupo escolhido (item 4: o filtro fica dentro de "Filtros", que começa escondido)
-    await abrirFiltros(page);
+    // Filtro "Grupo": só as empresas do grupo escolhido (D302: na gestão o filtro fica à vista, ao lado da busca)
     const grupo = page.getByLabel('Grupo', { exact: true });
     await expect(grupo.locator('option')).toContainText(['Todos os grupos', 'Grupo Exemplo Participações', 'Grupo Saúde Integrada', 'Sem grupo']);
     await grupo.selectOption({ label: 'Grupo Saúde Integrada' });

@@ -62,6 +62,14 @@ export async function abrirFiltros(page: Page) {
   await expect(page.getByTestId('painel-filtros')).toBeVisible();
 }
 
+/** D297 — área do gestor: abre uma seção recolhida ("Ver mais") ou um botão "Ver mais ...", se ainda estiver fechado. */
+export async function abrirVerMais(page: Page, id: string) {
+  const botao = page.getByTestId(`ver-mais-${id}`);
+  await expect(botao).toBeVisible();
+  if ((await botao.getAttribute('aria-expanded')) !== 'true') await botao.click();
+  await expect(botao).toHaveAttribute('aria-expanded', 'true');
+}
+
 /** Abre a ficha de uma empresa pela busca da lista de empresas. */
 export async function abrirFichaEmpresa(page: Page, busca: string, razaoSocial: string) {
   await page.goto('/interno/empresas');

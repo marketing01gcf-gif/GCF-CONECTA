@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { entrar, print } from './apoio';
+import { abrirVerMais, entrar, print } from './apoio';
 
 /**
  * Roteiro de revisão do Bloco 7 — painéis e indicadores:
@@ -65,30 +65,32 @@ test.describe.serial('Bloco 7 — painéis e indicadores', () => {
     await print(page, '91-fiscal1-carteira-botao-direto');
   });
 
-  test('gestor: entra na "Gestão do escritório" (todo o escritório: reconciliação, carteiras dos fiscais, situação, atrasos e grupos)', async ({ page }) => {
+  test('gestor: entra na "Gestão do escritório" (indicadores no topo; reconciliação, carteiras, situação, atrasos e grupos em "Ver mais")', async ({ page }) => {
     await entrar(page, 'gestor@gcf.local');
     await expect(page).toHaveURL(/\/interno\/gestao$/);
     await expect(page.getByRole('heading', { name: 'Gestão do escritório', exact: true })).toBeVisible();
     await expect(page.getByTestId('cabecalho-usuario')).toHaveText('Gabriela · Gestor(a)');
-    await expect(page.getByText(/^Todo o escritório · competência/)).toBeVisible();
     // A tela é sempre do escritório: "Somente minha carteira" fica no Painel de apuração
     await expect(page.getByLabel('Somente minha carteira')).toHaveCount(0);
     const api = await visaoApi(page);
     expect(api.gestao).not.toBeNull();
 
+    // D298: os quadros de acompanhamento ficam em "Ver mais", recolhidos
     const gestao = page.getByTestId('visao-gestao');
+    await expect(gestao.getByTestId('reconciliacao')).toHaveCount(0);
+    for (const secao of ['reconciliacao', 'situacao', 'carteiras', 'grupos']) await abrirVerMais(page, secao);
+    if (api.gestao.inadimplencia.guias > 0) await abrirVerMais(page, 'vencidas');
     await expect(gestao.getByTestId('reconciliacao')).toBeVisible();
     await expect(gestao.getByTestId('empresas-por-situacao')).toContainText('Com atraso');
-    await expect(gestao.getByRole('heading', { name: /^Carteiras dos fiscais — competência/ })).toBeVisible();
+    await expect(gestao.getByRole('heading', { name: /^Carteiras dos fiscais/ })).toBeVisible();
     const carga = gestao.getByTestId('carga-por-fiscal');
     await expect(carga.getByRole('link', { name: 'Ana Fiscal' })).toBeVisible();
     await expect(carga.getByRole('link', { name: 'Bruno Fiscal' })).toBeVisible();
     if (api.gestao.inadimplencia.guias > 0) await expect(gestao.getByTestId('inadimplencia-empresa').first()).toBeVisible();
-    await expect(gestao.getByTestId('grupo-dividido').first()).toContainText('Dividido');
-    // Os números da apuração não se repetem aqui: ficam no Painel, com link
-    const pendencias = page.getByTestId('visao-operacao');
-    await expect(pendencias.getByRole('heading', { name: 'Pendências do dia' })).toBeVisible();
-    await expect(pendencias.getByRole('link', { name: 'Painel de apuração' })).toBeVisible();
+    await expect(gestao.getByTestId('grupo-dividido').first()).toBeVisible();
+    // Os números da apuração não se repetem aqui: ficam no Painel ("Concluídas em ..." leva para lá)
+    await expect(page.getByTestId('visao-operacao').getByRole('heading', { name: 'Para resolver' })).toBeVisible();
+    await expect(page.getByTestId('indicador-concluidas')).toHaveAttribute('href', /^\/interno\/painel/);
     await expect(cartao(page, 'Apurações pendentes')).toHaveCount(0);
     await print(page, '92-gestor-gestao-do-escritorio');
 
@@ -105,8 +107,8 @@ test.describe.serial('Bloco 7 — painéis e indicadores', () => {
   test('administrador: indicadores do processo (evidência, disponibilização, visualização, pagamento, data recomendada e divergências)', async ({ page }) => {
     await entrar(page, 'admin@gcf.local');
     await page.goto('/interno/indicadores');
+    await abrirVerMais(page, 'indicadores-processo'); // D307: fora dos indicadores principais, em seção recolhida
     const secao = page.getByTestId('indicadores-processo');
-    await expect(secao.getByRole('heading', { name: 'Processo: evidência, entrega e pagamento' })).toBeVisible();
     for (const rotulo of ['Evidência identificada', 'Identificação → disponibilização', 'Visualização pelo cliente', 'Pagamentos informados até o vencimento', 'Data recomendada atendida', 'Divergências na competência'])
       await expect(secao.getByText(rotulo, { exact: true }).first()).toBeVisible(); // a legenda do gráfico repete alguns nomes
     await print(page, '93-admin-indicadores-processo');

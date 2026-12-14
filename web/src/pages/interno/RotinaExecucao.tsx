@@ -7,13 +7,14 @@ import { useAuth } from '../../auth/AuthContext';
 import { formatarCnpj, formatarData, formatarDataHora, formatarMoeda, parseMoeda } from '../../lib/formato';
 import { ROTULO_ORIGEM_DATA_RECOMENDADA, ROTULO_STATUS_ROTINA, ROTULO_TIPO_ENTREGA, TIPOS_ENTREGA, type AlertaVencimento, type StatusRotina, type TipoEntrega } from '@shared/dominio';
 import { ROTULO_ETAPA, type Etapa } from '@shared/etapa';
-import { Alerta, Badge, Botao, CabecalhoPagina, Campo, CampoSelect, CampoTexto, Cartao, Carregando, Checkbox, EstadoErro, EstadoVazio, ItemDefinicao, Modal, TabelaResponsiva, useToast } from '../../components/ui';
+import { Alerta, Badge, Botao, CabecalhoPagina, Campo, CampoSelect, CampoTexto, Cartao, Carregando, Checkbox, EstadoErro, EstadoVazio, ItemDefinicao, Modal, SemMoldura, TabelaResponsiva, useToast } from '../../components/ui';
 import { BadgeAtrasada, BadgeEtapa, BadgeEvidencia, BadgeSituacaoGestor, BadgeStatusRotina } from '../../components/status';
 import { CartaoMovimentoRotina, type MovimentoCompetenciaInfo } from '../../components/movimento';
 import { LinhaDoTempoEntrega, ModalDisponibilizarEntrega, OpcaoSubstituirGuia, type EntregaPronta, type GuiaValida, type RastreioEntrega } from '../../components/entregas';
 import { PagamentoGuiaInterno, type PagamentoInterno } from '../../components/pagamentos';
 import { ListaDivergenciasRotina, type Divergencia } from '../../components/divergencias';
 import { AcoesArquivo, AreaUpload, ListaArquivosSelecionados, type ArquivoInfo } from '../../components/arquivos';
+import { BotaoVerMais, GrupoDeSecoes, SecaoRecolhida, useGestao, useRecolhida } from '../../components/verMais';
 import { useEquipe } from './Empresas';
 import { SolicitacoesRotina } from './documentos/SolicitacoesRotina';
 import { AvisosAoCliente, LeituraClienteItem, type LeituraCliente } from '../../components/leituraCliente';
@@ -93,6 +94,9 @@ export function RotinaExecucao() {
   const [editarDatas, setEditarDatas] = useState(false);
   const [cancelar, setCancelar] = useState<string | null>(null);
   const [disponibilizar, setDisponibilizar] = useState<EntregaPronta | null>(null);
+  // D306 — na gestão: cada informação num lugar só e o secundário em "Ver mais"
+  const gestao = useGestao();
+  const [maisDados, alternarMaisDados] = useRecolhida('rotina-dados');
   const chaveQuery = ['interno', 'rotina', id];
   const { data: r, isLoading, error, refetch } = useQuery({ queryKey: chaveQuery, queryFn: () => api.get<DetalheInterno>(`/interno/rotinas/${id}`) });
   const equipe = useEquipe();
@@ -117,6 +121,36 @@ export function RotinaExecucao() {
   const podePublicar = r.podeOperar && tem('entrega.publicar');
   const prontas = r.entregas.filter((e) => e.prontaParaEnvio);
   const aguardandoConferencia = r.entregas.filter((e) => e.aguardandoConferencia);
+  const podeMudarStatus = r.podeOperar && tem('rotina.alterarStatus');
+  const retrocessos = r.transicoes.filter((t) => t.retrocesso);
+  const botoesRetrocesso = (
+    <div className="flex flex-wrap gap-2">
+      {retrocessos.map((t) => (
+        <Botao key={t.para} variante="secundario" tamanho="sm" onClick={() => setTransicao(t)}>
+          {t.rotulo}
+        </Botao>
+      ))}
+    </div>
+  );
+  const historico = (
+    <TabelaResponsiva>
+      <ul className="divide-y divide-borda text-sm">
+        {[...r.historico].reverse().map((h) => (
+          <li key={h.id} className="px-4 py-2">
+            <p className="font-medium text-texto">
+              {h.de ? `${ROTULO_STATUS_ROTINA[h.de as StatusRotina]} → ` : ''}
+              {ROTULO_STATUS_ROTINA[h.para as StatusRotina]}
+            </p>
+            <p className="text-xs text-texto-secundario">
+              {formatarDataHora(h.criadoEm)} · {ROTULO_ATOR[h.ator]}
+              {h.usuario && ` (${h.usuario.nome})`}
+            </p>
+            {h.justificativa && <p className="mt-0.5 text-xs text-texto-secundario italic">“{h.justificativa}”</p>}
+          </li>
+        ))}
+      </ul>
+    </TabelaResponsiva>
+  );
   const guiasValidas: GuiaValida[] = r.entregas.filter((e) => e.tipo === 'GUIA' && e.disponibilizadaEm && !e.canceladaEm && !e.substituidaEm);
 
   return (
@@ -159,7 +193,7 @@ export function RotinaExecucao() {
 
       <div className="grid gap-5 lg:grid-cols-3">
         <div className="space-y-5 lg:col-span-2">
-          {r.podeOperar && tem('rotina.alterarStatus') && r.transicoes.length > 0 && (
+          {podeMudarStatus && r.transicoes.length > (gestao ? retrocessos.length : 0) && (
             <Cartao titulo="Andamento">
               <div className="flex flex-wrap gap-2">
                 {r.transicoes
@@ -169,30 +203,22 @@ export function RotinaExecucao() {
                       {t.para === 'EM_ANDAMENTO' ? 'Iniciar apuração' : `Mover para "${t.rotulo}"`}
                     </Botao>
                   ))}
-                {podePublicar && (
+                {podePublicar && !gestao && (
                   <Botao variante="sucesso" icone={<Upload className="h-4 w-4" />} onClick={() => setPublicar(true)}>
                     Publicar entrega
                   </Botao>
                 )}
               </div>
-              {r.transicoes.some((t) => t.retrocesso) && (
+              {retrocessos.length > 0 && !gestao && (
                 <div className="mt-3 border-t border-borda pt-3">
                   <p className="mb-2 text-xs font-medium tracking-wide text-texto-secundario uppercase">Reabrir / retroceder (exige justificativa)</p>
-                  <div className="flex flex-wrap gap-2">
-                    {r.transicoes
-                      .filter((t) => t.retrocesso)
-                      .map((t) => (
-                        <Botao key={t.para} variante="secundario" tamanho="sm" onClick={() => setTransicao(t)}>
-                          {t.rotulo}
-                        </Botao>
-                      ))}
-                  </div>
+                  {botoesRetrocesso}
                 </div>
               )}
               {r.status === 'AGUARDANDO_CLIENTE' && <p className="mt-3 text-xs text-texto-secundario">A rotina avança sozinha para “Documentos em análise” quando o cliente envia todos os documentos obrigatórios.</p>}
             </Cartao>
           )}
-          {r.podeOperar && !r.transicoes.length && podePublicar && (
+          {r.podeOperar && !r.transicoes.length && podePublicar && !gestao && (
             <Botao variante="sucesso" icone={<Upload className="h-4 w-4" />} onClick={() => setPublicar(true)}>
               Publicar entrega
             </Botao>
@@ -205,7 +231,8 @@ export function RotinaExecucao() {
             semPadding
             acoes={podePublicar && <Botao tamanho="sm" variante="sucesso" icone={<Upload className="h-4 w-4" />} onClick={() => setPublicar(true)}>Publicar entrega</Botao>}
           >
-            {aguardandoConferencia.length > 0 && (
+            {/* Na gestão, o selo e o botão de cada entrega já dizem isto */}
+            {aguardandoConferencia.length > 0 && !gestao && (
               <div className="border-b border-borda px-4 py-2" data-testid="alerta-aguardando-conferencia">
                 <Alerta tipo="aviso">
                   {aguardandoConferencia.length} guia(s) importada(s) <strong>aguardando conferência</strong>: não aparece(m) ao cliente nem gera(m) aviso até alguém da equipe conferir e publicar para o cliente.
@@ -220,7 +247,7 @@ export function RotinaExecucao() {
                 </Alerta>
               </div>
             )}
-            {prontas.length > 0 && (
+            {prontas.length > 0 && !gestao && (
               <div className="border-b border-borda px-4 py-2">
                 <Alerta tipo="info">
                   {prontas.length} entrega(s) <strong>pronta(s) para envio</strong>: identificada(s), mas ainda não visível(is) ao cliente.
@@ -301,19 +328,22 @@ export function RotinaExecucao() {
             )}
           </Cartao>
 
-          <AvisosAoCliente leituras={r.leiturasCliente} />
+          {!gestao && <AvisosAoCliente leituras={r.leiturasCliente} />}
 
-          <Observacoes r={r} aoSalvar={atualizar} />
+          {!gestao && <Observacoes r={r} aoSalvar={atualizar} />}
         </div>
 
         <div className="space-y-5">
-          {r.movimento && <CartaoMovimentoRotina rotinaId={r.id} movimento={r.movimento} podeAlterar={r.podeOperar && tem('rotina.alterarStatus')} aoAlterar={() => refetch()} />}
+          {r.movimento && !gestao && <CartaoMovimentoRotina rotinaId={r.id} movimento={r.movimento} podeAlterar={r.podeOperar && tem('rotina.alterarStatus')} aoAlterar={() => refetch()} />}
           <Cartao titulo="Evidência e entrega">
             <dl className="space-y-3">
-              <ItemDefinicao rotulo="Etapa real">
-                <BadgeEtapa etapa={r.etapa} />
-                <p className="mt-1 text-xs text-texto-secundario">{ROTULO_ETAPA[r.etapa]}: calculada pela evidência, entrega e pagamento — não pelo "concluído" de outro sistema.</p>
-              </ItemDefinicao>
+              {/* Na gestão, a etapa fica só no topo da tela */}
+              {!gestao && (
+                <ItemDefinicao rotulo="Etapa real">
+                  <BadgeEtapa etapa={r.etapa} />
+                  <p className="mt-1 text-xs text-texto-secundario">{ROTULO_ETAPA[r.etapa]}: calculada pela evidência, entrega e pagamento — não pelo "concluído" de outro sistema.</p>
+                </ItemDefinicao>
+              )}
               <ItemDefinicao rotulo="Evidência (documento)">
                 <BadgeEvidencia evidencia={r.evidencia} />
                 {r.evidenciaAtualizadaEm && <span className="ml-1 text-xs text-texto-secundario">desde {formatarDataHora(r.evidenciaAtualizadaEm)}</span>}
@@ -344,8 +374,12 @@ export function RotinaExecucao() {
                   (r.responsavel?.nome ?? '—')
                 )}
               </ItemDefinicao>
-              <ItemDefinicao rotulo="Responsável fiscal da empresa">{r.empresa.responsavelFiscal?.nome ?? '—'}</ItemDefinicao>
-              <ItemDefinicao rotulo="Início previsto (prazo do cliente)">{formatarData(r.inicioPrevisto)}</ItemDefinicao>
+              {(!gestao || maisDados) && (
+                <>
+                  <ItemDefinicao rotulo="Responsável fiscal da empresa">{r.empresa.responsavelFiscal?.nome ?? '—'}</ItemDefinicao>
+                  <ItemDefinicao rotulo="Início previsto (prazo do cliente)">{formatarData(r.inicioPrevisto)}</ItemDefinicao>
+                </>
+              )}
               <ItemDefinicao rotulo="Data recomendada de entrega (interna)">
                 <span data-testid="data-recomendada">{formatarData(r.dataRecomendada)}</span>
                 {r.dataRecomendadaOrigem && <span className="ml-1 text-xs text-texto-secundario">({ROTULO_ORIGEM_DATA_RECOMENDADA[r.dataRecomendadaOrigem]})</span>}
@@ -354,12 +388,14 @@ export function RotinaExecucao() {
                     Preferência não atendida
                   </Badge>
                 )}
-                <p className="mt-1 text-xs text-texto-secundario">Meta para disponibilizar ao cliente; o cliente não vê esta data.</p>
+                {!gestao && <p className="mt-1 text-xs text-texto-secundario">Meta para disponibilizar ao cliente; o cliente não vê esta data.</p>}
               </ItemDefinicao>
-              <ItemDefinicao rotulo="Preferência de recebimento da empresa">
-                {r.preferenciaEntrega ? `Receber ${r.preferenciaEntrega}` : 'Sem preferência (vale a regra geral)'}
-                {r.empresa.preferenciaEntregaObservacao && <p className="mt-0.5 text-xs text-texto-secundario">{r.empresa.preferenciaEntregaObservacao}</p>}
-              </ItemDefinicao>
+              {(!gestao || maisDados) && (
+                <ItemDefinicao rotulo="Preferência de recebimento da empresa">
+                  {r.preferenciaEntrega ? `Receber ${r.preferenciaEntrega}` : 'Sem preferência (vale a regra geral)'}
+                  {r.empresa.preferenciaEntregaObservacao && <p className="mt-0.5 text-xs text-texto-secundario">{r.empresa.preferenciaEntregaObservacao}</p>}
+                </ItemDefinicao>
+              )}
               <ItemDefinicao rotulo="Prazo interno">
                 {formatarData(r.prazoInterno)}
                 {r.prazoInternoManual && <span className="ml-1 text-xs text-texto-secundario">(definido manualmente)</span>}
@@ -372,32 +408,59 @@ export function RotinaExecucao() {
                   </p>
                 )}
               </ItemDefinicao>
-              <ItemDefinicao rotulo="Disponibilizado em">{formatarDataHora(r.disponibilizadoEm)}</ItemDefinicao>
-              <ItemDefinicao rotulo="Confirmado pelo cliente em">{formatarDataHora(r.confirmadoEm)}</ItemDefinicao>
+              {(!gestao || maisDados) && (
+                <>
+                  <ItemDefinicao rotulo="Disponibilizado em">{formatarDataHora(r.disponibilizadoEm)}</ItemDefinicao>
+                  <ItemDefinicao rotulo="Confirmado pelo cliente em">{formatarDataHora(r.confirmadoEm)}</ItemDefinicao>
+                </>
+              )}
             </dl>
+            {gestao && <div className="mt-2 -ml-2"><BotaoVerMais aberto={maisDados} aoClicar={alternarMaisDados} rotulo="Ver mais dados" testid="ver-mais-rotina-dados" /></div>}
           </Cartao>
 
-          <Cartao titulo="Histórico de status" semPadding>
-            <TabelaResponsiva>
-              <ul className="divide-y divide-borda text-sm">
-                {[...r.historico].reverse().map((h) => (
-                  <li key={h.id} className="px-4 py-2">
-                    <p className="font-medium text-texto">
-                      {h.de ? `${ROTULO_STATUS_ROTINA[h.de as StatusRotina]} → ` : ''}
-                      {ROTULO_STATUS_ROTINA[h.para as StatusRotina]}
-                    </p>
-                    <p className="text-xs text-texto-secundario">
-                      {formatarDataHora(h.criadoEm)} · {ROTULO_ATOR[h.ator]}
-                      {h.usuario && ` (${h.usuario.nome})`}
-                    </p>
-                    {h.justificativa && <p className="mt-0.5 text-xs text-texto-secundario italic">“{h.justificativa}”</p>}
-                  </li>
-                ))}
-              </ul>
-            </TabelaResponsiva>
-          </Cartao>
+          {!gestao && (
+            <Cartao titulo="Histórico de status" semPadding>
+              {historico}
+            </Cartao>
+          )}
         </div>
       </div>
+
+      {gestao && (
+        <GrupoDeSecoes id="rotina-ver-mais" titulo="Ver mais">
+          <SecaoRecolhida id="rotina-observacoes" titulo="Observações" resumo={r.observacoesInternas || r.observacoesCliente ? 'Com anotação' : 'Nenhuma'} manterMontada>
+            <SemMoldura>
+              <Observacoes r={r} aoSalvar={atualizar} />
+            </SemMoldura>
+          </SecaoRecolhida>
+          {(r.leiturasCliente ?? []).length > 0 && (
+            <SecaoRecolhida id="rotina-avisos" titulo="Avisos ao cliente" resumo={`${r.leiturasCliente!.filter((l) => l.leituraConfirmadaEm).length} de ${r.leiturasCliente!.length} lido(s)`}>
+              <SemMoldura>
+                <AvisosAoCliente leituras={r.leiturasCliente} />
+              </SemMoldura>
+            </SecaoRecolhida>
+          )}
+          {r.movimento && (
+            <SecaoRecolhida
+              id="rotina-movimento"
+              titulo="Movimento na competência"
+              resumo={r.movimento.alerta ? <Badge cor="ambar">Sem movimento há {r.movimento.alerta.meses} meses</Badge> : r.movimento.semMovimento === true ? 'Sem movimento' : r.movimento.semMovimento === false ? 'Com movimento' : 'Sem informação'}
+            >
+              <SemMoldura>
+                <CartaoMovimentoRotina rotinaId={r.id} movimento={r.movimento} podeAlterar={r.podeOperar && tem('rotina.alterarStatus')} aoAlterar={() => refetch()} />
+              </SemMoldura>
+            </SecaoRecolhida>
+          )}
+          {podeMudarStatus && retrocessos.length > 0 && (
+            <SecaoRecolhida id="rotina-voltar" titulo="Reabrir ou voltar etapa" resumo="Exige justificativa">
+              <div className="p-4">{botoesRetrocesso}</div>
+            </SecaoRecolhida>
+          )}
+          <SecaoRecolhida id="rotina-historico" titulo="Histórico de status" total={r.historico.length}>
+            {historico}
+          </SecaoRecolhida>
+        </GrupoDeSecoes>
+      )}
 
       {transicao && <ModalTransicao rotinaId={r.id} transicao={transicao} aoFechar={() => setTransicao(null)} aoConcluir={atualizar} />}
       {publicar && <ModalPublicar rotina={r} guiasValidas={guiasValidas} aoFechar={() => setPublicar(false)} aoConcluir={() => refetch()} />}

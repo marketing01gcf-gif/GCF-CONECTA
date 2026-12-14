@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { calcularDigitosCnpj } from '../shared/cnpj';
-import { abrirFiltros, entrar, print } from './apoio';
+import { abrirFiltros, abrirVerMais, entrar, print } from './apoio';
 
 /**
  * 8.11 — Alerta de empresa sem movimento (dados SINTÉTICOS). Arquivo da automação: UTF-8 com BOM, ";",
@@ -27,6 +27,7 @@ test.describe('8.11 — empresa sem movimento', () => {
   test('gestor: Gestão do escritório e painel mostram a empresa sem movimento há 3+ meses', async ({ page }) => {
     await entrar(page, 'gestor@gcf.local');
     await page.goto('/interno/gestao?competencia=2026-11');
+    await abrirVerMais(page, 'sem-movimento'); // D298: seção recolhida de "Ver mais"
     const item = page.getByTestId('empresa-sem-movimento').filter({ hasText: SEED_ALERTA });
     await expect(item).toContainText('3 meses');
     await item.scrollIntoViewIfNeeded();

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { entrar, print } from './apoio';
+import { abrirVerMais, entrar, print } from './apoio';
 
 /**
  * Roteiro de revisão do Bloco 8.7 + 8.9:
@@ -39,6 +39,9 @@ test.describe.serial('Bloco 8.7 + 8.9 — GCF Conecta, vocabulário do documento
     await expect(page.locator('footer')).toContainText('GCF Conecta · Grupo Conceito Fiscal');
     await expect(page).toHaveTitle(/GCF Conecta$/);
 
+    // D299: os módulos que ainda não existem ficam recolhidos em "Em breve (N)"
+    await expect(menu(page).getByRole('link', { name: /^Parcelamentos/ })).toHaveCount(0);
+    await page.getByTestId('menu-principal').getByTestId('menu-em-breve').first().click();
     const parcelamentos = menu(page).getByRole('link', { name: /^Parcelamentos/ });
     const monitor = menu(page).getByRole('link', { name: /^Monitor de consistência/ });
     await expect(parcelamentos).toContainText('Em breve');
@@ -87,6 +90,7 @@ test.describe.serial('Bloco 8.7 + 8.9 — GCF Conecta, vocabulário do documento
     await entrar(page, 'gestor@gcf.local');
     await page.goto('/interno/gestao');
     const gestao = page.getByTestId('visao-gestao');
+    await abrirVerMais(page, 'vencidas'); // D298: seção recolhida de "Ver mais"
     await expect(gestao.getByRole('heading', { name: 'Guias vencidas sem informação de pagamento' })).toBeVisible();
     await expect(gestao.getByTestId('aviso-sem-informacao')).toHaveText(
       'O cliente ainda não informou o pagamento destas guias. A falta de informação não comprova que a guia não foi paga.',

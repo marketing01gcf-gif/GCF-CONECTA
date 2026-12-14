@@ -1,15 +1,17 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, ClipboardCheck, FileQuestion, MessageSquareWarning, Search } from 'lucide-react';
 import { REGIMES, ROTULO_REGIME, type Regime } from '@shared/dominio';
 import { api, mensagemErro, qs } from '../../../lib/api';
+import { useBuscaNaUrl } from '../../../lib/buscaNaUrl';
 import { formatarCnpj, formatarData, formatarDataHora, formatarTamanho } from '../../../lib/formato';
 import type { Paginado } from '../../../lib/tipos';
 import { chave, rotuloDeChave, useCompetencias } from '../../../lib/competencias';
 import { Abas, Alerta, Badge, Botao, CabecalhoPagina, CampoTexto, Carregando, Checkbox, cx, EstadoErro, EstadoVazio, Modal, Paginacao, PainelFiltros, useToast } from '../../../components/ui';
 import { BadgeStatusRotina } from '../../../components/status';
 import { AcoesArquivo, type ArquivoInfo } from '../../../components/arquivos';
+import { useGestao } from '../../../components/verMais';
 import { useAuth } from '../../../auth/AuthContext';
 import { FiltrosEmUso, regimeDaUrl, type FiltroEmUso } from '../Empresas';
 import { competenciaDaUrl, DocumentosPorTributacao } from './DocumentosPorTributacao';
@@ -54,7 +56,10 @@ export function FilaDocumentos() {
   const competencia = competenciaDaUrl(sp.get('competencia'));
   // D252: o Fiscal já vê só a carteira dele; o filtro é de Gestor e Administrador
   const minha = veTudo && sp.get('minhaCarteira') === 'true';
-  const [busca, setBusca] = useState('');
+  // D303 — na gestão: busca na URL, filtros principais à vista e o detalhe sem repetir o que já está na lista
+  const gestao = useGestao();
+  const [busca, setBusca] = useBuscaNaUrl(gestao);
+  const detalhe = useRef<HTMLDivElement>(null);
   const [pagina, setPagina] = useState(1);
   const [selecionado, setSelecionado] = useState<string | null>(null);
   const competencias = useCompetencias();
@@ -96,6 +101,33 @@ export function FilaDocumentos() {
     definir({ regime: '', competencia: '', minhaCarteira: '' });
   };
 
+  // Na tela o filtro se chama "Tributação"; o parâmetro continua `regime` (como no Painel e em Empresas)
+  const seletorTributacao = (
+    <select className="campo-input" aria-label="Tributação" value={regime} onChange={(e) => definir({ regime: e.target.value })}>
+      <option value="">Todas as tributações</option>
+      {REGIMES.map((r) => (
+        <option key={r} value={r}>
+          {ROTULO_REGIME[r]}
+        </option>
+      ))}
+    </select>
+  );
+  const seletorCompetencia = (
+    <select className="campo-input" aria-label="Competência" value={competencia} onChange={(e) => definir({ competencia: e.target.value })}>
+      <option value="">Todas as competências</option>
+      {(competencias.data ?? []).map((c) => (
+        <option key={c.id} value={chave(c)}>
+          {c.rotulo}
+        </option>
+      ))}
+    </select>
+  );
+  /** Com a lista em cima do detalhe (até 1023 px), escolher um item leva a tela até ele. */
+  const escolher = (id: string) => {
+    setSelecionado(id);
+    if (gestao && window.matchMedia('(max-width: 1023.98px)').matches) requestAnimationFrame(() => detalhe.current?.scrollIntoView({ block: 'start' }));
+  };
+
   return (
     <>
       <CabecalhoPagina titulo="Análise de documentos" />
@@ -114,36 +146,29 @@ export function FilaDocumentos() {
       ) : (
         <>
           <PainelFiltros
-            ativos={filtrosEmUso.length}
+            ativos={(gestao ? filtrosEmUso.filter((x) => x.chave === 'minhaCarteira') : filtrosEmUso).length}
             className="mb-3"
             sempreRecolhivel
             chaveArmazenamento={CHAVE_FILTROS}
+            rotulo={gestao ? 'Mais filtros' : undefined}
+            botaoDepois={gestao}
             aoLadoDoBotao={
-              <div className="relative w-full sm:w-80">
-                <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-texto-terciario" />
-                <input className="campo-input pl-9" placeholder="Número, razão social ou CNPJ" aria-label="Buscar empresa" value={busca} onChange={(e) => mudarBusca(e.target.value)} />
-              </div>
+              <>
+                <div className="relative w-full sm:w-80">
+                  <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-texto-terciario" />
+                  <input className="campo-input pl-9" placeholder="Número, razão social ou CNPJ" aria-label="Buscar empresa" value={busca} onChange={(e) => mudarBusca(e.target.value)} />
+                </div>
+                {gestao && <div className="min-w-32 flex-1 sm:max-w-56">{seletorTributacao}</div>}
+                {gestao && <div className="min-w-32 flex-1 sm:max-w-56">{seletorCompetencia}</div>}
+              </>
             }
           >
-            <div className="mb-3 grid gap-2 sm:grid-cols-2 lg:max-w-2xl">
-              {/* Na tela o filtro se chama "Tributação"; o parâmetro continua `regime` (como no Painel e em Empresas) */}
-              <select className="campo-input" aria-label="Tributação" value={regime} onChange={(e) => definir({ regime: e.target.value })}>
-                <option value="">Todas as tributações</option>
-                {REGIMES.map((r) => (
-                  <option key={r} value={r}>
-                    {ROTULO_REGIME[r]}
-                  </option>
-                ))}
-              </select>
-              <select className="campo-input" aria-label="Competência" value={competencia} onChange={(e) => definir({ competencia: e.target.value })}>
-                <option value="">Todas as competências</option>
-                {(competencias.data ?? []).map((c) => (
-                  <option key={c.id} value={chave(c)}>
-                    {c.rotulo}
-                  </option>
-                ))}
-              </select>
-            </div>
+            {!gestao && (
+              <div className="mb-3 grid gap-2 sm:grid-cols-2 lg:max-w-2xl">
+                {seletorTributacao}
+                {seletorCompetencia}
+              </div>
+            )}
             {veTudo && (
               <div className="mb-3">
                 <Checkbox rotulo="Somente minha carteira" checked={minha} onChange={(e) => definir({ minhaCarteira: e.target.checked ? 'true' : '' })} />
@@ -164,12 +189,12 @@ export function FilaDocumentos() {
               )}
             </div>
           ) : (
-            <div className="grid gap-4 lg:grid-cols-5">
+            <div className={cx('grid gap-4 lg:grid-cols-5', gestao && 'lg:items-start')}>
               <div className="rounded-xl border border-borda bg-superficie lg:col-span-2">
                 <ul className="max-h-[70vh] divide-y divide-borda overflow-y-auto">
                   {itens.map((i) => (
                     <li key={i.id}>
-                      <button type="button" onClick={() => setSelecionado(i.id)} className={cx('w-full px-4 py-3 text-left hover:bg-superficie-elevada', atual?.id === i.id && 'bg-destaque-suave hover:bg-destaque-suave')} data-testid="item-fila">
+                      <button type="button" onClick={() => escolher(i.id)} className={cx('w-full px-4 py-3 text-left hover:bg-superficie-elevada', atual?.id === i.id && 'bg-destaque-suave hover:bg-destaque-suave')} data-testid="item-fila">
                         <p className="truncate font-medium text-texto">{i.empresa.razaoSocial}</p>
                         {/* Item 4: CNPJ e tributação da empresa (mesma classe do Painel, D282) */}
                         <p className="dado-empresa break-words" data-testid="dado-empresa-fila">
@@ -187,7 +212,9 @@ export function FilaDocumentos() {
                 </ul>
                 <Paginacao pagina={pagina} porPagina={20} total={data!.total} aoMudar={setPagina} />
               </div>
-              <div className="lg:col-span-3">{atual && <PainelAnalise key={atual.id} item={atual} />}</div>
+              <div ref={detalhe} className={cx('lg:col-span-3', gestao && 'min-w-0 scroll-mt-20')}>
+                {atual && <PainelAnalise key={atual.id} item={atual} gestao={gestao} />}
+              </div>
             </div>
           )}
         </>
@@ -196,7 +223,7 @@ export function FilaDocumentos() {
   );
 }
 
-function PainelAnalise({ item }: { item: ItemFila }) {
+function PainelAnalise({ item, gestao }: { item: ItemFila; gestao: boolean }) {
   const atuais = item.arquivos.filter((a) => !a.substituido && !a.removido);
   const [previa, setPrevia] = useState<string | null>(atuais[0]?.id ?? null);
   const [complemento, setComplemento] = useState(false);
@@ -211,6 +238,7 @@ function PainelAnalise({ item }: { item: ItemFila }) {
     onError: (e) => toast('erro', mensagemErro(e)),
   });
   const arquivoPrevia = atuais.find((a) => a.id === previa);
+  const temPrevia = !!arquivoPrevia && PREVIA.test(arquivoPrevia.nome);
 
   return (
     <div className="space-y-3 rounded-xl border border-borda bg-superficie p-4">
@@ -219,7 +247,8 @@ function PainelAnalise({ item }: { item: ItemFila }) {
           <Link to={`/interno/empresas/${item.empresa.id}`} className="font-semibold link">
             {item.empresa.razaoSocial}
           </Link>
-          <p className="dado-empresa">{dadoEmpresa(item.empresa)}</p>
+          {/* Na gestão, o CNPJ e a tributação ficam só na lista */}
+          {!gestao && <p className="dado-empresa">{dadoEmpresa(item.empresa)}</p>}
           <p className="mt-1 text-sm">
             <strong>{item.titulo}</strong> — <Link to={`/interno/rotinas/${item.rotina.id}`} className="link">{item.rotina.nome} {item.competencia}</Link>
           </p>
@@ -235,7 +264,7 @@ function PainelAnalise({ item }: { item: ItemFila }) {
         {item.arquivos.map((a) => (
           <li key={a.id} className={cx('flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-1.5 text-sm', a.id === previa ? 'border-destaque/40 bg-destaque-suave' : 'border-borda', a.substituido && 'opacity-60')}>
             <button type="button" className="min-w-0 truncate text-left" onClick={() => setPrevia(a.id)} disabled={a.substituido}>
-              {a.nome} <span className="text-xs text-texto-terciario">({formatarTamanho(a.tamanho)}) · {a.enviadoPor} · {formatarDataHora(a.criadoEm)}</span>
+              {a.nome} <span className="text-xs text-texto-terciario">({formatarTamanho(a.tamanho)}) · {a.enviadoPor}{!(gestao && item.arquivos.length === 1) && <> · {formatarDataHora(a.criadoEm)}</>}</span>
               {a.substituido && <Badge className="ml-1">versão anterior</Badge>}
             </button>
             {!a.removido && <AcoesArquivo url={`/api/interno/arquivos/${a.id}`} nome={a.nome} compacto />}
@@ -243,7 +272,8 @@ function PainelAnalise({ item }: { item: ItemFila }) {
         ))}
       </ul>
 
-      <div className="h-[55vh] overflow-hidden rounded-lg border border-borda bg-superficie-elevada">
+      {/* Sem pré-visualização, a gestão não reserva a altura da tela */}
+      <div className={cx((temPrevia || !gestao) && 'h-[55vh]', 'overflow-hidden rounded-lg border border-borda bg-superficie-elevada')}>
         {arquivoPrevia && PREVIA.test(arquivoPrevia.nome) ? (
           /\.pdf$/i.test(arquivoPrevia.nome) ? (
             <iframe title={`Pré-visualização de ${arquivoPrevia.nome}`} src={`/api/interno/arquivos/${arquivoPrevia.id}?inline=1`} className="h-full w-full" />

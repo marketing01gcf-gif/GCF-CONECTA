@@ -132,7 +132,22 @@ export function Checkbox({ rotulo, className, ...props }: InputHTMLAttributes<HT
 }
 
 // ─────────── Estrutura ───────────
+/** D306 — cartão dentro de uma seção "Ver mais" (que já tem título e moldura): fica só o conteúdo e o botão dele. */
+const SemMolduraCtx = createContext(false);
+export function SemMoldura({ children }: { children: ReactNode }) {
+  return <SemMolduraCtx.Provider value={true}>{children}</SemMolduraCtx.Provider>;
+}
+
 export function Cartao({ titulo, acoes, children, className, semPadding }: { titulo?: ReactNode; acoes?: ReactNode; children: ReactNode; className?: string; semPadding?: boolean }) {
+  const semMoldura = useContext(SemMolduraCtx);
+  if (semMoldura) {
+    return (
+      <div className={className}>
+        {acoes && <div className="flex flex-wrap justify-end gap-2 px-4 pt-3">{acoes}</div>}
+        <div className={semPadding ? '' : 'p-4'}>{children}</div>
+      </div>
+    );
+  }
   return (
     <section className={cx('sombra-suave rounded-2xl border border-borda bg-superficie', className)}>
       {(titulo || acoes) && (
@@ -449,6 +464,8 @@ export function PainelFiltros({
   sempreRecolhivel = false,
   chaveArmazenamento,
   aoLadoDoBotao,
+  rotulo = 'Filtros',
+  botaoDepois = false,
 }: {
   children: ReactNode;
   ativos?: number;
@@ -459,6 +476,10 @@ export function PainelFiltros({
   chaveArmazenamento?: string;
   /** Conteúdo sempre à mostra ao lado do botão (ex.: a busca) */
   aoLadoDoBotao?: ReactNode;
+  /** D296 — "Mais filtros" quando os filtros principais já estão ao lado do botão */
+  rotulo?: string;
+  /** O botão vem depois do que está à mostra (busca e filtros principais primeiro) */
+  botaoDepois?: boolean;
 }) {
   const [aberto, setAberto] = useState(() => {
     if (!chaveArmazenamento) return false;
@@ -490,7 +511,7 @@ export function PainelFiltros({
       data-testid="botao-filtros"
     >
       <SlidersHorizontal className="h-4 w-4" aria-hidden />
-      Filtros
+      {rotulo}
       {ativos > 0 && (
         <span className="rounded-full bg-destaque px-1.5 text-xs font-semibold text-sobre-destaque" data-testid="filtros-em-uso-contagem" aria-label={`${ativos} em uso`}>
           {ativos}
@@ -503,8 +524,9 @@ export function PainelFiltros({
     <div className={className}>
       {aoLadoDoBotao ? (
         <div className="flex flex-wrap items-center gap-2">
-          {botao}
+          {!botaoDepois && botao}
           {aoLadoDoBotao}
+          {botaoDepois && botao}
         </div>
       ) : (
         botao

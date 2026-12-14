@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { AlarmClock, Building2, CheckCircle2, ClipboardCheck, FileSearch, FileUp, FolderInput, Hourglass, PackageCheck, Scale, Search, Send, X } from 'lucide-react';
@@ -11,6 +11,7 @@ import { Botao, CabecalhoPagina, Carregando, Checkbox, EstadoErro, EstadoVazio, 
 import { ModalDisponibilizarLote } from '../../components/entregas';
 import { CelulasRotinaSimples, ListaPorEmpresa } from '../../components/listaPorEmpresa';
 import { CartaoResumo } from '../cliente/Dashboard';
+import { BotaoVerMais, useGestao, useRecolhida } from '../../components/verMais';
 import { useEquipe } from './Empresas';
 
 interface RespostaPainel {
@@ -28,6 +29,58 @@ const CHAVE_FILTROS = 'gcf:painel:filtros';
 
 const PARAMS = ['competencia', 'tipoRotinaId', 'status', 'responsavelId', 'regime', 'minhaCarteira', 'novosArquivos', 'prazoDias', 'atrasadas', 'aguardandoCliente', 'prontoParaEnvio', 'documentoNaoLocalizado', 'comDivergencia', 'proximasDaRecomendada', 'reconciliacao', 'semMovimento', 'busca', 'ordenar'] as const;
 
+type ParamPainel = (typeof PARAMS)[number];
+type Situacao = { rotulo: string; valor: number; icone: ReactNode; cor: 'ambar' | 'azul' | 'indigo' | 'cinza' | 'marca' | 'verde' | 'vermelho'; filtro: Partial<Record<ParamPainel, string>>; ligado: boolean; ajuda?: string };
+
+/**
+ * D301 — Painel da gestão: 6 situações à vista e as outras em "Ver mais situações" (abertas se o filtro em uso for uma
+ * delas). Tocar de novo no cartão escolhido tira o filtro; o total de empresas e rotinas fica só acima da lista.
+ */
+function SituacoesGestao({
+  r,
+  f,
+  ativo,
+  filtroRapido,
+  outrasAbertas,
+  alternarOutras,
+}: {
+  r: NonNullable<RespostaPainel['resumo']>;
+  f: Record<ParamPainel, string>;
+  ativo: (m: Partial<Record<string, string>>) => boolean;
+  filtroRapido: (m: Partial<Record<ParamPainel, string>>) => void;
+  outrasAbertas: boolean;
+  alternarOutras: () => void;
+}) {
+  const ps = r.porStatus;
+  const porStatus = (status: StatusRotina, rotulo: string, icone: ReactNode, cor: Situacao['cor'], ajuda?: string): Situacao => ({ rotulo, valor: ps[status] ?? 0, icone, cor, filtro: { status }, ligado: ativo({ status }), ajuda });
+  const principais: Situacao[] = [
+    { rotulo: 'Atrasadas', valor: r.atrasadasCliente + r.atrasadasInterno, icone: <AlarmClock />, cor: 'vermelho', filtro: { atrasadas: 'TODAS' }, ligado: !!f.atrasadas, ajuda: `${r.atrasadasCliente} por documentação do cliente e ${r.atrasadasInterno} internas` },
+    { ...porStatus('AGUARDANDO_CLIENTE', 'Docs pendentes', <FileUp />, 'ambar', 'Aguardando documentos do cliente'), ligado: ativo({ status: 'AGUARDANDO_CLIENTE' }) || f.aguardandoCliente === 'true' },
+    { rotulo: 'Novos arquivos', valor: r.novosArquivos, icone: <FileSearch />, cor: 'azul', filtro: { novosArquivos: 'true' }, ligado: ativo({ novosArquivos: 'true' }), ajuda: 'Arquivo do cliente esperando a análise da equipe' },
+    porStatus('EM_ANDAMENTO', 'Em apuração', <Hourglass />, 'indigo'),
+    { rotulo: 'Prontos para envio', valor: r.prontosParaEnvio, icone: <Send />, cor: 'marca', filtro: { prontoParaEnvio: 'true' }, ligado: ativo({ prontoParaEnvio: 'true' }), ajuda: 'Documento preparado pela equipe, ainda não visível ao cliente' },
+    porStatus('DISPONIVEL', 'Disponíveis', <PackageCheck />, 'verde'),
+  ];
+  const outras: Situacao[] = [
+    porStatus('DOCUMENTOS_EM_ANALISE', 'Docs em análise', <ClipboardCheck />, 'azul'),
+    porStatus('PROGRAMADO', 'Programadas', <FolderInput />, 'cinza'),
+    porStatus('RECEBIMENTO_CONFIRMADO', 'Confirmadas', <CheckCircle2 />, 'verde', 'Recebimento confirmado pelo cliente'),
+  ];
+  const escondidaEmUso = outras.some((s) => s.ligado);
+  const abertas = outrasAbertas || escondidaEmUso;
+  const cartao = (s: Situacao) => <CartaoResumo key={s.rotulo} rotulo={s.rotulo} valor={s.valor} icone={s.icone} cor={s.cor} ativo={s.ligado} aoClicar={() => filtroRapido(s.ligado ? {} : s.filtro)} ajuda={s.ajuda} />;
+  return (
+    <div className="mb-3">
+      <div id="cartoes-painel" className="grid grid-cols-2 gap-2 md:grid-cols-3" data-testid="cartoes-painel">
+        {principais.map(cartao)}
+        {abertas && outras.map(cartao)}
+      </div>
+      {/* Com um dos escondidos em uso, continuam à mostra até tirar o filtro */}
+      {!escondidaEmUso && <BotaoVerMais aberto={abertas} aoClicar={alternarOutras} rotulo={`Ver mais situações (${outras.length})`} controla="cartoes-painel" testid="ver-mais-situacoes" />}
+    </div>
+  );
+}
+
 export function Painel() {
   const [sp, setSp] = useSearchParams();
   const [pagina, setPagina] = useState(1);
@@ -35,6 +88,8 @@ export function Painel() {
   const [selecionadas, setSelecionadas] = useState<Set<string>>(new Set());
   const [disponibilizar, setDisponibilizar] = useState(false);
   const podeDisponibilizar = tem('entrega.publicar');
+  const gestao = useGestao();
+  const [outrasSituacoes, alternarOutras] = useRecolhida('painel-situacoes');
   const f = Object.fromEntries(PARAMS.map((k) => [k, sp.get(k) ?? ''])) as Record<(typeof PARAMS)[number], string>;
   // D252: o Fiscal vê SÓ a própria carteira (o servidor garante) e não tem os filtros "Responsável" nem "Minha carteira".
   // Administrador e Gestor veem tudo e podem restringir à carteira deles.
@@ -104,6 +159,7 @@ export function Painel() {
   // D268 — filtros em uso: a contagem do botão "Filtros" e a linha "Filtros em uso" (cada um removível). Vale também
   // para os parâmetros de links antigos que não têm mais controle no painel (ex.: ?aguardandoCliente=true, ?status=...).
   // A reconciliação tem a faixa própria (abaixo).
+  // D301 — na gestão, o botão "Mais filtros" conta só o que está dentro dele (o resto já aparece à vista).
   type Param = (typeof PARAMS)[number];
   const nomeRotina = (tipos.data ?? []).find((t) => t.id === f.tipoRotinaId)?.nome ?? 'a escolhida';
   const nomeResponsavel = (equipe.data ?? []).find((u) => u.id === f.responsavelId)?.nome ?? 'o escolhido';
@@ -127,12 +183,34 @@ export function Painel() {
     ...ligado('semMovimento', 'Sem movimento'),
     ...comValor('prazoDias', `Prazo nos próximos ${f.prazoDias} dia(s)`),
   ];
+  const aVista = ['busca', 'status', 'aguardandoCliente', 'novosArquivos', 'prontoParaEnvio', 'tipoRotinaId', 'responsavelId', ...(f.atrasadas === 'TODAS' ? ['atrasadas'] : [])];
+
+  const seletorRotina = (
+    <select className="campo-input" aria-label="Rotina" value={f.tipoRotinaId} onChange={(e) => definir({ tipoRotinaId: e.target.value })}>
+      <option value="">Todas as rotinas</option>
+      {(tipos.data ?? []).map((t) => (
+        <option key={t.id} value={t.id}>
+          {t.nome}
+        </option>
+      ))}
+    </select>
+  );
+  const seletorResponsavel = veTudo && (
+    <select className="campo-input" aria-label="Responsável" value={f.responsavelId} onChange={(e) => definir({ responsavelId: e.target.value })}>
+      <option value="">Todos os responsáveis</option>
+      {(equipe.data ?? []).map((u) => (
+        <option key={u.id} value={u.id}>
+          {u.nome}
+        </option>
+      ))}
+    </select>
+  );
 
   return (
     <>
       <CabecalhoPagina
         titulo="Painel de apuração fiscal"
-        subtitulo={data?.competencia ? `Competência ${data.competencia.rotulo}` : undefined}
+        subtitulo={data?.competencia && !gestao ? `Competência ${data.competencia.rotulo}` : undefined}
         acoes={
           <>
             <select className="campo-input w-36" aria-label="Competência" value={f.competencia || (data?.competencia ? chave(data.competencia) : '')} onChange={(e) => definir({ competencia: e.target.value })}>
@@ -142,7 +220,8 @@ export function Painel() {
                 </option>
               ))}
             </select>
-            {tem('competencia.abrir') && (
+            {/* D301 — na gestão, "Competências" já está no menu */}
+            {tem('competencia.abrir') && !gestao && (
               <Link to="/interno/competencias">
                 <Botao variante="secundario" icone={<FolderInput className="h-4 w-4" />}>
                   Abrir competência
@@ -155,7 +234,8 @@ export function Painel() {
 
       {/* D267 — 10 cartões = os atalhos de situação (cada status tem o seu; o filtro "Status" saiu por repetir os cartões).
           2 por linha no celular, 3 no tablet/notebook pequeno, 5 do notebook em diante. */}
-      {r && (
+      {r && gestao && <SituacoesGestao r={r} ativo={ativo} f={f} filtroRapido={filtroRapido} outrasAbertas={outrasSituacoes} alternarOutras={alternarOutras} />}
+      {r && !gestao && (
         <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5" data-testid="cartoes-painel">
           <CartaoResumo rotulo="Empresas" valor={r.empresas} icone={<Building2 />} cor="marca" ativo={!f.status && !f.atrasadas && !f.aguardandoCliente && !f.novosArquivos && !f.prontoParaEnvio && !f.reconciliacao} aoClicar={() => filtroRapido({})} ajuda="Total de empresas com rotinas na competência (limpa os filtros de situação)" />
           <CartaoResumo rotulo="Docs pendentes" valor={ps.AGUARDANDO_CLIENTE ?? 0} icone={<FileUp />} cor="ambar" ativo={ativo({ status: 'AGUARDANDO_CLIENTE' }) || f.aguardandoCliente === 'true'} aoClicar={() => filtroRapido({ status: 'AGUARDANDO_CLIENTE' })} ajuda="Aguardando documentos do cliente" />
@@ -173,44 +253,35 @@ export function Painel() {
       {/* D266 — "Filtros" (com a quantidade em uso) mostra e esconde o painel; começa escondido e a escolha fica salva.
           A busca fica sempre à mostra, ao lado do botão. */}
       <PainelFiltros
-        ativos={filtrosEmUso.length}
+        ativos={(gestao ? filtrosEmUso.filter((x) => !aVista.includes(x.chave)) : filtrosEmUso).length}
         className="mb-3"
         sempreRecolhivel
         chaveArmazenamento={CHAVE_FILTROS}
+        rotulo={gestao ? 'Mais filtros' : undefined}
+        botaoDepois={gestao}
         aoLadoDoBotao={
-          <div className="relative w-full sm:w-80">
-            <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-texto-terciario" />
-            <input
-              key={f.busca}
-              className="campo-input pl-9"
-              placeholder="Número, razão social ou CNPJ"
-              aria-label="Buscar empresa"
-              defaultValue={f.busca}
-              onKeyDown={(e) => e.key === 'Enter' && definir({ busca: (e.target as HTMLInputElement).value })}
-              onBlur={(e) => e.target.value !== f.busca && definir({ busca: e.target.value })}
-            />
-          </div>
+          <>
+            <div className="relative w-full sm:w-80">
+              <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-texto-terciario" />
+              <input
+                key={f.busca}
+                className="campo-input pl-9"
+                placeholder="Número, razão social ou CNPJ"
+                aria-label="Buscar empresa"
+                defaultValue={f.busca}
+                onKeyDown={(e) => e.key === 'Enter' && definir({ busca: (e.target as HTMLInputElement).value })}
+                onBlur={(e) => e.target.value !== f.busca && definir({ busca: e.target.value })}
+              />
+            </div>
+            {/* D301 — gestão: Responsável e Rotina à vista; os outros filtros em "Mais filtros" */}
+            {gestao && <div className="min-w-32 flex-1 sm:max-w-56">{seletorResponsavel}</div>}
+            {gestao && <div className="min-w-32 flex-1 sm:max-w-56">{seletorRotina}</div>}
+          </>
         }
       >
         <div className="mb-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-          <select className="campo-input" aria-label="Rotina" value={f.tipoRotinaId} onChange={(e) => definir({ tipoRotinaId: e.target.value })}>
-            <option value="">Todas as rotinas</option>
-            {(tipos.data ?? []).map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.nome}
-              </option>
-            ))}
-          </select>
-          {veTudo && (
-            <select className="campo-input" aria-label="Responsável" value={f.responsavelId} onChange={(e) => definir({ responsavelId: e.target.value })}>
-              <option value="">Todos os responsáveis</option>
-              {(equipe.data ?? []).map((u) => (
-                <option key={u.id} value={u.id}>
-                  {u.nome}
-                </option>
-              ))}
-            </select>
-          )}
+          {!gestao && seletorRotina}
+          {!gestao && seletorResponsavel}
           {/* Item 4: na tela o filtro se chama "Tributação"; o parâmetro continua `regime` (links antigos valem) */}
           <select className="campo-input" aria-label="Tributação" value={f.regime} onChange={(e) => definir({ regime: e.target.value })}>
             <option value="">Todas as tributações</option>
@@ -330,7 +401,8 @@ export function Painel() {
           }}
           data-testid="agrupar-por-empresa"
         />
-        {data && (
+        {/* D301 — na gestão agrupada, o total vai para o topo da lista */}
+        {data && !(gestao && agrupar && data.itens.length > 0) && (
           <span className="text-xs text-texto-secundario">
             {agrupar ? `${data.totalEmpresas ?? 0} empresa(s) · ` : ''}
             {data.total} rotina(s)
@@ -360,6 +432,13 @@ export function Painel() {
                 mostrarResponsavel={mostrarResponsavel}
                 selecao={podeDisponibilizar ? { selecionadas, alternar: alternarSelecao } : undefined}
                 cabecalhoSelecao={caixaSelecionarPagina}
+                titulo={
+                  gestao ? (
+                    <span className="text-sm text-texto-secundario" data-testid="total-painel">
+                      {data.totalEmpresas ?? 0} empresa(s) · {data.total} rotina(s)
+                    </span>
+                  ) : undefined
+                }
               />
             ) : (
               <TabelaResponsiva cabecalhoFixo>

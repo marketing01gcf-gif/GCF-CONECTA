@@ -1,6 +1,7 @@
 import { Navigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
 import { Abas, CabecalhoPagina, ConteudoDeAba } from '../../components/ui';
+import { useGestao } from '../../components/verMais';
 import { abasImportarPermitidas, ROTULO_ABA_IMPORTAR, type AbaImportar } from './abasImportar';
 import { ImportacaoDocumentos } from './ImportacaoDocumentos';
 import { ImportacaoDemandas } from './ImportacaoDemandas';
@@ -13,6 +14,7 @@ import { ImportacaoEmpresas } from './ImportacaoEmpresas';
  */
 export function Importar() {
   const { tem } = useAuth();
+  const gestao = useGestao();
   const [sp, setSp] = useSearchParams();
   const abas = abasImportarPermitidas(tem);
   const pedida = sp.get('aba') as AbaImportar | null;
@@ -21,7 +23,7 @@ export function Importar() {
 
   return (
     <>
-      <CabecalhoPagina titulo="Importar" subtitulo="Arquivos da automação e planilhas. Nada importado aparece ao cliente antes da conferência da equipe." />
+      <CabecalhoPagina titulo="Importar" subtitulo={gestao ? 'Nada importado aparece ao cliente antes da conferência.' : 'Arquivos da automação e planilhas. Nada importado aparece ao cliente antes da conferência da equipe.'} />
       <Abas
         rotulo="O que importar"
         abas={abas.map((id) => ({ id, rotulo: ROTULO_ABA_IMPORTAR[id], testid: `aba-importar-${id}` }))}

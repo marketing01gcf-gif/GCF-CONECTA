@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { pdfDasSintetico, pdfDemo } from '../prisma/seed-util';
-import { entrar, print } from './apoio';
+import { abrirVerMais, entrar, print } from './apoio';
 
 /**
  * Roteiro de revisão dos Blocos 8.3 e 8.6:
@@ -57,17 +57,19 @@ test.describe.serial('Blocos 8.3 + 8.6 — reconciliação da competência e doc
     expect(r.fecha).toBe(true);
 
     await page.goto('/interno/gestao?competencia=2026-11');
+    await abrirVerMais(page, 'reconciliacao'); // D298: seção recolhida de "Ver mais"
     const bloco = page.getByTestId('reconciliacao');
     await expect(bloco).toBeVisible();
     await expect(page.getByLabel('Rotina da reconciliação')).toHaveValue(tipoDas);
-    await expect(page.getByLabel('Competência da reconciliação')).toHaveValue('2026-11');
+    // A competência é uma só para os quadros da competência (escolhida no topo de "Ver mais")
+    await expect(page.getByTestId('visao-gestao').getByRole('combobox', { name: 'Competência', exact: true })).toHaveValue('2026-11');
     await expect(bloco.getByTestId('reconciliacao-ESPERADAS')).toContainText(`${r.esperadas}Empresas esperadas`);
     for (const c of CATEGORIAS) await expect(bloco.getByTestId(`reconciliacao-${c}`)).toContainText(String(r.contagens[c]));
     const soma = CATEGORIAS.map((c) => r.contagens[c]).reduce((a, b) => a + b, 0);
     expect(soma).toBe(r.esperadas);
     await expect(page.getByTestId('reconciliacao-soma')).toContainText(`= ${soma} de ${r.esperadas} esperadas · a soma fecha.`);
     await expect(bloco.getByTestId('reconciliacao-NAO_CLASSIFICADA')).toHaveCount(0);
-    // O bloco fica no topo da Gestão do escritório
+    // É a primeira seção de "Ver mais"
     await expect(page.getByTestId('visao-gestao').locator('section').first()).toContainText('Reconciliação da competência');
     await print(page, '120-gestor-visao-geral-reconciliacao');
     await blocoReconciliacao(page).scrollIntoViewIfNeeded();
@@ -134,6 +136,7 @@ test.describe.serial('Blocos 8.3 + 8.6 — reconciliação da competência e doc
     expect(r.naoClassificadas.map((e) => e.empresa.id)).toEqual([alvo.empresa.id]);
 
     await page.goto('/interno/gestao?competencia=2026-11');
+    await abrirVerMais(page, 'reconciliacao'); // D298: seção recolhida de "Ver mais"
     const bloco = page.getByTestId('reconciliacao');
     await expect(bloco.getByTestId('reconciliacao-NAO_CLASSIFICADA')).toContainText('1Não classificadas');
     await expect(page.getByTestId('reconciliacao-soma')).toContainText(`de ${r.esperadas} esperadas · a soma não fecha: 1 empresa(s) não classificada(s).`);

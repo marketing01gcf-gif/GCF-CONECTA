@@ -2,7 +2,7 @@
 
 Para: quem for retomar o GCF Conecta em outro computador, sem a conversa anterior com o Claude Code. Leia junto com o [`CLAUDE.md`](../CLAUDE.md) da raiz, que tem as regras.
 
-Atualizado em 14/12/2026 (ajuste "Enviar documento", D295, depois da entrega de 11/12).
+Atualizado em 14/12/2026 (área do Gestor mais simples, D296–D307, e ajuste "Enviar documento", D295).
 
 ---
 
@@ -10,6 +10,8 @@ Atualizado em 14/12/2026 (ajuste "Enviar documento", D295, depois da entrega de 
 
 - **O sistema está completo até a entrega de 11/12:** Blocos 1 a 9, a Simplificação (D219–D236), os 9 ajustes depois da apresentação (D237–D251), os ajustes de 10/12 (D252–D283) e, em 11/12, o **item 4, tributação (D284–D287)**, e o **item 2, navegação do cliente (D288–D293)**, e o **tema claro em azul (D294)**. Está tudo no git, na branch `main`, com um commit por item. O repositório não tem remoto: o histórico vai junto com a pasta.
 - **Ajuste de 14/12 (D295):** a barra do cliente perdeu o "Enviar" (Início · Documentos · Calendário · Menu), e "Enviar documento" virou o botão principal de Documentos. Os links de envio abrem na competência certa. O botão não aparece para empresa com os pedidos pelo portal desligados. Sem migration.
+- **Área do Gestor mais simples (14/12, D296–D307):** vale para o Gestor e o Administrador; o Fiscal e o cliente não mudaram (HTML comparado antes e depois, idêntico). Cada tela tem uma mensagem principal no topo e o resto em "Ver mais", no detalhe da linha ou em "Mais filtros". Só apresentação: sem migration e sem mudança de API. O antes e depois por tela está em `docs/SIMPLIFICAR_GESTOR.md`; os prints, em `e2e/prints-ui/gestor/`. Roteiros e2e novos: 38 (prints) e 39 (comportamento, prints 341 a 348).
+  - Backup de antes: `backups-antes-simplificar-gestor-14-12/dev.db`. Branch de segurança: `seguranca-antes-gestor-14-12` (commit `2732890`).
 - **O item 3 (Início novo do cliente) NÃO entrou.** As peças estão guardadas no branch `wip-cliente-10-12`, sem ligar nem testar. Veja a seção 2.
 - **Testes na última rodada (14/12/2026):**
 
@@ -17,11 +19,12 @@ Atualizado em 14/12/2026 (ajuste "Enviar documento", D295, depois da entrega de 
   |---|---|
   | `npm run typecheck` | sem erros |
   | `npm test` (vitest) | 47 arquivos, 398 testes: **397 passam**; 1 falha que depende da data (`demandasDivergencias`; veja a seção 3) |
-  | `npm run e2e` (Playwright) | 37 roteiros, 179 cenários (cerca de 15 min): **175 passam**; 1 falha que depende da data (`02-bloco-3`, gravidade da divergência; veja a seção 3), e os 3 cenários seguintes do mesmo bloco serial não rodam |
-  | `npm run contraste` | 233 pares, 0 abaixo do mínimo (105 no tema escuro, 128 no claro, AA) |
+  | `npm run e2e` (Playwright) | 39 roteiros, 190 cenários (cerca de 17 min): **186 passam**; 1 falha que depende da data (`02-bloco-3`, gravidade da divergência; veja a seção 3), e os 3 cenários seguintes do mesmo bloco serial não rodam (os 2 que passam pelas telas do gestor foram rodados à parte e passam) |
+  | `npm run contraste` | 253 pares, 0 abaixo do mínimo (115 no tema escuro, 138 no claro, AA) |
 
-- **Pacote de deploy:** gerado por `npm run pacote` em `pacote/` (fora do git). O mais recente é `pacote/gcf-conecta-0.1.0-2026-12-14.zip` (88 arquivos, 820 KB), conferido sem `.env`, bancos, `storage`, backups, prints e `amostras-das/`.
+- **Pacote de deploy:** gerado por `npm run pacote` em `pacote/` (fora do git). O mais recente é `pacote/gcf-conecta-0.1.0-2026-12-14.zip` (88 arquivos, 831 KB), conferido sem `.env`, bancos, `storage`, backups, prints e `amostras-das/`.
 - **Banco de demonstração:** `prisma/dev.db` **não foi recriado** em 11/12 nem em 14/12 (nenhuma migration nova). Backup de antes da retomada: `backups-antes-retomada-11-12/`.
+  - Backup de antes da área do Gestor (14/12): `backups-antes-simplificar-gestor-14-12/`.
   - Backups anteriores: `backups-antes-ajustes-10-12/`, `backups-antes-recriar-10-12/` e `backups-antes-confirmacao-leitura-10-12/`.
   - Bancos e backups não vão para o git.
 - **Prints antes e depois do item 7:** `e2e/prints-ui/antes` e `e2e/prints-ui/depois`, comparação em `e2e/prints-ui/comparacao.html` (fora do git).
@@ -166,23 +169,26 @@ Repetições retiradas, como pedido na revisão:
 - **Desde 14/12, mais dois testes dependem da data, pelo mesmo motivo.** A divergência "Concluído sem evidência" do DAS 11/2026 nasce "Atenção" e vira "Crítica" quando chega a data recomendada de entrega (14/12/2026), e os testes ainda esperam "Atenção":
   - vitest `demandasDivergencias`, caso "confirmação: atualiza a situação do gestor…";
   - e2e `02-bloco-3`, cenário "fiscal1: vê as divergências da carteira e resolve a nova com conclusão" (os 3 seguintes não rodam).
+  - Entre esses 3, o do Fiscal "o painel e a rotina mostram as divergências abertas" também falha pela data: as duas rotinas da Clínica Bem Viver já estão "Atrasada", que vem antes de "Divergência" no status principal. Conferido em 14/12, rodando o bloco sem os cenários de cima.
   - Conferido em 14/12: os dois falham igual no código de antes do D295. Para corrigir: calcular a gravidade esperada pela data do dia, ou fixar a data nos testes.
+- **Dois defeitos visuais antigos foram corrigidos só na área da gestão (D300)**, porque a do Fiscal não podia mudar. Nas telas dele, sobram cerca de 1.200 px vazios no fim de Divergências, e as duas abas da Conferência se encostam em 390 px. Para corrigir lá também, tire o `[data-area='gestao']` das regras `.cabecalho-fixo` e `[role='tab']` em `web/src/index.css`.
 - Fora do escopo, a pedido: PWA (é de outra pessoa), WhatsApp, integração direta com o gestor/Domínio, parcelamentos detalhados e monitor de consistência fiscal. Os dois últimos aparecem como "Em breve" no menu.
 
 - **Item 3 e os pontos do levantamento que ficaram para depois:** veja a seção 2.
 - **Auditoria de integração pausada em 10/12:** continua pausada (veja "Ajustes visuais (10/12, 16h)" na seção 2a).
 
-**Próximo passo sugerido:** conferir as telas novas no navegador (roteiro em `docs/ROTEIRO_VERIFICACAO.md`: 1.2a, 1.5, 1.7a, 1.7d, 2.4, 3.2, 4.2f, 5.3c, 5.3g e 5.3h). Depois, terminar o item 3 a partir do branch `wip-cliente-10-12` e, com os PENDENTES respondidos, seguir `docs/PILOTO.md`.
+**Próximo passo sugerido:** conferir as telas novas no navegador (roteiro em `docs/ROTEIRO_VERIFICACAO.md`: 1.2a, 1.5, 1.7a, 1.7d, 2.4, 3.2, 4.2f, 5.2, 5.2b, 5.3, 5.3c, 5.3g e 5.3h). Depois, terminar o item 3 a partir do branch `wip-cliente-10-12` e, com os PENDENTES respondidos, seguir `docs/PILOTO.md`.
 
 ## 4. Decisões que mais pesam no dia a dia
 
-A lista completa, numerada, está em `DECISOES.md`. A próxima decisão é a **D296**, e o último print usado é o **340**.
+A lista completa, numerada, está em `DECISOES.md`. A próxima decisão é a **D308**, e o último print usado é o **348**.
 
 - **Isolamento:** recurso de outra empresa responde **404**, nunca 403, para não revelar que existe. Toda rota nova de `/api/cliente` entra em `server/tests/isolamento.empresas.test.ts`.
 - **Carteira do Fiscal (D252):** o Fiscal vê e opera só a própria carteira, e o que é de outra carteira responde **404**. Rota interna nova precisa usar `restritoACarteira`, `exigirEmpresaVisivel` e `podeOperarRotina` (em `acesso.service.ts`) e entrar na varredura de `server/tests/carteiraFiscal.test.ts`.
 - **O cliente nunca vê status internos.** Ele vê só as etapas na linguagem dele: Enviar documentos, Escritório trabalhando, Guia disponível, Concluído.
 - **Tema:** quem nunca escolheu fica no escuro. Cor nova só como token em `web/src/index.css`, nos dois temas, e precisa passar no `npm run contraste`.
 - **Celular:** a barra inferior vai até 767 px; o tablet (768 a 1023 px) usa a gaveta; o computador, o menu lateral. Alvos de toque têm no mínimo 44x44 px, e nada pode ter rolagem lateral de 360 a 1920 px (o e2e `11-responsividade` confere).
+- **Telas da equipe com duas versões (D296):** o Painel, Empresas, Rotina, Divergências e outras servem ao Fiscal e à gestão. Mudança só da gestão passa por `useGestao()` ou por `[data-area='gestao']` no CSS. O e2e 39 confere que o Fiscal continua com as telas dele.
 - **Na Central do cliente, "Recusado"** é o "complemento solicitado" pela equipe.
 - **"Outro documento"** (o envio avulso do cliente) não pode ser renomeado nem desativado.
 

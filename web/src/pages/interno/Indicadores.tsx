@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Bar, BarChart, CartesianGrid, LabelList, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { LineChart as IconeGrafico } from 'lucide-react';
@@ -6,7 +7,8 @@ import { ROTULO_EVIDENCIA, type Evidencia } from '@shared/dominio';
 import { api, qs } from '../../lib/api';
 import { rotuloTipoDivergencia } from '../../components/divergencias';
 import { formatarDias, formatarPercentual } from '../../lib/formato';
-import { CabecalhoPagina, Cartao, Carregando, EstadoErro, EstadoVazio, TabelaResponsiva } from '../../components/ui';
+import { CabecalhoPagina, Cartao, Carregando, EstadoErro, EstadoVazio, SemMoldura, TabelaResponsiva } from '../../components/ui';
+import { GrupoDeSecoes, SecaoRecolhida } from '../../components/verMais';
 import { useEquipe } from './Empresas';
 import { useTiposRotina } from './rotinas/ConfigRotinas';
 import { CORES_GRAFICO, DICA_GRAFICO, SERIE } from '../../lib/tema';
@@ -72,7 +74,21 @@ const legendaTexto = (valor: string) => <span style={{ color: CORES_GRAFICO.tint
 const pct = (v: number | null) => (v === null ? null : Math.round(v * 1000) / 10);
 
 export function Indicadores() {
-  const [f, setF] = useState({ competencia: '', tipoRotinaId: '', responsavelId: '' });
+  // D307 — os filtros ficam na URL, como nas outras telas
+  const [sp, setSp] = useSearchParams();
+  const f = { competencia: sp.get('competencia') ?? '', tipoRotinaId: sp.get('tipoRotinaId') ?? '', responsavelId: sp.get('responsavelId') ?? '' };
+  const definir = (mudancas: Partial<typeof f>) =>
+    setSp(
+      (atual) => {
+        const novo = new URLSearchParams(atual);
+        for (const [k, v] of Object.entries(mudancas)) {
+          if (v) novo.set(k, v);
+          else novo.delete(k);
+        }
+        return novo;
+      },
+      { replace: true },
+    );
   const tipos = useTiposRotina();
   const equipe = useEquipe();
   const { data, isLoading, error, refetch } = useQuery({
@@ -98,18 +114,18 @@ export function Indicadores() {
 
   return (
     <>
-      <CabecalhoPagina titulo="Indicadores" subtitulo={data?.competencia ? `Competência ${data.competencia.rotulo} · evolução das últimas ${serie.length} competências` : undefined} />
+      <CabecalhoPagina titulo="Indicadores" />
 
       {/* Filtros: uma linha acima dos gráficos */}
-      <div className="mb-5 flex flex-wrap gap-3">
-        <select className="campo-input w-40" aria-label="Competência" value={f.competencia || data?.competencia?.chave || ''} onChange={(e) => setF({ ...f, competencia: e.target.value })}>
+      <div className="mb-4 flex flex-wrap gap-2">
+        <select className="campo-input w-full sm:w-40" aria-label="Competência" value={f.competencia || data?.competencia?.chave || ''} onChange={(e) => definir({ competencia: e.target.value })}>
           {(data?.competencias ?? []).map((c) => (
             <option key={c.chave} value={c.chave}>
               {c.rotulo}
             </option>
           ))}
         </select>
-        <select className="campo-input w-56" aria-label="Rotina" value={f.tipoRotinaId} onChange={(e) => setF({ ...f, tipoRotinaId: e.target.value })}>
+        <select className="campo-input min-w-32 flex-1 sm:max-w-56" aria-label="Rotina" value={f.tipoRotinaId} onChange={(e) => definir({ tipoRotinaId: e.target.value })}>
           <option value="">Todas as rotinas</option>
           {(tipos.data ?? []).map((t) => (
             <option key={t.id} value={t.id}>
@@ -117,7 +133,7 @@ export function Indicadores() {
             </option>
           ))}
         </select>
-        <select className="campo-input w-56" aria-label="Responsável" value={f.responsavelId} onChange={(e) => setF({ ...f, responsavelId: e.target.value })}>
+        <select className="campo-input min-w-32 flex-1 sm:max-w-56" aria-label="Responsável" value={f.responsavelId} onChange={(e) => definir({ responsavelId: e.target.value })}>
           <option value="">Todos os responsáveis</option>
           {(equipe.data ?? []).map((u) => (
             <option key={u.id} value={u.id}>
@@ -136,21 +152,24 @@ export function Indicadores() {
           <EstadoVazio icone={<IconeGrafico className="h-10 w-10" />} titulo="Sem dados ainda" descricao="Os indicadores aparecem depois que a primeira competência é aberta." />
         </div>
       ) : (
-        <div className="space-y-5">
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            <Indicador rotulo="Documentos recebidos pelo portal" valor={formatarPercentual(a.percentualViaPortal)} contexto={`${a.documentosViaPortal} pelo portal · ${a.documentosForaPortal} por outros canais`} />
-            <Indicador rotulo="Tempo médio de envio pelo cliente" valor={formatarDias(a.tempoMedioEnvioDias)} contexto="Da solicitação até o primeiro envio" />
+        <>
+          {/* D307 — 6 números à vista; gráficos, tabelas e quebras em "Ver mais" */}
+          <div className="grid grid-cols-2 gap-2 md:grid-cols-3" data-testid="indicadores-principais">
+            <Indicador rotulo="Documentos pelo portal" valor={formatarPercentual(a.percentualViaPortal)} contexto={`${a.documentosViaPortal} pelo portal · ${a.documentosForaPortal} por fora`} />
+            <Indicador rotulo="Envio pelo cliente" valor={formatarDias(a.tempoMedioEnvioDias)} contexto="Do pedido ao primeiro envio" />
             <Indicador
-              rotulo="Apurações atrasadas por documentação"
+              rotulo="Atrasadas por documentação"
               valor={String(a.atrasoDocumentacao)}
-              contexto={`${formatarPercentual(a.percentualAtrasoDocumentacao)} das ${a.rotinasComDocumentacao} rotinas com documentos · hoje: ${a.atrasadasCliente} por documentação, ${a.atrasadasInterno} internas`}
+              contexto={`${formatarPercentual(a.percentualAtrasoDocumentacao)} das ${a.rotinasComDocumentacao} rotinas com documentos`}
             />
-            <Indicador rotulo="Documentação completa → publicação" valor={formatarDias(a.tempoMedioDocumentacaoAtePublicacaoDias)} contexto={`${a.publicadasAposVencimento} publicada(s) após o vencimento`} />
-            <Indicador rotulo="Taxa de confirmação de recebimento" valor={formatarPercentual(a.taxaConfirmacao)} contexto={`Tempo médio até confirmar: ${formatarDias(a.tempoMedioConfirmacaoDias)}`} />
-            <Indicador rotulo="Solicitações resolvidas" valor={formatarPercentual(a.percentualResolvidas)} contexto={`${a.solicitacoesResolvidas} de ${a.solicitacoes} · ${a.complementosPendentes} complemento(s) pendente(s)`} />
+            <Indicador rotulo="Documentos → publicação" valor={formatarDias(a.tempoMedioDocumentacaoAtePublicacaoDias)} contexto={`${a.publicadasAposVencimento} depois do vencimento`} />
+            <Indicador rotulo="Confirmação do cliente" valor={formatarPercentual(a.taxaConfirmacao)} contexto={`Em média, ${formatarDias(a.tempoMedioConfirmacaoDias)}`} />
+            <Indicador rotulo="Solicitações resolvidas" valor={formatarPercentual(a.percentualResolvidas)} contexto={`${a.solicitacoesResolvidas} de ${a.solicitacoes} · ${a.complementosPendentes} com complemento`} />
           </div>
 
-          <div className="grid gap-5 xl:grid-cols-2">
+          <GrupoDeSecoes id="indicadores-ver-mais" titulo="Ver mais">
+          <SecaoRecolhida id="indicadores-evolucao" titulo="Evolução" resumo={`Últimas ${serie.length} competências`}>
+          <div className="grid gap-5 p-4 xl:grid-cols-2">
             <Cartao titulo="Portal, confirmação e resolução (%)">
               <Grafico altura={260}>
                 <LineChart data={serie} margin={{ top: 16, right: 56, bottom: 4, left: -8 }}>
@@ -226,13 +245,22 @@ export function Indicadores() {
             </Cartao>
           </div>
 
-          <ProcessoReal a={a} serie={serie} />
-
-          <div className="grid gap-5 xl:grid-cols-2">
-            <TabelaQuebra titulo={`Por responsável — ${data?.competencia?.rotulo}`} linhas={data!.porResponsavel} />
-            <TabelaQuebra titulo={`Por rotina — ${data?.competencia?.rotulo}`} linhas={data!.porRotina} />
-          </div>
-        </div>
+          </SecaoRecolhida>
+          <SecaoRecolhida id="indicadores-processo" titulo="Evidência, entrega e pagamento" resumo={data?.competencia?.rotulo}>
+            <ProcessoReal a={a} serie={serie} />
+          </SecaoRecolhida>
+          <SecaoRecolhida id="indicadores-responsavel" titulo="Por responsável" resumo={data?.competencia?.rotulo}>
+            <SemMoldura>
+              <TabelaQuebra titulo="Por responsável" linhas={data!.porResponsavel} />
+            </SemMoldura>
+          </SecaoRecolhida>
+          <SecaoRecolhida id="indicadores-rotina" titulo="Por rotina" resumo={data?.competencia?.rotulo}>
+            <SemMoldura>
+              <TabelaQuebra titulo="Por rotina" linhas={data!.porRotina} />
+            </SemMoldura>
+          </SecaoRecolhida>
+          </GrupoDeSecoes>
+        </>
       )}
     </>
   );
@@ -245,13 +273,7 @@ function ProcessoReal({ a, serie }: { a: Resumo; serie: { competencia: string; e
   const ev = a.evidencias ?? {};
   const tipos = Object.entries(a.divergenciasPorTipo ?? {}).sort((x, y) => y[1].abertas + y[1].resolvidas - (x[1].abertas + x[1].resolvidas));
   return (
-    <section aria-labelledby="titulo-processo" className="space-y-4" data-testid="indicadores-processo">
-      <div className="border-t border-borda pt-4">
-        <h2 id="titulo-processo" className="text-lg font-semibold text-texto">
-          Processo: evidência, entrega e pagamento
-        </h2>
-        <p className="text-sm text-texto-secundario">Da identificação do documento no novo gestor até o pagamento informado pelo cliente.</p>
-      </div>
+    <div className="space-y-4 p-4" data-testid="indicadores-processo">
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <Indicador
           rotulo="Evidência identificada"
@@ -340,15 +362,15 @@ function ProcessoReal({ a, serie }: { a: Resumo; serie: { competencia: string; e
           )}
         </Cartao>
       </div>
-    </section>
+    </div>
   );
 }
 
 function Indicador({ rotulo, valor, contexto }: { rotulo: string; valor: string; contexto: string }) {
   return (
-    <div className="rounded-xl border border-borda bg-superficie p-4 shadow-xs">
+    <div className="min-w-0 rounded-xl border border-borda bg-superficie p-3 shadow-xs sm:p-4">
       <p className="text-sm font-medium text-texto-secundario">{rotulo}</p>
-      <p className="mt-1 text-3xl font-bold text-texto">{valor}</p>
+      <p className="mt-1 text-2xl font-bold text-texto">{valor}</p>
       <p className="mt-1 text-xs text-texto-secundario">{contexto}</p>
     </div>
   );

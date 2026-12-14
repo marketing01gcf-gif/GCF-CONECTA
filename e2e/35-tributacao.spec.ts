@@ -5,11 +5,11 @@ import { abrirFiltros, apiComo, entrar, print } from './apoio';
  * Ajustes de 10/12 — item 4: filtro "Tributação" e a visão "Documentos por tributação" (dados SINTÉTICOS do seed).
  * Na tela o nome é "Tributação"; o parâmetro continua `regime` na URL e na API (links antigos valem).
  * - Painel: "Tributação" dentro de "Filtros", com "Todas as tributações" e o chip "Tributação: …".
- * - Empresas: Grupo, Tributação e Situação dentro de "Filtros"; ?regime= na URL abre já filtrado e a escolha vai para
- *   a URL; com filtro e sem resultado, "Nenhuma empresa com estes filtros" (e não "cadastre empresas").
- * - Análise de documentos: "Tributação" dentro de "Filtros" (?regime=) e o item da fila com "CNPJ · Tributação".
- * - Aba "Por tributação" (?aba=tributacao): o aviso, e por tributação as empresas, as rotinas e os documentos com as
- *   contagens; os links levam ao Painel e à fila com o mesmo recorte. O Fiscal só vê a carteira dele.
+ * - Empresas: Grupo e Tributação (na gestão, à vista: D302) e Situação em "Mais filtros"; ?regime= na URL abre já filtrado e a
+ *   escolha vai para a URL; com filtro e sem resultado, "Nenhuma empresa com estes filtros" (e não "cadastre empresas").
+ * - Análise de documentos: "Tributação" (?regime=; na gestão, à vista: D303) e o item da fila com "CNPJ · Tributação".
+ * - Aba "Por tributação" (?aba=tributacao): o aviso (na gestão, uma frase e o resto no "i"), e por tributação as empresas, as
+ *   rotinas e os documentos com as contagens (na gestão, em "Ver detalhes"); os links levam ao Painel e à fila com o mesmo recorte. O Fiscal só vê a carteira dele.
  */
 
 type Tributacao = {
@@ -64,17 +64,19 @@ test.describe.serial('Tributação: filtro no Painel, em Empresas e na Análise 
     await expect(regimes.filter({ hasNotText: 'MEI' })).toHaveCount(0);
   });
 
-  test('Empresas: Grupo, Tributação e Situação dentro de "Filtros"; ?regime= na URL abre já filtrado e a escolha vai para a URL', async ({ page }) => {
+  test('Empresas: Grupo e Tributação à vista e Situação em "Mais filtros"; ?regime= na URL abre já filtrado e a escolha vai para a URL', async ({ page }) => {
     await entrar(page, 'gestor@gcf.local');
     const real = (await (await page.request.get('/api/interno/empresas?regime=LUCRO_REAL&ativa=true&porPagina=100')).json()) as { total: number; itens: { razaoSocial: string }[] };
     expect(real.total, 'o seed tem empresas do Lucro Real').toBeGreaterThan(0);
 
     await page.goto('/interno/empresas?regime=LUCRO_REAL');
-    // A busca e "Agrupar por grupo" ficam à mostra; os filtros começam escondidos, com a quantidade em uso no botão
+    // D302: busca, Grupo, Tributação e "Agrupar por grupo" à mostra; "Mais filtros" começa escondido e sem contagem
     await expect(page.getByLabel('Buscar empresa')).toBeVisible();
     await expect(page.getByTestId('agrupar-por-grupo')).toBeVisible();
+    await expect(page.getByLabel('Tributação', { exact: true })).toHaveValue('LUCRO_REAL');
+    await expect(page.getByLabel('Grupo', { exact: true })).toBeVisible();
     await expect(page.getByTestId('painel-filtros')).toBeHidden();
-    await expect(page.getByTestId('filtros-em-uso-contagem')).toHaveText('1');
+    await expect(page.getByTestId('filtros-em-uso-contagem')).toHaveCount(0);
     await expect(page.getByTestId('filtros-em-uso').getByTestId('filtro-em-uso')).toHaveText(['Tributação: Lucro Real']);
     await expect(page.getByText(`${real.total} empresa(s)`, { exact: true })).toBeVisible();
     for (const e of real.itens) await expect(page.getByRole('link', { name: e.razaoSocial, exact: true })).toBeVisible();
@@ -82,16 +84,14 @@ test.describe.serial('Tributação: filtro no Painel, em Empresas e na Análise 
 
     await abrirFiltros(page);
     const painel = page.getByTestId('painel-filtros');
-    await expect(painel.getByLabel('Tributação', { exact: true })).toHaveValue('LUCRO_REAL');
-    await expect(painel.getByLabel('Grupo', { exact: true })).toBeVisible();
     await expect(painel.getByLabel('Situação', { exact: true })).toHaveValue('true');
     await expect(painel.getByLabel('Somente minha carteira')).toBeVisible();
-    await expect(painel.getByLabel('Regime', { exact: true })).toHaveCount(0);
+    await expect(page.getByLabel('Regime', { exact: true })).toHaveCount(0);
     await print(page, '331-empresas-filtro-tributacao-na-url');
 
     // A escolha vai para a URL (recarregar mantém o filtro); a Situação "Ativas" é o padrão e não conta como filtro
     const mei = (await (await page.request.get('/api/interno/empresas?regime=MEI&ativa=true&porPagina=100')).json()) as { itens: { razaoSocial: string }[] };
-    await painel.getByLabel('Tributação', { exact: true }).selectOption('MEI');
+    await page.getByLabel('Tributação', { exact: true }).selectOption('MEI');
     await expect(page).toHaveURL(/regime=MEI/);
     await page.reload();
     await expect(page.getByTestId('filtros-em-uso').getByTestId('filtro-em-uso')).toHaveText(['Tributação: MEI']);
@@ -104,7 +104,7 @@ test.describe.serial('Tributação: filtro no Painel, em Empresas e na Análise 
     await expect(page.getByText(`${ativas.total} empresa(s)`, { exact: true })).toBeVisible();
   });
 
-  test('Análise de documentos: "Tributação" dentro de "Filtros" (?regime=) e o item da fila com "CNPJ · Tributação"', async ({ page }) => {
+  test('Análise de documentos: "Tributação" à vista (?regime=) e o item da fila com "CNPJ · Tributação"', async ({ page }) => {
     await entrar(page, 'gestor@gcf.local');
     const fila = async (extra: string) => ((await (await page.request.get(`/api/interno/documentos/fila?porPagina=1${extra}`)).json()) as { total: number }).total;
     // A tributação com mais documentos em análise (pela API), para a lista filtrada não ficar vazia
@@ -124,10 +124,9 @@ test.describe.serial('Tributação: filtro no Painel, em Empresas e na Análise 
     await expect(page.getByLabel('Buscar empresa')).toBeVisible();
     await expect(page.getByTestId('painel-filtros')).toBeHidden();
 
-    await abrirFiltros(page);
-    const painel = page.getByTestId('painel-filtros');
-    await expect(painel.getByLabel('Tributação', { exact: true }).locator('option').first()).toHaveText('Todas as tributações');
-    await painel.getByLabel('Tributação', { exact: true }).selectOption(escolhida);
+    const tributacao = page.getByLabel('Tributação', { exact: true });
+    await expect(tributacao.locator('option').first()).toHaveText('Todas as tributações');
+    await tributacao.selectOption(escolhida);
     await expect(page).toHaveURL(new RegExp(`regime=${escolhida}`));
     await expect(page.getByTestId('filtros-em-uso').getByTestId('filtro-em-uso')).toHaveText([`Tributação: ${ROTULOS[escolhida]}`]);
     await expect(abaFila).toHaveText(`Aguardando análise (${maior})`);
@@ -162,7 +161,8 @@ test.describe.serial('Tributação: filtro no Painel, em Empresas e na Análise 
     await page.getByTestId('aba-documentos-tributacao').click();
     await expect(page).toHaveURL(/aba=tributacao/);
     await expect(page.getByTestId('aba-documentos-tributacao')).toHaveAttribute('aria-selected', 'true');
-    await expect(page.getByTestId('aviso-tributacao')).toHaveText(AVISO);
+    // D303 — na gestão: uma frase, com a explicação completa no "i"
+    await expect(page.getByTestId('aviso-tributacao')).toContainText('O que está configurado em cada tributação.');
     // Sem item novo no menu: a visão é uma aba da Análise de documentos
     await expect(page.getByTestId('menu-principal').getByRole('link', { name: /tributa/i })).toHaveCount(0);
     await expect(page.getByLabel('Competência')).toHaveValue(api.competencia!.chave);
@@ -176,6 +176,9 @@ test.describe.serial('Tributação: filtro no Painel, em Empresas e na Análise 
       await expect(c.getByRole('heading', { level: 2 })).toHaveText(t.rotulo);
       await expect(c.getByTestId('empresas-tributacao')).toHaveText(`${nEmpresas(t.empresas)} com rotina em ${api.competencia!.rotulo}`);
       await expect(c.getByTestId('totais-tributacao')).toContainText(`${t.totais.emAnalise} em análise`);
+      // D303 — rotinas e documentos abrem em "Ver detalhes"
+      await expect(c.getByTestId('rotinas-tributacao')).toHaveCount(0);
+      await c.getByTestId('ver-mais-tributacao').click();
       await expect(c.getByTestId('rotinas-tributacao').getByRole('listitem')).toHaveCount(t.rotinas.length);
       await expect(c.getByTestId('documento-tributacao')).toHaveCount(t.documentos.length);
     }

@@ -4,7 +4,8 @@ import { Layers } from 'lucide-react';
 import { parseCompetencia } from '@shared/dominio';
 import { api, qs } from '../../../lib/api';
 import { chave, rotuloDeChave, useCompetencias } from '../../../lib/competencias';
-import { Alerta, Badge, Carregando, EstadoErro, EstadoVazio, TabelaResponsiva } from '../../../components/ui';
+import { Alerta, Badge, Carregando, cx, Dica, EstadoErro, EstadoVazio, TabelaResponsiva } from '../../../components/ui';
+import { BotaoVerMais, useGestao, useRecolhida } from '../../../components/verMais';
 
 /** Competência vinda da URL, no formato da API (AAAA-MM); valor estranho = sem filtro. */
 export function competenciaDaUrl(valor: string | null): string {
@@ -39,6 +40,9 @@ interface RespostaPorTributacao {
   tributacoes: Tributacao[];
 }
 
+const AVISO = 'O cadastro ainda não liga documentos à tributação. Esta visão mostra o que está configurado nas empresas de cada tributação.';
+const COMO_CONTA = 'Os números contam os documentos pedidos na competência, não as rotinas — por isso podem ser diferentes dos cartões do Painel. “Recebidos” inclui os recebidos fora do portal.';
+
 const nEmpresas = (n: number) => `${n} ${n === 1 ? 'empresa' : 'empresas'}`;
 
 /**
@@ -53,6 +57,7 @@ export function DocumentosPorTributacao({ aoAbrirFila }: { aoAbrirFila?: () => v
   const [sp, setSp] = useSearchParams();
   const competencia = competenciaDaUrl(sp.get('competencia'));
   const competencias = useCompetencias();
+  const gestao = useGestao();
   const { data, isLoading, error, refetch, isFetching } = useQuery({
     queryKey: ['interno', 'documentos-por-tributacao', competencia],
     queryFn: () => api.get<RespostaPorTributacao>(`/interno/documentos/por-tributacao${qs({ competencia })}`),
@@ -80,13 +85,31 @@ export function DocumentosPorTributacao({ aoAbrirFila }: { aoAbrirFila?: () => v
           </select>
         </label>
         {isFetching && !isLoading && <span className="text-xs text-texto-terciario">atualizando...</span>}
+        {/* D303 — na gestão, o aviso é uma frase curta e a explicação abre no "i" */}
+        {gestao && (
+          <p className="text-sm text-texto-secundario" data-testid="aviso-tributacao">
+            O que está configurado em cada tributação.
+            <Dica
+              className="ml-1"
+              rotulo="Como ler estes números"
+              texto={
+                <span className="block space-y-1.5">
+                  <span className="block">{AVISO}</span>
+                  <span className="block">{COMO_CONTA}</span>
+                </span>
+              }
+            />
+          </p>
+        )}
       </div>
-      <div className="mb-2" data-testid="aviso-tributacao">
-        <Alerta tipo="info">O cadastro ainda não liga documentos à tributação. Esta visão mostra o que está configurado nas empresas de cada tributação.</Alerta>
-      </div>
-      <p className="mb-4 text-xs text-texto-secundario">
-        Os números contam os documentos pedidos na competência, não as rotinas — por isso podem ser diferentes dos cartões do Painel. “Recebidos” inclui os recebidos fora do portal.
-      </p>
+      {!gestao && (
+        <>
+          <div className="mb-2" data-testid="aviso-tributacao">
+            <Alerta tipo="info">{AVISO}</Alerta>
+          </div>
+          <p className="mb-4 text-xs text-texto-secundario">{COMO_CONTA}</p>
+        </>
+      )}
       {isLoading ? (
         <Carregando />
       ) : error ? (
@@ -105,9 +128,9 @@ export function DocumentosPorTributacao({ aoAbrirFila }: { aoAbrirFila?: () => v
           <EstadoVazio icone={<Layers className="h-10 w-10" />} titulo="Nenhuma empresa com rotina nesta competência" descricao="Nada por aqui — escolha outra competência." />
         </div>
       ) : (
-        <div className="space-y-4">
+        <div className={gestao ? 'space-y-3' : 'space-y-4'}>
           {data!.tributacoes.map((t) => (
-            <CartaoTributacao key={t.regime} t={t} competencia={comp} aoAbrirFila={aoAbrirFila} />
+            <CartaoTributacao key={t.regime} gestao={gestao} t={t} competencia={comp} aoAbrirFila={aoAbrirFila} />
           ))}
         </div>
       )}
@@ -115,8 +138,11 @@ export function DocumentosPorTributacao({ aoAbrirFila }: { aoAbrirFila?: () => v
   );
 }
 
-function CartaoTributacao({ t, competencia, aoAbrirFila }: { t: Tributacao; competencia: { chave: string; rotulo: string }; aoAbrirFila?: () => void }) {
+function CartaoTributacao({ t, competencia, aoAbrirFila, gestao }: { gestao: boolean; t: Tributacao; competencia: { chave: string; rotulo: string }; aoAbrirFila?: () => void }) {
   const titulo = `tributacao-${t.regime}`;
+  // D303 — na gestão o cartão mostra só o resumo; rotinas e documentos abrem no botão
+  const [aberta, alternar] = useRecolhida(titulo);
+  const detalhe = `${titulo}-detalhe`;
   return (
     <section className="sombra-suave rounded-2xl border border-borda bg-superficie" aria-labelledby={titulo} data-testid="tributacao" data-regime={t.regime}>
       <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 border-b border-borda px-4 py-3">
@@ -138,63 +164,66 @@ function CartaoTributacao({ t, competencia, aoAbrirFila }: { t: Tributacao; comp
           </Badge>
         </div>
       </header>
-      <div className="grid gap-4 p-4 xl:grid-cols-3">
-        <div className="min-w-0">
-          <h3 className="mb-1 text-xs font-semibold tracking-wide text-texto-secundario uppercase">Rotinas configuradas</h3>
-          <ul className="divide-y divide-borda text-sm" data-testid="rotinas-tributacao">
-            {t.rotinas.map((r) => (
-              <li key={r.tipoRotinaId} className="flex items-baseline justify-between gap-3 py-1.5">
-                <span className="min-w-0 text-texto">{r.nome}</span>
-                <span className="shrink-0 text-texto-secundario tabular-nums">{nEmpresas(r.empresas)}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-        <div className="min-w-0 xl:col-span-2">
-          <h3 className="mb-1 text-xs font-semibold tracking-wide text-texto-secundario uppercase">Documentos pedidos em {competencia.rotulo}</h3>
-          {t.documentos.length === 0 ? (
-            <p className="text-sm text-texto-secundario">Nenhum documento pedido nesta competência.</p>
-          ) : (
-            <div className="overflow-hidden rounded-lg border border-borda">
-              <TabelaResponsiva>
-                <table className="tabela">
-                  <thead>
-                    <tr>
-                      <th>Documento</th>
-                      <th>Empresas</th>
-                      <th>Pendentes</th>
-                      <th>Em análise</th>
-                      <th>Recebidos</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-borda">
-                    {t.documentos.map((d) => (
-                      <tr key={d.tipoDocumentoId} data-testid="documento-tributacao">
-                        <td>{d.nome}</td>
-                        <td className="tabular-nums">{d.empresas}</td>
-                        <td className="tabular-nums">{d.pendentes}</td>
-                        <td className="tabular-nums">{d.emAnalise}</td>
-                        <td className="tabular-nums">
-                          {d.recebidos}
-                          {d.recebidosForaPortal > 0 && <span className="block text-xs text-texto-secundario">{d.recebidosForaPortal} fora do portal</span>}
-                        </td>
+      {(!gestao || aberta) && (
+        <div id={gestao ? detalhe : undefined} className="grid gap-4 p-4 xl:grid-cols-3">
+          <div className="min-w-0">
+            <h3 className="mb-1 text-xs font-semibold tracking-wide text-texto-secundario uppercase">Rotinas configuradas</h3>
+            <ul className="divide-y divide-borda text-sm" data-testid="rotinas-tributacao">
+              {t.rotinas.map((r) => (
+                <li key={r.tipoRotinaId} className="flex items-baseline justify-between gap-3 py-1.5">
+                  <span className="min-w-0 text-texto">{r.nome}</span>
+                  <span className="shrink-0 text-texto-secundario tabular-nums">{nEmpresas(r.empresas)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div className="min-w-0 xl:col-span-2">
+            <h3 className="mb-1 text-xs font-semibold tracking-wide text-texto-secundario uppercase">Documentos pedidos em {competencia.rotulo}</h3>
+            {t.documentos.length === 0 ? (
+              <p className="text-sm text-texto-secundario">Nenhum documento pedido nesta competência.</p>
+            ) : (
+              <div className="overflow-hidden rounded-lg border border-borda">
+                <TabelaResponsiva>
+                  <table className="tabela">
+                    <thead>
+                      <tr>
+                        <th>Documento</th>
+                        <th>Empresas</th>
+                        <th>Pendentes</th>
+                        <th>Em análise</th>
+                        <th>Recebidos</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </TabelaResponsiva>
-            </div>
-          )}
+                    </thead>
+                    <tbody className="divide-y divide-borda">
+                      {t.documentos.map((d) => (
+                        <tr key={d.tipoDocumentoId} data-testid="documento-tributacao">
+                          <td>{d.nome}</td>
+                          <td className="tabular-nums">{d.empresas}</td>
+                          <td className="tabular-nums">{d.pendentes}</td>
+                          <td className="tabular-nums">{d.emAnalise}</td>
+                          <td className="tabular-nums">
+                            {d.recebidos}
+                            {d.recebidosForaPortal > 0 && <span className="block text-xs text-texto-secundario">{d.recebidosForaPortal} fora do portal</span>}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </TabelaResponsiva>
+              </div>
+            )}
+          </div>
         </div>
-      </div>
+      )}
       {/* O Painel usa o mesmo recorte (competência + carteira + tributação): o número de empresas é o mesmo lá */}
-      <footer className="flex flex-wrap items-center gap-x-5 gap-y-1 border-t border-borda px-4 py-2 text-sm">
+      <footer className={gestao ? cx('flex flex-wrap items-center gap-x-5 gap-y-1 border-borda px-4 py-0.5 text-sm', aberta && 'border-t') : 'flex flex-wrap items-center gap-x-5 gap-y-1 border-t border-borda px-4 py-2 text-sm'}>
+        {gestao && <span className="-ml-2 inline-flex"><BotaoVerMais aberto={aberta} aoClicar={alternar} rotulo="Ver detalhes" controla={detalhe} testid="ver-mais-tributacao" /></span>}
         <Link to={`/interno/painel${qs({ competencia: competencia.chave, regime: t.regime })}`} className="link" data-testid="ver-no-painel">
           Ver no Painel
         </Link>
         {t.totais.emAnalise > 0 && (
           <Link to={`/interno/documentos${qs({ regime: t.regime, competencia: competencia.chave })}`} className="link" data-testid="ver-na-fila" onClick={aoAbrirFila}>
-            Ver na fila ({t.totais.emAnalise} em análise)
+            {gestao ? 'Ver na fila' : `Ver na fila (${t.totais.emAnalise} em análise)`}
           </Link>
         )}
       </footer>

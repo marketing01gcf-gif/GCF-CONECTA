@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { abrirFichaEmpresa, entrar } from './apoio';
+import { abrirFichaEmpresa, abrirVerMais, entrar } from './apoio';
 
 /**
  * Bloco 8.1 — prints da identidade visual: as telas principais de cada perfil.
@@ -143,6 +143,7 @@ test.describe.serial(`Identidade visual — prints (${ETAPA})`, () => {
     await printVisual(page, '10-admin-ficha-empresa');
 
     await page.goto('/interno/indicadores');
+    await abrirVerMais(page, 'indicadores-processo');
     await expect(page.getByTestId('indicadores-processo')).toBeVisible();
     await printVisual(page, '11-admin-indicadores');
 

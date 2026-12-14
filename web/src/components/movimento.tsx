@@ -132,11 +132,15 @@ interface SituacaoEmpresa {
   marcacoes: { competencia: string; rotulo: string; semMovimento: boolean; origem: string; motivo: string | null; alteradoPor: string | null; atualizadoEm: string }[];
 }
 
-export function CartaoMovimentoEmpresa({ empresaId }: { empresaId: string }) {
-  const { data, isLoading } = useQuery({
+export function useMovimentoEmpresa(empresaId: string) {
+  return useQuery({
     queryKey: ['interno', 'empresa', empresaId, 'movimento'],
     queryFn: () => api.get<SituacaoEmpresa>(`/interno/empresas/${empresaId}/movimento`),
   });
+}
+
+export function CartaoMovimentoEmpresa({ empresaId }: { empresaId: string }) {
+  const { data, isLoading } = useMovimentoEmpresa(empresaId);
   return (
     <Cartao titulo="Movimento (uso interno)" semPadding>
       {isLoading || !data ? (

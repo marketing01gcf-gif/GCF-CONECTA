@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api, qs } from '../../lib/api';
 import { useAuth } from '../../auth/AuthContext';
 import { Abas, CabecalhoPagina, ConteudoDeAba } from '../../components/ui';
+import { useGestao } from '../../components/verMais';
 import { ConferirGuias } from './ConferirGuias';
 import { Conferencia } from './Conferencia';
 
@@ -16,6 +17,7 @@ type AbaConferencia = 'guias' | 'documentos';
  */
 export function ConferenciaTela() {
   const { tem } = useAuth();
+  const gestao = useGestao();
   const [sp, setSp] = useSearchParams();
   const abas: { id: AbaConferencia; rotulo: string; testid: string }[] = [];
   // D252: a contagem do Fiscal já vem só da carteira dele (o servidor garante)
@@ -45,7 +47,7 @@ export function ConferenciaTela() {
 
   return (
     <>
-      <CabecalhoPagina titulo="Conferência" subtitulo="O que precisa do olho da equipe antes de chegar ao cliente." />
+      <CabecalhoPagina titulo="Conferência" subtitulo={gestao ? 'Nada aqui aparece ao cliente antes de a equipe conferir e publicar.' : 'O que precisa do olho da equipe antes de chegar ao cliente.'} />
       <Abas rotulo="O que conferir" abas={abas} ativa={ativa} aoMudar={(id) => setSp({ aba: id }, { replace: true })} />
       <ConteudoDeAba>{ativa === 'guias' ? <ConferirGuias /> : <Conferencia />}</ConteudoDeAba>
     </>

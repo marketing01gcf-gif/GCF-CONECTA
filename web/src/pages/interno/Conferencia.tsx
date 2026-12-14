@@ -8,7 +8,8 @@ import { formatarCnpj, formatarData, formatarDataHora, formatarMoeda, normalizar
 import { MOTIVOS_CONFERENCIA, ORIGENS_CONFERENCIA, ROTULO_MOTIVO_CONFERENCIA, ROTULO_ORIGEM_CONFERENCIA, ROTULO_STATUS_CONFERENCIA, ROTULO_TIPO_ENTREGA, TIPOS_ENTREGA, nomeComNumero, type MotivoConferencia, type OrigemConferencia, type StatusConferencia, type TipoEntrega } from '@shared/dominio';
 import { useCompetencias, chave } from '../../lib/competencias';
 import type { Paginado } from '../../lib/tipos';
-import { Abas, Alerta, Badge, Botao, CabecalhoPagina, Campo, CampoSelect, CampoTexto, Carregando, Checkbox, EstadoErro, EstadoVazio, Modal, Paginacao, TabelaResponsiva, useToast } from '../../components/ui';
+import { Abas, Alerta, Badge, Botao, CabecalhoPagina, Campo, CampoSelect, CampoTexto, Carregando, Checkbox, EstadoErro, EstadoVazio, Modal, Paginacao, PainelFiltros, TabelaResponsiva, useToast } from '../../components/ui';
+import { useGestao } from '../../components/verMais';
 import type { EmpresaInterna } from './Empresas';
 
 export interface ItemConferencia {
@@ -41,6 +42,7 @@ type Param = (typeof PARAMS)[number];
 
 export function Conferencia() {
   const { tem } = useAuth();
+  const gestao = useGestao();
   const [sp, setSp] = useSearchParams();
   const [pagina, setPagina] = useState(1);
   const [acao, setAcao] = useState<{ tipo: 'vincular' | 'descartar'; item: ItemConferencia } | null>(null);
@@ -83,11 +85,35 @@ export function Conferencia() {
     onError: (e) => toast('erro', mensagemErro(e)),
   });
 
+  const campoBusca = (
+    <input className="campo-input" placeholder="CNPJ, rotina ou texto" defaultValue={f.busca} onKeyDown={(e) => e.key === 'Enter' && definir({ busca: (e.target as HTMLInputElement).value })} onBlur={(e) => e.target.value !== f.busca && definir({ busca: e.target.value })} />
+  );
+  const seletorOrigem = (
+    <select className="campo-input" aria-label="Origem" value={f.origem} onChange={(e) => definir({ origem: e.target.value })}>
+      <option value="">Todas as origens</option>
+      {ORIGENS_CONFERENCIA.map((o) => (
+        <option key={o} value={o}>
+          {ROTULO_ORIGEM_CONFERENCIA[o]}
+        </option>
+      ))}
+    </select>
+  );
+  const seletorMotivo = (
+    <select className="campo-input" aria-label="Motivo" value={f.motivo} onChange={(e) => definir({ motivo: e.target.value })}>
+      <option value="">Todos os motivos</option>
+      {MOTIVOS_CONFERENCIA.map((m) => (
+        <option key={m} value={m}>
+          {ROTULO_MOTIVO_CONFERENCIA[m]} {data?.resumo[m] ? `(${data.resumo[m]})` : ''}
+        </option>
+      ))}
+    </select>
+  );
+
   return (
     <>
       <CabecalhoPagina
         titulo="Área de conferência"
-        subtitulo="Tudo o que não foi identificado automaticamente. Nada é ignorado em silêncio: vincule, reprocesse depois de corrigir o cadastro ou descarte com motivo."
+        subtitulo={gestao ? 'O que o portal não identificou sozinho: vincule, reprocesse ou descarte com motivo.' : 'Tudo o que não foi identificado automaticamente. Nada é ignorado em silêncio: vincule, reprocesse depois de corrigir o cadastro ou descarte com motivo.'}
         acoes={
           status === 'PENDENTE' && (
             <Botao variante="secundario" icone={<RefreshCw className="h-4 w-4" />} carregando={reprocessarTodos.isPending} onClick={() => reprocessarTodos.mutate()}>
@@ -104,26 +130,33 @@ export function Conferencia() {
         ativa={status}
         aoMudar={(s) => definir({ status: s === 'RESOLVIDO' ? 'RESOLVIDO' : '' })}
       />
-      <div className="mb-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-        <input className="campo-input" placeholder="CNPJ, rotina ou texto" defaultValue={f.busca} onKeyDown={(e) => e.key === 'Enter' && definir({ busca: (e.target as HTMLInputElement).value })} onBlur={(e) => e.target.value !== f.busca && definir({ busca: e.target.value })} />
-        <select className="campo-input" aria-label="Origem" value={f.origem} onChange={(e) => definir({ origem: e.target.value })}>
-          <option value="">Todas as origens</option>
-          {ORIGENS_CONFERENCIA.map((o) => (
-            <option key={o} value={o}>
-              {ROTULO_ORIGEM_CONFERENCIA[o]}
-            </option>
-          ))}
-        </select>
-        <select className="campo-input" aria-label="Motivo" value={f.motivo} onChange={(e) => definir({ motivo: e.target.value })}>
-          <option value="">Todos os motivos</option>
-          {MOTIVOS_CONFERENCIA.map((m) => (
-            <option key={m} value={m}>
-              {ROTULO_MOTIVO_CONFERENCIA[m]} {data?.resumo[m] ? `(${data.resumo[m]})` : ''}
-            </option>
-          ))}
-        </select>
-        {veTudo && <Checkbox rotulo="Somente minha carteira" checked={minhaCarteira} onChange={(e) => definir({ minhaCarteira: e.target.checked ? 'true' : 'false' })} className="pt-2" />}
-      </div>
+      {gestao ? (
+        <PainelFiltros
+          ativos={minhaCarteira ? 1 : 0}
+          className="mb-3"
+          sempreRecolhivel
+          chaveArmazenamento="gcf:conferencia:filtros"
+          rotulo="Mais filtros"
+          botaoDepois
+          aoLadoDoBotao={
+            <>
+              <div className="w-full sm:w-80">{campoBusca}</div>
+              <div className="min-w-32 flex-1 sm:max-w-52">{seletorOrigem}</div>
+              <div className="min-w-32 flex-1 sm:max-w-60">{seletorMotivo}</div>
+            </>
+          }
+        >
+          <div className="mb-3">
+            <Checkbox rotulo="Somente minha carteira" checked={minhaCarteira} onChange={(e) => definir({ minhaCarteira: e.target.checked ? 'true' : 'false' })} />
+          </div>
+        </PainelFiltros>
+      ) : (
+        <div className="mb-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          {campoBusca}
+          {seletorOrigem}
+          {seletorMotivo}
+        </div>
+      )}
       <div className="sombra-suave rounded-2xl border border-borda bg-superficie">
         {isLoading ? (
           <Carregando />
@@ -139,7 +172,8 @@ export function Conferencia() {
                   <tr>
                     <th>Item</th>
                     <th>Motivo</th>
-                    <th>{status === 'PENDENTE' ? 'Ocorrências' : 'Resolução'}</th>
+                    {/* Na gestão, as ocorrências vão embaixo do item */}
+                    {(!gestao || status !== 'PENDENTE') && <th>{status === 'PENDENTE' ? 'Ocorrências' : 'Resolução'}</th>}
                     {status === 'PENDENTE' && <th className="text-right">Ações</th>}
                   </tr>
                 </thead>
@@ -159,14 +193,22 @@ export function Conferencia() {
                           </a>
                         )}
                         <LidoDoPdf dados={i.dados} />
+                        {gestao && status === 'PENDENTE' && (
+                          <p className="mt-1 text-xs text-texto-secundario">
+                            {i.ocorrencias > 1 ? `${i.ocorrencias} vezes · última em ` : 'Recebido em '}
+                            {formatarDataHora(i.ultimaOcorrenciaEm)}
+                          </p>
+                        )}
                       </td>
                       <td>
                         <Badge cor="ambar">{ROTULO_MOTIVO_CONFERENCIA[i.motivo]}</Badge>
                       </td>
                       {status === 'PENDENTE' ? (
-                        <td className="text-xs">
-                          {i.ocorrencias}× · última em {formatarDataHora(i.ultimaOcorrenciaEm)}
-                        </td>
+                        !gestao && (
+                          <td className="text-xs">
+                            {i.ocorrencias}× · última em {formatarDataHora(i.ultimaOcorrenciaEm)}
+                          </td>
+                        )
                       ) : (
                         <td className="max-w-sm text-xs">
                           <Badge cor={i.status === 'DESCARTADO' ? 'cinza' : 'verde'}>{ROTULO_STATUS_CONFERENCIA[i.status]}</Badge>

@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Download, FileSpreadsheet } from 'lucide-react';
 import { api, mensagemErro } from '../../lib/api';
 import { Alerta, Badge, Botao, CabecalhoPagina, CampoTexto, Cartao, Checkbox, TabelaResponsiva } from '../../components/ui';
+import { SecaoRecolhida } from '../../components/verMais';
 import { CartaoResumo } from '../cliente/Dashboard';
 
 interface Linha {
@@ -80,7 +81,7 @@ export function ImportacaoEmpresas() {
           </Link>
         }
         titulo="Importar empresas"
-        subtitulo="Carregue a carteira por planilha (CSV ou XLSX). Empresas com CNPJ já cadastrado são atualizadas."
+        subtitulo="Cadastra as empresas novas e atualiza as que já existem (pelo CNPJ)."
       />
       <div className="grid gap-5 lg:grid-cols-3">
         <Cartao titulo="1. Planilha">
@@ -117,7 +118,6 @@ export function ImportacaoEmpresas() {
               2. Validar e pré-visualizar
             </Botao>
             {erro && <Alerta tipo="erro">{erro}</Alerta>}
-            <p className="text-xs text-texto-secundario">Colunas obrigatórias: cnpj, razao_social, regime, uf, municipio. Opcionais: numero (o número interno da empresa no escritório, ex.: 474; em branco não altera), nome_fantasia, inscrições, responsavel_email, grupo, ativa e a preferência de recebimento (receber_ate_dia, receber_dias_antes_vencimento ou receber_primeiro_dia_util, e preferencia_observacao — em branco não altera).</p>
           </div>
         </Cartao>
 
@@ -200,6 +200,14 @@ export function ImportacaoEmpresas() {
               </Cartao>
             </>
           )}
+          <SecaoRecolhida id="formato-empresas" titulo="Colunas da planilha">
+            <div className="space-y-1.5 p-4 text-sm break-words text-texto-secundario">
+              <p>Obrigatórias: cnpj, razao_social, regime, uf e municipio.</p>
+              <p>Opcionais: numero (o número interno da empresa no escritório, ex.: 474), nome_fantasia, inscrições, responsavel_email, grupo e ativa.</p>
+              <p>Preferência de recebimento: receber_ate_dia, receber_dias_antes_vencimento ou receber_primeiro_dia_util, e preferencia_observacao.</p>
+              <p>Número e preferência em branco não alteram o que já está cadastrado.</p>
+            </div>
+          </SecaoRecolhida>
         </div>
       </div>
     </>

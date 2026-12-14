@@ -5,6 +5,7 @@ import { ROTULO_ORIGEM_DATA_RECOMENDADA, type AlertaVencimento } from '@shared/d
 import { formatarData, formatarMoeda } from '../lib/formato';
 import { AreaRolagemHorizontal, Badge, Botao, cx, EstadoVazio } from './ui';
 import { BadgeAtrasada, BadgeEtapa, BadgeEtapaDoCliente } from './status';
+import { BotaoVerMais } from './verMais';
 import { SERIE } from '../lib/tema';
 
 export interface EventoCalendario {
@@ -59,6 +60,7 @@ function SinalAlerta({ alerta }: { alerta?: AlertaVencimento | null }) {
   );
 }
 
+const DIAS_NA_LISTA_CURTA = 5;
 const DIAS_SEMANA = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 
@@ -180,6 +182,7 @@ export function Calendario({
   tiposVisiveis,
   extraCabecalho,
   etapaDoCliente,
+  listaCurta = false,
 }: {
   ano: number;
   mes: number;
@@ -192,7 +195,10 @@ export function Calendario({
   extraCabecalho?: ReactNode;
   /** Mostra o passo do cliente ("Enviar documentos", "Escritório trabalhando"...) em vez da etapa real interna */
   etapaDoCliente?: boolean;
+  /** D305 — lista da gestão: só os próximos dias com eventos; o mês inteiro abre no botão */
+  listaCurta?: boolean;
 }) {
+  const [mesInteiro, setMesInteiro] = useState(false);
   const [visao, setVisao] = useState<'mes' | 'lista'>(() => (typeof window !== 'undefined' && window.innerWidth < 768 ? 'lista' : 'mes'));
   const { inicio, fim } = periodoDaGrade(ano, mes);
   // Ajustes de 10/12 (revisão das telas), item 4: os eventos concluídos não aparecem em lugar nenhum do calendário (prévia, "+N",
@@ -214,6 +220,11 @@ export function Calendario({
   const dias: Date[] = [];
   for (let t = inicio.getTime(); t <= fim.getTime(); t += 864e5) dias.push(new Date(t));
   const doMes = visiveis.filter((e) => Number(e.data.slice(5, 7)) === mes && Number(e.data.slice(0, 4)) === ano);
+
+  // Lista curta: de hoje em diante (em outro mês, desde o começo). Se não sobrar nenhum dia, mostra o mês inteiro
+  const diasDaLista = [...new Set(doMes.map((e) => e.data.slice(0, 10)))];
+  const aPartirDeHoje = diasDaLista.some((d) => d >= hojeIso) ? diasDaLista.filter((d) => d >= hojeIso) : diasDaLista;
+  const diasCurtos = listaCurta && !mesInteiro ? aPartirDeHoje.slice(0, DIAS_NA_LISTA_CURTA) : diasDaLista;
 
   // D269 — cartão do dia (um por vez): abre ao passar o mouse, focar com o teclado ou tocar; fecha ao sair, com Esc,
   // ao rolar a tela ou ao mudar o tamanho da janela
@@ -405,37 +416,44 @@ export function Calendario({
       ) : doMes.length === 0 ? (
         <EstadoVazio icone={<CalendarDays className="h-10 w-10" />} titulo="Nada agendado neste mês" descricao="Nada por aqui — use as setas no topo para ver outro mês." />
       ) : (
-        <ul className="divide-y divide-borda">
-          {[...new Set(doMes.map((e) => e.data.slice(0, 10)))].map((dia) => (
-            <li key={dia} className="px-4 py-3">
-              <p className={cx('mb-1 text-sm font-semibold', dia === hojeIso ? 'text-destaque' : 'text-texto')}>
-                {formatarData(dia + 'T00:00:00Z')} {dia === hojeIso && '(hoje)'}
-              </p>
-              <ul className="space-y-1">
-                {porDia.get(dia)!.map((e, i) => (
-                  <li key={`${e.rotinaId}-${e.tipo}-${i}`} className="flex flex-wrap items-center gap-2 text-sm" data-testid="evento-calendario">
-                    <Marcador tipo={e.tipo} tamanho="md" />
-                    <span className="text-xs text-texto-secundario">{TIPOS_EVENTO[e.tipo].rotulo}</span>
-                    <Link to={linkDoEvento(e)} className="link">
-                      {e.empresa ? `${e.empresa.razaoSocial} — ` : ''}
-                      {e.titulo}
-                    </Link>
-                    {e.valorCentavos != null && <span className="text-xs text-texto-secundario">{formatarMoeda(e.valorCentavos)}</span>}
-                    {etapaDoCliente ? <BadgeEtapaDoCliente etapa={e.etapa} /> : <BadgeEtapa etapa={e.etapa} />}
-                    {e.tipo === 'DATA_RECOMENDADA' && e.origem && <span className="text-xs text-texto-secundario">({ROTULO_ORIGEM_DATA_RECOMENDADA[e.origem]})</span>}
-                    {e.naoAtendida && <Badge cor="ambar">Preferência não atendida</Badge>}
-                    <BadgeAtrasada motivo={e.atraso} />
-                    {e.alerta && (
-                      <span className="inline-flex items-center gap-1 text-xs text-atencao" data-testid="alerta-vencimento">
-                        <TriangleAlert className="h-3.5 w-3.5" aria-hidden /> {e.alerta.mensagem}
-                      </span>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </li>
-          ))}
-        </ul>
+        <>
+          <ul className="divide-y divide-borda">
+            {diasCurtos.map((dia) => (
+              <li key={dia} className="px-4 py-3">
+                <p className={cx('mb-1 text-sm font-semibold', dia === hojeIso ? 'text-destaque' : 'text-texto')}>
+                  {formatarData(dia + 'T00:00:00Z')} {dia === hojeIso && '(hoje)'}
+                </p>
+                <ul className="space-y-1">
+                  {porDia.get(dia)!.map((e, i) => (
+                    <li key={`${e.rotinaId}-${e.tipo}-${i}`} className="flex flex-wrap items-center gap-2 text-sm" data-testid="evento-calendario">
+                      <Marcador tipo={e.tipo} tamanho="md" />
+                      <span className="text-xs text-texto-secundario">{TIPOS_EVENTO[e.tipo].rotulo}</span>
+                      <Link to={linkDoEvento(e)} className="link">
+                        {e.empresa ? `${e.empresa.razaoSocial} — ` : ''}
+                        {e.titulo}
+                      </Link>
+                      {e.valorCentavos != null && <span className="text-xs text-texto-secundario">{formatarMoeda(e.valorCentavos)}</span>}
+                      {etapaDoCliente ? <BadgeEtapaDoCliente etapa={e.etapa} /> : <BadgeEtapa etapa={e.etapa} />}
+                      {e.tipo === 'DATA_RECOMENDADA' && e.origem && <span className="text-xs text-texto-secundario">({ROTULO_ORIGEM_DATA_RECOMENDADA[e.origem]})</span>}
+                      {e.naoAtendida && <Badge cor="ambar">Preferência não atendida</Badge>}
+                      <BadgeAtrasada motivo={e.atraso} />
+                      {e.alerta && (
+                        <span className="inline-flex items-center gap-1 text-xs text-atencao" data-testid="alerta-vencimento">
+                          <TriangleAlert className="h-3.5 w-3.5" aria-hidden /> {e.alerta.mensagem}
+                        </span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </li>
+            ))}
+          </ul>
+          {listaCurta && (mesInteiro || diasCurtos.length < diasDaLista.length) && (
+            <div className="border-t border-borda px-2 py-1">
+              <BotaoVerMais aberto={mesInteiro} aoClicar={() => setMesInteiro(!mesInteiro)} rotulo={`Ver o mês inteiro (${diasDaLista.length} dias)`} testid="ver-mais-calendario" />
+            </div>
+          )}
+        </>
       )}
     </div>
   );

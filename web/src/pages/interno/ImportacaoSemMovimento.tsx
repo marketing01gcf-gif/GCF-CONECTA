@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Download, FileSpreadsheet } from 'lucide-react';
 import { api, mensagemErro } from '../../lib/api';
 import { Alerta, Badge, Botao, CabecalhoPagina, Cartao, TabelaResponsiva, type CorBadge } from '../../components/ui';
+import { SecaoRecolhida } from '../../components/verMais';
 import { CartaoResumo } from '../cliente/Dashboard';
 import { rotuloAAAAMM } from '../../components/movimento';
 
@@ -96,7 +97,7 @@ export function ImportacaoSemMovimento() {
     <>
       <CabecalhoPagina
         titulo="Importar empresas sem movimento"
-        subtitulo="Arquivo sem_movimento.csv da automação. Marca as competências sem movimento de cada empresa; 3 ou mais competências seguidas geram um alerta só para a equipe (o cliente não vê)."
+        subtitulo="Marca as competências sem movimento de cada empresa. O cliente não vê o alerta."
       />
       <div className="grid gap-5 lg:grid-cols-3">
         <Cartao titulo="1. Arquivo">
@@ -125,15 +126,6 @@ export function ImportacaoSemMovimento() {
               2. Validar e pré-visualizar
             </Botao>
             {erro && <Alerta tipo="erro">{erro}</Alerta>}
-            <div className="space-y-1 text-xs text-texto-secundario">
-              <p>
-                Formato (o mesmo que a automação gera): UTF-8 com BOM, separador <code>;</code>, cabeçalho <code>cnpj;razao_social;competencia;situacao</code>.
-              </p>
-              <p>
-                <code>cnpj</code> com 14 dígitos sem máscara · <code>competencia</code> AAAA-MM · <code>situacao</code> = SEM_MOVIMENTO.
-              </p>
-              <p>Reimportar o mesmo arquivo não duplica nada. Empresa que não existe no portal vai para o relatório (nada é cadastrado). Quem não está no arquivo de uma competência teve movimento nela.</p>
-            </div>
           </div>
         </Cartao>
 
@@ -232,6 +224,18 @@ export function ImportacaoSemMovimento() {
               </Cartao>
             </>
           )}
+          <SecaoRecolhida id="formato-sem-movimento" titulo="Formato e regras do arquivo">
+            <div className="space-y-1.5 p-4 text-sm break-words text-texto-secundario">
+              <p>
+                O mesmo que a automação gera: UTF-8 com BOM, separador <code>;</code>, cabeçalho <code>cnpj;razao_social;competencia;situacao</code>.
+              </p>
+              <p>
+                <code>cnpj</code> com 14 dígitos sem máscara · <code>competencia</code> AAAA-MM · <code>situacao</code> = SEM_MOVIMENTO.
+              </p>
+              <p>Quem não está no arquivo de uma competência teve movimento nela. 3 ou mais competências seguidas sem movimento geram um alerta para a equipe.</p>
+              <p>Reimportar o mesmo arquivo não duplica nada. Empresa que não existe no portal vai para o relatório (nada é cadastrado).</p>
+            </div>
+          </SecaoRecolhida>
         </div>
       </div>
     </>

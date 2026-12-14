@@ -171,6 +171,13 @@ export function paresDoTema(series: string[], tema: NomeTema = 'escuro'): Par[] 
   }
   pares.push({ frente: 'destaque', fundo: 'menu-ativo', minimo: 4.5, uso: 'item ativo do menu (texto e ícone)' });
   pares.push({ frente: 'borda-forte', fundo: 'menu', minimo: 3, uso: 'contorno do selo da logo / "Em breve" no menu' });
+  // D300 — área de gestão: cabeçalho dos cartões e seção "Ver mais" aberta no azul do cabeçalho de tabela, com os textos
+  // de estado, o total e os links que vão nele; folha e gaveta do menu na cor do menu lateral
+  pares.push({ frente: 'texto-terciario', fundo: 'cabecalho-tabela', minimo: 4.5, uso: 'gestão: "—" e texto de apoio no cabeçalho do cartão' });
+  pares.push({ frente: 'destaque-hover', fundo: 'cabecalho-tabela', minimo: 4.5, uso: 'gestão: link no cabeçalho do cartão (hover)' });
+  pares.push({ frente: 'destaque', fundo: 'cabecalho-tabela', minimo: 3, uso: 'gestão: contorno de foco na seção "Ver mais" aberta' });
+  for (const s of STATUS) pares.push({ frente: s, fundo: 'cabecalho-tabela', minimo: 4.5, uso: `gestão: texto de ${s} no cabeçalho do cartão` });
+  for (const fundo of ['menu', 'menu-hover']) pares.push({ frente: 'texto-terciario', fundo, minimo: 4.5, uso: `gestão: "Em breve" no menu (${fundo})` });
   // D294 — linha da empresa (só no tema claro tem fundo próprio)
   if (tema === 'claro') {
     for (const fundo of ['linha-empresa', 'linha-empresa-hover']) {

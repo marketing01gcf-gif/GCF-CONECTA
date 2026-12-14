@@ -62,12 +62,12 @@ O que cada bloco da atualização deixa pronto para ver nas telas (todos os dado
 | 4. Lote de documentos | Importar › Documentos | Lote com DAS **sintético** lido pelo conteúdo, nomes fora do padrão e itens para conferência |
 | 5. Pagamentos | Rotina (equipe) e painel do cliente | Pagamento informado, comprovante a conferir, guia vencida sem pagamento, substituição e pedido de nova guia |
 | 6. Calendário preventivo | Configurações → Feriados, Painel, Calendário, ficha da empresa | Preferências (Alfa: até o dia 10; Beta: 7 dias antes; Padaria: primeiro dia útil), feriados nacionais 2026–2027, DAS 10/2026 da Alfa vencendo em 20/11 (Consciência Negra) e "preferência não atendida" |
-| 7. Painéis e indicadores | Gestão do escritório, Minha carteira (Fiscal), Indicadores, painel do cliente | Tudo acima alimenta os cartões; um envio avulso da Alfa (extrato da maquininha) aparece no painel do cliente e na fila da equipe |
-| 8.3 Reconciliação | Gestão do escritório (Administrador e Gestor) | Simples Nacional 11/2026: empresas esperadas divididas em divergências, aguardando documento, identificados e sem evidência; cada número abre o painel filtrado (D149–D152) |
+| 7. Painéis e indicadores | Gestão do escritório, Minhas atividades (Fiscal), Indicadores, painel do cliente | Tudo acima alimenta os cartões; um envio avulso da Alfa (extrato da maquininha) aparece no painel do cliente e na fila da equipe |
+| 8.3 Reconciliação | Gestão do escritório › Ver mais (Administrador e Gestor) | Simples Nacional 11/2026: empresas esperadas divididas em divergências, aguardando documento, identificados e sem evidência; cada número abre o painel filtrado (D149–D152) |
 | 8.6 Documentos novos | Painel do cliente, rotina, Central de documentos | A Parcelamento 11/2026 da Alfa disponibilizada e ainda não aberta: contador no cabeçalho, selo "Novo" e a seção "Disponibilizados pelo escritório" (D153–D154) |
 | 8.8 Guias da automação | Conferência › Guias para publicar | As guias do lote de demonstração (carteira do Bruno) "Aguardando conferência", invisíveis ao cliente até a conferência (D177–D184) |
 | 8.4 E-mails de contato | Acessos de clientes, ficha da Gama | Pedido do Nelson (`novo@cliente.local`) com "E-mail confere com o cadastro"; e-mails de contato da Alfa e da Gama (D185–D189) |
-| 8.11 Sem movimento | Gestão do escritório, Painel, ficha da empresa | Gráfica Ilha Bela sem movimento em 09, 10 e 11/2026 (em alerta) e Academia Corpo em Forma em 10 e 11/2026 (sem alerta) (D195) |
+| 8.11 Sem movimento | Gestão do escritório › Ver mais, Painel, ficha da empresa | Gráfica Ilha Bela sem movimento em 09, 10 e 11/2026 (em alerta) e Academia Corpo em Forma em 10 e 11/2026 (sem alerta) (D195) |
 | 9. Garantia | Topo das telas e Saúde do sistema (só Administrador) | Aviso "Envio de e-mails: DESLIGADO", banco, disco, backup e erros (D196–D209) |
 | Ajustes do supervisor | Empresas, Painel, Minha carteira, painel e Central do cliente, Cadastros › Tipos de documento | Dois grupos ("Grupo Exemplo Participações" e "Grupo Saúde Integrada") para o "Agrupar por grupo"; inscrições municipais **sintéticas**; um pedido da equipe com prazo (daqui a 5 dias) na DAS 11/2026 da Alfa — "Notas de compra de mercadorias (novembro)" —, que aparece em "Próximos prazos" do cliente; os 8 tipos de documento genéricos (D237–D251) |
 
@@ -114,7 +114,7 @@ Apresentação de **10 minutos** (11/12/2026), só com os dados fictícios do se
 | Tempo | Quem (login) | Tela | O que mostrar |
 |---|---|---|---|
 | 0:00–1:00 | — | `/login` e `/equipe/login` | O portal "GCF Conecta": entrada separada para clientes e equipe, tema escuro ou claro (ícone de sol/lua), funciona no celular (barra de navegação embaixo). |
-| 1:00–3:00 | Gestora — `gestor@gcf.local` | **Gestão do escritório** (tela inicial) | O cabeçalho mostra "Gabriela · Gestor(a)" e o menu vem por seções (Dia a dia · Cadastros · Importar · Administração). Reconciliação do Simples Nacional 11/2026 (cada número abre o painel filtrado), **Carteiras dos fiscais** e empresas sem movimento há 3+ meses (Gráfica Ilha Bela). Depois o **Painel de apuração** com os filtros. |
+| 1:00–3:00 | Gestora — `gestor@gcf.local` | **Gestão do escritório** (tela inicial) | O cabeçalho mostra "Gabriela · Gestor(a)" e o menu vem por seções (Dia a dia · Cadastros · Importar · Administração). No topo, os **6 indicadores** (tocar em "Atrasadas" filtra a lista) e o **Para resolver**. Em **Ver mais**, abrir a **Reconciliação** do Simples Nacional 11/2026 (cada número abre o painel filtrado), as **Carteiras dos fiscais** e as empresas sem movimento há 3+ meses (Gráfica Ilha Bela). Depois o **Painel de apuração** com os filtros. |
 | 3:00–5:00 | Fiscal Bruno — `fiscal2@gcf.local` | **Minhas atividades** (tela inicial) e **Conferência** | "Minhas atividades": só a carteira do Bruno, com as seções em gavetas fechadas (guias para conferir, divergências, documentos, empresas aguardando o cliente), cada uma com a quantidade; abrir uma gaveta mostra os itens, cada um com o botão que resolve. Abrir "Guias para conferir" → **Conferir**: a aba **Guias para publicar** mostra o PDF ao lado dos dados (CNPJ mascarado) → **Publicar para o cliente**. Abrir a rotina e mostrar o rastreio (documento pronto → disponibilizado → visualizado → baixado). |
 | 5:00–7:00 | Cliente Responsável — `responsavel@alfa.local` (janela anônima) | **Meu Acompanhamento Fiscal** e **Central de documentos** | As etapas na linguagem do cliente: cada rotina mostra o passo — **Enviar documentos → Escritório trabalhando → Guia disponível → Concluído** — e o próximo passo; abrir uma rotina em "Enviar documentos" ("Faltam N documentos: …" e **Enviar agora**) e uma em "Guia disponível" (**Baixar a guia**). Nada de "Aguardando cliente" nem status interno. Contador e selo "Novo" no que o escritório disponibilizou; documentos pedidos × enviados (o extrato já enviado e o relatório pendente); enviar um documento; calendário de vencimentos. |
 | 7:00–8:00 | Cliente Financeiro — `financeiro@alfa.local` | Painel e Central de documentos | Vê só guias e documentos disponibilizados, baixa a guia e informa o pagamento. Comentar: o Administrativo vê só os documentos pedidos; nenhum cliente vê dados de outra empresa. |
@@ -233,6 +233,17 @@ No cadastro e na edição da empresa, em "Documentos do cliente", vem **ligado**
 - **Filtro "Tributação"** no Painel, em Empresas e na Análise de documentos. Na URL e na API o parâmetro continua `regime`, então os links antigos valem. A coluna "Regime" e a ficha da empresa não mudaram.
 - **Empresas e Análise de documentos** ganharam o mesmo botão "Filtros (N)" e os "Filtros em uso" do Painel. Os filtros ficam na URL, e um link abre a tela já filtrada. Na fila, cada item mostra "CNPJ · Tributação".
 - **Aba "Por tributação"** na Análise de documentos (`?aba=tributacao`): para cada tributação, as empresas com rotina na competência, as rotinas configuradas e os documentos pedidos (pendentes, em análise e recebidos). O cadastro ainda não liga documentos à tributação, por isso a tela mostra o que está **configurado nas empresas**, e um aviso diz isso. Tem links para o Painel e para a fila com o mesmo recorte. O Fiscal conta só a carteira dele.
+
+## Área do Gestor: só o que pede ação (D296–D307)
+
+Vale para o **Gestor e o Administrador**. O Fiscal e o cliente continuam com as telas deles.
+- **Gestão do escritório:** 6 indicadores no topo, a lista do que está atrasado ou vence em até 3 dias, "Para resolver" e, em **"Ver mais"**, os quadros de acompanhamento.
+- **"Ver mais"** começa fechado e guarda no navegador o que ficou aberto. Também está na Rotina, na ficha da empresa, em Importar e em Indicadores.
+- **Filtros:** os principais ficam à vista e o resto em **"Mais filtros"**. Todos ficam na URL, inclusive a busca de Empresas e da Análise de documentos.
+- **Tabelas:** só as colunas essenciais. Em Empresas, a seta da linha abre IE, IM, local e usuários. No celular, a tabela vira lista de cartões.
+- **No código:** `useGestao()` e os componentes em `web/src/components/verMais.tsx`; os ajustes visuais ficam em `index.css`, presos a `data-area="gestao"`.
+
+O que saiu, foi agrupado ou recolhido, tela por tela: `docs/SIMPLIFICAR_GESTOR.md`. Prints antes e depois (1366 e 390 px, dois temas): `e2e/prints-ui/gestor/`, gerados pelo `e2e/38-gestor-telas-visual.spec.ts` (fora do git).
 
 ## Calendário: o dia expande (D269)
 

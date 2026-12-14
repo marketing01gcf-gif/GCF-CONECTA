@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { abrirFichaEmpresa, entrar, print } from './apoio';
+import { abrirFichaEmpresa, abrirVerMais, entrar, print } from './apoio';
 
 /**
  * Roteiro de revisão dos Blocos 1 e 2 (dados do seed de demonstração).
@@ -56,6 +56,7 @@ test.describe.serial('Blocos 1 e 2 — responsabilidade por grupo, evidência e 
     const motivo = 'Bruno assume a Beta durante a implantação do novo sistema de notas';
     await entrar(page, 'admin@gcf.local');
     await abrirFichaEmpresa(page, 'Beta', 'Empresa Beta Serviços Ltda');
+    await abrirVerMais(page, 'ficha-responsabilidade'); // D306: histórico recolhido na ficha
     await expect(page.getByText('Nenhuma alteração de responsabilidade registrada')).toBeVisible();
     await page.getByRole('button', { name: 'Editar' }).click();
     await page.getByLabel('Responsável fiscal').selectOption({ label: 'Bruno Fiscal' });

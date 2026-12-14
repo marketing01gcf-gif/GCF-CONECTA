@@ -534,3 +534,89 @@ html[data-tema='claro'] .tabela-responsiva.rola .tabela[data-fixas='2'] > tbody 
 .folha-inferior {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
+
+/*
+ * D300 — área de gestão (Gestor e Administrador; data-area no Layout). Só estas telas mudam: as do Fiscal e as do cliente
+ * não têm o atributo.
+ * - Cabeçalho dos cartões no mesmo azul do cabeçalho das tabelas: no tema claro, quebra os cartões altos e todos brancos.
+ * - Lista com cabeçalho fixo: vira a referência dos textos só para leitor de tela (sr-only é absoluto); sem isso eles
+ *   somavam mais de 1.000 px vazios embaixo da página (Divergências).
+ */
+[data-area='gestao'] .sombra-suave > header {
+  border-radius: calc(1rem - 1px) calc(1rem - 1px) 0 0;
+  background-color: var(--color-cabecalho-tabela);
+}
+[data-area='gestao'] .cabecalho-fixo {
+  position: relative;
+}
+/* Aba sem texto nem botão no topo: o título dela é só para leitor de tela e não ocupa espaço */
+[data-area='gestao'] div:has(> h2.sr-only:only-child) {
+  margin-bottom: 0;
+}
+/* Link ao lado de outros textos: com a altura de toque (44 px), o texto dele fica alinhado com os vizinhos */
+[data-area='gestao'] .flex > a.link:not(.block) {
+  display: inline-flex;
+  align-items: center;
+}
+/* Abas: cada uma com a largura do próprio texto (no celular elas encolhiam e se sobrepunham) */
+[data-area='gestao'] [role='tab'] {
+  flex-shrink: 0;
+}
+/* Folha e gaveta do menu com a cor do menu lateral (no escuro é a mesma da superfície) */
+.gaveta-menu > [role='dialog'] {
+  background-color: var(--color-menu);
+}
+/*
+ * D300 — no celular, os cartões das tabelas da gestão ficam mais curtos: o nome do campo vai na mesma linha do valor.
+ * `linha-compacta`: marcar, número e nome dividem a primeira linha do cartão (Empresas).
+ */
+@media (max-width: 639.98px) {
+  [data-area='gestao'] .tabela-cartoes .tabela > tbody > tr > td::before,
+  [data-area='gestao'] .tabela-cartoes .tabela > tfoot > tr > td::before {
+    content: attr(data-rotulo) ':';
+    display: inline;
+    margin-right: 0.375rem;
+    font-size: 0.75rem;
+    font-weight: 400;
+    letter-spacing: normal;
+    text-transform: none;
+  }
+  /* Nome do campo que o próprio valor já diz */
+  [data-area='gestao'] .tabela-cartoes .tabela > tbody > tr > td:is([data-rotulo='Ações'], [data-rotulo='Item'], [data-rotulo='Empresa'], [data-rotulo='Empresa / rotina'], [data-rotulo='Usuário'], [data-rotulo='Nome'], [data-rotulo='Gravidade'], [data-rotulo='Divergência'])::before,
+  [data-area='gestao'] .tabela-cartoes .tabela > tbody > tr > td[data-rotulo='']::before,
+  [data-area='gestao'] .tabela-cartoes .tabela > tfoot > tr > td[data-rotulo='']::before {
+    content: none;
+  }
+  [data-area='gestao'] .tabela-cartoes .tabela > tbody > tr > td .justify-end {
+    justify-content: flex-start;
+  }
+  /* Aba com texto e botão no topo: cada um na sua linha */
+  [data-area='gestao'] h2.sr-only + div.flex-1 {
+    flex-basis: 100%;
+  }
+  [data-area='gestao'] .tabela-cartoes .tabela > tbody > tr.linha-compacta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 0.625rem;
+  }
+  [data-area='gestao'] .tabela-cartoes .tabela > tbody > tr.linha-compacta > td {
+    flex: 0 0 100%;
+    padding: 0.125rem 0;
+  }
+  [data-area='gestao'] .tabela-cartoes .tabela > tbody > tr.linha-compacta > td:has(> input[type='checkbox']),
+  [data-area='gestao'] .tabela-cartoes .tabela > tbody > tr.linha-compacta > td[data-testid='numero-empresa'] {
+    flex: 0 0 auto;
+  }
+  [data-area='gestao'] .tabela-cartoes .tabela > tbody > tr.linha-compacta > td.linha-compacta-nome {
+    flex: 1 1 60%;
+  }
+  /* O último campo divide a linha com o botão do detalhe */
+  [data-area='gestao'] .tabela-cartoes .tabela > tbody > tr.linha-compacta > td:nth-last-child(2) {
+    flex: 1 1 50%;
+  }
+  [data-area='gestao'] .tabela-cartoes .tabela > tbody > tr.linha-compacta > td.linha-compacta-acao {
+    flex: 0 0 auto;
+    margin: -0.5rem -0.5rem -0.5rem 0;
+  }
+}

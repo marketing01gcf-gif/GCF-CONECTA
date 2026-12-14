@@ -6,6 +6,7 @@ import { api, mensagemErro, qs } from '../../lib/api';
 import { formatarData, formatarDataHora, formatarMoeda } from '../../lib/formato';
 import { ROTULO_TIPO_ENTREGA, type TipoEntrega } from '@shared/dominio';
 import { Alerta, Badge, Botao, CabecalhoPagina, Carregando, EstadoErro, EstadoVazio, Modal, cx, useToast } from '../../components/ui';
+import { useGestao } from '../../components/verMais';
 
 /** 8.8 — guia importada aguardando o "Conferir e publicar" (CNPJ da guia sempre mascarado). */
 export interface GuiaAguardando {
@@ -44,6 +45,7 @@ function SituacaoCnpj({ g }: { g: GuiaAguardando }) {
 
 export function ConferirGuias() {
   const [sp] = useSearchParams();
+  const gestao = useGestao();
   const filtros = { rotina: sp.get('rotina') ?? '', lote: sp.get('lote') ?? '' };
   const qc = useQueryClient();
   const toast = useToast();
@@ -96,7 +98,7 @@ export function ConferirGuias() {
     <>
       <CabecalhoPagina
         titulo="Conferir guias importadas"
-        subtitulo="Guias trazidas pela automação ou pela importação em lote. Nenhuma aparece ao cliente, nem gera aviso ou e-mail, antes de alguém da equipe conferir e clicar em “Publicar para o cliente”."
+        subtitulo={gestao ? undefined : 'Guias trazidas pela automação ou pela importação em lote. Nenhuma aparece ao cliente, nem gera aviso ou e-mail, antes de alguém da equipe conferir e clicar em “Publicar para o cliente”.'}
         acoes={
           marcadas.size > 0 && (
             <Botao variante="sucesso" icone={<ShieldCheck className="h-4 w-4" />} onClick={() => setConfirmar([...marcadas])} data-testid="conferir-marcadas">
@@ -136,7 +138,7 @@ export function ConferirGuias() {
           <EstadoVazio icone={<FileCheck2 className="h-10 w-10" />} titulo="Nenhuma guia aguardando conferência" descricao="As guias importadas aparecem aqui até alguém da equipe conferir e publicar." />
         </div>
       ) : (
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+        <div className={cx('grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]', gestao && 'lg:items-start')}>
           <div className="rounded-xl border border-borda bg-superficie">
             <div className="flex flex-wrap items-center gap-3 border-b border-borda px-4 py-2 text-sm">
               <label className="inline-flex items-center gap-2 text-texto">
@@ -148,7 +150,8 @@ export function ConferirGuias() {
                 />
                 Marcar todas
               </label>
-              <span className="text-texto-secundario">{itens.length} guia(s) aguardando conferência</span>
+              {/* D305 — na gestão, o total já está na aba; aqui só quando a lista está filtrada (lote ou rotina) */}
+              {(!gestao || filtros.rotina || filtros.lote) && <span className="text-texto-secundario">{itens.length} guia(s) aguardando conferência</span>}
             </div>
             <ul className="divide-y divide-borda" data-testid="lista-guias">
               {itens.map((g) => {
@@ -169,7 +172,8 @@ export function ConferirGuias() {
                         {g.titulo} · competência {g.competencia}
                       </p>
                       <div className="mt-1 flex flex-wrap gap-1">
-                        <SituacaoCnpj g={g} />
+                        {/* Na gestão, a lista só marca a exceção; "CNPJ confere" fica no detalhe */}
+                        {(!gestao || g.situacaoCnpj !== 'CONFERE') && <SituacaoCnpj g={g} />}
                         {/* D252: o selo "Fora da sua carteira" saiu — o Fiscal só recebe guias da carteira dele */}
                         {g.rotina.status === 'AGUARDANDO_CLIENTE' && <Badge cor="ambar">Rotina aguardando o cliente</Badge>}
                       </div>

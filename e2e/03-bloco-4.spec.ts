@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { pdfDasSintetico } from '../prisma/seed-util';
-import { abrirFiltros, entrar, print } from './apoio';
+import { abrirFiltros, abrirVerMais, entrar, print } from './apoio';
 
 /**
  * Roteiro de revisão do Bloco 4 — importação de documentos em lote (pasta), identificação pelo
@@ -200,6 +200,7 @@ test.describe.serial('Bloco 4 — importação de documentos em lote e conferên
     await print(page, '51-admin-padroes-de-nome');
 
     await page.goto('/interno/importar?aba=documentos');
+    await abrirVerMais(page, 'lotes'); // D304: "Lotes recentes" recolhido
     await expect(page.getByRole('row').filter({ hasText: 'Fiscal (demonstração)' })).toContainText('Bruno Fiscal');
     await print(page, '52-admin-lotes-recentes');
   });

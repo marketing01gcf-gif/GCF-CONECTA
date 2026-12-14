@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { entrar, print } from './apoio';
+import { abrirVerMais, entrar, print } from './apoio';
 
 /** Print só da tela visível: no de página inteira, o que é fixo (barra inferior, folha) sai no meio da imagem. */
 async function printTela(page: Page, nome: string) {
@@ -60,10 +60,11 @@ test.describe.serial('Ajustes do supervisor', () => {
     await page.getByTestId('agrupar-por-grupo').check();
     await expect(cabecalhos.first()).toBeVisible();
 
-    // Celular: cabeçalho do grupo e IE/IM embaixo da razão social, sem rolagem lateral
+    // Celular: cabeçalho do grupo e o detalhe da empresa (IE/IM) dentro do cartão, sem rolagem lateral
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(cabecalhos.first()).toBeVisible();
-    await expect(page.getByTestId('inscricoes-empresa-celular').first()).toBeVisible();
+    await page.getByTestId('mais-dados-empresa').first().click();
+    await expect(page.getByTestId('ie-empresa').first()).toBeVisible();
     expect(await page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')).toBe(true);
     await print(page, '260b-empresas-agrupadas-celular');
   });
@@ -460,6 +461,7 @@ test.describe.serial('Ajustes do supervisor', () => {
     // Quem nunca escolheu continua no escuro de sempre
     await entrar(page, 'gestor@gcf.local');
     await page.goto('/interno/indicadores');
+    await abrirVerMais(page, 'indicadores-evolucao'); // D307: o gráfico fica em seção recolhida
     await expect.poll(tema).toBe('escuro');
     expect(await fundoDaPagina()).toBe(ESCURO);
     const seletor = page.getByTestId('seletor-tema');

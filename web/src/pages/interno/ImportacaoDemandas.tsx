@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Download, FileSpreadsheet } from 'lucide-react';
 import { api, mensagemErro } from '../../lib/api';
 import { Alerta, Badge, Botao, CabecalhoPagina, Cartao, TabelaResponsiva, type CorBadge } from '../../components/ui';
+import { SecaoRecolhida } from '../../components/verMais';
 import { CartaoResumo } from '../cliente/Dashboard';
 
 type Acao = 'ATUALIZAR' | 'SEM_MUDANCA' | 'CONFERENCIA' | 'DESCARTADA' | 'ERRO';
@@ -95,7 +96,7 @@ export function ImportacaoDemandas() {
     <>
       <CabecalhoPagina
         titulo="Importar demandas do gestor atual"
-        subtitulo="Traz a situação informada pelo sistema de tarefas (pendente/concluído). O portal confere com a evidência e aponta divergências; linhas sem correspondência vão para a Conferência."
+        subtitulo="Compara a situação informada pelo sistema de tarefas com a evidência do portal."
       />
       <div className="grid gap-5 lg:grid-cols-3">
         <Cartao titulo="1. Planilha">
@@ -131,9 +132,6 @@ export function ImportacaoDemandas() {
               2. Validar e pré-visualizar
             </Botao>
             {erro && <Alerta tipo="erro">{erro}</Alerta>}
-            <p className="text-xs text-texto-secundario">
-              Colunas: cnpj, competencia (AAAA-MM), rotina (código ou nome), status_gestor (pendente/concluído). Opcionais: responsavel_email, data_conclusao, id_externo. Reimportar o mesmo arquivo não duplica nada.
-            </p>
           </div>
         </Cartao>
 
@@ -223,6 +221,13 @@ export function ImportacaoDemandas() {
               </Cartao>
             </>
           )}
+          <SecaoRecolhida id="formato-demandas" titulo="Colunas e regras da planilha">
+            <div className="space-y-1.5 p-4 text-sm text-texto-secundario">
+              <p>Obrigatórias: cnpj, competencia (AAAA-MM), rotina (código ou nome) e status_gestor (pendente ou concluído).</p>
+              <p>Opcionais: responsavel_email, data_conclusao e id_externo.</p>
+              <p>As diferenças viram divergências; linhas sem correspondência vão para a Conferência. Reimportar o mesmo arquivo não duplica nada.</p>
+            </div>
+          </SecaoRecolhida>
         </div>
       </div>
     </>

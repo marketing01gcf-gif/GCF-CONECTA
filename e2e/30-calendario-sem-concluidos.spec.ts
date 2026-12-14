@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { entrar, print } from './apoio';
+import { abrirVerMais, entrar, print } from './apoio';
 
 /**
  * Ajustes depois da revisão das telas — item 4: o calendário não mostra mais os eventos concluídos (antes riscados),
@@ -106,6 +106,8 @@ test.describe.serial('Calendário sem os eventos concluídos', () => {
     await page.getByRole('button', { name: 'Lista' }).click();
     const doMes = eventos.filter((e) => e.data.startsWith(m.prefixo));
     const pendentesDoMes = doMes.filter((e) => !e.concluido);
+    // D305: na gestão a lista começa curta (5 dias a partir de hoje); "Ver o mês inteiro" mostra todos
+    await abrirVerMais(page, 'calendario');
     await expect(page.getByTestId('evento-calendario')).toHaveCount(pendentesDoMes.length);
     if (!dia) await print(page, '318-calendario-equipe-sem-concluidos');
   });
