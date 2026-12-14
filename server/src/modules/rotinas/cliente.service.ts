@@ -258,7 +258,7 @@ async function painelCliente(empresaId: string, caps: Set<CapacidadeExterna>, da
     competencia: rotuloCompetencia(r.competencia),
   });
 
-  const [recentes, pedidosDaEquipe, guias, pedidos, avulsos, pendentes] = await Promise.all([
+  const [recentes, pedidosDaEquipe, guias, pedidos, avulsos, pendentes, pendenteMaisRecente] = await Promise.all([
     veEntregas
       ? prisma.entrega.findMany({
           where: { empresaId, ...ENTREGA_VISIVEL_AO_CLIENTE },
@@ -302,6 +302,14 @@ async function painelCliente(empresaId: string, caps: Set<CapacidadeExterna>, da
     veDocumentos
       ? prisma.solicitacaoDocumento.groupBy({ by: ['status'], where: { empresaId, status: { in: ['PENDENTE', 'COMPLEMENTO_SOLICITADO'] } }, _count: { _all: true } })
       : Promise.resolve([] as { status: string; _count: { _all: number } }[]),
+    // D295 — a competência em que o "Enviar" de Pendências abre: a mais recente com pedido pendente
+    veDocumentos
+      ? prisma.solicitacaoDocumento.findFirst({
+          where: { empresaId, status: { in: SOLICITACAO_PENDENTE } },
+          select: { rotinaCompetencia: { select: { competencia: true } } },
+          orderBy: [{ rotinaCompetencia: { competencia: { ano: 'desc' } } }, { rotinaCompetencia: { competencia: { mes: 'desc' } } }],
+        })
+      : Promise.resolve(null),
   ]);
 
   const rotinasPedidos = pedidos.length
@@ -339,7 +347,11 @@ async function painelCliente(empresaId: string, caps: Set<CapacidadeExterna>, da
     })),
     prazos,
     pendencias: veDocumentos
-      ? { documentosPendentes: pendentes.find((p) => p.status === 'PENDENTE')?._count._all ?? 0, complementosSolicitados: pendentes.find((p) => p.status === 'COMPLEMENTO_SOLICITADO')?._count._all ?? 0 }
+      ? {
+          documentosPendentes: pendentes.find((p) => p.status === 'PENDENTE')?._count._all ?? 0,
+          complementosSolicitados: pendentes.find((p) => p.status === 'COMPLEMENTO_SOLICITADO')?._count._all ?? 0,
+          competencia: pendenteMaisRecente ? chaveCompetencia(pendenteMaisRecente.rotinaCompetencia.competencia) : null,
+        }
       : null,
     solicitacoes: {
       pedidos: pedidos.map((p) => ({ id: p.id, tipo: p.tipo, status: p.status, criadoEm: p.criadoEm, atendidoEm: p.atendidoEm, resposta: p.resposta, guia: p.entrega?.titulo ?? null, rotina: rotinaDoPedido.get(p.rotinaCompetenciaId) ?? null })),

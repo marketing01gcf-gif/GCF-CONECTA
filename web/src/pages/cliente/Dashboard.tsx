@@ -3,6 +3,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlarmClock, BellDot, CalendarClock, CheckCircle2, ChevronRight, CircleAlert, FileDown, FileText, FileUp, FileWarning, Hourglass, ListChecks, MessageSquareText, Wallet } from 'lucide-react';
 import { api, mensagemErro, qs } from '../../lib/api';
+import { linkEnviarDocumentos } from '../../lib/linkDocumentos';
 import { useAuth } from '../../auth/AuthContext';
 import { formatarData, formatarMoeda } from '../../lib/formato';
 import { ROTULO_TIPO_ENTREGA, textoDocumentosNovos } from '@shared/dominio';
@@ -60,6 +61,8 @@ export function Dashboard() {
   if (error || !data) return <EstadoErro erro={error} tentarNovamente={refetch} />;
 
   const dependentes = data.rotinas.filter((r) => r.dependeDoCliente);
+  // D295 — "Enviar agora": o envio já na competência aberta no Início (antes abria na mais recente)
+  const enviarAgora = linkEnviarDocumentos(empresaId, data.competencia?.chave);
   // Bloco 8.6 — documentos novos (todas as competências), só para quem vê entregas
   const novos = empresa.capacidades.includes('entrega.visualizar') ? (data.resumo.documentosNovos ?? 0) : 0;
   const lista = filtro ? data.rotinas.filter(passaNoFiltro(filtro)) : data.rotinas;
@@ -130,7 +133,7 @@ export function Dashboard() {
                       </div>
                       {enviar ? (
                         p.acao === 'ENVIAR_DOCUMENTOS' && podeDocs ? (
-                          <Link to={`/empresas/${empresaId}/documentos`}>
+                          <Link to={enviarAgora}>
                             <Botao tamanho="sm" icone={<FileUp className="h-4 w-4" />}>
                               Enviar agora
                             </Botao>
@@ -198,7 +201,7 @@ export function Dashboard() {
           ) : (
             <ul className="space-y-3">
               {lista.map((r) => (
-                <CartaoRotina key={r.id} r={r} empresaId={empresaId} podeDocs={podeDocs} confirmando={confirmar.isPending && confirmar.variables === r.id} aoConfirmar={() => confirmar.mutate(r.id)} />
+                <CartaoRotina key={r.id} r={r} empresaId={empresaId} enviarAgora={podeDocs ? enviarAgora : null} confirmando={confirmar.isPending && confirmar.variables === r.id} aoConfirmar={() => confirmar.mutate(r.id)} />
               ))}
             </ul>
           )}
@@ -303,7 +306,7 @@ function PainelDoCliente({ empresaId, painel, veEntregas, veDocumentos }: { empr
                 </span>
                 <span className="min-w-0">
                   <Link
-                    to={p.tipo === 'PRAZO_DOCUMENTOS' ? `/empresas/${empresaId}/documentos` : `/empresas/${empresaId}/rotinas/${p.rotinaId}`}
+                    to={p.tipo === 'PRAZO_DOCUMENTOS' ? linkEnviarDocumentos(empresaId, p.titulo) : `/empresas/${empresaId}/rotinas/${p.rotinaId}`}
                     className="block text-sm font-medium text-texto hover:text-destaque-hover"
                     data-testid="prazo-cliente"
                   >
@@ -336,7 +339,7 @@ function PainelDoCliente({ empresaId, painel, veEntregas, veDocumentos }: { empr
                         · <strong>{pendencias.complementosSolicitados}</strong> complemento(s) solicitado(s)
                       </>
                     )}
-                    <Link to={`/empresas/${empresaId}/documentos`} className="ml-1 link">
+                    <Link to={linkEnviarDocumentos(empresaId, pendencias.competencia)} className="ml-1 link">
                       Enviar
                     </Link>
                   </>
@@ -461,8 +464,9 @@ export function CartaoResumo({ rotulo, valor, icone, cor, ativo, aoClicar, ajuda
 /**
  * Rotina na visão do cliente: o passo atual (Enviar documentos, Escritório trabalhando, Guia disponível, Concluído),
  * a situação em uma frase e o próximo passo — sem status internos nem linha do tempo.
+ * `enviarAgora`: endereço do envio na competência da rotina (null para quem não envia documentos).
  */
-function CartaoRotina({ r, empresaId, podeDocs, confirmando, aoConfirmar }: { r: RotinaCliente; empresaId: string; podeDocs: boolean; confirmando: boolean; aoConfirmar: () => void }) {
+function CartaoRotina({ r, empresaId, enviarAgora, confirmando, aoConfirmar }: { r: RotinaCliente; empresaId: string; enviarAgora: string | null; confirmando: boolean; aoConfirmar: () => void }) {
   const p = r.etapaCliente;
   return (
     <li className={cx('rounded-xl border bg-superficie p-4 shadow-xs', r.dependeDoCliente ? 'border-atencao-borda border-l-4 border-l-atencao-solido' : 'border-borda')} data-testid="rotina-cliente">
@@ -536,8 +540,8 @@ function CartaoRotina({ r, empresaId, podeDocs, confirmando, aoConfirmar }: { r:
           Ver detalhes <ChevronRight className="h-4 w-4" />
         </Link>
         <span className="flex flex-wrap items-center gap-2">
-          {p.acao === 'ENVIAR_DOCUMENTOS' && podeDocs && (
-            <Link to={`/empresas/${empresaId}/documentos`}>
+          {p.acao === 'ENVIAR_DOCUMENTOS' && enviarAgora && (
+            <Link to={enviarAgora}>
               <Botao tamanho="sm" icone={<FileUp className="h-4 w-4" />}>
                 Enviar agora
               </Botao>

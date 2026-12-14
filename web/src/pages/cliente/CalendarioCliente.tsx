@@ -1,21 +1,11 @@
 import { useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { chaveCompetencia, parseCompetencia } from '@shared/dominio';
 import { api, qs } from '../../lib/api';
+import { linkEnviarDocumentos } from '../../lib/linkDocumentos';
 import { useAuth } from '../../auth/AuthContext';
 import { CabecalhoPagina, EstadoErro } from '../../components/ui';
 import { Calendario, periodoDaGrade, useMesCalendario, type EventoCalendario } from '../../components/Calendario';
 import { SubtituloEmpresaCliente } from '../../components/empresaCliente';
-
-/**
- * Prazo de documento ainda pendente → Documentos, aba Pedidos, na competência da rotina. O evento não traz a chave da
- * competência, mas o título termina nela ("Enviar … — Simples Nacional / DAS 11/2026"); sem ela, abre na mais recente.
- */
-function linkDosPedidos(empresaId: string, titulo: string) {
-  const rotulo = /(\d{2}\/\d{4})$/.exec(titulo.trim())?.[1];
-  const competencia = rotulo ? parseCompetencia(rotulo) : null;
-  return `/empresas/${empresaId}/documentos?aba=pedidos${competencia ? `&competencia=${chaveCompetencia(competencia)}` : ''}`;
-}
 
 export function CalendarioCliente() {
   const { empresaId = '' } = useParams();
@@ -53,7 +43,8 @@ export function CalendarioCliente() {
           aoHoje={m.hoje}
           tiposVisiveis={tipos}
           etapaDoCliente
-          linkDoEvento={(e) => (e.tipo === 'PRAZO_DOCUMENTOS' && !e.concluido ? linkDosPedidos(empresaId, e.titulo) : `/empresas/${empresaId}/rotinas/${e.rotinaId}`)}
+          // Prazo de documento ainda pendente: o envio, na competência da rotina (o título do evento termina nela)
+          linkDoEvento={(e) => (e.tipo === 'PRAZO_DOCUMENTOS' && !e.concluido ? linkEnviarDocumentos(empresaId, e.titulo) : `/empresas/${empresaId}/rotinas/${e.rotinaId}`)}
         />
       )}
     </>

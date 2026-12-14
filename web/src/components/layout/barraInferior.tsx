@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Bell, Building2, CalendarCheck, CalendarDays, FileStack, FolderUp, Gauge, House, LayoutDashboard, Menu, Upload } from 'lucide-react';
+import { Bell, Building2, CalendarCheck, CalendarDays, FileStack, FolderUp, Gauge, House, LayoutDashboard, Menu } from 'lucide-react';
 import { useAuth } from '../../auth/AuthContext';
 import { api, qs } from '../../lib/api';
 import { cx } from '../ui';
@@ -31,13 +31,13 @@ interface ItemBarra {
 
 /**
  * Ajustes do supervisor, item 8 — no celular (até 767 px) o menu lateral vira uma barra fixa no rodapé, no estilo
- * de app: 4 ou 5 itens com ícone e texto curto, o item atual destacado, a ação principal no meio e "Menu" por último
+ * de app: 4 ou 5 itens com ícone e texto curto, o item atual destacado, a ação principal do Fiscal no meio e "Menu" por último
  * (abre todas as opções numa folha que sobe de baixo). Cada item só aparece para quem tem a permissão da tela.
  * Do tablet em diante (768 px ou mais) a barra não aparece e nada muda.
  *
- * Cliente: Início · Documentos · Enviar · Calendário · Menu, um destino por item (Documentos é uma tela só, com abas;
- * a folha do "Menu" traz só o que não está aqui). "Enviar" é ação: abre Documentos na aba Pedidos e nunca fica
- * destacado. Sem documento.enviar (Financeiro), não há o círculo do meio.
+ * Cliente: Início · Documentos · Calendário · Menu, um destino por item e todos da mesma largura (Documentos é uma tela
+ * só, com abas; a folha do "Menu" traz só o que não está aqui). O "Enviar" saiu da barra (D295): levava à mesma tela de
+ * "Documentos", que agora tem o botão "Enviar documento" no topo.
  */
 export function BarraInferior({
   interno,
@@ -69,9 +69,6 @@ export function BarraInferior({
       // Documentos: uma tela só, com as abas Pedidos, Meus envios e Guias do escritório — destacado em qualquer aba
       if (temNaEmpresa(empresaId, 'documento.visualizar') || temNaEmpresa(empresaId, 'entrega.visualizar')) {
         itens.push({ id: 'documentos', para: `${base}/documentos`, rotulo: 'Documentos', icone: <FileStack className={i} />, ativo: pathname.startsWith(`${base}/documentos`) });
-      }
-      if (temNaEmpresa(empresaId, 'documento.enviar')) {
-        itens.push({ id: 'enviar', para: `${base}/documentos?aba=pedidos&enviar=1`, rotulo: 'Enviar', icone: <Upload className={i} />, ativo: false, destaque: true });
       }
       if (temNaEmpresa(empresaId, 'calendario.visualizar')) {
         itens.push({ id: 'calendario', para: `${base}/calendario`, rotulo: 'Calendário', icone: <CalendarDays className={i} />, ativo: pathname.startsWith(`${base}/calendario`) });

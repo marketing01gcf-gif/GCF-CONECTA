@@ -234,7 +234,7 @@ export function Layout() {
     </nav>
   );
 
-  // Folha do "Menu" do CLIENTE no celular: só o que não está na barra de baixo (Início, Documentos, Enviar e Calendário
+  // Folha do "Menu" do CLIENTE no celular: só o que não está na barra de baixo (Início, Documentos e Calendário
   // já estão lá; sem empresa aberta, o "Início" da barra já é "Minhas empresas"). A gaveta do tablet e o menu lateral
   // continuam com o menu inteiro.
   const folhaCliente = (

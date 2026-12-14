@@ -330,15 +330,17 @@ async function enviarAvulsoSemTrava(
  * Central de Documentos do cliente numa competência: pedidos do escritório (o que falta enviar), meus envios
  * (o que o cliente mandou, com a situação) e — numa consulta à parte — guias e documentos do escritório.
  * `pendentesEmOutrasCompetencias` avisa de pedidos pendentes fora da competência aberta.
+ * `pedirDocumentosPortal` (D263): desligado, a tela não mostra o botão "Enviar documento" (D295).
  */
 export async function centralDocumentos(empresaId: string, competencia?: { ano: number; mes: number }) {
+  const { pedirDocumentosPortal } = await prisma.empresa.findUniqueOrThrow({ where: { id: empresaId }, select: { pedirDocumentosPortal: true } });
   const competencias = await prisma.competencia.findMany({
     where: { rotinas: { some: { empresaId } } },
     orderBy: [{ ano: 'desc' }, { mes: 'desc' }],
     take: 24,
   });
   const comp = competencia ? competencias.find((c) => c.ano === competencia.ano && c.mes === competencia.mes) : competencias[0];
-  if (!comp) return { competencia: null, competencias: [], solicitacoes: [], rotinas: [], historico: [], pendentesEmOutrasCompetencias: [] };
+  if (!comp) return { competencia: null, competencias: [], solicitacoes: [], rotinas: [], historico: [], pendentesEmOutrasCompetencias: [], pedirDocumentosPortal };
 
   const [solicitacoes, rotinas, historico, pendentesPorCompetencia] = await Promise.all([
     prisma.solicitacaoDocumento.findMany({
@@ -395,6 +397,7 @@ export async function centralDocumentos(empresaId: string, competencia?: { ano: 
       .filter((p): p is { c: NonNullable<typeof p.c>; pendentes: number } => !!p.c)
       .sort((a, b) => b.c.ano - a.c.ano || b.c.mes - a.c.mes)
       .map((p) => ({ chave: chaveCompetencia(p.c), rotulo: rotuloCompetencia(p.c), pendentes: p.pendentes })),
+    pedirDocumentosPortal,
   };
 }
 

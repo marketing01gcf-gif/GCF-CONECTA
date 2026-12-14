@@ -39,6 +39,8 @@ interface Central {
   rotinas: { id: string; nome: string; status: string; prazoEnvio: string | null }[];
   historico: (ArquivoInfo & { solicitacao: string | null; status: string | null })[];
   pendentesEmOutrasCompetencias?: { chave: string; rotulo: string; pendentes: number }[];
+  /** D263 — a empresa recebe pedidos de documento pelo portal; desligado, não há o botão "Enviar documento" (D295) */
+  pedirDocumentosPortal: boolean;
 }
 
 const STATUS_PENDENTE = ['PENDENTE', 'COMPLEMENTO_SOLICITADO'];
@@ -140,7 +142,7 @@ function useAbaDocumentos(disponiveis: AbaDocumentos[], podeEnviar: boolean) {
 }
 
 /**
- * Trocar de aba com a página rolada para baixo (toque na aba, "Documentos" ou "Enviar" da barra do celular, outra
+ * Trocar de aba com a página rolada para baixo (toque na aba, "Documentos" da barra do celular, "Enviar documento", outra
  * competência) traz o começo das abas de volta à vista — o papel que a âncora fazia. Com as abas à vista, nada rola.
  */
 function useAbasAVista(pronto: boolean) {
@@ -208,6 +210,8 @@ function CentralCompleta({ empresaId, veEntregas }: { empresaId: string; veEntre
   const { ativa, corrigindo, params, trocar, mudarAba, mudarCompetencia } = useAbaDocumentos(veEntregas ? ['pedidos', 'envios', 'guias'] : ['pedidos', 'envios'], podeEnviar);
   const competencia = params.get('competencia') ?? undefined;
   const [avulso, setAvulso] = useState(false);
+  // Pedido a que o "Enviar documento" levou: fica contornado por um instante, para a pessoa ver onde enviar
+  const [pedidoAlvo, setPedidoAlvo] = useState<string | null>(null);
   const empresaAberta = sessao?.empresas.find((e) => e.id === empresaId) ?? null;
 
   const { data, isLoading, error, refetch } = useQuery({
@@ -223,16 +227,35 @@ function CentralCompleta({ empresaId, veEntregas }: { empresaId: string; veEntre
   });
   const refAbas = useAbasAVista(!!data);
 
-  // "Enviar" (círculo da barra do celular; no computador, o botão do topo) abre ?aba=pedidos&enviar=1: com pedido
-  // pendente na competência, a aba Pedidos já mostra onde enviar; sem nenhum, abre direto o envio de outro documento.
-  // O parâmetro sai do endereço (voltar não reabre a janela).
+  // Sem o botão: quem não envia documentos, empresa com os pedidos pelo portal desligados (D263) ou competência sem rotina
+  const mostraEnviar = !!data && podeEnviar && data.pedirDocumentosPortal && data.rotinas.length > 0;
+
+  // "Enviar documento" (e os links antigos do "Enviar" da barra) abre ?aba=pedidos&enviar=1, na competência do seletor:
+  // com pedido pendente, leva ao primeiro pedido, onde se envia o arquivo; sem nenhum, abre direto o envio de outro
+  // documento. O parâmetro sai do endereço (voltar não reabre a janela).
   const querEnviar = params.get('enviar') === '1';
   useEffect(() => {
     if (!querEnviar || !data || corrigindo) return;
-    trocar((p) => p.delete('enviar'), { replace: true });
-    const temPendentes = data.solicitacoes.some((s) => STATUS_PENDENTE.includes(s.status));
-    if (!temPendentes && podeEnviar && data.rotinas.length > 0) setAvulso(true);
-  }, [querEnviar, data, corrigindo, trocar, podeEnviar]);
+    trocar(
+      (p) => {
+        p.set('aba', 'pedidos');
+        p.delete('enviar');
+      },
+      { replace: true },
+    );
+    const pendente = data.solicitacoes.find((s) => STATUS_PENDENTE.includes(s.status));
+    if (pendente) setPedidoAlvo(pendente.id);
+    else if (mostraEnviar) setAvulso(true);
+  }, [querEnviar, data, corrigindo, trocar, mostraEnviar]);
+  // Espera o enviar=1 sair do endereço, porque essa troca traz as abas de volta à vista (useAbasAVista)
+  useEffect(() => {
+    if (!pedidoAlvo || querEnviar) return;
+    const el = document.getElementById(`pedido-${pedidoAlvo}`);
+    el?.scrollIntoView({ block: 'nearest' });
+    el?.focus({ preventScroll: true });
+    const t = window.setTimeout(() => setPedidoAlvo(null), 3000);
+    return () => window.clearTimeout(t);
+  }, [pedidoAlvo, querEnviar]);
 
   if (isLoading) return <Carregando />;
   if (error || !data) return <EstadoErro erro={error} tentarNovamente={refetch} />;
@@ -249,7 +272,7 @@ function CentralCompleta({ empresaId, veEntregas }: { empresaId: string; veEntre
     { id: 'envios', rotulo: `Meus envios (${enviados.length})`, testid: 'aba-central-envios' },
   ];
   if (veEntregas) abas.push({ id: 'guias', rotulo: rotuloAbaGuias(guias?.novos ?? 0), testid: 'aba-central-guias' });
-  // "Enviar documento" (computador): o mesmo caminho do "Enviar" da barra do celular
+  // Mantém a competência escolhida no seletor (?competencia=)
   const pedirEnvio = () =>
     trocar(
       (p) => {
@@ -264,16 +287,15 @@ function CentralCompleta({ empresaId, veEntregas }: { empresaId: string; veEntre
       <CabecalhoPagina
         titulo="Central de Documentos"
         subtitulo={<SubtituloEmpresaCliente empresaId={empresaId} />}
+        acoesLargas
         acoes={
           <>
             <SeletorCompetencia competencias={data.competencias} valor={data.competencia?.chave ?? ''} aoMudar={mudarCompetencia} />
-            {/* Do tablet em diante; no celular, o "Enviar" é o círculo da barra de baixo */}
-            {podeEnviar && data.rotinas.length > 0 && (
-              <span className="hidden md:inline-flex">
-                <Botao icone={<FileUp className="h-4 w-4" />} onClick={pedirEnvio} data-testid="botao-enviar-documento">
-                  Enviar documento
-                </Botao>
-              </span>
+            {/* D295 — no celular, na largura toda, entre o seletor e as abas; do tablet em diante, ao lado do seletor */}
+            {mostraEnviar && (
+              <Botao className="w-full max-md:py-3 max-md:text-base md:w-auto" icone={<FileUp className="h-4 w-4" />} onClick={pedirEnvio} data-testid="botao-enviar-documento">
+                Enviar documento
+              </Botao>
             )}
           </>
         }
@@ -321,7 +343,7 @@ function CentralCompleta({ empresaId, veEntregas }: { empresaId: string; veEntre
                 ) : (
                   <ul className="divide-y divide-borda">
                     {pendentes.map((s) => (
-                      <ItemSolicitacao key={s.id} s={s} empresaId={empresaId} podeEnviar={podeEnviar} />
+                      <ItemSolicitacao key={s.id} s={s} empresaId={empresaId} podeEnviar={podeEnviar} destacado={s.id === pedidoAlvo} />
                     ))}
                   </ul>
                 )}
@@ -396,7 +418,7 @@ function CentralCompleta({ empresaId, veEntregas }: { empresaId: string; veEntre
           {ativa === 'guias' && <Disponibilizados empresaId={empresaId} competencia={data.competencia.chave} aoTrocarCompetencia={mudarCompetencia} />}
         </>
       )}
-      {avulso && <ModalAvulso empresaId={empresaId} rotinas={data.rotinas} aoFechar={() => setAvulso(false)} />}
+      {avulso && <ModalAvulso empresaId={empresaId} competencia={data.competencia?.rotulo ?? ''} rotinas={data.rotinas} aoFechar={() => setAvulso(false)} />}
     </>
   );
 }
@@ -486,8 +508,11 @@ function Disponibilizados({ empresaId, competencia, aoTrocarCompetencia }: { emp
   );
 }
 
-/** Um pedido do escritório (para enviar) ou, com `envio`, um envio já feito (com a situação Em análise / Aceito). */
-function ItemSolicitacao({ s, empresaId, podeEnviar, envio: modoEnvio = false }: { s: Solicitacao; empresaId: string; podeEnviar: boolean; envio?: boolean }) {
+/**
+ * Um pedido do escritório (para enviar) ou, com `envio`, um envio já feito (com a situação Em análise / Aceito).
+ * `destacado`: o "Enviar documento" acabou de trazer a pessoa a este pedido (contorno por um instante).
+ */
+function ItemSolicitacao({ s, empresaId, podeEnviar, envio: modoEnvio = false, destacado = false }: { s: Solicitacao; empresaId: string; podeEnviar: boolean; envio?: boolean; destacado?: boolean }) {
   const [progresso, setProgresso] = useState<number | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [substituir, setSubstituir] = useState<string | null>(null);
@@ -531,7 +556,14 @@ function ItemSolicitacao({ s, empresaId, podeEnviar, envio: modoEnvio = false }:
   }
 
   return (
-    <li className={cx('px-4 py-4', pendente && 'border-l-4 border-l-atencao-solido bg-atencao-fundo/40')} data-testid={modoEnvio ? 'meu-envio' : 'pedido-escritorio'}>
+    <li
+      id={modoEnvio ? undefined : `pedido-${s.id}`}
+      tabIndex={modoEnvio ? undefined : -1}
+      // A folga embaixo tira o pedido de trás da barra do celular quando o "Enviar documento" rola até ele
+      className={cx('scroll-mt-20 scroll-mb-28 px-4 py-4', pendente && 'border-l-4 border-l-atencao-solido bg-atencao-fundo/40', destacado && 'ring-2 ring-destaque ring-inset')}
+      data-testid={modoEnvio ? 'meu-envio' : 'pedido-escritorio'}
+      data-destacado={destacado || undefined}
+    >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="font-semibold text-texto">
@@ -593,7 +625,8 @@ function ItemSolicitacao({ s, empresaId, podeEnviar, envio: modoEnvio = false }:
   );
 }
 
-function ModalAvulso({ empresaId, rotinas, aoFechar }: { empresaId: string; rotinas: Central['rotinas']; aoFechar: () => void }) {
+/** `competencia`: rótulo da competência do seletor, à vista na janela (as rotinas da lista são só dela). */
+function ModalAvulso({ empresaId, competencia, rotinas, aoFechar }: { empresaId: string; competencia: string; rotinas: Central['rotinas']; aoFechar: () => void }) {
   const [rotinaId, setRotinaId] = useState(rotinas[0]?.id ?? '');
   const [descricao, setDescricao] = useState('');
   const [arquivo, setArquivo] = useState<File | null>(null);
@@ -668,6 +701,9 @@ function ModalAvulso({ empresaId, rotinas, aoFechar }: { empresaId: string; roti
     >
       <div className="space-y-3">
         <EmpresaDoEnvio empresa={envio.empresa} />
+        <p className="text-sm text-texto-secundario" data-testid="competencia-do-envio">
+          Competência <span className="font-semibold text-texto">{competencia}</span>
+        </p>
         {erro && <Alerta tipo="erro">{erro}</Alerta>}
         <CampoSelect rotulo="Rotina relacionada" value={rotinaId} onChange={(e) => setRotinaId(e.target.value)}>
           {rotinas.map((r) => (

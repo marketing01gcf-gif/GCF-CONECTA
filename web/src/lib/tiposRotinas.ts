@@ -124,7 +124,8 @@ export interface PainelCliente {
   }[];
   /** Só o que a equipe adicionou/publicou: pedidos de documento (com o prazo dela) e guias publicadas (vencimento) */
   prazos: { data: string; tipo: 'PRAZO_DOCUMENTOS' | 'GUIA_VENCE'; titulo: string; rotinaId: string; concluido: boolean; atrasado?: boolean; valorCentavos: number | null }[];
-  pendencias: { documentosPendentes: number; complementosSolicitados: number } | null;
+  /** `competencia`: a mais recente com pedido pendente ("2026-11"), para onde o "Enviar" leva; null sem pendência */
+  pendencias: { documentosPendentes: number; complementosSolicitados: number; competencia: string | null } | null;
   solicitacoes: {
     pedidos: { id: string; tipo: string; status: 'ABERTO' | 'ATENDIDO' | 'ENCERRADO'; criadoEm: string; atendidoEm: string | null; resposta: string | null; guia: string | null; rotina: { id: string; nome: string; competencia: string } | null }[];
     enviosAvulsos: { id: string; titulo: string; status: string; criadoEm: string; rotina: { id: string; nome: string; competencia: string } }[];

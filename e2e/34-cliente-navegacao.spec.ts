@@ -4,10 +4,10 @@ import { entrar, print } from './apoio';
 
 /**
  * Navegação do cliente sem repetição (dados SINTÉTICOS do seed: Empresa Alfa).
- *  a) Celular (390 px), Responsável: barra Início · Documentos · Enviar · Calendário · Menu (sem "Guias"), um destino por
- *     item; "Enviar" é ação (abre Documentos na aba Pedidos e nunca fica destacado); "Documentos" fica destacado em
- *     qualquer aba; os números das abas batem com as listas; a folha do "Menu" não repete a barra.
- *  b) Celular, Financeiro: sem "Enviar"; Documentos abre nas guias (a única parte que ele vê).
+ *  a) Celular (390 px), Responsável: barra Início · Documentos · Calendário · Menu (sem "Guias" e, desde o D295, sem
+ *     "Enviar"), um destino por item; "Documentos" fica destacado em qualquer aba e tem o botão "Enviar documento"; os
+ *     números das abas batem com as listas; a folha do "Menu" não repete a barra. O envio em si está no roteiro 37.
+ *  b) Celular, Financeiro: a mesma barra; Documentos abre nas guias (a única parte que ele vê), sem "Enviar documento".
  *  c) Endereços antigos (avisos e e-mails já enviados, com âncora) abrem a aba certa, mantendo a competência.
  *  d) Computador: menu lateral com os mesmos nomes (Início, Documentos, Calendário), "Enviar documento" no topo de
  *     Documentos e o sino destacado em Notificações.
@@ -51,7 +51,7 @@ function barraDe(page: Page) {
 }
 
 test.describe('Navegação do cliente: barra de baixo, menu e Documentos em abas', () => {
-  test('a) celular, Responsável: barra sem "Guias", "Enviar" abre Pedidos, Documentos destacado em qualquer aba e folha sem repetir a barra', async ({ page }) => {
+  test('a) celular, Responsável: barra sem "Guias" e sem "Enviar", Documentos destacado em qualquer aba e folha sem repetir a barra', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await entrar(page, 'responsavel@alfa.local');
     const { alfaId, empresas } = await alfaDaSessao(page);
@@ -59,7 +59,7 @@ test.describe('Navegação do cliente: barra de baixo, menu e Documentos em abas
 
     await page.goto(`/empresas/${alfaId}`);
     await expect(barra).toBeVisible();
-    await expect.poll(itens).toEqual(['barra-inicio', 'barra-documentos', 'barra-enviar', 'barra-calendario', 'barra-menu']);
+    await expect.poll(itens).toEqual(['barra-inicio', 'barra-documentos', 'barra-calendario', 'barra-menu']);
     await expect(barra.getByTestId('barra-guias')).toHaveCount(0);
     await expect.poll(atuais).toEqual(['barra-inicio']);
     // Cabeçalho: com uma empresa só, o seletor mostra só o nome e o CNPJ (sem seta e sem lista)
@@ -70,15 +70,17 @@ test.describe('Navegação do cliente: barra de baixo, menu e Documentos em abas
     await semRolagemLateral(page, 'Início');
     await printTela(page, '324-cliente-celular-barra-sem-guias');
 
-    // Enviar: abre Documentos na aba Pedidos (o enviar=1 sai do endereço); é ação, então quem fica destacado é "Documentos"
+    // Documentos → "Enviar documento": aba Pedidos (o enviar=1 sai do endereço); "Documentos" fica destacado
     const { pendentes, envios } = await contagensDosDocumentos(page, alfaId);
-    await barra.getByTestId('barra-enviar').click();
+    await barra.getByTestId('barra-documentos').click();
+    await expect(page).toHaveURL(new RegExp(`/empresas/${alfaId}/documentos$`));
+    await page.getByTestId('botao-enviar-documento').click();
     await expect(page).toHaveURL(new RegExp(`/empresas/${alfaId}/documentos\\?aba=pedidos$`));
     await expect(page.getByTestId('aba-central-pedidos')).toHaveAttribute('aria-selected', 'true');
     if (pendentes > 0) {
       await expect(page.getByTestId('secao-pedidos-escritorio').getByTestId('pedido-escritorio').first()).toBeVisible();
     } else {
-      // Sem pedido pendente, o "Enviar" abre direto o envio de outro documento
+      // Sem pedido pendente, o "Enviar documento" abre direto o envio de outro documento
       await expect(page.getByRole('dialog', { name: 'Enviar outro documento' })).toBeVisible();
       await page.keyboard.press('Escape');
       await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -87,8 +89,6 @@ test.describe('Navegação do cliente: barra de baixo, menu e Documentos em abas
     // O número da aba é o da lista
     await expect(page.getByTestId('aba-central-pedidos')).toHaveText(`Pedidos (${pendentes})`);
     await expect(page.getByTestId('secao-pedidos-escritorio').getByTestId('pedido-escritorio')).toHaveCount(pendentes);
-    // No celular, o "Enviar" é o círculo da barra: o botão do topo de Documentos fica escondido
-    await expect(page.getByTestId('botao-enviar-documento')).toBeHidden();
     await semRolagemLateral(page, 'Documentos › Pedidos');
     await printTela(page, '325-cliente-celular-enviar-abre-pedidos');
 
@@ -137,7 +137,7 @@ test.describe('Navegação do cliente: barra de baixo, menu e Documentos em abas
     await semRolagemLateral(page, 'Solicitar acesso');
   });
 
-  test('b) celular, Financeiro: sem "Enviar"; Documentos abre nas guias, também por link repassado', async ({ page }) => {
+  test('b) celular, Financeiro: sem "Enviar documento"; Documentos abre nas guias, também por link repassado', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await entrar(page, 'financeiro@alfa.local');
     const { alfaId, empresas } = await alfaDaSessao(page);
@@ -153,6 +153,7 @@ test.describe('Navegação do cliente: barra de baixo, menu e Documentos em abas
     await expect(page.getByTestId('central-so-disponibilizados')).toBeVisible();
     await expect(page.getByTestId('secao-guias-escritorio')).toBeVisible();
     await expect(page.getByTestId('secoes-central')).toHaveCount(0); // uma parte só: sem a faixa de abas
+    await expect(page.getByTestId('botao-enviar-documento')).toHaveCount(0);
     await expect.poll(atuais).toEqual(['barra-documentos']);
     await semRolagemLateral(page, 'Documentos do Financeiro');
     await printTela(page, '327-financeiro-celular-documentos-nas-guias');
@@ -240,7 +241,7 @@ test.describe('Navegação do cliente: barra de baixo, menu e Documentos em abas
     await expect(enviar).toBeVisible();
     await print(page, '329-cliente-computador-documentos-em-abas');
 
-    // "Enviar documento" faz o mesmo que o "Enviar" da barra do celular: aba Pedidos (ou o envio de outro documento)
+    // "Enviar documento" faz o mesmo que no celular: aba Pedidos (ou o envio de outro documento)
     const { pendentes } = await contagensDosDocumentos(page, alfaId);
     await page.getByTestId('aba-central-envios').click();
     await expect(page).toHaveURL(/aba=envios/);

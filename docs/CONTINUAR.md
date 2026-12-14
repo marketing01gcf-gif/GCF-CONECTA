@@ -2,25 +2,26 @@
 
 Para: quem for retomar o GCF Conecta em outro computador, sem a conversa anterior com o Claude Code. Leia junto com o [`CLAUDE.md`](../CLAUDE.md) da raiz, que tem as regras.
 
-Atualizado em 11/12/2026 (dia da entrega).
+Atualizado em 14/12/2026 (ajuste "Enviar documento", D295, depois da entrega de 11/12).
 
 ---
 
 ## 1. Estado atual
 
 - **O sistema está completo até a entrega de 11/12:** Blocos 1 a 9, a Simplificação (D219–D236), os 9 ajustes depois da apresentação (D237–D251), os ajustes de 10/12 (D252–D283) e, em 11/12, o **item 4, tributação (D284–D287)**, e o **item 2, navegação do cliente (D288–D293)**, e o **tema claro em azul (D294)**. Está tudo no git, na branch `main`, com um commit por item. O repositório não tem remoto: o histórico vai junto com a pasta.
+- **Ajuste de 14/12 (D295):** a barra do cliente perdeu o "Enviar" (Início · Documentos · Calendário · Menu), e "Enviar documento" virou o botão principal de Documentos. Os links de envio abrem na competência certa. O botão não aparece para empresa com os pedidos pelo portal desligados. Sem migration.
 - **O item 3 (Início novo do cliente) NÃO entrou.** As peças estão guardadas no branch `wip-cliente-10-12`, sem ligar nem testar. Veja a seção 2.
-- **Testes na última rodada (11/12/2026):**
+- **Testes na última rodada (14/12/2026):**
 
   | Verificação | Resultado |
   |---|---|
   | `npm run typecheck` | sem erros |
-  | `npm test` (vitest) | 47 arquivos, 397 testes |
-  | `npm run e2e` (Playwright) | 35 roteiros, 169 cenários (cerca de 11 min): **164 passam**; 1 falha que depende da data (`02-bloco-3`, aviso de divergências críticas; veja a seção 3), e os 4 cenários seguintes do mesmo bloco serial não rodam. Nenhuma falha nos itens de 11/12 |
-  | `npm run contraste` | 195 pares, 0 abaixo do mínimo (97 no tema escuro, 98 no claro, AA) |
+  | `npm test` (vitest) | 47 arquivos, 398 testes: **397 passam**; 1 falha que depende da data (`demandasDivergencias`; veja a seção 3) |
+  | `npm run e2e` (Playwright) | 37 roteiros, 179 cenários (cerca de 15 min): **175 passam**; 1 falha que depende da data (`02-bloco-3`, gravidade da divergência; veja a seção 3), e os 3 cenários seguintes do mesmo bloco serial não rodam |
+  | `npm run contraste` | 233 pares, 0 abaixo do mínimo (105 no tema escuro, 128 no claro, AA) |
 
-- **Pacote de deploy:** gerado por `npm run pacote` em `pacote/` (fora do git). O mais recente é `pacote/gcf-conecta-0.1.0-2026-12-11.zip` (87 arquivos, 816 KB), conferido sem `.env`, bancos, `storage`, backups, prints e `amostras-das/`.
-- **Banco de demonstração:** `prisma/dev.db` **não foi recriado** em 11/12 (nenhuma migration nova). Backup de antes da retomada: `backups-antes-retomada-11-12/`.
+- **Pacote de deploy:** gerado por `npm run pacote` em `pacote/` (fora do git). O mais recente é `pacote/gcf-conecta-0.1.0-2026-12-14.zip` (88 arquivos, 820 KB), conferido sem `.env`, bancos, `storage`, backups, prints e `amostras-das/`.
+- **Banco de demonstração:** `prisma/dev.db` **não foi recriado** em 11/12 nem em 14/12 (nenhuma migration nova). Backup de antes da retomada: `backups-antes-retomada-11-12/`.
   - Backups anteriores: `backups-antes-ajustes-10-12/`, `backups-antes-recriar-10-12/` e `backups-antes-confirmacao-leitura-10-12/`.
   - Bancos e backups não vão para o git.
 - **Prints antes e depois do item 7:** `e2e/prints-ui/antes` e `e2e/prints-ui/depois`, comparação em `e2e/prints-ui/comparacao.html` (fora do git).
@@ -49,8 +50,8 @@ Para trazer as peças: `git checkout wip-cliente-10-12 -- web/src/pages/cliente/
 
 **Também ficou para depois (do levantamento):**
 - **"Confirmar recebimento" no "Depende de você" do Início** (gravidade alta): aparece antes de a guia ser aberta, porque não olha `r.podeConfirmar` (`Dashboard.tsx`, bloco "Depende de você"). O servidor recusa com uma mensagem clara, então nada errado é gravado. A correção é de uma linha, mas entra junto com o item 3.
-- Os "Enviar agora" e o "Enviar" de Pendências do Início ainda abrem Documentos sem a competência.
-- O `?enviar=1` (Enviar da barra) só olha os pedidos da competência aberta: se o único pendente for de uma competência anterior, abre "Enviar outro documento".
+- ~~Os "Enviar agora" e o "Enviar" de Pendências do Início ainda abrem Documentos sem a competência.~~ Feito em 14/12 (D295).
+- O "Enviar documento" olha só os pedidos da competência do seletor, de propósito (D295): se o único pendente for de outra competência, abre "Enviar outro documento". A aba Pedidos avisa "Também há pedidos pendentes em…".
 - "Envios avulsos" do Início mistura pedidos avulsos da equipe com os envios do cliente (filtrar `origem = CLIENTE` em `cliente.service.ts`).
 - A regra "documentos por tributação" de verdade depende da lista do responsável do fiscal (pendente).
 
@@ -162,6 +163,10 @@ Repetições retiradas, como pedido na revisão:
 - O e2e `13-grupo-dividido` depende dos roteiros anteriores (o 01 monta as exceções do grupo). Ele passa na suíte completa e falha se rodar sozinho. Isso já era assim antes desta sessão.
 - O e2e `10-bloco-8-3-8-6` (cenário do selo "Novo") também depende dos anteriores. Rodando só ele, a rotina escolhida ainda tem a guia "Novo" do seed; abrir a rotina marca essa guia como vista, e o contador fica 1 abaixo do esperado. Na suíte completa, os roteiros anteriores já abriram essa guia. Conferido em 11/12: falha igual com e sem as mudanças do dia.
 - O e2e `02-bloco-3` (cenário "fiscal1: recebe o aviso agrupado das divergências críticas") depende da data. Ele compara o número do aviso, gravado no seed (10), com as críticas de HOJE. Em 11/12, a divergência aberta pela importação do cenário anterior também já é crítica (11), e o cenário falha, e os 4 seguintes do mesmo bloco (serial) não chegam a rodar. Em 10/12 passava. Nenhuma das mudanças de 11/12 toca em divergências, importação ou notificações. Para corrigir: comparar com o número escrito no próprio aviso, ou contar as críticas antes da importação.
+- **Desde 14/12, mais dois testes dependem da data, pelo mesmo motivo.** A divergência "Concluído sem evidência" do DAS 11/2026 nasce "Atenção" e vira "Crítica" quando chega a data recomendada de entrega (14/12/2026), e os testes ainda esperam "Atenção":
+  - vitest `demandasDivergencias`, caso "confirmação: atualiza a situação do gestor…";
+  - e2e `02-bloco-3`, cenário "fiscal1: vê as divergências da carteira e resolve a nova com conclusão" (os 3 seguintes não rodam).
+  - Conferido em 14/12: os dois falham igual no código de antes do D295. Para corrigir: calcular a gravidade esperada pela data do dia, ou fixar a data nos testes.
 - Fora do escopo, a pedido: PWA (é de outra pessoa), WhatsApp, integração direta com o gestor/Domínio, parcelamentos detalhados e monitor de consistência fiscal. Os dois últimos aparecem como "Em breve" no menu.
 
 - **Item 3 e os pontos do levantamento que ficaram para depois:** veja a seção 2.
@@ -171,7 +176,7 @@ Repetições retiradas, como pedido na revisão:
 
 ## 4. Decisões que mais pesam no dia a dia
 
-A lista completa, numerada, está em `DECISOES.md`. A próxima decisão é a **D295**, e o último print usado é o **335**.
+A lista completa, numerada, está em `DECISOES.md`. A próxima decisão é a **D296**, e o último print usado é o **340**.
 
 - **Isolamento:** recurso de outra empresa responde **404**, nunca 403, para não revelar que existe. Toda rota nova de `/api/cliente` entra em `server/tests/isolamento.empresas.test.ts`.
 - **Carteira do Fiscal (D252):** o Fiscal vê e opera só a própria carteira, e o que é de outra carteira responde **404**. Rota interna nova precisa usar `restritoACarteira`, `exigirEmpresaVisivel` e `podeOperarRotina` (em `acesso.service.ts`) e entrar na varredura de `server/tests/carteiraFiscal.test.ts`.

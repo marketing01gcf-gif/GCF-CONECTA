@@ -49,7 +49,7 @@ for (const tela of TELAS) {
       await expect(page.getByRole('heading', { name: /Central de Documentos/i }).first()).toBeVisible();
       await printTela(page, `${tela.nome}-2-documentos`);
 
-      // Documentos em abas: destino do "Enviar" da barra e aba das guias (os endereços antigos com âncora também abrem)
+      // Documentos em abas: destino do "Enviar documento" e aba das guias (os endereços antigos com âncora também abrem)
       await page.goto(`${base}/documentos?aba=pedidos&enviar=1`);
       await page.waitForTimeout(600);
       await printTela(page, `${tela.nome}-3-enviar`, false);
@@ -83,13 +83,16 @@ for (const tela of TELAS) {
       await printTela(page, `${tela.nome}-8-menu`, false);
     });
 
-    test(`início no tema claro (${tela.nome})`, async ({ page }) => {
+    test(`início e documentos no tema claro (${tela.nome})`, async ({ page }) => {
       const { alfaId } = await dadosDaAlfa();
       await page.addInitScript(`try { localStorage.setItem('gcf:tema', 'claro') } catch (e) {}`);
       await entrar(page, 'responsavel@alfa.local');
       await page.goto(`/empresas/${alfaId}`);
       await expect(page.getByRole('heading').first()).toBeVisible();
       await printTela(page, `${tela.nome}-9-inicio-claro`);
+      await page.goto(`/empresas/${alfaId}/documentos`);
+      await expect(page.getByTestId('botao-enviar-documento')).toBeVisible();
+      await printTela(page, `${tela.nome}-10-documentos-claro`, false);
     });
   });
 }

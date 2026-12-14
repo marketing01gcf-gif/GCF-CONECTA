@@ -322,7 +322,7 @@ describe('Bloco 7 — visão geral (operação e gestão) e painel do cliente', 
     expect(p.documentosRecentes.map((x: { titulo: string }) => x.titulo)).toEqual(['DAS Alfa']);
     expect(p.documentosRecentes[0]).toMatchObject({ tipo: 'GUIA', visualizada: false, rotina: { id: ids.dasAlfa } });
     const pendentes = await prisma.solicitacaoDocumento.count({ where: { empresaId: ids.alfa, status: 'PENDENTE' } });
-    expect(p.pendencias).toEqual({ documentosPendentes: pendentes, complementosSolicitados: 0 });
+    expect(p.pendencias).toEqual({ documentosPendentes: pendentes, complementosSolicitados: 0, competencia: pendentes > 0 ? competencia : null });
     // Próximos prazos: só o que a equipe pediu ou publicou — o vencimento automático do DAS não aparece
     expect(p.prazos.some((x: { tipo: string }) => x.tipo === 'VENCIMENTO')).toBe(false);
     expect(p.prazos.some((x: { tipo: string }) => x.tipo === 'PRAZO_DOCUMENTOS')).toBe(false); // pedidos da configuração também não

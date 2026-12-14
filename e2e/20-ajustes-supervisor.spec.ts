@@ -359,14 +359,13 @@ test.describe.serial('Ajustes do supervisor', () => {
       await page.evaluate('window.scrollTo(0, 0)');
     };
 
-    // Cliente: Início · Documentos · Enviar (destaque) · Calendário · Menu — um destino por item
+    // Cliente: Início · Documentos · Calendário · Menu — um destino por item (o "Enviar" saiu da barra: D295)
     await entrar(page, 'responsavel@alfa.local');
     const sessao = (await (await page.request.get('/api/auth/me')).json()) as { empresas: { id: string; razaoSocial: string }[] };
     const alfaId = (sessao.empresas.find((e) => e.razaoSocial.includes('Alfa')) ?? sessao.empresas[0]).id;
     await page.goto(`/empresas/${alfaId}`);
     await expect(barra).toBeVisible();
-    await expect.poll(itens).toEqual(['barra-inicio', 'barra-documentos', 'barra-enviar', 'barra-calendario', 'barra-menu']);
-    await expect(barra.getByTestId('barra-enviar')).toContainText('Enviar');
+    await expect.poll(itens).toEqual(['barra-inicio', 'barra-documentos', 'barra-calendario', 'barra-menu']);
     await expect.poll(atual).toBe('barra-inicio');
     await expect(logo).toBeVisible();
     await expect(page.getByTestId('abrir-menu')).toBeHidden(); // no celular o menu fica só no "Menu" da barra
@@ -380,10 +379,10 @@ test.describe.serial('Ajustes do supervisor', () => {
     await page.getByTestId('aba-central-guias').click();
     await expect(page.getByTestId('secao-guias-escritorio')).toBeInViewport();
     await expect.poll(atual).toBe('barra-documentos');
-    // Enviar (ação, nunca destacado): abre Documentos na aba Pedidos; sem nenhum pedido pendente, abre o envio de outro documento
+    // "Enviar documento", no topo de Documentos: abre a aba Pedidos; sem nenhum pedido pendente, o envio de outro documento
     const central = (await (await page.request.get(`/api/cliente/empresas/${alfaId}/documentos`)).json()) as { solicitacoes: { status: string }[] };
     const pendentes = central.solicitacoes.filter((s) => ['PENDENTE', 'COMPLEMENTO_SOLICITADO'].includes(s.status)).length;
-    await barra.getByTestId('barra-enviar').click();
+    await page.getByTestId('botao-enviar-documento').click();
     await expect(page).toHaveURL(new RegExp(`/empresas/${alfaId}/documentos\\?aba=pedidos$`)); // o enviar=1 sai do endereço
     await expect(page.getByTestId('aba-central-pedidos')).toHaveAttribute('aria-selected', 'true');
     if (pendentes > 0) await expect(page.getByTestId('secao-pedidos-escritorio')).toBeInViewport();

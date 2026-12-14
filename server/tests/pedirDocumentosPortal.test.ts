@@ -139,4 +139,21 @@ describe('D263–D265 — pedir documentos ao cliente pelo portal', () => {
     const avulso = await prisma.solicitacaoDocumento.findFirstOrThrow({ where: { empresaId: ids.y, titulo: 'Contrato de locação (pedido avulso)' } });
     expect(avulso.status).toBe('PENDENTE');
   });
+
+  it('D295 — Documentos diz se a empresa recebe pedidos pelo portal (botão "Enviar documento"); Pendências aponta a competência do pedido', async () => {
+    const central = (cli: ClienteHttp, empresaId: string, filtro = '') => cli.get(`/api/cliente/empresas/${empresaId}/documentos${filtro}`);
+    expect((await central(cliX, ids.x)).body.pedirDocumentosPortal).toBe(true);
+    expect((await central(cliY, ids.y)).body.pedirDocumentosPortal).toBe(false);
+    // Competência em que a empresa não tem rotina: a resposta vazia também diz
+    expect((await central(cliY, ids.y, '?competencia=2026-01')).body).toMatchObject({ competencia: null, pedirDocumentosPortal: false });
+    // Empresa de outra pessoa: 404, sem dizer nada
+    const alheia = await central(cliX, ids.y);
+    expect(alheia.status).toBe(404);
+    expect(alheia.body.pedirDocumentosPortal).toBeUndefined();
+
+    // Y: a competência mais recente é 12/2026, mas o único pedido pendente (o avulso da equipe) é de 11/2026
+    const y = (await cliY.get(`/api/cliente/empresas/${ids.y}/dashboard`)).body;
+    expect(y.competencia.chave).toBe('2026-12');
+    expect(y.painel.pendencias).toEqual({ documentosPendentes: 1, complementosSolicitados: 0, competencia: '2026-11' });
+  });
 });

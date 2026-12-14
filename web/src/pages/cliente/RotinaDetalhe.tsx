@@ -5,7 +5,8 @@ import { ArrowLeft, CheckCircle2, Download, FileUp } from 'lucide-react';
 import { api, mensagemErro } from '../../lib/api';
 import { useAuth } from '../../auth/AuthContext';
 import { formatarData, formatarDataHora, formatarMoeda } from '../../lib/formato';
-import { chaveCompetencia, parseCompetencia, ROTULO_TIPO_ENTREGA } from '@shared/dominio';
+import { linkEnviarDocumentos } from '../../lib/linkDocumentos';
+import { ROTULO_TIPO_ENTREGA } from '@shared/dominio';
 import type { RotinaCliente } from '../../lib/tiposRotinas';
 import { Badge, Botao, CabecalhoPagina, Cartao, Carregando, cx, EstadoErro, EstadoVazio, ItemDefinicao, useToast } from '../../components/ui';
 import { BadgeAtrasada, BadgeEtapaDoCliente, BadgeNovo, BadgeStatusSolicitacao } from '../../components/status';
@@ -57,14 +58,12 @@ export function RotinaDetalhe() {
   // Com um único documento, o "Confirmar recebimento" fica só no próximo passo (sem botão repetido na lista);
   // com vários, cada guia aberta pode ser confirmada na lista
   const variosDocumentos = r.entregas.filter((e) => !e.substituida).length > 1;
-  // "Enviar agora": Documentos já na aba Pedidos e na competência desta rotina (não na mais recente)
-  const competenciaDaRotina = parseCompetencia(r.competencia);
-  const enviarAgora = `/empresas/${empresaId}/documentos?aba=pedidos${competenciaDaRotina ? `&competencia=${chaveCompetencia(competenciaDaRotina)}` : ''}`;
 
   const acoes = (
     <>
       {passo.acao === 'ENVIAR_DOCUMENTOS' && temNaEmpresa(empresaId, 'documento.enviar') && (
-        <Link to={enviarAgora}>
+        // Na competência desta rotina (não na mais recente)
+        <Link to={linkEnviarDocumentos(empresaId, r.competencia)}>
           <Botao icone={<FileUp className="h-4 w-4" />}>Enviar agora</Botao>
         </Link>
       )}

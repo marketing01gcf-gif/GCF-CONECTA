@@ -155,7 +155,8 @@ export function ConteudoDeAba({ children }: { children: ReactNode }) {
   return <DentroDeAbaCtx.Provider value={true}>{children}</DentroDeAbaCtx.Provider>;
 }
 
-export function CabecalhoPagina({ titulo, subtitulo, acoes, voltar }: { titulo: ReactNode; subtitulo?: ReactNode; acoes?: ReactNode; voltar?: ReactNode }) {
+/** `acoesLargas`: no celular (até 767 px), as ações ocupam a largura toda, abaixo do título (D295 — Documentos do cliente). */
+export function CabecalhoPagina({ titulo, subtitulo, acoes, voltar, acoesLargas }: { titulo: ReactNode; subtitulo?: ReactNode; acoes?: ReactNode; voltar?: ReactNode; acoesLargas?: boolean }) {
   const dentroDeAba = useContext(DentroDeAbaCtx);
   if (dentroDeAba) {
     return (
@@ -174,7 +175,7 @@ export function CabecalhoPagina({ titulo, subtitulo, acoes, voltar }: { titulo: 
           <h1 className="text-xl font-bold tracking-tight text-texto sm:text-2xl">{titulo}</h1>
           {subtitulo && <div className="mt-1.5 text-sm text-texto-secundario">{subtitulo}</div>}
         </div>
-        {acoes && <div className="flex flex-wrap items-center gap-2">{acoes}</div>}
+        {acoes && <div className={cx('flex flex-wrap items-center gap-2', acoesLargas && 'w-full md:w-auto')}>{acoes}</div>}
       </div>
     </div>
   );
