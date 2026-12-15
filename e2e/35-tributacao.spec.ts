@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { abrirFiltros, apiComo, entrar, print } from './apoio';
+import { abrirFiltros, apiComo, buscarEmpresa, entrar, print } from './apoio';
 
 /**
  * Ajustes de 10/12 — item 4: filtro "Tributação" e a visão "Documentos por tributação" (dados SINTÉTICOS do seed).
@@ -142,7 +142,7 @@ test.describe.serial('Tributação: filtro no Painel, em Empresas e na Análise 
     await print(page, '332-analise-documentos-filtro-tributacao');
 
     // Busca sem resultado: estado vazio próprio (não "nenhum documento aguardando")
-    await page.getByLabel('Buscar empresa').fill('Empresa inexistente XYZ');
+    await buscarEmpresa(page, 'Empresa inexistente XYZ');
     await expect(page.getByText('Nenhum documento com estes filtros')).toBeVisible();
     await expect(page.getByText('Nenhum documento aguardando análise')).toHaveCount(0);
     await page.getByTestId('limpar-filtros').click();
@@ -264,7 +264,7 @@ test.describe.serial('Tributação: filtro no Painel, em Empresas e na Análise 
     } else {
       // Sem tributação vazia na carteira: a busca sem resultado também é filtro
       await page.goto('/interno/empresas');
-      await page.getByLabel('Buscar empresa').fill('Empresa inexistente XYZ');
+      await buscarEmpresa(page, 'Empresa inexistente XYZ');
     }
     await expect(page.getByText('Nenhuma empresa com estes filtros')).toBeVisible();
     await expect(page.getByText(/tire um filtro em "Filtros em uso"/)).toBeVisible();

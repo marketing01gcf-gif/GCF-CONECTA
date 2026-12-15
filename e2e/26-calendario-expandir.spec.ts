@@ -2,16 +2,16 @@ import path from 'node:path';
 import { expect, test, type Page, type Response } from '@playwright/test';
 import { entrar } from './apoio';
 
-/** Print só da tela visível, SEM rolar a página (rolar fecha o cartão do dia, como deve). */
+/** Print só da tela visível, com o dia aberto à vista. */
 async function print(page: Page, nome: string) {
   await page.screenshot({ path: path.resolve(process.cwd(), 'e2e', 'prints', `${nome}.png`) });
 }
 
 /**
- * Ajustes de 10/12 — item 6 (D269): no calendário da equipe e do cliente, passar o mouse, focar com o teclado ou
- * tocar num dia abre um cartão flutuante um pouco maior com TODOS os eventos do dia, sem cortar o texto (inclusive os
- * do "+N eventos"), com as cores e a legenda (os concluídos não aparecem: ajustes de 10/12, item 4). O clique no evento abre a rotina. A grade não
- * se mexe e não há rolagem lateral. Dados SINTÉTICOS do seed.
+ * O dia do calendário, na equipe e no cliente: o clique, o toque ou o Enter abre um painel embaixo da semana com TODOS os
+ * eventos pendentes do dia, sem cortar o texto (inclusive os do "+N eventos"); passar o mouse não abre nada. Começou como
+ * cartão flutuante ao passar o mouse (D269) e virou painel na D312. O clique no evento abre a rotina. Não há rolagem
+ * lateral. O roteiro 41 confere o ⚠ e as formas de fechar. Dados SINTÉTICOS do seed.
  */
 
 type Evento = { data: string; concluido: boolean };
@@ -33,56 +33,63 @@ async function semRolagemLateral(page: Page) {
   expect(await page.evaluate('document.documentElement.scrollWidth - document.documentElement.clientWidth')).toBeLessThanOrEqual(0);
 }
 
-test.describe.serial('Calendário: o dia expande num cartão com todos os eventos', () => {
-  test('equipe: passar o mouse mostra todos os eventos do dia, sem cortar; o clique abre a rotina', async ({ page }) => {
+const celulaDoDia = (page: Page, dia: string) => page.locator(`[data-testid="dia-calendario"][data-dia="${dia}"]`);
+
+test.describe.serial('Calendário: o dia abre com todos os eventos', () => {
+  test('equipe: o clique mostra todos os eventos do dia, sem cortar, e o evento abre a rotina', async ({ page }) => {
     await entrar(page, 'gestor@gcf.local');
     const resposta = page.waitForResponse((r) => r.url().includes('/api/interno/calendario?'));
     await page.goto('/interno/calendario');
     const { dia, total } = await diaMaisCheio(resposta);
     expect(total, 'um dia com mais de 4 eventos ("+N evento(s)")').toBeGreaterThan(4);
 
-    const celula = page.locator(`[data-testid="dia-calendario"][data-dia="${dia}"]`);
-    const caixaAntes = await celula.boundingBox();
-    await celula.hover();
-    const cartao = page.getByTestId('cartao-dia');
-    await expect(cartao).toBeVisible();
-    await expect(cartao.getByTestId('evento-dia-completo')).toHaveCount(total);
-    // Sem cortar o texto: nenhum item com reticências
-    expect(await page.evaluate(`[...document.querySelectorAll('[data-testid="evento-dia-completo"] span.min-w-0')].filter((s) => s.scrollWidth > s.clientWidth + 1).length`)).toBe(0);
-    // A grade não se mexe e a página não ganha rolagem lateral
-    expect(await celula.boundingBox()).toEqual(caixaAntes);
-    await semRolagemLateral(page);
-    // Ajustes de 10/12, item 4: nada riscado — o cartão tem só os pendentes (o "total" acima já desconta os concluídos)
-    // e a prévia mostra até 4 deles
-    await expect(cartao.locator('[data-testid="evento-dia-completo"].line-through')).toHaveCount(0);
+    const celula = celulaDoDia(page, dia);
+    const painel = page.getByTestId('painel-dia');
+    // A prévia mostra até 4; passar o mouse não abre o dia
     await expect(page.locator(`[data-testid="dia-calendario"][data-dia="${dia}"] ~ div [data-testid="evento-dia-previa"]`)).toHaveCount(Math.min(total, 4));
+    await celula.hover();
+    await expect(painel).toHaveCount(0);
+
+    const larguraAntes = (await celula.boundingBox())!.width;
+    await celula.click();
+    await expect(painel).toBeVisible();
+    await expect(painel.getByTestId('evento-dia-completo')).toHaveCount(total);
+    // Sem cortar o texto: nenhum item com reticências
+    expect(await page.evaluate(`[...document.querySelectorAll('[data-testid="evento-dia-completo"]')].filter((s) => s.scrollWidth > s.clientWidth + 1).length`)).toBe(0);
+    // As colunas da grade não mudam de largura e a página não ganha rolagem lateral
+    expect((await celula.boundingBox())!.width).toBe(larguraAntes);
+    await semRolagemLateral(page);
+    // Ajustes de 10/12, item 4: nada riscado — só os pendentes (o "total" acima já desconta os concluídos)
+    await expect(painel.locator('.line-through')).toHaveCount(0);
     await print(page, '308-calendario-equipe-dia-expandido');
 
-    // O clique no evento (o cartão continua aberto: o print desta tela não rola a página)
-    await expect(cartao).toBeVisible();
-    await cartao.getByTestId('evento-dia-completo').first().click();
+    await painel.getByTestId('evento-dia-completo').first().click();
     await expect(page).toHaveURL(/\/interno\/rotinas\//);
   });
 
-  test('teclado: focar o dia abre o cartão, Tab entra nos eventos e Esc fecha', async ({ page }) => {
+  test('teclado: Enter no dia abre, Tab entra nos eventos e Esc fecha', async ({ page }) => {
     await entrar(page, 'gestor@gcf.local');
     const resposta = page.waitForResponse((r) => r.url().includes('/api/interno/calendario?'));
     await page.goto('/interno/calendario');
     const { dia } = await diaMaisCheio(resposta);
-    const celula = page.locator(`[data-testid="dia-calendario"][data-dia="${dia}"]`);
+    const celula = celulaDoDia(page, dia);
+    const painel = page.getByTestId('painel-dia');
     await celula.focus();
-    const cartao = page.getByTestId('cartao-dia');
-    await expect(cartao).toBeVisible();
+    await expect(celula).toHaveAttribute('aria-expanded', 'false');
+    await page.keyboard.press('Enter');
+    await expect(painel).toBeVisible();
     await expect(celula).toHaveAttribute('aria-expanded', 'true');
     await page.keyboard.press('Tab');
-    await expect(cartao.getByTestId('evento-dia-completo').first()).toBeFocused();
+    await expect(page.getByTestId('fechar-dia')).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(painel.getByTestId('evento-dia-completo').first()).toBeFocused();
     await print(page, '309-calendario-dia-pelo-teclado');
     await page.keyboard.press('Escape');
-    await expect(page.getByTestId('cartao-dia')).toHaveCount(0);
+    await expect(painel).toHaveCount(0);
     await expect(celula).toBeFocused();
   });
 
-  test('cliente: o mesmo cartão no calendário dele; o clique abre a rotina dele', async ({ page }) => {
+  test('cliente: o mesmo painel no calendário dele; o clique abre a rotina dele', async ({ page }) => {
     await entrar(page, 'responsavel@alfa.local');
     const eu = (await (await page.request.get('/api/auth/me')).json()) as { empresas: { id: string; razaoSocial: string }[] };
     const alfaId = eu.empresas.find((e) => e.razaoSocial.startsWith('Empresa Alfa'))!.id;
@@ -90,13 +97,12 @@ test.describe.serial('Calendário: o dia expande num cartão com todos os evento
     await page.goto(`/empresas/${alfaId}/calendario`);
     await page.getByRole('button', { name: 'Mês', exact: true }).click();
     const { dia, total } = await diaMaisCheio(resposta);
-    const celula = page.locator(`[data-testid="dia-calendario"][data-dia="${dia}"]`);
-    await celula.hover();
-    const cartao = page.getByTestId('cartao-dia');
-    await expect(cartao.getByTestId('evento-dia-completo')).toHaveCount(total);
+    await celulaDoDia(page, dia).click();
+    const painel = page.getByTestId('painel-dia');
+    await expect(painel.getByTestId('evento-dia-completo')).toHaveCount(total);
     await semRolagemLateral(page);
     await print(page, '310-calendario-cliente-dia-expandido');
-    await cartao.getByTestId('evento-dia-completo').first().click();
+    await painel.getByTestId('evento-dia-completo').first().click();
     await expect(page).toHaveURL(new RegExp(`/empresas/${alfaId}/rotinas/`));
   });
 });
@@ -104,18 +110,18 @@ test.describe.serial('Calendário: o dia expande num cartão com todos os evento
 test.describe('Calendário no celular (toque)', () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
 
-  test('tocar no dia abre o cartão dentro da tela, sem rolagem lateral', async ({ page }) => {
+  test('tocar no dia abre o painel dentro da tela, sem rolagem lateral', async ({ page }) => {
     await entrar(page, 'gestor@gcf.local');
     const resposta = page.waitForResponse((r) => r.url().includes('/api/interno/calendario?'));
     await page.goto('/interno/calendario');
     const { dia } = await diaMaisCheio(resposta);
     await page.getByRole('button', { name: 'Mês', exact: true }).click();
-    const celula = page.locator(`[data-testid="dia-calendario"][data-dia="${dia}"]`);
+    const celula = celulaDoDia(page, dia);
     await celula.scrollIntoViewIfNeeded();
     await celula.tap();
-    const cartao = page.getByTestId('cartao-dia');
-    await expect(cartao).toBeVisible();
-    const caixa = (await cartao.boundingBox())!;
+    const painel = page.getByTestId('painel-dia');
+    await expect(painel).toBeVisible();
+    const caixa = (await painel.boundingBox())!;
     expect(caixa.x).toBeGreaterThanOrEqual(0);
     expect(caixa.x + caixa.width).toBeLessThanOrEqual(390);
     await semRolagemLateral(page);

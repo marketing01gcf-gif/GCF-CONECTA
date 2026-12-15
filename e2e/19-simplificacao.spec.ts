@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { dispensarAvisosAoEntrar, entrar, print } from './apoio';
+import { buscarEmpresa, dispensarAvisosAoEntrar, entrar, print } from './apoio';
 
 /**
  * Simplificação depois da revisão do sistema (dados SINTÉTICOS do seed):
@@ -220,7 +220,7 @@ test.describe.serial('Simplificação — perfis, menu, telas únicas e redefini
     await page.setViewportSize({ width: 1366, height: 900 });
 
     // Ficha: razão social, CNPJ, regime, IE, IM, município/UF e responsável fiscal no topo
-    await page.getByPlaceholder('Razão social, fantasia ou CNPJ').fill('Alfa');
+    await buscarEmpresa(page, 'Alfa');
     await page.getByRole('link', { name: /^Empresa Alfa/ }).first().click();
     const cabecalho = page.getByTestId('cabecalho-empresa');
     for (const rotulo of ['CNPJ', 'Regime', 'Inscrição estadual', 'Inscrição municipal', 'Município/UF', 'Responsável fiscal']) await expect(cabecalho).toContainText(rotulo);

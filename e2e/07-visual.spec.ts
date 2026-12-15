@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { abrirFichaEmpresa, abrirVerMais, entrar } from './apoio';
+import { abrirFichaEmpresa, abrirVerMais, caixaDeBusca, entrar } from './apoio';
 
 /**
  * Bloco 8.1 — prints da identidade visual: as telas principais de cada perfil.
@@ -131,7 +131,7 @@ test.describe.serial(`Identidade visual — prints (${ETAPA})`, () => {
     await printVisual(page, '07-admin-conferencia');
 
     await page.goto('/interno/empresas');
-    await expect(page.getByPlaceholder('Razão social, fantasia ou CNPJ')).toBeVisible();
+    await expect(caixaDeBusca(page)).toBeVisible();
     await printVisual(page, '08-admin-empresas');
 
     await page.getByRole('button', { name: 'Nova empresa' }).click();

@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { expect, test, type Page, type Response } from '@playwright/test';
-import { abrirVerMais, apiComo, entrar, print } from './apoio';
+import { abrirVerMais, apiComo, caixaDeBusca, entrar, print } from './apoio';
 
 /**
  * Entrega de 14/12 — busca com sugestões (D313), calendário com o dia aberto e o ⚠ explicado (D312), grupo pelo número
@@ -16,8 +16,6 @@ const printVisivel = (page: Page, nome: string) => page.screenshot({ path: path.
 async function semRolagemLateral(page: Page, onde = '') {
   expect(await page.evaluate('document.documentElement.scrollWidth - document.documentElement.clientWidth'), `rolagem lateral ${onde}`).toBeLessThanOrEqual(0);
 }
-
-const caixaDeBusca = (page: Page) => page.getByRole('combobox', { name: 'Buscar empresa' });
 
 test.describe.serial('Busca com sugestões', () => {
   test('gestor: sugere enquanto digita; setas e Enter escolhem; "G54" vira o filtro do grupo', async ({ page }) => {

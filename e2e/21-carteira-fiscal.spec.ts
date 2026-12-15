@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { abrirFiltros, apiComo, entrar, print } from './apoio';
+import { abrirFiltros, apiComo, buscarEmpresa, entrar, print } from './apoio';
 
 type LinhaPainel = { id: string; empresa: { id: string; razaoSocial: string } };
 
@@ -64,11 +64,11 @@ test.describe.serial('Fiscal vê só a própria carteira', () => {
     await entrar(page, 'fiscal1@gcf.local');
     const { daAna, deOutro, rotinaDeOutro } = await empresasDeTeste(page);
     await page.goto('/interno/empresas');
-    await page.getByPlaceholder('Número, razão social, fantasia ou CNPJ').fill(daAna.razaoSocial);
+    await buscarEmpresa(page, daAna.razaoSocial);
     await expect(page.getByRole('link', { name: daAna.razaoSocial })).toBeVisible();
-    await page.getByPlaceholder('Número, razão social, fantasia ou CNPJ').fill(deOutro.razaoSocial);
+    await buscarEmpresa(page, deOutro.razaoSocial);
     await expect(page.getByRole('link', { name: deOutro.razaoSocial })).toHaveCount(0);
-    await page.getByPlaceholder('Número, razão social, fantasia ou CNPJ').fill('');
+    await buscarEmpresa(page, '');
     await expect(page.getByLabel('Somente minha carteira')).toHaveCount(0);
     // Grupo: só os grupos com empresa dela, contando só as empresas dela (nunca mais do que o Gestor vê)
     const grupos = (await (await page.request.get('/api/interno/grupos')).json()) as { id: string; nome: string; empresas: number }[];

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { abrirVerMais, entrar, print } from './apoio';
+import { abrirVerMais, caixaDeBusca, entrar, print } from './apoio';
 
 /**
  * Ajustes de 10/12 — item 5 (D266–D268): Painel de apuração com filtros escondíveis e sem repetição
@@ -25,7 +25,7 @@ test.describe.serial('Painel: filtros escondíveis e sem repetição', () => {
     await expect(botao).toHaveAttribute('aria-expanded', 'false');
     await expect(painel).toBeHidden();
     // A busca fica sempre à mostra
-    await expect(page.getByPlaceholder('Número, razão social ou CNPJ')).toBeVisible();
+    await expect(caixaDeBusca(page)).toBeVisible();
     await print(page, '305-painel-filtros-escondidos');
 
     await botao.click();

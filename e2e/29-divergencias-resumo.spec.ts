@@ -98,8 +98,8 @@ test.describe.serial('Divergências resumidas e CNPJ/regime mais visíveis', () 
     await expect(cnpj).toHaveCSS('font-size', '14px');
     await expect(regime).toHaveCSS('font-size', '14px');
     await expect(cnpj).toHaveCSS('font-weight', '500');
-    // Cor do token texto-dado (#334155 no claro, #cbd5e1 no escuro); o nome da empresa tem cor própria, mais forte
-    const corDado = /rgb\((51, 65, 85|203, 213, 225)\)/;
+    // Cor do token texto-dado (D308: #3a5166 no claro, #cfdae5 no escuro); o nome da empresa tem cor própria, mais forte
+    const corDado = /rgb\((58, 81, 102|207, 218, 229)\)/;
     await expect(cnpj).toHaveCSS('color', corDado);
     await expect(regime).toHaveCSS('color', corDado);
     await expect(empresa.getByTestId('abrir-empresa')).not.toHaveCSS('color', corDado);

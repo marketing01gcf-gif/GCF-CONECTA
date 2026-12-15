@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { abrirVerMais, entrar, print } from './apoio';
+import { abrirVerMais, buscarEmpresa, entrar, print } from './apoio';
 
 /** Print só da tela visível: no de página inteira, o que é fixo (barra inferior, folha) sai no meio da imagem. */
 async function printTela(page: Page, nome: string) {
@@ -45,11 +45,11 @@ test.describe.serial('Ajustes do supervisor', () => {
     await print(page, '260-empresas-agrupadas');
 
     // Busca: só as empresas encontradas, com o total do grupo seguindo o filtro
-    await page.getByPlaceholder('Razão social, fantasia ou CNPJ').fill('Clínica');
+    await buscarEmpresa(page, 'Clínica');
     await expect(cabecalhos).toHaveCount(1);
     await expect(cabecalhos.first()).toContainText('Grupo Saúde Integrada');
     await expect(cabecalhos.first()).toContainText('1 empresa');
-    await page.getByPlaceholder('Razão social, fantasia ou CNPJ').fill('');
+    await buscarEmpresa(page, '');
 
     // Desligar: volta a lista simples, com a coluna "Grupo"; a escolha fica salva no navegador
     await page.getByTestId('agrupar-por-grupo').uncheck();
@@ -455,23 +455,29 @@ test.describe.serial('Ajustes do supervisor', () => {
     const tema = () => page.evaluate<string | null>('document.documentElement.getAttribute("data-tema")');
     const fundoDaPagina = () => page.evaluate<string>('getComputedStyle(document.body).backgroundColor');
     const salvo = () => page.evaluate<string | null>('localStorage.getItem("gcf:tema")');
-    const ESCURO = 'rgb(11, 18, 32)';
-    const CLARO = 'rgb(238, 244, 251)'; // D294: fundo do tema claro #eef4fb (azul bem claro; antes #e5eaf1, D281)
+    const ESCURO = 'rgb(15, 28, 40)'; // D308: fundo do tema escuro #0f1c28
+    const CLARO = 'rgb(233, 238, 243)'; // D308: fundo do tema claro #e9eef3
 
-    // Quem nunca escolheu continua no escuro de sempre
+    // D309: quem nunca escolheu entra no claro, mesmo com o sistema no escuro
+    await page.emulateMedia({ colorScheme: 'dark' });
     await entrar(page, 'gestor@gcf.local');
     await page.goto('/interno/indicadores');
-    await abrirVerMais(page, 'indicadores-evolucao'); // D307: o gráfico fica em seção recolhida
-    await expect.poll(tema).toBe('escuro');
-    expect(await fundoDaPagina()).toBe(ESCURO);
+    await expect.poll(tema).toBe('claro');
+    expect(await fundoDaPagina()).toBe(CLARO);
+    expect(await salvo()).toBeNull();
     const seletor = page.getByTestId('seletor-tema');
-    await expect(seletor).toHaveAttribute('aria-label', /Tema: Escuro/);
+    await expect(seletor).toHaveAttribute('aria-label', /Tema: Claro/);
 
-    // Cabeçalho: menu com as três opções; "Claro" troca na hora, sem recarregar
+    // Cabeçalho: menu com as três opções; a troca vale na hora, sem recarregar
     await seletor.click();
     const opcoes = page.getByRole('menuitemradio');
     await expect(opcoes).toHaveText(['Claro', 'Escuro', 'Automático']);
-    await expect(page.getByTestId('tema-escuro')).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByTestId('tema-claro')).toHaveAttribute('aria-checked', 'true');
+    await page.getByTestId('tema-escuro').click();
+    await expect.poll(tema).toBe('escuro');
+    await expect.poll(fundoDaPagina).toBe(ESCURO);
+    expect(await salvo()).toBe('escuro');
+    await seletor.click();
     await page.getByTestId('tema-claro').click();
     await expect.poll(tema).toBe('claro');
     await expect.poll(fundoDaPagina).toBe(CLARO);
@@ -482,7 +488,7 @@ test.describe.serial('Ajustes do supervisor', () => {
     // Gráficos seguem o tema (série 1 no degrau do claro) e o theme-color do PWA não muda
     const linha = page.locator('.recharts-line-curve').first();
     await expect(linha).toBeVisible();
-    await expect.poll(() => page.evaluate<string>('getComputedStyle(document.querySelector(".recharts-line-curve")).stroke')).toBe('rgb(31, 111, 208)');
+    await expect.poll(() => page.evaluate<string>('getComputedStyle(document.querySelector(".recharts-line-curve")).stroke')).toBe('rgb(47, 111, 174)');
     expect(await page.locator('meta[name="theme-color"]').getAttribute('content')).toBe('#0b1220');
     await print(page, '282-tema-claro-indicadores');
 

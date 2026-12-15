@@ -4,7 +4,7 @@ import { abrirVerMais, entrar, print } from './apoio';
 
 /**
  * Ajustes depois da revisão das telas — item 4: o calendário não mostra mais os eventos concluídos (antes riscados),
- * em nenhum perfil (equipe e cliente), em lugar nenhum: prévia do dia, "+N", cartão do dia, lista e contagens.
+ * em nenhum perfil (equipe e cliente), em lugar nenhum: prévia do dia, "+N", dia aberto (D312), lista e contagens.
  * A caixa "Só pendentes" da equipe saiu. As conferências comparam a tela com a API pedindo TAMBÉM os concluídos
  * (somentePendentes=false na equipe; o calendário do cliente sempre os traz). Dados SINTÉTICOS do seed.
  */
@@ -12,7 +12,6 @@ import { abrirVerMais, entrar, print } from './apoio';
 type Evento = { data: string; tipo: string; titulo: string; concluido: boolean; empresa?: { razaoSocial: string } };
 
 const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
-const CURTO: Record<string, string> = { VENCIMENTO: 'Venc.', PRAZO_DOCUMENTOS: 'Docs', PRAZO_INTERNO: 'Prazo', DATA_RECOMENDADA: 'Rec.', ENTREGA_DISPONIVEL: 'Disp.', GUIA_VENCE: 'Guia' };
 
 const iso = (d: Date) => `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
 const norm = (s: string) => s.replace(/\s+/g, ' ').trim();
@@ -36,7 +35,7 @@ function mesAtual(delta = 0) {
   return { ano, mes, prefixo: `${ano}-${String(mes).padStart(2, '0')}`, titulo: `${MESES[mes - 1]} de ${ano}` };
 }
 
-/** Print só da tela visível, SEM rolar a página (rolar fecha o cartão do dia). */
+/** Print só da tela visível, com o dia aberto à vista. */
 async function printTela(page: Page, nome: string) {
   await page.screenshot({ path: path.resolve(process.cwd(), 'e2e', 'prints', `${nome}.png`) });
 }
@@ -55,7 +54,7 @@ function resumoDaGrade(eventos: Evento[]) {
 }
 
 test.describe.serial('Calendário sem os eventos concluídos', () => {
-  test('equipe: sem "Só pendentes"; nenhum concluído no mês, no cartão do dia nem na lista', async ({ page }) => {
+  test('equipe: sem "Só pendentes"; nenhum concluído no mês, no dia aberto nem na lista', async ({ page }) => {
     await entrar(page, 'gestor@gcf.local');
     await page.goto('/interno/calendario');
     await expect(page.getByRole('heading', { name: 'Calendário interno' })).toBeVisible();
@@ -77,28 +76,27 @@ test.describe.serial('Calendário sem os eventos concluídos', () => {
     for (const d of grade.soConcluidos.slice(0, 5)) await expect(page.locator(`[data-testid="dia-calendario"][data-dia="${d}"]`)).toHaveCount(0);
     await expect(page.locator('[data-testid="evento-dia-previa"].line-through')).toHaveCount(0);
 
-    // Um dia com concluídos E pendentes: a prévia e o cartão mostram só os pendentes
+    // Um dia com concluídos E pendentes: a prévia e o dia aberto mostram só os pendentes
     const dia = grade.mistos[0];
     if (!dia) {
-      test.info().annotations.push({ type: 'aviso', description: 'Nenhum dia com concluídos e pendentes juntos neste mês: o cartão do dia não foi conferido.' });
+      test.info().annotations.push({ type: 'aviso', description: 'Nenhum dia com concluídos e pendentes juntos neste mês: o dia aberto não foi conferido.' });
     } else {
       const pendentes = grade.pendentes.get(dia)!;
-      const textoCartao = (e: Evento) => norm(`${CURTO[e.tipo]}: ${e.empresa ? `${e.empresa.razaoSocial} — ` : ''}${e.titulo}`);
-      const textosPendentes = new Set(pendentes.map(textoCartao));
-      const soDosConcluidos = grade.concluidos.get(dia)!.map(textoCartao).filter((t) => !textosPendentes.has(t));
+      // O link de cada evento: "Empresa — título"
+      const textoDoLink = (e: Evento) => norm(`${e.empresa ? `${e.empresa.razaoSocial} — ` : ''}${e.titulo}`);
+      const textosPendentes = new Set(pendentes.map(textoDoLink));
+      const soDosConcluidos = grade.concluidos.get(dia)!.map(textoDoLink).filter((t) => !textosPendentes.has(t));
 
       await expect(page.locator(`[data-testid="dia-calendario"][data-dia="${dia}"] ~ div [data-testid="evento-dia-previa"]`)).toHaveCount(Math.min(pendentes.length, 4));
       const celula = page.locator(`[data-testid="dia-calendario"][data-dia="${dia}"]`);
-      await celula.scrollIntoViewIfNeeded();
-      // A rolagem fecha o cartão: espera ela terminar antes de passar o mouse
-      await page.waitForTimeout(300);
-      await celula.hover();
-      const cartao = page.getByTestId('cartao-dia');
-      await expect(cartao).toBeVisible();
-      await expect(cartao.getByTestId('evento-dia-completo')).toHaveCount(pendentes.length);
-      await expect(cartao).toContainText(`${pendentes.length} evento(s)`);
-      const naTela = (await cartao.getByTestId('evento-dia-completo').allInnerTexts()).map(norm);
-      for (const t of soDosConcluidos) expect(naTela, `concluído não aparece no cartão: ${t}`).not.toContain(t);
+      await celula.click();
+      const painel = page.getByTestId('painel-dia');
+      await expect(painel).toBeVisible();
+      await expect(painel.getByTestId('evento-dia-completo')).toHaveCount(pendentes.length);
+      await expect(painel.getByRole('heading')).toContainText(pendentes.length === 1 ? '1 evento' : `${pendentes.length} eventos`);
+      const naTela = (await painel.getByTestId('evento-dia-completo').allInnerTexts()).map(norm);
+      expect(new Set(naTela)).toEqual(textosPendentes);
+      for (const t of soDosConcluidos) expect(naTela, `concluído não aparece no dia aberto: ${t}`).not.toContain(t);
       await printTela(page, '318-calendario-equipe-sem-concluidos');
     }
 

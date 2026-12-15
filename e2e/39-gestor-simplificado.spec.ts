@@ -1,10 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
-import { abrirFiltros, abrirVerMais, apiComo, entrar, print } from './apoio';
+import { abrirFiltros, abrirVerMais, apiComo, buscarEmpresa, entrar, escolherResponsavel, print } from './apoio';
 
 /**
  * Área do gestor simplificada (D296–D307), com os dados SINTÉTICOS do seed:
  * - 390 px sem rolagem lateral em todas as telas, com o "Ver mais" fechado e aberto;
- * - uma mensagem principal no topo: 6 indicadores na Gestão, no Painel e em Indicadores;
+ * - uma mensagem principal no topo: 6 indicadores na Gestão e no Painel; 4 números e 2 gráficos em Indicadores (D318);
  * - "Ver mais" abre, fecha e fica guardado no navegador; nada sumiu, só mudou de lugar;
  * - os filtros vão para a URL e voltam ao recarregar;
  * - o Fiscal continua com as telas de antes (sem a versão enxuta).
@@ -152,10 +152,11 @@ test.describe('Gestor — telas simplificadas', () => {
     await expect(page.getByTestId('ver-mais-painel-ficha-preferencia')).toBeVisible();
 
     await page.goto('/interno/indicadores');
-    await expect(page.getByTestId('indicadores-principais').locator('> *')).toHaveCount(6);
-    await expect(page.locator('.recharts-surface')).toHaveCount(0);
+    await expect(page.getByTestId('indicadores-principais').locator('> *')).toHaveCount(4);
+    await expect(page.getByTestId('indicadores-graficos').locator('> *')).toHaveCount(2);
+    await expect(page.getByTestId('tabela-evolucao')).toHaveCount(0);
     await abrirVerMais(page, 'indicadores-evolucao');
-    await expect(page.locator('.recharts-surface').first()).toBeVisible();
+    await expect(page.getByTestId('tabela-evolucao')).toBeVisible();
     await print(page, '346-gestor-indicadores');
   });
 
@@ -172,7 +173,7 @@ test.describe('Gestor — telas simplificadas', () => {
     await page.goto('/interno/painel?competencia=2026-11');
     await expect(page.getByTestId('painel-filtros')).toBeHidden();
     await expect(page.getByTestId('botao-filtros')).toContainText('Mais filtros');
-    await page.getByLabel('Responsável', { exact: true }).selectOption({ label: 'Ana Fiscal' });
+    await escolherResponsavel(page, 'Ana Fiscal');
     await expect(page).toHaveURL(/responsavelId=/);
     await page.getByLabel('Rotina', { exact: true }).selectOption({ label: 'Simples Nacional / DAS' });
     await expect(page).toHaveURL(/tipoRotinaId=/);
@@ -187,7 +188,7 @@ test.describe('Gestor — telas simplificadas', () => {
 
     // Empresas: a busca também vai para a URL
     await page.goto('/interno/empresas');
-    await page.getByLabel('Buscar empresa').fill('Alfa');
+    await buscarEmpresa(page, 'Alfa');
     await expect(page).toHaveURL(/busca=Alfa/);
     await page.getByLabel('Tributação', { exact: true }).selectOption('SIMPLES_NACIONAL');
     await expect(page).toHaveURL(/busca=Alfa.*regime=SIMPLES_NACIONAL|regime=SIMPLES_NACIONAL.*busca=Alfa/);
@@ -199,20 +200,20 @@ test.describe('Gestor — telas simplificadas', () => {
     await page.goto('/interno/documentos');
     await page.getByLabel('Competência', { exact: true }).selectOption('2026-11');
     await expect(page).toHaveURL(/competencia=2026-11/);
-    await page.getByLabel('Buscar empresa').fill('Beta');
+    await buscarEmpresa(page, 'Beta');
     await expect(page).toHaveURL(/busca=Beta/);
 
     // Divergências
     await page.goto('/interno/divergencias');
-    await page.getByLabel('Responsável', { exact: true }).selectOption({ label: 'Bruno Fiscal' });
+    await escolherResponsavel(page, 'Bruno Fiscal');
     await expect(page).toHaveURL(/responsavelId=/);
 
     // Calendário e Indicadores
     await page.goto('/interno/calendario');
-    await page.getByLabel('Responsável', { exact: true }).selectOption({ label: 'Bruno Fiscal' });
+    await escolherResponsavel(page, 'Bruno Fiscal');
     await expect(page).toHaveURL(/responsavelId=/);
     await page.reload();
-    await expect(page.getByLabel('Responsável', { exact: true }).locator('option:checked')).toHaveText('Bruno Fiscal');
+    await expect(page.getByLabel('Responsável', { exact: true }).locator('option:checked')).toHaveText(/^Bruno Fiscal \(\d+ empresas?\)$/);
     await page.goto('/interno/indicadores');
     await page.getByLabel('Rotina', { exact: true }).selectOption({ label: 'Simples Nacional / DAS' });
     await expect(page).toHaveURL(/tipoRotinaId=/);
@@ -220,18 +221,18 @@ test.describe('Gestor — telas simplificadas', () => {
     await expect(page.getByLabel('Rotina', { exact: true }).locator('option:checked')).toHaveText('Simples Nacional / DAS');
   });
 
-  test('tema claro: fundo azul claro, cartões brancos e cabeçalhos azuis nas telas do gestor (nenhuma toda branca)', async ({ page }) => {
+  test('tema claro: fundo cinza-azulado, cartões brancos e cabeçalhos tingidos nas telas do gestor (nenhuma toda branca)', async ({ page }) => {
     const { rotinaId, empresaId } = await escolherRotina();
     await page.addInitScript(`try { localStorage.setItem('gcf:tema', 'claro') } catch (e) {}`);
     await entrar(page, GESTOR);
     for (const endereco of ['/interno/gestao', '/interno/painel', '/interno/empresas', '/interno/documentos', '/interno/importar?aba=documentos', '/notificacoes', '/interno/divergencias', '/interno/indicadores', `/interno/rotinas/${rotinaId}`, `/interno/empresas/${empresaId}`]) {
       await page.goto(endereco);
       await esperarTela(page);
-      expect(await page.evaluate<string>('getComputedStyle(document.body).backgroundColor'), endereco).toBe('rgb(238, 244, 251)'); // #eef4fb
+      expect(await page.evaluate<string>('getComputedStyle(document.body).backgroundColor'), endereco).toBe('rgb(233, 238, 243)'); // D308: #e9eef3
     }
     await page.goto('/interno/empresas');
     const cabecalho = page.getByTestId('tabela-empresas').locator('thead th').first();
-    await expect(cabecalho).toHaveCSS('background-color', 'rgb(232, 240, 250)'); // #e8f0fa
+    await expect(cabecalho).toHaveCSS('background-color', 'rgb(237, 242, 247)'); // D308: #edf2f7
     await print(page, '348-gestor-empresas-tema-claro');
   });
 

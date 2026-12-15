@@ -63,8 +63,10 @@ test.describe.serial('Blocos 8.3 + 8.6 — reconciliação da competência e doc
     await expect(page.getByLabel('Rotina da reconciliação')).toHaveValue(tipoDas);
     // A competência é uma só para os quadros da competência (escolhida no topo de "Ver mais")
     await expect(page.getByTestId('visao-gestao').getByRole('combobox', { name: 'Competência', exact: true })).toHaveValue('2026-11');
-    await expect(bloco.getByTestId('reconciliacao-ESPERADAS')).toContainText(`${r.esperadas}Empresas esperadas`);
-    for (const c of CATEGORIAS) await expect(bloco.getByTestId(`reconciliacao-${c}`)).toContainText(String(r.contagens[c]));
+    // D310: cartão de indicador (o rótulo em cima, o número embaixo)
+    await expect(bloco.getByTestId('reconciliacao-ESPERADAS')).toContainText('Empresas esperadas');
+    await expect(bloco.getByTestId('reconciliacao-ESPERADAS').getByTestId('valor-contador')).toHaveText(String(r.esperadas));
+    for (const c of CATEGORIAS) await expect(bloco.getByTestId(`reconciliacao-${c}`).getByTestId('valor-contador')).toHaveText(String(r.contagens[c]));
     const soma = CATEGORIAS.map((c) => r.contagens[c]).reduce((a, b) => a + b, 0);
     expect(soma).toBe(r.esperadas);
     await expect(page.getByTestId('reconciliacao-soma')).toContainText(`= ${soma} de ${r.esperadas} esperadas · a soma fecha.`);
@@ -138,7 +140,8 @@ test.describe.serial('Blocos 8.3 + 8.6 — reconciliação da competência e doc
     await page.goto('/interno/gestao?competencia=2026-11');
     await abrirVerMais(page, 'reconciliacao'); // D298: seção recolhida de "Ver mais"
     const bloco = page.getByTestId('reconciliacao');
-    await expect(bloco.getByTestId('reconciliacao-NAO_CLASSIFICADA')).toContainText('1Não classificadas');
+    await expect(bloco.getByTestId('reconciliacao-NAO_CLASSIFICADA')).toContainText('Não classificadas');
+    await expect(bloco.getByTestId('reconciliacao-NAO_CLASSIFICADA').getByTestId('valor-contador')).toHaveText('1');
     await expect(page.getByTestId('reconciliacao-soma')).toContainText(`de ${r.esperadas} esperadas · a soma não fecha: 1 empresa(s) não classificada(s).`);
     const item = page.getByTestId('nao-classificada');
     await expect(item).toHaveCount(1);

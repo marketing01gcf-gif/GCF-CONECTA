@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { abrirFichaEmpresa, abrirVerMais, entrar, print } from './apoio';
+import { abrirFichaEmpresa, abrirVerMais, caixaDeBusca, entrar, print } from './apoio';
 
 /**
  * Roteiro de revisão dos Blocos 1 e 2 (dados do seed de demonstração).
@@ -160,7 +160,7 @@ test.describe.serial('Blocos 1 e 2 — responsabilidade por grupo, evidência e 
   test('fiscal1: a linha do tempo mostra visualizado, baixado e confirmado separados', async ({ page }) => {
     await entrar(page, 'fiscal1@gcf.local');
     await page.goto('/interno/painel'); // o Fiscal entra em "Minha carteira"
-    const busca = page.getByPlaceholder('Razão social ou CNPJ');
+    const busca = caixaDeBusca(page);
     await busca.fill('Restaurante');
     await busca.press('Enter');
     // Painel agrupado por empresa: uma empresa só na busca, já aberta; a rotina é o link dentro dela

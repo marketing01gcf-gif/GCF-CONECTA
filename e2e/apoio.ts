@@ -70,10 +70,27 @@ export async function abrirVerMais(page: Page, id: string) {
   await expect(botao).toHaveAttribute('aria-expanded', 'true');
 }
 
+/** D313 — caixa de busca de empresas (com sugestões), a mesma em todas as telas da equipe. */
+export const caixaDeBusca = (page: Page) => page.getByRole('combobox', { name: 'Buscar empresa' });
+
+/** Digita na busca e confirma com Enter: a lista de sugestões fecha e não cobre o que vem embaixo. */
+export async function buscarEmpresa(page: Page, texto: string) {
+  await caixaDeBusca(page).fill(texto);
+  await caixaDeBusca(page).press('Enter');
+}
+
+/** D317 — o filtro "Responsável" mostra "Nome (N empresas)": escolhe pelo nome, qualquer que seja a contagem. */
+export async function escolherResponsavel(page: Page, nome: string) {
+  const filtro = page.getByTestId('filtro-responsavel');
+  const opcao = filtro.locator('option').filter({ hasText: new RegExp(`^${nome} \\(`) });
+  await expect(opcao).toHaveCount(1);
+  await filtro.selectOption((await opcao.getAttribute('value'))!);
+}
+
 /** Abre a ficha de uma empresa pela busca da lista de empresas. */
 export async function abrirFichaEmpresa(page: Page, busca: string, razaoSocial: string) {
   await page.goto('/interno/empresas');
-  await page.getByPlaceholder('Razão social, fantasia ou CNPJ').fill(busca);
+  await buscarEmpresa(page, busca);
   await page.getByRole('link', { name: razaoSocial }).click();
   await expect(page.getByRole('heading', { name: razaoSocial })).toBeVisible();
 }

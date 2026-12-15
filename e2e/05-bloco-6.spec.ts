@@ -97,7 +97,7 @@ test.describe.serial('Bloco 6 — calendário preventivo, preferências e feriad
     await page.goto('/interno/calendario');
     await expect(page.getByText('Data recomendada de entrega').first()).toBeVisible();
     // No mês, cada dia mostra poucos eventos ("+N evento(s)"); a Alfa é conferida na lista logo abaixo.
-    // D269: a prévia do dia é só visual; os links ficam no cartão que abre ao passar o mouse, focar ou tocar.
+    // A prévia do dia é só visual; os links ficam no painel que abre ao clicar no dia (D312).
     await expect(page.getByTestId('evento-dia-previa').filter({ hasText: /^Rec\.: / }).first()).toBeVisible();
     await print(page, '76-fiscal1-calendario-datas-recomendadas');
 
@@ -106,7 +106,11 @@ test.describe.serial('Bloco 6 — calendário preventivo, preferências e feriad
     await expect(rec).toContainText('(preferência da empresa)');
     await expect(rec.locator('span[title^="Etapa real"]')).toBeVisible();
     const venc = page.getByTestId('evento-calendario').filter({ hasText: 'Vencimento fiscal' }).filter({ hasText: 'Empresa Alfa Comércio Ltda — Simples Nacional / DAS' }).first();
-    await expect(venc.getByTestId('alerta-vencimento')).toContainText('Feriado municipal de teste (e2e)');
+    // D312: o motivo curto fica à vista, e a explicação abre no ⚠ (mouse, toque ou teclado)
+    await expect(venc.getByTestId('alerta-vencimento')).toContainText('Feriado');
+    await venc.getByTestId('alerta-vencimento').getByRole('button').hover();
+    await expect(page.getByTestId('dica-texto')).toContainText('Feriado municipal de teste (e2e)');
+    await page.mouse.move(5, 5);
     await print(page, '77-fiscal1-calendario-lista-etapa');
 
     // Novembro: DAS 10/2026 vence em 20/11 (Consciência Negra) → marcado

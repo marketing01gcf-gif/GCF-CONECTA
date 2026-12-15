@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { calcularDigitosCnpj, formatarCnpj } from '../shared/cnpj';
-import { entrar, print } from './apoio';
+import { caixaDeBusca, entrar, print } from './apoio';
 
 /**
  * Roteiro de revisão do Bloco 3 — demandas do gestor atual, divergências e área de conferência.
@@ -160,7 +160,7 @@ test.describe.serial('Bloco 3 — demandas do gestor atual, divergências e conf
   test('fiscal1: o painel e a rotina mostram as divergências abertas', async ({ page }) => {
     await entrar(page, 'fiscal1@gcf.local');
     await page.goto('/interno/painel'); // o Fiscal entra em "Minha carteira"
-    const busca = page.getByPlaceholder('Razão social ou CNPJ');
+    const busca = caixaDeBusca(page);
     await busca.fill('Clínica');
     await busca.press('Enter');
     // Um status por rotina: "Divergência" (de atenção) ou, perto do prazo, "Divergência crítica" — a gravidade muda
