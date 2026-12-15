@@ -113,7 +113,7 @@ interface Enriquecimento {
  */
 export function useEnriquecimentoDoAviso(notificacoes: Pick<Notificacao, 'tipo' | 'titulo'>[]): Enriquecimento | null {
   const { sessao, tem } = useAuth();
-  const interno = !!sessao && sessao.usuario.tipo !== 'EXTERNO' && tem('painel.visualizar');
+  const interno = !!sessao && sessao.usuario.tipo !== 'EXTERNO' && tem('divergencia.resolver');
   const precisa = interno && notificacoes.some(ehDivergenciaCritica);
   const { data } = useQuery({
     queryKey: ['interno', 'divergencias', 'para-avisos'],

@@ -10,10 +10,13 @@ export function CalendarioInterno() {
   const m = useMesCalendario();
   const { de, ate } = periodoDaGrade(m.ano, m.mes);
   // D252: o Fiscal vê só a própria carteira (o servidor garante) e não tem os filtros "Responsável" e "Minha carteira"
-  const veTudo = useAuth().tem('carteira.visualizarTudo');
-  // D305 — os dois filtros (só Gestor e Administrador têm) ficam na URL
+  const { tem } = useAuth();
+  const veTudo = tem('carteira.visualizarTudo');
+  // D324 — o Gestor não tem carteira própria: "Minha carteira" é só do Administrador
+  const temCarteira = veTudo && tem('rotina.alterarStatus');
+  // D305 — os filtros ficam na URL
   const [sp, setSp] = useSearchParams();
-  const minhaCarteira = veTudo && sp.get('minhaCarteira') === 'true';
+  const minhaCarteira = temCarteira && sp.get('minhaCarteira') === 'true';
   const responsavelId = veTudo ? (sp.get('responsavelId') ?? '') : '';
   const definir = (chave: 'minhaCarteira' | 'responsavelId', valor: string) =>
     setSp(
@@ -53,7 +56,7 @@ export function CalendarioInterno() {
             veTudo ? (
               <>
                 <FiltroResponsavel valor={responsavelId} aoMudar={(id) => definir('responsavelId', id)} className="campo-input w-56 py-1 text-xs" />
-                <Checkbox rotulo="Minha carteira" checked={minhaCarteira} onChange={(e) => definir('minhaCarteira', e.target.checked ? 'true' : '')} />
+                {temCarteira && <Checkbox rotulo="Minha carteira" checked={minhaCarteira} onChange={(e) => definir('minhaCarteira', e.target.checked ? 'true' : '')} />}
               </>
             ) : undefined
           }

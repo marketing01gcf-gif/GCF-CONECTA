@@ -16,6 +16,7 @@ import {
   type ItemHistoricoResponsabilidade,
   type ResolucaoConflito,
 } from '../../components/responsabilidade';
+import { OpcoesEquipe } from '../../components/opcoesEquipe';
 import { useEquipe } from './Empresas';
 
 interface FichaGrupo {
@@ -218,11 +219,7 @@ function FormResponsavelGrupo({ grupo, aoConcluir }: { grupo: FichaGrupo; aoConc
       <div className="grid gap-3 sm:grid-cols-2">
         <CampoSelect rotulo="Fiscal responsável pelo grupo" value={responsavelId} onChange={(e) => setResponsavelId(e.target.value)}>
           <option value="">— Sem responsável definido —</option>
-          {(equipe.data ?? []).map((u) => (
-            <option key={u.id} value={u.id}>
-              {u.nome}
-            </option>
-          ))}
+          <OpcoesEquipe equipe={equipe.data} atual={grupo.responsavelFiscal} />
         </CampoSelect>
         <div className="flex items-end pb-2">
           <Checkbox rotulo="Aplicar a todas as empresas do grupo (recomendado)" checked={aplicar} onChange={(e) => setAplicar(e.target.checked)} disabled={!responsavelId} />

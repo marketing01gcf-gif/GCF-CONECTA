@@ -131,8 +131,22 @@ export function Layout() {
   const secoes: SecaoMenu[] = [];
   // Cliente com 2 ou mais empresas: visão do grupo (no menu lateral e na folha do celular)
   const minhasEmpresas: ItemMenu = { para: '/empresas', rotulo: 'Minhas empresas', icone: <Building2 className={i} />, fim: true };
-  if (interno) {
-    // Tela inicial de cada perfil: o Fiscal começa pela própria carteira; Gestor e Administrador, pelo escritório todo
+  if (interno && perfilInterno === 'GESTOR') {
+    // D323 — menu do Gestor: curto e na ordem de uso. Acompanhar e decidir; a operação é do Fiscal e do Administrador
+    const gestor: ItemMenu[] = [{ para: '/interno/gestao', rotulo: 'Gestão do escritório', icone: <LayoutDashboard className={i} /> }];
+    if (tem('painel.visualizar')) gestor.push({ para: '/interno/painel', rotulo: 'Painel de apuração', icone: <Gauge className={i} />, ativoEm: /^\/interno\/rotinas\/[^/]+/ });
+    // A planilha de empresas e os grupos abrem por Empresas
+    if (tem('empresa.visualizar')) gestor.push({ para: '/interno/empresas', rotulo: 'Empresas', icone: <Building2 className={i} />, ativoEm: /^\/interno\/(grupos|importar)(\/|$)/ });
+    if (tem('calendario.visualizar')) gestor.push({ para: '/interno/calendario', rotulo: 'Calendário', icone: <CalendarDays className={i} /> });
+    if (tem('indicadores.visualizar')) gestor.push({ para: '/interno/indicadores', rotulo: 'Indicadores', icone: <LineChart className={i} /> });
+    secoes.push({ itens: gestor });
+    const pessoas: ItemMenu[] = [];
+    if (tem('usuario.visualizar')) pessoas.push({ para: '/interno/usuarios', rotulo: 'Usuários', icone: <Users className={i} /> });
+    if (tem('vinculo.visualizar')) pessoas.push({ para: '/interno/vinculos', rotulo: 'Acessos de clientes', icone: <KeyRound className={i} /> });
+    if (tem('auditoria.visualizar')) pessoas.push({ para: '/interno/auditoria', rotulo: 'Auditoria', icone: <ShieldCheck className={i} /> });
+    secoes.push({ titulo: 'Administração', itens: pessoas });
+  } else if (interno) {
+    // Tela inicial de cada perfil: o Fiscal começa pela própria carteira; o Administrador (como o Gestor), pelo escritório todo
     const inicio: ItemMenu[] = [];
     if (perfilInterno === 'FISCAL') inicio.push({ para: '/interno/minha-carteira', rotulo: 'Minhas atividades', icone: <Briefcase className={i} /> });
     else if (tem('painel.visualizar')) inicio.push({ para: '/interno/gestao', rotulo: 'Gestão do escritório', icone: <LayoutDashboard className={i} /> });
@@ -159,7 +173,7 @@ export function Layout() {
 
     const acompanhamento: ItemMenu[] = [];
     if (tem('indicadores.visualizar')) acompanhamento.push({ para: '/interno/indicadores', rotulo: 'Indicadores', icone: <LineChart className={i} /> });
-    // Módulos "Em breve" (8.9): só Administrador e Gestor
+    // Módulos "Em breve" (8.9): só Administrador (D320)
     if (podeVerEmBreve(perfilInterno)) {
       acompanhamento.push({ para: '/interno/parcelamentos', rotulo: 'Parcelamentos', icone: <Landmark className={i} />, emBreve: true });
       acompanhamento.push({ para: '/interno/monitor-consistencia', rotulo: 'Monitor de consistência', icone: <Activity className={i} />, emBreve: true });

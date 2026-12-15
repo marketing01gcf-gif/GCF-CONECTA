@@ -13,6 +13,14 @@ export function useGestao() {
   return perfil === 'GESTOR' || perfil === 'ADMIN';
 }
 
+/**
+ * D319 — só o Gestor (sem o Administrador): acompanha e decide, não opera. Serve para os textos e para as telas que são
+ * do Administrador e do Fiscal; botões e links de operação continuam decididos pela permissão (`tem`).
+ */
+export function usePerfilGestor() {
+  return useAuth().sessao?.usuario.perfilInterno === 'GESTOR';
+}
+
 // D297 — o que fica aberto em "Ver mais" é guardado neste navegador (como as gavetas de Minhas atividades, D271)
 const CHAVE_ABERTAS = 'gcf:gestor:ver-mais';
 

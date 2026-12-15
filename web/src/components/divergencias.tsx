@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
+import { useAuth } from '../auth/AuthContext';
 import { api, mensagemErro } from '../lib/api';
 import { formatarDataHora } from '../lib/formato';
 import { ROTULO_GRAVIDADE, ROTULO_TIPO_DIVERGENCIA, type Gravidade, type TipoDivergencia } from '@shared/dominio';
@@ -84,6 +85,7 @@ export function ModalResolverDivergencia({ divergencia, aoFechar, aoConcluir }: 
 
 /** Divergências de uma rotina (tela de execução). */
 export function ListaDivergenciasRotina({ itens, podeResolver, aoMudar }: { itens: Divergencia[]; podeResolver: boolean; aoMudar: () => void }) {
+  const { tem } = useAuth();
   const [resolver, setResolver] = useState<Divergencia | null>(null);
   const abertas = itens.filter((d) => d.status === 'ABERTA');
   const resolvidas = itens.filter((d) => d.status === 'RESOLVIDA').slice(0, 5);
@@ -119,9 +121,11 @@ export function ListaDivergenciasRotina({ itens, podeResolver, aoMudar }: { iten
           </ul>
         </details>
       )}
-      <Link to="/interno/divergencias" className="link text-xs">
-        Ver todas as divergências
-      </Link>
+      {tem('divergencia.resolver') && (
+        <Link to="/interno/divergencias" className="link text-xs">
+          Ver todas as divergências
+        </Link>
+      )}
       {resolver && <ModalResolverDivergencia divergencia={resolver} aoFechar={() => setResolver(null)} aoConcluir={aoMudar} />}
     </div>
   );

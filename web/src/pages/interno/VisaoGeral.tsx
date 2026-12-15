@@ -22,7 +22,7 @@ import { CartaoIndicador } from '../../components/indicador';
 import { FiltroResponsavel } from '../../components/filtroResponsavel';
 import { SiglaGrupo } from '../../components/grupo';
 import { OpcoesCompetencia } from '../../components/situacaoCompetencia';
-import { GrupoDeSecoes, SecaoRecolhida } from '../../components/verMais';
+import { GrupoDeSecoes, SecaoRecolhida, usePerfilGestor } from '../../components/verMais';
 
 type Gravidades = { CRITICA: number; ATENCAO: number; INFORMATIVA: number };
 interface RotinaRef {
@@ -44,6 +44,8 @@ interface Resposta {
       solicitacoesClientes: { novasGuias: number; enviosAvulsos: number };
       pagamentos: { aConferir: number; vencidosSemPagamento: number; pendentesNoPrazo: number };
       conferencia: number;
+      /** Guias importadas aguardando conferência (a outra aba da Conferência) */
+      guiasParaConferir: number;
     };
     anteriores: { chave: string; rotulo: string; pendentes: number }[];
     proximas: { id: string; empresa: { id: string; razaoSocial: string }; rotina: string; dataRecomendada: string; origem: 'REGRA_GERAL' | 'PREFERENCIA' | null; evidencia: string }[];
@@ -92,17 +94,13 @@ export function VisaoGeral() {
   const faixaUrl = sp.get('faixa');
   const responsavelId = sp.get('responsavelId') ?? '';
   const fiscal = sessao?.usuario.perfilInterno === 'FISCAL';
+  // D322 — para o Gestor, divergências e conferência são só a quantidade: as telas que resolvem são do Fiscal e do Administrador
+  const gestor = usePerfilGestor();
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['interno', 'visao-geral', competencia, responsavelId],
     queryFn: () => api.get<Resposta>(`/interno/visao-geral${qs({ competencia, responsavelId })}`),
     placeholderData: (a) => a,
     enabled: !fiscal,
-  });
-  // "Para conferir" soma as duas abas da Conferência: guias para publicar e documentos não identificados
-  const guias = useQuery({
-    queryKey: ['interno', 'guias-importadas', 'contagem', responsavelId],
-    queryFn: () => api.get<{ total: number }>(`/interno/guias-importadas/contagem${qs({ responsavelId })}`),
-    enabled: !fiscal && tem('entrega.publicar'),
   });
   const competencias = useQuery({ queryKey: ['interno', 'competencias'], queryFn: () => api.get<Competencias>('/interno/competencias'), staleTime: 60_000 });
   const definir = (mudancas: Record<string, string>) => {
@@ -126,7 +124,7 @@ export function VisaoGeral() {
     <>
       <CabecalhoPagina
         titulo="Gestão do escritório"
-        subtitulo="O que pede ação hoje, em todas as competências."
+        subtitulo={gestor ? 'Como estão a equipe e o escritório hoje, em todas as competências.' : 'O que pede ação hoje, em todas as competências.'}
         acoes={<FiltroResponsavel valor={responsavelId} aoMudar={(id) => definir({ responsavelId: id })} className="campo-input w-full sm:w-64" />}
       />
 
@@ -138,14 +136,29 @@ export function VisaoGeral() {
         resumoAtrasadas={g ? `${g.entregasAtrasadas.cliente} por documentação do cliente · ${g.entregasAtrasadas.interno} internas` : undefined}
         indicadores={
           <>
-            <CartaoIndicador para={`/interno/divergencias${qs({ gravidade: 'CRITICA', responsavelId })}`} valor={c.divergencias.CRITICA} rotulo="Divergências críticas" apoio="abertas para resolver" cor="vermelho" testid="indicador-divergencias" />
-            <CartaoIndicador para={`/interno/conferencia${qs({ responsavelId })}`} valor={c.conferencia + (guias.data?.total ?? 0)} rotulo="Para conferir" apoio="guias e documentos" cor="ambar" testid="indicador-conferencia" />
+            <CartaoIndicador
+              para={tem('divergencia.resolver') ? `/interno/divergencias${qs({ gravidade: 'CRITICA', responsavelId })}` : undefined}
+              valor={c.divergencias.CRITICA}
+              rotulo="Divergências críticas"
+              apoio={gestor ? 'abertas com a equipe' : 'abertas para resolver'}
+              cor="vermelho"
+              testid="indicador-divergencias"
+            />
+            {/* Soma as duas abas da Conferência: guias para publicar e documentos não identificados */}
+            <CartaoIndicador
+              para={tem('conferencia.operar') ? `/interno/conferencia${qs({ responsavelId })}` : undefined}
+              valor={c.conferencia + c.guiasParaConferir}
+              rotulo="Para conferir"
+              apoio={gestor ? 'guias e documentos, com a equipe' : 'guias e documentos'}
+              cor="ambar"
+              testid="indicador-conferencia"
+            />
             {g && <CartaoIndicador para={`/interno/painel${qs({ competencia: comp, responsavelId })}`} valor={formatarPercentual(g.visaoGeral.percentualConcluidas)} rotulo={`Concluídas em ${o.competencia?.rotulo ?? '—'}`} apoio={`${g.visaoGeral.concluidas} de ${g.visaoGeral.rotinas} rotinas`} cor="concluido" testid="indicador-concluidas" />}
           </>
         }
       />
 
-      <GrupoDeSecoes id="titulo-operacao" titulo="Para resolver" testid="visao-operacao">
+      <GrupoDeSecoes id="titulo-operacao" titulo={gestor ? 'Pendências da equipe' : 'Para resolver'} testid="visao-operacao">
         <SecaoRecolhida id="pedidos" titulo="Pedidos de nova guia" total={c.solicitacoesClientes.novasGuias}>
           <ul className="divide-y divide-borda">
             {o.pedidos.map((p) => (
@@ -183,7 +196,14 @@ export function VisaoGeral() {
           <Mostrando n={o.pagamentosAConferir.length} total={c.pagamentos.aConferir} />
         </SecaoRecolhida>
 
-        {c.solicitacoesClientes.enviosAvulsos > 0 && (
+        {c.solicitacoesClientes.enviosAvulsos > 0 && !tem('documento.analisar') && (
+          <p className="sombra-suave flex min-h-11 items-center rounded-2xl border border-borda bg-superficie px-4 py-2 text-sm font-semibold text-texto" data-testid="envios-avulsos">
+            <span>
+              Envios avulsos para analisar <span className="font-normal text-texto-secundario">({c.solicitacoesClientes.enviosAvulsos})</span>
+            </span>
+          </p>
+        )}
+        {c.solicitacoesClientes.enviosAvulsos > 0 && tem('documento.analisar') && (
           <Link to={`/interno/documentos${qs({ responsavelId })}`} className="sombra-suave flex min-h-11 items-center gap-2 rounded-2xl border border-borda bg-superficie px-4 py-2 text-sm font-semibold text-texto hover:bg-superficie-elevada" data-testid="envios-avulsos">
             <ArrowRight className="h-4 w-4 shrink-0 text-texto-secundario" aria-hidden />
             <span>
@@ -209,6 +229,8 @@ interface PropsVerMais {
 
 /** D298 — "Ver mais": os quadros de acompanhamento, recolhidos. Os três primeiros são da competência escolhida aqui. */
 function VerMais({ g, o, rotinaReconciliacao, definir, competencias, responsavelId }: PropsVerMais) {
+  // D322 — sem a tela Divergências, o tipo e a gravidade são só a quantidade
+  const abreDivergencias = useAuth().tem('divergencia.resolver');
   const tipos = Object.entries(g.divergencias.porTipo).sort((a, b) => b[1] - a[1]);
   const totalDivergencias = tipos.reduce((s, [, n]) => s + n, 0);
   const comp = o.competencia?.chave ?? '';
@@ -360,21 +382,31 @@ function VerMais({ g, o, rotinaReconciliacao, definir, competencias, responsavel
         <ul className="divide-y divide-borda">
           {tipos.map(([tipo, n]) => (
             <li key={tipo} className="flex min-h-11 items-center justify-between gap-3 px-4 py-2 text-sm">
-              <Link className="text-texto hover:text-destaque-hover" to={`/interno/divergencias${qs({ tipo, responsavelId })}`}>
-                {rotuloTipoDivergencia(tipo)}
-              </Link>
+              {abreDivergencias ? (
+                <Link className="text-texto hover:text-destaque-hover" to={`/interno/divergencias${qs({ tipo, responsavelId })}`}>
+                  {rotuloTipoDivergencia(tipo)}
+                </Link>
+              ) : (
+                <span className="text-texto">{rotuloTipoDivergencia(tipo)}</span>
+              )}
               <span className="font-semibold tabular-nums">{n}</span>
             </li>
           ))}
         </ul>
-        <p className="flex flex-wrap gap-x-4 border-t border-borda px-4 py-1 text-sm">
-          <Link className="inline-flex min-h-11 items-center link" to={`/interno/divergencias${qs({ gravidade: 'ATENCAO', responsavelId })}`}>
-            De atenção ({g.divergencias.porGravidade.ATENCAO})
-          </Link>
-          <Link className="inline-flex min-h-11 items-center link" to={`/interno/divergencias${qs({ gravidade: 'INFORMATIVA', responsavelId })}`}>
-            Informativas ({g.divergencias.porGravidade.INFORMATIVA})
-          </Link>
-        </p>
+        {abreDivergencias ? (
+          <p className="flex flex-wrap gap-x-4 border-t border-borda px-4 py-1 text-sm">
+            <Link className="inline-flex min-h-11 items-center link" to={`/interno/divergencias${qs({ gravidade: 'ATENCAO', responsavelId })}`}>
+              De atenção ({g.divergencias.porGravidade.ATENCAO})
+            </Link>
+            <Link className="inline-flex min-h-11 items-center link" to={`/interno/divergencias${qs({ gravidade: 'INFORMATIVA', responsavelId })}`}>
+              Informativas ({g.divergencias.porGravidade.INFORMATIVA})
+            </Link>
+          </p>
+        ) : (
+          <p className="border-t border-borda px-4 py-3 text-sm text-texto-secundario">
+            Críticas: {g.divergencias.porGravidade.CRITICA} · De atenção: {g.divergencias.porGravidade.ATENCAO} · Informativas: {g.divergencias.porGravidade.INFORMATIVA}. Por responsável: em "Carteiras dos fiscais".
+          </p>
+        )}
       </SecaoRecolhida>
 
       <SecaoRecolhida id="grupos" titulo="Grupos com responsabilidade dividida" total={g.gruposDivididos.length}>

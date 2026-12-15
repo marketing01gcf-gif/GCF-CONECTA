@@ -15,6 +15,7 @@ import { PagamentoGuiaInterno, type PagamentoInterno } from '../../components/pa
 import { ListaDivergenciasRotina, type Divergencia } from '../../components/divergencias';
 import { AcoesArquivo, AreaUpload, ListaArquivosSelecionados, type ArquivoInfo } from '../../components/arquivos';
 import { BotaoVerMais, GrupoDeSecoes, SecaoRecolhida, useGestao, useRecolhida } from '../../components/verMais';
+import { OpcoesEquipe } from '../../components/opcoesEquipe';
 import { useEquipe } from './Empresas';
 import { SolicitacoesRotina } from './documentos/SolicitacoesRotina';
 import { AvisosAoCliente, LeituraClienteItem, type LeituraCliente } from '../../components/leituraCliente';
@@ -119,6 +120,7 @@ export function RotinaExecucao() {
   const nome = r.rotinaEmpresa.descricao ? `${r.tipoRotina.nome} — ${r.rotinaEmpresa.descricao}` : r.tipoRotina.nome;
   // Publicar direto ao cliente exige "Em andamento"; preparar (pronta para envio) é possível em qualquer status.
   const podePublicar = r.podeOperar && tem('entrega.publicar');
+  const responsavelDaRotina = r.responsavel?.nome ?? r.empresa.responsavelFiscal?.nome ?? null;
   const prontas = r.entregas.filter((e) => e.prontaParaEnvio);
   const aguardandoConferencia = r.entregas.filter((e) => e.aguardandoConferencia);
   const podeMudarStatus = r.podeOperar && tem('rotina.alterarStatus');
@@ -185,10 +187,13 @@ export function RotinaExecucao() {
           </Alerta>
         </div>
       )}
+      {/* D323 — o Gestor consulta e, se for o caso, troca o responsável; quem trabalha na rotina é o responsável */}
       {!r.podeOperar && (
-        <Alerta tipo="aviso" className="mb-4" titulo="Somente leitura">
-          Esta rotina não está na sua carteira. Você pode consultá-la, mas não alterá-la.
-        </Alerta>
+        <div data-testid="rotina-consulta">
+          <Alerta tipo={responsavelDaRotina ? 'info' : 'aviso'} className="mb-4" titulo="Para consulta">
+            {responsavelDaRotina ? `Quem trabalha nesta rotina é ${responsavelDaRotina}.` : 'Esta rotina está sem responsável. Escolha quem vai cuidar dela em Dados › Responsável.'}
+          </Alerta>
+        </div>
       )}
 
       <div className="grid gap-5 lg:grid-cols-3">
@@ -255,7 +260,7 @@ export function RotinaExecucao() {
               </div>
             )}
             {r.entregas.length === 0 ? (
-              <EstadoVazio titulo="Nenhuma entrega" descricao={r.status === 'EM_ANDAMENTO' ? 'Publique a guia, o cálculo ou o recibo quando estiver pronto.' : 'Inicie a apuração para publicar ao cliente, ou salve a entrega como pronta para envio.'} />
+              <EstadoVazio titulo="Nenhuma entrega" descricao={!r.podeOperar ? undefined : r.status === 'EM_ANDAMENTO' ? 'Publique a guia, o cálculo ou o recibo quando estiver pronto.' : 'Inicie a apuração para publicar ao cliente, ou salve a entrega como pronta para envio.'} />
             ) : (
               <ul className="divide-y divide-borda">
                 {r.entregas.map((e) => (
@@ -364,11 +369,7 @@ export function RotinaExecucao() {
                 {tem('carteira.redistribuir') ? (
                   <select className="campo-input py-1" value={r.responsavel?.id ?? ''} onChange={(e) => responsavel.mutate(e.target.value || null)}>
                     <option value="">— Sem responsável —</option>
-                    {(equipe.data ?? []).map((u) => (
-                      <option key={u.id} value={u.id}>
-                        {u.nome}
-                      </option>
-                    ))}
+                    <OpcoesEquipe equipe={equipe.data} atual={r.responsavel} />
                   </select>
                 ) : (
                   (r.responsavel?.nome ?? '—')

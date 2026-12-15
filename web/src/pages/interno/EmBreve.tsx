@@ -10,11 +10,9 @@ import { Badge, CabecalhoPagina, Cartao } from '../../components/ui';
  * Nenhuma funcionalidade, rota de API ou tabela foi criada para eles.
  */
 
-const PERFIS_COM_ACESSO = ['ADMIN', 'GESTOR'];
-
-/** Os itens "Em breve" aparecem só para o Administrador e o Gestor. */
+/** Os itens "Em breve" aparecem só para o Administrador (D320). */
 export function podeVerEmBreve(perfilInterno: string | null | undefined) {
-  return !!perfilInterno && PERFIS_COM_ACESSO.includes(perfilInterno);
+  return perfilInterno === 'ADMIN';
 }
 
 function TelaEmBreve({ titulo, icone, linhas, etapa }: { titulo: string; icone: ReactNode; linhas: string[]; etapa: string }) {

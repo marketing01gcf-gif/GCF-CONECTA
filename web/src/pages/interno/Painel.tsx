@@ -12,7 +12,7 @@ import { OpcoesCompetencia } from '../../components/situacaoCompetencia';
 import { ModalDisponibilizarLote } from '../../components/entregas';
 import { CelulasRotinaSimples, ListaPorEmpresa } from '../../components/listaPorEmpresa';
 import { CartaoIndicador, type CorIndicador } from '../../components/indicador';
-import { BotaoVerMais, useGestao, useRecolhida } from '../../components/verMais';
+import { BotaoVerMais, useGestao, usePerfilGestor, useRecolhida } from '../../components/verMais';
 import { BuscaEmpresas } from '../../components/busca';
 import { FiltroResponsavel, nomeDoResponsavel, useEmpresasPorResponsavel } from '../../components/filtroResponsavel';
 import { useBuscaNaUrl } from '../../lib/buscaNaUrl';
@@ -92,12 +92,14 @@ export function Painel() {
   const [disponibilizar, setDisponibilizar] = useState(false);
   const podeDisponibilizar = tem('entrega.publicar');
   const gestao = useGestao();
+  const gestor = usePerfilGestor();
   const [outrasSituacoes, alternarOutras] = useRecolhida('painel-situacoes');
   const f = Object.fromEntries(PARAMS.map((k) => [k, sp.get(k) ?? ''])) as Record<(typeof PARAMS)[number], string>;
   // D252: o Fiscal vê SÓ a própria carteira (o servidor garante) e não tem os filtros "Responsável" nem "Minha carteira".
-  // Administrador e Gestor veem tudo e podem restringir à carteira deles.
+  // Administrador e Gestor veem tudo; só o Administrador pode restringir à carteira dele (o Gestor não tem carteira, D324).
   const veTudo = tem('carteira.visualizarTudo');
-  const minhaCarteira = veTudo && f.minhaCarteira === 'true';
+  const temCarteira = veTudo && tem('rotina.alterarStatus');
+  const minhaCarteira = temCarteira && f.minhaCarteira === 'true';
   const competencias = useCompetencias();
   const porResponsavel = useEmpresasPorResponsavel('true', veTudo);
   const tipos = useQuery({ queryKey: ['interno', 'tipos-rotina'], queryFn: () => api.get<TipoRotina[]>('/interno/tipos-rotina'), staleTime: 300_000 });
@@ -285,7 +287,7 @@ export function Painel() {
           </select>
         </div>
         <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-2">
-          {veTudo && <Checkbox rotulo="Somente minha carteira" checked={minhaCarteira} onChange={(e) => definir({ minhaCarteira: e.target.checked ? 'true' : 'false' })} />}
+          {temCarteira && <Checkbox rotulo="Somente minha carteira" checked={minhaCarteira} onChange={(e) => definir({ minhaCarteira: e.target.checked ? 'true' : 'false' })} />}
           <Checkbox rotulo={`Documento não localizado${r ? ` (${r.documentoNaoLocalizado})` : ''}`} checked={f.documentoNaoLocalizado === 'true'} onChange={(e) => definir({ documentoNaoLocalizado: e.target.checked ? 'true' : '' })} />
           <Checkbox rotulo={`Com divergência${r ? ` (${r.comDivergencia})` : ''}`} checked={f.comDivergencia === 'true'} onChange={(e) => definir({ comDivergencia: e.target.checked ? 'true' : '' })} />
           <span className="inline-flex items-center gap-1">
@@ -404,7 +406,7 @@ export function Painel() {
           <EstadoVazio
             icone={<FolderInput className="h-10 w-10" />}
             titulo="Nenhuma competência aberta"
-            descricao="Configure as rotinas das empresas e abra a competência para gerar o painel."
+            descricao={gestor ? 'O painel aparece assim que o Administrador abrir a competência.' : 'Configure as rotinas das empresas e abra a competência para gerar o painel.'}
             acao={tem('competencia.abrir') && <Link to="/interno/competencias"><Botao>Abrir competência</Botao></Link>}
           />
         ) : data.itens.length === 0 ? (

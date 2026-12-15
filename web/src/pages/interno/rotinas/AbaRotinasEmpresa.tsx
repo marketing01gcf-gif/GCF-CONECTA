@@ -5,6 +5,7 @@ import { api, mensagemErro } from '../../../lib/api';
 import { useAuth } from '../../../auth/AuthContext';
 import type { TipoRotina } from '../../../lib/tiposRotinas';
 import { Alerta, Badge, Botao, Campo, CampoSelect, Cartao, Carregando, Checkbox, EstadoVazio, Modal, TabelaResponsiva } from '../../../components/ui';
+import { OpcoesEquipe } from '../../../components/opcoesEquipe';
 import { useEquipe } from '../Empresas';
 import { useTiposRotina } from './ConfigRotinas';
 import { DocumentosExigidos } from '../documentos/DocumentosExigidos';
@@ -27,7 +28,7 @@ export function AbaRotinasEmpresa({ empresaId }: { empresaId: string; regime: st
   const [editando, setEditando] = useState<RotinaEmpresa | 'nova' | null>(null);
   const [docs, setDocs] = useState<RotinaEmpresa | null>(null);
   const { data, isLoading } = useQuery({ queryKey: ['interno', 'empresa', empresaId, 'rotinas'], queryFn: () => api.get<RotinaEmpresa[]>(`/interno/empresas/${empresaId}/rotinas`) });
-  const pode = tem('rotina.configurar');
+  const pode = tem('empresa.configurarRotinas');
 
   if (isLoading) return <Carregando />;
   return (
@@ -130,11 +131,7 @@ function FormRotinaEmpresa({ empresaId, rotina, aoFechar }: { empresaId: string;
         <Campo rotulo="Complemento do nome (opcional)" placeholder="ex.: PGFN, Estadual" value={f.descricao} onChange={(e) => setF({ ...f, descricao: e.target.value })} ajuda="Use para cadastrar mais de uma rotina do mesmo tipo." />
         <CampoSelect rotulo="Responsável interno" value={f.responsavelId} onChange={(e) => setF({ ...f, responsavelId: e.target.value })} className="sm:col-span-2">
           <option value="">— Responsável fiscal da empresa —</option>
-          {(equipe.data ?? []).map((u) => (
-            <option key={u.id} value={u.id}>
-              {u.nome}
-            </option>
-          ))}
+          <OpcoesEquipe equipe={equipe.data} atual={rotina?.responsavel} />
         </CampoSelect>
         <Campo rotulo="Dia de início" type="number" min={1} max={31} placeholder={tipo ? `padrão ${tipo.diaInicio}` : ''} value={f.diaInicio} onChange={(e) => setF({ ...f, diaInicio: e.target.value })} />
         <Campo rotulo="Dia do prazo interno" type="number" min={1} max={31} placeholder={tipo ? `padrão ${tipo.diaPrazoInterno}` : ''} value={f.diaPrazoInterno} onChange={(e) => setF({ ...f, diaPrazoInterno: e.target.value })} />

@@ -6,6 +6,7 @@ import { formatarCnpj } from '../../../lib/formato';
 import { AJUSTES_DIA_UTIL, PERIODICIDADES, REGIMES, ROTULO_AJUSTE_DIA_UTIL, ROTULO_PERIODICIDADE, ROTULO_REGIME, nomeComNumero, type Regime } from '@shared/dominio';
 import type { TipoRotina } from '../../../lib/tiposRotinas';
 import { Abas, Alerta, Badge, Botao, CabecalhoPagina, Campo, CampoSelect, CampoTexto, Cartao, Carregando, Checkbox, EstadoErro, Modal, TabelaResponsiva, useToast } from '../../../components/ui';
+import { OpcoesEquipe } from '../../../components/opcoesEquipe';
 import { useEquipe } from '../Empresas';
 import { DocumentosPadrao } from '../documentos/DocumentosPadrao';
 
@@ -224,11 +225,7 @@ function AtribuicaoLote() {
         )}
         <CampoSelect rotulo="Responsável pela rotina" value={f.responsavelId} onChange={(e) => setF({ ...f, responsavelId: e.target.value })}>
           <option value="">— Definir pelo responsável da empresa —</option>
-          {(equipe.data ?? []).map((u) => (
-            <option key={u.id} value={u.id}>
-              {u.nome}
-            </option>
-          ))}
+          <OpcoesEquipe equipe={equipe.data} />
         </CampoSelect>
         <Checkbox rotulo="Usar o responsável fiscal de cada empresa" checked={f.usarResponsavelDaEmpresa} onChange={(e) => setF({ ...f, usarResponsavelDaEmpresa: e.target.checked })} className="self-end pb-2" />
         <div className="sm:col-span-2">

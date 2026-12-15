@@ -12,7 +12,8 @@ import { grupoPorExtenso, siglaGrupo } from '@shared/grupo';
 import { MENSAGEM_NUMERO_EMPRESA, PREFERENCIAS_ENTREGA, REGEX_NUMERO_EMPRESA, REGIMES, ROTULO_PREFERENCIA_ENTREGA, ROTULO_REGIME, UFS, normalizarNumeroEmpresa, type PreferenciaEntrega, type Regime } from '@shared/dominio';
 import type { Paginado } from '../../lib/tipos';
 import { Alerta, Badge, Botao, cx, CabecalhoPagina, Campo, CampoSelect, CampoTexto, Carregando, Checkbox, EstadoErro, EstadoVazio, MenuMaisAcoes, Modal, Paginacao, PainelFiltros, TabelaResponsiva, useToast } from '../../components/ui';
-import { useGestao } from '../../components/verMais';
+import { OpcoesEquipe } from '../../components/opcoesEquipe';
+import { useGestao, usePerfilGestor } from '../../components/verMais';
 import { BuscaEmpresas } from '../../components/busca';
 import { SiglaGrupo } from '../../components/grupo';
 import { FiltroResponsavel, nomeDoResponsavel, useEmpresasPorResponsavel } from '../../components/filtroResponsavel';
@@ -139,12 +140,14 @@ export function Empresas() {
   const grupo = sp.get('semGrupo') === 'true' ? SEM_GRUPO : (sp.get('grupoId') ?? '');
   const ativaUrl = sp.get('ativa');
   const ativa = ativaUrl === 'false' ? 'false' : ativaUrl === 'todas' || ativaUrl === '' ? 'todas' : 'true';
-  // D252: o Fiscal já vê só a carteira dele; o filtro é de Gestor e Administrador
-  const minhaCarteira = veTudo && sp.get('minhaCarteira') === 'true';
+  // D252: o Fiscal já vê só a carteira dele; o Gestor não tem carteira própria (D324): o filtro é do Administrador
+  const temCarteira = veTudo && tem('rotina.alterarStatus');
+  const minhaCarteira = temCarteira && sp.get('minhaCarteira') === 'true';
   // D317 — um responsável ou "sem" (empresas sem responsável fiscal)
   const responsavelId = veTudo ? (sp.get('responsavelId') ?? '') : '';
   // A busca filtra a cada tecla; na gestão ela também fica na URL (D302)
   const gestao = useGestao();
+  const gestor = usePerfilGestor();
   const [busca, setBusca] = useBuscaNaUrl(gestao);
   // "Agrupar por grupo" vem ligado; a escolha fica salva neste navegador
   const [agrupar, setAgrupar] = useState(() => localStorage.getItem(CHAVE_AGRUPAR) !== 'nao');
@@ -277,8 +280,8 @@ export function Empresas() {
               soNoCelular
               acoes={[
                 { rotulo: 'Grupos empresariais', icone: <Users2 className="h-4 w-4" />, para: '/interno/grupos' },
-                // D302 — na gestão, "Importar planilha" já está em Importar › Empresas
-                ...(!gestao && tem('empresa.gerenciar') && tem('empresa.importar') ? [{ rotulo: 'Importar planilha', icone: <FileUp className="h-4 w-4" />, para: '/interno/importar?aba=empresas' }] : []),
+                // D302 — para o Administrador, "Importar planilha" já está em Importar › Empresas; o Gestor não tem esse menu (D323)
+                ...((!gestao || gestor) && tem('empresa.gerenciar') && tem('empresa.importar') ? [{ rotulo: 'Importar planilha', icone: <FileUp className="h-4 w-4" />, para: '/interno/importar?aba=empresas' }] : []),
               ]}
             />
             {tem('empresa.gerenciar') && (
@@ -345,8 +348,8 @@ export function Empresas() {
             <option value="todas">Ativas e inativas</option>
           </CampoSelect>
         </div>
-        {/* D252: o Fiscal já vê só a carteira dele; o filtro é de Gestor e Administrador */}
-        {veTudo && (
+        {/* D252/D324: o Fiscal já vê só a carteira dele, e o Gestor não tem carteira; o filtro é do Administrador */}
+        {temCarteira && (
           <div className="mb-3">
             <Checkbox rotulo="Somente minha carteira" checked={minhaCarteira} onChange={(e) => definir({ minhaCarteira: e.target.checked ? 'true' : '' })} />
           </div>
@@ -697,11 +700,7 @@ function ModalRedistribuir({ empresaIds, aoFechar, aoConcluir }: { empresaIds: s
         {m.error && !extrairConflito(m.error) && <Alerta tipo="erro">{mensagemErro(m.error)}</Alerta>}
         <CampoSelect rotulo="Novo responsável fiscal" value={responsavelId} onChange={(e) => setResponsavelId(e.target.value)}>
           <option value="">— Sem responsável —</option>
-          {(equipe.data ?? []).map((u) => (
-            <option key={u.id} value={u.id}>
-              {u.nome}
-            </option>
-          ))}
+          <OpcoesEquipe equipe={equipe.data} />
         </CampoSelect>
         <p className="text-xs text-texto-secundario">
           Altera o responsável fiscal das empresas. Rotinas com responsável próprio mantêm o responsável definido na rotina. Se alguma empresa for de grupo com outro responsável, você escolhe entre manter o grupo com o fiscal atual, reorganizar o grupo inteiro ou continuar mesmo assim (exceção autorizada pelo Administrador).
@@ -883,11 +882,7 @@ export function FormEmpresa({ empresa, aoFechar }: { empresa?: EmpresaInterna; a
         />
         <CampoSelect rotulo="Responsável fiscal" value={f.responsavelFiscalId} onChange={s('responsavelFiscalId')}>
           <option value="">— Sem responsável —</option>
-          {(equipe.data ?? []).map((u) => (
-            <option key={u.id} value={u.id}>
-              {u.nome}
-            </option>
-          ))}
+          <OpcoesEquipe equipe={equipe.data} atual={empresa?.responsavelFiscal} />
         </CampoSelect>
         <CampoSelect
           rotulo="Grupo empresarial"
