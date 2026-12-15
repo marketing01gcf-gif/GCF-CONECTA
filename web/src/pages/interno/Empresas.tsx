@@ -312,7 +312,7 @@ export function Empresas() {
         aoLadoDoBotao={
           <>
             <BuscaEmpresas
-              className={cx('w-full', gestao ? 'sm:w-80' : 'sm:w-96')}
+              className={cx('w-full', gestao ? 'sm:w-72' : 'sm:w-96')}
               placeholder="Nome, CNPJ, número ou grupo (G54)"
               valor={busca}
               aoMudar={mudarBusca}
@@ -324,8 +324,8 @@ export function Empresas() {
             />
             {gestao ? (
               <>
-                <div className="min-w-32 flex-1 sm:max-w-40">{seletorGrupo}</div>
-                <div className="min-w-32 flex-1 sm:max-w-48">{seletorTributacao}</div>
+                <div className="min-w-32 flex-1 sm:max-w-44">{seletorGrupo}</div>
+                <div className="min-w-32 flex-1 sm:max-w-52">{seletorTributacao}</div>
                 <div className="w-full sm:w-56">
                   <FiltroResponsavel valor={responsavelId} aoMudar={(id) => definir({ responsavelId: id })} ativa={filtroAtiva} comSem />
                 </div>

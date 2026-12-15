@@ -176,7 +176,7 @@ export function ListaPorEmpresa({
                           <span className="bloco-dividido">
                             <button
                               type="button"
-                              className="-ml-1 inline-flex items-center gap-1 rounded text-left font-semibold text-texto hover:text-destaque"
+                              className="-ml-1 inline-flex items-center gap-1 rounded text-left align-middle font-semibold text-texto hover:text-destaque"
                               aria-expanded={aberta}
                               onClick={() => alternar(e.id)}
                               data-testid="abrir-empresa"
@@ -185,7 +185,7 @@ export function ListaPorEmpresa({
                               <NumeroEmpresa numero={e.numero} />
                               {e.razaoSocial}
                             </button>
-                            <MarcaGrupo grupo={e.grupo} className="ml-1.5" />
+                            <MarcaGrupo grupo={e.grupo} className="ml-1.5 align-middle" />
                           </span>
                           {/* D282: CNPJ e regime legíveis (classe compartilhada .dado-empresa), um pouco menos fortes que o nome */}
                           <span className="bloco-dividido dado-empresa break-words">
