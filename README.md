@@ -16,7 +16,7 @@ O cliente **nunca** altera status internos. O portal **não** calcula impostos n
 6. calendário preventivo: data recomendada, preferência de recebimento da empresa e feriados;
 7. painéis e indicadores: visão geral da equipe (Fiscal × Administrador/Gestor), indicadores do processo e painel do cliente.
 
-Fora do escopo desta atualização: PWA, envio por WhatsApp, integração direta com o gestor/Domínio, parcelamentos detalhados (ver a recomendação no fim do `DECISOES.md`) e monitor de consistência fiscal (os dois aparecem no menu do Administrador e do Gestor como "Em breve", D144), ISS municipal com credenciais e rotinas de Lucro Presumido/Real.
+Fora do escopo desta atualização: PWA, envio por WhatsApp, integração direta com o gestor/Domínio, parcelamentos detalhados (ver a recomendação no fim do `DECISOES.md`) e monitor de consistência fiscal (os dois aparecem no menu do Administrador como "Em breve", D144), ISS municipal com credenciais e rotinas de Lucro Presumido/Real.
 
 Depois vieram o Bloco 8 (identidade visual, responsividade, isolamento entre empresas, grupo dividido, guias da automação com conferência, e-mails de contato e alerta de empresa sem movimento) e o Bloco 9 (garantia antes da entrega: chave de e-mails, Saúde do sistema, backup, testes de falha, volume e roteiro de verificação).
 
@@ -114,7 +114,7 @@ Apresentação de **10 minutos** (11/12/2026), só com os dados fictícios do se
 | Tempo | Quem (login) | Tela | O que mostrar |
 |---|---|---|---|
 | 0:00–1:00 | — | `/login` e `/equipe/login` | O portal "GCF Conecta": entrada separada para clientes e equipe, tema escuro ou claro (ícone de sol/lua), funciona no celular (barra de navegação embaixo). |
-| 1:00–3:00 | Gestora — `gestor@gcf.local` | **Gestão do escritório** (tela inicial) | O cabeçalho mostra "Gabriela · Gestor(a)" e o menu vem por seções (Dia a dia · Cadastros · Importar · Administração). No topo, os **6 indicadores** (tocar em "Atrasadas" filtra a lista) e o **Para resolver**. Em **Ver mais**, abrir a **Reconciliação** do Simples Nacional 11/2026 (cada número abre o painel filtrado), as **Carteiras dos fiscais** e as empresas sem movimento há 3+ meses (Gráfica Ilha Bela). Depois o **Painel de apuração** com os filtros. |
+| 1:00–3:00 | Gestora — `gestor@gcf.local` | **Gestão do escritório** (tela inicial) | O cabeçalho mostra "Gabriela · Gestor(a)" e o menu é curto: só o que serve para acompanhar e decidir. No topo, os **6 indicadores** (tocar em "Atrasadas" filtra a lista) e as **Pendências da equipe**. Em **Ver mais**, abrir a **Reconciliação** do Simples Nacional 11/2026 (cada número abre o painel filtrado), as **Carteiras dos fiscais** e as empresas sem movimento há 3+ meses (Gráfica Ilha Bela). Depois o **Painel de apuração** com os filtros. |
 | 3:00–5:00 | Fiscal Bruno — `fiscal2@gcf.local` | **Minhas atividades** (tela inicial) e **Conferência** | "Minhas atividades": só a carteira do Bruno, com as seções em gavetas fechadas (guias para conferir, divergências, documentos, empresas aguardando o cliente), cada uma com a quantidade; abrir uma gaveta mostra os itens, cada um com o botão que resolve. Abrir "Guias para conferir" → **Conferir**: a aba **Guias para publicar** mostra o PDF ao lado dos dados (CNPJ mascarado) → **Publicar para o cliente**. Abrir a rotina e mostrar o rastreio (documento pronto → disponibilizado → visualizado → baixado). |
 | 5:00–7:00 | Cliente Responsável — `responsavel@alfa.local` (janela anônima) | **Meu Acompanhamento Fiscal** e **Central de documentos** | As etapas na linguagem do cliente: cada rotina mostra o passo — **Enviar documentos → Escritório trabalhando → Guia disponível → Concluído** — e o próximo passo; abrir uma rotina em "Enviar documentos" ("Faltam N documentos: …" e **Enviar agora**) e uma em "Guia disponível" (**Baixar a guia**). Nada de "Aguardando cliente" nem status interno. Contador e selo "Novo" no que o escritório disponibilizou; documentos pedidos × enviados (o extrato já enviado e o relatório pendente); enviar um documento; calendário de vencimentos. |
 | 7:00–8:00 | Cliente Financeiro — `financeiro@alfa.local` | Painel e Central de documentos | Vê só guias e documentos disponibilizados, baixa a guia e informa o pagamento. Comentar: o Administrativo vê só os documentos pedidos; nenhum cliente vê dados de outra empresa. |
@@ -196,7 +196,7 @@ Testes de ponta a ponta (Playwright, `npm run e2e`): 20 roteiros e 111 cenários
 - **Avisos e e-mails** só para quem tem, na hora do envio, vínculo ativo com a empresa do evento e a permissão do perfil; um aviso por empresa, com o nome dela; e-mail só com o aviso e o link (que exige login), sem anexo. A lista e o sino do cliente mostram a empresa aberta.
 - **Trocar de empresa** limpa do cache da tela as consultas da anterior: nada dela reaparece na nova, nem enquanto carrega.
 - **Entrada de documentos.** A equipe não consegue publicar para a X um PDF com o CNPJ de outra empresa (publicação bloqueada, com os dois CNPJs ocultos na mensagem). O cliente vê a empresa em destaque, confirma "Enviar para <empresa> – CNPJ <oculto>?" e, se o PDF trouxer o CNPJ de outra empresa (ex.: nota de fornecedor), confirma de novo; nada é bloqueado. Tudo vai para a auditoria.
-- Gestor e Administrador veem todas as empresas, com os filtros "Responsável" e "Somente minha carteira".
+- Gestor e Administrador veem todas as empresas, com o filtro "Responsável". O Administrador tem também "Somente minha carteira".
 
 ## Carteira do Fiscal (D252–D256)
 
@@ -204,8 +204,8 @@ O **Fiscal vê e opera somente a própria carteira**, em todas as telas e na API
 - **Empresa** da carteira: o Fiscal responde por ela ou por alguma rotina dela. **Rotina** da carteira: ele responde por ela ou pela empresa dela. Responder por outra rotina da mesma empresa não abre a rotina do colega.
 - **Recurso de outra carteira → 404**, como no isolamento entre empresas: rotina, empresa e ficha, arquivo, guia e pagamento, pedido de documento, divergência, item da conferência, grupo e pedido do cliente. As ações em lote respondem "não encontrada", sem título nem empresa.
 - **Listas**: Painel, Minha carteira, Calendário, Conferência (as duas abas), Análise de documentos, Divergências, Empresas, Grupos, Importar, Visão geral, vencimentos, contagens e buscas só trazem a carteira. Pedir `responsavelId` ou `minhaCarteira=false` não muda nada para o Fiscal.
-- **Telas do Fiscal** sem "Todos os responsáveis"/"Responsável", sem "Minha carteira" e sem o selo "Fora da sua carteira". Gestor e Administrador continuam com esses filtros.
-- **Conferência**: item sem empresa reconhecida é da gestão; o Fiscal vê só os que vieram dos lotes que ele enviou.
+- **Telas do Fiscal** sem "Todos os responsáveis"/"Responsável", sem "Minha carteira" e sem o selo "Fora da sua carteira". O Administrador continua com esses filtros; o Gestor, com o "Responsável" (D324).
+- **Conferência**: item sem empresa reconhecida é do Administrador (D320); o Fiscal vê só os que vieram dos lotes que ele enviou.
 - A configuração "carteira.fiscalVisualizaTodas" saiu das Configurações (o registro antigo no banco é ignorado).
 
 ## Número da empresa e filtro por grupo (D260–D262)
@@ -234,10 +234,26 @@ No cadastro e na edição da empresa, em "Documentos do cliente", vem **ligado**
 - **Empresas e Análise de documentos** ganharam o mesmo botão "Filtros (N)" e os "Filtros em uso" do Painel. Os filtros ficam na URL, e um link abre a tela já filtrada. Na fila, cada item mostra "CNPJ · Tributação".
 - **Aba "Por tributação"** na Análise de documentos (`?aba=tributacao`): para cada tributação, as empresas com rotina na competência, as rotinas configuradas e os documentos pedidos (pendentes, em análise e recebidos). O cadastro ainda não liga documentos à tributação, por isso a tela mostra o que está **configurado nas empresas**, e um aviso diz isso. Tem links para o Painel e para a fila com o mesmo recorte. O Fiscal conta só a carteira dele.
 
-## Área do Gestor: só o que pede ação (D296–D307)
+## Perfil do Gestor: acompanhar e decidir (D319–D325)
 
-Vale para o **Gestor e o Administrador**. O Fiscal e o cliente continuam com as telas deles.
-- **Gestão do escritório:** 6 indicadores no topo, a lista do que está atrasado ou vence em até 3 dias, "Para resolver" e, em **"Ver mais"**, os quadros de acompanhamento.
+O **Gestor** acompanha a equipe e o escritório e decide. Quem trabalha nas rotinas é o **Fiscal**; o **Administrador** faz tudo, inclusive o que era só do Gestor.
+
+| | Gestor |
+|---|---|
+| **Tem** | Gestão do escritório, Painel e rotina para consulta, Calendário, Empresas, Grupos, distribuição das carteiras, Indicadores, Usuários, Acessos de clientes e Auditoria |
+| **Não tem mais** | Conferência, Análise de documentos, Divergências, Importar (menos a planilha de empresas, em Empresas), Rotinas, Tipos de documento, Competências, "Em breve" e os botões de operação da rotina |
+
+- **Na Gestão**, divergências e pendências aparecem como quantidade, também por responsável, sem link para a tela de operação. O nome do responsável abre o Painel filtrado.
+- **Pela URL**, uma tela que saiu mostra "Você não tem acesso a esta tela" e o botão "Ir para a Gestão". A API responde 403.
+- **O Gestor não responde por carteira:** não aparece entre os responsáveis. Empresa antiga no nome de um Gestor continua assim até alguém trocar.
+- **As permissões** ficam em `server/src/modules/acesso/capacidades.ts`, sem migration.
+
+A tabela completa do que fica, do que sai e do que passou para o Administrador: [docs/PERFIL_GESTOR.md](docs/PERFIL_GESTOR.md). Testes: `server/tests/perfilGestor.test.ts` e `e2e/42-perfil-gestor.spec.ts`.
+
+## Telas enxutas da gestão (D296–D307)
+
+Vale para o **Gestor e o Administrador**; as telas de operação, só para o Administrador (D320). O Fiscal e o cliente continuam com as telas deles.
+- **Gestão do escritório:** 6 indicadores no topo, a lista do que está atrasado ou vence em até 3 dias, "Para resolver" ("Pendências da equipe", para o Gestor) e, em **"Ver mais"**, os quadros de acompanhamento.
 - **"Ver mais"** começa fechado e guarda no navegador o que ficou aberto. Também está na Rotina, na ficha da empresa, em Importar e em Indicadores.
 - **Filtros:** os principais ficam à vista e o resto em **"Mais filtros"**. Todos ficam na URL, inclusive a busca de Empresas e da Análise de documentos.
 - **Tabelas:** só as colunas essenciais. Em Empresas, a seta da linha abre IE, IM, local e usuários. No celular, a tabela vira lista de cartões.
@@ -348,7 +364,7 @@ Prints: `e2e/prints/180` a `190-*.png` (ficha e cadastro com contatos, configura
 
 Alerta **só interno** quando a empresa fica **3 ou mais competências seguidas** sem movimento (o número é configurável).
 
-1. **Importar** → aba **Sem movimento** (Gestor e Administrador) → selecione o `sem_movimento.csv` da automação → **Validar e pré-visualizar** (CNPJ mascarado; empresa que não existe vai para o relatório) → **Confirmar importação**. Reimportar não duplica. Formato exato: [docs/SEM_MOVIMENTO_CSV.md](docs/SEM_MOVIMENTO_CSV.md).
+1. **Importar** → aba **Sem movimento** (Administrador) → selecione o `sem_movimento.csv` da automação → **Validar e pré-visualizar** (CNPJ mascarado; empresa que não existe vai para o relatório) → **Confirmar importação**. Reimportar não duplica. Formato exato: [docs/SEM_MOVIMENTO_CSV.md](docs/SEM_MOVIMENTO_CSV.md).
 2. Na **rotina da competência**, o cartão **Movimento na competência** permite **Marcar sem movimento** ou **Desmarcar (teve movimento)**, sempre com motivo (fica na auditoria e prevalece sobre o arquivo).
 3. O alerta aparece na **Gestão do escritório**, no **painel** (filtro "Sem movimento há 3+ meses" e selo na linha), na **ficha da empresa** (cartão "Movimento (uso interno)") e o **responsável fiscal** recebe um aviso — uma vez por sequência.
 4. **Configurações**: `alertas.semMovimento.meses` (padrão 3) e `alertas.semMovimento.notificarGestor` (padrão desligada: liga para avisar também os gestores).

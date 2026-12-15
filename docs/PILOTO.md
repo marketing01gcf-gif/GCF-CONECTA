@@ -66,7 +66,7 @@ Também ficam com o supervisor: quem será o **Administrador** do portal (primei
 
 ---
 
-## 3. Cadastro das empresas do piloto (Gestor ou Administrador)
+## 3. Cadastro das empresas do piloto (Gestor ou Administrador; os passos 3 e 4, só o Administrador)
 
 **Depende de:** P3.
 
@@ -95,7 +95,7 @@ Perfis do cliente: **Responsável** (vê tudo da empresa), **Financeiro** (guias
 
 ---
 
-## 5. Guias da automação — importar e conferir (Fiscal, Gestor ou Administrador)
+## 5. Guias da automação — importar e conferir (Fiscal ou Administrador)
 
 1. A automação de coleta gera as guias na pasta do mês (`<pasta>/<RAZÃO SOCIAL> - MM.AAAA/PREFIXO_<CNPJ>_AAAA-MM.pdf`).
 2. **Importar documentos** → *Pasta de documentos* → escolher a pasta → **Enviar e identificar**.
@@ -105,7 +105,7 @@ Perfis do cliente: **Responsável** (vê tudo da empresa), **Financeiro** (guias
    - **Em conflito / Incompatível / Inválido**: resolver em *Conferência*.
 3. **Conferir guias** (menu) → abrir cada guia: o PDF fica ao lado de empresa, CNPJ (mascarado), competência, vencimento e valor → **Conferir e publicar**. Só então o cliente vê a guia e é avisado. Quem conferiu e quando ficam registrados.
 4. Rotina em "Aguardando cliente": o fiscal inicia a apuração antes de publicar.
-5. Empresas sem movimento: **Importar sem movimento** com o `sem_movimento.csv` da automação (formato em `docs/SEM_MOVIMENTO_CSV.md`).
+5. Empresas sem movimento (Administrador): **Importar sem movimento** com o `sem_movimento.csv` da automação (formato em `docs/SEM_MOVIMENTO_CSV.md`).
 
 > Clique duplo e duas pessoas conferindo a mesma guia não publicam duas vezes: quem chega depois vê "Já conferida".
 
@@ -118,8 +118,8 @@ Use o **[Roteiro de verificação](ROTEIRO_VERIFICACAO.md)** como roteiro do tre
 | Sessão | Quem | Duração sugerida | Conteúdo |
 |---|---|---|---|
 | 1 | Fiscais | 1 h | Painel de apuração (filtros, minha carteira), rotina (status, evidência, sem movimento), publicar entrega, Conferir guias, Análise de documentos, Divergências |
-| 2 | Gestor | 45 min | Visão geral, Empresas e grupos, importações (empresas, documentos, demandas, sem movimento), Indicadores, Calendário |
-| 3 | Administrador | 45 min | Usuários, Acessos de clientes e convites, Configurações, **Saúde do sistema**, backup e restauração |
+| 2 | Gestor | 45 min | Gestão do escritório, Painel para consulta, Empresas e grupos (cadastro, planilha e distribuição das carteiras), Indicadores, Calendário |
+| 3 | Administrador | 1 h | Importações (documentos, demandas, sem movimento), Conferência, competências e rotinas, Usuários, Acessos de clientes e convites, Configurações, **Saúde do sistema**, backup e restauração |
 | 4 | Todos | 30 min | Visão do cliente com um usuário de teste (painel, Central de documentos, informar pagamento) e o que responder quando o cliente ligar |
 
 Para treinar sem tocar no piloto, use o ambiente de desenvolvimento com o seed (dados fictícios; usuários e roteiro de 10 minutos no README → "Roteiro de apresentação").
@@ -152,7 +152,7 @@ Não fazem parte desta etapa: parcelamentos, DIFAL/ISS, monitor de consistência
 | 5 | Cloudflare e Hostinger configurados, `npm run verificar-producao` sem PROBLEMA, Administrador com MFA, Saúde do sistema sem alertas | T.I. | ☐ |
 | 6 | Backup diário ligado, **cópia no Google Drive do escritório** e **teste de restauração CONFERIDA** | T.I. | ☐ |
 | 7 | Equipe cadastrada e com MFA | Administrador | ☐ |
-| 8 | Empresas, rotinas e competência abertas | Gestor | ☐ |
+| 8 | Empresas cadastradas (Gestor); rotinas e competência abertas (Administrador) | Gestor e Administrador | ☐ |
 | 9 | Usuários dos clientes com acesso | Administrador | ☐ |
 | 10 | Guias importadas e conferidas | Fiscais | ☐ |
 | 11 | Roteiro de verificação executado e assinado (celular e computador) | Equipe | ☐ |

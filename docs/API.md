@@ -22,6 +22,7 @@ API REST/JSON servida pelo mesmo processo Node, em `/api`. Ela é usada pela int
 **Permissões:** cada rota declara a *capability* exigida (ver `server/src/modules/acesso/capacidades.ts`).
 - Rotas `/api/cliente/empresas/:empresaId/...` validam o `empresaId` contra os vínculos **aprovados** do usuário (middleware `requireEmpresaAccess`). Os recursos são sempre buscados com `empresaId` **e** `id` juntos.
 - Rotas `/api/interno/...` exigem usuário interno e a capability do perfil.
+- **Perfil do Gestor** (D319–D325): acompanha e decide, não opera. As rotas de operação respondem **403** para ele: conferência, guias importadas, fila de documentos, divergências, lotes, importação de demandas e de "sem movimento", publicação, pedido de documento, mudança de etapa, conferência de pagamento, competências e catálogos (`rotina.configurar`). `responsavelId` / `responsavelFiscalId` de um Gestor → **400** (D324). A lista por permissão está em `docs/PERFIL_GESTOR.md`.
 - **Carteira do Fiscal** (D252–D255): o Fiscal vê e opera **só** a própria carteira. `carteira.visualizarTudo` é só de Gestor e Administrador; a configuração `carteira.fiscalVisualizaTodas` deixou de existir.
   - **Empresa** da carteira: o Fiscal responde por ela ou por alguma rotina dela.
   - **Rotina** da carteira: o Fiscal responde por ela ou pela empresa dela.
@@ -104,7 +105,7 @@ Cliente (usuário externo): todas as rotas aceitam `?empresaId=` — a **empresa
 ### Usuários
 | Método | Rota | Capability |
 |---|---|---|
-| GET | `/equipe` | (interno) lista simples para seleção de responsável |
+| GET | `/equipe` | (interno) lista simples para seleção de responsável: só Fiscais e Administradores ativos (D324) |
 | GET | `/usuarios?tipo=&status=&busca=` | `usuario.visualizar` |
 | GET | `/usuarios/:id` | `usuario.visualizar` |
 | POST | `/usuarios` | `usuario.gerenciar`: `{ nome, email, telefone?, perfilInterno }` → link de definição de senha |
@@ -157,7 +158,7 @@ As três ficam no histórico de responsabilidade (`GET .../historico-responsabil
 ### Visão geral (Bloco 7)
 | Método | Rota | Capability |
 |---|---|---|
-| GET | `/visao-geral?competencia=&minhaCarteira=&responsavelId=` | `painel.visualizar`. `responsavelId` (D317; só Gestor e Administrador) restringe todos os quadros a um responsável. `operacao` (carteira com `minhaCarteira=true` ou sem `carteira.visualizarTudo`; senão o escritório): `escopo`, `competencia`, `cartoes` { `empresas`, `apuracoesPendentes`, `documentoNaoLocalizado`, `prontosParaEnvio` (estes três na competência), `divergencias` {CRITICA, ATENCAO, INFORMATIVA}, `proximasDaRecomendada`, `solicitacoesClientes` {novasGuias, enviosAvulsos}, `pagamentos` {aConferir, vencidosSemPagamento, pendentesNoPrazo}, `conferencia` }, `anteriores` (competências anteriores com pendências), `proximas`, `pedidos`, `pagamentosAConferir` (até 8 cada). `gestao` (somente com `indicadores.visualizar`, sempre o escritório todo; senão `null`): `visaoGeral`, `empresasPorSituacao`, `divergencias` {porGravidade, porTipo}, `entregasAtrasadas` {total, cliente, interno, lista}, `inadimplencia` {guias, empresas, valorCentavos, porEmpresa}, `cargaPorFiscal`, `gruposDivididos`. |
+| GET | `/visao-geral?competencia=&minhaCarteira=&responsavelId=` | `painel.visualizar`. `responsavelId` (D317; só Gestor e Administrador) restringe todos os quadros a um responsável. `operacao` (carteira com `minhaCarteira=true` ou sem `carteira.visualizarTudo`; senão o escritório): `escopo`, `competencia`, `cartoes` { `empresas`, `apuracoesPendentes`, `documentoNaoLocalizado`, `prontosParaEnvio` (estes três na competência), `divergencias` {CRITICA, ATENCAO, INFORMATIVA}, `proximasDaRecomendada`, `solicitacoesClientes` {novasGuias, enviosAvulsos}, `pagamentos` {aConferir, vencidosSemPagamento, pendentesNoPrazo}, `conferencia`, `guiasParaConferir` (D322) }, `anteriores` (competências anteriores com pendências), `proximas`, `pedidos`, `pagamentosAConferir` (até 8 cada). `gestao` (somente com `indicadores.visualizar`, sempre o escritório todo; senão `null`): `visaoGeral`, `empresasPorSituacao`, `divergencias` {porGravidade, porTipo}, `entregasAtrasadas` {total, cliente, interno, lista}, `inadimplencia` {guias, empresas, valorCentavos, porEmpresa}, `cargaPorFiscal`, `gruposDivididos`. |
 | GET | `/visao-geral/reconciliacao?competencia=&tipoRotinaId=&responsavelId=` | `indicadores.visualizar` (Bloco 8.3; o escritório todo ou, com `responsavelId`, só o que é dele — D317). Sem `tipoRotinaId`, Simples Nacional / DAS; sem `competencia`, a mais recente da rotina. `{ competencia, tipoRotina, esperadas, contagens: { DIVERGENCIA, AGUARDANDO_DOCUMENTO, IDENTIFICADO, SEM_EVIDENCIA, NAO_CLASSIFICADA }, classificadas, fecha, naoClassificadas: [{ empresa, rotinas: [{ id, nome, status, evidencia, responsavel, motivo }] }] }`. `esperadas` = empresas ativas com a rotina na competência (contadas à parte); `NAO_CLASSIFICADA` = `esperadas − classificadas` (D149–D151). Tipo inexistente → 404. |
 | GET | `/vencimentos?escopo=&faixa=&responsavelId=&pagina=&porPagina=` | `painel.visualizar` (D242). `responsavelId` (D317) só vale no escopo `escritorio`. Faixa de vencimento: `contadores: { ATRASADAS, HOJE, PROXIMOS_3 }` (prazo interno **e** vencimento fiscal, todas as competências; cada rotina só na faixa mais urgente; publicadas e concluídas não entram) e a lista (`faixa` escolhida ou as três), paginada **por empresa** (`totalEmpresas`, `total` de rotinas). `escopo` `escritorio` só vale com `indicadores.visualizar`; sem ela (Fiscal), sempre `carteira` |
 
@@ -167,12 +168,12 @@ As três ficam no histórico de responsabilidade (`GET .../historico-responsabil
 | GET | `/tipos-rotina` | (interno) |
 | POST / PATCH | `/tipos-rotina`, `/tipos-rotina/:id` | `rotina.configurar` |
 | GET | `/empresas/:empresaId/rotinas` | `empresa.visualizar` |
-| POST | `/empresas/:empresaId/rotinas` | `rotina.configurar` (copia os documentos padrão) |
-| PATCH | `/rotinas-empresa/:id` | `rotina.configurar` |
-| POST | `/rotinas-empresa/lote` | `rotina.configurar`: `{ tipoRotinaId, regime? \| empresaIds?, responsavelId?, usarResponsavelDaEmpresa? }` |
+| POST | `/empresas/:empresaId/rotinas` | `empresa.configurarRotinas` (Gestor e Administrador, D323; copia os documentos padrão) |
+| PATCH | `/rotinas-empresa/:id` | `empresa.configurarRotinas` |
+| POST | `/rotinas-empresa/lote` | `rotina.configurar` (só Administrador, D320): `{ tipoRotinaId, regime? \| empresaIds?, responsavelId?, usarResponsavelDaEmpresa? }` |
 | GET | `/empresas/:empresaId/historico` | `empresa.visualizar` |
 | GET | `/competencias` | (interno) Cada competência traz `total`, `concluidas`, `atrasadas` e `situacao`: `ABERTA`, `EM_ANDAMENTO`, `ATRASADA` ou `FECHADA`, calculada pelas rotinas (D315). Para o Fiscal, só com as rotinas da carteira dele |
-| POST | `/competencias/abrir` | `competencia.abrir`: `{ competencia, regime?, empresaIds? }` (idempotente) |
+| POST | `/competencias/abrir` | `competencia.abrir` (só Administrador, D320): `{ competencia, regime?, empresaIds? }` (idempotente) |
 | GET | `/painel?competencia=&tipoRotinaId=&status=&responsavelId=&regime=&minhaCarteira=&novosArquivos=&prazoDias=&atrasadas=TODAS\|CLIENTE\|INTERNO&aguardandoCliente=&prontoParaEnvio=&documentoNaoLocalizado=&comDivergencia=&proximasDaRecomendada=&reconciliacao=&busca=&ordenar=&agrupar=` | `painel.visualizar`. `agrupar=true` (D239): paginação **por empresa** (as rotinas de uma empresa nunca ficam divididas entre páginas; `porPagina` conta empresas). `reconciliacao` (Bloco 8.3): `ESPERADAS`, `DIVERGENCIA`, `AGUARDANDO_DOCUMENTO`, `IDENTIFICADO`, `SEM_EVIDENCIA` ou `NAO_CLASSIFICADA` — a mesma regra de `/visao-geral/reconciliacao`, para o `tipoRotinaId` informado (ou o Simples Nacional). Cada linha traz `etapa`, `evidencia`, `situacaoGestor`, `prontasParaEnvio` e, do calendário preventivo, `dataRecomendada`, `dataRecomendadaOrigem` (`REGRA_GERAL` | `PREFERENCIA`), `recomendadaNaoAtendida` e `alertaVencimento` (`{ tipo: FIM_DE_SEMANA | FERIADO, mensagem }` ou null); o resumo traz `prontosParaEnvio`, `documentoNaoLocalizado`, `comDivergencia` e `proximasDaRecomendada` (ainda não disponibilizadas com a data recomendada em até `alertas.diasAntecedencia` dias ou já passada). |
 | GET | `/rotinas/:id` | `painel.visualizar` (com `transicoes`, `podeOperar`, `etapa`, `evidencia`, `situacaoGestor*`, `dataRecomendada`, `dataRecomendadaOrigem`, `recomendadaNaoAtendidaEm`, `prazoInternoManual`, `alertaVencimento`, `preferenciaEntrega` (texto) e, em cada entrega, `prontaParaEnvio` e o rastreio: `disponibilizadaEm/Por`, `notificadaEm`, `visualizadaEm/Por`, `baixadaEm/Por`, `downloads`, `confirmacoes`) |
 | POST | `/rotinas/:id/status` | `rotina.alterarStatus`: `{ para, justificativa? }` |
@@ -191,7 +192,7 @@ As três ficam no histórico de responsabilidade (`GET .../historico-responsabil
 | POST | `/entregas/:id/pagamento/conferir` | `pagamento.conferir` (Fiscal só na carteira): COMPROVANTE_ANEXADO → CONFERIDO |
 | POST | `/entregas/:id/pagamento/confirmar` | `pagamento.conferir`: INFORMADO/COMPROVANTE_ANEXADO/CONFERIDO → CONFIRMADO |
 | POST | `/entregas/:id/pagamento/recusar` | `pagamento.conferir`: `{ motivo }` (≥ 5) → NAO_INFORMADO; notifica o cliente. Transição inválida → 422 `TRANSICAO_PAGAMENTO_INVALIDA` |
-| GET | `/pedidos-cliente?status=ABERTO\|TODOS&minhaCarteira=` | `painel.visualizar`: pedidos de nova guia (o Fiscal sem "visualizar todas" vê só a carteira) |
+| GET | `/pedidos-cliente?status=ABERTO\|TODOS&minhaCarteira=` | `pagamento.conferir` (D321): pedidos de nova guia (o Fiscal sem "visualizar todas" vê só a carteira) |
 | POST | `/pedidos-cliente/:id/encerrar` | `pagamento.conferir`: `{ resposta }` — encerra sem nova guia (publicar a guia substituindo a anterior atende o pedido automaticamente) |
 
 O detalhe `GET /rotinas/:id` traz, em cada guia: `pagamentoStatus`, `pagamentoData`, `pagamentoInformado/Conferido/ConfirmadoEm/Por`, `pagamentoRecusaMotivo`, `controlePagamento`, `vencida`, `substituidaEm/PorId`, `substituiEntregaId`, `comprovantes`, `historicoPagamento` e `pedidos`.
@@ -202,9 +203,9 @@ O detalhe `GET /rotinas/:id` traz, em cada guia: `pagamentoStatus`, `pagamentoDa
 | GET | `/demandas/importacao/modelo?formato=xlsx\|csv` | `demanda.importar` |
 | POST | `/demandas/importacao/previa` | `demanda.importar` (multipart `arquivo`): `{ resumo: { total, atualizar, semMudanca, conferencia, descartadas, erros }, linhas }` — nada é gravado |
 | POST | `/demandas/importacao/confirmar` | `demanda.importar` (multipart `arquivo`): `{ resultado, divergencias: { abertas, atualizadas, resolvidas, criticasNotificadas }, erros }` |
-| GET | `/divergencias?status=ABERTA\|RESOLVIDA&gravidade=&tipo=&responsavelId=&competencia=&minhaCarteira=&empresaId=&busca=` | `painel.visualizar`: itens + `resumo: { porGravidade, porTipo }` (abertas ordenadas da mais grave) |
+| GET | `/divergencias?status=ABERTA\|RESOLVIDA&gravidade=&tipo=&responsavelId=&competencia=&minhaCarteira=&empresaId=&busca=` | `divergencia.resolver` (D321): itens + `resumo: { porGravidade, porTipo }` (abertas ordenadas da mais grave) |
 | POST | `/divergencias/:id/resolver` | `divergencia.resolver`: `{ conclusao }` (mín. 10 caracteres; Fiscal só na carteira) |
-| GET | `/conferencia?status=PENDENTE\|RESOLVIDO&origem=&motivo=&busca=&minhaCarteira=&responsavelId=` | `conferencia.operar`: itens + `resumo` por motivo. `responsavelId` (D317; só Gestor e Administrador): os itens das rotinas dele e, sem rotina, os das empresas dele |
+| GET | `/conferencia?status=PENDENTE\|RESOLVIDO&origem=&motivo=&busca=&minhaCarteira=&responsavelId=` | `conferencia.operar`: itens + `resumo` por motivo. `responsavelId` (D317; só Administrador): os itens das rotinas dele e, sem rotina, os das empresas dele |
 | GET | `/conferencia/opcoes-vinculo?empresaId=&competencia=` | `conferencia.operar`: rotinas da empresa para o vínculo manual |
 | POST | `/conferencia/:id/vincular` | `conferencia.operar`: `{ rotinaCompetenciaId }`. Documento cujo PDF traz CNPJ de outra empresa → **422 `CNPJ_DE_OUTRA_EMPRESA`** (D169) |
 | POST | `/conferencia/:id/descartar` | `conferencia.operar`: `{ motivo }` (mín. 5 caracteres) |
@@ -227,7 +228,7 @@ Tipos de divergência: `CONCLUIDO_SEM_EVIDENCIA`, `EVIDENCIA_SEM_CONCLUSAO`, `DO
 | POST | `/lotes/:id/zip` | `lote.importar` (multipart `arquivo` .zip, até `LOTE_ZIP_TAMANHO_MAXIMO_MB`) → mesmo formato |
 | POST | `/lotes/:id/concluir` | `lote.importar` → resumo na auditoria e evento `lote.concluido` |
 | GET | `/conferencia/:id/arquivo?inline=1` | `conferencia.operar`: pré-visualização/download auditado do arquivo guardado de um item |
-| GET | `/guias-importadas?rotina=&lote=&empresa=&responsavelId=` | `entrega.publicar` (8.8; `responsavelId` da D317, só Gestor e Administrador): guias importadas **aguardando conferência** → `{ itens: [{ id, titulo, tipo, empresa: { id, razaoSocial, cnpj (mascarado) }, cnpjGuia (mascarado), situacaoCnpj: CONFERE \| OUTRO_CNPJ \| SEM_CNPJ, competencia, vencimento, valorCentavos, conferencia, rotina, arquivos (nome mascarado), lote, podeOperar }], total }` |
+| GET | `/guias-importadas?rotina=&lote=&empresa=&responsavelId=` | `entrega.publicar` (8.8; `responsavelId` da D317, só Administrador): guias importadas **aguardando conferência** → `{ itens: [{ id, titulo, tipo, empresa: { id, razaoSocial, cnpj (mascarado) }, cnpjGuia (mascarado), situacaoCnpj: CONFERE \| OUTRO_CNPJ \| SEM_CNPJ, competencia, vencimento, valorCentavos, conferencia, rotina, arquivos (nome mascarado), lote, podeOperar }], total }` |
 | GET | `/guias-importadas/contagem?responsavelId=` | `entrega.publicar`: `{ total }` |
 | POST | `/guias-importadas/conferir` | `entrega.publicar`: `{ entregaIds: [1–200] }` → **Conferir e publicar** (carteira, ainda aguardando, CNPJ do PDF = CNPJ da empresa) → `{ publicadas[], bloqueadas[{ motivo }], ignoradas[{ motivo }] }`; grava `conferidaEm`/`conferidaPorId`, auditoria `entrega.conferida` e notifica o cliente uma vez |
 
@@ -247,16 +248,16 @@ O detalhe da rotina (`GET /rotinas/:id`) traz `movimento` (situação da compet�
 ### Documentos
 | Método | Rota | Capability |
 |---|---|---|
-| GET | `/documentos/fila?competencia=&busca=&minhaCarteira=&responsavelId=&regime=` | `documento.analisar`. `regime` (D286): um dos valores de `REGIMES`, pela tributação da empresa da rotina; cada item traz `empresa.regime`. `responsavelId` e `minhaCarteira` são só de Gestor e Administrador (o Fiscal fica sempre na carteira dele, D252) |
+| GET | `/documentos/fila?competencia=&busca=&minhaCarteira=&responsavelId=&regime=` | `documento.analisar`. `regime` (D286): um dos valores de `REGIMES`, pela tributação da empresa da rotina; cada item traz `empresa.regime`. `responsavelId` e `minhaCarteira` são só do Administrador (o Fiscal fica sempre na carteira dele, D252) |
 | GET | `/documentos/por-tributacao?competencia=` | `documento.analisar` (D287). Sem `competencia`, a mais recente com rotinas. Resposta: `{ competencia: { chave, rotulo } \| null, tributacoes: [{ regime, rotulo, empresas, rotinas: [{ tipoRotinaId, nome, empresas }], documentos: [{ tipoDocumentoId, nome, empresas, pendentes, emAnalise, recebidos, recebidosForaPortal }], totais: { pendentes, emAnalise, recebidos } }] }`. Só entram tributações com empresa no recorte; o Fiscal conta só a carteira dele |
 | POST | `/solicitacoes/:id/aceitar` | `documento.analisar`: `{ recebidoForaPortal? }` |
 | POST | `/solicitacoes/:id/complemento` | `documento.analisar`: `{ motivo }` |
 | POST | `/rotinas/:id/solicitacoes` | `documento.solicitar`: `{ tipoDocumentoId, titulo?, instrucoes?, obrigatorio, prazo? }` — `prazo` (AAAA-MM-DD, D246) no passado → 400; tipo inativo → 400 |
 | GET | `/empresas/:empresaId/arquivos` | `empresa.visualizar` |
-| GET / POST / PATCH | `/tipos-documento`, `/tipos-documento/:id` | leitura: interno · escrita: `rotina.configurar` (Gestor e Administrador; tela Cadastros › Tipos de documento, D248). Id inexistente → 404; renomear ou inativar "Outro documento" → 422 |
+| GET / POST / PATCH | `/tipos-documento`, `/tipos-documento/:id` | leitura: interno · escrita: `rotina.configurar` (só Administrador, D320; tela Cadastros › Tipos de documento, D248). Id inexistente → 404; renomear ou inativar "Outro documento" → 422 |
 | GET / PUT | `/tipos-rotina/:id/documentos` | leitura: interno · escrita: `rotina.configurar` (documentos padrão) |
-| GET / POST | `/rotinas-empresa/:id/documentos` | `empresa.visualizar` / `rotina.configurar` |
-| PATCH | `/documentos-exigidos/:id` | `rotina.configurar` |
+| GET / POST | `/rotinas-empresa/:id/documentos` | `empresa.visualizar` / `empresa.configurarRotinas` |
+| PATCH | `/documentos-exigidos/:id` | `empresa.configurarRotinas` |
 
 ### Calendário, indicadores, auditoria e configuração
 | Método | Rota | Capability |

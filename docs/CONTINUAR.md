@@ -2,7 +2,7 @@
 
 Para: quem for retomar o GCF Conecta em outro computador, sem a conversa anterior com o Claude Code. Leia junto com o [`CLAUDE.md`](../CLAUDE.md) da raiz, que tem as regras.
 
-Atualizado em 15/12/2026 (visual do GCF Processos e 8 ajustes, D308–D318).
+Atualizado em 15/12/2026, fim da tarde (perfil do Gestor, D319–D325).
 
 ---
 
@@ -16,17 +16,20 @@ Atualizado em 15/12/2026 (visual do GCF Processos e 8 ajustes, D308–D318).
   - Migration nova, só aditiva: `20261214100000_telefone_empresa_numero_grupo` (já aplicada ao `prisma/dev.db`).
   - Backup de antes: `backups-antes-layout-processos-14-12/dev.db`. Branch de segurança: `seguranca-antes-layout-14-12` (commit `3dcd901`).
   - As imagens de referência do GCF Processos estão em `referencia-layout/` (fora do git).
+- **Perfil do Gestor (15/12, D319–D325):** completo. O Gestor acompanha e decide; a operação é do Fiscal e do Administrador. Veja a seção 1b e `docs/PERFIL_GESTOR.md`.
+  - Nenhuma migration: as permissões ficam em `server/src/modules/acesso/capacidades.ts`.
+  - Backup de antes: `backups-antes-perfil-gestor-15-12/dev.db`. Branch de segurança: `seguranca-antes-perfil-gestor-15-12` (commit `156d276`).
 - **O item 3 (Início novo do cliente) NÃO entrou.** As peças estão guardadas no branch `wip-cliente-10-12`, sem ligar nem testar. Veja a seção 2.
-- **Testes na última rodada (15/12/2026):**
+- **Testes na última rodada (15/12/2026, depois do perfil do Gestor):**
 
   | Verificação | Resultado |
   |---|---|
   | `npm run typecheck` | sem erros |
-  | `npm test` (vitest) | 52 arquivos, 421 testes: **420 passam**; 1 falha que depende da data (`demandasDivergencias`; veja a seção 3) |
-  | `npm run e2e` (Playwright) | 41 roteiros, 218 cenários (cerca de 22 min): **214 passam**; 1 falha que depende da data (`02-bloco-3`, gravidade da divergência; veja a seção 3), e os 3 cenários seguintes do mesmo bloco serial não rodam. Rodados à parte, 2 passam e 1 também depende da data |
+  | `npm test` (vitest) | 53 arquivos, 429 testes: **428 passam**; 1 falha que depende da data (`demandasDivergencias`; veja a seção 3) |
+  | `npm run e2e` (Playwright) | 42 roteiros, 231 cenários (cerca de 22 min): **227 passam**; 1 falha que depende da data (`02-bloco-3`, gravidade da divergência; veja a seção 3), e os 3 cenários seguintes do mesmo bloco serial não rodam. Rodados à parte, 2 passam e 1 também depende da data |
   | `npm run contraste` | 279 pares, 0 abaixo do mínimo (139 no tema escuro, 140 no claro, AA) |
 
-- **Pacote de deploy:** gerado por `npm run pacote` em `pacote/` (fora do git). O mais recente é `pacote/gcf-conecta-0.1.0-2026-12-15.zip` (97 arquivos, 1053 KB; cresceu por causa da fonte Inter, que agora vai junto), conferido sem `.env`, bancos, `storage`, backups, prints e `amostras-das/`.
+- **Pacote de deploy:** gerado por `npm run pacote` em `pacote/` (fora do git). O mais recente é `pacote/gcf-conecta-0.1.0-2026-12-15.zip` (98 arquivos, 1059 KB), conferido sem `.env`, bancos, `storage`, backups, prints e `amostras-das/`.
 - **Banco de demonstração:** `prisma/dev.db` **não foi recriado** em 11/12, 14/12 nem 15/12. A migration de 14/12 (`20261214100000_telefone_empresa_numero_grupo`, só aditiva) foi aplicada com `migrate deploy`. Backups: `backups-antes-layout-processos-14-12/` (antes dela) e `backups-antes-retomada-11-12/`.
   - Backup de antes da área do Gestor (14/12): `backups-antes-simplificar-gestor-14-12/`.
   - Backups anteriores: `backups-antes-ajustes-10-12/`, `backups-antes-recriar-10-12/` e `backups-antes-confirmacao-leitura-10-12/`.
@@ -60,6 +63,23 @@ O texto original do pedido não está guardado no projeto. A situação abaixo s
 **Para completar com dados de verdade (na tela, nunca no código):** o número de cada grupo (Empresas → Grupos) e o telefone das empresas. Os dois são opcionais.
 
 Testes novos: `buscaSugestoes`, `grupoNumero`, `competenciaSituacao`, `telefoneEmpresa` e `filtroResponsavel` (vitest); roteiros e2e 40 (prints antes e depois) e 41 (comportamento, prints 349 a 363, e nenhuma rolagem lateral a 390 px em cada perfil). Prints: `e2e/prints-ui/layout-processos/antes` e `.../depois`, a 1366 e 390 px, nos dois temas.
+
+## 1b. Entrega de 15/12: o perfil do Gestor
+
+O pedido: a área do gestor tinha telas de operação (Conferência, Análise de documentos, Divergências), que são trabalho do Fiscal. A tabela FICA / SAI, o que passou para o Administrador e as permissões estão em [`PERFIL_GESTOR.md`](PERFIL_GESTOR.md).
+
+| Parte | Como ficou | Decisão |
+|---|---|---|
+| Permissões | O Gestor perdeu as 14 permissões de operação e ganhou `empresa.configurarRotinas` (rotinas e documentos de uma empresa). As rotas de operação respondem 403. | D319, D320 |
+| Endereço direto | "Você não tem acesso a esta tela" e o botão "Ir para a Gestão" (`SemAcesso.tsx`). | D321 |
+| Gestão | Divergências e pendências só como quantidade, também por responsável; o nome abre o Painel. | D322 |
+| Menu e telas | Menu curto; rotina para consulta; planilha de empresas em Empresas › "Importar planilha". | D323 |
+| Responsável | O Gestor não pode ser responsável por carteira. Nenhuma empresa do banco de demonstração estava no nome dele. | D324 |
+| Notificações | Só as de gestão. Nenhum texto mudou. | D325 |
+
+- **No código:** `usePerfilGestor()` (só o Gestor) ao lado de `useGestao()` (Gestor e Administrador), em `web/src/components/verMais.tsx`. Rota nova de operação: use no servidor uma permissão que o Gestor não tem, e no `App.tsx` a mesma permissão em `<SomenteInterno cap="…">`.
+- **Testes novos:** `perfilGestor` (vitest) e o roteiro e2e 42 (prints 364 a 372). Nos roteiros antigos, o que era operação feita com o Gestor passou ao Administrador; consulta e gestão continuam com o Gestor.
+- **As telas do Fiscal e do cliente não mudaram:** 236 telas comparadas antes e depois (o HTML, no computador e no celular), nenhuma diferente, e o CSS não foi tocado.
 
 ## 2. Entrega de 11/12: tributação e navegação do cliente
 
@@ -207,11 +227,11 @@ Repetições retiradas, como pedido na revisão:
 - **Item 3 e os pontos do levantamento que ficaram para depois:** veja a seção 2.
 - **Auditoria de integração pausada em 10/12:** continua pausada (veja "Ajustes visuais (10/12, 16h)" na seção 2a).
 
-**Próximo passo sugerido:** conferir as telas novas no navegador (roteiro em `docs/ROTEIRO_VERIFICACAO.md`: 1.2a, 1.5, 1.7a a 1.7d, 2.4, 3.2, 4.2e, 4.2f, 4.7a, 5.2, 5.2b, 5.3, 5.3a, 5.3c e 5.3g a 5.3n). Depois, terminar o item 3 a partir do branch `wip-cliente-10-12` e, com os PENDENTES respondidos, seguir `docs/PILOTO.md`.
+**Próximo passo sugerido:** conferir as telas novas no navegador (roteiro em `docs/ROTEIRO_VERIFICACAO.md`: 1.2a, 1.5, 1.7a a 1.7d, 2.4, 3.2, 4.2e, 4.2f, 4.7a, 5.2 a 5.2d, 5.3, 5.3a, 5.3c, 5.3g, 5.3i a 5.3l, 5.3n, 5.4, 5.5 e 6.6b a 6.6h). Depois, terminar o item 3 a partir do branch `wip-cliente-10-12` e, com os PENDENTES respondidos, seguir `docs/PILOTO.md`.
 
 ## 4. Decisões que mais pesam no dia a dia
 
-A lista completa, numerada, está em `DECISOES.md`. A próxima decisão é a **D319**, e o último print usado é o **363**.
+A lista completa, numerada, está em `DECISOES.md`. A próxima decisão é a **D326**, e o último print usado é o **372**.
 
 - **Isolamento:** recurso de outra empresa responde **404**, nunca 403, para não revelar que existe. Toda rota nova de `/api/cliente` entra em `server/tests/isolamento.empresas.test.ts`.
 - **Carteira do Fiscal (D252):** o Fiscal vê e opera só a própria carteira, e o que é de outra carteira responde **404**. Rota interna nova precisa usar `restritoACarteira`, `exigirEmpresaVisivel` e `podeOperarRotina` (em `acesso.service.ts`) e entrar na varredura de `server/tests/carteiraFiscal.test.ts`.
@@ -219,6 +239,7 @@ A lista completa, numerada, está em `DECISOES.md`. A próxima decisão é a **D
 - **Tema:** quem nunca escolheu fica no claro (D309). Cor nova só como token em `web/src/index.css`, nos dois temas, e precisa passar no `npm run contraste`.
 - **Grupo pelo número (D314):** "G54" só nas telas da equipe. O número do grupo, o telefone da empresa e a situação da competência são internos: nenhuma rota de `/api/cliente` os devolve.
 - **Celular:** a barra inferior vai até 767 px; o tablet (768 a 1023 px) usa a gaveta; o computador, o menu lateral. Alvos de toque têm no mínimo 44x44 px, e nada pode ter rolagem lateral de 360 a 1920 px (o e2e `11-responsividade` confere).
+- **Gestor não opera (D319):** acompanha, distribui as carteiras e cuida do cadastro. Permissão nova de operação não entra no perfil dele; `server/tests/perfilGestor.test.ts` confere a lista.
 - **Telas da equipe com duas versões (D296):** o Painel, Empresas, Rotina, Divergências e outras servem ao Fiscal e à gestão. Mudança só da gestão passa por `useGestao()` ou por `[data-area='gestao']` no CSS. O e2e 39 confere que o Fiscal continua com as telas dele.
 - **Na Central do cliente, "Recusado"** é o "complemento solicitado" pela equipe.
 - **"Outro documento"** (o envio avulso do cliente) não pode ser renomeado nem desativado.

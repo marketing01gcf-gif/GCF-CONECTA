@@ -75,10 +75,12 @@ Nenhuma função deixou de existir.
 | Aviso | Fica ou sai |
 |---|---|
 | Rotinas atrasadas do escritório, num aviso só por dia | **FICA** |
-| Empresa sem movimento há meses e **sem responsável** | **FICA** |
+| Empresa sem movimento há meses e **sem responsável** (ou todas, se o Administrador ligar a configuração `alertas.semMovimento.notificarGestor`) | **FICA** |
 | Da própria conta (senha, acesso) | **FICA** |
 | Divergência crítica, data recomendada, prazo interno, guia vencida | **SAI**: vão a quem responde pela rotina |
 | Arquivo recebido, recebimento confirmado, comprovante, pedido de nova guia | **SAI**: vão a quem responde pela rotina |
+
+O gestor não pode mais ser escolhido como responsável (D324), por isso os avisos operacionais deixam de chegar a ele. Se uma empresa antiga ainda estiver no nome de um gestor, ele recebe os avisos dela até alguém trocar o responsável.
 
 Não existe no sistema um aviso próprio de "carteira sem responsável". O gestor vê isso na Gestão (Ver mais › Carteiras dos fiscais, linha "Sem responsável") e em Empresas (Responsável › "Sem responsável").
 

@@ -1,12 +1,12 @@
 # CLAUDE.md — GCF Conecta (Portal de Acompanhamento Fiscal)
 
-Portal do Grupo Conceito Fiscal. O cliente acompanha as rotinas fiscais de cada CNPJ, envia documentos e recebe guias; a equipe (Administrador, Gestor, Fiscal) controla prazos e publica as entregas.
+Portal do Grupo Conceito Fiscal. O cliente acompanha as rotinas fiscais de cada CNPJ, envia documentos e recebe guias; a equipe controla prazos e publica as entregas. Quem trabalha nas rotinas é o Fiscal (só a própria carteira) e o Administrador; o Gestor acompanha e decide, sem operar (D319, `docs/PERFIL_GESTOR.md`).
 
 Stack: Express 5 + TypeScript, Prisma 6 (SQLite), React 19 + Vite + Tailwind 4, Vitest + Supertest e Playwright.
 
 Antes de começar, leia:
 - [`docs/CONTINUAR.md`](docs/CONTINUAR.md): estado atual, pendências e comandos;
-- [`DECISOES.md`](DECISOES.md): decisões numeradas; a próxima é a **D319**;
+- [`DECISOES.md`](DECISOES.md): decisões numeradas; a próxima é a **D326**;
 - [`README.md`](README.md).
 
 ## Regras invioláveis
@@ -44,7 +44,7 @@ Antes de começar, leia:
 - **Por bloco:**
   1. implementar;
   2. vitest do bloco;
-  3. cenários e2e novos em `e2e/NN-*.spec.ts`, com prints numerados (o último usado é o 363);
+  3. cenários e2e novos em `e2e/NN-*.spec.ts`, com prints numerados (o último usado é o 372);
   4. atualizar `DECISOES.md`, `README.md`, `docs/API.md` e `docs/ROTEIRO_VERIFICACAO.md`.
 - **Ao fim:** `npm run typecheck`, `npm test`, `npm run e2e`, `npm run contraste` e `npm run pacote`.
 - **Bancos e logs de teste:**

@@ -3,6 +3,8 @@
 Feito com `gestor@gcf.local` em todas as telas, em 1366 e 390 px, nos temas escuro e claro.
 Prints de antes: `e2e/prints-ui/gestor/antes` (fora do git). As decisões estão em `DECISOES.md`, a partir da D296.
 
+> **Atualização de 15/12 (D319–D325):** as telas de operação saíram do Gestor. O que este documento diz sobre Conferência, Análise de documentos, Divergências, Importar, Rotinas e Competências vale agora só para o Administrador. Veja [PERFIL_GESTOR.md](PERFIL_GESTOR.md).
+
 ## 1. Informações repetidas
 
 | Tela | O que se repete |
