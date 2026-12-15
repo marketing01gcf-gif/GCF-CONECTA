@@ -4,7 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { apiComo, entrar } from './apoio';
 
 /**
- * Área do gestor (D296 em diante): prints ANTES e DEPOIS de todas as telas que o gestor vê, a 1366 px e a 390 px, nos
+ * Área do gestor (D296 e D319 em diante): prints ANTES e DEPOIS de todas as telas que o gestor vê, a 1366 px e a 390 px, nos
  * temas escuro e claro. Vão para e2e/prints-ui/gestor/<antes|depois>/ (fora do git). PRINTS_UI=antes grava em "antes";
  * sem a variável, em "depois". Dados SINTÉTICOS do seed (gestor@gcf.local).
  */
@@ -45,22 +45,16 @@ for (const tela of TELAS) {
         ['01-gestao', '/interno/gestao'],
         ['02-painel', '/interno/painel'],
         ['03-empresas', '/interno/empresas'],
-        ['04-documentos', '/interno/documentos'],
-        ['05-documentos-tributacao', '/interno/documentos?aba=tributacao'],
-        ['06-importar-documentos', '/interno/importar?aba=documentos'],
-        ['07-importar-demandas', '/interno/importar?aba=demandas'],
-        ['08-importar-sem-movimento', '/interno/importar?aba=sem-movimento'],
+        ['04-sem-acesso', '/interno/conferencia'], // D321: as telas de operação saíram do gestor
         ['09-importar-empresas', '/interno/importar?aba=empresas'],
         ['10-notificacoes', '/notificacoes'],
         ['11-rotina', `/interno/rotinas/${rotinaId}`],
         ['12-empresa', `/interno/empresas/${empresaId}`],
-        ['13-divergencias', '/interno/divergencias'],
-        ['14-conferencia', '/interno/conferencia'],
         ['15-calendario', '/interno/calendario'],
         ['16-indicadores', '/interno/indicadores'],
         ['17-grupos', '/interno/grupos'],
-        ['18-rotinas', '/interno/rotinas'],
-        ['19-competencias', '/interno/competencias'],
+        ['18-usuarios', '/interno/usuarios'],
+        ['19-auditoria', '/interno/auditoria'],
         ['20-acessos', '/interno/vinculos'],
       ];
       for (const [nome, endereco] of telas) {

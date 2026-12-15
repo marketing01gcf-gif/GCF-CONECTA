@@ -9,6 +9,7 @@ import { abrirVerMais, apiComo, caixaDeBusca, entrar, print } from './apoio';
  */
 const GESTOR = 'gestor@gcf.local';
 const FISCAL = 'fiscal1@gcf.local';
+const ADMIN = 'admin@gcf.local';
 
 /** Print só da parte visível, sem rolar (a rolagem fecharia a dica aberta). */
 const printVisivel = (page: Page, nome: string) => page.screenshot({ path: path.resolve(process.cwd(), 'e2e', 'prints', `${nome}.png`) });
@@ -275,7 +276,7 @@ test.describe.serial('Grupo pelo número, competências, telefone e responsável
   });
 
   test('competências: cada situação com cor, ícone e texto próprios, e a legenda', async ({ page }) => {
-    await entrar(page, GESTOR);
+    await entrar(page, ADMIN); // D320: abrir e fechar competências saiu do Gestor
     await page.goto('/interno/competencias');
     const legenda = page.getByTestId('legenda-competencias');
     for (const s of ['Aberta', 'Em andamento', 'Atrasada', 'Fechada']) await expect(legenda.getByText(s, { exact: true })).toBeVisible();
@@ -338,9 +339,12 @@ test.describe.serial('Grupo pelo número, competências, telefone e responsável
     await expect(page).toHaveURL(new RegExp(`responsavelId=${ana.id}`));
     await expect(page.getByTestId('carregando')).toHaveCount(0);
     expect(Number(await page.getByTestId('contador-ATRASADAS').getByTestId('valor-contador').innerText())).toBeLessThanOrEqual(Number(antes));
-    // O indicador leva o mesmo filtro para a tela que ele abre
-    await expect(page.getByTestId('indicador-conferencia')).toHaveAttribute('href', new RegExp(`responsavelId=${ana.id}`));
     await print(page, '361-gestao-por-responsavel');
+    // Para o Administrador, o indicador leva o mesmo filtro para a tela que ele abre (para o Gestor é só a quantidade: D322)
+    await page.context().clearCookies();
+    await entrar(page, ADMIN);
+    await page.goto(`/interno/gestao?responsavelId=${ana.id}`);
+    await expect(page.getByTestId('indicador-conferencia')).toHaveAttribute('href', new RegExp(`responsavelId=${ana.id}`));
     await page.getByTestId('indicador-conferencia').click();
     await expect(page.getByTestId('filtro-responsavel')).toHaveValue(ana.id);
   });
@@ -384,7 +388,7 @@ test.describe('Sem rolagem lateral a 390 px', () => {
     await api.dispose();
     await entrar(page, GESTOR);
     await varrer(page, [
-      ...['gestao', 'painel', 'empresas', 'documentos', 'conferencia', 'conferencia?aba=documentos', 'divergencias', 'calendario', 'competencias', 'indicadores', 'grupos', 'rotinas', 'importar?aba=empresas', 'importar?aba=documentos'].map((t) => `/interno/${t}`),
+      ...['gestao', 'painel', 'empresas', 'calendario', 'indicadores', 'grupos', 'importar?aba=empresas', 'usuarios', 'vinculos', 'auditoria'].map((t) => `/interno/${t}`),
       `/interno/grupos/${grupos[0].id}`,
       `/interno/empresas/${painel.itens[0].empresa.id}`,
       `/interno/rotinas/${painel.itens[0].id}`,
@@ -400,7 +404,7 @@ test.describe('Sem rolagem lateral a 390 px', () => {
 
   test('administrador', async ({ page }) => {
     await entrar(page, 'admin@gcf.local');
-    await varrer(page, ['usuarios', 'vinculos', 'auditoria', 'configuracoes', 'indicadores'].map((t) => `/interno/${t}`));
+    await varrer(page, ['gestao', 'documentos', 'conferencia', 'conferencia?aba=documentos', 'divergencias', 'competencias', 'rotinas', 'importar?aba=documentos', 'usuarios', 'vinculos', 'auditoria', 'configuracoes', 'indicadores'].map((t) => `/interno/${t}`));
   });
 
   test('cliente', async ({ page }) => {

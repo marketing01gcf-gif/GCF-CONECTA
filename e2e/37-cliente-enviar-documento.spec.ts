@@ -154,18 +154,18 @@ test.describe.serial('Cliente: "Enviar documento" em Documentos (D295)', () => {
 
   test('c) "Enviar agora", prazos e endereços antigos abrem o envio na competência certa', async ({ page }) => {
     // A equipe pede um documento, com prazo para hoje, numa rotina de outubro ainda em aberto da Alfa
-    const gestora = await apiComo('gestor@gcf.local');
-    const painel = (await (await gestora.get(`/api/interno/painel?competencia=${ANTERIOR}&busca=Empresa%20Alfa&porPagina=50`)).json()) as { itens: { id: string; status: string }[] };
+    const admin = await apiComo('admin@gcf.local'); // D320: pedir documento é operação
+    const painel = (await (await admin.get(`/api/interno/painel?competencia=${ANTERIOR}&busca=Empresa%20Alfa&porPagina=50`)).json()) as { itens: { id: string; status: string }[] };
     const rotina = painel.itens.find((r) => !['DISPONIVEL', 'RECEBIMENTO_CONFIRMADO'].includes(r.status));
     expect(rotina, 'o seed deve ter uma rotina de outubro em aberto da Alfa').toBeTruthy();
-    const tipos = (await (await gestora.get('/api/interno/tipos-documento')).json()) as { id: string; nome: string; ativo: boolean }[];
-    const { csrfToken } = (await (await gestora.get('/api/auth/csrf')).json()) as { csrfToken: string };
-    const criado = await gestora.post(`/api/interno/rotinas/${rotina!.id}/solicitacoes`, {
+    const tipos = (await (await admin.get('/api/interno/tipos-documento')).json()) as { id: string; nome: string; ativo: boolean }[];
+    const { csrfToken } = (await (await admin.get('/api/auth/csrf')).json()) as { csrfToken: string };
+    const criado = await admin.post(`/api/interno/rotinas/${rotina!.id}/solicitacoes`, {
       headers: { 'x-csrf-token': csrfToken },
       data: { tipoDocumentoId: tipos.find((t) => t.ativo && t.nome !== 'Outro documento')!.id, titulo: TITULO_PEDIDO, prazo: new Date().toLocaleDateString('sv-SE') },
     });
     expect(criado.status(), await criado.text()).toBe(201);
-    await gestora.dispose();
+    await admin.dispose();
 
     await page.setViewportSize(CELULAR);
     await entrar(page, 'responsavel@alfa.local');

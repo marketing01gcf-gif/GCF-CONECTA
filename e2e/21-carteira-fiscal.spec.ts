@@ -24,7 +24,7 @@ async function empresasDeTeste(page: Page) {
  * Ana (fiscal1) responde por Alfa e Beta; Gama e Delta são do Bruno (fiscal2).
  * - Painel e Calendário do Fiscal sem "Todos os responsáveis"/"Responsável" e sem "Minha carteira".
  * - Nenhuma empresa do Bruno aparece para a Ana; a rotina do Bruno aberta pelo endereço dá "não encontrada".
- * - Gestor continua com os filtros e vê o escritório todo.
+ * - Gestor vê o escritório todo e filtra por responsável; "Minha carteira" é só do Administrador (D324).
  */
 test.describe.serial('Fiscal vê só a própria carteira', () => {
   test('Painel do Fiscal: sem filtro de responsável nem "Minha carteira"; só empresas da carteira dela', async ({ page }) => {
@@ -90,15 +90,19 @@ test.describe.serial('Fiscal vê só a própria carteira', () => {
     await expect(page.getByText('Fora da sua carteira')).toHaveCount(0);
   });
 
-  test('Gestor continua com "Todos os responsáveis" e "Minha carteira" no Painel e no Calendário', async ({ page }) => {
-    await entrar(page, 'gestor@gcf.local');
-    await page.goto('/interno/painel?competencia=2026-11');
-    await abrirFiltros(page); // D266: o painel de filtros começa escondido
-    await expect(page.getByLabel('Responsável', { exact: true })).toBeVisible();
-    await expect(page.getByLabel('Somente minha carteira')).toBeVisible();
-    await page.goto('/interno/calendario');
-    await expect(page.getByLabel('Responsável', { exact: true })).toBeVisible();
-    await expect(page.getByLabel('Minha carteira', { exact: true })).toBeVisible();
-    await print(page, '291-gestor-calendario-com-filtros');
+  test('Gestor e Administrador continuam com "Todos os responsáveis" no Painel e no Calendário; "Minha carteira" só para o Administrador', async ({ page }) => {
+    // D324: o Gestor não responde por carteira — "Minha carteira" fica com quem opera
+    for (const [email, minhaCarteira] of [['gestor@gcf.local', 0], ['admin@gcf.local', 1]] as const) {
+      await page.context().clearCookies();
+      await entrar(page, email);
+      await page.goto('/interno/painel?competencia=2026-11');
+      await abrirFiltros(page); // D266: o painel de filtros começa escondido
+      await expect(page.getByLabel('Responsável', { exact: true })).toBeVisible();
+      await expect(page.getByLabel('Somente minha carteira')).toHaveCount(minhaCarteira);
+      await page.goto('/interno/calendario');
+      await expect(page.getByLabel('Responsável', { exact: true })).toBeVisible();
+      await expect(page.getByLabel('Minha carteira', { exact: true })).toHaveCount(minhaCarteira);
+      if (!minhaCarteira) await print(page, '291-gestor-calendario-com-filtros');
+    }
   });
 });

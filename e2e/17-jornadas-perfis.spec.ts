@@ -154,24 +154,25 @@ test.describe('Bloco 9 — jornadas por perfil', () => {
     await sair(page, /\/equipe\/login/);
   });
 
-  test('Gestor: gestão do escritório, empresas, importar, usuários e acessos de clientes; criar usuário, configurações e saúde bloqueados', async ({ page }) => {
+  test('Gestor: gestão do escritório, empresas, usuários e acessos de clientes; operação, criar usuário, configurações e saúde bloqueados', async ({ page }) => {
     await entrar(page, 'gestor@gcf.local');
     await expect(page.getByRole('heading', { name: 'Gestão do escritório', exact: true })).toBeVisible();
     await print(page, '216-jornada-gestor-gestao-do-escritorio');
     await page.goto('/interno/empresas');
     await expect(page.getByRole('heading', { name: 'Empresas', exact: true })).toBeVisible();
     const menu = page.getByTestId('menu-principal');
-    await menu.getByRole('link', { name: 'Importar', exact: true }).click();
-    for (const aba of ['documentos', 'demandas', 'sem-movimento']) await expect(page.getByTestId(`aba-importar-${aba}`)).toBeVisible();
-    await page.getByTestId('aba-importar-sem-movimento').click();
-    await expect(page.getByRole('heading', { name: 'Importar empresas sem movimento' })).toBeAttached();
-    await expect(page.getByLabel('Arquivo sem_movimento.csv')).toBeAttached();
+    // D320: importar documentos, demandas e "sem movimento" é operação (Administrador); fica a planilha de empresas, em Empresas
+    await expect(menu.getByRole('link', { name: 'Importar', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Importar planilha' })).toBeVisible();
     await expect(menu.getByRole('link', { name: 'Usuários', exact: true })).toBeVisible();
     await expect(menu.getByRole('link', { name: 'Acessos de clientes', exact: true })).toBeVisible();
     await expect(menu.getByRole('link', { name: 'Configurações' })).toHaveCount(0);
     await expect(menu.getByRole('link', { name: 'Saúde do sistema' })).toHaveCount(0);
     await expect(page.getByTestId('aviso-envio-emails')).toHaveCount(0);
 
+    expect(await api(page, 'GET', '/api/interno/movimento/importacao/modelo')).toBe(403);
+    expect(await api(page, 'GET', '/api/interno/conferencia')).toBe(403);
+    expect(await api(page, 'GET', '/api/interno/divergencias')).toBe(403);
     expect(await api(page, 'GET', '/api/interno/sistema/saude')).toBe(403);
     expect(await api(page, 'GET', '/api/interno/sistema/envio-emails')).toBe(403);
     expect(await api(page, 'PUT', '/api/interno/configuracoes/alertas.semMovimento.meses', { valor: 2 })).toBe(403);

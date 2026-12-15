@@ -264,8 +264,8 @@ test.describe('Antes do 8.5 — Central do Financeiro, logo e responsividade', (
 
     // Navegar fecha
     await botao.click();
-    await gaveta.getByRole('link', { name: 'Divergências' }).click();
-    await expect(page).toHaveURL(/\/interno\/divergencias/);
+    await gaveta.getByRole('link', { name: 'Calendário' }).click();
+    await expect(page).toHaveURL(/\/interno\/calendario/);
     await expect(gaveta).toHaveCount(0);
   });
 
@@ -278,30 +278,41 @@ test.describe('Antes do 8.5 — Central do Financeiro, logo e responsividade', (
     await varrer(page, 'termo de uso', '/termos');
   });
 
-  test('varredura — equipe: Gestor (operação)', async ({ page }) => {
+  test('varredura — equipe: Gestor (acompanhamento)', async ({ page }) => {
     test.setTimeout(300_000);
     await entrar(page, 'gestor@gcf.local');
     const { empresaId, rotinaId } = await alfaInterna(page);
     await varrer(page, 'gestão do escritório', '/interno/gestao');
     await varrer(page, 'painel de apuração', '/interno/painel', '132-painel-equipe');
+    await varrer(page, 'tela que saiu do Gestor (sem acesso)', '/interno/divergencias'); // D321
+    await varrer(page, 'empresas (tabela larga)', '/interno/empresas', '135-tabela-larga-empresas');
+    await varrer(page, 'ficha da empresa', `/interno/empresas/${empresaId}`);
+    await varrer(page, 'rotina (execução)', `/interno/rotinas/${rotinaId}`);
+    await varrer(page, 'calendário (equipe)', '/interno/calendario');
+    await varrer(page, 'indicadores', '/interno/indicadores');
+    await varrer(page, 'planilha de empresas (Gestor)', '/interno/importar?aba=empresas');
+    await varrer(page, 'notificações (equipe)', '/notificacoes');
+    await varrer(page, 'meu perfil (equipe)', '/perfil');
+    await varrer(page, 'página não encontrada', '/interno/nao-existe');
+  });
+
+  test('varredura — equipe: Administrador (operação)', async ({ page }) => {
+    test.setTimeout(300_000);
+    // D320: as telas de operação que eram varridas com o Gestor (a versão enxuta da gestão é a do Administrador)
+    await entrar(page, 'admin@gcf.local');
+    const { empresaId, rotinaId } = await alfaInterna(page);
     await varrer(page, 'divergências', '/interno/divergencias');
     await varrer(page, 'conferência — guias para publicar', '/interno/conferencia?aba=guias');
     await varrer(page, 'conferência — documentos não identificados', '/interno/conferencia?aba=documentos');
     await varrer(page, 'análise de documentos', '/interno/documentos');
     // Item 4: a aba "Por tributação" da Análise de documentos (cartões por tributação com a tabela de documentos)
     await varrer(page, 'análise de documentos — por tributação', '/interno/documentos?aba=tributacao');
-    await varrer(page, 'empresas (tabela larga)', '/interno/empresas', '135-tabela-larga-empresas');
-    await varrer(page, 'ficha da empresa', `/interno/empresas/${empresaId}`);
-    await varrer(page, 'rotina (execução)', `/interno/rotinas/${rotinaId}`);
-    await varrer(page, 'calendário (equipe)', '/interno/calendario');
-    await varrer(page, 'indicadores', '/interno/indicadores');
+    await varrer(page, 'ficha da empresa (Administrador)', `/interno/empresas/${empresaId}`);
+    await varrer(page, 'rotina (execução, com as ações)', `/interno/rotinas/${rotinaId}`);
     await varrer(page, 'importar — documentos', '/interno/importar?aba=documentos');
     await varrer(page, 'importar — demandas', '/interno/importar?aba=demandas');
     await varrer(page, 'importar — sem movimento', '/interno/importar?aba=sem-movimento');
     await varrer(page, 'parcelamentos (em breve)', '/interno/parcelamentos');
-    await varrer(page, 'notificações (equipe)', '/notificacoes');
-    await varrer(page, 'meu perfil (equipe)', '/perfil');
-    await varrer(page, 'página não encontrada', '/interno/nao-existe');
   });
 
   test('varredura — equipe: Administrador (cadastros e configurações) e Fiscal', async ({ page }) => {

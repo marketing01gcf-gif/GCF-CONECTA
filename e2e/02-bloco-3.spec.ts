@@ -41,8 +41,9 @@ test.describe.serial('Bloco 3 — demandas do gestor atual, divergências e conf
     return formatarCnpj(base + calcularDigitosCnpj(base));
   })();
 
-  test('gestor: importa a planilha do gestor atual — prévia e confirmação', async ({ page }) => {
-    await entrar(page, 'gestor@gcf.local');
+  test('administrador: importa a planilha do gestor atual — prévia e confirmação', async ({ page }) => {
+    // D320: importar demandas é operação — saiu do Gestor
+    await entrar(page, 'admin@gcf.local');
     alvo = await escolherRotinaDaAna(page);
     const csv = [
       'cnpj;competencia;rotina;status_gestor;data_conclusao;id_externo',
@@ -61,14 +62,14 @@ test.describe.serial('Bloco 3 — demandas do gestor atual, divergências e conf
     await expect(cartao('Com erro')).toHaveText('1');
     await expect(page.getByText('Empresa não cadastrada no portal')).toBeVisible();
     await expect(page.getByText(/Status inválido/)).toBeVisible();
-    await print(page, '20-gestor-previa-demandas');
+    await print(page, '20-admin-previa-demandas');
 
     await page.getByRole('button', { name: '3. Confirmar importação' }).click();
     const sucesso = page.getByText('Importação concluída');
     await expect(sucesso).toBeVisible();
     await expect(page.getByText(/1 rotina\(s\) atualizada\(s\)/)).toBeVisible();
     await expect(page.getByText(/Divergências: 1 aberta\(s\)/)).toBeVisible();
-    await print(page, '21-gestor-importacao-concluida');
+    await print(page, '21-admin-importacao-concluida');
   });
 
   test('fiscal1: recebe o aviso agrupado das divergências críticas', async ({ page }) => {
@@ -114,9 +115,9 @@ test.describe.serial('Bloco 3 — demandas do gestor atual, divergências e conf
     await print(page, '25-fiscal1-divergencias-resolvidas');
   });
 
-  test('conferência: a Gestora descarta com motivo o item sem empresa; a fiscal1 vincula manualmente o da carteira', async ({ page }) => {
-    // D254: linha da importação de demandas sem empresa reconhecida é da gestão — a Fiscal não vê
-    await entrar(page, 'gestor@gcf.local');
+  test('conferência: o Administrador descarta com motivo o item sem empresa; a fiscal1 vincula manualmente o da carteira', async ({ page }) => {
+    // D254: linha da importação de demandas sem empresa reconhecida — a Fiscal não vê; era da Gestora e passou ao Administrador (D320)
+    await entrar(page, 'admin@gcf.local');
     await page.goto('/interno/conferencia?aba=documentos');
     await expect(page.getByRole('heading', { name: 'Área de conferência' })).toBeVisible();
     await expect(page.getByText('Empresa não cadastrada no portal (CNPJ 98.765.432/0001-98).')).toBeVisible();
@@ -152,7 +153,7 @@ test.describe.serial('Bloco 3 — demandas do gestor atual, divergências e conf
 
     await page.getByRole('tab', { name: 'Resolvidos' }).click();
     await expect(page.getByRole('row').filter({ hasText: 'Padaria' })).toContainText('Vinculada a Padaria Pão da Ilha Ltda — Simples Nacional / DAS 11/2026');
-    // O item sem empresa descartado pela Gestora não aparece para a Fiscal (D254)
+    // O item sem empresa descartado pelo Administrador não aparece para a Fiscal (D254)
     await expect(page.getByRole('row').filter({ hasText: '98.765.432/0001-98' })).toHaveCount(0);
     await print(page, '28-fiscal1-conferencia-resolvidos');
   });
@@ -180,8 +181,8 @@ test.describe.serial('Bloco 3 — demandas do gestor atual, divergências e conf
     await print(page, '30-fiscal1-rotina-com-divergencia');
   });
 
-  test('gestor: vê as divergências de todo o escritório (carteira não marcada)', async ({ page }) => {
-    await entrar(page, 'gestor@gcf.local');
+  test('administrador: vê as divergências de todo o escritório (carteira não marcada)', async ({ page }) => {
+    await entrar(page, 'admin@gcf.local');
     await page.goto('/interno/divergencias');
     await expect(page.getByLabel('Somente minha carteira')).not.toBeChecked();
     // O total depende da data de hoje (itens de 11/2026 ficam críticos ao se aproximar da data de entrega):
@@ -191,6 +192,6 @@ test.describe.serial('Bloco 3 — demandas do gestor atual, divergências e conf
     expect(criticas).toBeGreaterThanOrEqual(9);
     await expect(page.getByRole('button', { name: /Críticas/ }).locator('span.text-2xl')).toHaveText(String(criticas));
     await expect(page.getByRole('cell', { name: 'Bruno Fiscal' }).first()).toBeVisible();
-    await print(page, '31-gestor-divergencias-escritorio');
+    await print(page, '31-admin-divergencias-escritorio');
   });
 });

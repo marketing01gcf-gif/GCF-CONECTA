@@ -10,12 +10,12 @@ import { apiComo, entrar, print } from './apoio';
  * Dados SINTÉTICOS do seed; a lista é descoberta pela API (specs anteriores alteram os dados).
  */
 
-/** Entra com a Ana (Fiscal); se a carteira dela não tiver divergência aberta, entra com o Gestor. */
+/** Entra com a Ana (Fiscal); se a carteira dela não tiver divergência aberta, entra com o Administrador. */
 async function entrarComDivergencias(page: Page) {
   const api = await apiComo('fiscal1@gcf.local');
   const total = (await (await api.get('/api/interno/divergencias?status=ABERTA&porPagina=1')).json()).total as number;
   await api.dispose();
-  await entrar(page, total > 0 ? 'fiscal1@gcf.local' : 'gestor@gcf.local');
+  await entrar(page, total > 0 ? 'fiscal1@gcf.local' : 'admin@gcf.local');
   const totalVisto = (await (await page.request.get('/api/interno/divergencias?status=ABERTA&porPagina=1')).json()).total as number;
   expect(totalVisto, 'há divergências abertas para conferir').toBeGreaterThan(0);
 }

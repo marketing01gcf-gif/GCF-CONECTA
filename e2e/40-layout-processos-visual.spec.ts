@@ -118,17 +118,31 @@ for (const tela of TELAS) {
           ['01-gestao', '/interno/gestao'],
           ['02-painel', '/interno/painel'],
           ['03-empresas', '/interno/empresas'],
-          ['04-documentos', '/interno/documentos'],
-          ['05-conferencia', '/interno/conferencia'],
-          ['06-divergencias', '/interno/divergencias'],
+          ['04-sem-acesso', '/interno/conferencia'], // D321
           ['07-calendario', '/interno/calendario'],
-          ['08-competencias', '/interno/competencias'],
           ['09-indicadores', '/interno/indicadores'],
           ['10-grupos', '/interno/grupos'],
           ['11-grupo', grupoId && `/interno/grupos/${grupoId}`],
           ['12-empresa', `/interno/empresas/${empresaId}`],
           ['13-rotina', `/interno/rotinas/${rotinaId}`],
           ['14-importar-empresas', '/interno/importar?aba=empresas'],
+        ]);
+        await printMenu(page, prefixo, '/interno/gestao', tela.largura);
+      });
+
+      test('administrador', async ({ page }) => {
+        const prefixo = `admin-${tela.nome}-${tema}`;
+        const { rotinaId } = await dadosDaEquipe('admin@gcf.local');
+        await entrar(page, 'admin@gcf.local');
+        // D320: as telas de operação e de configuração que saíram do gestor
+        await percorrer(page, prefixo, [
+          ['01-gestao', '/interno/gestao'],
+          ['04-documentos', '/interno/documentos'],
+          ['05-conferencia', '/interno/conferencia'],
+          ['06-divergencias', '/interno/divergencias'],
+          ['08-competencias', '/interno/competencias'],
+          ['13-rotina', `/interno/rotinas/${rotinaId}`],
+          ['14-importar', '/interno/importar'],
         ]);
         await printMenu(page, prefixo, '/interno/gestao', tela.largura);
       });

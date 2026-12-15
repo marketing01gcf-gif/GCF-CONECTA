@@ -254,9 +254,9 @@ test.describe.serial('Ajustes do supervisor', () => {
     expect(achou, 'o seed deve ter um cliente sem prazos com o escritório').toBe(true);
   });
 
-  test('Tipos de documento: lista cadastrável em Cadastros (Gestora); a equipe pede com prazo; a Central do cliente separa pedidos, envios e guias', async ({ page }) => {
-    // Gestora: Cadastros → Tipos de documento
-    await entrar(page, 'gestor@gcf.local');
+  test('Tipos de documento: lista cadastrável em Cadastros (Administrador); a equipe pede com prazo; a Central do cliente separa pedidos, envios e guias', async ({ page }) => {
+    // Administrador: Cadastros → Tipos de documento (D320: saiu do Gestor)
+    await entrar(page, 'admin@gcf.local');
     await page.getByTestId('menu-principal').getByRole('link', { name: 'Tipos de documento' }).click();
     await expect(page).toHaveURL(/\/interno\/tipos-documento$/);
     await expect(page.getByRole('heading', { name: 'Tipos de documento', exact: true }).first()).toBeVisible();
@@ -267,7 +267,7 @@ test.describe.serial('Ajustes do supervisor', () => {
     await modal.getByLabel('Descrição / orientação padrão ao cliente').fill('Última alteração contratual registrada.');
     await modal.getByRole('button', { name: 'Salvar' }).click();
     await expect(page.getByTestId('tipo-documento').filter({ hasText: 'Contrato social atualizado' })).toBeVisible();
-    await print(page, '274-gestora-tipos-de-documento');
+    await print(page, '274-admin-tipos-de-documento');
     // "Outro documento" não pode ser renomeado nem inativado
     await page.getByTestId('tipo-documento').filter({ hasText: 'Outro documento' }).getByRole('button', { name: 'Editar' }).click();
     const editar = page.getByRole('dialog', { name: 'Editar tipo de documento' });

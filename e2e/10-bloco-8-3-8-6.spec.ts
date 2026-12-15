@@ -103,8 +103,9 @@ test.describe.serial('Blocos 8.3 + 8.6 — reconciliação da competência e doc
     await expect(page).not.toHaveURL(/reconciliacao=/);
   });
 
-  test('gestor: o que não fecha aparece como "Não classificadas", com a lista das empresas', async ({ page }) => {
-    await entrar(page, 'gestor@gcf.local');
+  test('administrador: o que não fecha aparece como "Não classificadas", com a lista das empresas', async ({ page }) => {
+    // D320: subir o lote e resolver a divergência são operação — o Gestor só vê a reconciliação (teste anterior)
+    await entrar(page, 'admin@gcf.local');
     const cabecalho = await csrf(page);
     const semEvidencia = await painelApi(page, `tipoRotinaId=${tipoDas}&reconciliacao=SEM_EVIDENCIA&minhaCarteira=false`);
     expect(semEvidencia.itens.length, 'o seed deve ter ao menos uma empresa sem evidência no Simples 11/2026').toBeGreaterThan(0);
@@ -148,7 +149,7 @@ test.describe.serial('Blocos 8.3 + 8.6 — reconciliação da competência e doc
     await expect(item).toContainText(alvo.empresa.razaoSocial);
     await expect(item).toContainText('Documento divergente sem divergência aberta: confira a área de conferência.');
     await blocoReconciliacao(page).scrollIntoViewIfNeeded();
-    await printBloco(blocoReconciliacao(page), '122-gestor-reconciliacao-nao-classificadas');
+    await printBloco(blocoReconciliacao(page), '122-admin-reconciliacao-nao-classificadas');
 
     // O número também abre o painel com a mesma regra
     await bloco.getByTestId('reconciliacao-NAO_CLASSIFICADA').click();
@@ -156,7 +157,7 @@ test.describe.serial('Blocos 8.3 + 8.6 — reconciliação da competência e doc
     // Painel agrupado: a empresa numa linha, já aberta (uma só), com a rotina dentro
     await expect(page.getByTestId('abrir-empresa').filter({ hasText: alvo.empresa.razaoSocial })).toHaveAttribute('aria-expanded', 'true');
     await expect(page.getByTestId('linha-rotina').getByRole('link', { name: 'Simples Nacional / DAS' })).toBeVisible();
-    await print(page, '123-gestor-painel-nao-classificadas');
+    await print(page, '123-admin-painel-nao-classificadas');
   });
 
   test('cliente: selo "Novo" e contador no painel, "Disponibilizados pelo escritório" na Central; abrir a rotina tira o selo na próxima visita', async ({ page }) => {

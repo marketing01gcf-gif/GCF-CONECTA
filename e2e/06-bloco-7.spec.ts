@@ -89,7 +89,7 @@ test.describe.serial('Bloco 7 — painéis e indicadores', () => {
     if (api.gestao.inadimplencia.guias > 0) await expect(gestao.getByTestId('inadimplencia-empresa').first()).toBeVisible();
     await expect(gestao.getByTestId('grupo-dividido').first()).toBeVisible();
     // Os números da apuração não se repetem aqui: ficam no Painel ("Concluídas em ..." leva para lá)
-    await expect(page.getByTestId('visao-operacao').getByRole('heading', { name: 'Para resolver' })).toBeVisible();
+    await expect(page.getByTestId('visao-operacao').getByRole('heading', { name: 'Pendências da equipe' })).toBeVisible();
     await expect(page.getByTestId('indicador-concluidas')).toHaveAttribute('href', /^\/interno\/painel/);
     await expect(cartao(page, 'Apurações pendentes')).toHaveCount(0);
     await print(page, '92-gestor-gestao-do-escritorio');

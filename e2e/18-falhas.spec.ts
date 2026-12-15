@@ -40,9 +40,9 @@ async function semErroTecnico(page: Page) {
 }
 
 /** Empresa sintética com DAS 11/2026 em andamento e uma guia da automação aguardando conferência. */
-async function guiaAguardando(page: Page, razaoSocial: string, raizCnpj: string) {
+async function guiaAguardando(page: Page, razaoSocial: string, raizCnpj: string, responsavelFiscalId?: string) {
   const cnpj = raizCnpj + calcularDigitosCnpj(raizCnpj);
-  const nova = await page.request.post('/api/interno/empresas', { data: { razaoSocial, cnpj, regime: 'SIMPLES_NACIONAL', uf: 'MA', municipio: 'São Luís' }, headers: await csrf(page) });
+  const nova = await page.request.post('/api/interno/empresas', { data: { razaoSocial, cnpj, regime: 'SIMPLES_NACIONAL', uf: 'MA', municipio: 'São Luís', responsavelFiscalId }, headers: await csrf(page) });
   expect(nova.status(), await nova.text()).toBe(201);
   const empresa = await nova.json();
   const das = ((await (await page.request.get('/api/interno/tipos-rotina')).json()) as { id: string; codigo: string }[]).find((t) => t.codigo === 'SIMPLES_DAS')!;
@@ -160,29 +160,31 @@ test.describe('Bloco 9 — falhas', () => {
   test('duas pessoas na mesma guia: a segunda recebe aviso claro de que já foi conferida', async ({ browser }) => {
     test.setTimeout(150_000);
     const ctxAdmin = await browser.newContext();
-    const ctxGestor = await browser.newContext();
+    const ctxFiscal = await browser.newContext();
     const admin = await ctxAdmin.newPage();
-    const gestor = await ctxGestor.newPage();
+    const fiscal = await ctxFiscal.newPage();
     try {
       await entrar(admin, 'admin@gcf.local');
-      const g = await guiaAguardando(admin, 'Duas Pessoas Guias Ltda', '335577990001');
-      await entrar(gestor, 'gestor@gcf.local');
+      // D320: o Gestor não publica — a segunda pessoa é a Ana, responsável pela empresa
+      await entrar(fiscal, 'fiscal1@gcf.local');
+      const anaId = (await (await fiscal.request.get('/api/auth/me')).json()).usuario.id as string;
+      const g = await guiaAguardando(admin, 'Duas Pessoas Guias Ltda', '335577990001', anaId);
       await abrirGuia(admin, g.razaoSocial);
-      await abrirGuia(gestor, g.razaoSocial);
+      await abrirGuia(fiscal, g.razaoSocial);
       // Os dois estão com a mesma guia aberta; a Administradora publica primeiro
       await admin.getByTestId('detalhe-guia').getByTestId('conferir-uma').click();
       await admin.getByTestId('confirmar-publicacao').click();
       await expect(admin.getByText('1 guia(s) conferida(s) e publicada(s) ao cliente.')).toBeVisible();
-      await gestor.getByTestId('detalhe-guia').getByTestId('conferir-uma').click();
-      await gestor.getByTestId('confirmar-publicacao').click();
-      await expect(gestor.getByTestId('resultado-nao-publicadas')).toContainText('Já conferida');
-      await semErroTecnico(gestor);
-      await print(gestor, '227-falha-duas-pessoas-mesma-guia');
+      await fiscal.getByTestId('detalhe-guia').getByTestId('conferir-uma').click();
+      await fiscal.getByTestId('confirmar-publicacao').click();
+      await expect(fiscal.getByTestId('resultado-nao-publicadas')).toContainText('Já conferida');
+      await semErroTecnico(fiscal);
+      await print(fiscal, '227-falha-duas-pessoas-mesma-guia');
       const auditoria = await (await admin.request.get(`/api/interno/auditoria?acao=entrega.conferida&empresaId=${g.empresaId}&porPagina=10`)).json();
       expect(auditoria.total).toBe(1);
     } finally {
       await ctxAdmin.close();
-      await ctxGestor.close();
+      await ctxFiscal.close();
     }
   });
 });

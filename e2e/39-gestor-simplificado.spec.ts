@@ -8,9 +8,11 @@ import { abrirFiltros, abrirVerMais, apiComo, buscarEmpresa, entrar, escolherRes
  * - "Ver mais" abre, fecha e fica guardado no navegador; nada sumiu, só mudou de lugar;
  * - os filtros vão para a URL e voltam ao recarregar;
  * - o Fiscal continua com as telas de antes (sem a versão enxuta).
+ * As telas de operação saíram do gestor (D320): a versão enxuta delas é conferida com o Administrador.
  */
 
 const GESTOR = 'gestor@gcf.local';
+const ADMIN = 'admin@gcf.local';
 
 /** Uma rotina com entrega publicada (a tela de detalhe mais cheia) e a empresa dela. */
 async function escolherRotina() {
@@ -46,40 +48,40 @@ test.describe('Gestor — telas simplificadas', () => {
     const { rotinaId, empresaId } = await escolherRotina();
     await page.setViewportSize({ width: 390, height: 844 });
     await entrar(page, GESTOR);
-    const telas = [
-      '/interno/gestao',
-      '/interno/painel',
-      '/interno/empresas',
-      '/interno/documentos',
-      '/interno/documentos?aba=tributacao',
-      '/interno/importar?aba=documentos',
-      '/interno/importar?aba=demandas',
-      '/interno/importar?aba=sem-movimento',
-      '/interno/importar?aba=empresas',
-      '/notificacoes',
-      `/interno/rotinas/${rotinaId}`,
-      `/interno/empresas/${empresaId}`,
-      '/interno/divergencias',
-      '/interno/conferencia?aba=guias',
-      '/interno/conferencia?aba=documentos',
-      '/interno/calendario',
-      '/interno/indicadores',
-    ];
-    for (const endereco of telas) {
-      await page.goto(endereco);
-      await esperarTela(page);
-      expect.soft(await sobraLateral(page), `${endereco}: rolagem lateral`).toBeLessThanOrEqual(0);
-      await abrirTudo(page);
-      expect.soft(await sobraLateral(page), `${endereco}, com tudo aberto: rolagem lateral`).toBeLessThanOrEqual(0);
-    }
+    const varrer = async (telas: string[]) => {
+      for (const endereco of telas) {
+        await page.goto(endereco);
+        await esperarTela(page);
+        expect.soft(await sobraLateral(page), `${endereco}: rolagem lateral`).toBeLessThanOrEqual(0);
+        await abrirTudo(page);
+        expect.soft(await sobraLateral(page), `${endereco}, com tudo aberto: rolagem lateral`).toBeLessThanOrEqual(0);
+      }
+    };
+    await varrer(['/interno/gestao', '/interno/painel', '/interno/empresas', '/interno/importar?aba=empresas', '/notificacoes', `/interno/rotinas/${rotinaId}`, `/interno/empresas/${empresaId}`, '/interno/calendario', '/interno/indicadores']);
     // A tabela de empresas vira lista de cartões (o cabeçalho da tabela some)
     await page.goto('/interno/empresas');
     await expect(page.getByTestId('numero-empresa').first()).toBeVisible();
     await expect(page.getByTestId('tabela-empresas').locator('tbody tr').first()).not.toHaveCSS('display', 'table-row');
     await print(page, '341-gestor-empresas-cartoes-390');
+
+    // Telas de operação e a rotina com todas as ações: Administrador
+    await page.context().clearCookies();
+    await entrar(page, ADMIN);
+    await varrer([
+      '/interno/gestao',
+      `/interno/rotinas/${rotinaId}`,
+      '/interno/documentos',
+      '/interno/documentos?aba=tributacao',
+      '/interno/importar?aba=documentos',
+      '/interno/importar?aba=demandas',
+      '/interno/importar?aba=sem-movimento',
+      '/interno/divergencias',
+      '/interno/conferencia?aba=guias',
+      '/interno/conferencia?aba=documentos',
+    ]);
   });
 
-  test('Gestão: 6 indicadores no topo, "Para resolver" e o resto em "Ver mais", que abre, fecha e fica guardado', async ({ page }) => {
+  test('Gestão: 6 indicadores no topo, "Pendências da equipe" e o resto em "Ver mais", que abre, fecha e fica guardado', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await entrar(page, GESTOR);
     await page.goto('/interno/gestao');
@@ -87,11 +89,10 @@ test.describe('Gestor — telas simplificadas', () => {
     const indicadores = ['contador-ATRASADAS', 'contador-HOJE', 'contador-PROXIMOS_3', 'indicador-divergencias', 'indicador-conferencia', 'indicador-concluidas'];
     for (const id of indicadores) await expect(faixa.getByTestId(id)).toBeInViewport({ ratio: 1 }); // sem rolar a página
     await expect(faixa.getByTestId('valor-contador')).toHaveCount(indicadores.length);
-    // Cada número leva à tela que resolve
-    await expect(faixa.getByTestId('indicador-divergencias')).toHaveAttribute('href', '/interno/divergencias?gravidade=CRITICA');
-    await expect(faixa.getByTestId('indicador-conferencia')).toHaveAttribute('href', '/interno/conferencia');
+    // D322: para o gestor os dois são só quantidade; para o Administrador continuam abrindo a tela que resolve (e2e/42)
+    for (const id of ['indicador-divergencias', 'indicador-conferencia']) await expect(faixa.getByTestId(id)).not.toHaveAttribute('href', /.*/);
 
-    await expect(page.getByRole('heading', { name: 'Para resolver' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Pendências da equipe' })).toBeVisible();
     const verMais = page.getByTestId('visao-gestao');
     await expect(verMais.getByRole('heading', { name: 'Ver mais', exact: true })).toBeVisible();
     for (const secao of ['Reconciliação da competência', 'Carteiras dos fiscais', 'Empresas por situação', 'Perto da data recomendada', 'Guias vencidas sem informação de pagamento', 'Divergências por tipo', 'Grupos com responsabilidade dividida']) {
@@ -196,18 +197,6 @@ test.describe('Gestor — telas simplificadas', () => {
     await expect(page.getByLabel('Buscar empresa')).toHaveValue('Alfa');
     await expect(page.getByRole('link', { name: 'Empresa Alfa Comércio Ltda' })).toBeVisible();
 
-    // Análise de documentos
-    await page.goto('/interno/documentos');
-    await page.getByLabel('Competência', { exact: true }).selectOption('2026-11');
-    await expect(page).toHaveURL(/competencia=2026-11/);
-    await buscarEmpresa(page, 'Beta');
-    await expect(page).toHaveURL(/busca=Beta/);
-
-    // Divergências
-    await page.goto('/interno/divergencias');
-    await escolherResponsavel(page, 'Bruno Fiscal');
-    await expect(page).toHaveURL(/responsavelId=/);
-
     // Calendário e Indicadores
     await page.goto('/interno/calendario');
     await escolherResponsavel(page, 'Bruno Fiscal');
@@ -219,17 +208,35 @@ test.describe('Gestor — telas simplificadas', () => {
     await expect(page).toHaveURL(/tipoRotinaId=/);
     await page.reload();
     await expect(page.getByLabel('Rotina', { exact: true }).locator('option:checked')).toHaveText('Simples Nacional / DAS');
+
+    // Análise de documentos e Divergências: Administrador (D320)
+    await page.context().clearCookies();
+    await entrar(page, ADMIN);
+    await page.goto('/interno/documentos');
+    await page.getByLabel('Competência', { exact: true }).selectOption('2026-11');
+    await expect(page).toHaveURL(/competencia=2026-11/);
+    await buscarEmpresa(page, 'Beta');
+    await expect(page).toHaveURL(/busca=Beta/);
+    await page.goto('/interno/divergencias');
+    await escolherResponsavel(page, 'Bruno Fiscal');
+    await expect(page).toHaveURL(/responsavelId=/);
   });
 
   test('tema claro: fundo cinza-azulado, cartões brancos e cabeçalhos tingidos nas telas do gestor (nenhuma toda branca)', async ({ page }) => {
     const { rotinaId, empresaId } = await escolherRotina();
     await page.addInitScript(`try { localStorage.setItem('gcf:tema', 'claro') } catch (e) {}`);
+    const fundoTingido = async (telas: string[]) => {
+      for (const endereco of telas) {
+        await page.goto(endereco);
+        await esperarTela(page);
+        expect(await page.evaluate<string>('getComputedStyle(document.body).backgroundColor'), endereco).toBe('rgb(233, 238, 243)'); // D308: #e9eef3
+      }
+    };
+    await entrar(page, ADMIN);
+    await fundoTingido(['/interno/documentos', '/interno/importar?aba=documentos', '/interno/divergencias']);
+    await page.context().clearCookies();
     await entrar(page, GESTOR);
-    for (const endereco of ['/interno/gestao', '/interno/painel', '/interno/empresas', '/interno/documentos', '/interno/importar?aba=documentos', '/notificacoes', '/interno/divergencias', '/interno/indicadores', `/interno/rotinas/${rotinaId}`, `/interno/empresas/${empresaId}`]) {
-      await page.goto(endereco);
-      await esperarTela(page);
-      expect(await page.evaluate<string>('getComputedStyle(document.body).backgroundColor'), endereco).toBe('rgb(233, 238, 243)'); // D308: #e9eef3
-    }
+    await fundoTingido(['/interno/gestao', '/interno/painel', '/interno/empresas', '/notificacoes', '/interno/indicadores', `/interno/rotinas/${rotinaId}`, `/interno/empresas/${empresaId}`]);
     await page.goto('/interno/empresas');
     const cabecalho = page.getByTestId('tabela-empresas').locator('thead th').first();
     await expect(cabecalho).toHaveCSS('background-color', 'rgb(237, 242, 247)'); // D308: #edf2f7

@@ -70,7 +70,7 @@ test.describe.serial('Empresas: número da empresa e filtro por grupo', () => {
   });
 
   test('Painel e seletor de empresas da equipe mostram "474 · Razão social"', async ({ page }) => {
-    await entrar(page, 'gestor@gcf.local');
+    await entrar(page, 'admin@gcf.local');
     await page.goto('/interno/painel?competencia=2026-11&busca=Empresa%20Alfa');
     await expect(page.getByTestId('abrir-empresa').filter({ hasText: 'Empresa Alfa Comércio Ltda' }).first()).toContainText('474 · Empresa Alfa Comércio Ltda');
     await print(page, '299-painel-numero-da-empresa');

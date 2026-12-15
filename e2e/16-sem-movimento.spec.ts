@@ -46,8 +46,9 @@ test.describe('8.11 — empresa sem movimento', () => {
     await print(page, '201-painel-filtro-sem-movimento');
   });
 
-  test('gestor: importa o sem_movimento.csv com prévia (CNPJ mascarado, empresa inexistente no relatório) e reimportar não duplica', async ({ page }) => {
-    await entrar(page, 'gestor@gcf.local');
+  test('administrador: importa o sem_movimento.csv com prévia (CNPJ mascarado, empresa inexistente no relatório) e reimportar não duplica', async ({ page }) => {
+    // D320: importar é operação — saiu do Gestor
+    await entrar(page, 'admin@gcf.local');
     const delta = await empresaPorBusca(page, 'Delta');
     const linhas = [
       ...['2026-09', '2026-10', '2026-11'].map((c) => `${delta.cnpj};${delta.razaoSocial.toUpperCase()};${c};SEM_MOVIMENTO`),

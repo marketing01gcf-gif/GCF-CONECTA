@@ -85,7 +85,7 @@ test.describe.serial('Tributação: filtro no Painel, em Empresas e na Análise 
     await abrirFiltros(page);
     const painel = page.getByTestId('painel-filtros');
     await expect(painel.getByLabel('Situação', { exact: true })).toHaveValue('true');
-    await expect(painel.getByLabel('Somente minha carteira')).toBeVisible();
+    await expect(painel.getByLabel('Somente minha carteira')).toHaveCount(0); // D324: o Gestor não responde por carteira
     await expect(page.getByLabel('Regime', { exact: true })).toHaveCount(0);
     await print(page, '331-empresas-filtro-tributacao-na-url');
 
@@ -105,7 +105,7 @@ test.describe.serial('Tributação: filtro no Painel, em Empresas e na Análise 
   });
 
   test('Análise de documentos: "Tributação" à vista (?regime=) e o item da fila com "CNPJ · Tributação"', async ({ page }) => {
-    await entrar(page, 'gestor@gcf.local');
+    await entrar(page, 'admin@gcf.local'); // D320: a análise saiu do Gestor
     const fila = async (extra: string) => ((await (await page.request.get(`/api/interno/documentos/fila?porPagina=1${extra}`)).json()) as { total: number }).total;
     // A tributação com mais documentos em análise (pela API), para a lista filtrada não ficar vazia
     let escolhida: Regime = 'SIMPLES_NACIONAL';
@@ -151,7 +151,7 @@ test.describe.serial('Tributação: filtro no Painel, em Empresas e na Análise 
   });
 
   test('aba "Por tributação": o aviso e, por tributação, empresas, rotinas e documentos com as contagens; links com o mesmo recorte', async ({ page }) => {
-    await entrar(page, 'gestor@gcf.local');
+    await entrar(page, 'admin@gcf.local');
     const api = await porTributacao(page);
     expect(api.competencia, 'há competência aberta').not.toBeNull();
     expect(api.tributacoes.length).toBeGreaterThan(0);
@@ -215,17 +215,17 @@ test.describe.serial('Tributação: filtro no Painel, em Empresas e na Análise 
   test('Fiscal: a aba "Por tributação" só conta a carteira dela — empresa de outra carteira não entra', async ({ page }) => {
     await entrar(page, 'fiscal1@gcf.local');
     const dela = await porTributacao(page);
-    const gestor = await apiComo('gestor@gcf.local');
-    const todas = (await (await gestor.get('/api/interno/documentos/por-tributacao')).json()) as PorTributacao;
-    const linhasGestor = ((await (await gestor.get(`/api/interno/painel?competencia=${todas.competencia!.chave}&porPagina=200`)).json()) as { itens: LinhaPainel[] }).itens;
-    await gestor.dispose();
+    const admin = await apiComo('admin@gcf.local');
+    const todas = (await (await admin.get('/api/interno/documentos/por-tributacao')).json()) as PorTributacao;
+    const linhasDoEscritorio = ((await (await admin.get(`/api/interno/painel?competencia=${todas.competencia!.chave}&porPagina=200`)).json()) as { itens: LinhaPainel[] }).itens;
+    await admin.dispose();
     const linhasDela = ((await (await page.request.get(`/api/interno/painel?competencia=${dela.competencia!.chave}&porPagina=200`)).json()) as { itens: LinhaPainel[] }).itens;
     expect(dela.competencia).toEqual(todas.competencia);
 
     // Uma empresa de outra carteira (tem rotina na competência, mas nenhuma da Fiscal): a tributação dela tem menos
     // empresas para a Fiscal do que para o escritório todo
     const idsDela = new Set(linhasDela.map((l) => l.empresa.id));
-    const deOutro = linhasGestor.find((l) => !idsDela.has(l.empresa.id));
+    const deOutro = linhasDoEscritorio.find((l) => !idsDela.has(l.empresa.id));
     expect(deOutro, 'há empresa de outra carteira na competência').toBeTruthy();
     const regimeDeOutro = deOutro!.empresa.regime;
     const doEscritorio = todas.tributacoes.find((t) => t.regime === regimeDeOutro)!;
