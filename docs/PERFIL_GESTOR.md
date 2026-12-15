@@ -1,0 +1,93 @@
+# Perfil do Gestor: o que fica e o que sai (15/12/2026)
+
+O gestor **acompanha a equipe e o escritório e decide**. Quem trabalha nas rotinas é o Fiscal. O que era só do gestor e é operação passou para o Administrador.
+
+O levantamento foi feito no código antes de tirar qualquer coisa: menu lateral, barra e folha do "Menu" no celular, atalhos da Gestão, links de cartões e avisos, notificações e permissões. As decisões estão em [`DECISOES.md`](../DECISOES.md), da D319 à D325.
+
+## 1. Telas
+
+| Tela | Onde o gestor via | Fica ou sai | Motivo |
+|---|---|---|---|
+| Gestão do escritório | Menu, barra do celular, tela inicial | **FICA** | Visão do escritório. Os números operacionais viram só indicador |
+| Painel de apuração | Menu, barra | **FICA**, para consulta | Carteira de todos, com o filtro "Responsável" |
+| Rotina (detalhe) | Painel, Gestão, Calendário, notificações | **FICA**, para consulta | Sem botões de operação. Trocar o responsável continua |
+| Calendário | Menu | **FICA** | |
+| Empresas e ficha da empresa | Menu, barra | **FICA** | Consulta, cadastro, responsável, rotinas e documentos de cada empresa |
+| Grupos e ficha do grupo | Empresas | **FICA** | Grupos e distribuição das carteiras |
+| Indicadores | Menu | **FICA** | |
+| Usuários | Menu | **FICA** | Consulta e "Redefinir senha", como antes |
+| Acessos de clientes | Menu | **FICA** | Consulta e revogação, como antes |
+| Auditoria | Menu | **FICA** | Acompanhar quem fez o quê |
+| Notificações | Sino, barra | **FICA**, só as de gestão | Ver a parte 4 |
+| Conferência (todas as abas) | Menu, cartão "Para conferir" | **SAI** | Operação |
+| Conferir guias importadas | Aba da Conferência | **SAI** | Operação |
+| Análise de documentos e "Por tributação" | Menu, "Envios avulsos" | **SAI** | Operação |
+| Divergências | Menu, cartão e links da Gestão, rotina, avisos | **SAI** | Operação. O número continua na Gestão |
+| Importar: aba Documentos (lote e ZIP) | Menu | **SAI** | Operação |
+| Importar: aba Demandas | Menu | **SAI** | Operação: muda a etapa das rotinas |
+| Importar: aba Sem movimento | Menu | **SAI** | Operação: muda o movimento das rotinas |
+| Importar: aba Empresas (planilha) | Menu | **FICA** | Cadastro. Saiu do menu e abre por Empresas › "Importar planilha" |
+| Rotinas (catálogo e atribuição em lote) | Menu | **SAI** | Configuração do sistema |
+| Tipos de documento | Menu | **SAI** | Configuração do sistema |
+| Competências (abrir) | Menu | **SAI** | Operação do mês. A situação da competência continua nos seletores |
+| Parcelamentos e Monitor de consistência | Menu, "Em breve (2)" | **SAI** | Ainda não existem |
+
+## 2. Botões e ações
+
+| Ação | Onde estava | Fica ou sai |
+|---|---|---|
+| Distribuir carteiras: responsável da empresa, do grupo e da rotina | Empresas, Grupos, Rotina | **FICA** |
+| Cadastrar e editar empresa e grupo, importar planilha de empresas | Empresas, Grupos | **FICA** |
+| Ligar, desligar e ajustar as rotinas e os documentos de uma empresa | Ficha da empresa › Rotinas | **FICA** (é cadastro da empresa) |
+| Abrir e baixar arquivos | Rotina, ficha da empresa | **FICA**, para consulta |
+| Redefinir senha e revogar acesso de cliente | Usuários, Acessos de clientes | **FICA** |
+| Mudar a etapa e reabrir rotina | Rotina | **SAI** |
+| Editar datas, observações e recado ao cliente | Rotina | **SAI** |
+| Registrar "com movimento" ou "sem movimento" | Rotina | **SAI** |
+| Publicar, corrigir, disponibilizar (também em lote) e cancelar entrega | Rotina, Painel | **SAI** |
+| Pedir documento | Rotina | **SAI** |
+| Aceitar documento ou pedir complemento | Rotina, Análise de documentos | **SAI** |
+| Resolver divergência | Rotina, Divergências | **SAI** |
+| Conferir ou recusar pagamento e encerrar pedido de nova guia | Rotina | **SAI** |
+| Vincular, descartar e reprocessar item | Conferência | **SAI** |
+| Abrir competência | Competências | **SAI** |
+| "Somente minha carteira" | Painel, Empresas, Calendário | **SAI**: o gestor não tem carteira própria (D324) |
+
+## 3. O que passou para o Administrador
+
+O Administrador já podia fazer tudo isto. Agora é o único, ou o único fora da carteira do Fiscal:
+
+| Tarefa | Antes | Agora |
+|---|---|---|
+| Descartar ou vincular na Conferência o item **sem empresa** de lote de outra pessoa (D254) | Gestor e Administrador | **Administrador** (o Fiscal continua com os itens dos lotes dele) |
+| Importar demandas e "sem movimento" | Gestor e Administrador | **Administrador** |
+| Abrir competência | Gestor e Administrador | **Administrador** (a abertura automática continua) |
+| Catálogo de rotinas, documentos de cada rotina e atribuição em lote | Gestor e Administrador | **Administrador** |
+| Tipos de documento | Gestor e Administrador | **Administrador** |
+| Operar rotina de empresa **sem responsável** ou no lugar de um Fiscal ausente | Gestor e Administrador | **Administrador**; ou o gestor passa a empresa a outro Fiscal |
+| Continuar o lote de documentos que outra pessoa começou | Gestor e Administrador | **Administrador** |
+| Ver "Em breve" (Parcelamentos e Monitor de consistência) | Gestor e Administrador | **Administrador** |
+
+Nenhuma função deixou de existir.
+
+## 4. Notificações
+
+| Aviso | Fica ou sai |
+|---|---|
+| Rotinas atrasadas do escritório, num aviso só por dia | **FICA** |
+| Empresa sem movimento há meses e **sem responsável** | **FICA** |
+| Da própria conta (senha, acesso) | **FICA** |
+| Divergência crítica, data recomendada, prazo interno, guia vencida | **SAI**: vão a quem responde pela rotina |
+| Arquivo recebido, recebimento confirmado, comprovante, pedido de nova guia | **SAI**: vão a quem responde pela rotina |
+
+Não existe no sistema um aviso próprio de "carteira sem responsável". O gestor vê isso na Gestão (Ver mais › Carteiras dos fiscais, linha "Sem responsável") e em Empresas (Responsável › "Sem responsável").
+
+## 5. Permissões
+
+As permissões ficam no código (`server/src/modules/acesso/capacidades.ts`), não no banco: **nenhuma migration**.
+
+| | Permissões |
+|---|---|
+| Continuam com o gestor | `interno.acessar`, `painel.visualizar`, `empresa.visualizar`, `calendario.visualizar`, `arquivo.baixar`, `carteira.visualizarTudo`, `carteira.redistribuir`, `empresa.gerenciar`, `empresa.importar`, `grupo.gerenciar`, `vinculo.visualizar`, `vinculo.revogar`, `usuario.visualizar`, `usuario.redefinirSenha`, `indicadores.visualizar`, `auditoria.visualizar` |
+| Nova, do gestor e do Administrador | `empresa.configurarRotinas`: rotinas e documentos de **uma** empresa. Antes fazia parte de `rotina.configurar` |
+| Saíram do gestor | `rotina.alterarStatus`, `rotina.reabrir`, `rotina.observar`, `documento.analisar`, `documento.solicitar`, `entrega.publicar`, `entrega.cancelar`, `divergencia.resolver`, `conferencia.operar`, `lote.importar`, `pagamento.conferir`, `demanda.importar`, `rotina.configurar`, `competencia.abrir` |
