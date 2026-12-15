@@ -94,7 +94,7 @@ export function SecaoRecolhida({
   }, []);
   return (
     <section ref={ref} className={cx('sombra-suave min-w-0 scroll-mt-20 rounded-2xl border border-borda bg-superficie', className)}>
-      <Titulo className="text-sm font-semibold text-texto">
+      <Titulo className="subtitulo">
         <button
           type="button"
           data-testid={`ver-mais-${id}`}
@@ -140,7 +140,7 @@ export function GrupoDeSecoes({ id, titulo, acoes, children, testid }: { id: str
   return (
     <section aria-labelledby={id} className="mt-6" data-testid={testid}>
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <h2 id={id} className="text-sm font-semibold text-texto">
+        <h2 id={id} className="titulo-secao">
           {titulo}
         </h2>
         {acoes}

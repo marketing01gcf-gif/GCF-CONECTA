@@ -177,7 +177,8 @@ export function paresDoTema(series: string[], tema: NomeTema = 'escuro'): Par[] 
   // D326 — menu lateral: texto claro no marinho, com o mouse em cima e no item ativo, e a barrinha do item ativo
   for (const fundo of ['menu', 'menu-hover']) pares.push({ frente: 'sobre-menu', fundo, minimo: 4.5, uso: `item, título de seção e foco no menu (${fundo})` });
   pares.push({ frente: 'sobre-menu-ativo', fundo: 'menu-ativo', minimo: 4.5, uso: 'item ativo do menu (texto e ícone)' });
-  for (const fundo of ['menu', 'menu-ativo']) pares.push({ frente: 'menu-marca', fundo, minimo: 3, uso: 'barrinha do item ativo do menu' });
+  pares.push({ frente: 'menu-marca', fundo: 'menu', minimo: 4.5, uso: 'título de seção do menu' });
+  pares.push({ frente: 'menu-marca', fundo: 'menu-ativo', minimo: 3, uso: 'barrinha do item ativo do menu' });
   // Linha da empresa (listaPorEmpresa)
   for (const fundo of ['linha-empresa', 'linha-empresa-hover']) {
     const estado = fundo === 'linha-empresa' ? 'linha da empresa' : 'linha da empresa (hover)';

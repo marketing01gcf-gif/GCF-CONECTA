@@ -22,7 +22,7 @@ export function TelaPublica({ titulo, subtitulo, children, rodape, marca = NOME_
           <p className="text-xs text-texto-secundario">Acompanhamento fiscal · Grupo Conceito Fiscal</p>
         </div>
         <div className="rounded-2xl border border-borda bg-superficie p-6 shadow-lg sm:p-7">
-          <h1 className="text-lg font-semibold text-texto">{titulo}</h1>
+          <h1 className="titulo-pagina">{titulo}</h1>
           {subtitulo && <p className="mt-1 text-sm text-texto-secundario">{subtitulo}</p>}
           <div className="mt-6">{children}</div>
         </div>

@@ -27,7 +27,7 @@ export function PassoDoCliente({ passo, acoes, children, className }: { passo: E
           <p className="text-xs font-medium text-texto-secundario">
             Etapa {passo.numero} de {ETAPAS_DO_CLIENTE.length}
           </p>
-          <h2 className="text-lg leading-snug font-semibold text-texto">{passo.titulo}</h2>
+          <h2 className="titulo-secao">{passo.titulo}</h2>
           <p className="mt-0.5 text-sm text-texto">{passo.situacao}</p>
         </div>
       </div>

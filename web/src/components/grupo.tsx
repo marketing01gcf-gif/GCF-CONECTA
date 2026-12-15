@@ -36,5 +36,5 @@ export function SiglaGrupo({ grupo, para, className, testid = 'sigla-grupo' }: {
 /** "G54" ao lado do nome da empresa (listas e cartões). Nada quando a empresa não tem grupo ou o grupo não tem número. */
 export function MarcaGrupo({ grupo, className }: { grupo?: GrupoComNumero | null; className?: string }) {
   if (!grupo?.numero) return null;
-  return <SiglaGrupo grupo={grupo} className={cx('rounded-sm border border-apoio-borda bg-apoio-fundo px-1.5 py-px text-[11px] leading-4 font-semibold whitespace-nowrap text-apoio-texto', className)} testid="marca-grupo" />;
+  return <SiglaGrupo grupo={grupo} className={cx('rounded-sm border border-apoio-borda bg-apoio-fundo px-1.5 py-px text-xs leading-4 font-semibold whitespace-nowrap text-apoio-texto', className)} testid="marca-grupo" />;
 }

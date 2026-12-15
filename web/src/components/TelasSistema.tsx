@@ -21,7 +21,7 @@ export function PaginaErro({ titulo, descricao, acoes, telaCheia }: { titulo: st
     <div className={telaCheia ? 'flex min-h-dvh items-center justify-center bg-fundo px-4 py-10' : 'flex justify-center py-10'} data-testid="pagina-erro">
       <div className="flex w-full max-w-md flex-col items-center rounded-2xl border border-borda bg-superficie p-6 text-center shadow-lg sm:p-8">
         <LogoGCF tamanho="medio" className="mb-4" />
-        <h1 className="text-xl font-bold text-texto">{titulo}</h1>
+        <h1 className="titulo-pagina">{titulo}</h1>
         {descricao && <div className="mt-2 text-sm text-texto-secundario">{descricao}</div>}
         {acoes && <div className="mt-5 flex flex-wrap justify-center gap-2">{acoes}</div>}
       </div>

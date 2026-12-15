@@ -201,7 +201,7 @@ export function ImportacaoSemMovimento() {
                             ) : (
                               <span>{l.razaoSocial || '—'}</span>
                             )}
-                            <p className="font-mono text-xs text-texto-secundario">{l.cnpj}</p>
+                            <p className="text-xs text-texto-secundario">{l.cnpj}</p>
                           </td>
                           <td className="text-sm">{/^\d{4}-\d{2}$/.test(l.competencia) ? rotuloAAAAMM(l.competencia) : l.competencia || '—'}</td>
                           <td>

@@ -179,7 +179,7 @@ export function ImportacaoEmpresas() {
                       {linhas.slice(0, 500).map((l) => (
                         <tr key={l.linha} className={l.acao === 'ERRO' ? 'bg-perigo-fundo/50' : ''}>
                           <td>{l.linha}</td>
-                          <td className="font-mono text-xs whitespace-nowrap">{l.cnpj || '—'}</td>
+                          <td className="text-xs whitespace-nowrap">{l.cnpj || '—'}</td>
                           <td>{l.razaoSocial || '—'}</td>
                           <td>{l.acao === 'CRIAR' ? <Badge cor="verde">Criar</Badge> : l.acao === 'ATUALIZAR' ? <Badge cor="azul">Atualizar</Badge> : <Badge cor="vermelho">Erro</Badge>}</td>
                           <td className="text-xs">

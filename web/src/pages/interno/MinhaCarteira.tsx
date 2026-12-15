@@ -162,7 +162,7 @@ export function MinhaCarteira() {
           const idPainel = `gaveta-painel-${s.chave}`;
           return (
             <Cartao key={s.chave} semPadding className="min-w-0">
-              <h2 className="text-base font-semibold text-texto">
+              <h2 className="titulo-secao">
                 <button
                   type="button"
                   data-testid={`gaveta-${s.chave}`}

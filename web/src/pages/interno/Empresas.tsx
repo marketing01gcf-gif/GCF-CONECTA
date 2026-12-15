@@ -428,7 +428,7 @@ export function Empresas() {
                               <input type="checkbox" aria-label={`Selecionar ${e.razaoSocial}`} checked={selecionadas.has(e.id)} onChange={() => alternar(e.id)} />
                             </td>
                           )}
-                          <td className="font-mono text-xs whitespace-nowrap" data-testid="numero-empresa">
+                          <td className="text-xs whitespace-nowrap" data-testid="numero-empresa">
                             {e.numero ?? <span className="font-sans text-texto-terciario">—</span>}
                           </td>
                           <td>
@@ -444,10 +444,10 @@ export function Empresas() {
                           </td>
                           <td className="dado-empresa whitespace-nowrap">{formatarCnpj(e.cnpj)}</td>
                           <td className="dado-empresa whitespace-nowrap">{ROTULO_REGIME[e.regime] ?? e.regime}</td>
-                          <td className="so-tabela font-mono text-xs whitespace-nowrap" data-testid="ie-empresa">
+                          <td className="so-tabela text-xs whitespace-nowrap" data-testid="ie-empresa">
                             {e.inscricaoEstadual ?? <span className="font-sans text-texto-terciario">—</span>}
                           </td>
-                          <td className="so-tabela font-mono text-xs whitespace-nowrap" data-testid="im-empresa">
+                          <td className="so-tabela text-xs whitespace-nowrap" data-testid="im-empresa">
                             {e.inscricaoMunicipal ?? <span className="font-sans text-texto-terciario">—</span>}
                           </td>
                           <td className="whitespace-nowrap">
@@ -543,7 +543,7 @@ function TabelaGestao({ itens, grupos, continuacao, selecao }: { itens: EmpresaI
                       <input type="checkbox" aria-label={`Selecionar ${e.razaoSocial}`} checked={selecao.selecionadas.has(e.id)} onChange={() => selecao.alternar(e.id)} />
                     </td>
                   )}
-                  <td className="font-mono text-xs whitespace-nowrap" data-testid="numero-empresa">
+                  <td className="text-xs whitespace-nowrap" data-testid="numero-empresa">
                     {e.numero ?? <span className="font-sans text-texto-terciario">—</span>}
                   </td>
                   <td className="linha-compacta-nome">
@@ -628,7 +628,7 @@ function Inscricao({ sigla, titulo, valor }: { sigla: string; titulo: string; va
       <abbr title={titulo} className="text-texto-secundario no-underline">
         {sigla}
       </abbr>{' '}
-      {valor ? <span className="font-mono text-texto">{valor}</span> : <span className="text-texto-terciario">—</span>}
+      {valor ? <span className="text-texto">{valor}</span> : <span className="text-texto-terciario">—</span>}
     </span>
   );
 }

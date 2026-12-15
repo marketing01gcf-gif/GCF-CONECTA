@@ -223,7 +223,7 @@ export function Layout() {
     >
       <span className="shrink-0">{item.icone}</span>
       <span className="min-w-0">{item.rotulo}</span>
-      {item.emBreve && <span className="ml-auto shrink-0 rounded-sm px-1.5 py-0.5 whitespace-nowrap text-[10px] font-semibold tracking-wide uppercase ring-1 ring-current ring-inset">Em breve</span>}
+      {item.emBreve && <span className="ml-auto shrink-0 rounded-sm px-1.5 py-0.5 whitespace-nowrap text-xs font-medium ring-1 ring-current ring-inset">Em breve</span>}
     </NavLink>
   );
 
@@ -268,7 +268,7 @@ export function Layout() {
         .filter((s) => s.itens.length > 0)
         .map((s, n) => (
           <div key={s.titulo ?? `secao-${n}`} className={cx('flex flex-col gap-0.5', n > 0 && 'mt-3 border-t border-menu-borda pt-3')} data-testid="menu-secao">
-            {s.titulo && <p className="px-3 pb-1 text-[11px] font-semibold tracking-[0.06em] text-sobre-menu uppercase">{s.titulo}</p>}
+            {s.titulo && <p className="px-3 pb-1 text-xs font-semibold text-menu-marca">{s.titulo}</p>}
             {itensDaSecao(s)}
           </div>
         ))}

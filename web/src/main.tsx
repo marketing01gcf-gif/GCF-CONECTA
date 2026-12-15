@@ -7,7 +7,8 @@ import { ProvedorAuth } from './auth/AuthContext';
 import { ProvedorToast } from './components/ui';
 import { App } from './App';
 import { LimiteErro } from './components/TelasSistema';
-import '@fontsource-variable/inter';
+// Plus Jakarta Sans, embutida no projeto (D327): nada vem de fora
+import '@fontsource-variable/plus-jakarta-sans';
 import './index.css';
 // Tema claro/escuro escolhido (aplicado antes por /tema-inicial.js; aqui acompanha o sistema e outras abas)
 import './lib/preferenciaTema';

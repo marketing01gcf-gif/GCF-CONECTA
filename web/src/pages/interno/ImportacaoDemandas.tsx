@@ -194,7 +194,7 @@ export function ImportacaoDemandas() {
                           <td>{l.linha}</td>
                           <td>
                             {l.empresa?.razaoSocial ?? <span className="text-texto-terciario">—</span>}
-                            <p className="font-mono text-xs text-texto-secundario">{l.cnpj || '—'}</p>
+                            <p className="text-xs text-texto-secundario">{l.cnpj || '—'}</p>
                           </td>
                           <td className="text-sm">
                             {l.rotinaCompetencia?.nome ?? `${l.rotina} · ${l.competencia}`}

@@ -274,7 +274,7 @@ function ModalDetalheUsuario({ id, aoFechar, aoRedefinirSenha }: { id: string; a
 
           {u.tipo === 'EXTERNO' && (
             <div>
-              <h3 className="mb-2 text-sm font-semibold text-texto">Vínculos com empresas</h3>
+              <h3 className="subtitulo mb-2">Vínculos com empresas</h3>
               <ul className="divide-y divide-borda rounded-lg border border-borda">
                 {u.vinculos.map((v) => (
                   <li key={v.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">

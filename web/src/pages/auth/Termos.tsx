@@ -25,31 +25,31 @@ export function Termos() {
           <LogoGCF tamanho="pequeno" />
           <span className="font-semibold text-destaque">{NOME_SISTEMA}</span>
         </Link>
-        <h1 className="text-2xl font-bold text-texto">Termo de uso e política de privacidade</h1>
+        <h1 className="titulo-pagina">Termo de uso e política de privacidade</h1>
         <p className="mt-1 text-sm text-texto-secundario">Versão {TERMO_VERSAO_ATUAL}</p>
 
         <div className="mt-6 space-y-4 text-sm leading-relaxed text-texto">
-          <h2 className="text-base font-semibold text-texto">1. Finalidade do portal</h2>
+          <h2 className="titulo-secao">1. Finalidade do portal</h2>
           <p>
             O {NOME_SISTEMA} é disponibilizado pelo Grupo Conceito Fiscal (GCF) para que seus clientes acompanhem as rotinas fiscais das
             empresas atendidas, enviem documentos solicitados, consultem e baixem guias e entregas, e confirmem o recebimento.
           </p>
-          <h2 className="text-base font-semibold text-texto">2. Acesso e responsabilidades</h2>
+          <h2 className="titulo-secao">2. Acesso e responsabilidades</h2>
           <p>
             O acesso é pessoal e intransferível. Cada usuário só visualiza as empresas para as quais o escritório autorizou o acesso, com o perfil definido.
             Mantenha sua senha em sigilo e comunique o escritório em caso de suspeita de uso indevido.
           </p>
-          <h2 className="text-base font-semibold text-texto">3. Dados pessoais tratados (LGPD)</h2>
+          <h2 className="titulo-secao">3. Dados pessoais tratados (LGPD)</h2>
           <p>
             Tratamos nome, e-mail, telefone, registros de acesso (data, hora, IP e navegador) e os documentos enviados, com a finalidade de prestar os serviços
             contábeis e fiscais contratados, cumprir obrigações legais e garantir a segurança do portal.
           </p>
-          <h2 className="text-base font-semibold text-texto">4. Guarda e segurança</h2>
+          <h2 className="titulo-secao">4. Guarda e segurança</h2>
           <p>
             Os arquivos são armazenados com controle de acesso, e toda visualização, envio e download é registrado. Os documentos são mantidos pelo prazo
             necessário ao cumprimento das obrigações legais e fiscais.
           </p>
-          <h2 className="text-base font-semibold text-texto">5. Direitos do titular</h2>
+          <h2 className="titulo-secao">5. Direitos do titular</h2>
           <p>
             Você pode solicitar confirmação, acesso, correção ou eliminação de dados pessoais, nos limites da lei, pelos canais de atendimento do escritório.
           </p>

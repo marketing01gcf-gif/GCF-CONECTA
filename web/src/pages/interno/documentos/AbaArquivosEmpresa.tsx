@@ -43,7 +43,7 @@ export function AbaArquivosEmpresa({ empresaId }: { empresaId: string }) {
               <tr key={a.id}>
                 <td className="max-w-64">
                   <p className="truncate" title={a.nome}>{a.nome}</p>
-                  <p className="font-mono text-[10px] text-texto-terciario" title="SHA-256">{a.sha256.slice(0, 16)}… · {formatarTamanho(a.tamanho)}</p>
+                  <p className="font-mono text-xs text-texto-terciario" title="SHA-256">{a.sha256.slice(0, 16)}… · {formatarTamanho(a.tamanho)}</p>
                 </td>
                 <td>{a.origem === 'CLIENTE' ? <Badge cor="azul">Cliente</Badge> : <Badge cor="marca">Escritório</Badge>}</td>
                 <td>

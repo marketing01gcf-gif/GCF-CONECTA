@@ -194,11 +194,11 @@ export function ConferirGuias() {
                 <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-3">
                   <div>
                     <dt className="text-xs text-texto-secundario">Empresa no sistema</dt>
-                    <dd className="font-mono text-texto">{atual.empresa.cnpj}</dd>
+                    <dd className="text-texto">{atual.empresa.cnpj}</dd>
                   </div>
                   <div>
                     <dt className="text-xs text-texto-secundario">CNPJ da guia</dt>
-                    <dd className="font-mono text-texto" data-testid="cnpj-guia">
+                    <dd className="text-texto" data-testid="cnpj-guia">
                       {atual.cnpjGuia ?? '—'}
                     </dd>
                   </div>

@@ -189,7 +189,7 @@ function CabecalhoEmpresa({ empresa: e }: { empresa: Ficha }) {
     <dl className="mb-5 grid grid-cols-2 gap-x-4 gap-y-3 rounded-xl border border-borda bg-superficie p-4 shadow-xs sm:grid-cols-3 xl:grid-cols-6" data-testid="cabecalho-empresa">
       <ItemDefinicao rotulo="CNPJ" className="col-span-2 sm:col-span-1">
         {/* Na gestão, o CNPJ não quebra de linha */}
-        <span className={gestao ? 'text-sm font-semibold whitespace-nowrap text-texto' : `${valor} font-mono`}>{formatarCnpj(e.cnpj)}</span>
+        <span className={gestao ? 'text-sm font-semibold whitespace-nowrap text-texto' : valor}>{formatarCnpj(e.cnpj)}</span>
       </ItemDefinicao>
       <ItemDefinicao rotulo="Regime">
         <span className={valor}>{ROTULO_REGIME[e.regime] ?? e.regime}</span>
@@ -239,7 +239,7 @@ function PreferenciaEntregaEmpresa({ empresa: e, podeEditar, aoEditar }: { empre
           A data recomendada de entrega de cada rotina é a mais cedo entre a regra geral e esta preferência. Alterar a preferência recalcula as rotinas ainda não disponibilizadas. O cliente não vê esta informação.
         </p>
       </div>
-      <h3 className="mt-4 mb-2 text-sm font-semibold text-texto">Preferências não atendidas ({e.preferenciasNaoAtendidas.length})</h3>
+      <h3 className="subtitulo mt-4 mb-2">Preferências não atendidas ({e.preferenciasNaoAtendidas.length})</h3>
       {e.preferenciasNaoAtendidas.length === 0 ? (
         <p className="text-sm text-texto-secundario">Nenhuma entrega disponibilizada depois da data recomendada.</p>
       ) : (

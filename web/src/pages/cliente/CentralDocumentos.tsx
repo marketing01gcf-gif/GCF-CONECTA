@@ -378,7 +378,7 @@ function CentralCompleta({ empresaId, veEntregas }: { empresaId: string; veEntre
                   <EstadoVazio titulo="Nenhum arquivo enviado nesta competência" descricao="Nada por aqui — os arquivos que você enviar nesta competência aparecem nesta lista." />
                 ) : (
                   <>
-                    <h3 className="px-4 pt-3 text-sm font-semibold text-texto">Todos os arquivos enviados</h3>
+                    <h3 className="subtitulo px-4 pt-3">Todos os arquivos enviados</h3>
                     <TabelaResponsiva>
                       <table className="tabela">
                         <thead>
@@ -446,7 +446,7 @@ function Disponibilizados({ empresaId, competencia, aoTrocarCompetencia }: { emp
     <section id="guias-escritorio" className="scroll-mt-20" data-testid="secao-guias-escritorio">
       <Cartao
         titulo={
-          <h2 className="flex flex-wrap items-center gap-2 text-base font-semibold text-texto">
+          <h2 className="titulo-secao flex flex-wrap items-center gap-2">
             Guias e documentos do escritório
             {data && data.novos > 0 && <span className="text-sm font-medium text-info">· {textoDocumentosNovos(data.novos)}</span>}
           </h2>

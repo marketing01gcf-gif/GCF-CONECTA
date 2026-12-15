@@ -114,7 +114,7 @@ export function Dashboard() {
             <div className="mb-5 rounded-xl border-2 border-atencao-borda bg-atencao-fundo p-4">
               <div className="flex items-center gap-2 text-atencao">
                 <CircleAlert className="h-5 w-5" />
-                <h2 className="font-semibold">Depende de você ({dependentes.length})</h2>
+                <h2 className="titulo-secao">Depende de você ({dependentes.length})</h2>
               </div>
               <ul className="mt-3 space-y-2">
                 {dependentes.map((r) => {
@@ -185,7 +185,7 @@ export function Dashboard() {
           </div>
 
           <div className="mb-2 flex items-center justify-between">
-            <h2 className="font-semibold text-texto">
+            <h2 className="titulo-secao">
               Rotinas da competência {data.competencia.rotulo}
               {filtro && <span className="ml-2 text-sm font-normal text-texto-secundario">(filtradas)</span>}
             </h2>
@@ -406,7 +406,7 @@ function BlocoPainel({ titulo, icone, testid, acao, children }: { titulo: string
   return (
     <section id={testid} className="scroll-mt-20 rounded-xl border border-borda bg-superficie shadow-xs" data-testid={testid} aria-label={titulo}>
       <div className="flex items-center justify-between gap-2 rounded-t-xl border-b border-borda bg-superficie px-4 py-2.5">
-        <h2 className="flex items-center gap-2 text-sm font-semibold text-texto [&_svg]:h-4 [&_svg]:w-4 [&_svg]:text-detalhe">
+        <h2 className="titulo-secao flex items-center gap-2 [&_svg]:h-4 [&_svg]:w-4 [&_svg]:text-detalhe">
           {icone} {titulo}
         </h2>
         {acao}

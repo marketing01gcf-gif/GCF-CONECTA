@@ -169,7 +169,7 @@ function PainelDoDia({
   return (
     <div ref={ref} id={id} role="region" aria-label={`Eventos de ${rotulo}`} data-testid="painel-dia" style={{ order: ordem }} className="painel-dia col-span-7 scroll-mt-20 scroll-mb-24 border-b border-borda border-l-[3px] border-l-destaque-texto bg-destaque-suave/40">
       <div className="flex items-center justify-between gap-2 px-3 py-1.5 sm:px-4">
-        <h3 className="text-sm font-semibold text-texto">
+        <h3 className="subtitulo">
           {rotulo} <span className="font-normal text-texto-secundario">· {eventos.length === 1 ? '1 evento' : `${eventos.length} eventos`}</span>
         </h3>
         <Botao variante="fantasma" tamanho="sm" onClick={aoFechar} icone={<X className="h-4 w-4" />} data-testid="fechar-dia">
@@ -283,7 +283,7 @@ export function Calendario({
         {/* D293: quebra a linha no celular — o "carregando..." passava da largura da tela (rolagem lateral) enquanto o mês carregava */}
         <div className="flex flex-wrap items-center gap-1">
           <Botao variante="secundario" tamanho="sm" aria-label="Mês anterior" onClick={() => aoMover(-1)} icone={<ChevronLeft className="h-4 w-4" />} />
-          <h2 className="min-w-40 text-center font-semibold text-texto">
+          <h2 className="titulo-secao min-w-40 text-center">
             {MESES[mes - 1]} de {ano}
           </h2>
           <Botao variante="secundario" tamanho="sm" aria-label="Próximo mês" onClick={() => aoMover(1)} icone={<ChevronRight className="h-4 w-4" />} />
@@ -330,7 +330,7 @@ export function Calendario({
           {/* No celular a grade cabe na tela: cada dia mostra o número, um marcador por evento e "+N" */}
           <div className="grid grid-cols-7 md:min-w-[720px]">
             {DIAS_SEMANA.map((d) => (
-              <div key={d} style={{ order: -1 }} className="border-b border-borda bg-superficie-elevada py-1.5 text-center text-xs font-semibold text-texto-secundario uppercase md:px-2 md:text-left">
+              <div key={d} style={{ order: -1 }} className="border-b border-borda bg-superficie-elevada py-1.5 text-center text-xs font-semibold text-texto-secundario md:px-2 md:text-left">
                 {d}
               </div>
             ))}
@@ -363,13 +363,13 @@ export function Calendario({
                       <p className={cx('mb-1 text-xs font-medium', k === hojeIso ? 'inline-flex h-5 w-5 items-center justify-center rounded-full bg-destaque text-sobre-destaque' : foraDoMes ? 'text-texto-terciario' : 'text-texto-secundario')}>{d.getUTCDate()}</p>
                       <ul className="flex flex-wrap items-center gap-1 md:block md:space-y-0.5">
                         {doDia.slice(0, 4).map((e, n) => (
-                          <li key={`${e.rotinaId}-${e.tipo}-${n}`} className="flex min-w-0 items-center gap-1 text-[11px] leading-tight text-texto md:rounded md:px-1 md:py-0.5" data-testid="evento-dia-previa">
+                          <li key={`${e.rotinaId}-${e.tipo}-${n}`} className="flex min-w-0 items-center gap-1 text-xs leading-tight text-texto md:rounded md:px-1 md:py-0.5" data-testid="evento-dia-previa">
                             <Marcador tipo={e.tipo} atraso={!!e.atraso} />
                             <span className="hidden truncate md:inline">{textoCurto(e)}</span>
                           </li>
                         ))}
                         {doDia.length > 4 && (
-                          <li className="text-[11px] text-texto-secundario md:px-1">
+                          <li className="text-xs text-texto-secundario md:px-1">
                             +{doDia.length - 4}
                             <span className="hidden md:inline"> evento(s)</span>
                           </li>

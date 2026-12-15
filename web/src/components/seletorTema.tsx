@@ -86,7 +86,7 @@ export function OpcoesTema() {
   const { escolha, escolher } = useTema();
   return (
     <div className="px-5 py-3" data-testid="opcoes-tema">
-      <p className="mb-2 text-[11px] font-semibold tracking-[0.06em] text-sobre-menu uppercase" id="rotulo-opcoes-tema">
+      <p className="mb-2 text-xs font-semibold text-menu-marca" id="rotulo-opcoes-tema">
         Tema
       </p>
       <div role="radiogroup" aria-labelledby="rotulo-opcoes-tema" className="grid grid-cols-3 gap-1 rounded-md bg-superficie p-1">

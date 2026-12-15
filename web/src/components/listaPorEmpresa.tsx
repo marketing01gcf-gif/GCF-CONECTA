@@ -245,7 +245,7 @@ export function ListaPorEmpresa({
 export function NumeroEmpresa({ numero }: { numero?: string | null }) {
   if (!numero) return null;
   return (
-    <span className="font-mono text-texto-secundario" data-testid="numero-empresa-painel">
+    <span className="text-texto-secundario" data-testid="numero-empresa-painel">
       {numero} ·{' '}
     </span>
   );

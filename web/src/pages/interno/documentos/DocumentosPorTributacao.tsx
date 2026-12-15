@@ -144,7 +144,7 @@ function CartaoTributacao({ t, competencia, aoAbrirFila, gestao }: { gestao: boo
     <section className="sombra-suave rounded-2xl border border-borda bg-superficie" aria-labelledby={titulo} data-testid="tributacao" data-regime={t.regime}>
       <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 border-b border-borda px-4 py-3">
         <div className="min-w-0">
-          <h2 id={titulo} className="text-base font-semibold tracking-tight text-texto">
+          <h2 id={titulo} className="titulo-secao">
             {t.rotulo}
           </h2>
           <p className="text-sm text-texto-secundario" data-testid="empresas-tributacao">

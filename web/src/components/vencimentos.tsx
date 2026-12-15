@@ -99,7 +99,7 @@ export function Vencimentos({
   const nada = c.ATRASADAS + c.HOJE + c.PROXIMOS_3 === 0;
   // Gestão: o título diz o recorte da lista, na linha do "Abrir todas"
   const titulo = gestao ? (
-    <h2 className="min-w-0 text-base font-semibold text-texto" data-testid="titulo-lista-vencimentos">
+    <h2 className="titulo-secao min-w-0" data-testid="titulo-lista-vencimentos">
       {TITULO_LISTA[faixa ?? 'TODAS']} <span className="font-normal text-texto-secundario">({data.total})</span>
       {faixa === 'ATRASADAS' && resumoAtrasadas && <span className="block text-xs font-normal text-texto-secundario">{resumoAtrasadas}</span>}
     </h2>

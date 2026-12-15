@@ -155,7 +155,7 @@ export function Cartao({ titulo, acoes, children, className, semPadding }: { tit
     <section className={cx('sombra-suave rounded-2xl border border-borda bg-superficie', className)}>
       {(titulo || acoes) && (
         <header className="flex flex-wrap items-center justify-between gap-2 border-b border-borda px-4 py-2.5">
-          {typeof titulo === 'string' ? <h2 className="text-sm font-semibold text-texto">{titulo}</h2> : titulo}
+          {typeof titulo === 'string' ? <h2 className="titulo-secao">{titulo}</h2> : titulo}
           {acoes && <div className="flex flex-wrap items-center gap-2">{acoes}</div>}
         </header>
       )}
@@ -190,7 +190,7 @@ export function CabecalhoPagina({ titulo, subtitulo, acoes, voltar, acoesLargas 
       {voltar && <div className="mb-2">{voltar}</div>}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-lg font-semibold tracking-tight text-texto sm:text-xl">{titulo}</h1>
+          <h1 className="titulo-pagina">{titulo}</h1>
           {subtitulo && <div className="mt-0.5 text-sm text-texto-secundario">{subtitulo}</div>}
         </div>
         {acoes && <div className={cx('flex flex-wrap items-center gap-2', acoesLargas && 'w-full md:w-auto')}>{acoes}</div>}
@@ -214,7 +214,7 @@ export type CorBadge = keyof typeof CORES_BADGE;
 export function Badge({ cor = 'cinza', children, className, titulo }: { cor?: CorBadge; children: ReactNode; className?: string; titulo?: string }) {
   return (
     // D270 — selos menores e mais discretos (mesmas cores validadas no contraste)
-    <span title={titulo} className={cx('inline-flex items-center gap-1 rounded-sm px-1.5 py-px text-[11px] leading-4 font-medium whitespace-nowrap ring-1 ring-inset [&_svg]:h-3 [&_svg]:w-3', CORES_BADGE[cor], className)}>
+    <span title={titulo} className={cx('inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 text-xs leading-4 font-medium whitespace-nowrap ring-1 ring-inset [&_svg]:h-3 [&_svg]:w-3', CORES_BADGE[cor], className)}>
       {children}
     </span>
   );
@@ -396,7 +396,7 @@ export function Modal({
     <div className="fixed inset-0 z-50 flex items-stretch justify-center bg-black/60 sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && fechar()} data-testid={testid ? `${testid}-fundo` : undefined}>
       <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={idTitulo} data-testid={testid} className={cx('surgir flex h-dvh w-full flex-col bg-superficie shadow-xl sm:h-auto sm:max-h-[92vh] sm:rounded-2xl sm:border sm:border-borda', larg)}>
         <header className="flex items-center justify-between gap-4 border-b border-borda px-5 py-3">
-          <h2 id={idTitulo} className="min-w-0 text-base font-semibold text-texto">{titulo}</h2>
+          <h2 id={idTitulo} className="titulo-secao min-w-0">{titulo}</h2>
           {fechavel && (
             <button type="button" onClick={aoFechar} className="inline-flex shrink-0 items-center justify-center rounded-md p-1 text-texto-terciario hover:bg-superficie-elevada hover:text-texto" aria-label="Fechar">
               <X className="h-5 w-5" />

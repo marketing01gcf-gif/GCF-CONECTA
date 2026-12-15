@@ -96,7 +96,7 @@ export function BarraInferior({
               aria-current={item.ativo ? 'page' : undefined}
               aria-label={item.contador ? `${item.rotulo} (${item.contador} não lidas)` : undefined}
               className={cx(
-                'relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg px-1 text-[11px] font-medium',
+                'relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg px-0.5 text-[11px] font-medium',
                 item.ativo ? 'text-destaque' : 'text-texto-secundario hover:text-texto',
               )}
               data-testid={`barra-${item.id}`}
@@ -125,7 +125,7 @@ export function BarraInferior({
             aria-haspopup="dialog"
             aria-expanded={menuAberto}
             aria-current={naFolhaDoMenu ? 'page' : undefined}
-            className={cx('relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg px-1 text-[11px] font-medium', menuAberto || naFolhaDoMenu ? 'text-destaque' : 'text-texto-secundario hover:text-texto')}
+            className={cx('relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg px-0.5 text-[11px] font-medium', menuAberto || naFolhaDoMenu ? 'text-destaque' : 'text-texto-secundario hover:text-texto')}
             data-testid="barra-menu"
           >
             <Menu className={i} />

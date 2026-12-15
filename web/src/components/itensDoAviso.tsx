@@ -209,10 +209,10 @@ export function ItensDoAviso({
     <div className="mt-2 flex min-w-0 flex-col gap-4">
       {grupos.map((g) => (
         <section key={g.razaoSocial} className="min-w-0" aria-label={`Empresa ${nomeComNumero(g)}`}>
-          <h3 className="mb-2 flex min-w-0 items-start gap-1.5 text-sm font-semibold text-texto" data-testid="aviso-grupo-empresa">
+          <h3 className="subtitulo mb-2 flex min-w-0 items-start gap-1.5" data-testid="aviso-grupo-empresa">
             <Building2 className="mt-0.5 h-4 w-4 shrink-0 text-texto-secundario" aria-hidden />
             <span className="min-w-0 break-words">
-              {g.numero && <span className="font-mono text-texto-secundario">{g.numero} · </span>}
+              {g.numero && <span className="text-texto-secundario">{g.numero} · </span>}
               {g.razaoSocial}
             </span>
           </h3>
