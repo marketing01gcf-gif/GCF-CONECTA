@@ -170,10 +170,18 @@ describe('D252 — o Fiscal vê e opera só a própria carteira', () => {
       '/api/interno/empresas?porPagina=100&agrupar=true',
       `/api/interno/empresas?porPagina=100&responsavelId=${ids.bruno}`,
       '/api/interno/empresas?busca=Beta',
+      // D313 — sugestões da busca: por nome da empresa e pelo nome do grupo de outra carteira
+      '/api/interno/empresas/sugestoes?busca=Beta',
+      '/api/interno/empresas/sugestoes?busca=Grupo',
       '/api/interno/grupos',
       '/api/interno/guias-importadas',
       '/api/interno/conferencia',
       '/api/interno/conferencia?minhaCarteira=false',
+      // D317 — o filtro "Responsável" não abre a carteira do colega
+      `/api/interno/conferencia?responsavelId=${ids.bruno}`,
+      `/api/interno/guias-importadas?responsavelId=${ids.bruno}`,
+      `/api/interno/visao-geral?competencia=2026-11&responsavelId=${ids.bruno}`,
+      `/api/interno/vencimentos?escopo=escritorio&responsavelId=${ids.bruno}`,
       '/api/interno/pedidos-cliente',
       '/api/interno/visao-geral?competencia=2026-11',
       '/api/interno/minha-carteira',
