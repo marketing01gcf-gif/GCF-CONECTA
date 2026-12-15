@@ -3,8 +3,10 @@ import { prisma } from '../../lib/prisma';
 import { hoje } from '../../lib/datas';
 import { rotuloCompetencia, type FiltroReconciliacao, type MotivoAtraso, type StatusRotina } from '../../../../shared/dominio';
 import { filtroBuscaEmpresa } from '../empresas/empresas.service';
-import { filtroResponsavelRotina } from '../acesso/acesso.service';
+import { filtroCarteiraRotina, filtroResponsavelRotina } from '../acesso/acesso.service';
+import { compararUrgencia } from '../../../../shared/urgencia';
 import { filtroAtrasadas, filtroPrazoProximo, motivoAtraso } from './atraso';
+import { compararLinhas, compararRotinas, urgenciaPorEmpresa } from './urgencia';
 import { competenciaMaisRecente } from './competencias.service';
 import { etapaReal } from '../../../../shared/etapa';
 import { paraEtapa } from '../pagamentos/pagamentos.regras';
@@ -14,10 +16,10 @@ import type { CalendarioUtil, LocalEmpresa } from '../preventivo/regras';
 import { filtroReconciliacao } from '../visaoGeral/reconciliacao.service';
 import { empresasComAlerta, mesesParaAlerta } from '../movimento/semMovimento.service';
 
-/** Rotinas visíveis a quem NÃO vê toda a carteira: as suas ou de empresas sob sua responsabilidade. */
-export function filtroCarteiraRotina(usuarioId: string): Prisma.RotinaCompetenciaWhereInput {
-  return { OR: [{ responsavelId: usuarioId }, { empresa: { responsavelFiscalId: usuarioId } }] };
-}
+export { filtroCarteiraRotina };
+
+/** 'urgencia' (D328): atrasadas primeiro, depois o vencimento mais próximo e, no fim, o que já foi concluído. */
+export type OrdemPainel = 'urgencia' | 'empresa' | 'prazo' | 'vencimento';
 
 export interface FiltrosPainel {
   competencia?: { ano: number; mes: number };
@@ -43,7 +45,7 @@ export interface FiltrosPainel {
   /** 8.11 — empresas sem movimento há N+ competências seguidas */
   semMovimento?: boolean;
   busca?: string;
-  ordenar?: 'empresa' | 'prazo' | 'vencimento';
+  ordenar?: OrdemPainel;
   /** Ajustes do supervisor (item 2): uma linha por empresa; a paginação passa a ser por EMPRESA (porPagina = empresas) */
   agrupar?: boolean;
   pagina: number;
@@ -52,16 +54,16 @@ export interface FiltrosPainel {
 
 /**
  * Página de rotinas agrupada por empresa: a empresa nunca fica dividida entre duas páginas.
- * Empresas por razão social (ou pelo prazo interno/vencimento mais próximo, se `ordenar` pedir); dentro da empresa,
- * na ordem do catálogo de rotinas (ou pelo prazo, quando a lista mistura competências).
+ * Empresas por razão social (ou pela urgência, pelo prazo interno ou pelo vencimento mais próximo, se `ordenar` pedir);
+ * dentro da empresa, na ordem do catálogo de rotinas (por urgência: as em aberto pela data e as concluídas no fim).
  */
 export async function paginarPorEmpresa(
   where: Prisma.RotinaCompetenciaWhereInput,
   pagina: number,
   porPagina: number,
-  opcoes: { ordenar?: 'empresa' | 'prazo' | 'vencimento'; ordemDentro?: Prisma.RotinaCompetenciaOrderByWithRelationInput[] } = {},
+  ordenar: OrdemPainel = 'empresa',
 ) {
-  const leves = await prisma.rotinaCompetencia.findMany({ where, select: { empresaId: true, prazoInterno: true, vencimentoFiscal: true, empresa: { select: { razaoSocial: true } } } });
+  const leves = await prisma.rotinaCompetencia.findMany({ where, select: { empresaId: true, status: true, prazoInterno: true, vencimentoFiscal: true, empresa: { select: { razaoSocial: true } } } });
   const empresas = new Map<string, { razao: string; prazo: number; vencimento: number }>();
   const tempo = (d: Date | null) => (d ? d.getTime() : Number.MAX_SAFE_INTEGER);
   for (const r of leves) {
@@ -71,20 +73,38 @@ export async function paginarPorEmpresa(
     empresas.set(r.empresaId, e);
   }
   const comparar = new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true }).compare;
-  const chave = opcoes.ordenar === 'prazo' ? 'prazo' : opcoes.ordenar === 'vencimento' ? 'vencimento' : null;
-  const ordem = [...empresas.entries()].sort(([, a], [, b]) => (chave ? a[chave] - b[chave] : 0) || comparar(a.razao, b.razao));
+  const urgencia = ordenar === 'urgencia' ? urgenciaPorEmpresa(leves) : null;
+  const chave = ordenar === 'prazo' || ordenar === 'vencimento' ? ordenar : null;
+  const ordem = [...empresas.entries()].sort(
+    ([idA, a], [idB, b]) => (urgencia ? compararUrgencia(urgencia.get(idA)!, urgencia.get(idB)!) : chave ? a[chave] - b[chave] : 0) || comparar(a.razao, b.razao),
+  );
   const ids = ordem.slice((pagina - 1) * porPagina, pagina * porPagina).map(([id]) => id);
   const posicao = new Map(ids.map((id, i) => [id, i]));
   const itens = ids.length
     ? await prisma.rotinaCompetencia.findMany({
         where: { AND: [where, { empresaId: { in: ids } }] },
         include: incluirLinhaPainel,
-        orderBy: opcoes.ordemDentro ?? [{ tipoRotina: { ordem: 'asc' } }, { prazoInterno: 'asc' }],
+        orderBy: [{ tipoRotina: { ordem: 'asc' } }, { prazoInterno: 'asc' }],
       })
     : [];
   // Ordem estável: empresas na ordem da página; dentro da empresa, a ordem que veio do banco
-  itens.sort((a, b) => posicao.get(a.empresaId)! - posicao.get(b.empresaId)!);
+  itens.sort((a, b) => posicao.get(a.empresaId)! - posicao.get(b.empresaId)! || (urgencia ? compararRotinas(a, b) : 0));
   return { itens, totalEmpresas: empresas.size, totalRotinas: leves.length };
+}
+
+/** D328 — lista sem agrupar na ordem de urgência: a ordem sai de uma consulta leve e só a página pedida é carregada. */
+async function paginarPorUrgencia(where: Prisma.RotinaCompetenciaWhereInput, pagina: number, porPagina: number, dataHoje: Date) {
+  const leves = await prisma.rotinaCompetencia.findMany({
+    where,
+    select: { id: true, status: true, prazoInterno: true, vencimentoFiscal: true },
+    orderBy: [{ empresa: { razaoSocial: 'asc' } }, { tipoRotina: { ordem: 'asc' } }],
+  });
+  const ids = leves
+    .sort(compararLinhas(dataHoje))
+    .slice((pagina - 1) * porPagina, pagina * porPagina)
+    .map((r) => r.id);
+  const linhas = await prisma.rotinaCompetencia.findMany({ where: { id: { in: ids } }, include: incluirLinhaPainel });
+  return linhas.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
 }
 
 export async function painel(usuarioId: string, visualizaTudo: boolean, f: FiltrosPainel) {
@@ -133,17 +153,19 @@ export async function painel(usuarioId: string, visualizaTudo: boolean, f: Filtr
         ? [{ vencimentoFiscal: 'asc' }, { empresa: { razaoSocial: 'asc' } }]
         : [{ empresa: { razaoSocial: 'asc' } }, { tipoRotina: { ordem: 'asc' } }];
 
-  const agrupado = f.agrupar ? await paginarPorEmpresa(where, f.pagina, f.porPagina, { ordenar: f.ordenar }) : null;
+  const agrupado = f.agrupar ? await paginarPorEmpresa(where, f.pagina, f.porPagina, f.ordenar) : null;
   const [itens, total, porStatus, empresasDistintas, atrasadasCliente, atrasadasInterno, novos, prontos, naoLocalizados, comDivergencia, proximasDaRecomendada] = await Promise.all([
     agrupado
       ? agrupado.itens
-      : prisma.rotinaCompetencia.findMany({
-          where,
-          include: incluirLinhaPainel,
-          orderBy: ordem,
-          skip: (f.pagina - 1) * f.porPagina,
-          take: f.porPagina,
-        }),
+      : f.ordenar === 'urgencia'
+        ? paginarPorUrgencia(where, f.pagina, f.porPagina, dataHoje)
+        : prisma.rotinaCompetencia.findMany({
+            where,
+            include: incluirLinhaPainel,
+            orderBy: ordem,
+            skip: (f.pagina - 1) * f.porPagina,
+            take: f.porPagina,
+          }),
     agrupado ? agrupado.totalRotinas : prisma.rotinaCompetencia.count({ where }),
     prisma.rotinaCompetencia.groupBy({ by: ['status'], where: base, _count: { _all: true } }),
     prisma.rotinaCompetencia.groupBy({ by: ['empresaId'], where: base }),
@@ -205,7 +227,7 @@ export function filtroNovosArquivos(): Prisma.RotinaCompetenciaWhereInput {
 }
 
 export const incluirLinhaPainel = {
-  empresa: { select: { id: true, numero: true, razaoSocial: true, nomeFantasia: true, cnpj: true, regime: true, uf: true, municipio: true, grupo: { select: { id: true, nome: true, numero: true } } } },
+  empresa: { select: { id: true, numero: true, razaoSocial: true, nomeFantasia: true, cnpj: true, regime: true, uf: true, municipio: true, grupo: { select: { id: true, nome: true, numero: true } }, responsavelFiscal: { select: { id: true, nome: true } } } },
   tipoRotina: { select: { id: true, nome: true, codigo: true } },
   rotinaEmpresa: { select: { descricao: true } },
   responsavel: { select: { id: true, nome: true } },

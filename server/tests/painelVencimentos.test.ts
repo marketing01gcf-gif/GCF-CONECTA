@@ -128,6 +128,71 @@ describe('Painel agrupado por empresa e faixa de vencimento', () => {
     expect(g.contadores).toEqual({ ATRASADAS: 0, HOJE: 0, PROXIMOS_3: 0 });
   });
 
+  // ─── D328 — "primeiro o que é mais urgente" ───
+  type Linha = { id: string; empresa: { id: string; razaoSocial: string; responsavelFiscal?: { nome: string } | null } };
+  const nomes = (itens: Linha[]) => [...new Set(itens.map((l) => l.empresa.razaoSocial))];
+
+  it('ordem de urgência no Painel: atrasadas primeiro, pela data mais próxima; dentro da empresa, pela data', async () => {
+    const url = `/api/interno/painel?competencia=${competencia}&ordenar=urgencia`;
+    const p = (await gestor.get(`${url}&agrupar=true`)).body;
+    // Gama e Alfa têm atrasada (Gama venceu ontem; Alfa vence hoje); a Beta só tem rotina no prazo
+    expect(nomes(p.itens)).toEqual(['Gama Ltda', 'Alfa Ltda', 'Beta Ltda']);
+    // Alfa: vence hoje, em 5 e em 10 dias. Beta: a em aberto antes da que já está disponível
+    expect(p.itens.map((l: Linha) => l.id)).toEqual([ids.gamaDas, ids.alfaIss, ids.alfaDas, ids.alfaIcms, ids.betaDas, ids.betaIss]);
+    expect(p.itens[0].empresa.responsavelFiscal.nome).toBe('Bruno');
+    // A paginação continua por empresa, na mesma ordem
+    expect(nomes((await gestor.get(`${url}&agrupar=true&porPagina=1&pagina=2`)).body.itens)).toEqual(['Alfa Ltda']);
+    // Sem agrupar: rotina a rotina (as duas atrasadas, as em aberto pela data e a disponível no fim), com a paginação
+    const plano = (await gestor.get(url)).body.itens.map((l: Linha) => l.id);
+    expect(plano).toEqual([ids.gamaDas, ids.alfaDas, ids.alfaIss, ids.betaDas, ids.alfaIcms, ids.betaIss]);
+    expect((await gestor.get(`${url}&porPagina=2&pagina=2`)).body.itens.map((l: Linha) => l.id)).toEqual(plano.slice(2, 4));
+  });
+
+  it('a lista de vencimentos segue a mesma ordem', async () => {
+    expect(nomes((await gestor.get('/api/interno/vencimentos')).body.itens)).toEqual(['Gama Ltda', 'Alfa Ltda', 'Beta Ltda']);
+  });
+
+  it('Empresas: ordem de urgência e a situação de cada empresa (só quando a tela pede)', async () => {
+    const vazia = await criarEmpresa({ razaoSocial: 'Aurora Ltda', responsavelFiscalId: ids.ana });
+    const simples = (await gestor.get('/api/interno/empresas')).body;
+    expect(simples.itens.map((e: { razaoSocial: string }) => e.razaoSocial)).toEqual(['Alfa Ltda', 'Aurora Ltda', 'Beta Ltda', 'Gama Ltda']);
+    expect(simples.itens[0].situacao).toBeUndefined();
+
+    const r = (await gestor.get('/api/interno/empresas?ordenar=urgencia&comSituacao=true')).body;
+    expect(r.itens.map((e: { razaoSocial: string }) => e.razaoSocial)).toEqual(['Gama Ltda', 'Alfa Ltda', 'Beta Ltda', 'Aurora Ltda']);
+    const [, alfa, beta, aurora] = r.itens;
+    expect(alfa.situacao.rotinas.map((l: Linha) => l.id)).toEqual([ids.alfaIss, ids.alfaDas, ids.alfaIcms]);
+    expect(alfa.situacao.rotinas[1].atraso).toBe('INTERNO');
+    // A concluída não vem na lista, mas conta no total
+    expect(beta.situacao.rotinas.map((l: Linha) => l.id)).toEqual([ids.betaDas]);
+    expect(beta.situacao.total).toBe(2);
+    expect(aurora.situacao).toEqual({ total: 0, semMovimento: null, rotinas: [] });
+
+    // Agrupada por grupo e com paginação, a ordem é a mesma dentro do grupo ("Sem grupo", aqui)
+    const g = (await gestor.get('/api/interno/empresas?ordenar=urgencia&agrupar=true&porPagina=2&pagina=1')).body;
+    expect(g.itens.map((e: { razaoSocial: string }) => e.razaoSocial)).toEqual(['Gama Ltda', 'Alfa Ltda']);
+    expect(g.grupos).toEqual([{ id: null, nome: 'Sem grupo', numero: null, total: 4 }]);
+    await prisma.empresa.delete({ where: { id: vazia.id } });
+  });
+
+  it('Empresas para o Fiscal: só a carteira; de uma empresa alheia, só a rotina dele (na situação e na ordem)', async () => {
+    const daAna = (await ana.get('/api/interno/empresas?ordenar=urgencia&comSituacao=true')).body;
+    expect(daAna.itens.map((e: { id: string }) => e.id)).toEqual([ids.alfa, ids.beta]);
+
+    // Bruno passa a responder só pelo ICMS da Alfa, que é da carteira da Ana
+    const { rotinaEmpresaId } = await prisma.rotinaCompetencia.update({ where: { id: ids.alfaIcms }, data: { responsavelId: ids.bruno } });
+    await prisma.rotinaEmpresa.update({ where: { id: rotinaEmpresaId }, data: { responsavelId: ids.bruno } });
+    const doBruno = (await bruno.get('/api/interno/empresas?ordenar=urgencia&comSituacao=true')).body;
+    expect(doBruno.itens.map((e: { id: string }) => e.id)).toEqual([ids.gama, ids.alfa]);
+    const alfa = doBruno.itens[1];
+    expect(alfa.situacao.rotinas.map((l: Linha) => l.id)).toEqual([ids.alfaIcms]);
+    expect(alfa.situacao.total).toBe(1);
+
+    await prisma.rotinaCompetencia.update({ where: { id: ids.alfaIcms }, data: { responsavelId: null } });
+    await prisma.rotinaEmpresa.update({ where: { id: rotinaEmpresaId }, data: { responsavelId: null } });
+    expect((await cliente.get('/api/interno/empresas?comSituacao=true')).status).toBe(403);
+  });
+
   it('nada vencendo: contadores zerados e lista vazia; cliente não acessa', async () => {
     for (const id of [ids.alfaDas, ids.alfaIss, ids.alfaIcms, ids.betaDas, ids.gamaDas]) await datas(id, 20, 25);
     const r = (await gestor.get('/api/interno/vencimentos')).body;

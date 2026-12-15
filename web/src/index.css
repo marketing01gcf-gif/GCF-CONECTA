@@ -28,7 +28,7 @@
   --color-selo-marca: #f3f5f9;
   /* Cabeçalho das tabelas */
   --color-cabecalho-tabela: #203e5d;
-  /* Linha da empresa (listaPorEmpresa) e a tabela das rotinas aberta dentro dela */
+  /* Linha da empresa (listaEmpresas) e a tabela das rotinas aberta dentro dela */
   --color-linha-empresa: #193656;
   --color-linha-empresa-hover: #1e3c5b;
   --color-subnivel: #122f4f;
@@ -244,20 +244,6 @@ html[data-tema='claro'] .selo-logo {
   height: 3px;
   background-color: var(--cor-faixa, var(--color-borda));
 }
-/* Linha da empresa (components/listaPorEmpresa.tsx), também na 1ª coluna fixa da tabela que rola */
-.tabela > tbody > tr.linha-empresa,
-.tabela-responsiva.rola .tabela > tbody > tr.linha-empresa > td:first-child,
-.tabela-responsiva.rola .tabela[data-fixas='2'] > tbody > tr.linha-empresa > td:nth-child(2) {
-  background-color: var(--color-linha-empresa);
-}
-@media (hover: hover) {
-  .tabela > tbody > tr.linha-empresa:hover,
-  .tabela-responsiva.rola .tabela > tbody > tr.linha-empresa:hover > td:first-child,
-  .tabela-responsiva.rola .tabela[data-fixas='2'] > tbody > tr.linha-empresa:hover > td:nth-child(2) {
-    background-color: var(--color-linha-empresa-hover);
-  }
-}
-
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
@@ -307,38 +293,9 @@ html[data-tema='claro'] .selo-logo {
   .dado-empresa {
     @apply text-sm font-medium text-texto-dado tabular-nums;
   }
-  /* D283 — linha da empresa (listaPorEmpresa): divisor vertical fino entre os blocos nome | CNPJ · regime | resumo.
-     Cada .bloco-dividido desenha o divisor à esquerda (1 px × 16 px, borda-forte), com 12 px de cada lado; o ::before
-     não tem conteúdo e por isso não é lido por leitor de tela. A lista é puxada 25 px para a esquerda e o contêiner
-     corta só na horizontal (overflow-x: clip): o bloco que começa uma linha (inclusive quando o texto quebra no
-     celular) fica com o divisor fora da área visível. 8 px de folga à esquerda mantêm a seta e o contorno de foco. */
-  .blocos-divididos {
-    margin-left: -8px;
-    padding-left: 8px;
-    overflow-x: clip;
-  }
-  .blocos-divididos-lista {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    row-gap: 0.25rem;
-    margin-left: -25px;
-  }
-  .bloco-dividido {
-    position: relative;
-    min-width: 0;
-    margin-left: 12px;
-    padding-left: 13px;
-  }
-  .bloco-dividido::before {
-    content: '';
-    position: absolute;
-    top: 50%;
-    left: 0;
-    width: 1px;
-    height: 1rem;
-    transform: translateY(-50%);
-    background-color: var(--color-borda-forte);
+  /* D328 — o mesmo dado na linha da empresa: menor e cinza-azulado, embaixo do nome */
+  .dado-empresa-menor {
+    @apply text-xs leading-5 text-texto-secundario tabular-nums;
   }
   .campo-input {
     @apply block w-full rounded-md border border-borda-campo bg-fundo px-3 py-1.5 text-sm text-texto placeholder:text-texto-terciario focus:border-foco focus:ring-2 focus:ring-foco/30 focus:outline-none disabled:bg-superficie-elevada disabled:text-texto-terciario;
@@ -355,23 +312,6 @@ html[data-tema='claro'] .selo-logo {
   /* D311 — linhas separadas só pela divisória fina (sem listras) e realce suave ao passar o mouse */
   .tabela > tbody > tr {
     @apply transition-colors duration-150 hover:bg-superficie-elevada/60;
-  }
-  /*
-   * Sub-linhas das tabelas que expandem (rotinas abertas debaixo da empresa, components/listaPorEmpresa.tsx):
-   * fundo azul-acinzentado próprio,
-   * uma barra na cor de destaque à esquerda e, ao passar o mouse, um tom um pouco mais forte (só onde há mouse,
-   * como o hover: do Tailwind).
-   */
-  .tabela > tbody > tr.linha-subnivel {
-    background-color: var(--color-subnivel);
-  }
-  @media (hover: hover) {
-    .tabela > tbody > tr.linha-subnivel:hover {
-      background-color: var(--color-subnivel-hover);
-    }
-  }
-  .tabela > tbody > tr.linha-subnivel > td:first-child {
-    box-shadow: inset 3px 0 0 var(--color-borda-forte);
   }
   .link {
     @apply font-semibold text-destaque underline-offset-2 hover:text-destaque-hover hover:underline;
@@ -412,25 +352,6 @@ html[data-tema='claro'] .selo-logo {
   .tabela-responsiva.rola .tabela[data-fixas='2'] > thead > tr > th:first-child,
   .tabela-responsiva.rola .tabela[data-fixas='2'] > tbody > tr > td:first-child {
     box-shadow: none;
-  }
-  /* Sub-linha com a 1ª coluna (e a 2ª, com seleção) fixa: a célula fixa leva o fundo da sub-linha e a barra de destaque */
-  .tabela-responsiva.rola .tabela > tbody > tr.linha-subnivel > td:first-child,
-  .tabela-responsiva.rola .tabela[data-fixas='2'] > tbody > tr.linha-subnivel > td:nth-child(2) {
-    background-color: var(--color-subnivel);
-  }
-  @media (hover: hover) {
-    .tabela-responsiva.rola .tabela > tbody > tr.linha-subnivel:hover > td:first-child,
-    .tabela-responsiva.rola .tabela[data-fixas='2'] > tbody > tr.linha-subnivel:hover > td:nth-child(2) {
-      background-color: var(--color-subnivel-hover);
-    }
-  }
-  .tabela-responsiva.rola .tabela > tbody > tr.linha-subnivel > td:first-child {
-    box-shadow:
-      inset 3px 0 0 var(--color-borda-forte),
-      1px 0 0 var(--color-borda);
-  }
-  .tabela-responsiva.rola .tabela[data-fixas='2'] > tbody > tr.linha-subnivel > td:first-child {
-    box-shadow: inset 3px 0 0 var(--color-borda-forte);
   }
 
   /* Cartões: borda fina azul-névoa e sombra bem leve (D326) */
@@ -569,10 +490,6 @@ html[data-tema='claro'] .selo-logo {
   .tabela-cartoes .tabela td.so-tabela {
     display: none;
   }
-  /* Sub-linha virando cartão: a barra de destaque passa para o cartão inteiro (a célula perde a sombra acima) */
-  .tabela-cartoes .tabela > tbody > tr.linha-subnivel {
-    box-shadow: inset 3px 0 0 var(--color-borda-forte);
-  }
 }
 
 /*
@@ -672,7 +589,6 @@ html[data-tema='claro'] .selo-logo {
 }
 /*
  * D300 — no celular, os cartões das tabelas da gestão ficam mais curtos: o nome do campo vai na mesma linha do valor.
- * `linha-compacta`: marcar, número e nome dividem a primeira linha do cartão (Empresas).
  */
 @media (max-width: 639.98px) {
   [data-area='gestao'] .tabela-cartoes .tabela > tbody > tr > td::before,
@@ -696,29 +612,291 @@ html[data-tema='claro'] .selo-logo {
   [data-area='gestao'] h2.sr-only + div.flex-1 {
     flex-basis: 100%;
   }
-  [data-area='gestao'] .tabela-cartoes .tabela > tbody > tr.linha-compacta {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    column-gap: 0.625rem;
+}
+
+/*
+ * D328 — lista de empresas (components/listaEmpresas.tsx): cada empresa é uma linha-cartão (borda, cantos de 10 px e 8 px
+ * entre uma e outra), em colunas que batem com o cabeçalho. O cabeçalho acompanha a rolagem da página, logo abaixo da
+ * barra do topo (3.5rem). Aberta, a linha e as rotinas formam um cartão só.
+ */
+.lista-empresas {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+  text-align: left;
+}
+.lista-empresas > thead > tr > th {
+  position: sticky;
+  top: 3.5rem;
+  z-index: 5;
+  padding: 0.5rem 0.75rem;
+  background-color: var(--color-cabecalho-tabela);
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 600;
+}
+.lista-empresas > thead > tr > th:first-child {
+  border-radius: 0.5rem 0 0 0.5rem;
+}
+.lista-empresas > thead > tr > th:last-child {
+  border-radius: 0 0.5rem 0.5rem 0;
+}
+.lista-empresas .cartao-empresa::before {
+  content: '';
+  display: block;
+  height: 0.5rem;
+}
+.linha-empresa {
+  cursor: pointer;
+}
+.linha-empresa > td {
+  padding: 0.75rem;
+  border: solid var(--color-borda);
+  border-width: 1px 0;
+  background-color: var(--color-linha-empresa);
+  vertical-align: middle;
+  transition: background-color 150ms;
+}
+@media (hover: hover) and (min-width: 768px) {
+  .linha-empresa:hover > td {
+    background-color: var(--color-linha-empresa-hover);
   }
-  [data-area='gestao'] .tabela-cartoes .tabela > tbody > tr.linha-compacta > td {
-    flex: 0 0 100%;
-    padding: 0.125rem 0;
+}
+.linha-empresa > td:first-child {
+  border-left-width: 1px;
+  border-radius: 0.625rem 0 0 0.625rem;
+}
+.linha-empresa > td:last-child {
+  border-right-width: 1px;
+  border-radius: 0 0.625rem 0.625rem 0;
+}
+.linha-empresa.aberta > td:first-child {
+  border-bottom-left-radius: 0;
+}
+.linha-empresa.aberta > td:last-child {
+  border-bottom-right-radius: 0;
+}
+.linha-empresa > td.celula-selecao {
+  padding-right: 0;
+}
+.linha-empresa > td.celula-seta {
+  padding: 0.25rem 0.5rem;
+  text-align: right;
+}
+.linha-grupo > td {
+  padding: 1.25rem 0.25rem 0.25rem;
+}
+.numero-empresa {
+  flex-shrink: 0;
+  min-width: 2.5rem;
+  padding: 0.125rem 0.375rem;
+  border-radius: 0.375rem;
+  background-color: var(--color-superficie-elevada);
+  box-shadow: inset 0 0 0 1px var(--color-borda);
+  color: var(--color-texto-secundario);
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 600;
+  text-align: center;
+}
+.nome-empresa {
+  color: var(--color-texto);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.iniciais {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 9999px;
+  background-color: var(--color-cabecalho-tabela);
+  box-shadow: inset 0 0 0 1px var(--color-borda);
+  color: var(--color-texto);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.rotulo-vencimento {
+  display: none;
+}
+.abrir-empresa {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 0.5rem;
+  color: var(--color-texto-secundario);
+  transition: background-color 150ms;
+}
+@media (hover: hover) {
+  .abrir-empresa:hover {
+    background-color: var(--color-superficie-elevada);
+    color: var(--color-texto);
   }
-  [data-area='gestao'] .tabela-cartoes .tabela > tbody > tr.linha-compacta > td:has(> input[type='checkbox']),
-  [data-area='gestao'] .tabela-cartoes .tabela > tbody > tr.linha-compacta > td[data-testid='numero-empresa'] {
-    flex: 0 0 auto;
+}
+/* Rotinas da empresa aberta: recuadas até o nome, sobre o azul-névoa bem suave */
+.rotinas-abertas > td {
+  padding: 0.75rem 0.75rem 0.75rem 3.75rem;
+  border: 1px solid var(--color-borda);
+  border-top-width: 0;
+  border-radius: 0 0 0.625rem 0.625rem;
+  background-color: var(--color-subnivel);
+}
+.dados-empresa {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 2rem;
+  margin: 0 0.5rem 1rem;
+}
+.rotinas-empresa {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+.rotinas-empresa th {
+  padding: 0 0.5rem 0.375rem;
+  color: var(--color-texto-secundario);
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 600;
+}
+.rotinas-empresa td {
+  padding: 0.375rem 0.5rem;
+  border-top: 1px solid var(--color-borda);
+  vertical-align: middle;
+}
+@media (hover: hover) {
+  .rotinas-empresa > tbody > tr:hover > td {
+    background-color: var(--color-subnivel-hover);
   }
-  [data-area='gestao'] .tabela-cartoes .tabela > tbody > tr.linha-compacta > td.linha-compacta-nome {
-    flex: 1 1 60%;
+}
+
+/*
+ * Celular (até 767 px): cada empresa vira um cartão empilhado — nome, número e seta em cima; as etiquetas; e, na última
+ * linha, o responsável e o vencimento. Cada rotina aberta vira um bloco curto. Nada passa da largura da tela.
+ */
+@media (max-width: 767.98px) {
+  .lista-empresas,
+  .lista-empresas > tbody,
+  .linha-grupo,
+  .linha-grupo > td,
+  .rotinas-abertas,
+  .rotinas-abertas > td,
+  .rotinas-empresa,
+  .rotinas-empresa > tbody {
+    display: block;
   }
-  /* O último campo divide a linha com o botão do detalhe */
-  [data-area='gestao'] .tabela-cartoes .tabela > tbody > tr.linha-compacta > td:nth-last-child(2) {
-    flex: 1 1 50%;
+  .lista-empresas > thead,
+  .rotinas-empresa > thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
-  [data-area='gestao'] .tabela-cartoes .tabela > tbody > tr.linha-compacta > td.linha-compacta-acao {
-    flex: 0 0 auto;
+  .linha-empresa {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-areas: 'selecao empresa empresa seta' 'situacao situacao situacao situacao' 'responsavel responsavel vencimento vencimento';
+    row-gap: 0.625rem;
+    align-items: center;
+    padding: 0.75rem;
+    border: 1px solid var(--color-borda);
+    border-radius: 0.625rem;
+    background-color: var(--color-linha-empresa);
+  }
+  .linha-empresa:not(:has(> .celula-responsavel)) {
+    grid-template-areas: 'selecao empresa empresa seta' 'situacao situacao situacao situacao' 'vencimento vencimento vencimento vencimento';
+  }
+  .linha-empresa.aberta {
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+  .linha-empresa > td,
+  .linha-empresa > td.celula-seta {
+    padding: 0;
+    border: 0;
+    background-color: transparent;
+  }
+  .linha-empresa > td.celula-selecao {
+    grid-area: selecao;
+    align-self: start;
+    padding-right: 0.625rem;
+  }
+  .celula-empresa {
+    grid-area: empresa;
+  }
+  .linha-empresa > td.celula-seta {
+    grid-area: seta;
+    align-self: start;
     margin: -0.5rem -0.5rem -0.5rem 0;
+  }
+  .celula-situacao {
+    grid-area: situacao;
+  }
+  .celula-responsavel {
+    grid-area: responsavel;
+    min-width: 0;
+  }
+  .celula-vencimento {
+    grid-area: vencimento;
+  }
+  .celula-responsavel + .celula-vencimento {
+    text-align: right;
+  }
+  .rotulo-vencimento {
+    display: block;
+    color: var(--color-texto-secundario);
+    font-size: 0.75rem;
+    line-height: 1rem;
+  }
+  .celula-vencimento > span:not(.rotulo-vencimento, .sr-only) {
+    display: inline;
+  }
+  .rotinas-abertas > td {
+    padding: 0.25rem 0.75rem 0.5rem;
+  }
+  .dados-empresa {
+    margin: 0.5rem 0 0.75rem;
+  }
+  .rotinas-empresa > tbody > tr {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0.25rem 0.5rem;
+    padding: 0.625rem 0;
+  }
+  .rotinas-empresa > tbody > tr + tr {
+    border-top: 1px solid var(--color-borda);
+  }
+  .rotinas-empresa td {
+    grid-column: span 1;
+    padding: 0;
+    border: 0;
+  }
+  .rotinas-empresa td.rotina-selecao:empty {
+    display: none;
+  }
+  .rotinas-empresa td.rotina-nome {
+    grid-column: 2 / -1;
+  }
+  .rotinas-empresa td.rotina-nome:first-child,
+  .rotinas-empresa td.rotina-selecao:empty + td.rotina-nome,
+  .rotinas-empresa td.rotina-status {
+    grid-column: 1 / -1;
+  }
+  .rotinas-empresa td[data-rotulo='Prazo interno'] {
+    grid-column: 1 / 3;
+  }
+  .rotinas-empresa td[data-rotulo]::before {
+    content: attr(data-rotulo);
+    display: block;
+    color: var(--color-texto-secundario);
+    font-size: 0.75rem;
+    line-height: 1rem;
   }
 }

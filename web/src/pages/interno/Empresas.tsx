@@ -1,5 +1,5 @@
-import { Fragment, useState, type ReactNode } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useState, type ReactNode } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Building2, ChevronDown, FileUp, Plus, Users2, X } from 'lucide-react';
 import { api, mensagemErro, qs } from '../../lib/api';
@@ -11,6 +11,8 @@ import { MENSAGEM_TELEFONE, normalizarTelefone, telefoneValido } from '@shared/t
 import { grupoPorExtenso, siglaGrupo } from '@shared/grupo';
 import { MENSAGEM_NUMERO_EMPRESA, PREFERENCIAS_ENTREGA, REGEX_NUMERO_EMPRESA, REGIMES, ROTULO_PREFERENCIA_ENTREGA, ROTULO_REGIME, UFS, normalizarNumeroEmpresa, type PreferenciaEntrega, type Regime } from '@shared/dominio';
 import type { Paginado } from '../../lib/tipos';
+import type { LinhaPainel } from '../../lib/tiposRotinas';
+import { ListaEmpresas, type EmpresaDaLista } from '../../components/listaEmpresas';
 import { Alerta, Badge, Botao, cx, CabecalhoPagina, Campo, CampoSelect, CampoTexto, Carregando, Checkbox, EstadoErro, EstadoVazio, MenuMaisAcoes, Modal, Paginacao, PainelFiltros, TabelaResponsiva, useToast } from '../../components/ui';
 import { OpcoesEquipe } from '../../components/opcoesEquipe';
 import { useGestao, usePerfilGestor } from '../../components/verMais';
@@ -51,6 +53,8 @@ export interface EmpresaInterna {
   /** D263 — pedir documentos ao cliente pelo portal (padrão: ligado) */
   pedirDocumentosPortal?: boolean;
   _count?: { vinculos: number };
+  /** D328 — só na lista (comSituacao): as rotinas em aberto e o total de rotinas da empresa */
+  situacao?: { total: number; rotinas: LinhaPainel[]; semMovimento: { meses: number } | null };
 }
 
 export interface ResumoGrupo {
@@ -153,7 +157,9 @@ export function Empresas() {
   const [agrupar, setAgrupar] = useState(() => localStorage.getItem(CHAVE_AGRUPAR) !== 'nao');
   // D313 — a consulta espera a pessoa parar de digitar
   const buscaFeita = useAtraso(busca);
-  const f = { busca: buscaFeita, regime, ativa, grupo, responsavelId, minhaCarteira, agrupar };
+  // D328 — sem escolha, o mais urgente primeiro; ?ordenar=empresa segue a razão social
+  const ordenar = sp.get('ordenar') === 'empresa' ? 'empresa' : 'urgencia';
+  const f = { busca: buscaFeita, regime, ativa, grupo, responsavelId, minhaCarteira, agrupar, ordenar };
   const [pagina, setPagina] = useState(1);
   const [nova, setNova] = useState(false);
   const [selecionadas, setSelecionadas] = useState<Set<string>>(new Set());
@@ -173,14 +179,14 @@ export function Empresas() {
           semGrupo: grupo === SEM_GRUPO ? 'true' : '',
           minhaCarteira,
           agrupar,
+          ordenar,
+          comSituacao: true,
           pagina,
           porPagina: 25,
         })}`,
       ),
   });
   const agrupada = agrupar && !!data?.grupos;
-  // Colunas da tabela (para o cabeçalho do grupo ocupar a linha inteira)
-  const colunas = (podeRedistribuir ? 1 : 0) + (agrupada ? 9 : 10);
   /** Grava os filtros na URL (vazio = tira o parâmetro) e volta à primeira página. */
   const definir = (mudancas: Record<string, string>) => {
     const novo = new URLSearchParams(sp);
@@ -347,6 +353,10 @@ export function Empresas() {
             <option value="false">Empresas inativas</option>
             <option value="todas">Ativas e inativas</option>
           </CampoSelect>
+          <CampoSelect aria-label="Ordenar por" value={ordenar} onChange={(e) => definir({ ordenar: e.target.value === 'empresa' ? 'empresa' : '' })}>
+            <option value="urgencia">Ordem: mais urgente primeiro</option>
+            <option value="empresa">Ordem: nome da empresa</option>
+          </CampoSelect>
         </div>
         {/* D252/D324: o Fiscal já vê só a carteira dele, e o Gestor não tem carteira; o filtro é do Administrador */}
         {temCarteira && (
@@ -359,7 +369,6 @@ export function Empresas() {
       {gestao && (
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           {caixaAgrupar}
-          {data && <span className="text-sm text-texto-secundario">{data.total} empresa(s)</span>}
         </div>
       )}
       <div className="sombra-suave rounded-2xl border border-borda bg-superficie">
@@ -377,99 +386,22 @@ export function Empresas() {
               descricao={tem('empresa.gerenciar') ? 'Cadastre empresas individualmente ou importe uma planilha com a carteira.' : 'Nenhuma empresa na sua carteira por enquanto.'}
             />
           )
-        ) : gestao ? (
-          <>
-            <TabelaGestao
-              itens={data!.itens}
-              grupos={agrupada ? data!.grupos! : null}
-              continuacao={pagina > 1}
-              selecao={podeRedistribuir ? { selecionadas, alternar, todasDaPagina, alternarTodas: alternarPagina } : null}
-            />
-            <Paginacao pagina={pagina} porPagina={25} total={data!.total} aoMudar={setPagina} />
-          </>
         ) : (
           <>
-            <TabelaResponsiva cabecalhoFixo>
-              <table className="tabela">
-                <thead>
-                  <tr>
-                    {podeRedistribuir && (
-                      <th className="w-8">
-                        <input
-                          type="checkbox"
-                          aria-label="Selecionar todas desta página"
-                          checked={todasDaPagina}
-                          onChange={alternarPagina}
-                        />
-                      </th>
-                    )}
-                    <th data-rotulo="Número">Nº</th>
-                    <th>Empresa</th>
-                    <th>CNPJ</th>
-                    <th>Regime</th>
-                    <th data-rotulo="Inscrição estadual">Insc. estadual</th>
-                    <th data-rotulo="Inscrição municipal">Insc. municipal</th>
-                    <th>Local</th>
-                    <th>Responsável</th>
-                    {!agrupada && <th>Grupo</th>}
-                    <th>Usuários</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-borda">
-                  {data!.itens.map((e, i) => {
-                    const anterior = data!.itens[i - 1];
-                    const grupo = agrupada && (i === 0 || anterior.grupoId !== e.grupoId) ? data!.grupos!.find((g) => g.id === e.grupoId) : undefined;
-                    return (
-                      <Fragment key={e.id}>
-                        {grupo && <CabecalhoGrupo grupo={grupo} colunas={colunas} continuacao={i === 0 && pagina > 1} />}
-                        <tr>
-                          {podeRedistribuir && (
-                            <td>
-                              <input type="checkbox" aria-label={`Selecionar ${e.razaoSocial}`} checked={selecionadas.has(e.id)} onChange={() => alternar(e.id)} />
-                            </td>
-                          )}
-                          <td className="text-xs whitespace-nowrap" data-testid="numero-empresa">
-                            {e.numero ?? <span className="font-sans text-texto-terciario">—</span>}
-                          </td>
-                          <td>
-                            <Link to={`/interno/empresas/${e.id}`} className="link">
-                              {e.razaoSocial}
-                            </Link>
-                            {e.nomeFantasia && <p className="text-xs text-texto-secundario">{e.nomeFantasia}</p>}
-                            {/* Celular: IE e IM numa segunda linha, embaixo da razão social (sem rolagem lateral) */}
-                            <p className="text-xs sm:hidden" data-testid="inscricoes-empresa-celular">
-                              <Inscricao sigla="IE" titulo="Inscrição estadual" valor={e.inscricaoEstadual} /> · <Inscricao sigla="IM" titulo="Inscrição municipal" valor={e.inscricaoMunicipal} />
-                            </p>
-                            {!e.ativa && <Badge cor="cinza">Inativa</Badge>}
-                          </td>
-                          <td className="dado-empresa whitespace-nowrap">{formatarCnpj(e.cnpj)}</td>
-                          <td className="dado-empresa whitespace-nowrap">{ROTULO_REGIME[e.regime] ?? e.regime}</td>
-                          <td className="so-tabela text-xs whitespace-nowrap" data-testid="ie-empresa">
-                            {e.inscricaoEstadual ?? <span className="font-sans text-texto-terciario">—</span>}
-                          </td>
-                          <td className="so-tabela text-xs whitespace-nowrap" data-testid="im-empresa">
-                            {e.inscricaoMunicipal ?? <span className="font-sans text-texto-terciario">—</span>}
-                          </td>
-                          <td className="whitespace-nowrap">
-                            {e.municipio}/{e.uf}
-                          </td>
-                          <td>
-                            {e.responsavelFiscal?.nome ?? <span className="text-texto-terciario">—</span>}
-                            {e.responsavelExcecao && (
-                              <Badge cor="ambar" className="ml-1" titulo={e.responsavelExcecaoMotivo ?? undefined}>
-                                Exceção
-                              </Badge>
-                            )}
-                          </td>
-                          {!agrupada && <td>{e.grupo ? <SiglaGrupo grupo={e.grupo} /> : <span className="text-texto-terciario">—</span>}</td>}
-                          <td className="text-center">{e._count?.vinculos ?? 0}</td>
-                        </tr>
-                      </Fragment>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </TabelaResponsiva>
+            <ListaEmpresas
+              empresas={data!.itens.map(paraLista)}
+              mostrarResponsavel
+              linkFicha
+              mostrarCompetencia
+              titulo={gestao ? <span className="text-sm text-texto-secundario">{data!.total} empresa(s)</span> : undefined}
+              acoes={podeRedistribuir && <Checkbox rotulo="Selecionar todas desta página" checked={todasDaPagina} onChange={alternarPagina} />}
+              selecaoEmpresas={podeRedistribuir ? { selecionadas, alternar } : null}
+              cabecalhoAntes={(i) => {
+                if (!agrupada || (i > 0 && data!.itens[i - 1].grupoId === data!.itens[i].grupoId)) return null;
+                const doGrupo = data!.grupos!.find((g) => g.id === data!.itens[i].grupoId);
+                return doGrupo && <CabecalhoGrupo grupo={doGrupo} continuacao={i === 0 && pagina > 1} />;
+              }}
+            />
             <Paginacao pagina={pagina} porPagina={25} total={data!.total} aoMudar={setPagina} />
           </>
         )}
@@ -489,125 +421,41 @@ export function Empresas() {
   );
 }
 
-interface SelecaoEmpresas {
-  selecionadas: Set<string>;
-  alternar: (id: string) => void;
-  todasDaPagina: boolean;
-  alternarTodas: () => void;
-}
-
 /**
- * D302 — lista de empresas da gestão: só Nº, Empresa (com o CNPJ embaixo), Tributação, Responsável e, sem agrupar, Grupo.
- * Inscrições, local, nome fantasia e quantidade de usuários ficam no detalhe da linha ("Mais dados"). No celular, cada
- * empresa é um cartão curto.
+ * D328 — a empresa no formato da lista única. Nome fantasia, inscrições, local, telefone e quantidade de usuários ficam
+ * junto das rotinas, ao abrir a linha (D302).
  */
-function TabelaGestao({ itens, grupos, continuacao, selecao }: { itens: EmpresaInterna[]; grupos: GrupoDaLista[] | null; continuacao: boolean; selecao: SelecaoEmpresas | null }) {
-  const [detalhes, setDetalhes] = useState<Set<string>>(new Set());
-  const colunas = 5 + (selecao ? 1 : 0) + (grupos ? 0 : 1);
-  const alternarDetalhe = (id: string) =>
-    setDetalhes((s) => {
-      const n = new Set(s);
-      if (!n.delete(id)) n.add(id);
-      return n;
-    });
-  return (
-    <TabelaResponsiva cabecalhoFixo>
-      <table className="tabela" data-testid="tabela-empresas">
-        <thead>
-          <tr>
-            {selecao && (
-              <th className="w-8">
-                <input type="checkbox" aria-label="Selecionar todas desta página" checked={selecao.todasDaPagina} onChange={selecao.alternarTodas} />
-              </th>
-            )}
-            <th data-rotulo="">Nº</th>
-            <th data-rotulo="">Empresa</th>
-            <th>Tributação</th>
-            <th>Responsável</th>
-            {!grupos && <th>Grupo</th>}
-            <th data-rotulo="" className="w-20 text-center">
-              Detalhe
-            </th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-borda">
-          {itens.map((e, i) => {
-            const grupo = grupos && (i === 0 || itens[i - 1].grupoId !== e.grupoId) ? grupos.find((g) => g.id === e.grupoId) : undefined;
-            const aberto = detalhes.has(e.id);
-            return (
-              <Fragment key={e.id}>
-                {grupo && <CabecalhoGrupo grupo={grupo} colunas={colunas} continuacao={i === 0 && continuacao} />}
-                <tr className="linha-compacta">
-                  {selecao && (
-                    <td>
-                      <input type="checkbox" aria-label={`Selecionar ${e.razaoSocial}`} checked={selecao.selecionadas.has(e.id)} onChange={() => selecao.alternar(e.id)} />
-                    </td>
-                  )}
-                  <td className="text-xs whitespace-nowrap" data-testid="numero-empresa">
-                    {e.numero ?? <span className="font-sans text-texto-terciario">—</span>}
-                  </td>
-                  <td className="linha-compacta-nome">
-                    <Link to={`/interno/empresas/${e.id}`} className="link">
-                      {e.razaoSocial}
-                    </Link>
-                    {!e.ativa && (
-                      <Badge cor="cinza" className="ml-2">
-                        Inativa
-                      </Badge>
-                    )}
-                    <p className="dado-empresa text-xs whitespace-nowrap">{formatarCnpj(e.cnpj)}</p>
-                  </td>
-                  <td className="whitespace-nowrap">{ROTULO_REGIME[e.regime] ?? e.regime}</td>
-                  <td>
-                    {e.responsavelFiscal?.nome ?? <span className="text-texto-terciario">Sem responsável</span>}
-                    {e.responsavelExcecao && (
-                      <Badge cor="ambar" className="ml-1" titulo={e.responsavelExcecaoMotivo ?? undefined}>
-                        Exceção
-                      </Badge>
-                    )}
-                  </td>
-                  {!grupos && <td>{e.grupo ? <SiglaGrupo grupo={e.grupo} /> : <span className="text-texto-terciario">Sem grupo</span>}</td>}
-                  <td className="linha-compacta-acao text-center">
-                    <button
-                      type="button"
-                      onClick={() => alternarDetalhe(e.id)}
-                      aria-expanded={aberto}
-                      aria-label={`Mais dados de ${e.razaoSocial}`}
-                      className="inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-xs font-medium whitespace-nowrap text-destaque hover:bg-destaque-suave sm:min-h-9"
-                      data-testid="mais-dados-empresa"
-                    >
-                      <span className="sm:hidden">Mais dados</span>
-                      <ChevronDown className={cx('h-4 w-4 transition-transform duration-150', aberto && 'rotate-180')} aria-hidden />
-                    </button>
-                  </td>
-                </tr>
-                {aberto && (
-                  <tr className="bg-superficie-elevada hover:bg-superficie-elevada" data-testid="detalhe-empresa">
-                    <td colSpan={colunas}>
-                      <dl className="flex flex-wrap gap-x-8 gap-y-2 text-sm">
-                        {e.nomeFantasia && <Detalhe rotulo="Nome fantasia">{e.nomeFantasia}</Detalhe>}
-                        <Detalhe rotulo="Inscrição estadual" testid="ie-empresa">
-                          {e.inscricaoEstadual ?? '—'}
-                        </Detalhe>
-                        <Detalhe rotulo="Inscrição municipal" testid="im-empresa">
-                          {e.inscricaoMunicipal ?? '—'}
-                        </Detalhe>
-                        <Detalhe rotulo="Local">
-                          {e.municipio}/{e.uf}
-                        </Detalhe>
-                        <Detalhe rotulo="Telefone">{formatarTelefone(e.telefone)}</Detalhe>
-                        <Detalhe rotulo="Usuários">{e._count?.vinculos ?? 0}</Detalhe>
-                      </dl>
-                    </td>
-                  </tr>
-                )}
-              </Fragment>
-            );
-          })}
-        </tbody>
-      </table>
-    </TabelaResponsiva>
-  );
+function paraLista(e: EmpresaInterna): EmpresaDaLista {
+  return {
+    id: e.id,
+    numero: e.numero,
+    razaoSocial: e.razaoSocial,
+    cnpj: e.cnpj,
+    regime: e.regime,
+    grupo: e.grupo,
+    inativa: !e.ativa,
+    responsaveis: e.responsavelFiscal ? [e.responsavelFiscal.nome] : [],
+    excecao: e.responsavelExcecao ? { motivo: e.responsavelExcecaoMotivo ?? null } : null,
+    rotinas: e.situacao?.rotinas ?? [],
+    totalRotinas: e.situacao?.total ?? 0,
+    semMovimento: e.situacao?.semMovimento,
+    dados: (
+      <dl className="dados-empresa">
+        {e.nomeFantasia && <Detalhe rotulo="Nome fantasia">{e.nomeFantasia}</Detalhe>}
+        <Detalhe rotulo="Inscrição estadual" testid="ie-empresa">
+          {e.inscricaoEstadual ?? '—'}
+        </Detalhe>
+        <Detalhe rotulo="Inscrição municipal" testid="im-empresa">
+          {e.inscricaoMunicipal ?? '—'}
+        </Detalhe>
+        <Detalhe rotulo="Local">
+          {e.municipio}/{e.uf}
+        </Detalhe>
+        <Detalhe rotulo="Telefone">{formatarTelefone(e.telefone)}</Detalhe>
+        <Detalhe rotulo="Usuários">{e._count?.vinculos ?? 0}</Detalhe>
+      </dl>
+    ),
+  };
 }
 
 function Detalhe({ rotulo, children, testid }: { rotulo: string; children: ReactNode; testid?: string }) {
@@ -621,39 +469,23 @@ function Detalhe({ rotulo, children, testid }: { rotulo: string; children: React
   );
 }
 
-/** "IE 123.456.789" — "—" quando a inscrição não foi informada. */
-function Inscricao({ sigla, titulo, valor }: { sigla: string; titulo: string; valor: string | null }) {
+/** Título do grupo na lista agrupada: sigla (ou nome) e quantidade de empresas do filtro atual. */
+function CabecalhoGrupo({ grupo, continuacao }: { grupo: GrupoDaLista; continuacao: boolean }) {
   return (
-    <span className="whitespace-nowrap">
-      <abbr title={titulo} className="text-texto-secundario no-underline">
-        {sigla}
-      </abbr>{' '}
-      {valor ? <span className="text-texto">{valor}</span> : <span className="text-texto-terciario">—</span>}
-    </span>
-  );
-}
-
-/** Linha de cabeçalho do grupo na lista agrupada: nome e quantidade de empresas (do filtro atual). */
-function CabecalhoGrupo({ grupo, colunas, continuacao }: { grupo: GrupoDaLista; colunas: number; continuacao: boolean }) {
-  return (
-    <tr className="bg-superficie-elevada hover:bg-superficie-elevada" data-testid="cabecalho-grupo">
-      <td colSpan={colunas}>
-        <span className="flex flex-wrap items-center gap-2 text-sm text-texto">
-          <Users2 className="h-4 w-4 text-texto-secundario" aria-hidden />
-          {grupo.id ? (
-            <SiglaGrupo grupo={grupo} para={`/interno/grupos/${grupo.id}`} className="font-semibold" testid="nome-grupo" />
-          ) : (
-            <span className="font-semibold" data-testid="nome-grupo">
-              {grupo.nome}
-            </span>
-          )}
-          <span className="font-normal text-texto-secundario">
-            · {grupo.total} {grupo.total === 1 ? 'empresa' : 'empresas'}
-            {continuacao && ' (continuação)'}
-          </span>
+    <span className="flex flex-wrap items-center gap-2 text-sm text-texto">
+      <Users2 className="h-4 w-4 text-texto-secundario" aria-hidden />
+      {grupo.id ? (
+        <SiglaGrupo grupo={grupo} para={`/interno/grupos/${grupo.id}`} className="inline-flex items-center font-semibold" testid="nome-grupo" />
+      ) : (
+        <span className="font-semibold" data-testid="nome-grupo">
+          {grupo.nome}
         </span>
-      </td>
-    </tr>
+      )}
+      <span className="font-normal text-texto-secundario">
+        · {grupo.total} {grupo.total === 1 ? 'empresa' : 'empresas'}
+        {continuacao && ' (continuação)'}
+      </span>
+    </span>
   );
 }
 

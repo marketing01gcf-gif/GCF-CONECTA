@@ -208,13 +208,15 @@ const CORES_BADGE = {
   verdeEscuro: 'bg-sucesso-fundo text-sucesso ring-sucesso-faixa',
   vermelho: 'bg-perigo-fundo text-perigo ring-perigo-borda',
   marca: 'bg-apoio-fundo text-apoio-texto ring-apoio-borda',
+  /** D328 — só o contorno: informação que não pede ação */
+  contorno: 'text-texto-secundario ring-borda',
 } as const;
 export type CorBadge = keyof typeof CORES_BADGE;
 
-export function Badge({ cor = 'cinza', children, className, titulo }: { cor?: CorBadge; children: ReactNode; className?: string; titulo?: string }) {
+export function Badge({ cor = 'cinza', children, className, titulo, redondo }: { cor?: CorBadge; children: ReactNode; className?: string; titulo?: string; /** D328 — etiqueta arredondada (lista de empresas) */ redondo?: boolean }) {
   return (
     // D270 — selos menores e mais discretos (mesmas cores validadas no contraste)
-    <span title={titulo} className={cx('inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 text-xs leading-4 font-medium whitespace-nowrap ring-1 ring-inset [&_svg]:h-3 [&_svg]:w-3', CORES_BADGE[cor], className)}>
+    <span title={titulo} className={cx('inline-flex items-center gap-1 py-0.5 text-xs leading-4 font-medium whitespace-nowrap ring-1 ring-inset [&_svg]:h-3 [&_svg]:w-3', redondo ? 'rounded-full px-2' : 'rounded-sm px-1.5', CORES_BADGE[cor], className)}>
       {children}
     </span>
   );

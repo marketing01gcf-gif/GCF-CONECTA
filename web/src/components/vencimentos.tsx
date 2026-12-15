@@ -6,7 +6,7 @@ import { useAuth } from '../auth/AuthContext';
 import type { LinhaPainel } from '../lib/tiposRotinas';
 import { Botao, Carregando, EstadoErro, Paginacao } from './ui';
 import { CartaoIndicador, type CorIndicador } from './indicador';
-import { ListaPorEmpresa } from './listaPorEmpresa';
+import { empresasDasRotinas, ListaEmpresas } from './listaEmpresas';
 
 /**
  * Aviso de vencimento (ajustes do supervisor, item 3): três contadores clicáveis — "Atrasadas", "Vencem hoje" e
@@ -132,7 +132,7 @@ export function Vencimentos({
             <p className="px-4 py-6 text-center text-sm text-texto-secundario">Nenhuma rotina nesta faixa.</p>
           ) : (
             <>
-              <ListaPorEmpresa key={`${faixa}|${pagina}|${responsavelId}`} itens={data.itens} mostrarResponsavel={sessao?.usuario.perfilInterno !== 'FISCAL'} mostrarCompetencia titulo={titulo} />
+              <ListaEmpresas key={`${faixa}|${pagina}|${responsavelId}`} empresas={empresasDasRotinas(data.itens)} mostrarResponsavel={sessao?.usuario.perfilInterno !== 'FISCAL'} mostrarCompetencia titulo={titulo} />
               <Paginacao pagina={pagina} porPagina={porPagina} total={data.totalEmpresas} aoMudar={setPagina} />
             </>
           )}

@@ -30,10 +30,10 @@ describe('status principal da rotina (um só, o mais importante)', () => {
   });
 });
 
-describe('alerta resumido da empresa', () => {
+describe('resumo da empresa (etiquetas e próximo vencimento, D328)', () => {
   const hoje = '2026-12-07';
 
-  it('"2 rotinas · 1 pendente do cliente · vence 10/12" (próximo vencimento das rotinas não concluídas)', () => {
+  it('conta cada situação e traz o vencimento mais próximo das rotinas em aberto', () => {
     const x = resumoEmpresa(
       [
         r({ status: 'AGUARDANDO_CLIENTE', vencimentoFiscal: '2026-12-10T00:00:00.000Z', prazoInterno: '2026-12-08T00:00:00.000Z' }),
@@ -41,26 +41,27 @@ describe('alerta resumido da empresa', () => {
       ],
       hoje,
     );
-    expect(x.texto).toBe('2 rotinas · 1 pendente do cliente · vence 10/12');
-    expect(x.pior.rotulo).toBe('Depende do cliente');
+    expect(x).toEqual({ abertas: 2, atrasadas: 0, comDivergencia: 0, doCliente: 1, proximoVencimento: '2026-12-10', dias: 3 });
   });
 
-  it('atrasadas e divergências entram no resumo; a cor vem do status mais grave', () => {
+  it('rotina atrasada conta também como "do cliente"; o vencimento que já passou aparece com os dias negativos', () => {
     const x = resumoEmpresa(
       [
-        r({ status: 'AGUARDANDO_CLIENTE', atraso: 'CLIENTE', vencimentoFiscal: '2026-12-01T00:00:00.000Z' }),
+        r({ status: 'AGUARDANDO_CLIENTE', atraso: 'CLIENTE', vencimentoFiscal: '2026-12-04T00:00:00.000Z' }),
         r({ status: 'EM_ANDAMENTO', divergenciasAbertas: 1, divergenciaMaisGrave: 'CRITICA', vencimentoFiscal: '2026-12-15T00:00:00.000Z' }),
-        r({ status: 'DISPONIVEL', vencimentoFiscal: '2026-12-09T00:00:00.000Z' }),
+        r({ status: 'DISPONIVEL', vencimentoFiscal: '2026-12-01T00:00:00.000Z' }),
       ],
       hoje,
     );
-    expect(x.texto).toBe('3 rotinas · 1 atrasada · 1 com divergência · 1 pendente do cliente · vence 15/12');
-    expect(x.pior.chave).toBe('ATRASADA');
-    expect(x.atrasadas).toBe(1);
+    expect(x).toEqual({ abertas: 2, atrasadas: 1, comDivergencia: 1, doCliente: 1, proximoVencimento: '2026-12-04', dias: -3 });
   });
 
-  it('tudo concluído e uma rotina só (singular)', () => {
-    expect(resumoEmpresa([r({ status: 'RECEBIMENTO_CONFIRMADO', vencimentoFiscal: '2026-12-20T00:00:00.000Z' })], hoje).texto).toBe('1 rotina · tudo concluído');
-    expect(resumoEmpresa([r({ status: 'PROGRAMADO', prazoInterno: '2026-12-07T00:00:00.000Z' })], hoje).texto).toBe('1 rotina · vence 07/12');
+  it('divergência só informativa não vira etiqueta', () => {
+    expect(resumoEmpresa([r({ divergenciasAbertas: 2, divergenciaMaisGrave: 'INFORMATIVA' })], hoje).comDivergencia).toBe(0);
+  });
+
+  it('tudo concluído: sem data; sem vencimento fiscal, vale o prazo interno', () => {
+    expect(resumoEmpresa([r({ status: 'RECEBIMENTO_CONFIRMADO', vencimentoFiscal: '2026-12-20T00:00:00.000Z' })], hoje)).toMatchObject({ abertas: 0, proximoVencimento: null, dias: null });
+    expect(resumoEmpresa([r({ status: 'PROGRAMADO', prazoInterno: '2026-12-07T00:00:00.000Z' })], hoje)).toMatchObject({ abertas: 1, proximoVencimento: '2026-12-07', dias: 0 });
   });
 });

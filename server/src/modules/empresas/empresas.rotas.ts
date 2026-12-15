@@ -8,6 +8,7 @@ import { MENSAGEM_NUMERO_GRUPO, NUMERO_GRUPO_MAXIMO } from '../../../../shared/g
 import { exigirEmpresaVisivel, podeOperarEmpresa, restritoACarteira } from '../acesso/acesso.service';
 import { prisma } from '../../lib/prisma';
 import * as empresas from './empresas.service';
+import { comSituacao } from './situacaoEmpresas.service';
 import * as importacao from './importacao.service';
 import * as responsabilidade from './responsabilidade.service';
 import { receberArquivo } from '../arquivos/upload';
@@ -87,12 +88,18 @@ rotasEmpresasInterno.get('/empresas', requireCap('empresa.visualizar'), async (r
       minhaCarteira: zBoolQuery,
       /** Agrupa por grupo empresarial (grupos em ordem alfabética, "Sem grupo" por último) */
       agrupar: zBoolQuery,
+      /** D328 — 'urgencia': atrasadas primeiro, depois o vencimento mais próximo (a ordem padrão da tela) */
+      ordenar: z.enum(['empresa', 'urgencia']).optional(),
+      /** D328 — traz em `situacao` as rotinas em aberto de cada empresa da página */
+      comSituacao: zBoolQuery,
     }),
     req.query,
   );
   // D252: o Fiscal fica sempre na própria carteira; o filtro de responsável é só de Gestor e Administrador
-  if (restritoACarteira(req)) f.responsavelId = undefined;
-  res.json(await empresas.listarEmpresas(f, req.auth!.usuario, !restritoACarteira(req)));
+  const restrito = restritoACarteira(req);
+  if (restrito) f.responsavelId = undefined;
+  const pagina = await empresas.listarEmpresas(f, req.auth!.usuario, !restrito);
+  res.json(f.comSituacao ? { ...pagina, itens: await comSituacao(pagina.itens, restrito ? req.auth!.usuario.id : null) } : pagina);
 });
 
 /** D313 — sugestões da busca: empresas (nome, CNPJ ou número) e grupos ("G54" ou nome), só do que a pessoa já pode ver. */

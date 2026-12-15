@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ChangeEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { CheckCircle2, FolderInput, Scale, Send, X } from 'lucide-react';
@@ -10,7 +10,7 @@ import { useCompetencias, chave } from '../../lib/competencias';
 import { Botao, CabecalhoPagina, Carregando, Checkbox, EstadoErro, EstadoVazio, Paginacao, TabelaResponsiva, Dica, PainelFiltros } from '../../components/ui';
 import { OpcoesCompetencia } from '../../components/situacaoCompetencia';
 import { ModalDisponibilizarLote } from '../../components/entregas';
-import { CelulasRotinaSimples, ListaPorEmpresa } from '../../components/listaPorEmpresa';
+import { CelulasRotinaSimples, empresasDasRotinas, ListaEmpresas } from '../../components/listaEmpresas';
 import { CartaoIndicador, type CorIndicador } from '../../components/indicador';
 import { BotaoVerMais, useGestao, usePerfilGestor, useRecolhida } from '../../components/verMais';
 import { BuscaEmpresas } from '../../components/busca';
@@ -112,7 +112,8 @@ export function Painel() {
 
   const { data, isLoading, error, refetch, isFetching } = useQuery({
     queryKey: ['interno', 'painel', f, minhaCarteira, pagina, agrupar],
-    queryFn: () => api.get<RespostaPainel>(`/interno/painel${qs({ ...f, minhaCarteira: minhaCarteira ? 'true' : '', agrupar: agrupar ? 'true' : '', pagina, porPagina })}`),
+    // D328 — sem escolha, o mais urgente vem primeiro
+    queryFn: () => api.get<RespostaPainel>(`/interno/painel${qs({ ...f, ordenar: f.ordenar || 'urgencia', minhaCarteira: minhaCarteira ? 'true' : '', agrupar: agrupar ? 'true' : '', pagina, porPagina })}`),
     placeholderData: (anterior) => anterior,
   });
   const alternarSelecao = (id: string) =>
@@ -123,23 +124,21 @@ export function Painel() {
       return n;
     });
   const prontas = (data?.itens ?? []).filter((l) => l.prontasParaEnvio > 0);
-  const caixaSelecionarPagina = (
-    <input
-      type="checkbox"
-      aria-label="Selecionar as rotinas desta página com documento pronto"
-      checked={prontas.length > 0 && prontas.every((l) => selecionadas.has(l.id))}
-      onChange={(e) =>
-        setSelecionadas((atual) => {
-          const n = new Set(atual);
-          for (const l of prontas) {
-            if (e.target.checked) n.add(l.id);
-            else n.delete(l.id);
-          }
-          return n;
-        })
-      }
-    />
-  );
+  const rotuloSelecionarPagina = 'Selecionar as rotinas desta página com documento pronto';
+  const selecionarPagina = {
+    checked: prontas.length > 0 && prontas.every((l) => selecionadas.has(l.id)),
+    onChange: (e: ChangeEvent<HTMLInputElement>) => {
+      const marcar = e.target.checked;
+      setSelecionadas((atual) => {
+        const n = new Set(atual);
+        for (const l of prontas) {
+          if (marcar) n.add(l.id);
+          else n.delete(l.id);
+        }
+        return n;
+      });
+    },
+  };
 
   const definir = (mudancas: Partial<Record<(typeof PARAMS)[number], string>>) => {
     const novo = new URLSearchParams(sp);
@@ -320,7 +319,8 @@ export function Painel() {
           <label className="inline-flex items-center gap-2 text-sm text-texto">
             Ordenar por
             <select className="campo-input w-36 py-1" value={f.ordenar} onChange={(e) => definir({ ordenar: e.target.value })}>
-              <option value="">Empresa</option>
+              <option value="">Mais urgente</option>
+              <option value="empresa">Empresa</option>
               <option value="prazo">Prazo interno</option>
               <option value="vencimento">Vencimento</option>
             </select>
@@ -414,12 +414,13 @@ export function Painel() {
         ) : (
           <>
             {agrupar ? (
-              <ListaPorEmpresa
+              <ListaEmpresas
                 key={`${sp.toString()}|${pagina}`}
-                itens={data.itens}
+                empresas={empresasDasRotinas(data.itens)}
                 mostrarResponsavel={mostrarResponsavel}
-                selecao={podeDisponibilizar ? { selecionadas, alternar: alternarSelecao } : undefined}
-                cabecalhoSelecao={caixaSelecionarPagina}
+                parcial={!!reconciliacao || filtrosEmUso.some((x) => !['busca', 'regime', 'minhaCarteira', 'semMovimento'].includes(x.chave))}
+                selecaoRotinas={podeDisponibilizar ? { selecionadas, alternar: alternarSelecao } : undefined}
+                acoes={podeDisponibilizar && prontas.length > 0 && <Checkbox rotulo={rotuloSelecionarPagina} {...selecionarPagina} />}
                 titulo={
                   gestao ? (
                     <span className="text-sm text-texto-secundario" data-testid="total-painel">
@@ -433,7 +434,11 @@ export function Painel() {
                 <table className="tabela">
                   <thead>
                     <tr>
-                      {podeDisponibilizar && <th className="w-8">{caixaSelecionarPagina}</th>}
+                      {podeDisponibilizar && (
+                        <th className="w-8">
+                          <input type="checkbox" aria-label={rotuloSelecionarPagina} {...selecionarPagina} />
+                        </th>
+                      )}
                       <th>Empresa</th>
                       <th>Rotina</th>
                       {mostrarResponsavel && <th>Responsável</th>}

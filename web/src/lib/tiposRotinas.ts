@@ -138,7 +138,7 @@ export interface LinhaPainel {
   id: string;
   status: StatusRotina;
   /** `numero`: D260 — número interno da empresa no escritório */
-  empresa: { id: string; numero?: string | null; razaoSocial: string; nomeFantasia: string | null; cnpj: string; regime: string; /** D314 */ grupo?: GrupoComNumero | null };
+  empresa: { id: string; numero?: string | null; razaoSocial: string; nomeFantasia: string | null; cnpj: string; regime: string; /** D314 */ grupo?: GrupoComNumero | null; /** D328 */ responsavelFiscal?: { id: string; nome: string } | null };
   rotina: { id: string; nome: string; codigo: string };
   competencia: string;
   responsavel: { id: string; nome: string } | null;

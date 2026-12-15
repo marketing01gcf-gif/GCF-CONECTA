@@ -157,6 +157,11 @@ export function filtroCarteira(usuarioId: string, visualizaTudo: boolean) {
   };
 }
 
+/** Rotinas visíveis a quem NÃO vê toda a carteira: as suas ou de empresas sob sua responsabilidade. */
+export function filtroCarteiraRotina(usuarioId: string): Prisma.RotinaCompetenciaWhereInput {
+  return { OR: [{ responsavelId: usuarioId }, { empresa: { responsavelFiscalId: usuarioId } }] };
+}
+
 /**
  * D317 — filtro "Responsável": quem responde pela rotina ou, quando ela não tem responsável próprio, pela empresa. Cada
  * rotina conta para uma pessoa só (a mesma regra da tabela "Carteiras dos fiscais"), então os números somam sem repetir.

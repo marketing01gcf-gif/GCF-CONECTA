@@ -53,10 +53,8 @@ export async function vencimentos(
   const [atrasadas, vencemHoje, proximos] = await Promise.all(FAIXAS_VENCIMENTO.map((k) => prisma.rotinaCompetencia.count({ where: { AND: [doEscopo, faixas[k]] } })));
   // Lista: a faixa escolhida, ou as três juntas
   const where: Prisma.RotinaCompetenciaWhereInput = { AND: [doEscopo, f.faixa ? faixas[f.faixa] : { OR: FAIXAS_VENCIMENTO.map((k) => faixas[k]) }] };
-  const pagina = await paginarPorEmpresa(where, f.pagina, f.porPagina, {
-    ordenar: 'prazo',
-    ordemDentro: [{ prazoInterno: 'asc' }, { vencimentoFiscal: 'asc' }, { tipoRotina: { ordem: 'asc' } }],
-  });
+  // D328 — primeiro o mais urgente, como no Painel e em Empresas
+  const pagina = await paginarPorEmpresa(where, f.pagina, f.porPagina, 'urgencia');
   const calendario = await calendariosPara(pagina.itens.map((r) => r.vencimentoFiscal));
   const semMovimento = await empresasComAlerta();
   return {

@@ -128,8 +128,8 @@ export function paresDoTema(series: string[], tema: NomeTema = 'escuro'): Par[] 
   }
   // O azul-claro não passa em texto no tema claro: só ícone e detalhe ao lado de um texto, sobre a superfície
   pares.push({ frente: 'detalhe', fundo: 'superficie', minimo: 3, uso: 'ícone de detalhe ao lado do texto' });
-  // D282 — CNPJ · regime na linha da empresa (classe .dado-empresa), sobre os planos e na linha selecionada
-  for (const fundo of [...PLANOS, 'destaque-suave']) pares.push({ frente: 'texto-dado', fundo, minimo: 4.5, uso: 'CNPJ e regime da empresa' });
+  // D282 — CNPJ · regime ao lado do nome da empresa (classe .dado-empresa), sobre os planos e na linha selecionada
+  for (const fundo of [...PLANOS, 'destaque-suave']) pares.push({ frente: 'texto-dado', fundo, minimo: 4.5, uso: 'CNPJ e regime da empresa (fichas e telas do cliente)' });
   pares.push({ frente: 'destaque-texto-hover', fundo: 'superficie', minimo: 4.5, uso: 'link em foco/hover' });
   pares.push({ frente: 'destaque-texto', fundo: 'destaque-suave', minimo: 4.5, uso: 'selo da marca, opção ativa' });
   pares.push({ frente: 'texto', fundo: 'destaque-suave', minimo: 4.5, uso: 'linha/opção selecionada' });
@@ -163,12 +163,12 @@ export function paresDoTema(series: string[], tema: NomeTema = 'escuro'): Par[] 
   pares.push({ frente: 'destaque-texto-hover', fundo: 'cabecalho-tabela', minimo: 4.5, uso: 'link/ação no cabeçalho (hover)' });
   pares.push({ frente: 'foco', fundo: 'cabecalho-tabela', minimo: 3, uso: 'contorno de foco no cabeçalho' });
   pares.push({ frente: 'borda-campo', fundo: 'cabecalho-tabela', minimo: 3, uso: 'caixa de seleção no cabeçalho de tabela' });
-  // Sub-linhas das tabelas que expandem (rotinas abertas debaixo da empresa), parada e com o mouse em cima
+  // D328 — rotinas da empresa aberta (listaEmpresas), paradas e com o mouse em cima
   for (const fundo of ['subnivel', 'subnivel-hover']) {
-    const estado = fundo === 'subnivel' ? 'sub-linha' : 'sub-linha (hover)';
-    pares.push({ frente: 'texto', fundo, minimo: 4.5, uso: `${estado}: datas e responsável` });
-    pares.push({ frente: 'texto-secundario', fundo, minimo: 4.5, uso: `${estado}: competência, ícone de detalhes` });
-    pares.push({ frente: 'texto-terciario', fundo, minimo: 4.5, uso: `${estado}: "—" sem responsável` });
+    const estado = fundo === 'subnivel' ? 'rotina da empresa aberta' : 'rotina da empresa aberta (hover)';
+    pares.push({ frente: 'texto', fundo, minimo: 4.5, uso: `${estado}: datas e dados da empresa` });
+    pares.push({ frente: 'texto-secundario', fundo, minimo: 4.5, uso: `${estado}: cabeçalho, competência e ícone de detalhes` });
+    pares.push({ frente: 'texto-terciario', fundo, minimo: 4.5, uso: `${estado}: "—"` });
     pares.push({ frente: 'destaque-texto', fundo, minimo: 4.5, uso: `${estado}: link da rotina` });
     pares.push({ frente: 'destaque-texto-hover', fundo, minimo: 4.5, uso: `${estado}: link da rotina (hover)` });
     pares.push({ frente: 'atencao', fundo, minimo: 3, uso: `${estado}: ícone de alerta de vencimento` });
@@ -179,14 +179,13 @@ export function paresDoTema(series: string[], tema: NomeTema = 'escuro'): Par[] 
   pares.push({ frente: 'sobre-menu-ativo', fundo: 'menu-ativo', minimo: 4.5, uso: 'item ativo do menu (texto e ícone)' });
   pares.push({ frente: 'menu-marca', fundo: 'menu', minimo: 4.5, uso: 'título de seção do menu' });
   pares.push({ frente: 'menu-marca', fundo: 'menu-ativo', minimo: 3, uso: 'barrinha do item ativo do menu' });
-  // Linha da empresa (listaPorEmpresa)
+  // D328 — linha-cartão da empresa (listaEmpresas). As etiquetas têm fundo próprio (pares de STATUS, acima)
   for (const fundo of ['linha-empresa', 'linha-empresa-hover']) {
     const estado = fundo === 'linha-empresa' ? 'linha da empresa' : 'linha da empresa (hover)';
-    pares.push({ frente: 'texto', fundo, minimo: 4.5, uso: `${estado}: nome` });
-    pares.push({ frente: 'texto-dado', fundo, minimo: 4.5, uso: `${estado}: CNPJ · regime` });
-    pares.push({ frente: 'texto-secundario', fundo, minimo: 4.5, uso: `${estado}: resumo e ícones` });
+    pares.push({ frente: 'texto', fundo, minimo: 4.5, uso: `${estado}: nome, responsável e data` });
+    pares.push({ frente: 'texto-secundario', fundo, minimo: 4.5, uso: `${estado}: CNPJ · regime, "em 2 dias" e etiqueta neutra` });
     pares.push({ frente: 'texto-terciario', fundo, minimo: 4.5, uso: `${estado}: "—"` });
-    pares.push({ frente: 'destaque-texto', fundo, minimo: 4.5, uso: `${estado}: abrir a empresa` });
+    pares.push({ frente: 'destaque-texto', fundo, minimo: 4.5, uso: `${estado}: nome com o mouse em cima (link da ficha)` });
     for (const s of STATUS) pares.push({ frente: s, fundo, minimo: 4.5, uso: `${estado}: texto de ${s}` });
     pares.push({ frente: 'borda-campo', fundo, minimo: 3, uso: `${estado}: caixa de seleção` });
   }

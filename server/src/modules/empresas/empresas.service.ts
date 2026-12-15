@@ -9,6 +9,7 @@ import { numeroDoGrupoNaBusca } from '../../../../shared/grupo';
 import { auditar } from '../auditoria/auditoria.service';
 import { exigirResponsavelValido, filtroCarteira } from '../acesso/acesso.service';
 import { vincularSolicitacoesOrfas } from '../vinculos/vinculos.service';
+import { comparadorPorUrgencia } from '../rotinas/urgencia';
 import {
   avaliarConflitos,
   decidirConflito,
@@ -165,7 +166,7 @@ export async function empresasPorResponsavel(ativa?: boolean) {
 }
 
 export async function listarEmpresas(
-  f: { busca?: string; regime?: string; ativa?: boolean; grupoId?: string; semGrupo?: boolean; responsavelId?: string; minhaCarteira?: boolean; agrupar?: boolean; pagina: number; porPagina: number },
+  f: { busca?: string; regime?: string; ativa?: boolean; grupoId?: string; semGrupo?: boolean; responsavelId?: string; minhaCarteira?: boolean; agrupar?: boolean; ordenar?: 'empresa' | 'urgencia'; pagina: number; porPagina: number },
   usuario: { id: string },
   visualizaTudo: boolean,
 ) {
@@ -185,14 +186,24 @@ export async function listarEmpresas(
     responsavelFiscal: { select: { id: true, nome: true } },
     _count: { select: { vinculos: { where: { status: 'APROVADO' } } } },
   } satisfies Prisma.EmpresaInclude;
-  if (f.agrupar) return listarAgrupadas(where, include, f.pagina, f.porPagina);
+  // D328 — "primeiro o que é mais urgente": a ordem sai só das rotinas que a pessoa pode ver
+  const porUrgencia = f.ordenar === 'urgencia' ? await comparadorPorUrgencia(where, visualizaTudo ? null : usuario.id) : null;
+  if (f.agrupar) return listarAgrupadas(where, include, f.pagina, f.porPagina, porUrgencia);
+  // D260 — buscando pelo número, a empresa com esse número exato vem primeiro (o resto segue a ordem pedida)
+  const numeroBuscado = f.busca ? f.busca.trim().toUpperCase() : '';
+  const exata = (e: { numero: string | null }) => Number(!!numeroBuscado && e.numero === numeroBuscado);
+  if (porUrgencia) {
+    const leves = await prisma.empresa.findMany({ where, select: { id: true, numero: true, razaoSocial: true } });
+    leves.sort((a, b) => exata(b) - exata(a) || porUrgencia(a, b) || comparar(a.razaoSocial, b.razaoSocial));
+    const ids = leves.slice((f.pagina - 1) * f.porPagina, f.pagina * f.porPagina).map((e) => e.id);
+    const itens = await prisma.empresa.findMany({ where: { id: { in: ids } }, include });
+    return { itens: itens.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)), total: leves.length, pagina: f.pagina, porPagina: f.porPagina };
+  }
   const [itens, total] = await Promise.all([
     prisma.empresa.findMany({ where, include, orderBy: { razaoSocial: 'asc' }, skip: (f.pagina - 1) * f.porPagina, take: f.porPagina }),
     prisma.empresa.count({ where }),
   ]);
-  // D260 — buscando pelo número, a empresa com esse número exato vem primeiro (o resto segue a razão social)
-  const numeroBuscado = f.busca ? f.busca.trim().toUpperCase() : '';
-  if (numeroBuscado) itens.sort((a, b) => Number(b.numero === numeroBuscado) - Number(a.numero === numeroBuscado));
+  if (numeroBuscado) itens.sort((a, b) => exata(b) - exata(a));
   return { itens, total, pagina: f.pagina, porPagina: f.porPagina };
 }
 
@@ -205,16 +216,16 @@ export function compararGrupos(a: { id: string; nome: string; numero: number | n
 
 /**
  * Lista agrupada por grupo empresarial: grupos na ordem de `compararGrupos`, "Sem grupo" por último e, dentro de cada um,
- * razão social. A ordem é montada com uma consulta leve (id, nome e grupo de todas as empresas do filtro) e só a
+ * a urgência (D328, quando pedida) e a razão social. A ordem é montada com uma consulta leve (id, nome e grupo de todas as empresas do filtro) e só a
  * página pedida é carregada inteira. `grupos` traz, para cada grupo que aparece na página, o total de empresas do
  * filtro nesse grupo (o cabeçalho mostra o total, mesmo quando o grupo continua na página seguinte).
  */
-async function listarAgrupadas(where: Prisma.EmpresaWhereInput, include: Prisma.EmpresaInclude, pagina: number, porPagina: number) {
+async function listarAgrupadas(where: Prisma.EmpresaWhereInput, include: Prisma.EmpresaInclude, pagina: number, porPagina: number, porUrgencia: ((a: { id: string }, b: { id: string }) => number) | null) {
   const leves = await prisma.empresa.findMany({ where, select: { id: true, razaoSocial: true, grupoId: true, grupo: { select: { id: true, nome: true, numero: true } } } });
   leves.sort((a, b) => {
     if (!a.grupo !== !b.grupo) return a.grupo ? -1 : 1;
     const g = a.grupo && b.grupo ? compararGrupos(a.grupo, b.grupo) : 0;
-    return g || comparar(a.razaoSocial, b.razaoSocial);
+    return g || (porUrgencia?.(a, b) ?? 0) || comparar(a.razaoSocial, b.razaoSocial);
   });
   const totais = new Map<string | null, number>();
   for (const e of leves) totais.set(e.grupoId, (totais.get(e.grupoId) ?? 0) + 1);
