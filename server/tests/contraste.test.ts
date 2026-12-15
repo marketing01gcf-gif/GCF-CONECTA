@@ -32,13 +32,14 @@ describe('Temas escuro e claro — contraste (Bloco 8.1; ajustes do supervisor, 
 
   it('telas públicas: textos fora do cartão passam AA mesmo com a rede opaca sob o véu (nos dois temas)', () => {
     const resultado = verificarTemaDoProjeto().filter((r) => r.uso.startsWith('tela pública'));
-    expect(resultado.filter((r) => r.tema === 'escuro').map((r) => r.frente)).toEqual(['destaque', 'texto-secundario', 'texto-terciario', 'selo-marca']);
+    expect(resultado.filter((r) => r.tema === 'escuro').map((r) => r.frente)).toEqual(['destaque-texto', 'texto-secundario', 'selo-marca']);
     // no claro, o selo da logo é branco: o que se confere é o contorno dele
-    expect(resultado.filter((r) => r.tema === 'claro').map((r) => r.frente)).toEqual(['destaque', 'texto-secundario', 'texto-terciario', 'borda-forte']);
-    expect(resultado.every((r) => r.ok && r.minimo === (['selo-marca', 'borda-forte'].includes(r.frente) ? 3 : 4.5))).toBe(true);
-    // sem véu, o pior caso (destaque opaco) não daria leitura ao texto terciário: o véu é necessário
-    const semVeu = verificarContraste({ fundo: '#0b1220', destaque: '#5cb6ff', 'texto-terciario': '#8798b3', 'texto-secundario': '#a9b7cd', 'selo-marca': '#f3f5f8' }, paresTelaPublica({ fundo: '#0b1220', destaque: '#5cb6ff' }, 0.05));
-    expect(semVeu.find((r) => r.frente === 'texto-terciario')?.ok).toBe(false);
+    expect(resultado.filter((r) => r.tema === 'claro').map((r) => r.frente)).toEqual(['destaque-texto', 'texto-secundario', 'borda-campo']);
+    expect(resultado.every((r) => r.ok && r.minimo === (['selo-marca', 'borda-campo'].includes(r.frente) ? 3 : 4.5))).toBe(true);
+    // sem véu, o pior caso (rede opaca) não daria leitura ao texto secundário: o véu é necessário
+    const tokens = lerTemas(readFileSync(path.resolve(process.cwd(), 'web/src/index.css'), 'utf8')).escuro;
+    const semVeu = verificarContraste(tokens, paresTelaPublica(tokens, 0.05));
+    expect(semVeu.find((r) => r.frente === 'texto-secundario')?.ok).toBe(false);
   });
 
   it('aponta par abaixo do mínimo e token inexistente', () => {
@@ -50,8 +51,8 @@ describe('Temas escuro e claro — contraste (Bloco 8.1; ajustes do supervisor, 
   it('todos os pares atendem AA nos DOIS temas (texto 4,5:1; bordas, foco, marcadores e séries 3:1)', () => {
     const resultado = verificarTemaDoProjeto();
     const series = ['serie-1', 'serie-2', 'serie-3'];
-    expect(resultado.filter((r) => r.tema === 'escuro').length).toBe(paresDoTema(series, 'escuro').length + 4);
-    expect(resultado.filter((r) => r.tema === 'claro').length).toBe(paresDoTema(series, 'claro').length + 4);
+    expect(resultado.filter((r) => r.tema === 'escuro').length).toBe(paresDoTema(series, 'escuro').length + 3);
+    expect(resultado.filter((r) => r.tema === 'claro').length).toBe(paresDoTema(series, 'claro').length + 3);
     expect(resultado.filter((r) => !r.ok)).toEqual([]);
     // o texto principal, secundário e terciário são lidos em todos os planos, nos dois temas
     for (const tema of ['escuro', 'claro'])
@@ -60,15 +61,13 @@ describe('Temas escuro e claro — contraste (Bloco 8.1; ajustes do supervisor, 
           expect(resultado.find((r) => r.tema === tema && r.frente === frente && r.fundo === fundo)?.razao).toBeGreaterThanOrEqual(4.5);
     // os temas são de fato diferentes (o claro não é o escuro repetido)
     const fundo = (tema: string) => resultado.find((r) => r.tema === tema && r.fundo === 'fundo')?.corFundo;
-    expect(fundo('escuro')).toBe('#0b1220');
+    expect(fundo('escuro')).toBe('#0f1c28');
     expect(fundo('claro')).not.toBe(fundo('escuro'));
   });
 
-  it('theme-color do index.html acompanha o token fundo do tema escuro (8.2; o do PWA não muda com o tema)', () => {
-    const tokens = lerTemas(readFileSync(path.resolve(process.cwd(), 'web/src/index.css'), 'utf8')).escuro;
+  it('theme-color do index.html continua #0b1220 (é do PWA: não acompanha a paleta nova, D308)', () => {
     const html = readFileSync(path.resolve(process.cwd(), 'web/index.html'), 'utf8');
     const cor = /<meta name="theme-color" content="(#[0-9a-fA-F]{6})"/.exec(html)?.[1]?.toLowerCase();
-    expect(cor).toBe(tokens.fundo);
     expect(cor).toBe('#0b1220');
   });
 });
