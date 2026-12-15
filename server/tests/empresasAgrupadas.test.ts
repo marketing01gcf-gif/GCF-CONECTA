@@ -37,15 +37,15 @@ describe('Empresas — "Agrupar por grupo" (ajustes do supervisor, item 1)', () 
     fiscal = await logar('ana@t.local');
   });
 
-  it('grupos em ordem alfabética (acento não atrapalha), empresas por razão social dentro do grupo e "Sem grupo" por último', async () => {
+  it('grupos sem número em ordem alfabética (acento não atrapalha), empresas por razão social dentro do grupo e "Sem grupo" por último', async () => {
     const r = await gestor.get('/api/interno/empresas?agrupar=true&porPagina=25');
     expect(r.status).toBe(200);
     const l = r.body as Lista;
     expect(l.itens.map((e) => e.razaoSocial)).toEqual(['Charlie Ltda', 'Alfa Ltda', 'Bravo Ltda', 'Avulsa Dois Ltda', 'Avulsa Um Ltda']);
     expect(l.grupos).toEqual([
-      { id: grupos.acai, nome: 'Açaí Participações', total: 1 },
-      { id: grupos.zeta, nome: 'Zeta Holding', total: 2 },
-      { id: null, nome: 'Sem grupo', total: 2 },
+      { id: grupos.acai, nome: 'Açaí Participações', numero: null, total: 1 },
+      { id: grupos.zeta, nome: 'Zeta Holding', numero: null, total: 2 },
+      { id: null, nome: 'Sem grupo', numero: null, total: 2 },
     ]);
     expect(l.total).toBe(5);
     // IE e IM vêm na lista (null quando não informadas; a tela mostra "—")
@@ -60,8 +60,8 @@ describe('Empresas — "Agrupar por grupo" (ajustes do supervisor, item 1)', () 
     expect(p1.itens.map((e) => e.razaoSocial)).toEqual(['Charlie Ltda', 'Alfa Ltda']);
     expect(p2.itens.map((e) => e.razaoSocial)).toEqual(['Bravo Ltda', 'Avulsa Dois Ltda']);
     expect(p2.grupos).toEqual([
-      { id: grupos.zeta, nome: 'Zeta Holding', total: 2 },
-      { id: null, nome: 'Sem grupo', total: 2 },
+      { id: grupos.zeta, nome: 'Zeta Holding', numero: null, total: 2 },
+      { id: null, nome: 'Sem grupo', numero: null, total: 2 },
     ]);
     expect(p2.total).toBe(5);
   });
@@ -69,7 +69,7 @@ describe('Empresas — "Agrupar por grupo" (ajustes do supervisor, item 1)', () 
   it('busca e filtros continuam valendo (e os totais dos grupos seguem o filtro)', async () => {
     const busca = (await gestor.get('/api/interno/empresas?agrupar=true&busca=Avulsa')).body as Lista;
     expect(busca.itens.map((e) => e.razaoSocial)).toEqual(['Avulsa Dois Ltda', 'Avulsa Um Ltda']);
-    expect(busca.grupos).toEqual([{ id: null, nome: 'Sem grupo', total: 2 }]);
+    expect(busca.grupos).toEqual([{ id: null, nome: 'Sem grupo', numero: null, total: 2 }]);
     const doGrupo = (await gestor.get(`/api/interno/empresas?agrupar=true&grupoId=${grupos.zeta}`)).body as Lista;
     expect(doGrupo.itens.map((e) => e.razaoSocial)).toEqual(['Alfa Ltda', 'Bravo Ltda']);
   });
