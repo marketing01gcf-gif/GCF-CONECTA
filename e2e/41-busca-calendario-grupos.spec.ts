@@ -65,8 +65,8 @@ test.describe.serial('Busca com sugestões', () => {
   test('fiscal: nenhuma sugestão de empresa fora da carteira, na tela e na API', async ({ page }) => {
     const gestor = await apiComo(GESTOR);
     const fiscal = await apiComo(FISCAL);
-    const todas = ((await (await gestor.get('/api/interno/empresas?porPagina=100&ativa=')).json()) as { itens: { id: string; razaoSocial: string }[] }).itens;
-    const minhas = new Set(((await (await fiscal.get('/api/interno/empresas?porPagina=100&ativa=')).json()) as { itens: { id: string }[] }).itens.map((e) => e.id));
+    const todas = ((await (await gestor.get('/api/interno/empresas?porPagina=100')).json()) as { itens: { id: string; razaoSocial: string }[] }).itens;
+    const minhas = new Set(((await (await fiscal.get('/api/interno/empresas?porPagina=100')).json()) as { itens: { id: string }[] }).itens.map((e) => e.id));
     const deFora = todas.filter((e) => !minhas.has(e.id));
     expect(deFora.length, 'há empresas fora da carteira').toBeGreaterThan(0);
     for (const e of deFora.slice(0, 6)) {
@@ -291,7 +291,7 @@ test.describe.serial('Grupo pelo número, competências, telefone e responsável
     await expect(campo).toHaveValue('(98) 98888-0000');
     await page.getByRole('button', { name: 'Salvar' }).last().click();
     await expect(page.getByTestId('ficha-telefone')).toContainText('(98) 98888-0000');
-    await expect(page.getByTestId('ficha-telefone').getByRole('link')).toHaveAttribute('href', 'tel:+5598988880000');
+    await expect(page.getByTestId('ficha-telefone')).toHaveAttribute('href', 'tel:+5598988880000');
     await print(page, '359-empresa-ficha-telefone');
   });
 

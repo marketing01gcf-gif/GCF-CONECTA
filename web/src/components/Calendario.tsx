@@ -162,7 +162,10 @@ function PainelDoDia({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   // Última semana do mês ou celular: traz o painel para a tela, sem mexer se ele já aparece inteiro
-  useEffect(() => ref.current?.scrollIntoView({ block: 'nearest' }), []);
+  // Com chaves: no Chrome recente o scrollIntoView devolve uma Promise, que o React tomaria por função de limpeza (erro ao fechar)
+  useEffect(() => {
+    ref.current?.scrollIntoView({ block: 'nearest' });
+  }, []);
   return (
     <div ref={ref} id={id} role="region" aria-label={`Eventos de ${rotulo}`} data-testid="painel-dia" style={{ order: ordem }} className="painel-dia col-span-7 scroll-mt-20 scroll-mb-24 border-b border-borda border-l-[3px] border-l-destaque bg-destaque-suave/40">
       <div className="flex items-center justify-between gap-2 px-3 py-1.5 sm:px-4">
