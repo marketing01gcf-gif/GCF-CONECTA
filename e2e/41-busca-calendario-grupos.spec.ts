@@ -60,6 +60,26 @@ test.describe.serial('Busca com sugestões', () => {
     await expect(page.getByTestId('tabela-empresas')).not.toContainText('Empresa Alfa');
   });
 
+  test('gestor: abrir a empresa logo depois de digitar leva à ficha, sem voltar para a lista', async ({ page }) => {
+    await entrar(page, GESTOR);
+    await page.goto('/interno/empresas');
+    // Ficha lenta para carregar: a lista ainda está montada quando a busca iria para a URL (300 ms depois da tecla)
+    await page.route('**/assets/EmpresaFicha-*.js', async (rota) => {
+      await new Promise((r) => setTimeout(r, 1000));
+      await rota.continue();
+    });
+    await caixaDeBusca(page).fill('Alfa');
+    await page.keyboard.press('Enter');
+    await page.getByRole('link', { name: /^Empresa Alfa/ }).first().click();
+    await expect(page.getByTestId('cabecalho-empresa')).toContainText('CNPJ');
+    await expect(page).toHaveURL(/\/interno\/empresas\/[^/?]+$/);
+    // "Voltar" continua na lista, e a busca que fica parada ainda vai para a URL
+    await page.goBack();
+    await expect(page).toHaveURL(/\/interno\/empresas$/);
+    await caixaDeBusca(page).fill('Beta');
+    await expect(page).toHaveURL(/\/interno\/empresas\?busca=Beta$/);
+  });
+
   test('fiscal: nenhuma sugestão de empresa fora da carteira, na tela e na API', async ({ page }) => {
     const gestor = await apiComo(GESTOR);
     const fiscal = await apiComo(FISCAL);

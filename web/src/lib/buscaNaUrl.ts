@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 
 const ESPERA_MS = 300;
 
@@ -14,6 +14,8 @@ export function useBuscaNaUrl(ligada: boolean): [string, (valor: string) => void
   const gravada = useRef(naUrl);
   const gravar = useRef(setSp);
   gravar.current = setSp;
+  const tela = useRef('');
+  tela.current = useLocation().pathname;
 
   // A URL mudou por fora (voltar do navegador, menu, "Limpar filtros"): a caixa acompanha
   useEffect(() => {
@@ -25,6 +27,8 @@ export function useBuscaNaUrl(ligada: boolean): [string, (valor: string) => void
   useEffect(() => {
     if (!ligada || busca === gravada.current) return;
     const espera = setTimeout(() => {
+      // A pessoa já abriu outra página, que ainda está carregando: gravar agora a traria de volta para a lista
+      if (window.location.pathname !== tela.current) return;
       gravada.current = busca;
       gravar.current(
         (atual) => {
