@@ -55,7 +55,7 @@ export interface FiltrosGuiasImportadas {
   rotinaId?: string;
   loteId?: string;
   empresaId?: string;
-  /** D317 — só as guias deste responsável (Gestor e Administrador) */
+  /** D317 — só as guias deste responsável (Administrador) */
   responsavelId?: string;
 }
 

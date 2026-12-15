@@ -110,7 +110,7 @@ export interface FiltrosConferencia {
   motivo?: MotivoConferencia;
   busca?: string;
   minhaCarteira?: boolean;
-  /** D317 — só os itens deste responsável (Gestor e Administrador) */
+  /** D317 — só os itens deste responsável (Administrador) */
   responsavelId?: string;
   pagina: number;
   porPagina: number;
@@ -125,7 +125,7 @@ async function idsCarteira(usuarioId: string) {
  * Itens da conferência na carteira (D252):
  * - item ligado a rotina segue a rotina (como no painel);
  * - item com empresa e sem rotina segue a empresa;
- * - item sem empresa reconhecida (ex.: CNPJ não cadastrado): Gestor e Administrador veem todos ("do escritório");
+ * - item sem empresa reconhecida (ex.: CNPJ não cadastrado): o Administrador vê todos ("do escritório", D320);
  *   o Fiscal vê só os dos lotes que ele mesmo enviou.
  */
 export async function filtroItensDaCarteira(usuarioId: string, visualizaTudo: boolean): Promise<Prisma.ItemConferenciaWhereInput> {
@@ -231,7 +231,7 @@ export async function opcoesVinculo(empresaId: string, competencia?: { ano: numb
 
 /**
  * O usuário opera o item? (D252) Item de rotina segue a rotina; com empresa e sem rotina, a empresa; sem empresa,
- * Gestor e Administrador operam todos e o Fiscal só os dos lotes que ele mesmo enviou.
+ * o Administrador opera todos (D320; antes, também o Gestor) e o Fiscal só os dos lotes que ele mesmo enviou.
  */
 async function podeOperarItem(req: Request, item: { empresaId: string | null; rotinaCompetenciaId: string | null; loteId: string | null }) {
   const usuario = req.auth!.usuario;

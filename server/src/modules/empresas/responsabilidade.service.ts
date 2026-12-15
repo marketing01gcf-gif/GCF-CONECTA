@@ -2,7 +2,7 @@ import type { Request } from 'express';
 import { prisma, type Tx } from '../../lib/prisma';
 import { AppError, erro } from '../../lib/erros';
 import { auditar } from '../auditoria/auditoria.service';
-import { filtroCarteira } from '../acesso/acesso.service';
+import { exigirResponsavelValido, filtroCarteira } from '../acesso/acesso.service';
 
 /**
  * Responsabilidade por grupo empresarial (Bloco 1).
@@ -446,11 +446,7 @@ export async function definirResponsavelGrupo(
     },
   });
   if (!grupo) throw erro.naoEncontrado('Grupo não encontrado.');
-  let novo: { id: string; nome: string } | null = null;
-  if (novoId) {
-    novo = await prisma.usuario.findFirst({ where: { id: novoId, tipo: 'INTERNO', status: 'ATIVO' }, select: { id: true, nome: true } });
-    if (!novo) throw erro.requisicao('Responsável fiscal inválido.');
-  }
+  const novo = novoId ? await exigirResponsavelValido(novoId) : null;
 
   const divergentes = novoId && !opcoes.aplicarEmpresas ? grupo.empresas.filter((e) => e.responsavelFiscalId !== novoId) : [];
   let decisao: DecisaoConflito = { tipo: 'NENHUM' };

@@ -8,6 +8,7 @@ import { cnpjValido, formatarCnpj, normalizarCnpj } from '../../../../shared/cnp
 import { MENSAGEM_NUMERO_EMPRESA, REGEX_NUMERO_EMPRESA, REGIMES, UFS, normalizarNumeroEmpresa, type Regime } from '../../../../shared/dominio';
 import { normalizarTelefone, telefoneValido } from '../../../../shared/telefone';
 import { grupoPorExtenso, lerGrupoDaPlanilha } from '../../../../shared/grupo';
+import { PERFIS_QUE_OPERAM } from '../acesso/capacidades';
 import { auditar } from '../auditoria/auditoria.service';
 import { montarBusca } from './empresas.service';
 import { vincularSolicitacoesOrfas } from '../vinculos/vinculos.service';
@@ -254,8 +255,8 @@ export interface ContextoImportacao {
 }
 
 export async function validarLinhas(linhas: LinhaBruta[], ctx: ContextoImportacao = { podeDividir: false }): Promise<LinhaValidada[]> {
-  const equipe = await prisma.usuario.findMany({ where: { tipo: 'INTERNO', status: 'ATIVO' }, select: { id: true, email: true } });
-  const porEmail = new Map(equipe.map((u) => [u.email, u.id]));
+  const equipe = await prisma.usuario.findMany({ where: { tipo: 'INTERNO', status: 'ATIVO' }, select: { id: true, email: true, perfilInterno: true } });
+  const porEmail = new Map(equipe.map((u) => [u.email, u]));
   const cnpjs = linhas.map((l) => normalizarCnpj(l.cnpj ?? '')).filter(Boolean);
   const existentesLista = await prisma.empresa.findMany({ where: { cnpj: { in: cnpjs } }, select: { id: true, cnpj: true, responsavelFiscalId: true, grupoId: true } });
   const existentes = new Set(existentesLista.map((e) => e.cnpj));
@@ -298,8 +299,11 @@ export async function validarLinhas(linhas: LinhaBruta[], ctx: ContextoImportaca
     let responsavelFiscalId: string | null = null;
     const email = (l.responsavelEmail ?? '').trim().toLowerCase();
     if (email) {
-      responsavelFiscalId = porEmail.get(email) ?? null;
-      if (!responsavelFiscalId) avisos.push(`Responsável "${email}" não encontrado na equipe — ficará sem responsável`);
+      const pessoa = porEmail.get(email);
+      // D324 — o Gestor não responde por carteira: a linha entra, e o responsável fica como está
+      if (!pessoa) avisos.push(`Responsável "${email}" não encontrado na equipe — ficará sem responsável`);
+      else if (!(PERFIS_QUE_OPERAM as string[]).includes(pessoa.perfilInterno ?? '')) avisos.push(`"${email}" é do perfil Gestor e não pode ser responsável: informe um Fiscal`);
+      else responsavelFiscalId = pessoa.id;
     }
     const ativaTexto = normalizarBusca(l.ativa ?? '');
     const ativa = !['nao', 'n', 'false', '0', 'inativa', 'inativo'].includes(ativaTexto);

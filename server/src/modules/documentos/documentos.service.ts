@@ -607,7 +607,7 @@ export async function filaAnalise(
  * - documentos pedidos na competência, por tipo de documento: pendentes (PENDENTE + COMPLEMENTO_SOLICITADO),
  *   em análise (EM_ANALISE — a mesma fila de "Aguardando análise", com os envios avulsos do cliente) e recebidos
  *   (ACEITO, inclusive os recebidos fora do portal).
- * Recorte: o Fiscal só a carteira dele (filtroCarteiraRotina, a regra do Painel e da fila); Gestor e Administrador,
+ * Recorte: o Fiscal só a carteira dele (filtroCarteiraRotina, a regra do Painel e da fila); o Administrador,
  * tudo. Competência padrão: a mais recente com rotinas (a mesma do Painel).
  */
 export async function documentosPorTributacao(usuario: { id: string }, visualizaTudo: boolean, competencia?: { ano: number; mes: number }) {

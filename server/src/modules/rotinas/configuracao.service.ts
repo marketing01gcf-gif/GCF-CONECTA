@@ -5,6 +5,7 @@ import { erro } from '../../lib/erros';
 import { normalizarBusca } from '../../lib/texto';
 import type { AjusteDiaUtil, Periodicidade, Regime } from '../../../../shared/dominio';
 import { auditar } from '../auditoria/auditoria.service';
+import { exigirResponsavelValido } from '../acesso/acesso.service';
 import { copiarPadroes } from '../documentos/configuracao.service';
 
 // ─────────── Catálogo (TipoRotina) ───────────
@@ -59,12 +60,6 @@ export interface DadosRotinaEmpresa {
   ativa?: boolean;
 }
 
-async function validarResponsavel(id?: string | null) {
-  if (!id) return;
-  const u = await prisma.usuario.findFirst({ where: { id, tipo: 'INTERNO', status: 'ATIVO' } });
-  if (!u) throw erro.requisicao('Responsável inválido.');
-}
-
 export async function listarRotinasDaEmpresa(empresaId: string) {
   return prisma.rotinaEmpresa.findMany({
     where: { empresaId },
@@ -82,7 +77,7 @@ export async function adicionarRotina(req: Request, empresaId: string, dados: Da
   if (!empresa) throw erro.naoEncontrado('Empresa não encontrada.');
   const tipo = await prisma.tipoRotina.findUnique({ where: { id: dados.tipoRotinaId } });
   if (!tipo) throw erro.requisicao('Tipo de rotina inválido.');
-  await validarResponsavel(dados.responsavelId);
+  if (dados.responsavelId) await exigirResponsavelValido(dados.responsavelId);
   const duplicada = await prisma.rotinaEmpresa.findFirst({
     where: { empresaId, tipoRotinaId: dados.tipoRotinaId, ativa: true, descricao: dados.descricao ?? null },
   });
@@ -99,7 +94,8 @@ export async function adicionarRotina(req: Request, empresaId: string, dados: Da
 export async function atualizarRotinaEmpresa(req: Request, id: string, dados: Partial<DadosRotinaEmpresa>) {
   const atual = await prisma.rotinaEmpresa.findUnique({ where: { id } });
   if (!atual) throw erro.naoEncontrado('Rotina não encontrada.');
-  await validarResponsavel(dados.responsavelId);
+  // D324 — quem já responde pode continuar; um novo responsável precisa ser de quem trabalha nas rotinas
+  if (dados.responsavelId && dados.responsavelId !== atual.responsavelId) await exigirResponsavelValido(dados.responsavelId);
   const { tipoRotinaId: _ignorado, ...permitidos } = dados;
   const r = await prisma.rotinaEmpresa.update({ where: { id }, data: permitidos });
   await auditar({ req, acao: 'rotina_empresa.atualizada', entidade: 'RotinaEmpresa', entidadeId: id, empresaId: atual.empresaId, antes: atual, depois: permitidos });
@@ -117,7 +113,7 @@ export async function atribuirEmLote(
   const tipo = await prisma.tipoRotina.findUnique({ where: { id: dados.tipoRotinaId } });
   if (!tipo) throw erro.requisicao('Tipo de rotina inválido.');
   if (!dados.regime && !dados.empresaIds?.length) throw erro.requisicao('Informe um regime ou selecione as empresas.');
-  await validarResponsavel(dados.responsavelId);
+  if (dados.responsavelId) await exigirResponsavelValido(dados.responsavelId);
 
   const where: Prisma.EmpresaWhereInput = {
     ativa: true,

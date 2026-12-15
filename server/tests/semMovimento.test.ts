@@ -25,7 +25,7 @@ describe('8.11 — empresa sem movimento', () => {
   let C: { id: string; cnpj: string; razaoSocial: string };
   let D: { id: string; cnpj: string; razaoSocial: string };
 
-  const importar = async (conteudo: Buffer, etapa: 'previa' | 'confirmar' = 'confirmar', quem: ClienteHttp = gestor) =>
+  const importar = async (conteudo: Buffer, etapa: 'previa' | 'confirmar' = 'confirmar', quem: ClienteHttp = admin) =>
     quem.upload(`/api/interno/movimento/importacao/${etapa}`, { nome: 'sem_movimento.csv', conteudo });
   const avisos = (usuarioId: string) => prisma.notificacao.count({ where: { usuarioId, titulo: { startsWith: 'Empresa sem movimento' } } });
   const situacao = async (empresaId: string) => (await admin.get(`/api/interno/empresas/${empresaId}/movimento`)).body;
@@ -202,7 +202,8 @@ describe('8.11 — empresa sem movimento', () => {
     }
     expect((await cliente.get(`/api/interno/empresas/${A.id}/movimento`)).status).toBe(403);
     expect((await cliente.upload('/api/interno/movimento/importacao/previa', { nome: 'sem_movimento.csv', conteudo: csv([linha(A, '2026-07')]) })).status).toBe(403);
-    // Fiscal não importa (Gestor e Administrador)
+    // Só o Administrador importa (D320): nem o Fiscal, nem o Gestor
     expect((await importar(csv([linha(A, '2026-07')]), 'previa', ana)).status).toBe(403);
+    expect((await importar(csv([linha(A, '2026-07')]), 'previa', gestor)).status).toBe(403);
   });
 });

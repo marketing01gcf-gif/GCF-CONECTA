@@ -3,7 +3,7 @@ import { prisma } from '../../lib/prisma';
 import { erro } from '../../lib/erros';
 import { hoje } from '../../lib/datas';
 import { chaveCompetencia, descreverPreferencia, rotuloCompetencia, textoAlertaPreferencia, type StatusRotina } from '../../../../shared/dominio';
-import { podeOperarRotina, restritoACarteira } from '../acesso/acesso.service';
+import { exigirResponsavelValido, podeOperarRotina, restritoACarteira } from '../acesso/acesso.service';
 import { filtroCarteiraRotina } from './painel.service';
 import { auditar } from '../auditoria/auditoria.service';
 import { arquivoPublico } from '../arquivos/arquivos.service';
@@ -21,7 +21,7 @@ import { leiturasClienteDaRotina } from '../notificacoes/notificacoes.service';
 
 /**
  * Carrega a rotina para a equipe, aplicando a visibilidade de carteira.
- * Retorna também se o usuário pode OPERAR (alterar status, publicar).
+ * Retorna também se o usuário pode OPERAR (alterar status, publicar). O Gestor vê todas e não opera nenhuma (D319).
  */
 export async function carregarRotinaInterna(req: Request, id: string) {
   const usuario = req.auth!.usuario;
@@ -147,10 +147,8 @@ export async function atualizarRotina(
 export async function alterarResponsavel(req: Request, id: string, responsavelId: string | null) {
   const atual = await prisma.rotinaCompetencia.findUnique({ where: { id } });
   if (!atual) throw erro.naoEncontrado('Rotina não encontrada.');
-  if (responsavelId) {
-    const u = await prisma.usuario.findFirst({ where: { id: responsavelId, tipo: 'INTERNO', status: 'ATIVO' } });
-    if (!u) throw erro.requisicao('Responsável inválido.');
-  }
+  // D324 — quem já responde pode continuar; um novo responsável precisa ser de quem trabalha nas rotinas
+  if (responsavelId && responsavelId !== atual.responsavelId) await exigirResponsavelValido(responsavelId);
   await prisma.rotinaCompetencia.update({ where: { id }, data: { responsavelId } });
   await auditar({ req, acao: 'rotina.responsavel_alterado', entidade: 'RotinaCompetencia', entidadeId: id, empresaId: atual.empresaId, antes: { responsavelId: atual.responsavelId }, depois: { responsavelId } });
 }

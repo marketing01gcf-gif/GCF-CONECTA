@@ -575,7 +575,8 @@ async function exigirLoteAberto(req: Request, loteId: string) {
   const lote = await prisma.loteDocumentos.findUnique({ where: { id: loteId } });
   if (!lote) throw erro.naoEncontrado('Lote não encontrado.');
   const perfil = req.auth!.usuario.perfilInterno;
-  if (lote.enviadoPorId !== req.auth!.usuario.id && perfil !== 'ADMIN' && perfil !== 'GESTOR') throw erro.naoEncontrado('Lote não encontrado.');
+  // Continuar o lote de outra pessoa: só o Administrador (D320)
+  if (lote.enviadoPorId !== req.auth!.usuario.id && perfil !== 'ADMIN') throw erro.naoEncontrado('Lote não encontrado.');
   if (lote.status !== 'ABERTO') throw erro.regra('Este lote já foi concluído. Inicie um novo lote.', 'LOTE_CONCLUIDO');
   return lote;
 }

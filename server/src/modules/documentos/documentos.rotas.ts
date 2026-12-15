@@ -50,13 +50,13 @@ rotasDocumentosInterno.get('/documentos/fila', requireCap('documento.analisar'),
     }),
     req.query,
   );
-  // D252: o Fiscal fica sempre na própria carteira; o filtro de responsável é só de Gestor e Administrador
+  // D252: o Fiscal fica sempre na própria carteira; o filtro de responsável é só do Administrador (o Gestor não abre a fila, D319)
   if (restritoACarteira(req)) f.responsavelId = undefined;
   res.json(await docs.filaAnalise(req.auth!.usuario, !restritoACarteira(req), f));
 });
 
 // Item 4 (tributação) — "Documentos por tributação" (aba da Análise de documentos): a mesma capacidade e o mesmo
-// recorte de carteira da fila (o Fiscal só a carteira dele; Gestor e Administrador, tudo)
+// recorte de carteira da fila (o Fiscal só a carteira dele; o Administrador, tudo)
 rotasDocumentosInterno.get('/documentos/por-tributacao', requireCap('documento.analisar'), async (req, res) => {
   const { competencia } = validar(z.object({ competencia: zCompetencia.optional() }), req.query);
   res.json(await docs.documentosPorTributacao(req.auth!.usuario, !restritoACarteira(req), competencia));
@@ -122,11 +122,11 @@ rotasDocumentosInterno.get('/rotinas-empresa/:id/documentos', requireCap('empres
   }
   res.json(await config.listarExigidos(id));
 });
-rotasDocumentosInterno.post('/rotinas-empresa/:id/documentos', requireCap('rotina.configurar'), async (req, res) => {
+rotasDocumentosInterno.post('/rotinas-empresa/:id/documentos', requireCap('empresa.configurarRotinas'), async (req, res) => {
   const d = validar(z.object({ tipoDocumentoId: zId, obrigatorio: z.boolean().default(true), instrucoes: zTextoOpcional(1000) }), req.body);
   res.status(201).json(await config.adicionarExigido(req, String(req.params.id), d));
 });
-rotasDocumentosInterno.patch('/documentos-exigidos/:id', requireCap('rotina.configurar'), async (req, res) => {
+rotasDocumentosInterno.patch('/documentos-exigidos/:id', requireCap('empresa.configurarRotinas'), async (req, res) => {
   const d = validar(z.object({ obrigatorio: z.boolean().optional(), instrucoes: zTextoOpcional(1000), ativo: z.boolean().optional() }), req.body);
   res.json(await config.atualizarExigido(req, String(req.params.id), d));
 });

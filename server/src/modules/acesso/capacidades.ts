@@ -27,8 +27,12 @@ export const CAPACIDADES_INTERNAS = [
   'empresa.visualizar',
   'empresa.gerenciar',
   'empresa.importar',
+  /** Rotinas e documentos exigidos de UMA empresa, na ficha dela (cadastro): Gestor e Administrador (D319) */
+  'empresa.configurarRotinas',
   'grupo.gerenciar',
+  /** Catálogos: tipos de rotina, tipos de documento e atribuição em lote (somente Administrador desde a D320) */
   'rotina.configurar',
+  /** Abrir competência (somente Administrador desde a D320; a abertura automática continua) */
   'competencia.abrir',
   'rotina.alterarStatus',
   'rotina.reabrir',
@@ -38,7 +42,7 @@ export const CAPACIDADES_INTERNAS = [
   'arquivo.baixar',
   'entrega.publicar',
   'entrega.cancelar',
-  /** Importar a situação das demandas do gestor atual (planilha) */
+  /** Importar a situação das demandas do gestor atual e o "sem movimento" (planilhas): somente Administrador desde a D320 */
   'demanda.importar',
   /** Resolver divergências (o Fiscal, só na própria carteira) */
   'divergencia.resolver',
@@ -98,16 +102,22 @@ const OPERACAO_FISCAL: CapacidadeInterna[] = [
 
 export const CAPACIDADES_POR_PERFIL_INTERNO: Record<PerfilInterno, readonly CapacidadeInterna[]> = {
   ADMIN: [...CAPACIDADES_INTERNAS],
+  /**
+   * D319 — o Gestor acompanha a equipe e o escritório e decide: vê tudo (inclusive os arquivos), cadastra empresas e
+   * grupos e distribui as carteiras. NÃO opera: nada de OPERACAO_FISCAL entra aqui por atacado.
+   */
   GESTOR: [
-    ...OPERACAO_FISCAL,
+    'interno.acessar',
+    'painel.visualizar',
+    'empresa.visualizar',
+    'calendario.visualizar',
+    'arquivo.baixar',
     'carteira.visualizarTudo',
     'carteira.redistribuir',
     'empresa.gerenciar',
     'empresa.importar',
-    'demanda.importar',
+    'empresa.configurarRotinas',
     'grupo.gerenciar',
-    'rotina.configurar',
-    'competencia.abrir',
     // Acessos de clientes e Usuários: Gestor e Administrador (o Fiscal vê quem acessa só na ficha da empresa)
     'vinculo.visualizar',
     'vinculo.revogar',
@@ -116,9 +126,11 @@ export const CAPACIDADES_POR_PERFIL_INTERNO: Record<PerfilInterno, readonly Capa
     'indicadores.visualizar',
     'auditoria.visualizar',
   ],
-  // 'carteira.visualizarTudo' do Fiscal depende da configuração "carteira.fiscalVisualizaTodas"
   FISCAL: OPERACAO_FISCAL,
 };
+
+/** D319 — quem trabalha nas rotinas e, por isso, pode responder por uma carteira (D324): Fiscal e Administrador. */
+export const PERFIS_QUE_OPERAM = (Object.keys(CAPACIDADES_POR_PERFIL_INTERNO) as PerfilInterno[]).filter((p) => CAPACIDADES_POR_PERFIL_INTERNO[p].includes('rotina.alterarStatus'));
 
 export function capacidadesDoPerfilExterno(perfil: string): readonly CapacidadeExterna[] {
   return CAPACIDADES_POR_PERFIL_EXTERNO[perfil as PerfilExterno] ?? [];

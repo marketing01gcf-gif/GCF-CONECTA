@@ -8,6 +8,7 @@ import {
   type CapacidadeExterna,
   capacidadesDoPerfilExterno,
   capacidadesDoPerfilInterno,
+  PERFIS_QUE_OPERAM,
 } from './capacidades';
 
 export interface AcessoEmpresa {
@@ -78,6 +79,24 @@ export function restritoACarteira(req: Request): boolean {
   return !req.auth!.capacidades.has('carteira.visualizarTudo');
 }
 
+type UsuarioInterno = Pick<Usuario, 'id' | 'tipo' | 'perfilInterno'>;
+
+/** O perfil trabalha nas rotinas? O Gestor não: ele acompanha e decide (D319). */
+const perfilOpera = (u: UsuarioInterno) => (PERFIS_QUE_OPERAM as string[]).includes(u.perfilInterno ?? '');
+/** O perfil enxerga o escritório inteiro? (Gestor e Administrador) */
+const perfilVeTudo = (u: UsuarioInterno) => capacidadesDoPerfilInterno(u.perfilInterno).includes('carteira.visualizarTudo');
+
+/**
+ * D324 — quem pode responder por empresa, grupo ou rotina: gente ativa da equipe que trabalha nas rotinas (Fiscal ou
+ * Administrador). O Gestor não opera, então uma carteira no nome dele ficaria sem ninguém para tocar.
+ */
+export async function exigirResponsavelValido(id: string): Promise<{ id: string; nome: string }> {
+  const u = await prisma.usuario.findFirst({ where: { id, tipo: 'INTERNO', status: 'ATIVO' }, select: { id: true, nome: true, perfilInterno: true } });
+  if (!u) throw erro.requisicao('Responsável inválido.');
+  if (!(PERFIS_QUE_OPERAM as string[]).includes(u.perfilInterno ?? '')) throw erro.requisicao(`${u.nome} é do perfil Gestor e não pode ser responsável por carteira. Escolha um Fiscal.`);
+  return { id: u.id, nome: u.nome };
+}
+
 /** D252: empresa fora da carteira não existe para o Fiscal (404, como no isolamento entre empresas). */
 export async function exigirEmpresaVisivel(req: Request, empresaId: string): Promise<void> {
   if (restritoACarteira(req) && !(await podeOperarEmpresa(req.auth!.usuario, empresaId))) throw erro.naoEncontrado('Empresa não encontrada.');
@@ -86,14 +105,15 @@ export async function exigirEmpresaVisivel(req: Request, empresaId: string): Pro
 /**
  * D252: a rotina está na carteira de quem responde por ela ou pela empresa dela — a mesma regra de
  * `filtroCarteiraRotina` (listas). Responder por OUTRA rotina da mesma empresa não basta.
- * Administrador e Gestor operam todas.
+ * O Administrador opera todas; o Gestor não opera nenhuma (D319), só consulta — quem confere a visibilidade é
+ * `restritoACarteira`.
  */
 export async function podeOperarRotina(
-  usuario: Pick<Usuario, 'id' | 'tipo' | 'perfilInterno'>,
+  usuario: UsuarioInterno,
   rotina: { empresaId: string; responsavelId: string | null },
 ): Promise<boolean> {
-  if (usuario.tipo !== 'INTERNO') return false;
-  if (usuario.perfilInterno === 'ADMIN' || usuario.perfilInterno === 'GESTOR') return true;
+  if (usuario.tipo !== 'INTERNO' || !perfilOpera(usuario)) return false;
+  if (perfilVeTudo(usuario)) return true;
   if (rotina.responsavelId === usuario.id) return true;
   const empresa = await prisma.empresa.findUnique({ where: { id: rotina.empresaId }, select: { responsavelFiscalId: true } });
   return !!empresa && empresa.responsavelFiscalId === usuario.id;
@@ -117,9 +137,10 @@ export function filtroArquivoDaCarteira(usuarioId: string): Prisma.ArquivoWhereI
 }
 
 /** D252: o arquivo está na carteira? (mesma regra de `filtroArquivoDaCarteira`, para um arquivo só) */
-export async function arquivoNaCarteira(usuario: Pick<Usuario, 'id' | 'tipo' | 'perfilInterno'>, arquivoId: string): Promise<boolean> {
+export async function arquivoNaCarteira(usuario: UsuarioInterno, arquivoId: string): Promise<boolean> {
   if (usuario.tipo !== 'INTERNO') return false;
-  if (usuario.perfilInterno === 'ADMIN' || usuario.perfilInterno === 'GESTOR') return true;
+  // Consulta (D319): Gestor e Administrador abrem os arquivos do escritório todo
+  if (perfilVeTudo(usuario)) return true;
   const a = await prisma.arquivo.findFirst({ where: { AND: [{ id: arquivoId }, filtroArquivoDaCarteira(usuario.id)] }, select: { empresaId: true } });
   return !!a && (await podeOperarEmpresa(usuario, a.empresaId));
 }
@@ -144,14 +165,14 @@ export function filtroResponsavelRotina(responsavelId: string) {
   return { OR: [{ responsavelId }, { responsavelId: null, empresa: { responsavelFiscalId: responsavelId } }] };
 }
 
-/** O usuário interno pode OPERAR (alterar status, publicar, analisar) nesta empresa? */
+/** O usuário interno pode OPERAR (alterar status, publicar, analisar) nesta empresa? O Gestor, em nenhuma (D319). */
 export async function podeOperarEmpresa(
-  usuario: Pick<Usuario, 'id' | 'tipo' | 'perfilInterno'>,
+  usuario: UsuarioInterno,
   empresaId: string,
   responsavelRotinaId?: string | null,
 ): Promise<boolean> {
-  if (usuario.tipo !== 'INTERNO') return false;
-  if (usuario.perfilInterno === 'ADMIN' || usuario.perfilInterno === 'GESTOR') return true;
+  if (usuario.tipo !== 'INTERNO' || !perfilOpera(usuario)) return false;
+  if (perfilVeTudo(usuario)) return true;
   if (responsavelRotinaId && responsavelRotinaId === usuario.id) return true;
   const empresa = await prisma.empresa.findUnique({
     where: { id: empresaId },

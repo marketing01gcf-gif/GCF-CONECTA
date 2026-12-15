@@ -6,6 +6,7 @@ import type { PerfilInterno, StatusUsuario } from '../../../../shared/dominio';
 import { exigirSenhaForte, gerarHashSenha, gerarSenhaTemporaria } from '../auth/senha';
 import { criarTokenSenha, usuarioPublico } from '../auth/auth.service';
 import { encerrarSessoesDoUsuario } from '../auth/sessao.service';
+import { PERFIS_QUE_OPERAM } from '../acesso/capacidades';
 import { auditar } from '../auditoria/auditoria.service';
 import { enviarEmailDireto } from '../notificacoes/canais';
 import { redefinirMfaDeUsuario } from '../auth/mfa.service';
@@ -48,10 +49,10 @@ export async function listarUsuarios(f: {
   };
 }
 
-/** Lista simples de usuários internos ativos (para selects de responsável). */
+/** Lista simples de quem pode responder por uma carteira (para selects de responsável): Fiscal e Administrador ativos (D324). */
 export async function listarEquipe() {
   return prisma.usuario.findMany({
-    where: { tipo: 'INTERNO', status: 'ATIVO' },
+    where: { tipo: 'INTERNO', status: 'ATIVO', perfilInterno: { in: PERFIS_QUE_OPERAM } },
     select: { id: true, nome: true, email: true, perfilInterno: true },
     orderBy: { nome: 'asc' },
   });

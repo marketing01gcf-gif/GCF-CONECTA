@@ -6,12 +6,13 @@ import { ClienteHttp, criarEmpresa, criarUsuario, limparBanco, logar, vincular }
 
 /**
  * Ajustes do supervisor, itens 5 e 6:
- * - tipos de documento numa lista cadastrável (Gestora e Admin), sem voltar ao padrão ao reiniciar;
+ * - tipos de documento numa lista cadastrável (só o Administrador, D320), sem voltar ao padrão ao reiniciar;
  * - pedidos da equipe com prazo; Central do cliente com pedidos pendentes de outras competências, só da própria empresa.
  */
 describe('Tipos de documento cadastráveis e Central de documentos', () => {
   let alfa: { id: string; cnpj: string };
   let beta: { id: string; cnpj: string };
+  let admin: ClienteHttp;
   let gestor: ClienteHttp;
   let fiscal: ClienteHttp;
   let cliAlfa: ClienteHttp;
@@ -24,35 +25,38 @@ describe('Tipos de documento cadastráveis e Central de documentos', () => {
     await limparBanco();
     await garantirCatalogoPadrao();
     await garantirTiposDocumentoPadrao();
+    await criarUsuario({ email: 'admin@gcf.test', tipo: 'INTERNO', perfilInterno: 'ADMIN' });
     await criarUsuario({ email: 'gestor@gcf.test', tipo: 'INTERNO', perfilInterno: 'GESTOR' });
     const uAna = await criarUsuario({ email: 'ana@gcf.test', nome: 'Ana', tipo: 'INTERNO', perfilInterno: 'FISCAL' });
     alfa = await criarEmpresa({ razaoSocial: 'Empresa Alfa', responsavelFiscalId: uAna.id });
     beta = await criarEmpresa({ razaoSocial: 'Empresa Beta', responsavelFiscalId: uAna.id });
     await vincular((await criarUsuario({ email: 'resp@alfa.test' })).id, alfa, 'RESPONSAVEL');
+    admin = await logar('admin@gcf.test');
     gestor = await logar('gestor@gcf.test');
     fiscal = await logar('ana@gcf.test');
     cliAlfa = await logar('resp@alfa.test');
     const tipo = await prisma.tipoRotina.findUniqueOrThrow({ where: { codigo: 'SIMPLES_DAS' } });
-    await gestor.post('/api/interno/rotinas-empresa/lote', { tipoRotinaId: tipo.id, empresaIds: [alfa.id, beta.id] });
-    await gestor.post('/api/interno/competencias/abrir', { competencia: '2026-10' });
-    await gestor.post('/api/interno/competencias/abrir', { competencia: '2026-11' });
+    await admin.post('/api/interno/rotinas-empresa/lote', { tipoRotinaId: tipo.id, empresaIds: [alfa.id, beta.id] });
+    await admin.post('/api/interno/competencias/abrir', { competencia: '2026-10' });
+    await admin.post('/api/interno/competencias/abrir', { competencia: '2026-11' });
     const rotina = (empresaId: string, mes: number) => prisma.rotinaCompetencia.findFirstOrThrow({ where: { empresaId, competencia: { ano: 2026, mes } } });
     rotinaAlfaOut = (await rotina(alfa.id, 10)).id;
     rotinaAlfaNov = (await rotina(alfa.id, 11)).id;
     rotinaBeta = (await rotina(beta.id, 11)).id;
   });
 
-  it('Gestora cadastra e edita tipos; o Fiscal só consulta', async () => {
-    const novo = await gestor.post('/api/interno/tipos-documento', { nome: 'Folha de pagamento', descricao: 'Resumo da folha do mês.' });
+  it('o Administrador cadastra e edita tipos; o Gestor e o Fiscal só consultam', async () => {
+    const novo = await admin.post('/api/interno/tipos-documento', { nome: 'Folha de pagamento', descricao: 'Resumo da folha do mês.' });
     expect(novo.status).toBe(201);
-    expect((await gestor.patch(`/api/interno/tipos-documento/${novo.body.id}`, { nome: 'Resumo da folha de pagamento', descricao: null })).status).toBe(200);
+    expect((await admin.patch(`/api/interno/tipos-documento/${novo.body.id}`, { nome: 'Resumo da folha de pagamento', descricao: null })).status).toBe(200);
     expect((await fiscal.post('/api/interno/tipos-documento', { nome: 'Tentativa do fiscal' })).status).toBe(403);
+    expect((await gestor.post('/api/interno/tipos-documento', { nome: 'Tentativa do gestor' })).status).toBe(403);
     expect((await fiscal.get('/api/interno/tipos-documento')).body.map((t: { nome: string }) => t.nome)).toContain('Resumo da folha de pagamento');
   });
 
   it('a lista não é fixa no código: renomear ou inativar um tipo genérico não volta ao reiniciar', async () => {
     const extratos = await prisma.tipoDocumento.findUniqueOrThrow({ where: { nome: 'Extratos bancários' } });
-    expect((await gestor.patch(`/api/interno/tipos-documento/${extratos.id}`, { nome: 'Extratos de todas as contas', ativo: false })).status).toBe(200);
+    expect((await admin.patch(`/api/interno/tipos-documento/${extratos.id}`, { nome: 'Extratos de todas as contas', ativo: false })).status).toBe(200);
     await garantirTiposDocumentoPadrao(); // o que roda a cada início do servidor
     expect(await prisma.tipoDocumento.findUnique({ where: { nome: 'Extratos bancários' } })).toBeNull();
     expect((await prisma.tipoDocumento.findUniqueOrThrow({ where: { id: extratos.id } })).ativo).toBe(false);
@@ -60,9 +64,9 @@ describe('Tipos de documento cadastráveis e Central de documentos', () => {
 
   it('"Outro documento" (envio avulso do cliente) não pode ser renomeado nem inativado', async () => {
     const outro = await prisma.tipoDocumento.findUniqueOrThrow({ where: { nome: NOME_OUTRO_DOCUMENTO } });
-    expect((await gestor.patch(`/api/interno/tipos-documento/${outro.id}`, { nome: 'Diversos' })).status).toBe(422);
-    expect((await gestor.patch(`/api/interno/tipos-documento/${outro.id}`, { nome: NOME_OUTRO_DOCUMENTO, ativo: false })).status).toBe(422);
-    expect((await gestor.patch(`/api/interno/tipos-documento/${outro.id}`, { nome: NOME_OUTRO_DOCUMENTO, descricao: 'Qualquer outro documento.' })).status).toBe(200);
+    expect((await admin.patch(`/api/interno/tipos-documento/${outro.id}`, { nome: 'Diversos' })).status).toBe(422);
+    expect((await admin.patch(`/api/interno/tipos-documento/${outro.id}`, { nome: NOME_OUTRO_DOCUMENTO, ativo: false })).status).toBe(422);
+    expect((await admin.patch(`/api/interno/tipos-documento/${outro.id}`, { nome: NOME_OUTRO_DOCUMENTO, descricao: 'Qualquer outro documento.' })).status).toBe(200);
   });
 
   it('pedido só com tipo ativo; o prazo não pode ser no passado', async () => {

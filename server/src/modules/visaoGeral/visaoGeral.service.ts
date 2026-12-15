@@ -65,6 +65,7 @@ export async function visaoGeral(usuarioId: string, caps: { visualizaTudo: boole
     vencidasSemPagamento,
     pendentesNoPrazo,
     conferencia,
+    guiasParaConferir,
     anteriores,
     guiasAConferir,
   ] = await Promise.all([
@@ -99,6 +100,8 @@ export async function visaoGeral(usuarioId: string, caps: { visualizaTudo: boole
     prisma.entrega.count({ where: { ...GUIA_VALIDA, pagamentoStatus: 'NAO_INFORMADO', vencimento: { lt: dataHoje }, rotinaCompetencia: escopoRotina } }),
     prisma.entrega.count({ where: { ...GUIA_VALIDA, pagamentoStatus: 'NAO_INFORMADO', OR: [{ vencimento: null }, { vencimento: { gte: dataHoje } }], rotinaCompetencia: escopoRotina } }),
     contarConferencia(usuarioId, carteira, caps.visualizaTudo, f.responsavelId),
+    // D322 — guias importadas aguardando conferência: contadas aqui porque o Gestor não abre a Conferência (só vê o número)
+    prisma.entrega.count({ where: { aguardandoConferencia: true, canceladaEm: null, disponibilizadaEm: null, rotinaCompetencia: escopoRotina } }),
     competencia
       ? prisma.rotinaCompetencia.groupBy({
           by: ['competenciaId'],
@@ -154,6 +157,7 @@ export async function visaoGeral(usuarioId: string, caps: { visualizaTudo: boole
       solicitacoesClientes: { novasGuias: pedidos.length, enviosAvulsos },
       pagamentos: { aConferir, vencidosSemPagamento: vencidasSemPagamento, pendentesNoPrazo },
       conferencia,
+      guiasParaConferir,
     },
     /** Apurações ainda pendentes em competências ANTERIORES à selecionada */
     anteriores: competenciasAnteriores.map((c) => ({ chave: chaveCompetencia(c), rotulo: rotuloCompetencia(c), pendentes: pendentesPorCompetencia.get(c.id) ?? 0 })),

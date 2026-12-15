@@ -11,6 +11,7 @@ import { ClienteHttp, criarEmpresa, criarUsuario, limparBanco, logar, vincular }
  * fazer pedido avulso. A mudança vale para as próximas competências; nas abertas, só se pedirem para aplicar.
  */
 describe('D263–D265 — pedir documentos ao cliente pelo portal', () => {
+  let admin: ClienteHttp;
   let gestor: ClienteHttp;
   let ana: ClienteHttp;
   let cliX: ClienteHttp;
@@ -38,7 +39,7 @@ describe('D263–D265 — pedir documentos ao cliente pelo portal', () => {
     const uy = await criarUsuario({ email: 'cliente@y.test' });
     await vincular(uy.id, y, 'RESPONSAVEL');
 
-    const admin = await logar('admin@gcf.test');
+    admin = await logar('admin@gcf.test');
     gestor = await logar('gestor@gcf.test');
     ana = await logar('ana@gcf.test');
     cliX = await logar('cliente@x.test');
@@ -62,7 +63,7 @@ describe('D263–D265 — pedir documentos ao cliente pelo portal', () => {
   });
 
   it('abrir a competência: desligada, os documentos nascem "recebido fora do portal" e a rotina começa programada', async () => {
-    expect((await gestor.post('/api/interno/competencias/abrir', { competencia: '2026-11' })).status).toBe(200);
+    expect((await admin.post('/api/interno/competencias/abrir', { competencia: '2026-11' })).status).toBe(200);
     const rx = await rotinaDe(ids.x, 2026, 11);
     expect(rx.status).toBe('AGUARDANDO_CLIENTE');
     expect(rx.solicitacoes.length).toBeGreaterThan(0);
@@ -125,7 +126,7 @@ describe('D263–D265 — pedir documentos ao cliente pelo portal', () => {
     expect(r.body.rotinasAjustadas).toBeNull();
     const ry11 = await rotinaDe(ids.y, 2026, 11);
     expect(ry11.solicitacoes.find((s) => s.documentoExigidoId)).toMatchObject({ status: 'ACEITO', recebidoForaPortal: true });
-    await gestor.post('/api/interno/competencias/abrir', { competencia: '2026-12' });
+    await admin.post('/api/interno/competencias/abrir', { competencia: '2026-12' });
     const ry12 = await rotinaDe(ids.y, 2026, 12);
     expect(ry12.status).toBe('AGUARDANDO_CLIENTE');
     expect(ry12.solicitacoes.length).toBeGreaterThan(0);

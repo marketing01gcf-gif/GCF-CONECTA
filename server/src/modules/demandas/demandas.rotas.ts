@@ -41,7 +41,8 @@ rotasGestorFiscal.post('/demandas/importacao/confirmar', requireCap('demanda.imp
 });
 
 // ─── Divergências ───
-rotasGestorFiscal.get('/divergencias', requireCap('painel.visualizar'), async (req, res) => {
+// D319 — a lista é de quem resolve; o Gestor acompanha a quantidade pela Gestão
+rotasGestorFiscal.get('/divergencias', requireCap('divergencia.resolver'), async (req, res) => {
   const f = validar(
     zPaginacao.extend({
       status: z.enum(['ABERTA', 'RESOLVIDA']).default('ABERTA'),
@@ -55,7 +56,7 @@ rotasGestorFiscal.get('/divergencias', requireCap('painel.visualizar'), async (r
     }),
     req.query,
   );
-  // D252: o Fiscal fica sempre na própria carteira; o filtro de responsável é só de Gestor e Administrador
+  // D252: o Fiscal fica sempre na própria carteira; o filtro de responsável é só do Administrador
   if (restritoACarteira(req)) f.responsavelId = undefined;
   res.json(await listarDivergencias(req.auth!.usuario.id, !restritoACarteira(req), f));
 });
@@ -79,7 +80,7 @@ rotasGestorFiscal.get('/conferencia', requireCap('conferencia.operar'), async (r
     }),
     req.query,
   );
-  // D252/D317: o filtro de responsável é só de Gestor e Administrador
+  // D252/D317: o filtro de responsável é só do Administrador
   if (restritoACarteira(req)) f.responsavelId = undefined;
   res.json(await conferencia.listarConferencia(req.auth!.usuario.id, !restritoACarteira(req), f));
 });

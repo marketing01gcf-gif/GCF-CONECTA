@@ -17,15 +17,15 @@ rotasVisaoGeral.get('/visao-geral', requireCap('painel.visualizar'), async (req,
   res.json(await visaoGeral(req.auth!.usuario.id, { visualizaTudo: caps.has('carteira.visualizarTudo'), gestao: caps.has('indicadores.visualizar') }, f));
 });
 
-/** "Minha carteira — o que fazer hoje": sempre só a carteira de quem pede (tela inicial do Fiscal). */
-rotasVisaoGeral.get('/minha-carteira', requireCap('painel.visualizar'), async (req, res) => {
+/** "Minha carteira — o que fazer hoje": sempre só a carteira de quem pede (tela inicial do Fiscal; o Gestor não tem carteira, D324). */
+rotasVisaoGeral.get('/minha-carteira', requireCap('rotina.alterarStatus'), async (req, res) => {
   res.json(await minhaCarteira(req.auth!.usuario.id));
 });
 
 /**
  * Aviso de vencimento (faixa "Atrasadas · Vencem hoje · Vencem nos próximos 3 dias") com a lista agrupada por empresa.
- * O Fiscal vê sempre a própria carteira (como na "Minha carteira"); Gestor e Administrador escolhem: a carteira
- * deles ou o escritório todo (Gestão do escritório).
+ * O Fiscal vê sempre a própria carteira (como na "Minha carteira"); Gestor e Administrador, o escritório todo
+ * (Gestão do escritório) ou só a própria carteira, quando pedem.
  */
 rotasVisaoGeral.get('/vencimentos', requireCap('painel.visualizar'), async (req, res) => {
   const f = validar(

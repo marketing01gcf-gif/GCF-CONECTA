@@ -111,7 +111,7 @@ describe('Bloco 9 — falhas e concorrência', () => {
   });
 
   it('duas pessoas disponibilizando a mesma entrega: uma disponibiliza, a outra recebe aviso claro', async () => {
-    await criarUsuario({ email: 'bia@gcf.test', nome: 'Bia', tipo: 'INTERNO', perfilInterno: 'GESTOR' });
+    await criarUsuario({ email: 'bia@gcf.test', nome: 'Bia', tipo: 'INTERNO', perfilInterno: 'ADMIN' });
     const bia = await logar('bia@gcf.test');
     if ((await prisma.rotinaCompetencia.findUniqueOrThrow({ where: { id: ids.rotina } })).status !== 'EM_ANDAMENTO') {
       expect((await ana.post(`/api/interno/rotinas/${ids.rotina}/status`, { para: 'EM_ANDAMENTO', justificativa: 'Voltar à apuração' })).status).toBe(200);

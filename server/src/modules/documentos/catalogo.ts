@@ -2,7 +2,7 @@ import { prisma } from '../../lib/prisma';
 
 /**
  * Tipos de documento GENÉRICOS de partida, criados só na primeira instalação (tabela vazia). A lista real é
- * cadastrada pela Gestora/Admin em Cadastros → Tipos de documento: o que for renomeado ou inativado lá não volta
+ * cadastrada pelo Administrador em Cadastros → Tipos de documento: o que for renomeado ou inativado lá não volta
  * sozinho ao reiniciar. "Outro documento" é o único garantido sempre (usado no envio avulso do cliente).
  */
 export const TIPOS_DOCUMENTO_PADRAO = [

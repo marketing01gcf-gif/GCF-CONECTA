@@ -228,8 +228,9 @@ describe('Bloco 7 — visão geral (operação e gestão) e painel do cliente', 
       await prisma.entrega.delete({ where: { id: pendente.id } });
     }
 
-    // Gestor e Administrador também podem abrir a tela (só a carteira deles, vazia aqui); cliente não
-    expect((await carteira(gestor)).empresas).toBe(0);
+    // O Administrador também pode abrir a tela (só a carteira dele, vazia aqui); o Gestor não tem carteira (D324) e o cliente não entra
+    expect((await carteira(admin)).empresas).toBe(0);
+    expect((await gestor.get('/api/interno/minha-carteira')).status).toBe(403);
     expect((await respAlfa.get('/api/interno/minha-carteira')).status).toBe(403);
   });
 
@@ -327,13 +328,13 @@ describe('Bloco 7 — visão geral (operação e gestão) e painel do cliente', 
     expect(p.prazos.some((x: { tipo: string }) => x.tipo === 'VENCIMENTO')).toBe(false);
     expect(p.prazos.some((x: { tipo: string }) => x.tipo === 'PRAZO_DOCUMENTOS')).toBe(false); // pedidos da configuração também não
     const tipoDoc = await prisma.tipoDocumento.findFirstOrThrow({ where: { ativo: true } });
-    const pedido = await gestor.post(`/api/interno/rotinas/${ids.dasAlfa}/solicitacoes`, { tipoDocumentoId: tipoDoc.id, titulo: 'Contrato social atualizado', obrigatorio: false, prazo: iso(somarDias(agora, 10)) });
+    const pedido = await admin.post(`/api/interno/rotinas/${ids.dasAlfa}/solicitacoes`, { tipoDocumentoId: tipoDoc.id, titulo: 'Contrato social atualizado', obrigatorio: false, prazo: iso(somarDias(agora, 10)) });
     expect(pedido.status).toBe(201);
     const comPedido = (await respAlfa.get(`/api/cliente/empresas/${ids.alfa}/dashboard`)).body.painel;
     expect(comPedido.prazos).toEqual(expect.arrayContaining([expect.objectContaining({ tipo: 'PRAZO_DOCUMENTOS', rotinaId: ids.dasAlfa, titulo: expect.stringContaining('Contrato social atualizado'), atrasado: false })]));
     expect(comPedido.prazos.every((x: { data: string }) => x.data >= iso(agora))).toBe(true);
     // Sem prazo definido pela equipe, o pedido não entra nos prazos
-    await gestor.post(`/api/interno/rotinas/${ids.dasAlfa}/solicitacoes`, { tipoDocumentoId: tipoDoc.id, titulo: 'Pedido sem prazo', obrigatorio: false });
+    await admin.post(`/api/interno/rotinas/${ids.dasAlfa}/solicitacoes`, { tipoDocumentoId: tipoDoc.id, titulo: 'Pedido sem prazo', obrigatorio: false });
     expect(JSON.stringify((await respAlfa.get(`/api/cliente/empresas/${ids.alfa}/dashboard`)).body.painel.prazos)).not.toContain('Pedido sem prazo');
     expect(p.solicitacoes.pedidos).toEqual([]); // o pedido é da Gama
     expect(JSON.stringify(d.body)).not.toMatch(/Empresa Gama|Empresa Beta|DAS Gama|DAS Beta/);

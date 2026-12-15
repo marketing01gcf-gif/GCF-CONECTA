@@ -7,7 +7,7 @@ import { cnpjValido, normalizarCnpj } from '../../../../shared/cnpj';
 import { normalizarNumeroEmpresa, type Regime } from '../../../../shared/dominio';
 import { numeroDoGrupoNaBusca } from '../../../../shared/grupo';
 import { auditar } from '../auditoria/auditoria.service';
-import { filtroCarteira } from '../acesso/acesso.service';
+import { exigirResponsavelValido, filtroCarteira } from '../acesso/acesso.service';
 import { vincularSolicitacoesOrfas } from '../vinculos/vinculos.service';
 import {
   avaliarConflitos,
@@ -92,11 +92,9 @@ export function filtroBuscaEmpresa(busca?: string): Prisma.EmpresaWhereInput {
   };
 }
 
-export async function validarReferencias(dados: Partial<DadosEmpresa>) {
-  if (dados.responsavelFiscalId) {
-    const r = await prisma.usuario.findFirst({ where: { id: dados.responsavelFiscalId, tipo: 'INTERNO', status: 'ATIVO' } });
-    if (!r) throw erro.requisicao('Responsável fiscal inválido.');
-  }
+/** D324 — `responsavelAtualId`: a ficha envia o formulário inteiro; quem já responde pela empresa não é conferido de novo. */
+export async function validarReferencias(dados: Partial<DadosEmpresa>, responsavelAtualId?: string | null) {
+  if (dados.responsavelFiscalId && dados.responsavelFiscalId !== responsavelAtualId) await exigirResponsavelValido(dados.responsavelFiscalId);
   if (dados.grupoId) {
     const g = await prisma.grupoEmpresarial.findUnique({ where: { id: dados.grupoId } });
     if (!g) throw erro.requisicao('Grupo empresarial inválido.');
@@ -315,7 +313,7 @@ export async function atualizarEmpresa(req: Request | undefined, id: string, ent
     dados.cnpj = cnpj;
   }
   await exigirNumeroLivre(dados.numero, id);
-  await validarReferencias(dados);
+  await validarReferencias(dados, atual.responsavelFiscalId);
   const conflitos = await avaliarConflitos([
     {
       empresaId: id,

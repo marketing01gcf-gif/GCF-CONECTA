@@ -229,10 +229,12 @@ describe('D252 — o Fiscal vê e opera só a própria carteira', () => {
       expect(doBruno.body.itens.map((i: { id: string }) => i.id).sort()).toEqual([ids.rotinaBeta, ids.rotinaMistaBruno].sort());
       const todos = await quem.get('/api/interno/painel?competencia=2026-11&porPagina=100');
       expect(todos.body.total).toBe(4);
+      // D324 — a lista de responsáveis traz quem trabalha nas rotinas (Administrador, Ana e Bruno), sem o Gestor
       const equipe = await quem.get('/api/interno/equipe');
-      expect(equipe.body.length).toBeGreaterThanOrEqual(4);
-      const conferencia = await quem.get('/api/interno/conferencia');
-      expect(conferencia.body.itens).toHaveLength(2);
+      expect(equipe.body.map((u: { perfilInterno: string }) => u.perfilInterno).sort()).toEqual(['ADMIN', 'FISCAL', 'FISCAL']);
     }
+    // D320 — os itens sem empresa da Conferência são do Administrador; o Gestor não entra na Conferência
+    expect((await admin.get('/api/interno/conferencia')).body.itens).toHaveLength(2);
+    expect((await gestor.get('/api/interno/conferencia')).status).toBe(403);
   });
 });

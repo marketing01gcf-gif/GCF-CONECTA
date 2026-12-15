@@ -61,10 +61,10 @@ rotasRotinasInterno.get('/empresas/:empresaId/rotinas', requireCap('empresa.visu
   const eu = req.auth!.usuario.id;
   res.json(empresa?.responsavelFiscalId === eu ? rotinas : rotinas.filter((r) => r.responsavelId === eu));
 });
-rotasRotinasInterno.post('/empresas/:empresaId/rotinas', requireCap('rotina.configurar'), async (req, res) => {
+rotasRotinasInterno.post('/empresas/:empresaId/rotinas', requireCap('empresa.configurarRotinas'), async (req, res) => {
   res.status(201).json(await config.adicionarRotina(req, String(req.params.empresaId), validar(zRotinaEmpresa, req.body)));
 });
-rotasRotinasInterno.patch('/rotinas-empresa/:id', requireCap('rotina.configurar'), async (req, res) => {
+rotasRotinasInterno.patch('/rotinas-empresa/:id', requireCap('empresa.configurarRotinas'), async (req, res) => {
   res.json(await config.atualizarRotinaEmpresa(req, String(req.params.id), validar(zRotinaEmpresa.partial(), req.body)));
 });
 rotasRotinasInterno.post('/rotinas-empresa/lote', requireCap('rotina.configurar'), async (req, res) => {

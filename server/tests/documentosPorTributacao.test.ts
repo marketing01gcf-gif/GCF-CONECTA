@@ -49,7 +49,6 @@ const NF_SERVICO = 'Notas fiscais de serviço';
 
 describe('Documentos por tributação e filtro "Tributação" da fila', () => {
   let admin: ClienteHttp;
-  let gestor: ClienteHttp;
   let ana: ClienteHttp;
   let bruno: ClienteHttp;
   const ids: Record<string, string> = {};
@@ -71,7 +70,6 @@ describe('Documentos por tributação e filtro "Tributação" da fila', () => {
     await garantirCatalogoPadrao();
     await garantirTiposDocumentoPadrao();
     await criarUsuario({ email: 'admin@gcf.test', tipo: 'INTERNO', perfilInterno: 'ADMIN' });
-    await criarUsuario({ email: 'gestor@gcf.test', tipo: 'INTERNO', perfilInterno: 'GESTOR' });
     const uAna = await criarUsuario({ email: 'ana@gcf.test', nome: 'Ana Fiscal', tipo: 'INTERNO', perfilInterno: 'FISCAL' });
     const uBruno = await criarUsuario({ email: 'bruno@gcf.test', nome: 'Bruno Fiscal', tipo: 'INTERNO', perfilInterno: 'FISCAL' });
 
@@ -87,7 +85,6 @@ describe('Documentos por tributação e filtro "Tributação" da fila', () => {
     await vincular(cliente.id, simplesBruno);
 
     admin = await logar('admin@gcf.test');
-    gestor = await logar('gestor@gcf.test');
     const tipo = (codigo: string) => prisma.tipoRotina.findUniqueOrThrow({ where: { codigo } });
     const [das, icms, iss, parc] = await Promise.all([tipo('SIMPLES_DAS'), tipo('ICMS'), tipo('ISS'), tipo('PARCELAMENTO')]);
     expect((await admin.post('/api/interno/rotinas-empresa/lote', { tipoRotinaId: das.id, empresaIds: [simplesAna.id, meiAna.id, simplesBruno.id, mista.id] })).status).toBe(200);
@@ -119,8 +116,8 @@ describe('Documentos por tributação e filtro "Tributação" da fila', () => {
     bruno = await logar('bruno@gcf.test');
   });
 
-  it('Gestor: cada tributação com empresas, rotinas configuradas e documentos da competência (padrão: a mais recente)', async () => {
-    const r = await gestor.get('/api/interno/documentos/por-tributacao');
+  it('Administrador: cada tributação com empresas, rotinas configuradas e documentos da competência (padrão: a mais recente)', async () => {
+    const r = await admin.get('/api/interno/documentos/por-tributacao');
     expect(r.status).toBe(200);
     expect(r.body.competencia).toEqual({ chave: '2026-11', rotulo: '11/2026' });
     // Na ordem de REGIMES (Simples, Presumido, Real, MEI); por documento: [nome, empresas, pendentes, em análise, recebidos, fora do portal]
@@ -173,7 +170,7 @@ describe('Documentos por tributação e filtro "Tributação" da fila', () => {
       },
     ]);
     // O padrão é a competência mais recente: o mesmo que pedir 11/2026
-    const novembro = await gestor.get('/api/interno/documentos/por-tributacao?competencia=2026-11');
+    const novembro = await admin.get('/api/interno/documentos/por-tributacao?competencia=2026-11');
     expect(novembro.body).toEqual(r.body);
   });
 
@@ -236,7 +233,7 @@ describe('Documentos por tributação e filtro "Tributação" da fila', () => {
   });
 
   it('o número de empresas é o do Painel com ?regime= e o "em análise" é o da fila com ?regime= (mesmo recorte)', async () => {
-    for (const quem of [gestor, ana, bruno]) {
+    for (const quem of [admin, ana, bruno]) {
       const r = await quem.get('/api/interno/documentos/por-tributacao?competencia=2026-11');
       expect(r.body.tributacoes.length).toBeGreaterThan(0);
       for (const t of r.body.tributacoes as Tributacao[]) {
@@ -251,7 +248,7 @@ describe('Documentos por tributação e filtro "Tributação" da fila', () => {
   });
 
   it('parâmetro competência: 10/2026 tem tudo recebido; competência inválida dá 400; sem competência aberta, lista vazia', async () => {
-    const r = await gestor.get('/api/interno/documentos/por-tributacao?competencia=2026-10');
+    const r = await admin.get('/api/interno/documentos/por-tributacao?competencia=2026-10');
     expect(r.status).toBe(200);
     expect(r.body.competencia).toEqual({ chave: '2026-10', rotulo: '10/2026' });
     expect(r.body.tributacoes.map((t: Tributacao) => [t.regime, t.empresas])).toEqual([['SIMPLES_NACIONAL', 3], ['LUCRO_PRESUMIDO', 1], ['LUCRO_REAL', 1], ['MEI', 1]]);
@@ -264,9 +261,9 @@ describe('Documentos por tributação e filtro "Tributação" da fila', () => {
     const a = await ana.get('/api/interno/documentos/por-tributacao?competencia=2026-10');
     expect(a.body.tributacoes.map((t: Tributacao) => [t.regime, t.empresas])).toEqual([['SIMPLES_NACIONAL', 2], ['LUCRO_PRESUMIDO', 1], ['MEI', 1]]);
 
-    expect((await gestor.get('/api/interno/documentos/por-tributacao?competencia=2026-13')).status).toBe(400);
-    expect((await gestor.get('/api/interno/documentos/por-tributacao?competencia=novembro')).status).toBe(400);
-    const vazia = await gestor.get('/api/interno/documentos/por-tributacao?competencia=2027-05');
+    expect((await admin.get('/api/interno/documentos/por-tributacao?competencia=2026-13')).status).toBe(400);
+    expect((await admin.get('/api/interno/documentos/por-tributacao?competencia=novembro')).status).toBe(400);
+    const vazia = await admin.get('/api/interno/documentos/por-tributacao?competencia=2027-05');
     expect(vazia.status).toBe(200);
     expect(vazia.body).toEqual({ competencia: null, tributacoes: [] });
   });
@@ -284,15 +281,15 @@ describe('Documentos por tributação e filtro "Tributação" da fila', () => {
       expect(r.status).toBe(200);
       return r.body as { itens: ItemFila[]; total: number };
     };
-    // Gestor: cada tributação só com as empresas dela (o item traz a tributação da empresa)
-    const simples = await fila(gestor, '&regime=SIMPLES_NACIONAL');
+    // Administrador: cada tributação só com as empresas dela (o item traz a tributação da empresa)
+    const simples = await fila(admin, '&regime=SIMPLES_NACIONAL');
     expect(simples.itens.map((i) => i.titulo).sort()).toEqual(['Contrato de locação', EXTRATOS]);
     expect(simples.itens.every((i) => i.empresa.regime === 'SIMPLES_NACIONAL' && i.empresa.id === ids.simplesAna)).toBe(true);
-    const real = await fila(gestor, '&regime=LUCRO_REAL');
+    const real = await fila(admin, '&regime=LUCRO_REAL');
     expect(real.itens.map((i) => [i.empresa.id, i.titulo])).toEqual([[ids.realBruno, NF_SAIDA]]);
     expect(real.itens[0].empresa.regime).toBe('LUCRO_REAL');
-    expect((await fila(gestor, '&regime=MEI')).total).toBe(0);
-    expect((await fila(gestor)).total).toBe(4);
+    expect((await fila(admin, '&regime=MEI')).total).toBe(0);
+    expect((await fila(admin)).total).toBe(4);
 
     // Fiscal: a tributação pedida, só da carteira dela (o Lucro Real do Bruno não aparece nem pedindo)
     expect((await fila(ana, '&regime=LUCRO_REAL')).total).toBe(0);
@@ -306,6 +303,6 @@ describe('Documentos por tributação e filtro "Tributação" da fila', () => {
     expect((await fila(bruno, '&regime=SIMPLES_NACIONAL')).total).toBe(0);
 
     // Tributação fora da lista: 400 (o parâmetro continua `regime`, como no Painel e em Empresas)
-    expect((await gestor.get('/api/interno/documentos/fila?regime=SIMPLES')).status).toBe(400);
+    expect((await admin.get('/api/interno/documentos/fila?regime=SIMPLES')).status).toBe(400);
   });
 });

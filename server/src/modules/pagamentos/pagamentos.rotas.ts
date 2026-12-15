@@ -48,7 +48,7 @@ for (const [caminho, acao] of [
   });
 }
 
-rotasPagamentosInterno.get('/pedidos-cliente', requireCap('painel.visualizar'), async (req, res) => {
+rotasPagamentosInterno.get('/pedidos-cliente', requireCap('pagamento.conferir'), async (req, res) => {
   const f = validar(z.object({ status: z.enum(['ABERTO', 'TODOS']).default('ABERTO'), minhaCarteira: zBoolQuery }), req.query);
   res.json(await pagamentos.listarPedidos(req, f));
 });

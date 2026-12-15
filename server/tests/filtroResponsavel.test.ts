@@ -12,6 +12,7 @@ import { ClienteHttp, criarEmpresa, criarUsuario, limparBanco, logar } from './h
  * "De Ninguém" (empresa e rotina sem responsável).
  */
 describe('D317 — filtro por responsável', () => {
+  let admin: ClienteHttp;
   let gestor: ClienteHttp;
   let ana: ClienteHttp;
   const ids: Record<string, string> = {};
@@ -25,6 +26,7 @@ describe('D317 — filtro por responsável', () => {
   beforeAll(async () => {
     await limparBanco();
     await garantirCatalogoPadrao();
+    await criarUsuario({ email: 'admin@gcf.test', nome: 'Administrador', tipo: 'INTERNO', perfilInterno: 'ADMIN' });
     await criarUsuario({ email: 'gestor@gcf.test', nome: 'Gestora', tipo: 'INTERNO', perfilInterno: 'GESTOR' });
     const uAna = await criarUsuario({ email: 'ana@gcf.test', nome: 'Ana Fiscal', tipo: 'INTERNO', perfilInterno: 'FISCAL' });
     const uBruno = await criarUsuario({ email: 'bruno@gcf.test', nome: 'Bruno Fiscal', tipo: 'INTERNO', perfilInterno: 'FISCAL' });
@@ -49,6 +51,7 @@ describe('D317 — filtro por responsável', () => {
     await rotina('rBruno', doBruno.id, das.id, null);
     await rotina('rAnaNoBruno', doBruno.id, parc.id, uAna.id);
     await rotina('rNinguem', deNinguem.id, das.id, null);
+    admin = await logar('admin@gcf.test');
     gestor = await logar('gestor@gcf.test');
     ana = await logar('ana@gcf.test');
   });
@@ -68,8 +71,9 @@ describe('D317 — filtro por responsável', () => {
       const painel = await total(`/api/interno/painel?competencia=2026-11&responsavelId=${quem}`);
       expect(painel.itens.map((i: { id: string }) => i.id).sort()).toEqual(rotinas);
       expect((await total(`/api/interno/vencimentos?escopo=escritorio&responsavelId=${quem}`)).contadores.ATRASADAS).toBe(rotinas.length);
-      expect((await total(`/api/interno/divergencias?responsavelId=${quem}`)).total).toBe(rotinas.length);
-      expect((await total(`/api/interno/conferencia?responsavelId=${quem}`)).total).toBe(rotinas.length);
+      // D319 — as listas da operação são do Administrador (e do Fiscal, na carteira dele)
+      expect((await total(`/api/interno/divergencias?responsavelId=${quem}`, admin)).total).toBe(rotinas.length);
+      expect((await total(`/api/interno/conferencia?responsavelId=${quem}`, admin)).total).toBe(rotinas.length);
       const eventos = await total(`/api/interno/calendario?de=${dia(-30)}&ate=${dia(30)}&responsavelId=${quem}`);
       expect([...new Set(eventos.map((e: { rotinaId: string }) => e.rotinaId))].sort()).toEqual(rotinas);
       const ind = await total(`/api/interno/indicadores?competencia=2026-11&responsavelId=${quem}`);

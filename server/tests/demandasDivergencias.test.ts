@@ -33,6 +33,7 @@ describe('Bloco 3 — regras do motor de divergências (função pura)', () => {
 describe('Bloco 3 — importação de demandas, divergências e conferência', () => {
   const comp = somarMeses(hoje().getUTCFullYear(), hoje().getUTCMonth() + 1, -1);
   const competencia = `${comp.ano}-${String(comp.mes).padStart(2, '0')}`;
+  let admin: ClienteHttp;
   let gestor: ClienteHttp;
   let ana: ClienteHttp;
   let bruno: ClienteHttp;
@@ -60,7 +61,7 @@ describe('Bloco 3 — importação de demandas, divergências e conferência', (
     const cli = await criarUsuario({ email: 'cliente@alfa.test' });
     await vincular(cli.id, alfa);
 
-    const admin = await logar('admin@gcf.test');
+    admin = await logar('admin@gcf.test');
     const tipos = Object.fromEntries((await prisma.tipoRotina.findMany()).map((t) => [t.codigo, t.id]));
     await admin.post('/api/interno/rotinas-empresa/lote', { tipoRotinaId: tipos.SIMPLES_DAS, empresaIds: [alfa.id, beta.id] });
     await admin.post(`/api/interno/empresas/${alfa.id}/rotinas`, { tipoRotinaId: tipos.PARCELAMENTO, descricao: 'PGFN' });
@@ -97,13 +98,13 @@ describe('Bloco 3 — importação de demandas, divergências e conferência', (
     );
 
   it('modelo disponível; o Fiscal não importa demandas', async () => {
-    expect((await gestor.get('/api/interno/demandas/importacao/modelo?formato=xlsx')).headers['content-type']).toContain('spreadsheetml');
-    expect((await gestor.get('/api/interno/demandas/importacao/modelo?formato=csv')).text).toContain('status_gestor');
+    expect((await admin.get('/api/interno/demandas/importacao/modelo?formato=xlsx')).headers['content-type']).toContain('spreadsheetml');
+    expect((await admin.get('/api/interno/demandas/importacao/modelo?formato=csv')).text).toContain('status_gestor');
     expect((await ana.upload('/api/interno/demandas/importacao/previa', { nome: 'd.csv', conteudo: planilha() })).status).toBe(403);
   });
 
   it('prévia: correspondência, conferência e erros — sem gravar nada', async () => {
-    const r = await gestor.upload('/api/interno/demandas/importacao/previa', { nome: 'demandas.csv', conteudo: planilha() });
+    const r = await admin.upload('/api/interno/demandas/importacao/previa', { nome: 'demandas.csv', conteudo: planilha() });
     expect(r.status).toBe(200);
     expect(r.body.resumo).toEqual({ total: 10, atualizar: 3, semMudanca: 0, conferencia: 4, descartadas: 0, erros: 3 });
     const por = (n: number) => r.body.linhas.find((l: { linha: number }) => l.linha === n);
@@ -122,7 +123,7 @@ describe('Bloco 3 — importação de demandas, divergências e conferência', (
   });
 
   it('confirmação: atualiza a situação do gestor, envia o resto à conferência e abre a divergência', async () => {
-    const r = await gestor.upload('/api/interno/demandas/importacao/confirmar', { nome: 'demandas.csv', conteudo: planilha() });
+    const r = await admin.upload('/api/interno/demandas/importacao/confirmar', { nome: 'demandas.csv', conteudo: planilha() });
     expect(r.status).toBe(200);
     expect(r.body.resultado).toMatchObject({ atualizadas: 3, conferencia: 4, novasNaConferencia: 4, erros: 3 });
     const das = await prisma.rotinaCompetencia.findUniqueOrThrow({ where: { id: ids.dasAlfa } });
@@ -137,7 +138,7 @@ describe('Bloco 3 — importação de demandas, divergências e conferência', (
   });
 
   it('reimportar é idempotente: não duplica rotinas, itens de conferência nem divergências', async () => {
-    const r = await gestor.upload('/api/interno/demandas/importacao/confirmar', { nome: 'demandas.csv', conteudo: planilha() });
+    const r = await admin.upload('/api/interno/demandas/importacao/confirmar', { nome: 'demandas.csv', conteudo: planilha() });
     expect(r.body.resultado).toMatchObject({ atualizadas: 0, semMudanca: 3, conferencia: 4, novasNaConferencia: 0 });
     expect(await prisma.itemConferencia.count()).toBe(4);
     expect((await prisma.itemConferencia.findFirstOrThrow()).ocorrencias).toBe(2);
@@ -168,7 +169,7 @@ describe('Bloco 3 — importação de demandas, divergências e conferência', (
     const aberta = await prisma.divergencia.findFirstOrThrow({ where: { rotinaCompetenciaId: ids.dasBeta, status: 'ABERTA' } });
     expect(aberta).toMatchObject({ tipo: 'EVIDENCIA_SEM_CONCLUSAO', gravidade: 'INFORMATIVA' });
     const csv = Buffer.from(`cnpj;competencia;rotina;status_gestor\r\n${cnpjBeta};${competencia};DAS;concluído\r\n`, 'utf8');
-    await gestor.upload('/api/interno/demandas/importacao/confirmar', { nome: 'beta.csv', conteudo: csv });
+    await admin.upload('/api/interno/demandas/importacao/confirmar', { nome: 'beta.csv', conteudo: csv });
     expect((await prisma.divergencia.findUniqueOrThrow({ where: { id: aberta.id } })).resolucao).toBe('AUTOMATICA');
   });
 
@@ -190,7 +191,7 @@ describe('Bloco 3 — importação de demandas, divergências e conferência', (
 
   it('tela de divergências: filtros, resumo por gravidade, carteira e isolamento', async () => {
     await ana.patch(`/api/interno/rotinas/${ids.estadualAlfa}`, { prazoInterno: iso(somarDias(hoje(), -1)) });
-    const todas = await gestor.get('/api/interno/divergencias');
+    const todas = await admin.get('/api/interno/divergencias');
     expect(todas.status).toBe(200);
     expect(todas.body.resumo.porGravidade).toMatchObject({ CRITICA: 1 });
     const daAna = await ana.get('/api/interno/divergencias?minhaCarteira=true&gravidade=CRITICA');
@@ -198,7 +199,7 @@ describe('Bloco 3 — importação de demandas, divergências e conferência', (
     expect(daAna.body.itens[0].responsavel.nome).toBe('Ana');
     const doBruno = await bruno.get('/api/interno/divergencias?minhaCarteira=true');
     expect(doBruno.body.itens).toHaveLength(0);
-    const resolvidas = await gestor.get('/api/interno/divergencias?status=RESOLVIDA');
+    const resolvidas = await admin.get('/api/interno/divergencias?status=RESOLVIDA');
     expect(resolvidas.body.total).toBe(3);
     expect(resolvidas.body.itens.some((i: { resolucao: string; resolvidaPor: string }) => i.resolucao === 'MANUAL' && i.resolvidaPor === 'Ana')).toBe(true);
     const cliente = await logar('cliente@alfa.test');
@@ -212,13 +213,13 @@ describe('Bloco 3 — importação de demandas, divergências e conferência', (
   describe('área de conferência', () => {
     const item = (trecho: string) => prisma.itemConferencia.findFirstOrThrow({ where: { mensagem: { contains: trecho } } });
 
-    it('lista os pendentes; o fiscal vê só os da carteira (sem empresa: Gestor e Administrador)', async () => {
-      const todos = await gestor.get('/api/interno/conferencia');
+    it('lista os pendentes; o fiscal vê só os da carteira (sem empresa: Administrador)', async () => {
+      const todos = await admin.get('/api/interno/conferencia');
       expect(todos.body.total).toBe(4);
       expect(todos.body.itens.map((i: { mensagem: string }) => i.mensagem).join(' | ')).toContain('Empresa não cadastrada');
       const doBruno = await bruno.get('/api/interno/conferencia?minhaCarteira=true');
       const titulos = doBruno.body.itens.map((i: { mensagem: string }) => i.mensagem).join(' | ');
-      // D252: linha da importação do Gestor sem empresa reconhecida não é de nenhuma carteira — o Fiscal não vê
+      // D252: linha da importação sem empresa reconhecida não é de nenhuma carteira — o Fiscal não vê
       expect(titulos).not.toContain('Empresa não cadastrada');
       expect(titulos).toContain('não está configurada');
       expect(titulos).not.toContain('mais de uma rotina');
@@ -226,11 +227,12 @@ describe('Bloco 3 — importação de demandas, divergências e conferência', (
 
     it('descartar exige motivo; a linha descartada aparece como tal ao reimportar', async () => {
       const desconhecida = await item('Empresa não cadastrada');
-      // D252: o Fiscal não opera item sem empresa que não veio de um lote dele (404); o Gestor descarta
+      // D252: o Fiscal não opera item sem empresa que não veio de um lote dele (404); o Gestor não opera a Conferência (403); o Administrador descarta (D320)
       expect((await bruno.post(`/api/interno/conferencia/${desconhecida.id}/descartar`, { motivo: 'Empresa encerrada, fora da carteira' })).status).toBe(404);
-      expect((await gestor.post(`/api/interno/conferencia/${desconhecida.id}/descartar`, { motivo: 'x' })).status).toBe(400);
-      expect((await gestor.post(`/api/interno/conferencia/${desconhecida.id}/descartar`, { motivo: 'Empresa encerrada, fora da carteira' })).status).toBe(200);
-      const previa = await gestor.upload('/api/interno/demandas/importacao/previa', { nome: 'demandas.csv', conteudo: planilha() });
+      expect((await gestor.post(`/api/interno/conferencia/${desconhecida.id}/descartar`, { motivo: 'Empresa encerrada, fora da carteira' })).status).toBe(403);
+      expect((await admin.post(`/api/interno/conferencia/${desconhecida.id}/descartar`, { motivo: 'x' })).status).toBe(400);
+      expect((await admin.post(`/api/interno/conferencia/${desconhecida.id}/descartar`, { motivo: 'Empresa encerrada, fora da carteira' })).status).toBe(200);
+      const previa = await admin.upload('/api/interno/demandas/importacao/previa', { nome: 'demandas.csv', conteudo: planilha() });
       expect(previa.body.resumo.descartadas).toBe(1);
       expect(await prisma.auditLog.count({ where: { acao: 'conferencia.descartado' } })).toBe(1);
     });
@@ -243,7 +245,7 @@ describe('Bloco 3 — importação de demandas, divergências e conferência', (
       expect(r.status).toBe(200);
       expect(r.body.resolucao).toContain('Vinculada a Empresa Alfa');
       expect((await prisma.rotinaCompetencia.findUniqueOrThrow({ where: { id: ids.estadualAlfa } })).situacaoGestor).toBe('PENDENTE');
-      const previa = await gestor.upload('/api/interno/demandas/importacao/previa', { nome: 'demandas.csv', conteudo: planilha() });
+      const previa = await admin.upload('/api/interno/demandas/importacao/previa', { nome: 'demandas.csv', conteudo: planilha() });
       const linha3 = previa.body.linhas.find((l: { linha: number }) => l.linha === 3);
       expect(linha3.acao).toBe('SEM_MUDANCA');
       expect(linha3.avisos.join(' ')).toContain('vinculada manualmente');
@@ -251,12 +253,12 @@ describe('Bloco 3 — importação de demandas, divergências e conferência', (
 
     it('reprocessar depois de corrigir o cadastro resolve o item', async () => {
       const iss = await item('não está configurada');
-      const semCadastro = await gestor.post(`/api/interno/conferencia/${iss.id}/reprocessar`);
+      const semCadastro = await admin.post(`/api/interno/conferencia/${iss.id}/reprocessar`);
       expect(semCadastro.body.resolvido).toBe(false);
       const tipos = Object.fromEntries((await prisma.tipoRotina.findMany()).map((t) => [t.codigo, t.id]));
-      await gestor.post(`/api/interno/empresas/${ids.beta}/rotinas`, { tipoRotinaId: tipos.ISS });
-      await gestor.post('/api/interno/competencias/abrir', { competencia, empresaIds: [ids.beta] });
-      const r = await gestor.post(`/api/interno/conferencia/${iss.id}/reprocessar`);
+      await admin.post(`/api/interno/empresas/${ids.beta}/rotinas`, { tipoRotinaId: tipos.ISS });
+      await admin.post('/api/interno/competencias/abrir', { competencia, empresaIds: [ids.beta] });
+      const r = await admin.post(`/api/interno/conferencia/${iss.id}/reprocessar`);
       expect(r.body).toMatchObject({ resolvido: true });
       expect((await prisma.itemConferencia.findUniqueOrThrow({ where: { id: iss.id } })).status).toBe('REPROCESSADO');
       const issBeta = await prisma.rotinaCompetencia.findFirstOrThrow({ where: { empresaId: ids.beta, tipoRotina: { codigo: 'ISS' } } });
