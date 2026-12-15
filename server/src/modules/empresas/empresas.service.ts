@@ -4,7 +4,7 @@ import { prisma } from '../../lib/prisma';
 import { erro } from '../../lib/erros';
 import { normalizarBusca } from '../../lib/texto';
 import { cnpjValido, normalizarCnpj } from '../../../../shared/cnpj';
-import type { Regime } from '../../../../shared/dominio';
+import { normalizarNumeroEmpresa, type Regime } from '../../../../shared/dominio';
 import { numeroDoGrupoNaBusca } from '../../../../shared/grupo';
 import { auditar } from '../auditoria/auditoria.service';
 import { filtroCarteira } from '../acesso/acesso.service';
@@ -118,28 +118,28 @@ export async function sugerirEmpresas(texto: string, usuarioId: string, visualiz
   const digitos = /^\d{1,5}$/.test(busca) ? String(Number(busca)) : null;
   const doGrupo = numeroDoGrupoNaBusca(busca) ?? digitos;
 
-  const [candidatas, gruposVisiveis] = await Promise.all([
-    prisma.empresa.findMany({
-      where: { AND: [carteira, filtroBuscaEmpresa(busca)] },
-      select: { id: true, numero: true, razaoSocial: true, nomeFantasia: true, cnpj: true, ativa: true, busca: true, grupo: { select: { id: true, numero: true, nome: true } } },
-      orderBy: { razaoSocial: 'asc' },
-      take: 200,
-    }),
+  const select = { id: true, numero: true, razaoSocial: true, nomeFantasia: true, cnpj: true, ativa: true, busca: true, grupo: { select: { id: true, numero: true, nome: true } } } satisfies Prisma.EmpresaSelect;
+  const [doNumero, parecidas, gruposVisiveis] = await Promise.all([
+    // À parte: um número curto ("10") também casa com muitos CNPJs, e a empresa dele poderia ficar fora do limite de baixo
+    prisma.empresa.findMany({ where: { AND: [carteira, { numero: normalizarNumeroEmpresa(busca) }] }, select }),
+    prisma.empresa.findMany({ where: { AND: [carteira, filtroBuscaEmpresa(busca)] }, select, orderBy: { razaoSocial: 'asc' }, take: 200 }),
     prisma.grupoEmpresarial.findMany({
       where: { empresas: { some: carteira } },
       select: { id: true, numero: true, nome: true, _count: { select: { empresas: { where: carteira } } } },
     }),
   ]);
 
+  const candidatas = [...doNumero, ...parecidas.filter((e) => !doNumero.some((n) => n.id === e.id))];
+
   // Primeiro o número exato, depois quem começa com o texto, depois o começo de uma palavra e por fim o resto
   const peso = (e: (typeof candidatas)[number]) => {
-    if (e.numero && e.numero.toUpperCase() === busca.toUpperCase()) return 0;
+    if (doNumero.some((n) => n.id === e.id)) return 0;
     if (normalizarBusca(e.razaoSocial).startsWith(t) || normalizarBusca(e.nomeFantasia).startsWith(t)) return 1;
     return ` ${e.busca}`.includes(` ${t}`) ? 2 : 3;
   };
   const empresas = candidatas
     .map((e) => ({ e, p: peso(e) + (e.ativa ? 0 : 10) }))
-    .sort((a, b) => a.p - b.p)
+    .sort((a, b) => a.p - b.p || comparar(a.e.razaoSocial, b.e.razaoSocial))
     .slice(0, LIMITE_SUGESTOES_EMPRESA)
     .map(({ e: { busca: _busca, ...e } }) => e);
 

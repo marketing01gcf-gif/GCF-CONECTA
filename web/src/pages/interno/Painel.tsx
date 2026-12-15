@@ -153,7 +153,7 @@ export function Painel() {
     definir({ status: '', atrasadas: '', aguardandoCliente: '', novosArquivos: '', prazoDias: '', prontoParaEnvio: '', documentoNaoLocalizado: '', comDivergencia: '', proximasDaRecomendada: '', reconciliacao: '', semMovimento: '', ...m });
   const ativo = (m: Partial<Record<string, string>>) => Object.entries(m).every(([k, v]) => f[k as (typeof PARAMS)[number]] === v);
 
-  // D313 — a busca fica na URL um instante depois de a pessoa parar de digitar (Enter ou uma sugestão valem na hora)
+  // D313 — a busca fica na URL um instante depois de a pessoa parar de digitar (escolher uma sugestão só preenche a caixa)
   const [busca, setBusca] = useBuscaNaUrl(true);
   const mudarBusca = (valor: string) => {
     setBusca(valor);
