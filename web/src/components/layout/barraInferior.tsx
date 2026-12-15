@@ -114,7 +114,7 @@ export function BarraInferior({
                 </span>
               )}
               <span className="max-w-full truncate">{item.rotulo}</span>
-              {item.ativo && !item.destaque && <span className="absolute top-0 h-0.5 w-8 rounded-full bg-destaque" aria-hidden />}
+              {item.ativo && !item.destaque && <span className="absolute top-0 h-0.5 w-8 rounded-full bg-destaque-texto" aria-hidden />}
             </Link>
           </li>
         ))}
@@ -130,7 +130,7 @@ export function BarraInferior({
           >
             <Menu className={i} />
             <span>Menu</span>
-            {naFolhaDoMenu && <span className="absolute top-0 h-0.5 w-8 rounded-full bg-destaque" aria-hidden />}
+            {naFolhaDoMenu && <span className="absolute top-0 h-0.5 w-8 rounded-full bg-destaque-texto" aria-hidden />}
           </button>
         </li>
       </ul>

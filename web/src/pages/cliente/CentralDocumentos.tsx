@@ -560,7 +560,7 @@ function ItemSolicitacao({ s, empresaId, podeEnviar, envio: modoEnvio = false, d
       id={modoEnvio ? undefined : `pedido-${s.id}`}
       tabIndex={modoEnvio ? undefined : -1}
       // A folga embaixo tira o pedido de trás da barra do celular quando o "Enviar documento" rola até ele
-      className={cx('scroll-mt-20 scroll-mb-28 px-4 py-4', pendente && 'border-l-4 border-l-atencao-solido bg-atencao-fundo/40', destacado && 'ring-2 ring-destaque ring-inset')}
+      className={cx('scroll-mt-20 scroll-mb-28 px-4 py-4', pendente && 'border-l-4 border-l-atencao-faixa bg-atencao-fundo/40', destacado && 'ring-2 ring-destaque ring-inset')}
       data-testid={modoEnvio ? 'meu-envio' : 'pedido-escritorio'}
       data-destacado={destacado || undefined}
     >

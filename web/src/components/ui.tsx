@@ -30,8 +30,9 @@ type Variante = 'primario' | 'secundario' | 'perigo' | 'fantasma' | 'sucesso';
 const VARIANTES: Record<Variante, string> = {
   primario: 'bg-destaque text-sobre-destaque shadow-xs hover:bg-destaque-hover',
   secundario: 'bg-superficie text-texto border border-borda-forte hover:bg-superficie-elevada',
-  perigo: 'bg-perigo-solido text-sobre-destaque shadow-xs hover:brightness-110',
-  sucesso: 'bg-sucesso-solido text-sobre-destaque shadow-xs hover:brightness-110',
+  // D326 — nenhum bloco de cor forte: excluir/recusar é vermelho suave; publicar/confirmar é a ação principal (azul-aço)
+  perigo: 'border border-perigo-borda bg-perigo-fundo text-perigo hover:border-perigo-faixa',
+  sucesso: 'bg-destaque text-sobre-destaque shadow-xs hover:bg-destaque-hover',
   fantasma: 'text-texto-secundario hover:bg-superficie-elevada hover:text-texto',
 };
 
@@ -127,7 +128,7 @@ export function CampoTexto({ rotulo, erro, ajuda, obrigatorio, id, className, ..
 export function Checkbox({ rotulo, className, ...props }: InputHTMLAttributes<HTMLInputElement> & { rotulo: ReactNode }) {
   return (
     <label className={cx('inline-flex items-start gap-2 text-sm text-texto', className)}>
-      <input type="checkbox" className="mt-0.5 h-4 w-4 rounded border-borda-campo accent-destaque focus:ring-foco" {...props} />
+      <input type="checkbox" className="mt-0.5 h-4 w-4 rounded border-borda-campo accent-destaque-texto focus:ring-foco" {...props} />
       <span>{rotulo}</span>
     </label>
   );
@@ -204,9 +205,9 @@ const CORES_BADGE = {
   azul: 'bg-info-fundo text-info ring-info-borda',
   indigo: 'bg-andamento-fundo text-andamento ring-andamento-borda',
   verde: 'bg-sucesso-fundo text-sucesso ring-sucesso-borda',
-  verdeEscuro: 'bg-sucesso-solido text-sobre-destaque ring-sucesso-solido',
+  verdeEscuro: 'bg-sucesso-fundo text-sucesso ring-sucesso-faixa',
   vermelho: 'bg-perigo-fundo text-perigo ring-perigo-borda',
-  marca: 'bg-apoio-fundo text-texto ring-apoio-borda',
+  marca: 'bg-apoio-fundo text-apoio-texto ring-apoio-borda',
 } as const;
 export type CorBadge = keyof typeof CORES_BADGE;
 
@@ -795,7 +796,7 @@ export function Abas<T extends string>({ abas, ativa, aoMudar, rotulo }: { abas:
             onClick={() => aoMudar(a.id)}
             className={cx(
               'border-b-2 px-3 py-2 text-sm font-medium whitespace-nowrap',
-              a.id === ativa ? 'border-destaque text-destaque' : 'border-transparent text-texto-secundario hover:border-borda-forte hover:text-texto',
+              a.id === ativa ? 'border-destaque-texto text-destaque' : 'border-transparent text-texto-secundario hover:border-borda-forte hover:text-texto',
             )}
           >
             {a.rotulo}
@@ -830,7 +831,8 @@ export function ProvedorToast({ children }: { children: ReactNode }) {
             key={t.id}
             className={cx(
               'pointer-events-auto flex max-w-md items-start gap-2 rounded-lg px-4 py-3 text-sm font-medium shadow-lg',
-              t.tipo === 'sucesso' ? 'bg-sucesso-solido text-sobre-destaque' : t.tipo === 'erro' ? 'bg-perigo-solido text-sobre-destaque' : 'border border-borda-forte bg-superficie-elevada text-texto',
+              'border text-texto [&>svg]:mt-0.5',
+              t.tipo === 'sucesso' ? 'border-sucesso-borda bg-sucesso-fundo [&>svg]:text-sucesso' : t.tipo === 'erro' ? 'border-perigo-borda bg-perigo-fundo [&>svg]:text-perigo' : 'border-borda-forte bg-superficie [&>svg]:text-info',
             )}
           >
             {t.tipo === 'sucesso' ? <CheckCircle2 className="h-4 w-4 shrink-0" /> : t.tipo === 'erro' ? <AlertCircle className="h-4 w-4 shrink-0" /> : <Info className="h-4 w-4 shrink-0" />}

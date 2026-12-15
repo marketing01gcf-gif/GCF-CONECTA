@@ -112,7 +112,7 @@ function OpcaoConflito({
       className={cx(
         'flex gap-3 rounded-lg border p-3',
         bloqueio ? 'cursor-not-allowed border-borda bg-superficie' : 'cursor-pointer',
-        !bloqueio && (marcada ? 'border-destaque bg-destaque-suave' : 'border-borda-forte hover:bg-superficie-elevada'),
+        !bloqueio && (marcada ? 'border-destaque-texto bg-destaque-suave' : 'border-borda-forte hover:bg-superficie-elevada'),
       )}
     >
       <input
@@ -122,7 +122,7 @@ function OpcaoConflito({
         checked={marcada}
         disabled={!!bloqueio}
         onChange={() => aoEscolher(valor)}
-        className="mt-1 h-4 w-4 shrink-0 accent-destaque"
+        className="mt-1 h-4 w-4 shrink-0 accent-destaque-texto"
       />
       <span className="min-w-0 space-y-1">
         <span className={cx('block text-sm font-semibold', bloqueio ? 'text-texto-secundario' : 'text-texto')}>

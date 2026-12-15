@@ -61,11 +61,11 @@ describe('Temas escuro e claro — contraste (Bloco 8.1; ajustes do supervisor, 
           expect(resultado.find((r) => r.tema === tema && r.frente === frente && r.fundo === fundo)?.razao).toBeGreaterThanOrEqual(4.5);
     // os temas são de fato diferentes (o claro não é o escuro repetido)
     const fundo = (tema: string) => resultado.find((r) => r.tema === tema && r.fundo === 'fundo')?.corFundo;
-    expect(fundo('escuro')).toBe('#0f1c28');
+    expect(fundo('escuro')).toBe('#0d2a4a');
     expect(fundo('claro')).not.toBe(fundo('escuro'));
   });
 
-  it('theme-color do index.html continua #0b1220 (é do PWA: não acompanha a paleta nova, D308)', () => {
+  it('theme-color do index.html continua #0b1220 (é do PWA: não acompanha a paleta, D326)', () => {
     const html = readFileSync(path.resolve(process.cwd(), 'web/index.html'), 'utf8');
     const cor = /<meta name="theme-color" content="(#[0-9a-fA-F]{6})"/.exec(html)?.[1]?.toLowerCase();
     expect(cor).toBe('#0b1220');

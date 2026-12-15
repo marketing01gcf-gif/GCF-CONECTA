@@ -5,9 +5,9 @@ import type { CSSProperties } from 'react';
  * variáveis de web/src/index.css, então seguem o tema claro ou escuro sozinhas (ajustes do supervisor, item 9);
  * os valores ficam só no CSS e `npm run contraste` confere os dois temas.
  *
- * Séries: slots 1–3 da paleta categórica validada (azul, laranja, verde-água), no degrau de cada tema. Validadas
- * com todos os pares (daltonismo e visão normal) e contraste >= 3:1 contra o fundo, a superfície e a superfície
- * elevada do tema (DECISOES D135; tema claro: ajustes do supervisor).
+ * Séries: slots 1–3 (azul escuro, dourado e azul-claro), no degrau de cada tema, tirados da paleta azul (D326).
+ * Conferidas em todos os pares (daltonismo e visão normal) e com contraste >= 3:1 contra o fundo, a superfície e a
+ * superfície elevada do tema. A cor nunca vai sozinha: há sempre rótulo, valor escrito ou tabela ao lado.
  */
 export const SERIE = ['var(--color-serie-1)', 'var(--color-serie-2)', 'var(--color-serie-3)'] as const;
 

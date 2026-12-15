@@ -405,7 +405,7 @@ function PainelDoCliente({ empresaId, painel, veEntregas, veDocumentos }: { empr
 function BlocoPainel({ titulo, icone, testid, acao, children }: { titulo: string; icone: React.ReactNode; testid: string; acao?: React.ReactNode; children: React.ReactNode }) {
   return (
     <section id={testid} className="scroll-mt-20 rounded-xl border border-borda bg-superficie shadow-xs" data-testid={testid} aria-label={titulo}>
-      <div className="flex items-center justify-between gap-2 rounded-t-xl border-b border-borda bg-cabecalho-tabela px-4 py-2.5">
+      <div className="flex items-center justify-between gap-2 rounded-t-xl border-b border-borda bg-superficie px-4 py-2.5">
         <h2 className="flex items-center gap-2 text-sm font-semibold text-texto [&_svg]:h-4 [&_svg]:w-4 [&_svg]:text-detalhe">
           {icone} {titulo}
         </h2>
@@ -424,7 +424,7 @@ function BlocoPainel({ titulo, icone, testid, acao, children }: { titulo: string
 function CartaoRotina({ r, empresaId, enviarAgora, confirmando, aoConfirmar }: { r: RotinaCliente; empresaId: string; enviarAgora: string | null; confirmando: boolean; aoConfirmar: () => void }) {
   const p = r.etapaCliente;
   return (
-    <li className={cx('rounded-xl border bg-superficie p-4 shadow-xs', r.dependeDoCliente ? 'border-atencao-borda border-l-4 border-l-atencao-solido' : 'border-borda')} data-testid="rotina-cliente">
+    <li className={cx('rounded-xl border bg-superficie p-4 shadow-xs', r.dependeDoCliente ? 'border-atencao-borda border-l-4 border-l-atencao-faixa' : 'border-borda')} data-testid="rotina-cliente">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <Link to={`/empresas/${empresaId}/rotinas/${r.id}`} className="font-semibold text-texto hover:text-destaque-hover">

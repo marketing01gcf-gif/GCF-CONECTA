@@ -8,10 +8,10 @@ import { Badge, cx, type CorBadge } from './ui';
  * (vermelho) e fechada (verde). A cor nunca vai sozinha.
  */
 export const ESTILO_SITUACAO_COMPETENCIA: Record<SituacaoCompetencia, { cor: CorBadge; Icone: typeof CircleCheck; barra: string; borda: string }> = {
-  ABERTA: { cor: 'azul', Icone: CircleDashed, barra: 'bg-info-solido', borda: 'border-l-info-solido' },
+  ABERTA: { cor: 'azul', Icone: CircleDashed, barra: 'bg-info-faixa', borda: 'border-l-info-faixa' },
   EM_ANDAMENTO: { cor: 'ambar', Icone: CirclePlay, barra: 'bg-atencao-faixa', borda: 'border-l-atencao-faixa' },
-  ATRASADA: { cor: 'vermelho', Icone: TriangleAlert, barra: 'bg-perigo-solido', borda: 'border-l-perigo-solido' },
-  FECHADA: { cor: 'verde', Icone: CircleCheck, barra: 'bg-sucesso-solido', borda: 'border-l-sucesso-solido' },
+  ATRASADA: { cor: 'vermelho', Icone: TriangleAlert, barra: 'bg-perigo-faixa', borda: 'border-l-perigo-faixa' },
+  FECHADA: { cor: 'verde', Icone: CircleCheck, barra: 'bg-sucesso-faixa', borda: 'border-l-sucesso-faixa' },
 };
 
 export function SeloSituacaoCompetencia({ situacao, className }: { situacao: SituacaoCompetencia; className?: string }) {

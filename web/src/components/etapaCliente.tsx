@@ -5,10 +5,10 @@ import { cx } from './ui';
 
 // Os 4 passos do cliente (shared/etapaCliente.ts): ícone + texto; a cor só reforça (mesmos tokens dos cartões de resumo).
 const ESTILO: Record<EtapaDoCliente, { icone: ReactNode; circulo: string; borda: string }> = {
-  ENVIAR_DOCUMENTOS: { icone: <FileUp />, circulo: 'text-atencao bg-atencao-fundo ring-atencao-borda', borda: 'border-l-atencao-solido' },
-  ESCRITORIO_TRABALHANDO: { icone: <Hourglass />, circulo: 'text-andamento bg-andamento-fundo ring-andamento-borda', borda: 'border-l-andamento-solido' },
-  GUIA_DISPONIVEL: { icone: <FileDown />, circulo: 'text-info bg-info-fundo ring-info-borda', borda: 'border-l-info-solido' },
-  CONCLUIDO: { icone: <CheckCircle2 />, circulo: 'text-sucesso bg-sucesso-fundo ring-sucesso-borda', borda: 'border-l-sucesso-solido' },
+  ENVIAR_DOCUMENTOS: { icone: <FileUp />, circulo: 'text-atencao bg-atencao-fundo ring-atencao-borda', borda: 'border-l-atencao-faixa' },
+  ESCRITORIO_TRABALHANDO: { icone: <Hourglass />, circulo: 'text-andamento bg-andamento-fundo ring-andamento-borda', borda: 'border-l-andamento-faixa' },
+  GUIA_DISPONIVEL: { icone: <FileDown />, circulo: 'text-info bg-info-fundo ring-info-borda', borda: 'border-l-info-faixa' },
+  CONCLUIDO: { icone: <CheckCircle2 />, circulo: 'text-sucesso bg-sucesso-fundo ring-sucesso-borda', borda: 'border-l-sucesso-faixa' },
 };
 
 /**

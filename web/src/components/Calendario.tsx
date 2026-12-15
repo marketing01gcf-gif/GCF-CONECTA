@@ -30,9 +30,9 @@ export interface EventoCalendario {
 }
 
 // Identidade do tipo de evento: marcador colorido + forma + texto (a cor nunca carrega o significado sozinha).
-// Três cores (slots 1–3 da paleta validada, seguros em todos os pares para daltonismo; degraus do
-// tema escuro em lib/tema.ts): vencimento = azul · prazos = laranja · guias = verde-água.
-// A data recomendada é um prazo (laranja) e se distingue pela FORMA (losango) e pelo rótulo "Rec.:",
+// Três cores (slots 1–3 das séries, separadas em todos os pares para daltonismo e visão normal, D326; valores em
+// index.css, por tema): vencimento = azul escuro · prazos = dourado · guias = azul-claro.
+// A data recomendada é um prazo (dourado) e se distingue pela FORMA (losango) e pelo rótulo "Rec.:",
 // para não colocar uma 4ª cor que falharia na separação para daltonismo.
 export const TIPOS_EVENTO: Record<EventoCalendario['tipo'], { rotulo: string; cor: string; curto: string; losango?: boolean }> = {
   VENCIMENTO: { rotulo: 'Vencimento fiscal', cor: SERIE[0], curto: 'Venc.' },
@@ -47,7 +47,7 @@ function Marcador({ tipo, atraso, tamanho = 'sm' }: { tipo: EventoCalendario['ti
   const t = TIPOS_EVENTO[tipo];
   return (
     <span
-      className={cx('shrink-0', tamanho === 'sm' ? 'h-2 w-2' : 'h-2.5 w-2.5', t.losango ? 'rotate-45 rounded-[1px]' : 'rounded-full', atraso && 'ring-2 ring-perigo-solido')}
+      className={cx('shrink-0', tamanho === 'sm' ? 'h-2 w-2' : 'h-2.5 w-2.5', t.losango ? 'rotate-45 rounded-[1px]' : 'rounded-full', atraso && 'ring-2 ring-perigo-faixa')}
       style={{ background: t.cor }}
       aria-hidden
     />
@@ -167,7 +167,7 @@ function PainelDoDia({
     ref.current?.scrollIntoView({ block: 'nearest' });
   }, []);
   return (
-    <div ref={ref} id={id} role="region" aria-label={`Eventos de ${rotulo}`} data-testid="painel-dia" style={{ order: ordem }} className="painel-dia col-span-7 scroll-mt-20 scroll-mb-24 border-b border-borda border-l-[3px] border-l-destaque bg-destaque-suave/40">
+    <div ref={ref} id={id} role="region" aria-label={`Eventos de ${rotulo}`} data-testid="painel-dia" style={{ order: ordem }} className="painel-dia col-span-7 scroll-mt-20 scroll-mb-24 border-b border-borda border-l-[3px] border-l-destaque-texto bg-destaque-suave/40">
       <div className="flex items-center justify-between gap-2 px-3 py-1.5 sm:px-4">
         <h3 className="text-sm font-semibold text-texto">
           {rotulo} <span className="font-normal text-texto-secundario">· {eventos.length === 1 ? '1 evento' : `${eventos.length} eventos`}</span>
@@ -350,7 +350,7 @@ export function Calendario({
                     {doDia.length > 0 && (
                       <button
                         type="button"
-                        className={cx('absolute inset-0 z-0 h-full w-full cursor-pointer rounded-none hover:bg-destaque-suave/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-destaque', aberto && 'shadow-[inset_0_0_0_2px_var(--color-destaque)]')}
+                        className={cx('absolute inset-0 z-0 h-full w-full cursor-pointer rounded-none hover:bg-destaque-suave/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foco', aberto && 'shadow-[inset_0_0_0_2px_var(--color-foco)]')}
                         aria-label={`${rotuloDia}: ${doDia.length === 1 ? '1 evento' : `${doDia.length} eventos`}${doDia.some((e) => e.alerta) ? ', com alerta de vencimento' : ''}. ${aberto ? 'Fechar' : 'Ver todos'}`}
                         aria-expanded={aberto}
                         aria-controls={aberto ? `painel-dia-${k}` : undefined}

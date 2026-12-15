@@ -81,7 +81,7 @@ export function Notificacoes() {
                 return (
                 // Com cartões, no celular o "Marcar como lida" desce para a linha de baixo (os cartões ficam com a largura toda)
                 <li key={n.id} className={cx('flex gap-3 px-4 py-3', estruturado && 'flex-wrap sm:flex-nowrap', !n.lidaEm && 'bg-destaque-suave/60')}>
-                  <span className={cx('mt-1.5 h-2 w-2 shrink-0 rounded-full', n.lidaEm ? 'bg-transparent' : 'bg-destaque')} aria-hidden />
+                  <span className={cx('mt-1.5 h-2 w-2 shrink-0 rounded-full', n.lidaEm ? 'bg-transparent' : 'bg-destaque-texto')} aria-hidden />
                   <div className={cx('min-w-0 flex-1', estruturado && 'basis-[calc(100%-1.25rem)] sm:basis-0')}>
                     <button
                       type="button"

@@ -104,7 +104,7 @@ export function SecaoRecolhida({
           onClick={() => !vazia && alternar()}
           className={cx(
             'flex min-h-11 w-full items-center gap-2 px-4 py-2 text-left transition-colors duration-150',
-            aberta ? 'rounded-t-2xl bg-cabecalho-tabela' : 'rounded-2xl',
+            aberta ? 'rounded-t-2xl bg-superficie-elevada' : 'rounded-2xl',
             vazia ? 'cursor-default text-texto-secundario' : 'text-texto hover:bg-superficie-elevada',
           )}
         >
