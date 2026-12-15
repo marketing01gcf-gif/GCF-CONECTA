@@ -5,7 +5,7 @@ import { CheckCircle2, ChevronRight } from 'lucide-react';
 import { ROTULO_STATUS_PAGAMENTO, type StatusPagamento } from '@shared/dominio';
 import { api } from '../../lib/api';
 import { formatarData, formatarDataHora, formatarMoeda } from '../../lib/formato';
-import { CabecalhoPagina, Carregando, Cartao, EstadoErro } from '../../components/ui';
+import { CabecalhoPagina, Carregando, Cartao, EstadoErro, classeBotao } from '../../components/ui';
 import { BadgeGravidade, rotuloTipoDivergencia } from '../../components/divergencias';
 import { Vencimentos } from '../../components/vencimentos';
 
@@ -213,7 +213,7 @@ function Item({ empresa, detalhe, extra, acao }: { empresa: string; detalhe: str
         <p className="text-xs text-texto-secundario">{detalhe}</p>
         {extra && <div className="mt-1 flex flex-wrap items-center gap-1.5">{extra}</div>}
       </div>
-      <Link to={acao.para} className="inline-flex min-h-9 shrink-0 items-center justify-center rounded-lg bg-destaque px-3 py-1.5 text-sm font-medium text-sobre-destaque hover:bg-destaque-hover">
+      <Link to={acao.para} className={classeBotao('primario', 'md', 'shrink-0')}>
         {acao.rotulo}
       </Link>
     </li>

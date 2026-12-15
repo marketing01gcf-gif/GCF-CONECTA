@@ -8,14 +8,13 @@ import { formatarData, formatarDataHora, formatarMoeda } from '../../lib/formato
 import { linkEnviarDocumentos } from '../../lib/linkDocumentos';
 import { ROTULO_TIPO_ENTREGA } from '@shared/dominio';
 import type { RotinaCliente } from '../../lib/tiposRotinas';
-import { Badge, Botao, CabecalhoPagina, Cartao, Carregando, cx, EstadoErro, EstadoVazio, ItemDefinicao, useToast } from '../../components/ui';
+import { Badge, Botao, CabecalhoPagina, Cartao, Carregando, cx, EstadoErro, EstadoVazio, ItemDefinicao, useToast, classeBotao } from '../../components/ui';
 import { BadgeAtrasada, BadgeEtapaDoCliente, BadgeNovo, BadgeStatusSolicitacao } from '../../components/status';
 import { ArquivosEntregaCliente, BadgeGuiaVencida, PagamentoGuiaCliente } from '../../components/pagamentos';
 import { PassoDoCliente } from '../../components/etapaCliente';
 import { useConfirmarRecebimento } from './Dashboard';
 
 /** Botão de download com cara de botão primário (link: o navegador baixa o arquivo). */
-const CLASSE_BAIXAR = 'inline-flex items-center justify-center gap-2 rounded-lg bg-destaque px-4 py-2 text-sm font-medium text-sobre-destaque transition-colors hover:bg-destaque-hover';
 
 export function RotinaDetalhe() {
   const { empresaId = '', rotinaId = '' } = useParams();
@@ -71,7 +70,7 @@ export function RotinaDetalhe() {
         <a
           href={`/api/cliente/empresas/${empresaId}/arquivos/${arquivoPrincipal.id}`}
           download
-          className={CLASSE_BAIXAR}
+          className={classeBotao()}
           // Baixar tira o selo "Novo" e libera o "Confirmar recebimento" (rastreio no servidor): recarrega as telas do cliente logo depois
           onClick={principal.novo || !principal.aberta ? () => window.setTimeout(() => void qc.invalidateQueries({ queryKey: ['cliente'] }), 1000) : undefined}
         >

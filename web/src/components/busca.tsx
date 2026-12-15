@@ -162,7 +162,7 @@ export function CampoBusca({
                     aria-selected={i === atual}
                     onClick={() => escolher(s)}
                     onMouseMove={() => atual !== i && setAtual(i)}
-                    className={cx('flex min-h-11 cursor-pointer items-center gap-2.5 px-3 py-1.5', i === atual && 'bg-destaque-suave')}
+                    className={cx('flex min-h-11 cursor-pointer items-center gap-3 px-3 py-1.5', i === atual && 'bg-destaque-suave')}
                     data-testid="sugestao"
                   >
                     <span className="shrink-0 text-texto-secundario" aria-hidden>

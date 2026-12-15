@@ -22,6 +22,7 @@ import { CentralDocumentos } from './pages/cliente/CentralDocumentos';
 import { CalendarioCliente } from './pages/cliente/CalendarioCliente';
 import { Notificacoes } from './pages/comum/Notificacoes';
 import { Perfil } from './pages/comum/Perfil';
+import { classeBotao } from './components/ui';
 
 // Telas internas carregadas sob demanda (o cliente não baixa esse código)
 const Empresas = lazy(() => import('./pages/interno/Empresas').then((m) => ({ default: m.Empresas })));
@@ -132,7 +133,7 @@ function NaoEncontrada() {
       titulo="Página não encontrada"
       descricao="O endereço acessado não existe ou você não tem permissão para vê-lo."
       acoes={
-        <Link to="/" className="inline-flex min-h-11 items-center justify-center rounded-lg bg-destaque px-4 py-2 text-sm font-medium text-sobre-destaque hover:bg-destaque-hover">
+        <Link to="/" className={classeBotao('primario', 'lg')}>
           Voltar ao início
         </Link>
       }

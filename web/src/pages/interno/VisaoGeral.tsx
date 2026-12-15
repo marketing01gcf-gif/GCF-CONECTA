@@ -162,7 +162,7 @@ export function VisaoGeral() {
         <SecaoRecolhida id="pedidos" titulo="Pedidos de nova guia" total={c.solicitacoesClientes.novasGuias}>
           <ul className="divide-y divide-borda">
             {o.pedidos.map((p) => (
-              <li key={p.id} className="px-4 py-2.5" data-testid="pedido-cliente">
+              <li key={p.id} className="px-4 py-3" data-testid="pedido-cliente">
                 <Link to={`/interno/rotinas/${p.rotina.id}`} className="font-medium text-texto hover:text-destaque-hover">
                   {p.empresa.razaoSocial}
                 </Link>
@@ -180,7 +180,7 @@ export function VisaoGeral() {
         <SecaoRecolhida id="pagamentos" titulo="Pagamentos a conferir" total={c.pagamentos.aConferir}>
           <ul className="divide-y divide-borda">
             {o.pagamentosAConferir.map((p) => (
-              <li key={p.id} className="px-4 py-2.5" data-testid="pagamento-a-conferir">
+              <li key={p.id} className="px-4 py-3" data-testid="pagamento-a-conferir">
                 <Link to={`/interno/rotinas/${p.rotina.id}`} className="font-medium text-texto hover:text-destaque-hover">
                   {p.empresa.razaoSocial}
                 </Link>
@@ -312,7 +312,7 @@ function VerMais({ g, o, rotinaReconciliacao, definir, competencias, responsavel
       <SecaoRecolhida id="recomendada" titulo="Perto da data recomendada" total={o.cartoes.proximasDaRecomendada}>
         <ul className="divide-y divide-borda">
           {o.proximas.map((p) => (
-            <li key={p.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-2.5" data-testid="proxima-recomendada">
+            <li key={p.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-3" data-testid="proxima-recomendada">
               <div className="min-w-0">
                 <Link to={`/interno/rotinas/${p.id}`} className="font-medium text-texto hover:text-destaque-hover">
                   {p.empresa.razaoSocial}
@@ -335,7 +335,7 @@ function VerMais({ g, o, rotinaReconciliacao, definir, competencias, responsavel
         </p>
         <ul className="divide-y divide-borda">
           {g.inadimplencia.porEmpresa.map((e) => (
-            <li key={e.empresaId} className="flex items-center justify-between gap-2 px-4 py-2.5" data-testid="inadimplencia-empresa">
+            <li key={e.empresaId} className="flex items-center justify-between gap-2 px-4 py-3" data-testid="inadimplencia-empresa">
               <div className="min-w-0">
                 <Link to={`/interno/empresas/${e.empresaId}`} className="font-medium text-texto hover:text-destaque-hover">
                   {e.razaoSocial}
@@ -356,7 +356,7 @@ function VerMais({ g, o, rotinaReconciliacao, definir, competencias, responsavel
         <SecaoRecolhida id="sem-movimento" titulo={`Empresas sem movimento há ${g.semMovimento.meses}+ meses`} total={g.semMovimento.total}>
           <ul className="divide-y divide-borda">
             {g.semMovimento.empresas.map((e) => (
-              <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5" data-testid="empresa-sem-movimento">
+              <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3" data-testid="empresa-sem-movimento">
                 <div className="min-w-0">
                   <Link to={`/interno/empresas/${e.id}`} className="font-medium text-texto hover:text-destaque-hover">
                     {e.razaoSocial}
@@ -412,7 +412,7 @@ function VerMais({ g, o, rotinaReconciliacao, definir, competencias, responsavel
       <SecaoRecolhida id="grupos" titulo="Grupos com responsabilidade dividida" total={g.gruposDivididos.length}>
         <ul className="divide-y divide-borda">
           {g.gruposDivididos.map((gr) => (
-            <li key={gr.id} className="px-4 py-2.5" data-testid="grupo-dividido">
+            <li key={gr.id} className="px-4 py-3" data-testid="grupo-dividido">
               <SiglaGrupo grupo={gr} para={`/interno/grupos/${gr.id}`} className="font-medium" />
               <p className="text-xs text-texto-secundario">
                 {gr.empresas} empresa(s): {gr.responsaveis.map((r) => `${r.nome} (${r.empresas})`).join(' · ')}
@@ -541,7 +541,7 @@ function Reconciliacao({ competencia, rotina, responsavelId, definir }: { compet
                 </p>
                 <ul className="divide-y divide-borda">
                   {data.naoClassificadas.map((e) => (
-                    <li key={e.empresa.id} className="px-4 py-2.5" data-testid="nao-classificada">
+                    <li key={e.empresa.id} className="px-4 py-3" data-testid="nao-classificada">
                       <p className="font-medium text-texto">
                         {e.empresa.razaoSocial} <span className="dado-empresa">{formatarCnpj(e.empresa.cnpj)}</span>
                       </p>

@@ -137,12 +137,12 @@ export function ConferirGuias() {
       ) : error ? (
         <EstadoErro erro={error} tentarNovamente={refetch} />
       ) : itens.length === 0 ? (
-        <div className="rounded-xl border border-borda bg-superficie">
+        <div className="sombra-suave rounded-2xl border border-borda bg-superficie">
           <EstadoVazio icone={<FileCheck2 className="h-10 w-10" />} titulo="Nenhuma guia aguardando conferência" descricao="As guias importadas aparecem aqui até alguém da equipe conferir e publicar." />
         </div>
       ) : (
         <div className={cx('grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]', gestao && 'lg:items-start')}>
-          <div className="rounded-xl border border-borda bg-superficie">
+          <div className="sombra-suave rounded-2xl border border-borda bg-superficie">
             <div className="flex flex-wrap items-center gap-3 border-b border-borda px-4 py-2 text-sm">
               <label className="inline-flex items-center gap-2 text-texto">
                 <input
@@ -188,7 +188,7 @@ export function ConferirGuias() {
           </div>
 
           {atual && (
-            <div className="rounded-xl border border-borda bg-superficie" data-testid="detalhe-guia">
+            <div className="sombra-suave rounded-2xl border border-borda bg-superficie" data-testid="detalhe-guia">
               <div className="border-b border-borda px-4 py-3">
                 <p className="text-base font-semibold text-texto">{atual.empresa.razaoSocial}</p>
                 <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-3">

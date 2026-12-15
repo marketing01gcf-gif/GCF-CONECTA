@@ -362,9 +362,9 @@ export function ListaEmpresas({
                 </th>
               )}
               <th>Empresa</th>
-              <th className="w-[27%]">Situação</th>
-              {mostrarResponsavel && <th className="w-[16%]">Responsável</th>}
-              <th className="w-[15%]">Próximo vencimento</th>
+              <th className="col-situacao">Situação</th>
+              {mostrarResponsavel && <th className="col-responsavel">Responsável</th>}
+              <th className="col-vencimento">Próximo vencimento</th>
               <th className="w-14">
                 <span className="sr-only">Abrir</span>
               </th>
@@ -394,7 +394,7 @@ export function ListaEmpresas({
                       </td>
                     )}
                     <td className="celula-empresa">
-                      <span className="flex min-w-0 items-start gap-2.5">
+                      <span className="flex min-w-0 items-start gap-3">
                         <span className="numero-empresa" data-testid="numero-empresa" title={e.numero ? `Empresa nº ${e.numero}` : 'Sem número interno'}>
                           {e.numero ?? '—'}
                         </span>

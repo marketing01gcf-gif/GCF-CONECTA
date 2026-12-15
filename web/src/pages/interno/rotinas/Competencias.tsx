@@ -75,7 +75,7 @@ export function Competencias() {
             <EstadoVazio titulo="Nenhuma competência aberta" />
           ) : (
             <>
-              <div className="border-b border-borda px-4 py-2.5">
+              <div className="border-b border-borda px-4 py-3">
                 <LegendaSituacaoCompetencia />
               </div>
               <TabelaResponsiva>

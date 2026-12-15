@@ -55,7 +55,7 @@ export function CalendarioInterno() {
           extraCabecalho={
             veTudo ? (
               <>
-                <FiltroResponsavel valor={responsavelId} aoMudar={(id) => definir('responsavelId', id)} className="campo-input w-56 py-1 text-xs" />
+                <FiltroResponsavel valor={responsavelId} aoMudar={(id) => definir('responsavelId', id)} className="campo-input w-56" />
                 {temCarteira && <Checkbox rotulo="Minha carteira" checked={minhaCarteira} onChange={(e) => definir('minhaCarteira', e.target.checked ? 'true' : '')} />}
               </>
             ) : undefined

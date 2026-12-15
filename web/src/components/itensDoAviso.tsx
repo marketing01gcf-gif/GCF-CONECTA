@@ -218,7 +218,7 @@ export function ItensDoAviso({
           </h3>
           <ul className="flex flex-col gap-2">
             {g.cartoes.map((c) => (
-              <li key={c.chave} className="min-w-0 rounded-lg border border-borda bg-superficie-elevada px-3 py-2.5" data-testid="aviso-cartao-rotina">
+              <li key={c.chave} className="min-w-0 rounded-lg border border-borda bg-superficie-elevada px-3 py-3" data-testid="aviso-cartao-rotina">
                 <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
                   <p className="min-w-0 text-sm font-semibold break-words text-texto">
                     {c.rotina} · <span className="tabular-nums">{c.competencia}</span>

@@ -214,9 +214,9 @@ export function Layout() {
       end={item.fim}
       className={({ isActive }) =>
         cx(
-          'relative flex min-w-0 items-center gap-2.5 rounded-md px-3 py-1.5 text-sm font-medium',
+          'relative flex min-w-0 items-center gap-3 rounded-md px-3 py-1.5 text-sm font-medium',
           isActive || item.ativoEm?.test(local.pathname)
-            ? 'bg-menu-ativo text-sobre-menu-ativo before:absolute before:inset-y-1.5 before:-left-3 before:w-1 before:rounded-r-sm before:bg-menu-marca'
+            ? 'bg-menu-ativo text-sobre-menu-ativo before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-menu-marca'
             : 'text-sobre-menu hover:bg-menu-hover',
         )
       }
@@ -231,7 +231,7 @@ export function Layout() {
     <button
       type="button"
       onClick={() => sair(interno ? ROTA_LOGIN.EQUIPE : ROTA_LOGIN.CLIENTE)}
-      className="flex items-center gap-2.5 rounded-md px-3 py-1.5 text-sm font-medium text-sobre-menu hover:bg-menu-hover"
+      className="flex items-center gap-3 rounded-md px-3 py-1.5 text-sm font-medium text-sobre-menu hover:bg-menu-hover"
       data-testid="menu-sair"
     >
       <LogOut className={i} /> Sair
@@ -250,7 +250,7 @@ export function Layout() {
           type="button"
           onClick={() => setEmBreveAberto(!aberto)}
           aria-expanded={aberto}
-          className="flex items-center gap-2.5 rounded-md px-3 py-1.5 text-left text-sm font-medium text-sobre-menu hover:bg-menu-hover"
+          className="flex items-center gap-3 rounded-md px-3 py-1.5 text-left text-sm font-medium text-sobre-menu hover:bg-menu-hover"
           data-testid="menu-em-breve"
         >
           <ChevronDown className={cx(i, 'shrink-0 transition-transform', !aberto && '-rotate-90')} aria-hidden />

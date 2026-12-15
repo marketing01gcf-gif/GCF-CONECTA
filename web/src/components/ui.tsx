@@ -36,6 +36,19 @@ const VARIANTES: Record<Variante, string> = {
   fantasma: 'text-texto-secundario hover:bg-superficie-elevada hover:text-texto',
 };
 
+// D329 — uma altura por tamanho: 32, 36 (a mesma dos campos) e 44 px; no toque, o index.css garante 44 px em todos
+const TAMANHOS = { sm: 'min-h-8 px-3 py-1 text-xs leading-5', md: 'min-h-9 px-4 py-1.5 text-sm', lg: 'min-h-11 px-5 py-2 text-sm' } as const;
+
+/** Aparência do botão, para links que fazem o papel de um (`<Link className={classeBotao()}>`). */
+export function classeBotao(variante: Variante = 'primario', tamanho: keyof typeof TAMANHOS = 'md', className?: string) {
+  return cx(
+    'inline-flex items-center justify-center gap-2 rounded-md font-medium transition-[background-color,color,border-color,box-shadow,transform] duration-150 enabled:active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:shrink-0',
+    TAMANHOS[tamanho],
+    VARIANTES[variante],
+    className,
+  );
+}
+
 export function Botao({
   variante = 'primario',
   tamanho = 'md',
@@ -45,18 +58,13 @@ export function Botao({
   children,
   disabled,
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variante?: Variante; tamanho?: 'sm' | 'md' | 'lg'; carregando?: boolean; icone?: ReactNode }) {
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variante?: Variante; tamanho?: keyof typeof TAMANHOS; carregando?: boolean; icone?: ReactNode }) {
   return (
     <button
       type="button"
       {...props}
       disabled={disabled || carregando}
-      className={cx(
-        'inline-flex items-center justify-center gap-2 rounded-md font-medium transition-[background-color,color,border-color,box-shadow,filter,transform] duration-150 enabled:active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:shrink-0',
-        tamanho === 'sm' ? 'px-2.5 py-1 text-xs leading-5' : tamanho === 'lg' ? 'px-5 py-2.5 text-sm' : 'px-3.5 py-1.5 text-sm',
-        VARIANTES[variante],
-        className,
-      )}
+      className={classeBotao(variante, tamanho, className)}
     >
       {carregando ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : icone}
       {children}
@@ -128,7 +136,7 @@ export function CampoTexto({ rotulo, erro, ajuda, obrigatorio, id, className, ..
 export function Checkbox({ rotulo, className, ...props }: InputHTMLAttributes<HTMLInputElement> & { rotulo: ReactNode }) {
   return (
     <label className={cx('inline-flex items-start gap-2 text-sm text-texto', className)}>
-      <input type="checkbox" className="mt-0.5 h-4 w-4 rounded border-borda-campo accent-destaque-texto focus:ring-foco" {...props} />
+      <input type="checkbox" className="mt-0.5" {...props} />
       <span>{rotulo}</span>
     </label>
   );
@@ -154,7 +162,7 @@ export function Cartao({ titulo, acoes, children, className, semPadding }: { tit
   return (
     <section className={cx('sombra-suave rounded-2xl border border-borda bg-superficie', className)}>
       {(titulo || acoes) && (
-        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-borda px-4 py-2.5">
+        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-borda px-4 py-3">
           {typeof titulo === 'string' ? <h2 className="titulo-secao">{titulo}</h2> : titulo}
           {acoes && <div className="flex flex-wrap items-center gap-2">{acoes}</div>}
         </header>
@@ -506,10 +514,7 @@ export function PainelFiltros({
   const botao = (
     <button
       type="button"
-      className={cx(
-        'inline-flex min-h-11 items-center gap-2 rounded-md border border-borda-forte bg-superficie px-3 py-1.5 text-sm font-medium text-texto hover:bg-superficie-elevada',
-        !sempreRecolhivel && 'lg:hidden',
-      )}
+      className={classeBotao('secundario', 'md', cx(!sempreRecolhivel && 'lg:hidden'))}
       aria-expanded={aberto}
       aria-controls={id}
       onClick={() => setAberto((a) => !a)}
@@ -586,12 +591,12 @@ export function MenuMaisAcoes({ acoes, soNoCelular, rotulo = 'Mais ações' }: {
         <div className="hidden flex-wrap items-center gap-2 sm:flex">
           {visiveis.map((a) =>
             a.para ? (
-              <Link key={a.rotulo} to={a.para} className="inline-flex items-center justify-center gap-2 rounded-md border border-borda-forte bg-superficie px-3.5 py-1.5 text-sm font-medium text-texto hover:bg-superficie-elevada">
+              <Link key={a.rotulo} to={a.para} className={classeBotao('secundario')}>
                 {a.icone}
                 {a.rotulo}
               </Link>
             ) : a.href ? (
-              <a key={a.rotulo} href={a.href} className="inline-flex items-center justify-center gap-2 rounded-md border border-borda-forte bg-superficie px-3.5 py-1.5 text-sm font-medium text-texto hover:bg-superficie-elevada">
+              <a key={a.rotulo} href={a.href} className={classeBotao('secundario')}>
                 {a.icone}
                 {a.rotulo}
               </a>
@@ -732,7 +737,7 @@ export function Dica({ texto, children, rotulo = 'Mais informações', className
         {children ?? <Info className="h-4 w-4" aria-hidden />}
       </button>
       {pos && (
-        <span id={id} role="tooltip" style={{ left: pos.left, top: pos.top, bottom: pos.bottom, width: Math.min(256, window.innerWidth - 16) }} className="fixed z-70 rounded-lg border border-borda-forte bg-superficie-elevada p-2.5 text-left text-xs font-normal tracking-normal text-texto normal-case shadow-lg" data-testid="dica-texto">
+        <span id={id} role="tooltip" style={{ left: pos.left, top: pos.top, bottom: pos.bottom, width: Math.min(256, window.innerWidth - 16) }} className="fixed z-70 rounded-lg border border-borda-forte bg-superficie-elevada p-3 text-left text-xs font-normal tracking-normal text-texto normal-case shadow-lg" data-testid="dica-texto">
           {texto}
         </span>
       )}

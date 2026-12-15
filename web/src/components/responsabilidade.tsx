@@ -122,7 +122,7 @@ function OpcaoConflito({
         checked={marcada}
         disabled={!!bloqueio}
         onChange={() => aoEscolher(valor)}
-        className="mt-1 h-4 w-4 shrink-0 accent-destaque-texto"
+        className="mt-1"
       />
       <span className="min-w-0 space-y-1">
         <span className={cx('block text-sm font-semibold', bloqueio ? 'text-texto-secundario' : 'text-texto')}>

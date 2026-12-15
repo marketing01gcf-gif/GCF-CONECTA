@@ -66,7 +66,7 @@ export function Notificacoes() {
           Os avisos são mostrados por empresa. Escolha uma empresa no seletor do topo para ver os avisos dela; aqui aparecem só os avisos gerais da sua conta.
         </p>
       )}
-      <div className={gestao ? 'sombra-suave overflow-hidden rounded-2xl border border-borda bg-superficie' : 'rounded-xl border border-borda bg-superficie'}>
+      <div className="sombra-suave overflow-hidden rounded-2xl border border-borda bg-superficie">
         {isLoading ? (
           <Carregando />
         ) : error ? (

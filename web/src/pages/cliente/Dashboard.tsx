@@ -271,7 +271,7 @@ function PainelDoCliente({ empresaId, painel, veEntregas, veDocumentos }: { empr
           ) : (
             <ul className="divide-y divide-borda">
               {documentosRecentes.map((d) => (
-                <li key={d.id} className={cx('px-4 py-2.5', d.substituida && 'opacity-60')}>
+                <li key={d.id} className={cx('px-4 py-3', d.substituida && 'opacity-60')}>
                   <div className="flex items-start justify-between gap-2">
                     <Link to={`/empresas/${empresaId}/rotinas/${d.rotina.id}`} className="min-w-0 font-medium text-texto hover:text-destaque-hover">
                       {d.titulo}
@@ -296,7 +296,7 @@ function PainelDoCliente({ empresaId, painel, veEntregas, veDocumentos }: { empr
         ) : (
           <ul className="divide-y divide-borda">
             {prazos.map((p, i) => (
-              <li key={`${p.tipo}-${p.rotinaId}-${i}`} className="flex items-start gap-3 px-4 py-2.5">
+              <li key={`${p.tipo}-${p.rotinaId}-${i}`} className="flex items-start gap-3 px-4 py-3">
                 <span
                   className={cx(
                     'w-12 shrink-0 rounded-md py-1 text-center text-xs font-semibold tabular-nums ring-1',
@@ -404,8 +404,8 @@ function PainelDoCliente({ empresaId, painel, veEntregas, veDocumentos }: { empr
 
 function BlocoPainel({ titulo, icone, testid, acao, children }: { titulo: string; icone: React.ReactNode; testid: string; acao?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <section id={testid} className="scroll-mt-20 rounded-xl border border-borda bg-superficie shadow-xs" data-testid={testid} aria-label={titulo}>
-      <div className="flex items-center justify-between gap-2 rounded-t-xl border-b border-borda bg-superficie px-4 py-2.5">
+    <section id={testid} className="scroll-mt-20 sombra-suave rounded-2xl border border-borda bg-superficie" data-testid={testid} aria-label={titulo}>
+      <div className="flex items-center justify-between gap-2 rounded-t-xl border-b border-borda bg-superficie px-4 py-3">
         <h2 className="titulo-secao flex items-center gap-2 [&_svg]:h-4 [&_svg]:w-4 [&_svg]:text-detalhe">
           {icone} {titulo}
         </h2>

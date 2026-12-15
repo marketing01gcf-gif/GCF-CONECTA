@@ -43,7 +43,7 @@ export function CartaoIndicador({
 }) {
   const zero = valor === 0;
   const classe = cx(
-    'cartao-indicador flex h-full w-full min-w-0 flex-col items-start rounded-lg border px-3 py-2.5 text-left transition-[border-color,box-shadow] duration-150 sm:px-4',
+    'cartao-indicador flex h-full w-full min-w-0 flex-col items-start rounded-lg border px-3 py-3 text-left transition-[border-color,box-shadow] duration-150 sm:px-4',
     ESTILOS[zero ? 'cinza' : cor],
     ajuda && 'pr-10 sm:pr-10',
     ativo ? 'border-destaque-texto ring-2 ring-foco/40' : 'border-borda',

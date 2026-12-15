@@ -127,7 +127,7 @@ export function SeletorEmpresas() {
           <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {encontradas.map((e) => (
               <li key={e.id}>
-                <Link to={`/empresas/${e.id}`} data-testid="cartao-empresa" className="group flex h-full flex-col rounded-xl border border-borda bg-superficie p-4 shadow-xs transition hover:border-destaque/60 hover:shadow-md">
+                <Link to={`/empresas/${e.id}`} data-testid="cartao-empresa" className="group flex h-full flex-col sombra-suave rounded-2xl border border-borda bg-superficie p-4 transition hover:border-destaque/60 hover:shadow-md">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="truncate font-semibold text-texto">{e.nomeFantasia || e.razaoSocial}</p>

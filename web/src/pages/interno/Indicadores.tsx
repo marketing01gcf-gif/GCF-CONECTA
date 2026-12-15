@@ -153,7 +153,7 @@ export function Indicadores() {
       ) : error ? (
         <EstadoErro erro={error} tentarNovamente={refetch} />
       ) : !a ? (
-        <div className="rounded-xl border border-borda bg-superficie">
+        <div className="sombra-suave rounded-2xl border border-borda bg-superficie">
           <EstadoVazio icone={<IconeGrafico className="h-10 w-10" />} titulo="Sem dados ainda" descricao="Os indicadores aparecem depois que a primeira competência é aberta." />
         </div>
       ) : (

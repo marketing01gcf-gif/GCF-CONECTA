@@ -102,14 +102,14 @@
   --color-andamento-solido: #4d6b87;
   --color-andamento-faixa: #a4bad2;
 
-  /* Cantos de 3 a 8 px: nada de bordas muito arredondadas */
-  --radius-xs: 2px;
-  --radius-sm: 3px;
-  --radius-md: 4px;
-  --radius-lg: 6px;
-  --radius-xl: 8px;
-  --radius-2xl: 8px;
-  --radius-3xl: 8px;
+  /* D329 — cantos: etiquetas 6 px; botões, campos e avisos 8 px; cartões de dentro 10 px; cartões e janelas 12 px */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 8px;
+  --radius-xl: 10px;
+  --radius-2xl: 12px;
+  --radius-3xl: 12px;
 
   /* Sombras leves, no tom do marinho: só o que flutua (menu, janela, balão) tem sombra de verdade */
   --shadow-xs: 0 1px 2px rgb(13 42 74 / 0.05);
@@ -218,6 +218,14 @@ html[data-tema='claro'] {
   --color-particula: #a4bad2;
 }
 /* Logo no tema claro: o selo branco ganha um contorno visível (no escuro, o próprio selo claro destaca a marca) */
+/* D329 — seta das listas de opções (.campo-input): uma imagem não lê os tokens, então a cor entra aqui, por tema */
+html {
+  --seta-campo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a4bad2' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+html[data-tema='claro'] {
+  --seta-campo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2343627f' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+
 html[data-tema='claro'] .selo-logo {
   --tw-ring-color: var(--color-borda-campo);
 }
@@ -268,6 +276,58 @@ html[data-tema='claro'] .selo-logo {
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-foco;
   }
+  /* D329 — caixas de marcar e opções nas cores do tema (o padrão do navegador saía acinzentado no escuro) */
+  input[type='checkbox'],
+  input[type='radio'] {
+    appearance: none;
+    display: inline-grid;
+    flex-shrink: 0;
+    place-content: center;
+    width: 1rem;
+    height: 1rem;
+    border: 1px solid var(--color-borda-campo);
+    border-radius: var(--radius-xs);
+    background-color: var(--color-superficie);
+    vertical-align: middle;
+    cursor: pointer;
+    transition: background-color 120ms, border-color 120ms;
+  }
+  input[type='radio'] {
+    border-radius: 9999px;
+  }
+  input:is([type='checkbox'], [type='radio'])::before {
+    content: '';
+    width: 0.625rem;
+    height: 0.625rem;
+    background-color: var(--color-sobre-destaque);
+    clip-path: polygon(12% 48%, 0 62%, 38% 94%, 100% 22%, 86% 8%, 37% 68%);
+    transform: scale(0);
+    transition: transform 120ms;
+  }
+  input[type='radio']::before {
+    width: 0.375rem;
+    height: 0.375rem;
+    border-radius: 9999px;
+    clip-path: none;
+  }
+  input:is([type='checkbox'], [type='radio']):checked {
+    border-color: var(--color-destaque-texto);
+    background-color: var(--color-destaque);
+  }
+  input:is([type='checkbox'], [type='radio']):checked::before {
+    transform: scale(1);
+  }
+  input:is([type='checkbox'], [type='radio']):disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+  /* Alto contraste do Windows: vale o desenho do próprio sistema */
+  @media (forced-colors: active) {
+    input[type='checkbox'],
+    input[type='radio'] {
+      appearance: auto;
+    }
+  }
   ::selection {
     @apply bg-destaque text-sobre-destaque;
   }
@@ -298,7 +358,17 @@ html[data-tema='claro'] .selo-logo {
     @apply text-xs leading-5 text-texto-secundario tabular-nums;
   }
   .campo-input {
-    @apply block w-full rounded-md border border-borda-campo bg-fundo px-3 py-1.5 text-sm text-texto placeholder:text-texto-terciario focus:border-foco focus:ring-2 focus:ring-foco/30 focus:outline-none disabled:bg-superficie-elevada disabled:text-texto-terciario;
+    @apply block min-h-9 w-full rounded-md border border-borda-campo bg-fundo px-3 py-1.5 text-sm text-texto transition-[border-color,box-shadow] duration-150 placeholder:text-texto-terciario focus:border-foco focus:ring-2 focus:ring-foco/30 focus:outline-none disabled:bg-superficie-elevada disabled:text-texto-terciario;
+  }
+  /* D329 — listas de opções com a mesma altura, o mesmo recuo e a mesma seta em todo o sistema */
+  select.campo-input {
+    appearance: none;
+    padding-right: 2rem;
+    background-image: var(--seta-campo);
+    background-position: right 0.625rem center;
+    background-repeat: no-repeat;
+    background-size: 1rem;
+    text-overflow: ellipsis;
   }
   .tabela {
     @apply min-w-full divide-y divide-borda text-sm;
@@ -362,6 +432,17 @@ html[data-tema='claro'] .selo-logo {
   .sombra-suave > header {
     border-radius: calc(var(--radius-2xl) - 1px) calc(var(--radius-2xl) - 1px) 0 0;
     background-color: var(--color-superficie);
+  }
+  /* D329 — tabela ou calendário encostado na borda do cartão: o fundo do cabeçalho acompanha o canto arredondado */
+  .sombra-suave > :is(.tabela-responsiva, .overflow-x-auto):first-child,
+  .sombra-suave > div:first-child > .tabela-responsiva:first-child {
+    border-top-left-radius: calc(var(--radius-2xl) - 1px);
+    border-top-right-radius: calc(var(--radius-2xl) - 1px);
+  }
+  .sombra-suave > :is(.tabela-responsiva, .overflow-x-auto):last-child,
+  .sombra-suave > div:last-child > .tabela-responsiva:last-child {
+    border-bottom-left-radius: calc(var(--radius-2xl) - 1px);
+    border-bottom-right-radius: calc(var(--radius-2xl) - 1px);
   }
   /* Rótulo pequeno: cartões de indicador, títulos de grupo e fichas */
   .rotulo {
@@ -636,11 +717,18 @@ html[data-tema='claro'] .selo-logo {
   line-height: 1rem;
   font-weight: 600;
 }
+.lista-empresas .col-situacao {
+  width: 26%;
+}
+.lista-empresas .col-responsavel,
+.lista-empresas .col-vencimento {
+  width: 14%;
+}
 .lista-empresas > thead > tr > th:first-child {
-  border-radius: 0.5rem 0 0 0.5rem;
+  border-radius: var(--radius-md) 0 0 var(--radius-md);
 }
 .lista-empresas > thead > tr > th:last-child {
-  border-radius: 0 0.5rem 0.5rem 0;
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
 }
 .lista-empresas .cartao-empresa::before {
   content: '';
@@ -665,11 +753,11 @@ html[data-tema='claro'] .selo-logo {
 }
 .linha-empresa > td:first-child {
   border-left-width: 1px;
-  border-radius: 0.625rem 0 0 0.625rem;
+  border-radius: var(--radius-xl) 0 0 var(--radius-xl);
 }
 .linha-empresa > td:last-child {
   border-right-width: 1px;
-  border-radius: 0 0.625rem 0.625rem 0;
+  border-radius: 0 var(--radius-xl) var(--radius-xl) 0;
 }
 .linha-empresa.aberta > td:first-child {
   border-bottom-left-radius: 0;
@@ -691,7 +779,7 @@ html[data-tema='claro'] .selo-logo {
   flex-shrink: 0;
   min-width: 2.5rem;
   padding: 0.125rem 0.375rem;
-  border-radius: 0.375rem;
+  border-radius: var(--radius-sm);
   background-color: var(--color-superficie-elevada);
   box-shadow: inset 0 0 0 1px var(--color-borda);
   color: var(--color-texto-secundario);
@@ -728,7 +816,7 @@ html[data-tema='claro'] .selo-logo {
   justify-content: center;
   width: 2.25rem;
   height: 2.25rem;
-  border-radius: 0.5rem;
+  border-radius: var(--radius-md);
   color: var(--color-texto-secundario);
   transition: background-color 150ms;
 }
@@ -743,7 +831,7 @@ html[data-tema='claro'] .selo-logo {
   padding: 0.75rem 0.75rem 0.75rem 3.75rem;
   border: 1px solid var(--color-borda);
   border-top-width: 0;
-  border-radius: 0 0 0.625rem 0.625rem;
+  border-radius: 0 0 var(--radius-xl) var(--radius-xl);
   background-color: var(--color-subnivel);
 }
 .dados-empresa {
@@ -772,6 +860,24 @@ html[data-tema='claro'] .selo-logo {
 @media (hover: hover) {
   .rotinas-empresa > tbody > tr:hover > td {
     background-color: var(--color-subnivel-hover);
+  }
+}
+
+/* Tablet e notebook pequeno: menos respiro entre as colunas, para o nome e o CNPJ não quebrarem tanto */
+@media (min-width: 768px) and (max-width: 1199.98px) {
+  .lista-empresas > thead > tr > th,
+  .linha-empresa > td {
+    padding-right: 0.5rem;
+    padding-left: 0.5rem;
+  }
+  .lista-empresas .col-responsavel {
+    width: 17%;
+  }
+  .linha-empresa > td.celula-seta {
+    padding: 0.25rem;
+  }
+  .rotinas-abertas > td {
+    padding-left: 1.5rem;
   }
 }
 
@@ -807,7 +913,7 @@ html[data-tema='claro'] .selo-logo {
     align-items: center;
     padding: 0.75rem;
     border: 1px solid var(--color-borda);
-    border-radius: 0.625rem;
+    border-radius: var(--radius-xl);
     background-color: var(--color-linha-empresa);
   }
   .linha-empresa:not(:has(> .celula-responsavel)) {

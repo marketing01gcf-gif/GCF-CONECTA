@@ -58,7 +58,7 @@ function OpcaoModo({ valor, atual, aoEscolher, titulo, descricao }: { valor: 'GE
   const marcado = atual === valor;
   return (
     <label className={cx('flex cursor-pointer items-start gap-3 rounded-lg border p-3', marcado ? 'border-destaque-texto ring-1 ring-destaque' : 'border-borda-forte hover:bg-superficie-elevada')}>
-      <input type="radio" name="modo-senha" value={valor} checked={marcado} onChange={() => aoEscolher(valor)} className="mt-0.5 h-4 w-4 accent-destaque-texto" />
+      <input type="radio" name="modo-senha" value={valor} checked={marcado} onChange={() => aoEscolher(valor)} className="mt-0.5" />
       <span>
         <span className="block text-sm font-medium text-texto">{titulo}</span>
         <span className="block text-xs text-texto-secundario">{descricao}</span>

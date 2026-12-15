@@ -62,7 +62,7 @@ export function Grupos() {
           {tem('grupo.gerenciar') && ' Abra o grupo e use "Editar" para informar.'}
         </p>
       )}
-      <div className="rounded-xl border border-borda bg-superficie">
+      <div className="sombra-suave rounded-2xl border border-borda bg-superficie">
         {grupos.isLoading ? (
           <Carregando />
         ) : grupos.error ? (

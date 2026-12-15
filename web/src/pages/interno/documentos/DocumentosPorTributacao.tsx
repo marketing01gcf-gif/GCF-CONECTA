@@ -112,7 +112,7 @@ export function DocumentosPorTributacao({ aoAbrirFila }: { aoAbrirFila?: () => v
       ) : error ? (
         <EstadoErro erro={error} tentarNovamente={refetch} />
       ) : !comp ? (
-        <div className="rounded-2xl border border-borda bg-superficie">
+        <div className="sombra-suave rounded-2xl border border-borda bg-superficie">
           {/* Link com uma competência que não foi aberta: diz qual é, em vez de "nenhuma competência aberta" */}
           {competencia ? (
             <EstadoVazio icone={<Layers className="h-10 w-10" />} titulo={`A competência ${rotuloDeChave(competencia)} não foi aberta`} descricao="Escolha outra competência." />
@@ -121,7 +121,7 @@ export function DocumentosPorTributacao({ aoAbrirFila }: { aoAbrirFila?: () => v
           )}
         </div>
       ) : data!.tributacoes.length === 0 ? (
-        <div className="rounded-2xl border border-borda bg-superficie">
+        <div className="sombra-suave rounded-2xl border border-borda bg-superficie">
           <EstadoVazio icone={<Layers className="h-10 w-10" />} titulo="Nenhuma empresa com rotina nesta competência" descricao="Nada por aqui — escolha outra competência." />
         </div>
       ) : (

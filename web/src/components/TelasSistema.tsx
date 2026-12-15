@@ -2,6 +2,7 @@ import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { Loader2 } from 'lucide-react';
 import { LogoGCF } from './LogoGCF';
 import { reportarErroTela } from '../lib/api';
+import { classeBotao } from './ui';
 
 /** Tela de carregamento do sistema (abertura e verificação da sessão): logo, indicador e texto. */
 export function TelaCarregamento({ texto = 'Carregando...' }: { texto?: string }) {
@@ -51,10 +52,10 @@ export class LimiteErro extends Component<{ children: ReactNode }, { erro: boole
         descricao="Não foi possível mostrar esta tela. Recarregue a página; se o problema continuar, avise o escritório."
         acoes={
           <>
-            <button type="button" className="inline-flex min-h-11 items-center justify-center rounded-lg bg-destaque px-4 py-2 text-sm font-medium text-sobre-destaque hover:bg-destaque-hover" onClick={() => window.location.reload()}>
+            <button type="button" className={classeBotao('primario', 'lg')} onClick={() => window.location.reload()}>
               Recarregar a página
             </button>
-            <a href="/" className="inline-flex min-h-11 items-center justify-center rounded-md border border-borda-forte bg-superficie px-4 py-2 text-sm font-medium text-texto hover:bg-superficie-elevada">
+            <a href="/" className={classeBotao('secundario', 'lg')}>
               Ir para o início
             </a>
           </>

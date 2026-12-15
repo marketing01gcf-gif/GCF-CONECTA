@@ -36,7 +36,7 @@ export function PadroesDocumento() {
           )
         }
       />
-      <div className="rounded-xl border border-borda bg-superficie">
+      <div className="sombra-suave rounded-2xl border border-borda bg-superficie">
         {isLoading ? (
           <Carregando />
         ) : error ? (
