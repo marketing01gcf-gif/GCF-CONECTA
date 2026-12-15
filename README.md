@@ -136,7 +136,7 @@ Quem abrir a tela errada com a senha certa recebe o aviso com o link para a tela
 
 **No celular:** o portal funciona de 360 px em diante; até 767 px a navegação fica numa barra fixa embaixo. A barra da equipe segue a D250. A do cliente é **Início · Documentos · Calendário · Menu**, um destino por item, e o "Menu" abre só o que não está na barra: perfil, solicitar acesso, tema e sair (D291, D295). No tablet, o menu abre pelo botão ☰ do cabeçalho.
 
-**Tema:** claro, escuro ou automático (segue o aparelho), pelo ícone de sol/lua do cabeçalho ou pelo "Menu" do celular; fica salvo no navegador e começa no escuro (D251).
+**Tema:** claro, escuro ou automático (segue o aparelho), pelo ícone de sol/lua do cabeçalho ou pelo "Menu" do celular; fica salvo no navegador e começa no **claro** para quem nunca escolheu (D251, D309).
 
 ## Scripts
 
@@ -212,7 +212,7 @@ O **Fiscal vê e opera somente a própria carteira**, em todas as telas e na API
 
 - **Número da empresa** é o número interno do escritório (ex.: 474). É opcional e único quando preenchido. Aparece na coluna "Nº" da lista de Empresas, no cadastro ("Número da empresa"), no Painel ("474 · Razão social") e nos seletores de empresa da equipe. A busca de empresas encontra pelo número.
 - **Importação**: coluna opcional `numero`. Em branco não altera; repetido ou de outra empresa vira erro na linha.
-- **Filtro "Grupo"** na lista de Empresas: cada grupo ou "Sem grupo".
+- **Filtro "Grupo"** na lista de Empresas: cada grupo (pelo número, "G54", desde a D314) ou "Sem grupo".
 - No seed, números sintéticos: Alfa 474, Beta 514, Gama 521, Delta 533, as demais a partir de 601, e os MEI sem número.
 
 ## Pedir documentos ao cliente pelo portal (D263–D265)
@@ -245,9 +245,19 @@ Vale para o **Gestor e o Administrador**. O Fiscal e o cliente continuam com as 
 
 O que saiu, foi agrupado ou recolhido, tela por tela: `docs/SIMPLIFICAR_GESTOR.md`. Prints antes e depois (1366 e 390 px, dois temas): `e2e/prints-ui/gestor/`, gerados pelo `e2e/38-gestor-telas-visual.spec.ts` (fora do git).
 
-## Calendário: o dia expande (D269)
+## Busca, grupo, competências, telefone e responsável (D313–D318)
 
-Nos calendários da equipe e do cliente, na visão "Mês", passar o mouse sobre um dia, focá-lo com o teclado ou tocá-lo no celular abre um **cartão flutuante** com todos os eventos do dia, sem cortar o texto (inclusive os do "+N eventos"). As cores e a legenda não mudam. Os eventos já concluídos não aparecem no calendário (D274). O clique no evento abre a rotina. A grade não se mexe e não há rolagem lateral.
+- **Busca com sugestões** no Painel, em Empresas, na Análise de documentos, em Divergências e em Acessos de clientes: a partir de 2 letras, sugere empresas (nome, CNPJ ou número) e grupos ("G54"). Setas, Enter e Esc funcionam. O Fiscal só vê sugestões da carteira dele; no seletor do cliente, a busca olha só as empresas vinculadas a ele.
+- **Grupo pelo número:** nas telas da equipe, "G54" no lugar do nome, que aparece ao passar o mouse e na ficha. O número é opcional e único, e fica em Empresas → Grupos. Grupo sem número continua pelo nome. O cliente vê só o nome.
+- **Competências:** aberta (azul), em andamento (âmbar), atrasada (vermelho) e fechada (verde), sempre com ícone e texto. A situação é calculada pelas rotinas.
+- **Telefone da empresa:** opcional, com máscara e validação, no cadastro, na ficha e na coluna `telefone` da planilha. Só a equipe vê.
+- **Filtro "Responsável"** com a quantidade de empresas de cada um, na URL (`?responsavelId=`). Só para Gestor e Administrador.
+- **Indicadores:** 4 números e 2 gráficos; o resto em "Ver mais".
+- No seed, números de grupo sintéticos: G12 (Grupo Exemplo Participações) e G54 (Grupo Saúde Integrada).
+
+## Calendário: o dia aberto e o ⚠ explicado (D312)
+
+Nos calendários da equipe e do cliente, na visão "Mês", clicar num dia (ou tocar, ou Enter no teclado) abre um **painel embaixo da semana** com todos os eventos do dia, sem cortar o texto (inclusive os do "+N eventos"). Clicar de novo, "Fechar" ou Esc fecham. O **⚠** de vencimento em fim de semana ou feriado explica o motivo ao passar o mouse, ao tocar ou pelo foco do teclado; no celular, a explicação está no dia aberto. Os eventos já concluídos não aparecem no calendário (D274). O clique no evento abre a rotina. Não há rolagem lateral.
 
 ## Interface mais moderna (D270)
 
@@ -256,7 +266,7 @@ Acabamento geral nos componentes compartilhados, sem mudar regras, permissões, 
 - cartões com cantos e sombras suaves;
 - botões com os mesmos estados;
 - selos menores;
-- tabelas com listras suaves e cabeçalho fixo nas listas longas;
+- tabelas com cabeçalho fixo nas listas longas (as listras saíram na D311);
 - esqueleto no carregamento;
 - estados vazios com orientação ("Nada por aqui — …");
 - transições curtas, que respeitam "reduzir movimento".
@@ -577,6 +587,7 @@ Todas podem ser executadas manualmente em *Configurações → Rotinas automáti
 
 ## Identidade visual
 
+- **Visual do GCF Processos (D308–D311):** azul-aço `#527A9F`, verde-água `#68959C` e cinzas-azulados, cantos de 3 a 8 px, sombra só no que flutua, menu lateral azul-aço com texto branco e o mesmo cartão de indicador em todas as áreas (`web/src/components/indicador.tsx`). Prints antes e depois, a 1366 e 390 px, nos dois temas: `e2e/prints-ui/layout-processos/`, gerados pelo `e2e/40-layout-processos-visual.spec.ts` (fora do git).
 - **Cores (temas escuro e claro):** tokens semânticos no `@theme` de `web/src/index.css` — `fundo`, `superficie`, `superficie-elevada`, `borda`, `texto`, `texto-secundario`, `destaque`, `destaque-hover` e outros (D134); o tema claro é o bloco `html[data-tema='claro']`, com os mesmos tokens e outros valores (D251; tons de azul na D294, com os tokens `menu`, `menu-hover`, `menu-ativo` e, só no claro, `linha-empresa`). As cores de status (sucesso, atenção, perigo, informação, em andamento) mantêm o significado (D135). Gráficos e calendário usam as variáveis do tema (`web/src/lib/tema.ts`, D136). A escolha Claro/Escuro/Automático fica em `web/src/lib/preferenciaTema.ts` e é aplicada antes da primeira pintura por `web/public/tema-inicial.js`. O fundo das telas públicas (login, cadastro, senha e MFA) é uma rede de partículas em canvas (D138), com a lógica em `web/src/lib/redeParticulas.ts`. Depois de mudar qualquer cor, rode `npm run contraste`.
 - **Nome:** "GCF Conecta" (`NOME_SISTEMA` em `shared/dominio.ts`; em títulos e no logotipo aparece em maiúsculas). Ficaram com o nome antigo, de propósito, os modelos de e-mail e o remetente padrão (com outras pessoas da equipe), o nome do pacote npm e o do processo no PM2 (D140).
 - **Logo:** um componente só, `<LogoGCF>` (`web/src/components/LogoGCF.tsx`), usado nas telas de login (cliente e equipe) e demais telas públicas, no menu lateral e no cabeçalho das áreas logadas, na tela de carregamento, nas páginas de erro e no termo de uso; `alt="Grupo Conceito Fiscal"`. A imagem vai num selo claro de cantos arredondados (token `selo-marca`), sem redesenhar, recolorir, distorcer, recortar nem ampliar além do tamanho original. O favicon (`web/public/favicon.ico` e `web/public/marca/favicon-32.png`) é gerado da mesma imagem por `npm run favicon`. Para trocar a logo, veja a pendência no checklist acima (D156–D157).

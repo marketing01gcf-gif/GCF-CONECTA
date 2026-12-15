@@ -2,7 +2,7 @@
 
 Para: quem for retomar o GCF Conecta em outro computador, sem a conversa anterior com o Claude Code. Leia junto com o [`CLAUDE.md`](../CLAUDE.md) da raiz, que tem as regras.
 
-Atualizado em 14/12/2026 (área do Gestor mais simples, D296–D307, e ajuste "Enviar documento", D295).
+Atualizado em 15/12/2026 (visual do GCF Processos e 8 ajustes, D308–D318).
 
 ---
 
@@ -12,24 +12,54 @@ Atualizado em 14/12/2026 (área do Gestor mais simples, D296–D307, e ajuste "E
 - **Ajuste de 14/12 (D295):** a barra do cliente perdeu o "Enviar" (Início · Documentos · Calendário · Menu), e "Enviar documento" virou o botão principal de Documentos. Os links de envio abrem na competência certa. O botão não aparece para empresa com os pedidos pelo portal desligados. Sem migration.
 - **Área do Gestor mais simples (14/12, D296–D307):** vale para o Gestor e o Administrador; o Fiscal e o cliente não mudaram (HTML comparado antes e depois, idêntico). Cada tela tem uma mensagem principal no topo e o resto em "Ver mais", no detalhe da linha ou em "Mais filtros". Só apresentação: sem migration e sem mudança de API. O antes e depois por tela está em `docs/SIMPLIFICAR_GESTOR.md`; os prints, em `e2e/prints-ui/gestor/`. Roteiros e2e novos: 38 (prints) e 39 (comportamento, prints 341 a 348).
   - Backup de antes: `backups-antes-simplificar-gestor-14-12/dev.db`. Branch de segurança: `seguranca-antes-gestor-14-12` (commit `2732890`).
+- **Visual do GCF Processos e 8 ajustes (14 e 15/12, D308–D318):** completo. A sessão de 14/12 caiu no meio (o computador desligou) e foi retomada em 15/12 sem refazer nada. Veja a seção 1a.
+  - Migration nova, só aditiva: `20261214100000_telefone_empresa_numero_grupo` (já aplicada ao `prisma/dev.db`).
+  - Backup de antes: `backups-antes-layout-processos-14-12/dev.db`. Branch de segurança: `seguranca-antes-layout-14-12` (commit `3dcd901`).
+  - As imagens de referência do GCF Processos estão em `referencia-layout/` (fora do git).
 - **O item 3 (Início novo do cliente) NÃO entrou.** As peças estão guardadas no branch `wip-cliente-10-12`, sem ligar nem testar. Veja a seção 2.
-- **Testes na última rodada (14/12/2026):**
+- **Testes na última rodada (15/12/2026):**
 
   | Verificação | Resultado |
   |---|---|
   | `npm run typecheck` | sem erros |
-  | `npm test` (vitest) | 47 arquivos, 398 testes: **397 passam**; 1 falha que depende da data (`demandasDivergencias`; veja a seção 3) |
-  | `npm run e2e` (Playwright) | 39 roteiros, 190 cenários (cerca de 17 min): **186 passam**; 1 falha que depende da data (`02-bloco-3`, gravidade da divergência; veja a seção 3), e os 3 cenários seguintes do mesmo bloco serial não rodam (os 2 que passam pelas telas do gestor foram rodados à parte e passam) |
-  | `npm run contraste` | 253 pares, 0 abaixo do mínimo (115 no tema escuro, 138 no claro, AA) |
+  | `npm test` (vitest) | 52 arquivos, 421 testes: **420 passam**; 1 falha que depende da data (`demandasDivergencias`; veja a seção 3) |
+  | `npm run e2e` (Playwright) | 41 roteiros, 218 cenários (cerca de 22 min): **214 passam**; 1 falha que depende da data (`02-bloco-3`, gravidade da divergência; veja a seção 3), e os 3 cenários seguintes do mesmo bloco serial não rodam. Rodados à parte, 2 passam e 1 também depende da data |
+  | `npm run contraste` | 279 pares, 0 abaixo do mínimo (139 no tema escuro, 140 no claro, AA) |
 
-- **Pacote de deploy:** gerado por `npm run pacote` em `pacote/` (fora do git). O mais recente é `pacote/gcf-conecta-0.1.0-2026-12-14.zip` (88 arquivos, 831 KB), conferido sem `.env`, bancos, `storage`, backups, prints e `amostras-das/`.
-- **Banco de demonstração:** `prisma/dev.db` **não foi recriado** em 11/12 nem em 14/12 (nenhuma migration nova). Backup de antes da retomada: `backups-antes-retomada-11-12/`.
+- **Pacote de deploy:** gerado por `npm run pacote` em `pacote/` (fora do git). O mais recente é `pacote/gcf-conecta-0.1.0-2026-12-15.zip` (97 arquivos, 1053 KB; cresceu por causa da fonte Inter, que agora vai junto), conferido sem `.env`, bancos, `storage`, backups, prints e `amostras-das/`.
+- **Banco de demonstração:** `prisma/dev.db` **não foi recriado** em 11/12, 14/12 nem 15/12. A migration de 14/12 (`20261214100000_telefone_empresa_numero_grupo`, só aditiva) foi aplicada com `migrate deploy`. Backups: `backups-antes-layout-processos-14-12/` (antes dela) e `backups-antes-retomada-11-12/`.
   - Backup de antes da área do Gestor (14/12): `backups-antes-simplificar-gestor-14-12/`.
   - Backups anteriores: `backups-antes-ajustes-10-12/`, `backups-antes-recriar-10-12/` e `backups-antes-confirmacao-leitura-10-12/`.
   - Bancos e backups não vão para o git.
 - **Prints antes e depois do item 7:** `e2e/prints-ui/antes` e `e2e/prints-ui/depois`, comparação em `e2e/prints-ui/comparacao.html` (fora do git).
 - **Prints da área do cliente (11/12):** `e2e/prints-ui/cliente/antes` (do levantamento, antes das mudanças) e `e2e/prints-ui/cliente/depois` (com os itens 4 e 2), a 390 px e a 1366 px, gerados pelo `e2e/33-cliente-telas-visual.spec.ts` (fora do git).
 - **Hospedagem decidida, ainda não publicada:** Hostinger + Cloudflare em `https://conecta.grupoconceitofiscal.app.br`. O passo a passo está no README, em "Publicação em produção".
+
+## 1a. Entrega de 14 e 15/12: visual do GCF Processos e 8 ajustes
+
+O texto original do pedido não está guardado no projeto. A situação abaixo saiu do código, dos comentários (D308–D318) e dos roteiros e2e 40 e 41.
+
+| Item | Pedido | Como ficou | Decisão |
+|---|---|---|---|
+| A | Visual do GCF Processos | Paleta azul-aço e verde-água, cantos de 3 a 8 px, sombra mínima, menu lateral azul-aço, tabelas sem listras e um cartão de indicador só. O tema claro virou o padrão de quem nunca escolheu. | D308–D311 |
+| B1 | Busca com sugestões | Empresas e grupos enquanto a pessoa digita. O Fiscal só recebe a carteira dele; o cliente, só as empresas vinculadas, sem rota nova. | D313 |
+| B2 | ⚠ do calendário | Explica o motivo ao passar o mouse, ao tocar e pelo teclado. | D312 |
+| B3 | Dia do calendário | O clique abre um painel embaixo da semana com todos os eventos. | D312 |
+| B4 | Grupo pelo número | "G54" nas telas da equipe; o nome ao passar o mouse e na ficha. O cliente vê só o nome. | D314 |
+| B5 | Situação das competências | Aberta, em andamento, atrasada e fechada, com cor, ícone, texto e legenda. | D315 |
+| B6 | Telefone da empresa | Cadastro, ficha e planilha, com máscara e validação. | D316 |
+| B7 | Filtro "Responsável" | Com a quantidade de empresas, na URL, só para Gestor e Administrador. | D317 |
+| B8 | Indicadores enxutos | 4 números e 2 gráficos; o resto em "Ver mais". | D318 |
+
+**Corrigido na retomada (15/12):**
+- fechar o dia aberto no calendário derrubava a tela ("Algo deu errado") no Chrome atual;
+- a empresa do número exato podia ficar fora das sugestões quando o número era curto;
+- quem digitava na busca e abria um link da lista em menos de 300 ms era levado de volta para a lista (já existia desde a D302; vale para Empresas, Painel, Divergências e Análise de documentos);
+- os roteiros e2e antigos foram ajustados ao comportamento novo (caixa de busca, "G54", tema padrão, dia do calendário, Indicadores).
+
+**Para completar com dados de verdade (na tela, nunca no código):** o número de cada grupo (Empresas → Grupos) e o telefone das empresas. Os dois são opcionais.
+
+Testes novos: `buscaSugestoes`, `grupoNumero`, `competenciaSituacao`, `telefoneEmpresa` e `filtroResponsavel` (vitest); roteiros e2e 40 (prints antes e depois) e 41 (comportamento, prints 349 a 363, e nenhuma rolagem lateral a 390 px em cada perfil). Prints: `e2e/prints-ui/layout-processos/antes` e `.../depois`, a 1366 e 390 px, nos dois temas.
 
 ## 2. Entrega de 11/12: tributação e navegação do cliente
 
@@ -69,7 +99,7 @@ Os itens foram feitos na ordem, com os testes de cada item, um commit por item. 
 | 3 | Empresas: grupo e número | Filtro **"Grupo"** (cada grupo ou "Sem grupo"). Campo opcional **"Número"** (único quando preenchido): cadastro, coluna "Nº", busca, importação (`numero`), seed (Alfa 474, Beta 514...), Painel e seletores ("474 · Razão social"). | D260–D262 |
 | 4 | Pedir documentos pelo portal | Opção na empresa (padrão ligada). Desligada: a rotina começa programada, os documentos nascem "recebido fora do portal" e o cliente vai direto para "Escritório trabalhando". A tela pergunta se a mudança vale para as rotinas em aberto. Seed: Construtora Lençóis (`cliente4`) desligada. | D263–D265 |
 | 5 | Painel: filtros escondíveis | Botão **"Filtros (N)"**: começa escondido e guarda a escolha. Saíram as repetições (filtro "Status", três caixas e "Todas" em atrasadas). "Filtros em uso" com ✕; links antigos funcionam. Tabela antes → depois em `DECISOES.md`. | D266–D268 |
-| 6 | Calendário: expandir | Passar o mouse, focar ou tocar no dia abre um cartão com **todos** os eventos, sem cortar; a grade não se mexe. Vale para equipe e cliente. | D269 |
+| 6 | Calendário: expandir | Passar o mouse, focar ou tocar no dia abre um cartão com **todos** os eventos, sem cortar; a grade não se mexe. Vale para equipe e cliente. (Virou painel no clique em 14/12, D312.) | D269 |
 | 7 | UI/UX | Acabamento geral nos componentes: hierarquia, cartões, botões, selos menores, tabelas com listras e cabeçalho fixo, esqueleto, estados vazios com orientação, transições que respeitam "reduzir movimento". | D270 |
 
 Arquivos novos: as duas migrations, `web/src/components/avisosCliente.tsx`, os testes `carteiraFiscal`, `empresasNumero` e `pedirDocumentosPortal`, e os roteiros e2e 21 a 27 (prints 287 a 311; os do item 7 ficam em `e2e/prints-ui/`).
@@ -130,7 +160,7 @@ Os itens foram feitos na ordem, com os testes de cada bloco. Os detalhes de cada
 | 6 | Central de documentos dividida | Três seções na mesma página, com atalhos no topo:<br>• "Pedidos do escritório";<br>• "Meus envios" (Em análise / Aceito / Recusado);<br>• "Guias e documentos do escritório".<br>Os tipos de documento agora são cadastrados em **Cadastros → Tipos de documento** (Gestor e Admin), com 8 genéricos no seed. | D247, D248 |
 | 7 | Notificações ao entrar | Uma janela com até 5 não lidas, "Ver todas" e "Marcar como lidas". Abre uma vez por sessão da aba. O cliente vê só as da empresa aberta. | D249 |
 | 8 | Barra inferior no celular | Até 767 px. Itens por perfil, ação principal no meio e "Menu" numa folha que sobe de baixo. A barra respeita a área segura do iPhone. Tablet e computador ficaram iguais. | D250 |
-| 9 | Tema claro/escuro | Claro, Escuro e Automático, no cabeçalho e no Menu do celular. A escolha fica no navegador e o padrão continua escuro. Os mesmos componentes usam variáveis CSS diferentes. O `npm run contraste` confere os dois temas, e o `theme-color` não mudou. | D251 |
+| 9 | Tema claro/escuro | Claro, Escuro e Automático, no cabeçalho e no Menu do celular. A escolha fica no navegador (o padrão, que era o escuro, passou a ser o claro em 14/12, D309). Os mesmos componentes usam variáveis CSS diferentes. O `npm run contraste` confere os dois temas, e o `theme-color` não mudou. | D251 |
 
 Repetições retiradas, como pedido na revisão:
 - a seção "Prazos" da Minha carteira (a faixa substitui);
@@ -177,16 +207,17 @@ Repetições retiradas, como pedido na revisão:
 - **Item 3 e os pontos do levantamento que ficaram para depois:** veja a seção 2.
 - **Auditoria de integração pausada em 10/12:** continua pausada (veja "Ajustes visuais (10/12, 16h)" na seção 2a).
 
-**Próximo passo sugerido:** conferir as telas novas no navegador (roteiro em `docs/ROTEIRO_VERIFICACAO.md`: 1.2a, 1.5, 1.7a, 1.7d, 2.4, 3.2, 4.2f, 5.2, 5.2b, 5.3, 5.3c, 5.3g e 5.3h). Depois, terminar o item 3 a partir do branch `wip-cliente-10-12` e, com os PENDENTES respondidos, seguir `docs/PILOTO.md`.
+**Próximo passo sugerido:** conferir as telas novas no navegador (roteiro em `docs/ROTEIRO_VERIFICACAO.md`: 1.2a, 1.5, 1.7a a 1.7d, 2.4, 3.2, 4.2e, 4.2f, 4.7a, 5.2, 5.2b, 5.3, 5.3a, 5.3c e 5.3g a 5.3n). Depois, terminar o item 3 a partir do branch `wip-cliente-10-12` e, com os PENDENTES respondidos, seguir `docs/PILOTO.md`.
 
 ## 4. Decisões que mais pesam no dia a dia
 
-A lista completa, numerada, está em `DECISOES.md`. A próxima decisão é a **D308**, e o último print usado é o **348**.
+A lista completa, numerada, está em `DECISOES.md`. A próxima decisão é a **D319**, e o último print usado é o **363**.
 
 - **Isolamento:** recurso de outra empresa responde **404**, nunca 403, para não revelar que existe. Toda rota nova de `/api/cliente` entra em `server/tests/isolamento.empresas.test.ts`.
 - **Carteira do Fiscal (D252):** o Fiscal vê e opera só a própria carteira, e o que é de outra carteira responde **404**. Rota interna nova precisa usar `restritoACarteira`, `exigirEmpresaVisivel` e `podeOperarRotina` (em `acesso.service.ts`) e entrar na varredura de `server/tests/carteiraFiscal.test.ts`.
 - **O cliente nunca vê status internos.** Ele vê só as etapas na linguagem dele: Enviar documentos, Escritório trabalhando, Guia disponível, Concluído.
-- **Tema:** quem nunca escolheu fica no escuro. Cor nova só como token em `web/src/index.css`, nos dois temas, e precisa passar no `npm run contraste`.
+- **Tema:** quem nunca escolheu fica no claro (D309). Cor nova só como token em `web/src/index.css`, nos dois temas, e precisa passar no `npm run contraste`.
+- **Grupo pelo número (D314):** "G54" só nas telas da equipe. O número do grupo, o telefone da empresa e a situação da competência são internos: nenhuma rota de `/api/cliente` os devolve.
 - **Celular:** a barra inferior vai até 767 px; o tablet (768 a 1023 px) usa a gaveta; o computador, o menu lateral. Alvos de toque têm no mínimo 44x44 px, e nada pode ter rolagem lateral de 360 a 1920 px (o e2e `11-responsividade` confere).
 - **Telas da equipe com duas versões (D296):** o Painel, Empresas, Rotina, Divergências e outras servem ao Fiscal e à gestão. Mudança só da gestão passa por `useGestao()` ou por `[data-area='gestao']` no CSS. O e2e 39 confere que o Fiscal continua com as telas dele.
 - **Na Central do cliente, "Recusado"** é o "complemento solicitado" pela equipe.

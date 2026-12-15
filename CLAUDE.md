@@ -6,7 +6,7 @@ Stack: Express 5 + TypeScript, Prisma 6 (SQLite), React 19 + Vite + Tailwind 4, 
 
 Antes de começar, leia:
 - [`docs/CONTINUAR.md`](docs/CONTINUAR.md): estado atual, pendências e comandos;
-- [`DECISOES.md`](DECISOES.md): decisões numeradas; a próxima é a **D308**;
+- [`DECISOES.md`](DECISOES.md): decisões numeradas; a próxima é a **D319**;
 - [`README.md`](README.md).
 
 ## Regras invioláveis
@@ -44,7 +44,7 @@ Antes de começar, leia:
 - **Por bloco:**
   1. implementar;
   2. vitest do bloco;
-  3. cenários e2e novos em `e2e/NN-*.spec.ts`, com prints numerados (o último usado é o 348);
+  3. cenários e2e novos em `e2e/NN-*.spec.ts`, com prints numerados (o último usado é o 363);
   4. atualizar `DECISOES.md`, `README.md`, `docs/API.md` e `docs/ROTEIRO_VERIFICACAO.md`.
 - **Ao fim:** `npm run typecheck`, `npm test`, `npm run e2e`, `npm run contraste` e `npm run pacote`.
 - **Bancos e logs de teste:**
@@ -52,7 +52,7 @@ Antes de começar, leia:
   - O e2e usa `prisma/e2e.db` na porta 3100; o `globalSetup` refaz o seed e apaga `e2e/prints/`.
   - Logs vão em `e2e/logs/`.
 - **Interface:**
-  - Cores só por tokens em `web/src/index.css`, nos dois temas (escuro e `html[data-tema='claro']`), e precisam passar no `npm run contraste` (AA).
+  - Cores só por tokens em `web/src/index.css`, nos dois temas (escuro e `html[data-tema='claro']`, que é o padrão desde a D309), e precisam passar no `npm run contraste` (AA).
   - Alvos de toque com no mínimo 44x44 px e sem rolagem lateral de 360 a 1920 px.
   - Celular (até 767 px) usa a barra inferior; tablet, a gaveta; computador, o menu lateral.
 - **Segurança da página:** a CSP só aceita scripts do próprio site. Nada de script inline; use arquivo em `web/public/`.
