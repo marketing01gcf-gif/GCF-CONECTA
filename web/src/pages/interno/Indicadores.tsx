@@ -1,15 +1,18 @@
 import type { ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Bar, BarChart, CartesianGrid, LabelList, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { CartesianGrid, LabelList, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { LineChart as IconeGrafico } from 'lucide-react';
 import { ROTULO_EVIDENCIA, type Evidencia } from '@shared/dominio';
 import { api, qs } from '../../lib/api';
 import { rotuloTipoDivergencia } from '../../components/divergencias';
+import { FiltroResponsavel } from '../../components/filtroResponsavel';
+import { CartaoIndicador } from '../../components/indicador';
+import { OpcoesCompetencia } from '../../components/situacaoCompetencia';
+import { useCompetencias } from '../../lib/competencias';
 import { formatarDias, formatarPercentual } from '../../lib/formato';
-import { CabecalhoPagina, Cartao, Carregando, EstadoErro, EstadoVazio, SemMoldura, TabelaResponsiva } from '../../components/ui';
+import { CabecalhoPagina, Cartao, Carregando, EstadoErro, EstadoVazio, TabelaResponsiva } from '../../components/ui';
 import { GrupoDeSecoes, SecaoRecolhida } from '../../components/verMais';
-import { useEquipe } from './Empresas';
 import { useTiposRotina } from './rotinas/ConfigRotinas';
 import { CORES_GRAFICO, DICA_GRAFICO, SERIE } from '../../lib/tema';
 
@@ -55,29 +58,54 @@ interface Resumo {
   preferenciasNaoAtendidas: number;
 }
 
+type Quebra = { id: string; nome: string; total: number; concluidas: number; atrasadas: number; aguardandoCliente: number };
 interface Resposta {
   competencia: { chave: string; rotulo: string } | null;
   competencias: { chave: string; rotulo: string }[];
   atual: Resumo | null;
   serie: (Resumo & { competencia: string; chave: string })[];
-  porResponsavel: { id: string; nome: string; total: number; concluidas: number; atrasadas: number; aguardandoCliente: number }[];
-  porRotina: { id: string; nome: string; total: number; concluidas: number; atrasadas: number; aguardandoCliente: number }[];
+  porResponsavel: Quebra[];
+  porRotina: Quebra[];
 }
 
-// Paleta categórica (slots 1–3) validada para daltonismo no fundo escuro (lib/tema.ts);
-// o texto (eixos, legenda, rótulos e dicas) usa as tintas do tema, separadas da cor das séries.
-const GRADE = CORES_GRAFICO.grade;
-const EIXO = CORES_GRAFICO.eixo;
-const TINTA_SECUNDARIA = CORES_GRAFICO.tintaSecundaria;
-const legendaTexto = (valor: string) => <span style={{ color: CORES_GRAFICO.tintaSecundaria }}>{valor}</span>;
-
+type Unidade = '%' | 'dias' | 'rotinas';
+type Metrica = { id: string; rotulo: string; unidade: Unidade; valor: (r: Resumo) => number | null };
 const pct = (v: number | null) => (v === null ? null : Math.round(v * 1000) / 10);
+const dias = (v: number | null) => (v === null ? null : Math.round(v * 10) / 10);
 
+/** D318 — o que pode ser visto no gráfico de evolução, uma medida por vez (e todas, lado a lado, na tabela de "Ver mais"). */
+const METRICAS: Metrica[] = [
+  { id: 'concluidas', rotulo: 'Rotinas concluídas', unidade: '%', valor: (r) => pct(r.rotinas ? r.concluidas / r.rotinas : null) },
+  { id: 'portal', rotulo: 'Documentos pelo portal', unidade: '%', valor: (r) => pct(r.percentualViaPortal) },
+  { id: 'confirmacao', rotulo: 'Confirmação do cliente', unidade: '%', valor: (r) => pct(r.taxaConfirmacao) },
+  { id: 'resolvidas', rotulo: 'Solicitações resolvidas', unidade: '%', valor: (r) => pct(r.percentualResolvidas) },
+  { id: 'evidencia', rotulo: 'Evidência identificada', unidade: '%', valor: (r) => pct(r.taxaEvidenciaIdentificada) },
+  { id: 'visualizacao', rotulo: 'Visualização pelo cliente', unidade: '%', valor: (r) => pct(r.percentualVisualizacao) },
+  { id: 'pagamento', rotulo: 'Pagamentos no prazo', unidade: '%', valor: (r) => pct(r.percentualPagamentosNoPrazo) },
+  { id: 'publicacao', rotulo: 'Documentos até a publicação', unidade: 'dias', valor: (r) => dias(r.tempoMedioDocumentacaoAtePublicacaoDias) },
+  { id: 'envio', rotulo: 'Envio pelo cliente', unidade: 'dias', valor: (r) => dias(r.tempoMedioEnvioDias) },
+  { id: 'disponibilizacao', rotulo: 'Identificação até a disponibilização', unidade: 'dias', valor: (r) => dias(r.tempoMedioIdentificacaoDisponibilizacaoDias) },
+  { id: 'atrasoDocs', rotulo: 'Atrasadas por documentação', unidade: 'rotinas', valor: (r) => r.atrasoDocumentacao },
+];
+const comUnidade = (v: number | null | undefined, unidade: Unidade) => {
+  if (v === null || v === undefined) return '—';
+  const n = String(v).replace('.', ',');
+  if (unidade === '%') return `${n}%`;
+  return `${n} ${unidade === 'dias' ? (v === 1 ? 'dia' : 'dias') : v === 1 ? 'rotina' : 'rotinas'}`;
+};
+
+type Filtro = 'competencia' | 'tipoRotinaId' | 'responsavelId' | 'evolucao';
+
+/**
+ * D318 — só o que orienta a decisão fica à vista: 4 números e 2 gráficos simples, cada um com uma série (por isso sem
+ * legenda). A medida do gráfico de evolução é escolhida no próprio gráfico; o resto está em "Ver mais".
+ */
 export function Indicadores() {
   // D307 — os filtros ficam na URL, como nas outras telas
   const [sp, setSp] = useSearchParams();
   const f = { competencia: sp.get('competencia') ?? '', tipoRotinaId: sp.get('tipoRotinaId') ?? '', responsavelId: sp.get('responsavelId') ?? '' };
-  const definir = (mudancas: Partial<typeof f>) =>
+  const metrica = METRICAS.find((m) => m.id === sp.get('evolucao')) ?? METRICAS[0];
+  const definir = (mudancas: Partial<Record<Filtro, string>>) =>
     setSp(
       (atual) => {
         const novo = new URLSearchParams(atual);
@@ -90,27 +118,15 @@ export function Indicadores() {
       { replace: true },
     );
   const tipos = useTiposRotina();
-  const equipe = useEquipe();
+  const competencias = useCompetencias();
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['interno', 'indicadores', f],
     queryFn: () => api.get<Resposta>(`/interno/indicadores${qs(f)}`),
     placeholderData: (a) => a,
   });
-
-  const serie = (data?.serie ?? []).map((s) => ({
-    competencia: s.competencia,
-    portal: pct(s.percentualViaPortal),
-    confirmacao: pct(s.taxaConfirmacao),
-    resolvidas: pct(s.percentualResolvidas),
-    envio: s.tempoMedioEnvioDias === null ? null : Math.round(s.tempoMedioEnvioDias * 10) / 10,
-    publicacao: s.tempoMedioDocumentacaoAtePublicacaoDias === null ? null : Math.round(s.tempoMedioDocumentacaoAtePublicacaoDias * 10) / 10,
-    atrasoDocs: s.atrasoDocumentacao,
-    evidencia: pct(s.taxaEvidenciaIdentificada),
-    visualizacao: pct(s.percentualVisualizacao),
-    pagamentoPrazo: pct(s.percentualPagamentosNoPrazo),
-    disponibilizacao: s.tempoMedioIdentificacaoDisponibilizacaoDias === null ? null : Math.round(s.tempoMedioIdentificacaoDisponibilizacaoDias * 10) / 10,
-  }));
   const a = data?.atual;
+  const serie = data?.serie ?? [];
+  const rotulo = data?.competencia?.rotulo ?? '';
 
   return (
     <>
@@ -118,12 +134,8 @@ export function Indicadores() {
 
       {/* Filtros: uma linha acima dos gráficos */}
       <div className="mb-4 flex flex-wrap gap-2">
-        <select className="campo-input w-full sm:w-40" aria-label="Competência" value={f.competencia || data?.competencia?.chave || ''} onChange={(e) => definir({ competencia: e.target.value })}>
-          {(data?.competencias ?? []).map((c) => (
-            <option key={c.chave} value={c.chave}>
-              {c.rotulo}
-            </option>
-          ))}
+        <select className="campo-input w-full sm:w-52" aria-label="Competência" value={f.competencia || data?.competencia?.chave || ''} onChange={(e) => definir({ competencia: e.target.value })}>
+          <OpcoesCompetencia lista={competencias.data} />
         </select>
         <select className="campo-input min-w-32 flex-1 sm:max-w-56" aria-label="Rotina" value={f.tipoRotinaId} onChange={(e) => definir({ tipoRotinaId: e.target.value })}>
           <option value="">Todas as rotinas</option>
@@ -133,14 +145,7 @@ export function Indicadores() {
             </option>
           ))}
         </select>
-        <select className="campo-input min-w-32 flex-1 sm:max-w-56" aria-label="Responsável" value={f.responsavelId} onChange={(e) => definir({ responsavelId: e.target.value })}>
-          <option value="">Todos os responsáveis</option>
-          {(equipe.data ?? []).map((u) => (
-            <option key={u.id} value={u.id}>
-              {u.nome}
-            </option>
-          ))}
-        </select>
+        <FiltroResponsavel valor={f.responsavelId} aoMudar={(id) => definir({ responsavelId: id })} className="campo-input min-w-32 flex-1 sm:max-w-64" />
       </div>
 
       {isLoading ? (
@@ -153,112 +158,35 @@ export function Indicadores() {
         </div>
       ) : (
         <>
-          {/* D307 — 6 números à vista; gráficos, tabelas e quebras em "Ver mais" */}
-          <div className="grid grid-cols-2 gap-2 md:grid-cols-3" data-testid="indicadores-principais">
-            <Indicador rotulo="Documentos pelo portal" valor={formatarPercentual(a.percentualViaPortal)} contexto={`${a.documentosViaPortal} pelo portal · ${a.documentosForaPortal} por fora`} />
-            <Indicador rotulo="Envio pelo cliente" valor={formatarDias(a.tempoMedioEnvioDias)} contexto="Do pedido ao primeiro envio" />
-            <Indicador
-              rotulo="Atrasadas por documentação"
-              valor={String(a.atrasoDocumentacao)}
-              contexto={`${formatarPercentual(a.percentualAtrasoDocumentacao)} das ${a.rotinasComDocumentacao} rotinas com documentos`}
-            />
-            <Indicador rotulo="Documentos → publicação" valor={formatarDias(a.tempoMedioDocumentacaoAtePublicacaoDias)} contexto={`${a.publicadasAposVencimento} depois do vencimento`} />
-            <Indicador rotulo="Confirmação do cliente" valor={formatarPercentual(a.taxaConfirmacao)} contexto={`Em média, ${formatarDias(a.tempoMedioConfirmacaoDias)}`} />
-            <Indicador rotulo="Solicitações resolvidas" valor={formatarPercentual(a.percentualResolvidas)} contexto={`${a.solicitacoesResolvidas} de ${a.solicitacoes} · ${a.complementosPendentes} com complemento`} />
+          <div className="grid grid-cols-2 gap-2 lg:grid-cols-4" data-testid="indicadores-principais">
+            <CartaoIndicador rotulo="Rotinas concluídas" valor={formatarPercentual(a.rotinas ? a.concluidas / a.rotinas : null)} apoio={`${a.concluidas} de ${a.rotinas}`} cor="concluido" />
+            <CartaoIndicador rotulo="Atrasadas" valor={a.atrasadasCliente + a.atrasadasInterno} apoio={`${a.atrasadasCliente} pelo cliente · ${a.atrasadasInterno} internas`} cor="vermelho" />
+            <CartaoIndicador rotulo="Documentos pelo portal" valor={formatarPercentual(a.percentualViaPortal)} apoio={`${a.documentosViaPortal} pelo portal · ${a.documentosForaPortal} por fora`} cor="azul" />
+            <CartaoIndicador rotulo="Documentos até a publicação" valor={formatarDias(a.tempoMedioDocumentacaoAtePublicacaoDias)} apoio={`${a.publicadasAposVencimento} depois do vencimento`} cor="azul" />
+          </div>
+
+          <div className="mt-4 grid gap-4 xl:grid-cols-2" data-testid="indicadores-graficos">
+            <Evolucao serie={serie} metrica={metrica} aoMudar={(id) => definir({ evolucao: id === METRICAS[0].id ? '' : id })} />
+            {/* Com um responsável escolhido, comparar pessoas não diz nada: compara as rotinas dele */}
+            {f.responsavelId ? <Concluidas titulo="Concluídas por rotina" linhas={data!.porRotina} /> : <Concluidas titulo="Concluídas por responsável" linhas={data!.porResponsavel} />}
           </div>
 
           <GrupoDeSecoes id="indicadores-ver-mais" titulo="Ver mais">
-          <SecaoRecolhida id="indicadores-evolucao" titulo="Evolução" resumo={`Últimas ${serie.length} competências`}>
-          <div className="grid gap-5 p-4 xl:grid-cols-2">
-            <Cartao titulo="Portal, confirmação e resolução (%)">
-              <Grafico altura={260}>
-                <LineChart data={serie} margin={{ top: 16, right: 56, bottom: 4, left: -8 }}>
-                  <CartesianGrid vertical={false} stroke={GRADE} />
-                  <XAxis dataKey="competencia" tick={{ fontSize: 12, fill: TINTA_SECUNDARIA }} axisLine={{ stroke: EIXO }} tickLine={false} />
-                  <YAxis domain={[0, 100]} tickFormatter={(v) => `${v}%`} tick={{ fontSize: 12, fill: TINTA_SECUNDARIA }} axisLine={false} tickLine={false} />
-                  <Tooltip {...DICA_GRAFICO} cursor={{ stroke: EIXO }} formatter={(v) => (v === null || v === undefined ? '—' : `${String(v).replace('.', ',')}%`)} />
-                  <Legend wrapperStyle={{ fontSize: 12, color: TINTA_SECUNDARIA }} formatter={legendaTexto} />
-                  {linha({ chave: 'portal', nome: 'Recebidos pelo portal', cor: SERIE[0], total: serie.length, sufixo: '%', })}
-                  {linha({ chave: 'confirmacao', nome: 'Confirmação de recebimento', cor: SERIE[1], total: serie.length, sufixo: '%', })}
-                  {linha({ chave: 'resolvidas', nome: 'Solicitações resolvidas', cor: SERIE[2], total: serie.length, sufixo: '%', })}
-                </LineChart>
-              </Grafico>
-            </Cartao>
-
-            <Cartao titulo="Tempos médios (dias)">
-              <Grafico altura={260}>
-                <LineChart data={serie} margin={{ top: 16, right: 56, bottom: 4, left: -8 }}>
-                  <CartesianGrid vertical={false} stroke={GRADE} />
-                  <XAxis dataKey="competencia" tick={{ fontSize: 12, fill: TINTA_SECUNDARIA }} axisLine={{ stroke: EIXO }} tickLine={false} />
-                  <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: TINTA_SECUNDARIA }} axisLine={false} tickLine={false} />
-                  <Tooltip {...DICA_GRAFICO} cursor={{ stroke: EIXO }} formatter={(v) => (v === null || v === undefined ? '—' : `${String(v).replace('.', ',')} dia(s)`)} />
-                  <Legend wrapperStyle={{ fontSize: 12, color: TINTA_SECUNDARIA }} formatter={legendaTexto} />
-                  {linha({ chave: 'envio', nome: 'Envio pelo cliente', cor: SERIE[0], total: serie.length, sufixo: 'd', })}
-                  {linha({ chave: 'publicacao', nome: 'Documentação completa → publicação', cor: SERIE[1], total: serie.length, sufixo: 'd', })}
-                </LineChart>
-              </Grafico>
-            </Cartao>
-
-            <Cartao titulo="Rotinas com documentação enviada após o prazo">
-              <Grafico altura={220}>
-                <BarChart data={serie} margin={{ top: 20, right: 8, bottom: 4, left: -16 }}>
-                  <CartesianGrid vertical={false} stroke={GRADE} />
-                  <XAxis dataKey="competencia" tick={{ fontSize: 12, fill: TINTA_SECUNDARIA }} axisLine={{ stroke: EIXO }} tickLine={false} />
-                  <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: TINTA_SECUNDARIA }} axisLine={false} tickLine={false} />
-                  <Tooltip {...DICA_GRAFICO} cursor={{ fill: CORES_GRAFICO.tinta, fillOpacity: 0.06 }} formatter={(v) => [`${v} rotina(s)`, 'Documentação após o prazo']} />
-                  <Bar dataKey="atrasoDocs" name="Documentação após o prazo" fill={SERIE[0]} radius={[4, 4, 0, 0]} maxBarSize={36}>
-                    <LabelList dataKey="atrasoDocs" position="top" style={{ fontSize: 11, fill: TINTA_SECUNDARIA }} />
-                  </Bar>
-                </BarChart>
-              </Grafico>
-            </Cartao>
-
-            <Cartao titulo="Tabela da evolução" semPadding>
-              <TabelaResponsiva>
-                <table className="tabela tabular-nums">
-                  <thead>
-                    <tr>
-                      <th>Competência</th>
-                      <th>Portal</th>
-                      <th>Confirmação</th>
-                      <th>Resolvidas</th>
-                      <th>Envio (dias)</th>
-                      <th>Publicação (dias)</th>
-                      <th>Docs após prazo</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-borda">
-                    {serie.map((s) => (
-                      <tr key={s.competencia}>
-                        <td className="font-medium">{s.competencia}</td>
-                        <td>{s.portal === null ? '—' : `${String(s.portal).replace('.', ',')}%`}</td>
-                        <td>{s.confirmacao === null ? '—' : `${String(s.confirmacao).replace('.', ',')}%`}</td>
-                        <td>{s.resolvidas === null ? '—' : `${String(s.resolvidas).replace('.', ',')}%`}</td>
-                        <td>{s.envio === null ? '—' : String(s.envio).replace('.', ',')}</td>
-                        <td>{s.publicacao === null ? '—' : String(s.publicacao).replace('.', ',')}</td>
-                        <td>{s.atrasoDocs}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </TabelaResponsiva>
-            </Cartao>
-          </div>
-
-          </SecaoRecolhida>
-          <SecaoRecolhida id="indicadores-processo" titulo="Evidência, entrega e pagamento" resumo={data?.competencia?.rotulo}>
-            <ProcessoReal a={a} serie={serie} />
-          </SecaoRecolhida>
-          <SecaoRecolhida id="indicadores-responsavel" titulo="Por responsável" resumo={data?.competencia?.rotulo}>
-            <SemMoldura>
-              <TabelaQuebra titulo="Por responsável" linhas={data!.porResponsavel} />
-            </SemMoldura>
-          </SecaoRecolhida>
-          <SecaoRecolhida id="indicadores-rotina" titulo="Por rotina" resumo={data?.competencia?.rotulo}>
-            <SemMoldura>
-              <TabelaQuebra titulo="Por rotina" linhas={data!.porRotina} />
-            </SemMoldura>
-          </SecaoRecolhida>
+            <SecaoRecolhida id="indicadores-processo" titulo="Outros números" resumo={rotulo}>
+              <OutrosNumeros a={a} />
+            </SecaoRecolhida>
+            <SecaoRecolhida id="indicadores-evolucao" titulo="Evolução em tabela" resumo={`${serie.length} competências`}>
+              <TabelaEvolucao serie={serie} />
+            </SecaoRecolhida>
+            <SecaoRecolhida id="indicadores-divergencias" titulo="Divergências por tipo" total={a.divergenciasTotal}>
+              <TabelaDivergencias a={a} />
+            </SecaoRecolhida>
+            <SecaoRecolhida id="indicadores-responsavel" titulo="Por responsável" resumo={rotulo}>
+              <TabelaQuebra linhas={data!.porResponsavel} />
+            </SecaoRecolhida>
+            <SecaoRecolhida id="indicadores-rotina" titulo="Por rotina" resumo={rotulo}>
+              <TabelaQuebra linhas={data!.porRotina} />
+            </SecaoRecolhida>
           </GrupoDeSecoes>
         </>
       )}
@@ -266,113 +194,227 @@ export function Indicadores() {
   );
 }
 
-const pctTexto = (v: number | null) => (v === null ? '—' : `${String(v).replace('.', ',')}%`);
-
-/** Bloco 7 — evidência → disponibilização → visualização → pagamento, divergências e data recomendada. */
-function ProcessoReal({ a, serie }: { a: Resumo; serie: { competencia: string; evidencia: number | null; visualizacao: number | null; pagamentoPrazo: number | null; disponibilizacao: number | null }[] }) {
-  const ev = a.evidencias ?? {};
-  const tipos = Object.entries(a.divergenciasPorTipo ?? {}).sort((x, y) => y[1].abertas + y[1].resolvidas - (x[1].abertas + x[1].resolvidas));
+/** Gráfico 1: como UMA medida andou nas últimas competências. A medida é o título (um seletor). */
+function Evolucao({ serie, metrica, aoMudar }: { serie: Resposta['serie']; metrica: Metrica; aoMudar: (id: string) => void }) {
+  const pontos = serie.map((s) => ({ competencia: s.competencia, valor: metrica.valor(s) }));
+  const temDados = pontos.some((p) => p.valor !== null);
+  const tinta = { fontSize: 12, fill: CORES_GRAFICO.tintaSecundaria };
   return (
-    <div className="space-y-4 p-4" data-testid="indicadores-processo">
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        <Indicador
-          rotulo="Evidência identificada"
-          valor={formatarPercentual(a.taxaEvidenciaIdentificada)}
-          contexto={`${a.evidenciasIdentificadas} de ${a.rotinas} rotinas · ${(['NAO_LOCALIZADA', 'EM_CONFERENCIA', 'DIVERGENTE'] as Evidencia[]).map((k) => `${ev[k] ?? 0} ${ROTULO_EVIDENCIA[k].toLowerCase()}`).join(' · ')}`}
-        />
-        <Indicador rotulo="Identificação → disponibilização" valor={formatarDias(a.tempoMedioIdentificacaoDisponibilizacaoDias)} contexto={`Do registro do documento no portal até ficar disponível ao cliente · ${a.entregasDisponibilizadas} entrega(s)`} />
-        <Indicador rotulo="Visualização pelo cliente" valor={formatarPercentual(a.percentualVisualizacao)} contexto={`${a.entregasVisualizadas} de ${a.entregasDisponibilizadas} entregas disponibilizadas foram abertas ou baixadas`} />
-        <Indicador
-          rotulo="Pagamentos informados até o vencimento"
-          valor={formatarPercentual(a.percentualPagamentosNoPrazo)}
-          contexto={`${a.pagamentosNoPrazo} no prazo · ${a.pagamentosAposVencimento} depois do vencimento · ${a.guiasVencidasSemPagamento} vencida(s) sem pagamento informado`}
-        />
-        <Indicador
-          rotulo="Data recomendada atendida"
-          valor={formatarPercentual(a.percentualRecomendadaAtendida)}
-          contexto={`${a.recomendadasNaoAtendidas} não atendida(s) de ${a.rotinasComDataRecomendada} · preferências da empresa não atendidas: ${a.preferenciasNaoAtendidas} de ${a.rotinasComPreferencia}`}
-        />
-        <Indicador rotulo="Divergências na competência" valor={String(a.divergenciasTotal)} contexto={`${tipos.reduce((s, [, v]) => s + v.abertas, 0)} aberta(s) · ${tipos.reduce((s, [, v]) => s + v.resolvidas, 0)} resolvida(s)`} />
-      </div>
+    <Cartao
+      titulo="Evolução"
+      acoes={
+        <select className="campo-input w-full sm:w-72" aria-label="Medida do gráfico" value={metrica.id} onChange={(e) => aoMudar(e.target.value)} data-testid="medida-evolucao">
+          {METRICAS.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.rotulo} ({m.unidade})
+            </option>
+          ))}
+        </select>
+      }
+    >
+      {temDados ? (
+        <Grafico altura={240}>
+          <LineChart data={pontos} margin={{ top: 16, right: 48, bottom: 0, left: -12 }}>
+            <CartesianGrid vertical={false} stroke={CORES_GRAFICO.grade} />
+            <XAxis dataKey="competencia" tick={tinta} axisLine={{ stroke: CORES_GRAFICO.eixo }} tickLine={false} />
+            <YAxis domain={metrica.unidade === '%' ? [0, 100] : [0, 'auto']} ticks={metrica.unidade === '%' ? [0, 50, 100] : undefined} tickCount={4} allowDecimals={false} tickFormatter={(v) => (metrica.unidade === '%' ? `${v}%` : String(v))} tick={tinta} axisLine={false} tickLine={false} />
+            <Tooltip {...DICA_GRAFICO} cursor={{ stroke: CORES_GRAFICO.eixo }} formatter={(v) => [comUnidade(v as number | null, metrica.unidade), metrica.rotulo]} />
+            <Line type="linear" dataKey="valor" stroke={SERIE[0]} strokeWidth={2} dot={{ r: 4, strokeWidth: 2, fill: CORES_GRAFICO.superficie }} activeDot={{ r: 6 }} connectNulls isAnimationActive={false}>
+              {/* Só o último ponto leva o valor escrito; os outros aparecem ao passar o mouse e na tabela */}
+              <LabelList
+                dataKey="valor"
+                content={(p) => {
+                  const { x, y, value, index } = p as { x?: number; y?: number; value?: number | null; index?: number };
+                  if (index !== pontos.length - 1 || value === null || value === undefined || x === undefined || y === undefined) return null;
+                  return (
+                    <text x={Number(x) + 9} y={Number(y) + 4} fontSize={12} fontWeight={600} fill={CORES_GRAFICO.tinta}>
+                      {String(value).replace('.', ',')}
+                      {metrica.unidade === '%' && '%'}
+                    </text>
+                  );
+                }}
+              />
+            </Line>
+          </LineChart>
+        </Grafico>
+      ) : (
+        <p className="py-16 text-center text-sm text-texto-secundario">Sem dados desta medida nas últimas competências.</p>
+      )}
+    </Cartao>
+  );
+}
 
-      <div className="grid gap-5 xl:grid-cols-2">
-        <Cartao titulo="Evidência, visualização e pagamento no prazo (%)">
-          <Grafico altura={260}>
-            <LineChart data={serie} margin={{ top: 16, right: 56, bottom: 4, left: -8 }}>
-              <CartesianGrid vertical={false} stroke={GRADE} />
-              <XAxis dataKey="competencia" tick={{ fontSize: 12, fill: TINTA_SECUNDARIA }} axisLine={{ stroke: EIXO }} tickLine={false} />
-              <YAxis domain={[0, 100]} tickFormatter={(v) => `${v}%`} tick={{ fontSize: 12, fill: TINTA_SECUNDARIA }} axisLine={false} tickLine={false} />
-              <Tooltip {...DICA_GRAFICO} cursor={{ stroke: EIXO }} formatter={(v) => (v === null || v === undefined ? '—' : `${String(v).replace('.', ',')}%`)} />
-              <Legend wrapperStyle={{ fontSize: 12, color: TINTA_SECUNDARIA }} formatter={legendaTexto} />
-              {linha({ chave: 'evidencia', nome: 'Evidência identificada', cor: SERIE[0], total: serie.length, sufixo: '%' })}
-              {linha({ chave: 'visualizacao', nome: 'Visualização pelo cliente', cor: SERIE[1], total: serie.length, sufixo: '%' })}
-              {linha({ chave: 'pagamentoPrazo', nome: 'Pagamento informado no prazo', cor: SERIE[2], total: serie.length, sufixo: '%' })}
-            </LineChart>
-          </Grafico>
-          <TabelaResponsiva>
-            <table className="tabela mt-3 tabular-nums">
-              <thead>
-                <tr>
-                  <th>Competência</th>
-                  <th>Evidência</th>
-                  <th>Visualização</th>
-                  <th>Pagamento no prazo</th>
-                  <th>Identificação → disponível (dias)</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-borda">
-                {serie.map((s) => (
-                  <tr key={s.competencia}>
-                    <td className="font-medium">{s.competencia}</td>
-                    <td>{pctTexto(s.evidencia)}</td>
-                    <td>{pctTexto(s.visualizacao)}</td>
-                    <td>{pctTexto(s.pagamentoPrazo)}</td>
-                    <td>{s.disponibilizacao === null ? '—' : String(s.disponibilizacao).replace('.', ',')}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </TabelaResponsiva>
-        </Cartao>
+const NO_GRAFICO = 8;
 
-        <Cartao titulo="Divergências por tipo (competência)" semPadding>
-          {tipos.length === 0 ? (
-            <p className="px-4 py-6 text-sm text-texto-secundario">Nenhuma divergência nas rotinas desta competência.</p>
-          ) : (
-            <TabelaResponsiva>
-              <table className="tabela tabular-nums" data-testid="divergencias-por-tipo">
-                <thead>
-                  <tr>
-                    <th>Tipo</th>
-                    <th className="text-right">Abertas</th>
-                    <th className="text-right">Resolvidas</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-borda">
-                  {tipos.map(([tipo, v]) => (
-                    <tr key={tipo}>
-                      <td>{rotuloTipoDivergencia(tipo)}</td>
-                      <td className={v.abertas ? 'text-right font-semibold text-texto' : 'text-right'}>{v.abertas}</td>
-                      <td className="text-right">{v.resolvidas}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </TabelaResponsiva>
-          )}
-        </Cartao>
-      </div>
+/** Gráfico 2: barras de "quanto já foi concluído", com o valor escrito ao lado (quem está mais longe de terminar vem primeiro). */
+function Concluidas({ titulo, linhas }: { titulo: string; linhas: Quebra[] }) {
+  const parte = (l: Quebra) => (l.total ? l.concluidas / l.total : 0);
+  const ordenadas = [...linhas].sort((x, y) => parte(x) - parte(y) || y.total - x.total);
+  const aVista = ordenadas.slice(0, NO_GRAFICO);
+  return (
+    <Cartao titulo={titulo}>
+      {aVista.length === 0 ? (
+        <p className="py-16 text-center text-sm text-texto-secundario">Nenhuma rotina com estes filtros.</p>
+      ) : (
+        <ul className="space-y-3" data-testid="grafico-concluidas">
+          {aVista.map((l) => (
+            <li key={l.id}>
+              <div className="flex items-baseline justify-between gap-3 text-sm">
+                <span className="min-w-0 truncate text-texto" title={l.nome}>
+                  {l.nome}
+                </span>
+                <span className="shrink-0 text-xs text-texto-secundario tabular-nums">
+                  <strong className="text-sm font-semibold text-texto">{formatarPercentual(parte(l))}</strong> · {l.concluidas} de {l.total}
+                </span>
+              </div>
+              <div className="mt-1 h-2 overflow-hidden rounded-xs bg-borda" aria-hidden>
+                <div className="h-full rounded-r-xs" style={{ width: `${parte(l) * 100}%`, background: SERIE[0] }} />
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {linhas.length > NO_GRAFICO && (
+        <p className="mt-3 text-xs text-texto-secundario">
+          Os {NO_GRAFICO} com menos rotinas concluídas, de {linhas.length}. Todos em "Ver mais".
+        </p>
+      )}
+    </Cartao>
+  );
+}
+
+/** Os números de apoio da competência: cliente, processo (evidência → pagamento) e divergências. */
+function OutrosNumeros({ a }: { a: Resumo }) {
+  const ev = a.evidencias ?? {};
+  const tipos = Object.values(a.divergenciasPorTipo ?? {});
+  const soma = (k: 'abertas' | 'resolvidas') => tipos.reduce((s, v) => s + v[k], 0);
+  return (
+    <div className="grid gap-x-6 sm:grid-cols-2 xl:grid-cols-3" data-testid="indicadores-processo">
+      <Numero rotulo="Envio pelo cliente" valor={formatarDias(a.tempoMedioEnvioDias)} apoio="Do pedido ao primeiro envio" />
+      <Numero rotulo="Atrasadas por documentação" valor={a.atrasoDocumentacao} apoio={`${formatarPercentual(a.percentualAtrasoDocumentacao)} das ${a.rotinasComDocumentacao} rotinas com documentos`} />
+      <Numero rotulo="Solicitações resolvidas" valor={formatarPercentual(a.percentualResolvidas)} apoio={`${a.solicitacoesResolvidas} de ${a.solicitacoes} · ${a.complementosPendentes} com complemento`} />
+      <Numero
+        rotulo="Evidência identificada"
+        valor={formatarPercentual(a.taxaEvidenciaIdentificada)}
+        apoio={`${a.evidenciasIdentificadas} de ${a.rotinas} rotinas · ${(['NAO_LOCALIZADA', 'EM_CONFERENCIA', 'DIVERGENTE'] as Evidencia[]).map((k) => `${ev[k] ?? 0} ${ROTULO_EVIDENCIA[k].toLowerCase()}`).join(' · ')}`}
+      />
+      <Numero rotulo="Identificação → disponibilização" valor={formatarDias(a.tempoMedioIdentificacaoDisponibilizacaoDias)} apoio={`${a.entregasDisponibilizadas} entrega(s) disponibilizada(s)`} />
+      <Numero rotulo="Confirmação do cliente" valor={formatarPercentual(a.taxaConfirmacao)} apoio={`Em média, ${formatarDias(a.tempoMedioConfirmacaoDias)}`} />
+      <Numero rotulo="Visualização pelo cliente" valor={formatarPercentual(a.percentualVisualizacao)} apoio={`${a.entregasVisualizadas} de ${a.entregasDisponibilizadas} entregas abertas ou baixadas`} />
+      <Numero
+        rotulo="Pagamentos informados até o vencimento"
+        valor={formatarPercentual(a.percentualPagamentosNoPrazo)}
+        apoio={`${a.pagamentosNoPrazo} no prazo · ${a.pagamentosAposVencimento} depois · ${a.guiasVencidasSemPagamento} vencida(s) sem informação`}
+      />
+      <Numero
+        rotulo="Data recomendada atendida"
+        valor={formatarPercentual(a.percentualRecomendadaAtendida)}
+        apoio={`${a.recomendadasNaoAtendidas} não atendida(s) de ${a.rotinasComDataRecomendada} · preferências não atendidas: ${a.preferenciasNaoAtendidas} de ${a.rotinasComPreferencia}`}
+      />
+      <Numero rotulo="Divergências na competência" valor={a.divergenciasTotal} apoio={`${soma('abertas')} aberta(s) · ${soma('resolvidas')} resolvida(s)`} />
     </div>
   );
 }
 
-function Indicador({ rotulo, valor, contexto }: { rotulo: string; valor: string; contexto: string }) {
+/** Número de apoio, sem cartão: rótulo, valor e uma linha curta. */
+function Numero({ rotulo, valor, apoio }: { rotulo: string; valor: string | number; apoio: string }) {
   return (
-    <div className="min-w-0 rounded-xl border border-borda bg-superficie p-3 shadow-xs sm:p-4">
-      <p className="text-sm font-medium text-texto-secundario">{rotulo}</p>
-      <p className="mt-1 text-2xl font-bold text-texto">{valor}</p>
-      <p className="mt-1 text-xs text-texto-secundario">{contexto}</p>
+    <div className="min-w-0 border-b border-borda px-4 py-3">
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="text-sm text-texto">{rotulo}</span>
+        <strong className="shrink-0 text-base font-semibold text-texto tabular-nums">{valor}</strong>
+      </div>
+      <p className="mt-0.5 text-xs text-texto-secundario">{apoio}</p>
     </div>
+  );
+}
+
+/** Todas as medidas, uma por linha, com as competências nas colunas. */
+function TabelaEvolucao({ serie }: { serie: Resposta['serie'] }) {
+  return (
+    <TabelaResponsiva>
+      <table className="tabela tabular-nums" data-testid="tabela-evolucao">
+        <thead>
+          <tr>
+            <th>Medida</th>
+            {serie.map((s) => (
+              <th key={s.chave} className="text-right">
+                {s.competencia}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-borda">
+          {METRICAS.map((m) => (
+            <tr key={m.id}>
+              <td className="font-medium text-texto">{m.rotulo}</td>
+              {serie.map((s) => (
+                <td key={s.chave} className="text-right whitespace-nowrap">
+                  {comUnidade(m.valor(s), m.unidade)}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </TabelaResponsiva>
+  );
+}
+
+function TabelaDivergencias({ a }: { a: Resumo }) {
+  const tipos = Object.entries(a.divergenciasPorTipo ?? {}).sort((x, y) => y[1].abertas + y[1].resolvidas - (x[1].abertas + x[1].resolvidas));
+  return (
+    <TabelaResponsiva>
+      <table className="tabela tabular-nums" data-testid="divergencias-por-tipo">
+        <thead>
+          <tr>
+            <th>Tipo</th>
+            <th className="text-right">Abertas</th>
+            <th className="text-right">Resolvidas</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-borda">
+          {tipos.map(([tipo, v]) => (
+            <tr key={tipo}>
+              <td>{rotuloTipoDivergencia(tipo)}</td>
+              <td className={v.abertas ? 'text-right font-semibold text-texto' : 'text-right'}>{v.abertas}</td>
+              <td className="text-right">{v.resolvidas}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </TabelaResponsiva>
+  );
+}
+
+function TabelaQuebra({ linhas }: { linhas: Quebra[] }) {
+  return (
+    <TabelaResponsiva>
+      <table className="tabela tabular-nums">
+        <thead>
+          <tr>
+            <th>Nome</th>
+            <th className="text-right">Rotinas</th>
+            <th className="text-right">Concluídas</th>
+            <th className="text-right">Aguardando cliente</th>
+            <th className="text-right">Atrasadas</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-borda">
+          {linhas.map((l) => (
+            <tr key={l.id}>
+              <td>{l.nome}</td>
+              <td className="text-right">{l.total}</td>
+              <td className="text-right">
+                {l.concluidas} <span className="text-xs text-texto-terciario">({formatarPercentual(l.total ? l.concluidas / l.total : null)})</span>
+              </td>
+              <td className="text-right">{l.aguardandoCliente}</td>
+              <td className={l.atrasadas ? 'text-right font-semibold text-perigo' : 'text-right'}>{l.atrasadas}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </TabelaResponsiva>
   );
 }
 
@@ -383,58 +425,5 @@ function Grafico({ altura, children }: { altura: number; children: ReactNode }) 
         {children as React.ReactElement}
       </ResponsiveContainer>
     </div>
-  );
-}
-
-/** Linha de 2px com marcadores de 8px e rótulo direto apenas no último ponto. */
-function linha({ chave, nome, cor, total, sufixo }: { chave: string; nome: string; cor: string; total: number; sufixo: string }) {
-  return (
-    <Line type="monotone" dataKey={chave} name={nome} stroke={cor} strokeWidth={2} dot={{ r: 4, strokeWidth: 2, fill: CORES_GRAFICO.superficie }} activeDot={{ r: 6 }} connectNulls isAnimationActive={false}>
-      <LabelList
-        dataKey={chave}
-        content={(p) => {
-          const { x, y, value, index } = p as { x?: number; y?: number; value?: number | null; index?: number };
-          if (index !== total - 1 || value === null || value === undefined || x === undefined || y === undefined) return null;
-          return (
-            <text x={Number(x) + 8} y={Number(y) + 4} fontSize={11} fill={CORES_GRAFICO.tinta}>
-              {`${String(value).replace('.', ',')}${sufixo === '%' ? '%' : 'd'}`}
-            </text>
-          );
-        }}
-      />
-    </Line>
-  );
-}
-
-function TabelaQuebra({ titulo, linhas }: { titulo: string; linhas: Resposta['porResponsavel'] }) {
-  return (
-    <Cartao titulo={titulo} semPadding>
-      <TabelaResponsiva>
-        <table className="tabela tabular-nums">
-          <thead>
-            <tr>
-              <th>Nome</th>
-              <th className="text-right">Rotinas</th>
-              <th className="text-right">Concluídas</th>
-              <th className="text-right">Aguardando cliente</th>
-              <th className="text-right">Atrasadas</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-borda">
-            {linhas.map((l) => (
-              <tr key={l.id}>
-                <td>{l.nome}</td>
-                <td className="text-right">{l.total}</td>
-                <td className="text-right">
-                  {l.concluidas} <span className="text-xs text-texto-terciario">({formatarPercentual(l.total ? l.concluidas / l.total : null)})</span>
-                </td>
-                <td className="text-right">{l.aguardandoCliente}</td>
-                <td className={l.atrasadas ? 'text-right font-semibold text-perigo' : 'text-right'}>{l.atrasadas}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </TabelaResponsiva>
-    </Cartao>
   );
 }

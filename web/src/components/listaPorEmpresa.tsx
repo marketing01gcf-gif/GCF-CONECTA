@@ -7,6 +7,7 @@ import { resumoEmpresa, statusPrincipal } from '@shared/statusPrincipal';
 import { formatarCnpj, formatarData } from '../lib/formato';
 import type { LinhaPainel } from '../lib/tiposRotinas';
 import { Badge, Botao, cx, Dica, TabelaResponsiva } from './ui';
+import { MarcaGrupo } from './grupo';
 
 /**
  * Ajustes do supervisor (item 2) — painel por empresa e UM status por rotina.
@@ -73,7 +74,7 @@ function Vencimento({ l }: { l: LinhaPainel }) {
       {formatarData(l.vencimentoFiscal)}
       {l.alertaVencimento && (
         <span className="ml-1 inline-flex align-middle text-atencao" data-testid="alerta-vencimento">
-          <Dica texto={l.alertaVencimento.mensagem} rotulo={`Alerta de vencimento: ${l.alertaVencimento.mensagem}`}>
+          <Dica aoPassar texto={l.alertaVencimento.mensagem} rotulo={`Alerta de vencimento: ${l.alertaVencimento.mensagem}`}>
             <TriangleAlert className="h-3.5 w-3.5" aria-hidden />
           </Dica>
         </span>
@@ -184,6 +185,7 @@ export function ListaPorEmpresa({
                               <NumeroEmpresa numero={e.numero} />
                               {e.razaoSocial}
                             </button>
+                            <MarcaGrupo grupo={e.grupo} className="ml-1.5" />
                           </span>
                           {/* D282: CNPJ e regime legíveis (classe compartilhada .dado-empresa), um pouco menos fortes que o nome */}
                           <span className="bloco-dividido dado-empresa break-words">
@@ -258,6 +260,7 @@ export function CelulasRotinaSimples({ l, mostrarResponsavel }: { l: LinhaPainel
           <NumeroEmpresa numero={l.empresa.numero} />
           {l.empresa.razaoSocial}
         </Link>
+        <MarcaGrupo grupo={l.empresa.grupo} className="ml-1.5" />
         <p className="dado-empresa break-words">
           <span className="dado-empresa" data-testid="cnpj-empresa-painel">{formatarCnpj(l.empresa.cnpj)}</span>
           <span className="dado-empresa" data-testid="regime-empresa-painel"> · {ROTULO_REGIME[l.empresa.regime as Regime] ?? l.empresa.regime}</span>

@@ -3,6 +3,7 @@ import { prisma } from '../../lib/prisma';
 import { hoje } from '../../lib/datas';
 import { rotuloCompetencia, type FiltroReconciliacao, type MotivoAtraso, type StatusRotina } from '../../../../shared/dominio';
 import { filtroBuscaEmpresa } from '../empresas/empresas.service';
+import { filtroResponsavelRotina } from '../acesso/acesso.service';
 import { filtroAtrasadas, filtroPrazoProximo, motivoAtraso } from './atraso';
 import { competenciaMaisRecente } from './competencias.service';
 import { etapaReal } from '../../../../shared/etapa';
@@ -105,7 +106,7 @@ export async function painel(usuarioId: string, visualizaTudo: boolean, f: Filtr
       f.busca ? { empresa: filtroBuscaEmpresa(f.busca) } : {},
       f.regime ? { empresa: { regime: f.regime } } : {},
       f.tipoRotinaId ? { tipoRotinaId: f.tipoRotinaId } : {},
-      f.responsavelId ? { responsavelId: f.responsavelId } : {},
+      f.responsavelId ? filtroResponsavelRotina(f.responsavelId) : {},
     ],
   };
   const where: Prisma.RotinaCompetenciaWhereInput = {
@@ -120,7 +121,7 @@ export async function painel(usuarioId: string, visualizaTudo: boolean, f: Filtr
       f.documentoNaoLocalizado ? { evidencia: 'NAO_LOCALIZADA' } : {},
       f.comDivergencia ? { divergencias: { some: { status: 'ABERTA' } } } : {},
       f.proximasDaRecomendada ? proximas : {},
-      f.reconciliacao ? await filtroReconciliacao(competencia.id, f.tipoRotinaId, f.reconciliacao) : {},
+      f.reconciliacao ? await filtroReconciliacao(competencia.id, f.tipoRotinaId, f.reconciliacao, f.responsavelId) : {},
       f.semMovimento ? filtroSemMovimento : {},
     ],
   };
@@ -204,7 +205,7 @@ export function filtroNovosArquivos(): Prisma.RotinaCompetenciaWhereInput {
 }
 
 export const incluirLinhaPainel = {
-  empresa: { select: { id: true, numero: true, razaoSocial: true, nomeFantasia: true, cnpj: true, regime: true, uf: true, municipio: true } },
+  empresa: { select: { id: true, numero: true, razaoSocial: true, nomeFantasia: true, cnpj: true, regime: true, uf: true, municipio: true, grupo: { select: { id: true, nome: true, numero: true } } } },
   tipoRotina: { select: { id: true, nome: true, codigo: true } },
   rotinaEmpresa: { select: { descricao: true } },
   responsavel: { select: { id: true, nome: true } },

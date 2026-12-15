@@ -26,3 +26,5 @@ storage-restaurado*/
 .env.producao
 .env.*.local
 e2e/prints-ui/
+# Referência visual do GCF Processos (só para consulta; tem nomes que não podem ir para o git)
+referencia-layout/

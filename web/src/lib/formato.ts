@@ -47,21 +47,7 @@ export function formatarDias(v?: number | null): string {
   return `${String(n).replace('.', ',')} ${n === 1 ? 'dia' : 'dias'}`;
 }
 
-export function formatarTelefone(v?: string | null): string {
-  if (!v) return '—';
-  const d = v.replace(/\D/g, '');
-  if (d.length === 11) return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
-  if (d.length === 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
-  return v;
-}
-
-export function mascararTelefone(v: string): string {
-  const d = v.replace(/\D/g, '').slice(0, 11);
-  if (d.length <= 2) return d.length ? `(${d}` : '';
-  if (d.length <= 6) return `(${d.slice(0, 2)}) ${d.slice(2)}`;
-  if (d.length <= 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
-  return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
-}
+export { formatarTelefone, mascararTelefone } from '@shared/telefone';
 
 /** Data de hoje (AAAA-MM-DD) no fuso do navegador */
 export function hojeIso(): string {

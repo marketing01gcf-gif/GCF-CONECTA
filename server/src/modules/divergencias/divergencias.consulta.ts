@@ -3,6 +3,7 @@ import { prisma } from '../../lib/prisma';
 import { GRAVIDADES, rotuloCompetencia, type Gravidade, type TipoDivergencia } from '../../../../shared/dominio';
 import { filtroCarteiraRotina } from '../rotinas/painel.service';
 import { filtroBuscaEmpresa } from '../empresas/empresas.service';
+import { filtroResponsavelRotina } from '../acesso/acesso.service';
 
 export interface FiltrosDivergencias {
   status: 'ABERTA' | 'RESOLVIDA';
@@ -64,7 +65,7 @@ export async function listarDivergencias(usuarioId: string, visualizaTudo: boole
       f.competencia ? { competencia: { ano: f.competencia.ano, mes: f.competencia.mes } } : {},
       f.empresaId ? { empresaId: f.empresaId } : {},
       f.busca ? { empresa: filtroBuscaEmpresa(f.busca) } : {},
-      f.responsavelId ? { OR: [{ responsavelId: f.responsavelId }, { responsavelId: null, empresa: { responsavelFiscalId: f.responsavelId } }] } : {},
+      f.responsavelId ? filtroResponsavelRotina(f.responsavelId) : {},
     ],
   };
   const base: Prisma.DivergenciaWhereInput = { status: f.status, rotinaCompetencia: filtroRotina };

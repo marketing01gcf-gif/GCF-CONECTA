@@ -199,12 +199,17 @@ export function Layout() {
       to={item.para}
       end={item.fim}
       className={({ isActive }) =>
-        cx('flex min-w-0 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium', isActive || item.ativoEm?.test(local.pathname) ? 'bg-menu-ativo text-destaque ring-1 ring-destaque/30 ring-inset' : 'text-texto-secundario hover:bg-menu-hover hover:text-texto')
+        cx(
+          'relative flex min-w-0 items-center gap-2.5 rounded-md px-3 py-1.5 text-sm font-medium',
+          isActive || item.ativoEm?.test(local.pathname)
+            ? 'bg-menu-ativo text-sobre-menu-ativo before:absolute before:inset-y-1.5 before:-left-3 before:w-1 before:rounded-r-sm before:bg-sobre-menu'
+            : 'text-sobre-menu hover:bg-menu-hover',
+        )
       }
     >
       <span className="shrink-0">{item.icone}</span>
       <span className="min-w-0">{item.rotulo}</span>
-      {item.emBreve && <span className="ml-auto shrink-0 rounded-full bg-superficie-elevada px-1.5 py-0.5 whitespace-nowrap text-[10px] font-semibold tracking-wide text-texto-secundario uppercase ring-1 ring-borda-forte ring-inset">Em breve</span>}
+      {item.emBreve && <span className="ml-auto shrink-0 rounded-sm px-1.5 py-0.5 whitespace-nowrap text-[10px] font-semibold tracking-wide uppercase ring-1 ring-current ring-inset">Em breve</span>}
     </NavLink>
   );
 
@@ -212,7 +217,7 @@ export function Layout() {
     <button
       type="button"
       onClick={() => sair(interno ? ROTA_LOGIN.EQUIPE : ROTA_LOGIN.CLIENTE)}
-      className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-texto-secundario hover:bg-menu-hover"
+      className="flex items-center gap-2.5 rounded-md px-3 py-1.5 text-sm font-medium text-sobre-menu hover:bg-menu-hover"
       data-testid="menu-sair"
     >
       <LogOut className={i} /> Sair
@@ -231,7 +236,7 @@ export function Layout() {
           type="button"
           onClick={() => setEmBreveAberto(!aberto)}
           aria-expanded={aberto}
-          className="flex items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium text-texto-secundario hover:bg-menu-hover hover:text-texto"
+          className="flex items-center gap-2.5 rounded-md px-3 py-1.5 text-left text-sm font-medium text-sobre-menu hover:bg-menu-hover"
           data-testid="menu-em-breve"
         >
           <ChevronDown className={cx(i, 'shrink-0 transition-transform', !aberto && '-rotate-90')} aria-hidden />
@@ -248,12 +253,12 @@ export function Layout() {
       {lista
         .filter((s) => s.itens.length > 0)
         .map((s, n) => (
-          <div key={s.titulo ?? `secao-${n}`} className={cx('flex flex-col gap-0.5', n > 0 && 'mt-3 border-t border-borda pt-3')} data-testid="menu-secao">
-            {s.titulo && <p className="px-3 pb-1 text-[11px] font-semibold tracking-wide text-texto-terciario uppercase">{s.titulo}</p>}
+          <div key={s.titulo ?? `secao-${n}`} className={cx('flex flex-col gap-0.5', n > 0 && 'mt-3 border-t border-menu-borda pt-3')} data-testid="menu-secao">
+            {s.titulo && <p className="px-3 pb-1 text-[11px] font-semibold tracking-[0.06em] text-sobre-menu uppercase">{s.titulo}</p>}
             {itensDaSecao(s)}
           </div>
         ))}
-      <div className="mt-auto flex flex-col gap-0.5 border-t border-borda pt-3" data-testid="menu-conta">
+      <div className="mt-auto flex flex-col gap-0.5 border-t border-menu-borda pt-3" data-testid="menu-conta">
         {conta.map(link)}
         {botaoSair}
       </div>
@@ -272,10 +277,10 @@ export function Layout() {
       <nav className="flex flex-col gap-0.5 p-3" aria-label="Menu principal" data-testid="menu-principal">
         {(empresas.length > 1 && empresaAtual ? [minhasEmpresas, ...conta] : conta).map(link)}
       </nav>
-      <div className="border-t border-borda">
+      <div className="border-t border-menu-borda">
         <OpcoesTema />
       </div>
-      <div className="border-t border-borda p-3" data-testid="menu-conta">
+      <div className="border-t border-menu-borda p-3" data-testid="menu-conta">
         {botaoSair}
       </div>
     </>
@@ -289,7 +294,7 @@ export function Layout() {
     // data-area: ajustes visuais só da área de gestão (index.css, D300)
     <div className="com-barra-inferior min-h-screen lg:flex" data-area={gestao ? 'gestao' : undefined}>
       {/* Menu lateral — desktop: coluna fixa da altura da tela; o menu rola sozinho e a página rola sozinha */}
-      <div className="hidden w-64 shrink-0 border-r border-borda bg-menu lg:block">
+      <div className="area-menu hidden w-60 shrink-0 lg:block">
         <aside className="sticky top-0 flex h-dvh flex-col" data-testid="menu-lateral">
           <Marca interno={interno} />
           {menu}
@@ -297,10 +302,10 @@ export function Layout() {
       </div>
 
       {/* Menu em gaveta — abaixo de 1024 px (fecha com Esc, clique fora e ao navegar; foco preso enquanto aberta) */}
-      <Gaveta aberto={menuAberto} aoFechar={fecharMenu} rotulo="Menu" className={cx('lg:hidden', gestao && 'gaveta-menu')}>
+      <Gaveta aberto={menuAberto} aoFechar={fecharMenu} rotulo="Menu" className="gaveta-menu lg:hidden">
         <div className="flex items-center justify-between pr-3">
           <Marca interno={interno} />
-          <button type="button" onClick={fecharMenu} className="inline-flex items-center justify-center rounded-md p-2 text-texto-secundario hover:bg-superficie-elevada" aria-label="Fechar menu">
+          <button type="button" onClick={fecharMenu} className="inline-flex items-center justify-center rounded-md p-2 text-sobre-menu hover:bg-menu-hover" aria-label="Fechar menu">
             <X className="h-5 w-5" />
           </button>
         </div>
@@ -308,17 +313,17 @@ export function Layout() {
       </Gaveta>
 
       {/* Celular: o "Menu" da barra inferior abre as outras opções numa folha que sobe de baixo (equipe: o menu inteiro) */}
-      <Gaveta aberto={folhaAberta} aoFechar={fecharFolha} rotulo="Menu" lado="baixo" className={cx('md:hidden', gestao && 'gaveta-menu')} testid="folha-menu">
-        <div className="flex items-center justify-between border-b border-borda py-1 pr-3 pl-5">
-          <p className="text-sm font-semibold text-texto">Menu</p>
-          <button type="button" onClick={fecharFolha} className="inline-flex items-center justify-center rounded-md p-2 text-texto-secundario hover:bg-superficie-elevada" aria-label="Fechar menu">
+      <Gaveta aberto={folhaAberta} aoFechar={fecharFolha} rotulo="Menu" lado="baixo" className="gaveta-menu md:hidden" testid="folha-menu">
+        <div className="flex items-center justify-between border-b border-menu-borda py-1 pr-3 pl-5">
+          <p className="text-sm font-semibold text-sobre-menu">Menu</p>
+          <button type="button" onClick={fecharFolha} className="inline-flex items-center justify-center rounded-md p-2 text-sobre-menu hover:bg-menu-hover" aria-label="Fechar menu">
             <X className="h-5 w-5" />
           </button>
         </div>
         {interno ? (
           <>
             {menuDaFolha}
-            <div className="border-t border-borda">
+            <div className="border-t border-menu-borda">
               <OpcoesTema />
             </div>
           </>
@@ -348,7 +353,7 @@ export function Layout() {
               aria-label={`Meu perfil — ${sessao?.usuario.nome ?? ''}${perfilVisivel ? `, ${perfilVisivel}` : ''}`}
               data-testid="cabecalho-usuario"
             >
-              <UserCircle className="h-5 w-5 shrink-0 text-texto-terciario" />
+              <UserCircle className="h-5 w-5 shrink-0 text-detalhe" />
               <span className="min-w-0 truncate">
                 <span className="font-medium">{primeiroNome}</span>
                 {perfilVisivel && <span className="text-texto-secundario"> · {perfilVisivel}</span>}
@@ -381,11 +386,11 @@ export function Layout() {
 
 function Marca({ interno }: { interno: boolean }) {
   return (
-    <Link to={interno ? '/interno' : '/'} className="flex items-center gap-3 px-5 py-4">
-      <LogoGCF tamanho="pequeno" />
+    <Link to={interno ? '/interno' : '/'} className="flex min-h-14 items-center gap-3 px-4 py-2">
+      <LogoGCF tamanho="pequeno" className="p-0.5" />
       <div className="leading-tight">
-        <p className="text-sm font-bold tracking-wide text-destaque uppercase">{NOME_SISTEMA}</p>
-        <p className="text-xs text-texto-secundario">Grupo Conceito Fiscal</p>
+        <p className="text-sm font-semibold text-sobre-menu">{NOME_SISTEMA}</p>
+        <p className="text-xs text-sobre-menu">Grupo Conceito Fiscal</p>
       </div>
     </Link>
   );

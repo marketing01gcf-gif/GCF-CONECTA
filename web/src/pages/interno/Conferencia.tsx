@@ -37,7 +37,7 @@ interface Resposta extends Paginado<ItemConferencia> {
   resumo: Record<string, number>;
 }
 
-const PARAMS = ['status', 'origem', 'motivo', 'busca', 'minhaCarteira'] as const;
+const PARAMS = ['status', 'origem', 'motivo', 'busca', 'minhaCarteira', 'responsavelId'] as const;
 type Param = (typeof PARAMS)[number];
 
 export function Conferencia() {
@@ -55,7 +55,7 @@ export function Conferencia() {
   const minhaCarteira = veTudo && f.minhaCarteira === 'true';
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['interno', 'conferencia', f, minhaCarteira, pagina],
-    queryFn: () => api.get<Resposta>(`/interno/conferencia${qs({ ...f, status, minhaCarteira: minhaCarteira ? 'true' : '', pagina, porPagina: 30 })}`),
+    queryFn: () => api.get<Resposta>(`/interno/conferencia${qs({ ...f, status, responsavelId: veTudo ? f.responsavelId : '', minhaCarteira: minhaCarteira ? 'true' : '', pagina, porPagina: 30 })}`),
     placeholderData: (anterior) => anterior,
   });
   const definir = (m: Partial<Record<Param, string>>) => {

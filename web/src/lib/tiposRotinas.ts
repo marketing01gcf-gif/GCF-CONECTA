@@ -1,5 +1,7 @@
 import type { StatusPagamento, StatusRotina, TipoEntrega } from '@shared/dominio';
 import type { EtapaDoCliente, EtapaDoClienteInfo } from '@shared/etapaCliente';
+import type { GrupoComNumero } from '@shared/grupo';
+import type { SituacaoCompetencia } from '@shared/competencia';
 import type { ArquivoInfo } from '../components/arquivos';
 
 export type MotivoAtraso = 'CLIENTE' | 'INTERNO' | null;
@@ -136,7 +138,7 @@ export interface LinhaPainel {
   id: string;
   status: StatusRotina;
   /** `numero`: D260 — número interno da empresa no escritório */
-  empresa: { id: string; numero?: string | null; razaoSocial: string; nomeFantasia: string | null; cnpj: string; regime: string };
+  empresa: { id: string; numero?: string | null; razaoSocial: string; nomeFantasia: string | null; cnpj: string; regime: string; /** D314 */ grupo?: GrupoComNumero | null };
   rotina: { id: string; nome: string; codigo: string };
   competencia: string;
   responsavel: { id: string; nome: string } | null;
@@ -191,4 +193,8 @@ export interface CompetenciaResumo {
   abertaEm: string;
   porStatus: Record<string, number>;
   total: number;
+  concluidas: number;
+  atrasadas: number;
+  /** D315 — aberta, em andamento, atrasada ou fechada */
+  situacao: SituacaoCompetencia;
 }

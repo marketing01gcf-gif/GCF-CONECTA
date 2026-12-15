@@ -5,7 +5,7 @@ import { Download, FileSpreadsheet } from 'lucide-react';
 import { api, mensagemErro } from '../../lib/api';
 import { Alerta, Badge, Botao, CabecalhoPagina, Cartao, TabelaResponsiva, type CorBadge } from '../../components/ui';
 import { SecaoRecolhida } from '../../components/verMais';
-import { CartaoResumo } from '../cliente/Dashboard';
+import { CartaoIndicador } from '../../components/indicador';
 import { rotuloAAAAMM } from '../../components/movimento';
 
 /** 8.11 — Importação do sem_movimento.csv gerado pela automação (prévia → confirmar; idempotente; CNPJ mascarado). */
@@ -107,7 +107,7 @@ export function ImportacaoSemMovimento() {
                 Modelo sem_movimento.csv
               </Botao>
             </a>
-            <label className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed border-borda-forte bg-superficie-elevada px-4 py-6 text-center hover:border-destaque/60">
+            <label className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed border-borda-campo bg-superficie-elevada px-4 py-6 text-center hover:border-destaque/60">
               <FileSpreadsheet className="h-8 w-8 text-destaque" />
               <span className="text-sm font-medium break-all text-texto">{arquivo ? arquivo.name : 'Selecionar sem_movimento.csv'}</span>
               <input
@@ -156,11 +156,11 @@ export function ImportacaoSemMovimento() {
                 </Alerta>
               )}
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                <CartaoResumo rotulo="Marcar" valor={r.marcar} icone={<FileSpreadsheet />} cor="azul" ativo={filtro === 'MARCAR'} aoClicar={() => alternar('MARCAR')} />
-                <CartaoResumo rotulo="Já importadas" valor={r.jaImportadas} icone={<FileSpreadsheet />} cor="cinza" ativo={filtro === 'JA_IMPORTADO'} aoClicar={() => alternar('JA_IMPORTADO')} />
-                <CartaoResumo rotulo="Mantidas (equipe)" valor={r.manuaisMantidas} icone={<FileSpreadsheet />} cor="cinza" ativo={filtro === 'MANUAL_MANTIDA'} aoClicar={() => alternar('MANUAL_MANTIDA')} />
-                <CartaoResumo rotulo="Sem empresa" valor={r.semEmpresa} icone={<FileSpreadsheet />} cor="ambar" ativo={filtro === 'SEM_EMPRESA'} aoClicar={() => alternar('SEM_EMPRESA')} />
-                <CartaoResumo rotulo="Com erro" valor={r.erros} icone={<FileSpreadsheet />} cor="vermelho" ativo={filtro === 'ERRO'} aoClicar={() => alternar('ERRO')} />
+                <CartaoIndicador rotulo="Marcar" valor={r.marcar} cor="azul" ativo={filtro === 'MARCAR'} aoClicar={() => alternar('MARCAR')} />
+                <CartaoIndicador rotulo="Já importadas" valor={r.jaImportadas} cor="cinza" ativo={filtro === 'JA_IMPORTADO'} aoClicar={() => alternar('JA_IMPORTADO')} />
+                <CartaoIndicador rotulo="Mantidas (equipe)" valor={r.manuaisMantidas} cor="cinza" ativo={filtro === 'MANUAL_MANTIDA'} aoClicar={() => alternar('MANUAL_MANTIDA')} />
+                <CartaoIndicador rotulo="Sem empresa" valor={r.semEmpresa} cor="ambar" ativo={filtro === 'SEM_EMPRESA'} aoClicar={() => alternar('SEM_EMPRESA')} />
+                <CartaoIndicador rotulo="Com erro" valor={r.erros} cor="vermelho" ativo={filtro === 'ERRO'} aoClicar={() => alternar('ERRO')} />
               </div>
               <Cartao
                 titulo={`Pré-visualização (${r.total} linhas${previa.competencias.length ? ` · ${previa.competencias.map(rotuloAAAAMM).join(', ')}` : ''})`}

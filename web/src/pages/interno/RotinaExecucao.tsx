@@ -211,7 +211,7 @@ export function RotinaExecucao() {
               </div>
               {retrocessos.length > 0 && !gestao && (
                 <div className="mt-3 border-t border-borda pt-3">
-                  <p className="mb-2 text-xs font-medium tracking-wide text-texto-secundario uppercase">Reabrir / retroceder (exige justificativa)</p>
+                  <p className="rotulo mb-2">Reabrir / retroceder (exige justificativa)</p>
                   {botoesRetrocesso}
                 </div>
               )}

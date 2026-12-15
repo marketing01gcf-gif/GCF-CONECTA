@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronDown, ChevronRight, CircleAlert, Info, ShieldCheck, TriangleAlert } from 'lucide-react';
+import { ChevronDown, ChevronRight, ShieldCheck } from 'lucide-react';
 import { api, qs } from '../../lib/api';
 import { useAuth } from '../../auth/AuthContext';
 import { formatarCnpj, formatarDataHora } from '../../lib/formato';
@@ -11,8 +11,11 @@ import type { Paginado } from '../../lib/tipos';
 import { Abas, Botao, CabecalhoPagina, Carregando, Checkbox, EstadoErro, EstadoVazio, Paginacao, PainelFiltros, TabelaResponsiva } from '../../components/ui';
 import { useGestao } from '../../components/verMais';
 import { BadgeGravidade, ModalResolverDivergencia, rotuloTipoDivergencia, type Divergencia } from '../../components/divergencias';
-import { CartaoResumo } from '../cliente/Dashboard';
-import { useEquipe } from './Empresas';
+import { CartaoIndicador } from '../../components/indicador';
+import { BuscaEmpresas } from '../../components/busca';
+import { OpcoesCompetencia } from '../../components/situacaoCompetencia';
+import { FiltroResponsavel } from '../../components/filtroResponsavel';
+import { useBuscaNaUrl } from '../../lib/buscaNaUrl';
 
 interface Resposta extends Paginado<Divergencia> {
   resumo: { porGravidade: Record<string, number>; porTipo: Record<string, number> };
@@ -47,7 +50,6 @@ export function Divergencias() {
   // D252: o Fiscal vê só a própria carteira (o servidor garante) e não tem os filtros "Responsável" e "Minha carteira"
   const veTudo = tem('carteira.visualizarTudo');
   const minhaCarteira = veTudo && f.minhaCarteira === 'true';
-  const equipe = useEquipe();
   const competencias = useCompetencias();
   const gestao = useGestao();
   const porPagina = gestao ? 15 : 30;
@@ -66,8 +68,16 @@ export function Divergencias() {
     setPagina(1);
   };
   const g = data?.resumo.porGravidade ?? {};
+  const [busca, setBusca] = useBuscaNaUrl(true);
   const campoBusca = (
-    <input className="campo-input" placeholder="Empresa ou CNPJ" defaultValue={f.busca} onKeyDown={(e) => e.key === 'Enter' && definir({ busca: (e.target as HTMLInputElement).value })} onBlur={(e) => e.target.value !== f.busca && definir({ busca: e.target.value })} />
+    <BuscaEmpresas
+      placeholder="Nome, CNPJ, número ou grupo (G54)"
+      valor={busca}
+      aoMudar={(valor) => {
+        setBusca(valor);
+        setPagina(1);
+      }}
+    />
   );
   const seletorTipo = (
     <select className="campo-input" aria-label="Tipo" value={f.tipo} onChange={(e) => definir({ tipo: e.target.value })}>
@@ -79,24 +89,11 @@ export function Divergencias() {
       ))}
     </select>
   );
-  const seletorResponsavel = veTudo && (
-    <select className="campo-input" aria-label="Responsável" value={f.responsavelId} onChange={(e) => definir({ responsavelId: e.target.value })}>
-      <option value="">Todos os responsáveis</option>
-      {(equipe.data ?? []).map((u) => (
-        <option key={u.id} value={u.id}>
-          {u.nome}
-        </option>
-      ))}
-    </select>
-  );
+  const seletorResponsavel = veTudo && <FiltroResponsavel valor={f.responsavelId} aoMudar={(id) => definir({ responsavelId: id })} />;
   const seletorCompetencia = (
     <select className="campo-input" aria-label="Competência" value={f.competencia} onChange={(e) => definir({ competencia: e.target.value })}>
       <option value="">Todas as competências</option>
-      {(competencias.data ?? []).map((c) => (
-        <option key={c.id} value={chave(c)}>
-          {c.rotulo}
-        </option>
-      ))}
+      <OpcoesCompetencia lista={competencias.data} />
     </select>
   );
 
@@ -115,9 +112,9 @@ export function Divergencias() {
         aoMudar={(s) => definir({ status: s === 'RESOLVIDA' ? 'RESOLVIDA' : '' })}
       />
       <div className={gestao ? 'mb-4 grid grid-cols-2 gap-2 sm:grid-cols-3 max-sm:[&>:first-child]:col-span-2' : 'mb-4 grid gap-3 sm:grid-cols-3 md:max-w-2xl'}>
-        <CartaoResumo rotulo="Críticas" valor={g.CRITICA ?? 0} icone={<CircleAlert />} cor="vermelho" ativo={f.gravidade === 'CRITICA'} aoClicar={() => definir({ gravidade: f.gravidade === 'CRITICA' ? '' : 'CRITICA' })} />
-        <CartaoResumo rotulo="Atenção" valor={g.ATENCAO ?? 0} icone={<TriangleAlert />} cor="ambar" ativo={f.gravidade === 'ATENCAO'} aoClicar={() => definir({ gravidade: f.gravidade === 'ATENCAO' ? '' : 'ATENCAO' })} />
-        <CartaoResumo rotulo="Informativas" valor={g.INFORMATIVA ?? 0} icone={<Info />} cor="azul" ativo={f.gravidade === 'INFORMATIVA'} aoClicar={() => definir({ gravidade: f.gravidade === 'INFORMATIVA' ? '' : 'INFORMATIVA' })} />
+        <CartaoIndicador rotulo="Críticas" valor={g.CRITICA ?? 0} cor="vermelho" ativo={f.gravidade === 'CRITICA'} aoClicar={() => definir({ gravidade: f.gravidade === 'CRITICA' ? '' : 'CRITICA' })} />
+        <CartaoIndicador rotulo="Atenção" valor={g.ATENCAO ?? 0} cor="ambar" ativo={f.gravidade === 'ATENCAO'} aoClicar={() => definir({ gravidade: f.gravidade === 'ATENCAO' ? '' : 'ATENCAO' })} />
+        <CartaoIndicador rotulo="Informativas" valor={g.INFORMATIVA ?? 0} cor="azul" ativo={f.gravidade === 'INFORMATIVA'} aoClicar={() => definir({ gravidade: f.gravidade === 'INFORMATIVA' ? '' : 'INFORMATIVA' })} />
       </div>
       {gestao && (
         <PainelFiltros

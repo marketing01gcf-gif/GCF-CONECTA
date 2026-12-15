@@ -10,6 +10,7 @@ import { encerrarSessoesDoUsuario } from '../auth/sessao.service';
 import { obterConfig } from '../config/config.service';
 import { emailEhContatoDaEmpresa, paresQueConferem } from '../empresas/emailsContato.service';
 import { comTrava } from '../../lib/trava';
+import { filtroBuscaEmpresa } from '../empresas/empresas.service';
 
 export const MENSAGEM_SOLICITACAO_NEUTRA =
   'Solicitação registrada. Se o CNPJ estiver cadastrado em nossa base, o escritório analisará o pedido e você será avisado por aqui.';
@@ -253,7 +254,7 @@ export async function listarVinculos(filtro: { status?: string; empresaId?: stri
           OR: [
             { cnpj: { contains: filtro.busca.replace(/[^0-9A-Za-z]/g, '').toUpperCase() || '§' } },
             { usuario: { email: { contains: filtro.busca.toLowerCase() } } },
-            { empresa: { busca: { contains: filtro.busca.toLowerCase() } } },
+            { empresa: filtroBuscaEmpresa(filtro.busca) },
           ],
         }
       : {}),

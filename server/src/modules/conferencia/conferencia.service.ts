@@ -5,7 +5,7 @@ import { erro } from '../../lib/erros';
 import { normalizarBusca } from '../../lib/texto';
 import { rotuloCompetencia, type MotivoConferencia, type OrigemConferencia } from '../../../../shared/dominio';
 import { auditar } from '../auditoria/auditoria.service';
-import { filtroCarteira, podeOperarEmpresa, podeOperarRotina, restritoACarteira } from '../acesso/acesso.service';
+import { filtroCarteira, filtroResponsavelRotina, podeOperarEmpresa, podeOperarRotina, restritoACarteira } from '../acesso/acesso.service';
 import { recalcularEvidencia } from '../evidencia/evidencia.service';
 import { reavaliarRotinas } from '../divergencias/divergencias.service';
 import { filtroCarteiraRotina } from '../rotinas/painel.service';
@@ -110,6 +110,8 @@ export interface FiltrosConferencia {
   motivo?: MotivoConferencia;
   busca?: string;
   minhaCarteira?: boolean;
+  /** D317 — só os itens deste responsável (Gestor e Administrador) */
+  responsavelId?: string;
   pagina: number;
   porPagina: number;
 }
@@ -137,6 +139,12 @@ export async function filtroItensDaCarteira(usuarioId: string, visualizaTudo: bo
   };
 }
 
+/** D317 — itens de um responsável: os das rotinas dele e, sem rotina, os das empresas dele. Item sem empresa não é de ninguém. */
+export async function filtroItensDoResponsavel(responsavelId: string): Promise<Prisma.ItemConferenciaWhereInput> {
+  const empresas = await prisma.empresa.findMany({ where: { responsavelFiscalId: responsavelId }, select: { id: true } });
+  return { OR: [{ rotinaCompetenciaId: null, empresaId: { in: empresas.map((e) => e.id) } }, { rotinaCompetencia: filtroResponsavelRotina(responsavelId) }] };
+}
+
 export async function listarConferencia(usuarioId: string, visualizaTudo: boolean, f: FiltrosConferencia) {
   const restringir = !visualizaTudo || f.minhaCarteira;
   const daCarteira = restringir ? await filtroItensDaCarteira(usuarioId, visualizaTudo) : {};
@@ -147,6 +155,7 @@ export async function listarConferencia(usuarioId: string, visualizaTudo: boolea
       f.origem ? { origem: f.origem } : {},
       f.motivo ? { motivo: f.motivo } : {},
       daCarteira,
+      f.responsavelId ? await filtroItensDoResponsavel(f.responsavelId) : {},
       termo ? { OR: [{ titulo: { contains: f.busca!.trim() } }, { titulo: { contains: termo } }, { mensagem: { contains: f.busca!.trim() } }] } : {},
     ],
   };

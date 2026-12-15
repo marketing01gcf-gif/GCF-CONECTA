@@ -10,8 +10,10 @@ import { FAIXAS_VENCIMENTO, vencimentos } from './vencimentos.service';
 export const rotasVisaoGeral = Router();
 
 rotasVisaoGeral.get('/visao-geral', requireCap('painel.visualizar'), async (req, res) => {
-  const f = validar(z.object({ competencia: zCompetencia.optional(), minhaCarteira: zBoolQuery }), req.query);
+  const f = validar(z.object({ competencia: zCompetencia.optional(), minhaCarteira: zBoolQuery, responsavelId: zId.optional() }), req.query);
   const caps = req.auth!.capacidades;
+  // D317 — o filtro de responsável é só de quem vê o escritório todo; o Fiscal segue na própria carteira (D252)
+  if (!caps.has('carteira.visualizarTudo')) f.responsavelId = undefined;
   res.json(await visaoGeral(req.auth!.usuario.id, { visualizaTudo: caps.has('carteira.visualizarTudo'), gestao: caps.has('indicadores.visualizar') }, f));
 });
 
@@ -30,6 +32,7 @@ rotasVisaoGeral.get('/vencimentos', requireCap('painel.visualizar'), async (req,
     zPaginacao.extend({
       escopo: z.enum(['carteira', 'escritorio']).optional(),
       faixa: z.enum(FAIXAS_VENCIMENTO).optional(),
+      responsavelId: zId.optional(),
     }),
     req.query,
   );
@@ -40,6 +43,6 @@ rotasVisaoGeral.get('/vencimentos', requireCap('painel.visualizar'), async (req,
 
 /** Bloco 8.3 — reconciliação da competência (Gestão do escritório: sempre o escritório todo). */
 rotasVisaoGeral.get('/visao-geral/reconciliacao', requireCap('indicadores.visualizar'), async (req, res) => {
-  const f = validar(z.object({ competencia: zCompetencia.optional(), tipoRotinaId: zId.optional() }), req.query);
+  const f = validar(z.object({ competencia: zCompetencia.optional(), tipoRotinaId: zId.optional(), responsavelId: zId.optional() }), req.query);
   res.json(await reconciliacao(f));
 });

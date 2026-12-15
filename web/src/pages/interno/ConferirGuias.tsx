@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ExternalLink, FileCheck2, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { api, mensagemErro, qs } from '../../lib/api';
+import { useAuth } from '../../auth/AuthContext';
 import { formatarData, formatarDataHora, formatarMoeda } from '../../lib/formato';
 import { ROTULO_TIPO_ENTREGA, type TipoEntrega } from '@shared/dominio';
 import { Alerta, Badge, Botao, CabecalhoPagina, Carregando, EstadoErro, EstadoVazio, Modal, cx, useToast } from '../../components/ui';
@@ -46,7 +47,9 @@ function SituacaoCnpj({ g }: { g: GuiaAguardando }) {
 export function ConferirGuias() {
   const [sp] = useSearchParams();
   const gestao = useGestao();
-  const filtros = { rotina: sp.get('rotina') ?? '', lote: sp.get('lote') ?? '' };
+  const veTudo = useAuth().tem('carteira.visualizarTudo');
+  // D317 — o responsável é escolhido no topo da Conferência (só quem vê o escritório todo)
+  const filtros = { rotina: sp.get('rotina') ?? '', lote: sp.get('lote') ?? '', responsavelId: veTudo ? (sp.get('responsavelId') ?? '') : '' };
   const qc = useQueryClient();
   const toast = useToast();
   const [marcadas, setMarcadas] = useState<Set<string>>(new Set());

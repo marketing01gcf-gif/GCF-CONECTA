@@ -23,7 +23,7 @@ export type TamanhoLogo = keyof typeof TAMANHOS;
 export function LogoGCF({ tamanho = 'medio', className }: { tamanho?: TamanhoLogo; className?: string }) {
   const px = TAMANHO_ORIGINAL_LOGO === null ? TAMANHOS[tamanho] : Math.min(TAMANHOS[tamanho], TAMANHO_ORIGINAL_LOGO);
   return (
-    <span className={cx('selo-logo inline-flex shrink-0 items-center justify-center rounded-xl bg-selo-marca p-1 shadow-sm shadow-black/30 ring-1 ring-black/10', className)} data-testid="logo-gcf">
+    <span className={cx('selo-logo inline-flex shrink-0 items-center justify-center rounded-lg bg-selo-marca p-1 ring-1 ring-black/10', className)} data-testid="logo-gcf">
       <img src={ARQUIVO_LOGO} alt="Grupo Conceito Fiscal" width={px} height={px} className="block h-auto max-w-none rounded-md object-contain" style={{ width: px }} decoding="async" draggable={false} />
     </span>
   );

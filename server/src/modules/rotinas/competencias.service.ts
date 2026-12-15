@@ -2,7 +2,9 @@ import type { Request } from 'express';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
 import { formatarData } from '../../lib/datas';
-import { rotuloCompetencia, type Regime } from '../../../../shared/dominio';
+import { rotuloCompetencia, STATUS_CONCLUIDOS, type Regime } from '../../../../shared/dominio';
+import { situacaoCompetencia } from '../../../../shared/competencia';
+import { filtroAtrasadas } from './atraso';
 import { auditar } from '../auditoria/auditoria.service';
 import { gerarSolicitacoes, reavaliarRotina } from '../documentos/documentos.service';
 import { emitir } from '../../lib/eventos';
@@ -148,18 +150,23 @@ async function notificarNovasSolicitacoes(rotinaIds: string[], rotulo: string) {
   }
 }
 
-/** `somenteCarteiraDe`: D252 — contagens só da carteira do Fiscal. */
+/** `somenteCarteiraDe`: D252 — contagens (e a situação, D315) só da carteira do Fiscal. */
 export async function listarCompetencias(somenteCarteiraDe?: string) {
   const comps = await prisma.competencia.findMany({ orderBy: [{ ano: 'desc' }, { mes: 'desc' }], take: 36 });
-  const contagens = await prisma.rotinaCompetencia.groupBy({
-    by: ['competenciaId', 'status'],
-    where: somenteCarteiraDe ? { OR: [{ responsavelId: somenteCarteiraDe }, { empresa: { responsavelFiscalId: somenteCarteiraDe } }] } : {},
-    _count: { _all: true },
-  });
+  const daCarteira: Prisma.RotinaCompetenciaWhereInput = somenteCarteiraDe ? { OR: [{ responsavelId: somenteCarteiraDe }, { empresa: { responsavelFiscalId: somenteCarteiraDe } }] } : {};
+  const [contagens, foraDoPrazo] = await Promise.all([
+    prisma.rotinaCompetencia.groupBy({ by: ['competenciaId', 'status'], where: daCarteira, _count: { _all: true } }),
+    prisma.rotinaCompetencia.groupBy({ by: ['competenciaId'], where: { AND: [daCarteira, filtroAtrasadas()] }, _count: { _all: true } }),
+  ]);
+  const atrasadasPor = new Map(foraDoPrazo.map((x) => [x.competenciaId, x._count._all]));
   return comps.map((c) => {
     const porStatus: Record<string, number> = {};
     for (const g of contagens.filter((x) => x.competenciaId === c.id)) porStatus[g.status] = g._count._all;
-    return { ...c, rotulo: rotuloCompetencia(c), porStatus, total: Object.values(porStatus).reduce((a, b) => a + b, 0) };
+    const total = Object.values(porStatus).reduce((a, b) => a + b, 0);
+    const concluidas = STATUS_CONCLUIDOS.reduce((s, x) => s + (porStatus[x] ?? 0), 0);
+    const iniciadas = total - concluidas - (porStatus.PROGRAMADO ?? 0) - (porStatus.AGUARDANDO_CLIENTE ?? 0);
+    const atrasadas = atrasadasPor.get(c.id) ?? 0;
+    return { ...c, rotulo: rotuloCompetencia(c), porStatus, total, concluidas, atrasadas, situacao: situacaoCompetencia({ total, concluidas, atrasadas, iniciadas }) };
   });
 }
 

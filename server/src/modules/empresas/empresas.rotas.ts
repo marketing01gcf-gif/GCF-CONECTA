@@ -3,6 +3,8 @@ import { validar, z, zBoolQuery, zCnpj, zId, zPaginacao, zTextoOpcional } from '
 import { requireCap } from '../../middleware/autenticacao';
 import { erro } from '../../lib/erros';
 import { MENSAGEM_NUMERO_EMPRESA, PREFERENCIAS_ENTREGA, REGEX_NUMERO_EMPRESA, REGIMES, UFS, normalizarNumeroEmpresa } from '../../../../shared/dominio';
+import { MENSAGEM_TELEFONE, normalizarTelefone, telefoneValido } from '../../../../shared/telefone';
+import { MENSAGEM_NUMERO_GRUPO, NUMERO_GRUPO_MAXIMO } from '../../../../shared/grupo';
 import { exigirEmpresaVisivel, podeOperarEmpresa, restritoACarteira } from '../acesso/acesso.service';
 import { prisma } from '../../lib/prisma';
 import * as empresas from './empresas.service';
@@ -31,6 +33,14 @@ export const zEmpresa = z.object({
   municipio: z.string().trim().min(2).max(120),
   inscricaoEstadual: zTextoOpcional(30),
   inscricaoMunicipal: zTextoOpcional(30),
+  // D316 — telefone (opcional; vazio = sem telefone; ausente = não altera). Guarda-se só os dígitos, com DDD
+  telefone: z
+    .string()
+    .max(40)
+    .nullable()
+    .optional()
+    .transform((v) => (v === undefined ? undefined : normalizarTelefone(v)))
+    .refine((v) => v == null || telefoneValido(v), MENSAGEM_TELEFONE),
   ativa: z.boolean().optional(),
   responsavelFiscalId: zId.nullable().optional(),
   grupoId: zId.nullable().optional(),
@@ -72,7 +82,8 @@ rotasEmpresasInterno.get('/empresas', requireCap('empresa.visualizar'), async (r
       grupoId: zId.optional(),
       /** D261 — só as empresas sem grupo empresarial */
       semGrupo: zBoolQuery,
-      responsavelId: zId.optional(),
+      /** D317 — um responsável ou "sem" (empresas sem responsável fiscal) */
+      responsavelId: z.union([z.literal('sem'), zId]).optional(),
       minhaCarteira: zBoolQuery,
       /** Agrupa por grupo empresarial (grupos em ordem alfabética, "Sem grupo" por último) */
       agrupar: zBoolQuery,
@@ -82,6 +93,18 @@ rotasEmpresasInterno.get('/empresas', requireCap('empresa.visualizar'), async (r
   // D252: o Fiscal fica sempre na própria carteira; o filtro de responsável é só de Gestor e Administrador
   if (restritoACarteira(req)) f.responsavelId = undefined;
   res.json(await empresas.listarEmpresas(f, req.auth!.usuario, !restritoACarteira(req)));
+});
+
+/** D313 — sugestões da busca: empresas (nome, CNPJ ou número) e grupos ("G54" ou nome), só do que a pessoa já pode ver. */
+rotasEmpresasInterno.get('/empresas/sugestoes', requireCap('empresa.visualizar'), async (req, res) => {
+  const { busca } = validar(z.object({ busca: z.string().trim().max(120).default('') }), req.query);
+  res.json(await empresas.sugerirEmpresas(busca, req.auth!.usuario.id, !restritoACarteira(req)));
+});
+
+/** D317 — quantas empresas cada responsável acompanha (só Gestor e Administrador; o Fiscal só tem a própria carteira). */
+rotasEmpresasInterno.get('/empresas/responsaveis', requireCap('carteira.visualizarTudo'), async (req, res) => {
+  const { ativa } = validar(z.object({ ativa: z.enum(['true', 'false']).optional().transform((v) => (v === undefined ? undefined : v === 'true')) }), req.query);
+  res.json(await empresas.empresasPorResponsavel(ativa));
 });
 
 // ─── Importação em massa (CSV/XLSX) ───
@@ -202,16 +225,21 @@ rotasEmpresasInterno.get('/grupos/:id', requireCap('empresa.visualizar'), async 
   res.json({ ...g, responsaveis: resumo?.responsaveis ?? [], dividido: resumo?.dividido ?? false, historico: await responsabilidade.historicoGrupo(id) });
 });
 
-const zGrupo = z.object({ nome: z.string().trim().min(2).max(120), empresaIds: z.array(zId).max(1000).optional() });
+const zGrupo = z.object({
+  nome: z.string().trim().min(2).max(120),
+  // D314 — número do grupo ("G54"): opcional e único; null = sem número; ausente = não altera
+  numero: z.number({ error: MENSAGEM_NUMERO_GRUPO }).int(MENSAGEM_NUMERO_GRUPO).min(1, MENSAGEM_NUMERO_GRUPO).max(NUMERO_GRUPO_MAXIMO, MENSAGEM_NUMERO_GRUPO).nullable().optional(),
+  empresaIds: z.array(zId).max(1000).optional(),
+});
 
 rotasEmpresasInterno.post('/grupos', requireCap('grupo.gerenciar'), async (req, res) => {
   const d = validar(zGrupo, req.body);
-  res.status(201).json(await empresas.salvarGrupo(req, null, d.nome, d.empresaIds));
+  res.status(201).json(await empresas.salvarGrupo(req, null, d));
 });
 
 rotasEmpresasInterno.patch('/grupos/:id', requireCap('grupo.gerenciar'), async (req, res) => {
   const d = validar(zGrupo, req.body);
-  res.json(await empresas.salvarGrupo(req, String(req.params.id), d.nome, d.empresaIds, validar(zDivisao, req.body)));
+  res.json(await empresas.salvarGrupo(req, String(req.params.id), d, validar(zDivisao, req.body)));
 });
 
 /** Define o responsável do grupo; `aplicarEmpresas` aplica a todas as empresas do grupo. */

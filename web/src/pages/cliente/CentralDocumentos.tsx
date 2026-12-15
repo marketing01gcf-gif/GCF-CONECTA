@@ -611,7 +611,7 @@ function ItemSolicitacao({ s, empresaId, podeEnviar, envio: modoEnvio = false, d
             <div className="rounded-lg bg-superficie-elevada p-3">
               <p className="mb-1 text-xs text-texto-secundario">Enviando... {progresso}%</p>
               <div className="h-2 overflow-hidden rounded-full bg-borda">
-                <div className="h-full bg-destaque transition-all" style={{ width: `${progresso}%` }} />
+                <div className="h-full bg-apoio transition-all" style={{ width: `${progresso}%` }} />
               </div>
             </div>
           ) : (

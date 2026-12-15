@@ -8,6 +8,7 @@ import type { EtapaDoCliente } from '../../../../shared/etapaCliente';
 import type { CapacidadeExterna } from '../acesso/capacidades';
 import { motivoAtraso } from '../rotinas/atraso';
 import { filtroCarteiraRotina } from '../rotinas/painel.service';
+import { filtroResponsavelRotina } from '../acesso/acesso.service';
 import { etapaClienteDaRotina, FILTRO_PEDIDO_DA_EQUIPE, SOLICITACAO_PENDENTE } from '../rotinas/cliente.service';
 import { ENTREGA_VISIVEL_AO_CLIENTE } from '../entregas/entregas.service';
 import { paraEtapa } from '../pagamentos/pagamentos.regras';
@@ -21,7 +22,8 @@ export interface Evento {
   tipo: TipoEvento;
   titulo: string;
   rotinaId: string;
-  empresa?: { id: string; razaoSocial: string };
+  /** Somente no calendário interno (o número do grupo é da equipe, D314) */
+  empresa?: { id: string; razaoSocial: string; grupo: { id: string; nome: string; numero: number | null } | null };
   status: string;
   concluido: boolean;
   atraso: 'CLIENTE' | 'INTERNO' | null;
@@ -132,7 +134,7 @@ export async function calendarioInterno(usuarioId: string, visualizaTudo: boolea
     where: {
       AND: [
         !visualizaTudo || f.minhaCarteira ? filtroCarteiraRotina(usuarioId) : {},
-        f.responsavelId ? { responsavelId: f.responsavelId } : {},
+        f.responsavelId ? filtroResponsavelRotina(f.responsavelId) : {},
         f.somentePendentes ? { status: { notIn: [...STATUS_CONCLUIDOS] } } : {},
         {
           OR: [
@@ -145,7 +147,7 @@ export async function calendarioInterno(usuarioId: string, visualizaTudo: boolea
     },
     include: {
       ...incluir,
-      empresa: { select: { id: true, razaoSocial: true, uf: true, municipio: true } },
+      empresa: { select: { id: true, razaoSocial: true, uf: true, municipio: true, grupo: { select: { id: true, nome: true, numero: true } } } },
       entregas: { where: { canceladaEm: null }, select: SELECAO_ETAPA },
     },
     take: 5000,
@@ -155,7 +157,7 @@ export async function calendarioInterno(usuarioId: string, visualizaTudo: boolea
   const eventos: Evento[] = [];
   for (const r of rotinas) {
     const concluido = (STATUS_CONCLUIDOS as readonly string[]).includes(r.status);
-    const empresa = { id: r.empresa.id, razaoSocial: r.empresa.razaoSocial };
+    const empresa = { id: r.empresa.id, razaoSocial: r.empresa.razaoSocial, grupo: r.empresa.grupo };
     const etapa = etapaReal({ status: r.status, entregas: r.entregas.map(paraEtapa) });
     const base = { rotinaId: r.id, status: r.status, concluido, atraso: motivoAtraso(r, dataHoje), empresa, etapa };
     if (dentro(r.prazoInterno)) eventos.push({ ...base, data: r.prazoInterno, tipo: 'PRAZO_INTERNO', titulo: nome(r) });

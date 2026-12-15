@@ -43,7 +43,7 @@ export function AreaUpload({
       className={cx(
         'flex flex-col items-center justify-center rounded-xl border-2 border-dashed text-center transition',
         compacto ? 'gap-2 px-3 py-4' : 'gap-3 px-4 py-8',
-        arrastando ? 'border-destaque bg-destaque-suave' : 'border-borda-forte bg-superficie-elevada',
+        arrastando ? 'border-destaque bg-destaque-suave' : 'border-borda-campo bg-superficie-elevada',
         desabilitado && 'opacity-60',
       )}
     >

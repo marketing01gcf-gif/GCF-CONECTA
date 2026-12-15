@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Pencil } from 'lucide-react';
+import { ArrowLeft, Pencil, UserCog } from 'lucide-react';
 import { api, mensagemErro } from '../../lib/api';
 import { useAuth } from '../../auth/AuthContext';
 import { formatarCnpj, formatarData } from '../../lib/formato';
-import { Alerta, Badge, Botao, CabecalhoPagina, CampoSelect, Cartao, Carregando, Checkbox, EstadoErro, TabelaResponsiva, useToast } from '../../components/ui';
+import { MENSAGEM_NUMERO_GRUPO, grupoPorExtenso } from '@shared/grupo';
+import { Alerta, Badge, Botao, CabecalhoPagina, Campo, CampoSelect, Cartao, Carregando, Checkbox, EstadoErro, Modal, TabelaResponsiva, useToast } from '../../components/ui';
 import {
   corpoResolucao,
   extrairConflito,
@@ -20,6 +21,7 @@ import { useEquipe } from './Empresas';
 interface FichaGrupo {
   id: string;
   nome: string;
+  numero: number | null;
   responsavelFiscalId: string | null;
   responsavelFiscal: { id: string; nome: string } | null;
   dividido: boolean;
@@ -42,6 +44,7 @@ export function GrupoFicha() {
   const { tem } = useAuth();
   const { data: g, isLoading, error, refetch } = useQuery({ queryKey: ['interno', 'grupo', id], queryFn: () => api.get<FichaGrupo>(`/interno/grupos/${id}`) });
   const [editando, setEditando] = useState(false);
+  const [dados, setDados] = useState(false);
 
   if (isLoading) return <Carregando />;
   if (error || !g) return <EstadoErro erro={error} tentarNovamente={refetch} />;
@@ -54,7 +57,7 @@ export function GrupoFicha() {
             <ArrowLeft className="h-4 w-4" /> Grupos empresariais
           </Link>
         }
-        titulo={g.nome}
+        titulo={grupoPorExtenso(g)}
         subtitulo={
           <span className="flex flex-wrap items-center gap-2">
             {g.empresas.length} empresa(s) · Responsável do grupo: {g.responsavelFiscal?.nome ?? 'não definido'}
@@ -63,12 +66,18 @@ export function GrupoFicha() {
         }
         acoes={
           tem('grupo.gerenciar') && (
-            <Botao variante="secundario" icone={<Pencil className="h-4 w-4" />} onClick={() => setEditando(!editando)}>
-              Definir responsável do grupo
-            </Botao>
+            <>
+              <Botao variante="secundario" icone={<Pencil className="h-4 w-4" />} onClick={() => setDados(true)}>
+                Editar
+              </Botao>
+              <Botao variante="secundario" icone={<UserCog className="h-4 w-4" />} onClick={() => setEditando(!editando)}>
+                Definir responsável do grupo
+              </Botao>
+            </>
           )
         }
       />
+      {dados && <ModalDadosGrupo grupo={g} aoFechar={() => setDados(false)} />}
       <div className="space-y-5">
         {editando && <FormResponsavelGrupo grupo={g} aoConcluir={() => setEditando(false)} />}
         <Cartao titulo="Empresas do grupo" semPadding>
@@ -121,6 +130,55 @@ export function GrupoFicha() {
         </Cartao>
       </div>
     </>
+  );
+}
+
+/** D314 — nome e número do grupo. O número é opcional e não pode repetir. */
+function ModalDadosGrupo({ grupo, aoFechar }: { grupo: FichaGrupo; aoFechar: () => void }) {
+  const [nome, setNome] = useState(grupo.nome);
+  const [numero, setNumero] = useState(grupo.numero ? String(grupo.numero) : '');
+  const qc = useQueryClient();
+  const toast = useToast();
+  const m = useMutation({
+    mutationFn: () => api.patch(`/interno/grupos/${grupo.id}`, { nome: nome.trim(), numero: numero ? Number(numero) : null }),
+    onSuccess: () => {
+      toast('sucesso', 'Grupo atualizado.');
+      qc.invalidateQueries({ queryKey: ['interno'] });
+      aoFechar();
+    },
+  });
+  const numeroOk = !numero || Number(numero) >= 1;
+  return (
+    <Modal
+      aberto
+      aoFechar={aoFechar}
+      titulo="Editar grupo"
+      rodape={
+        <>
+          <Botao variante="secundario" onClick={aoFechar}>
+            Cancelar
+          </Botao>
+          <Botao carregando={m.isPending} disabled={nome.trim().length < 2 || !numeroOk} onClick={() => m.mutate()}>
+            Salvar
+          </Botao>
+        </>
+      }
+    >
+      <div className="space-y-3">
+        {m.error && <Alerta tipo="erro">{mensagemErro(m.error)}</Alerta>}
+        <Campo
+          rotulo="Número do grupo"
+          value={numero}
+          onChange={(e) => setNumero(e.target.value.replace(/\D/g, ''))}
+          inputMode="numeric"
+          maxLength={5}
+          ajuda={numero && numeroOk ? `Nas listas, o grupo aparece como G${Number(numero)}.` : 'Opcional. Com o número 54, o grupo aparece como G54 nas listas.'}
+          erro={numeroOk ? null : MENSAGEM_NUMERO_GRUPO}
+          data-testid="campo-numero-grupo"
+        />
+        <Campo rotulo="Nome do grupo" value={nome} onChange={(e) => setNome(e.target.value)} maxLength={120} obrigatorio />
+      </div>
+    </Modal>
   );
 }
 

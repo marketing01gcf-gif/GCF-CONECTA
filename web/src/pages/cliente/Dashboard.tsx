@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlarmClock, BellDot, CalendarClock, CheckCircle2, ChevronRight, CircleAlert, FileDown, FileText, FileUp, FileWarning, Hourglass, ListChecks, MessageSquareText, Wallet } from 'lucide-react';
+import { BellDot, CalendarClock, CheckCircle2, ChevronRight, CircleAlert, FileText, FileUp, ListChecks, MessageSquareText } from 'lucide-react';
 import { api, mensagemErro, qs } from '../../lib/api';
 import { linkEnviarDocumentos } from '../../lib/linkDocumentos';
 import { useAuth } from '../../auth/AuthContext';
@@ -9,10 +9,11 @@ import { formatarData, formatarMoeda } from '../../lib/formato';
 import { ROTULO_TIPO_ENTREGA, textoDocumentosNovos } from '@shared/dominio';
 import { ROTULO_ETAPA_DO_CLIENTE, type EtapaDoCliente } from '@shared/etapaCliente';
 import type { Dashboard as DadosDashboard, PainelCliente, RotinaCliente } from '../../lib/tiposRotinas';
-import { Badge, Botao, CabecalhoPagina, Carregando, cx, EstadoErro, EstadoVazio, useToast, Dica } from '../../components/ui';
+import { Badge, Botao, CabecalhoPagina, Carregando, cx, EstadoErro, EstadoVazio, useToast } from '../../components/ui';
 import { BadgeAtrasada, BadgeEtapaDoCliente, BadgeNovo, BadgeStatusSolicitacao } from '../../components/status';
 import { ArquivosEntregaCliente, BadgeGuiaVencida, PagamentoGuiaCliente } from '../../components/pagamentos';
 import { SubtituloEmpresaCliente } from '../../components/empresaCliente';
+import { CartaoIndicador, type CorIndicador } from '../../components/indicador';
 import type { GuiaPendente } from '../../lib/tiposRotinas';
 
 /** Filtro rápido pelos cartões: um dos 4 passos do cliente ou as atrasadas. */
@@ -21,11 +22,11 @@ type Filtro = EtapaDoCliente | 'atrasadas' | null;
 const passaNoFiltro = (f: Exclude<Filtro, null>) => (r: RotinaCliente) => (f === 'atrasadas' ? !!r.atraso : r.etapaCliente.etapa === f);
 
 /** Cartões do painel do cliente: os 4 passos, na linguagem do cliente (sem status internos). */
-const CARTOES_ETAPA: { etapa: EtapaDoCliente; rotulo: string; icone: React.ReactNode; cor: keyof typeof CORES_CARTAO; ajuda: string }[] = [
-  { etapa: 'ENVIAR_DOCUMENTOS', rotulo: ROTULO_ETAPA_DO_CLIENTE.ENVIAR_DOCUMENTOS, icone: <FileUp />, cor: 'ambar', ajuda: 'Rotinas aguardando seus documentos' },
-  { etapa: 'ESCRITORIO_TRABALHANDO', rotulo: ROTULO_ETAPA_DO_CLIENTE.ESCRITORIO_TRABALHANDO, icone: <Hourglass />, cor: 'indigo', ajuda: 'Nada pendente com você: o escritório está preparando' },
-  { etapa: 'GUIA_DISPONIVEL', rotulo: ROTULO_ETAPA_DO_CLIENTE.GUIA_DISPONIVEL, icone: <FileDown />, cor: 'azul', ajuda: 'Guia ou documento para baixar; falta confirmar o recebimento ou informar o pagamento' },
-  { etapa: 'CONCLUIDO', rotulo: 'Concluídas', icone: <CheckCircle2 />, cor: 'verde', ajuda: 'Recebimento confirmado ou pagamento informado: nada pendente' },
+const CARTOES_ETAPA: { etapa: EtapaDoCliente; rotulo: string; cor: CorIndicador; apoio: string; ajuda: string }[] = [
+  { etapa: 'ENVIAR_DOCUMENTOS', rotulo: ROTULO_ETAPA_DO_CLIENTE.ENVIAR_DOCUMENTOS, cor: 'ambar', apoio: 'Esperando seu envio', ajuda: 'Rotinas aguardando seus documentos' },
+  { etapa: 'ESCRITORIO_TRABALHANDO', rotulo: ROTULO_ETAPA_DO_CLIENTE.ESCRITORIO_TRABALHANDO, cor: 'indigo', apoio: 'Sem pendência sua', ajuda: 'Nada pendente com você: o escritório está preparando' },
+  { etapa: 'GUIA_DISPONIVEL', rotulo: ROTULO_ETAPA_DO_CLIENTE.GUIA_DISPONIVEL, cor: 'azul', apoio: 'Para baixar', ajuda: 'Guia ou documento para baixar; falta confirmar o recebimento ou informar o pagamento' },
+  { etapa: 'CONCLUIDO', rotulo: 'Concluídas', cor: 'concluido', apoio: 'Tudo certo', ajuda: 'Recebimento confirmado ou pagamento informado: nada pendente' },
 ];
 
 export function useConfirmarRecebimento(empresaId: string) {
@@ -76,7 +77,7 @@ export function Dashboard() {
         acoes={
           <>
             {novos > 0 && (
-              <a href="#documentos-recentes" className="inline-flex items-center gap-1.5 rounded-full border border-info-borda bg-info-fundo px-3 py-1 text-sm font-medium text-info hover:underline" data-testid="contador-documentos-novos" title="Documentos disponibilizados pelo escritório que você ainda não abriu">
+              <a href="#documentos-recentes" className="inline-flex items-center gap-1.5 rounded-md border border-info-borda bg-info-fundo px-3 py-1 text-sm font-medium text-info hover:underline" data-testid="contador-documentos-novos" title="Documentos disponibilizados pelo escritório que você ainda não abriu">
                 <BellDot className="h-4 w-4" /> {textoDocumentosNovos(novos)}
               </a>
             )}
@@ -169,18 +170,18 @@ export function Dashboard() {
           {/* Os 4 passos do cliente + atrasadas: 2 por linha no celular, 3 no tablet, 5 do notebook em diante */}
           <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5" data-testid="cartoes-etapas">
             {CARTOES_ETAPA.map((c) => (
-              <CartaoResumo
+              <CartaoIndicador
                 key={c.etapa}
                 rotulo={c.rotulo}
                 valor={data.resumo.porEtapa?.[c.etapa] ?? data.rotinas.filter(passaNoFiltro(c.etapa)).length}
-                icone={c.icone}
                 cor={c.cor}
+                apoio={c.apoio}
                 ajuda={c.ajuda}
                 ativo={filtro === c.etapa}
                 aoClicar={() => alternar(c.etapa)}
               />
             ))}
-            <CartaoResumo rotulo="Atrasadas" valor={data.resumo.atrasadas} icone={<AlarmClock />} cor="vermelho" ativo={filtro === 'atrasadas'} aoClicar={() => alternar('atrasadas')} />
+            <CartaoIndicador rotulo="Atrasadas" valor={data.resumo.atrasadas} apoio="Fora do prazo" cor="vermelho" ativo={filtro === 'atrasadas'} aoClicar={() => alternar('atrasadas')} />
           </div>
 
           <div className="mb-2 flex items-center justify-between">
@@ -219,8 +220,8 @@ function PagamentosPendentes({ empresaId, guias, pendentes, vencidas }: { empres
   return (
     <section className="mb-5" aria-label="Pagamentos">
       <div className="grid grid-cols-2 gap-3">
-        <CartaoResumo rotulo="Pagamentos pendentes de informação" valor={pendentes} icone={<Wallet />} cor="ambar" ativo={aberto === 'pendentes'} aoClicar={() => setAberto(aberto === 'pendentes' ? null : 'pendentes')} />
-        <CartaoResumo rotulo="Guias vencidas" valor={vencidas} icone={<FileWarning />} cor="vermelho" ativo={aberto === 'vencidas'} aoClicar={() => setAberto(aberto === 'vencidas' ? null : 'vencidas')} />
+        <CartaoIndicador rotulo="Pagamentos pendentes de informação" valor={pendentes} apoio="Informe se já pagou" cor="ambar" ativo={aberto === 'pendentes'} aoClicar={() => setAberto(aberto === 'pendentes' ? null : 'pendentes')} />
+        <CartaoIndicador rotulo="Guias vencidas" valor={vencidas} apoio="Sem pagamento informado" cor="vermelho" ativo={aberto === 'vencidas'} aoClicar={() => setAberto(aberto === 'vencidas' ? null : 'vencidas')} />
       </div>
       {lista.length > 0 && (
         <ul className="mt-3 space-y-2">
@@ -350,7 +351,7 @@ function PainelDoCliente({ empresaId, painel, veEntregas, veDocumentos }: { empr
             )}
             {veEntregas && (
               <div>
-                <p className="mb-1 text-xs font-semibold text-texto-secundario uppercase">Pedidos de nova guia</p>
+                <p className="rotulo mb-1">Pedidos de nova guia</p>
                 {solicitacoes.pedidos.length === 0 ? (
                   <p className="text-sm text-texto-secundario">Nenhum pedido recente.</p>
                 ) : (
@@ -374,7 +375,7 @@ function PainelDoCliente({ empresaId, painel, veEntregas, veDocumentos }: { empr
             )}
             {veDocumentos && (
               <div>
-                <p className="mb-1 text-xs font-semibold text-texto-secundario uppercase">Envios avulsos</p>
+                <p className="rotulo mb-1">Envios avulsos</p>
                 {solicitacoes.enviosAvulsos.length === 0 ? (
                   <p className="text-sm text-texto-secundario">Nenhum envio avulso.</p>
                 ) : (
@@ -404,60 +405,14 @@ function PainelDoCliente({ empresaId, painel, veEntregas, veDocumentos }: { empr
 function BlocoPainel({ titulo, icone, testid, acao, children }: { titulo: string; icone: React.ReactNode; testid: string; acao?: React.ReactNode; children: React.ReactNode }) {
   return (
     <section id={testid} className="scroll-mt-20 rounded-xl border border-borda bg-superficie shadow-xs" data-testid={testid} aria-label={titulo}>
-      <div className="flex items-center justify-between gap-2 border-b border-borda px-4 py-2.5">
-        <h2 className="flex items-center gap-2 text-sm font-semibold text-texto [&_svg]:h-4 [&_svg]:w-4 [&_svg]:text-texto-terciario">
+      <div className="flex items-center justify-between gap-2 rounded-t-xl border-b border-borda bg-cabecalho-tabela px-4 py-2.5">
+        <h2 className="flex items-center gap-2 text-sm font-semibold text-texto [&_svg]:h-4 [&_svg]:w-4 [&_svg]:text-detalhe">
           {icone} {titulo}
         </h2>
         {acao}
       </div>
       {children}
     </section>
-  );
-}
-
-const CORES_CARTAO = {
-  verde: 'text-sucesso bg-sucesso-fundo ring-sucesso-borda',
-  indigo: 'text-andamento bg-andamento-fundo ring-andamento-borda',
-  ambar: 'text-atencao bg-atencao-fundo ring-atencao-borda',
-  vermelho: 'text-perigo bg-perigo-fundo ring-perigo-borda',
-  azul: 'text-info bg-info-fundo ring-info-borda',
-  cinza: 'text-texto bg-superficie-elevada ring-borda',
-  marca: 'text-destaque bg-destaque-suave ring-destaque/40',
-};
-/** D294 — faixa fina no topo do cartão (só no tema claro), na cor do ícone */
-const FAIXA_CARTAO: Record<keyof typeof CORES_CARTAO, string> = {
-  verde: 'faixa-sucesso',
-  indigo: 'faixa-andamento',
-  ambar: 'faixa-atencao',
-  vermelho: 'faixa-perigo',
-  azul: 'faixa-info',
-  cinza: 'faixa-neutra',
-  marca: 'faixa-destaque',
-};
-
-/** Cartão de resumo (também filtro rápido). A explicação (`ajuda`) abre por toque ou clique no "i" — não depende de passar o mouse. */
-export function CartaoResumo({ rotulo, valor, icone, cor, ativo, aoClicar, ajuda }: { rotulo: string; valor: number | string; icone: React.ReactNode; cor: keyof typeof CORES_CARTAO; ativo?: boolean; aoClicar?: () => void; ajuda?: string }) {
-  const cartao = (
-    <button
-      type="button"
-      onClick={aoClicar}
-      disabled={!aoClicar}
-      aria-pressed={ativo}
-      className={cx('faixa-topo', FAIXA_CARTAO[cor], 'flex h-full w-full min-w-0 items-center gap-3 sombra-suave rounded-2xl border bg-superficie p-3 text-left transition duration-150 enabled:hover:-translate-y-px enabled:hover:shadow-md sm:p-4', ajuda && 'pr-10', ativo ? 'border-destaque ring-2 ring-destaque/40' : 'border-borda')}
-    >
-      <span className={cx('flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ring-1 [&_svg]:h-5 [&_svg]:w-5', CORES_CARTAO[cor])}>{icone}</span>
-      <span className="min-w-0">
-        <span className="block text-2xl leading-tight font-bold text-texto">{valor}</span>
-        <span className="block text-xs font-medium [overflow-wrap:anywhere] text-texto-secundario">{rotulo}</span>
-      </span>
-    </button>
-  );
-  if (!ajuda) return cartao;
-  return (
-    <div className="relative min-w-0">
-      {cartao}
-      <Dica texto={ajuda} rotulo="Sobre este número" className="absolute top-1 right-1 text-texto-terciario" />
-    </div>
   );
 }
 

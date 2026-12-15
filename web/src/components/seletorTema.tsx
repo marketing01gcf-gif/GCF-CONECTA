@@ -52,7 +52,7 @@ export function SeletorTema({ className }: { className?: string }) {
         <Icone className="h-5 w-5" aria-hidden />
       </button>
       {aberto && (
-        <div id={id} role="menu" aria-label="Tema" className="absolute right-0 z-40 mt-1 w-44 rounded-xl border border-borda-forte bg-superficie p-1 shadow-lg shadow-black/40">
+        <div id={id} role="menu" aria-label="Tema" className="absolute right-0 z-40 mt-1 w-44 rounded-xl border border-borda-forte bg-superficie p-1 shadow-lg">
           {OPCOES_TEMA.map((o) => {
             const I = ICONE[o.valor];
             return (
@@ -86,10 +86,10 @@ export function OpcoesTema() {
   const { escolha, escolher } = useTema();
   return (
     <div className="px-5 py-3" data-testid="opcoes-tema">
-      <p className="mb-2 text-xs font-semibold tracking-wide text-texto-secundario uppercase" id="rotulo-opcoes-tema">
+      <p className="mb-2 text-[11px] font-semibold tracking-[0.06em] text-sobre-menu uppercase" id="rotulo-opcoes-tema">
         Tema
       </p>
-      <div role="radiogroup" aria-labelledby="rotulo-opcoes-tema" className="grid grid-cols-3 gap-1 rounded-xl border border-borda bg-fundo p-1">
+      <div role="radiogroup" aria-labelledby="rotulo-opcoes-tema" className="grid grid-cols-3 gap-1 rounded-md bg-superficie p-1">
         {OPCOES_TEMA.map((o) => {
           const I = ICONE[o.valor];
           const marcado = escolha === o.valor;

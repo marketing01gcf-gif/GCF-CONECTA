@@ -1,14 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, ClipboardCheck, FileQuestion, MessageSquareWarning, Search } from 'lucide-react';
+import { Check, ClipboardCheck, FileQuestion, MessageSquareWarning } from 'lucide-react';
 import { REGIMES, ROTULO_REGIME, type Regime } from '@shared/dominio';
 import { api, mensagemErro, qs } from '../../../lib/api';
 import { useBuscaNaUrl } from '../../../lib/buscaNaUrl';
+import { useAtraso } from '../../../lib/useAtraso';
+import { BuscaEmpresas } from '../../../components/busca';
 import { formatarCnpj, formatarData, formatarDataHora, formatarTamanho } from '../../../lib/formato';
 import type { Paginado } from '../../../lib/tipos';
 import { chave, rotuloDeChave, useCompetencias } from '../../../lib/competencias';
 import { Abas, Alerta, Badge, Botao, CabecalhoPagina, CampoTexto, Carregando, Checkbox, cx, EstadoErro, EstadoVazio, Modal, Paginacao, PainelFiltros, useToast } from '../../../components/ui';
+import { OpcoesCompetencia } from '../../../components/situacaoCompetencia';
 import { BadgeStatusRotina } from '../../../components/status';
 import { AcoesArquivo, type ArquivoInfo } from '../../../components/arquivos';
 import { useGestao } from '../../../components/verMais';
@@ -59,14 +62,15 @@ export function FilaDocumentos() {
   // D303 — na gestão: busca na URL, filtros principais à vista e o detalhe sem repetir o que já está na lista
   const gestao = useGestao();
   const [busca, setBusca] = useBuscaNaUrl(gestao);
+  const buscaFeita = useAtraso(busca);
   const detalhe = useRef<HTMLDivElement>(null);
   const [pagina, setPagina] = useState(1);
   const [selecionado, setSelecionado] = useState<string | null>(null);
   const competencias = useCompetencias();
   // A fila carrega também na outra aba: o número dela fica no nome da aba
   const { data, isLoading, error, refetch } = useQuery({
-    queryKey: ['interno', 'fila', busca, regime, competencia, minha, pagina],
-    queryFn: () => api.get<Paginado<ItemFila>>(`/interno/documentos/fila${qs({ busca, regime, competencia, minhaCarteira: minha, pagina, porPagina: 20 })}`),
+    queryKey: ['interno', 'fila', buscaFeita, regime, competencia, minha, pagina],
+    queryFn: () => api.get<Paginado<ItemFila>>(`/interno/documentos/fila${qs({ busca: buscaFeita, regime, competencia, minhaCarteira: minha, pagina, porPagina: 20 })}`),
     placeholderData: (anterior) => anterior,
   });
   const itens = data?.itens ?? [];
@@ -115,11 +119,7 @@ export function FilaDocumentos() {
   const seletorCompetencia = (
     <select className="campo-input" aria-label="Competência" value={competencia} onChange={(e) => definir({ competencia: e.target.value })}>
       <option value="">Todas as competências</option>
-      {(competencias.data ?? []).map((c) => (
-        <option key={c.id} value={chave(c)}>
-          {c.rotulo}
-        </option>
-      ))}
+      <OpcoesCompetencia lista={competencias.data} />
     </select>
   );
   /** Com a lista em cima do detalhe (até 1023 px), escolher um item leva a tela até ele. */
@@ -154,10 +154,7 @@ export function FilaDocumentos() {
             botaoDepois={gestao}
             aoLadoDoBotao={
               <>
-                <div className="relative w-full sm:w-80">
-                  <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-texto-terciario" />
-                  <input className="campo-input pl-9" placeholder="Número, razão social ou CNPJ" aria-label="Buscar empresa" value={busca} onChange={(e) => mudarBusca(e.target.value)} />
-                </div>
+                <BuscaEmpresas className="w-full sm:w-80" placeholder="Nome, CNPJ, número ou grupo (G54)" valor={busca} aoMudar={mudarBusca} />
                 {gestao && <div className="min-w-32 flex-1 sm:max-w-56">{seletorTributacao}</div>}
                 {gestao && <div className="min-w-32 flex-1 sm:max-w-56">{seletorCompetencia}</div>}
               </>

@@ -323,7 +323,7 @@ export function PagamentoGuiaInterno({ entrega, podeOperar, aoAtualizar }: { ent
   return (
     <div className="mt-2 rounded-lg border border-borda bg-superficie-elevada/60 p-3 text-sm" data-testid="pagamento-guia">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs font-semibold tracking-wide text-texto-secundario uppercase">Pagamento</span>
+        <span className="rotulo">Pagamento</span>
         {entrega.substituidaEm ? (
           <Badge cor="cinza">Substituída em {formatarData(entrega.substituidaEm)}</Badge>
         ) : !entrega.controlePagamento ? (

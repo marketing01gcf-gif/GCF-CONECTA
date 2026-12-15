@@ -23,6 +23,8 @@ datasource db {
 model GrupoEmpresarial {
   id                        String                      @id @default(cuid())
   nome                      String
+  /// Número do grupo no escritório: aparece como "G54" nas telas da equipe. Opcional; único quando preenchido (D314)
+  numero                    Int?                        @unique
   /// Responsável fiscal do grupo (as empresas do grupo seguem este responsável, salvo exceção autorizada)
   responsavelFiscalId       String?
   responsavelFiscal         Usuario?                    @relation("ResponsavelGrupo", fields: [responsavelFiscalId], references: [id], onDelete: SetNull)
@@ -77,6 +79,8 @@ model Empresa {
   municipio                    String
   inscricaoEstadual            String?
   inscricaoMunicipal           String?
+  /// Telefone da empresa, só os dígitos com DDD (10 = fixo, 11 = celular). Opcional; só a equipe vê (D316)
+  telefone                     String?
   ativa                        Boolean           @default(true)
   /// razão social + fantasia + cnpj normalizados (minúsculas, sem acento) para busca
   busca                        String

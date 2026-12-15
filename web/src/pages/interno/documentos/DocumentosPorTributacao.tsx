@@ -5,6 +5,7 @@ import { parseCompetencia } from '@shared/dominio';
 import { api, qs } from '../../../lib/api';
 import { chave, rotuloDeChave, useCompetencias } from '../../../lib/competencias';
 import { Alerta, Badge, Carregando, cx, Dica, EstadoErro, EstadoVazio, TabelaResponsiva } from '../../../components/ui';
+import { OpcoesCompetencia } from '../../../components/situacaoCompetencia';
 import { BotaoVerMais, useGestao, useRecolhida } from '../../../components/verMais';
 
 /** Competência vinda da URL, no formato da API (AAAA-MM); valor estranho = sem filtro. */
@@ -76,12 +77,8 @@ export function DocumentosPorTributacao({ aoAbrirFila }: { aoAbrirFila?: () => v
       <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2">
         <label className="inline-flex items-center gap-2 text-sm text-texto">
           Competência
-          <select className="campo-input w-36" value={competencia || comp?.chave || ''} onChange={(e) => escolher(e.target.value)}>
-            {(competencias.data ?? []).map((c) => (
-              <option key={c.id} value={chave(c)}>
-                {c.rotulo}
-              </option>
-            ))}
+          <select className="campo-input w-52" value={competencia || comp?.chave || ''} onChange={(e) => escolher(e.target.value)}>
+            <OpcoesCompetencia lista={competencias.data} />
           </select>
         </label>
         {isFetching && !isLoading && <span className="text-xs text-texto-terciario">atualizando...</span>}
@@ -167,7 +164,7 @@ function CartaoTributacao({ t, competencia, aoAbrirFila, gestao }: { gestao: boo
       {(!gestao || aberta) && (
         <div id={gestao ? detalhe : undefined} className="grid gap-4 p-4 xl:grid-cols-3">
           <div className="min-w-0">
-            <h3 className="mb-1 text-xs font-semibold tracking-wide text-texto-secundario uppercase">Rotinas configuradas</h3>
+            <h3 className="rotulo mb-1">Rotinas configuradas</h3>
             <ul className="divide-y divide-borda text-sm" data-testid="rotinas-tributacao">
               {t.rotinas.map((r) => (
                 <li key={r.tipoRotinaId} className="flex items-baseline justify-between gap-3 py-1.5">
@@ -178,7 +175,7 @@ function CartaoTributacao({ t, competencia, aoAbrirFila, gestao }: { gestao: boo
             </ul>
           </div>
           <div className="min-w-0 xl:col-span-2">
-            <h3 className="mb-1 text-xs font-semibold tracking-wide text-texto-secundario uppercase">Documentos pedidos em {competencia.rotulo}</h3>
+            <h3 className="rotulo mb-1">Documentos pedidos em {competencia.rotulo}</h3>
             {t.documentos.length === 0 ? (
               <p className="text-sm text-texto-secundario">Nenhum documento pedido nesta competência.</p>
             ) : (

@@ -132,7 +132,7 @@ export function GrupoDeSecoes({ id, titulo, acoes, children, testid }: { id: str
   return (
     <section aria-labelledby={id} className="mt-6" data-testid={testid}>
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <h2 id={id} className="text-base font-semibold tracking-tight text-texto">
+        <h2 id={id} className="text-sm font-semibold text-texto">
           {titulo}
         </h2>
         {acoes}

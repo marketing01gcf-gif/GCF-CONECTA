@@ -1,7 +1,6 @@
-import type { ReactNode } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, Building2, CheckCircle2, CircleAlert, FileCheck2, FileSearch, FileUp, Inbox, ShieldAlert } from 'lucide-react';
+import { ArrowRight, CheckCircle2, CircleAlert } from 'lucide-react';
 import {
   DESCRICAO_RECONCILIACAO,
   ROTULO_ORIGEM_DATA_RECOMENDADA,
@@ -14,11 +13,15 @@ import {
 import { api, qs } from '../../lib/api';
 import { useAuth } from '../../auth/AuthContext';
 import { formatarCnpj, formatarData, formatarMoeda, formatarPercentual } from '../../lib/formato';
-import type { TipoRotina } from '../../lib/tiposRotinas';
+import type { CompetenciaResumo, TipoRotina } from '../../lib/tiposRotinas';
 import { Badge, CabecalhoPagina, Carregando, cx, EstadoErro, TabelaResponsiva, Dica } from '../../components/ui';
 import { BadgeEvidencia, BadgeStatusRotina } from '../../components/status';
 import { rotuloTipoDivergencia } from '../../components/divergencias';
-import { ehFaixa, IndicadorComLink, Vencimentos, type Faixa } from '../../components/vencimentos';
+import { ehFaixa, Vencimentos, type Faixa } from '../../components/vencimentos';
+import { CartaoIndicador } from '../../components/indicador';
+import { FiltroResponsavel } from '../../components/filtroResponsavel';
+import { SiglaGrupo } from '../../components/grupo';
+import { OpcoesCompetencia } from '../../components/situacaoCompetencia';
 import { GrupoDeSecoes, SecaoRecolhida } from '../../components/verMais';
 
 type Gravidades = { CRITICA: number; ATENCAO: number; INFORMATIVA: number };
@@ -59,7 +62,7 @@ interface Resposta {
     };
     inadimplencia: { guias: number; empresas: number; valorCentavos: number; porEmpresa: { empresaId: string; razaoSocial: string; guias: number; valorCentavos: number; maisAntiga: string | null }[] };
     cargaPorFiscal: { usuario: { id: string; nome: string; perfil: string | null } | null; empresas: number; rotinas: number; pendentes: number; atrasadas: number; etapaDocumentoPronto: number; divergenciasAbertas: number }[];
-    gruposDivididos: { id: string; nome: string; empresas: number; responsaveis: { id: string | null; nome: string; empresas: number }[]; excecoes: number }[];
+    gruposDivididos: { id: string; nome: string; numero: number | null; empresas: number; responsaveis: { id: string | null; nome: string; empresas: number }[]; excecoes: number }[];
     /** 8.11 — empresas sem movimento há N+ competências seguidas (só equipe) */
     semMovimento?: { meses: number; total: number; empresas: { id: string; razaoSocial: string; responsavel: string | null; meses: number; desde: string; ate: string }[] };
   };
@@ -73,30 +76,32 @@ const SITUACOES = [
   { chave: 'CONCLUIDA', rotulo: 'Concluídas', cor: 'verde' },
 ] as const;
 
-type Competencias = { ano: number; mes: number; rotulo: string }[];
+type Competencias = CompetenciaResumo[];
 
 /**
  * Gestão do escritório (Administrador e Gestor): sempre o escritório todo; a carteira de cada um fica no Painel.
  * D298 — três partes: 6 indicadores; abaixo, só o que pede ação (a lista do que venceu ou vence em até 3 dias, pedidos de
  * nova guia, pagamentos e envios avulsos); e "Ver mais", com o resto recolhido. Cada número aparece num lugar só.
  * O topo vale para todas as competências; a competência escolhida (?competencia=) vale para "Ver mais".
+ * D317 — o filtro "Responsável" (?responsavelId=) vale para a tela toda, inclusive para os links dos indicadores.
  */
 export function VisaoGeral() {
   const [sp, setSp] = useSearchParams();
   const { sessao, tem } = useAuth();
   const competencia = sp.get('competencia') ?? '';
   const faixaUrl = sp.get('faixa');
+  const responsavelId = sp.get('responsavelId') ?? '';
   const fiscal = sessao?.usuario.perfilInterno === 'FISCAL';
   const { data, isLoading, error, refetch } = useQuery({
-    queryKey: ['interno', 'visao-geral', competencia],
-    queryFn: () => api.get<Resposta>(`/interno/visao-geral${qs({ competencia })}`),
+    queryKey: ['interno', 'visao-geral', competencia, responsavelId],
+    queryFn: () => api.get<Resposta>(`/interno/visao-geral${qs({ competencia, responsavelId })}`),
     placeholderData: (a) => a,
     enabled: !fiscal,
   });
   // "Para conferir" soma as duas abas da Conferência: guias para publicar e documentos não identificados
   const guias = useQuery({
-    queryKey: ['interno', 'guias-importadas', 'contagem'],
-    queryFn: () => api.get<{ total: number }>('/interno/guias-importadas/contagem'),
+    queryKey: ['interno', 'guias-importadas', 'contagem', responsavelId],
+    queryFn: () => api.get<{ total: number }>(`/interno/guias-importadas/contagem${qs({ responsavelId })}`),
     enabled: !fiscal && tem('entrega.publicar'),
   });
   const competencias = useQuery({ queryKey: ['interno', 'competencias'], queryFn: () => api.get<Competencias>('/interno/competencias'), staleTime: 60_000 });
@@ -119,18 +124,23 @@ export function VisaoGeral() {
 
   return (
     <>
-      <CabecalhoPagina titulo="Gestão do escritório" subtitulo="O que pede ação hoje, em todas as competências." />
+      <CabecalhoPagina
+        titulo="Gestão do escritório"
+        subtitulo="O que pede ação hoje, em todas as competências."
+        acoes={<FiltroResponsavel valor={responsavelId} aoMudar={(id) => definir({ responsavelId: id })} className="campo-input w-full sm:w-64" />}
+      />
 
       <Vencimentos
         escopo="escritorio"
+        responsavelId={responsavelId}
         faixa={ehFaixa(faixaUrl) ? faixaUrl : null}
         aoMudarFaixa={(f: Faixa | null) => definir({ faixa: f ?? '' })}
         resumoAtrasadas={g ? `${g.entregasAtrasadas.cliente} por documentação do cliente · ${g.entregasAtrasadas.interno} internas` : undefined}
         indicadores={
           <>
-            <IndicadorComLink para="/interno/divergencias?gravidade=CRITICA" valor={c.divergencias.CRITICA} rotulo="Divergências críticas" icone={ShieldAlert} cor="perigo" testid="indicador-divergencias" />
-            <IndicadorComLink para="/interno/conferencia" valor={c.conferencia + (guias.data?.total ?? 0)} rotulo="Para conferir" icone={Inbox} cor="atencao" testid="indicador-conferencia" />
-            {g && <IndicadorComLink para={`/interno/painel${qs({ competencia: comp })}`} valor={formatarPercentual(g.visaoGeral.percentualConcluidas)} rotulo={`Concluídas em ${o.competencia?.rotulo ?? '—'}`} icone={CheckCircle2} cor="sucesso" testid="indicador-concluidas" />}
+            <CartaoIndicador para={`/interno/divergencias${qs({ gravidade: 'CRITICA', responsavelId })}`} valor={c.divergencias.CRITICA} rotulo="Divergências críticas" apoio="abertas para resolver" cor="vermelho" testid="indicador-divergencias" />
+            <CartaoIndicador para={`/interno/conferencia${qs({ responsavelId })}`} valor={c.conferencia + (guias.data?.total ?? 0)} rotulo="Para conferir" apoio="guias e documentos" cor="ambar" testid="indicador-conferencia" />
+            {g && <CartaoIndicador para={`/interno/painel${qs({ competencia: comp, responsavelId })}`} valor={formatarPercentual(g.visaoGeral.percentualConcluidas)} rotulo={`Concluídas em ${o.competencia?.rotulo ?? '—'}`} apoio={`${g.visaoGeral.concluidas} de ${g.visaoGeral.rotinas} rotinas`} cor="concluido" testid="indicador-concluidas" />}
           </>
         }
       />
@@ -174,7 +184,7 @@ export function VisaoGeral() {
         </SecaoRecolhida>
 
         {c.solicitacoesClientes.enviosAvulsos > 0 && (
-          <Link to="/interno/documentos" className="sombra-suave flex min-h-11 items-center gap-2 rounded-2xl border border-borda bg-superficie px-4 py-2 text-sm font-semibold text-texto hover:bg-superficie-elevada" data-testid="envios-avulsos">
+          <Link to={`/interno/documentos${qs({ responsavelId })}`} className="sombra-suave flex min-h-11 items-center gap-2 rounded-2xl border border-borda bg-superficie px-4 py-2 text-sm font-semibold text-texto hover:bg-superficie-elevada" data-testid="envios-avulsos">
             <ArrowRight className="h-4 w-4 shrink-0 text-texto-secundario" aria-hidden />
             <span>
               Envios avulsos para analisar <span className="font-normal text-texto-secundario">({c.solicitacoesClientes.enviosAvulsos})</span>
@@ -183,7 +193,7 @@ export function VisaoGeral() {
         )}
       </GrupoDeSecoes>
 
-      {g && <VerMais g={g} o={o} rotinaReconciliacao={sp.get('rotinaReconciliacao') ?? ''} definir={definir} competencias={competencias.data ?? []} />}
+      {g && <VerMais g={g} o={o} rotinaReconciliacao={sp.get('rotinaReconciliacao') ?? ''} definir={definir} competencias={competencias.data ?? []} responsavelId={responsavelId} />}
     </>
   );
 }
@@ -194,10 +204,11 @@ interface PropsVerMais {
   rotinaReconciliacao: string;
   definir: (m: Record<string, string>) => void;
   competencias: Competencias;
+  responsavelId: string;
 }
 
 /** D298 — "Ver mais": os quadros de acompanhamento, recolhidos. Os três primeiros são da competência escolhida aqui. */
-function VerMais({ g, o, rotinaReconciliacao, definir, competencias }: PropsVerMais) {
+function VerMais({ g, o, rotinaReconciliacao, definir, competencias, responsavelId }: PropsVerMais) {
   const tipos = Object.entries(g.divergencias.porTipo).sort((a, b) => b[1] - a[1]);
   const totalDivergencias = tipos.reduce((s, [, n]) => s + n, 0);
   const comp = o.competencia?.chave ?? '';
@@ -210,22 +221,15 @@ function VerMais({ g, o, rotinaReconciliacao, definir, competencias }: PropsVerM
       acoes={
         <label className="inline-flex items-center gap-2 text-sm text-texto-secundario">
           Competência
-          <select className="campo-input w-32" value={comp} onChange={(e) => definir({ competencia: e.target.value })}>
-            {competencias.map((x) => {
-              const ch = `${x.ano}-${String(x.mes).padStart(2, '0')}`;
-              return (
-                <option key={ch} value={ch}>
-                  {x.rotulo}
-                </option>
-              );
-            })}
+          <select className="campo-input w-52" value={comp} onChange={(e) => definir({ competencia: e.target.value })}>
+            <OpcoesCompetencia lista={competencias} />
           </select>
         </label>
       }
     >
       {/* Aberta pelo "Voltar à reconciliação" do Painel (a rotina vem na URL) */}
       <SecaoRecolhida id="reconciliacao" titulo="Reconciliação da competência" resumo={rotulo} abrirAgora={!!rotinaReconciliacao}>
-        <Reconciliacao competencia={comp} rotina={rotinaReconciliacao} definir={definir} />
+        <Reconciliacao competencia={comp} rotina={rotinaReconciliacao} responsavelId={responsavelId} definir={definir} />
       </SecaoRecolhida>
 
       <SecaoRecolhida id="carteiras" titulo="Carteiras dos fiscais" resumo={rotulo}>
@@ -274,7 +278,7 @@ function VerMais({ g, o, rotinaReconciliacao, definir, competencias }: PropsVerM
         <div className="p-4">
           <div className="grid grid-cols-2 gap-2 md:grid-cols-5" data-testid="empresas-por-situacao">
             {SITUACOES.map((s) => (
-              <Mini key={s.chave} rotulo={s.rotulo} valor={g.empresasPorSituacao[s.chave]} cor={s.cor} />
+              <CartaoIndicador key={s.chave} rotulo={s.rotulo} valor={g.empresasPorSituacao[s.chave]} cor={s.cor} />
             ))}
           </div>
           <p className="mt-3 text-xs text-texto-secundario">
@@ -300,7 +304,7 @@ function VerMais({ g, o, rotinaReconciliacao, definir, competencias }: PropsVerM
             </li>
           ))}
         </ul>
-        <Mostrando n={o.proximas.length} total={o.cartoes.proximasDaRecomendada} para={`/interno/painel${qs({ competencia: comp, proximasDaRecomendada: 'true' })}`} />
+        <Mostrando n={o.proximas.length} total={o.cartoes.proximasDaRecomendada} para={`/interno/painel${qs({ competencia: comp, proximasDaRecomendada: 'true', responsavelId })}`} />
       </SecaoRecolhida>
 
       <SecaoRecolhida id="vencidas" titulo="Guias vencidas sem informação de pagamento" total={g.inadimplencia.guias} resumo={g.inadimplencia.guias > 0 ? formatarMoeda(g.inadimplencia.valorCentavos) : undefined}>
@@ -345,7 +349,7 @@ function VerMais({ g, o, rotinaReconciliacao, definir, competencias }: PropsVerM
             ))}
           </ul>
           <p className="border-t border-borda px-4 py-1 text-sm">
-            <Link to={`/interno/painel${qs({ competencia: comp, semMovimento: 'true' })}`} className="inline-flex min-h-11 items-center link">
+            <Link to={`/interno/painel${qs({ competencia: comp, semMovimento: 'true', responsavelId })}`} className="inline-flex min-h-11 items-center link">
               Ver no Painel
             </Link>
           </p>
@@ -356,7 +360,7 @@ function VerMais({ g, o, rotinaReconciliacao, definir, competencias }: PropsVerM
         <ul className="divide-y divide-borda">
           {tipos.map(([tipo, n]) => (
             <li key={tipo} className="flex min-h-11 items-center justify-between gap-3 px-4 py-2 text-sm">
-              <Link className="text-texto hover:text-destaque-hover" to={`/interno/divergencias?tipo=${tipo}`}>
+              <Link className="text-texto hover:text-destaque-hover" to={`/interno/divergencias${qs({ tipo, responsavelId })}`}>
                 {rotuloTipoDivergencia(tipo)}
               </Link>
               <span className="font-semibold tabular-nums">{n}</span>
@@ -364,10 +368,10 @@ function VerMais({ g, o, rotinaReconciliacao, definir, competencias }: PropsVerM
           ))}
         </ul>
         <p className="flex flex-wrap gap-x-4 border-t border-borda px-4 py-1 text-sm">
-          <Link className="inline-flex min-h-11 items-center link" to="/interno/divergencias?gravidade=ATENCAO">
+          <Link className="inline-flex min-h-11 items-center link" to={`/interno/divergencias${qs({ gravidade: 'ATENCAO', responsavelId })}`}>
             De atenção ({g.divergencias.porGravidade.ATENCAO})
           </Link>
-          <Link className="inline-flex min-h-11 items-center link" to="/interno/divergencias?gravidade=INFORMATIVA">
+          <Link className="inline-flex min-h-11 items-center link" to={`/interno/divergencias${qs({ gravidade: 'INFORMATIVA', responsavelId })}`}>
             Informativas ({g.divergencias.porGravidade.INFORMATIVA})
           </Link>
         </p>
@@ -377,9 +381,7 @@ function VerMais({ g, o, rotinaReconciliacao, definir, competencias }: PropsVerM
         <ul className="divide-y divide-borda">
           {g.gruposDivididos.map((gr) => (
             <li key={gr.id} className="px-4 py-2.5" data-testid="grupo-dividido">
-              <Link to={`/interno/grupos/${gr.id}`} className="font-medium text-texto hover:text-destaque-hover">
-                {gr.nome}
-              </Link>
+              <SiglaGrupo grupo={gr} para={`/interno/grupos/${gr.id}`} className="font-medium" />
               <p className="text-xs text-texto-secundario">
                 {gr.empresas} empresa(s): {gr.responsaveis.map((r) => `${r.nome} (${r.empresas})`).join(' · ')}
                 {gr.excecoes > 0 && ` · ${gr.excecoes} exceção(ões)`}
@@ -393,7 +395,7 @@ function VerMais({ g, o, rotinaReconciliacao, definir, competencias }: PropsVerM
         <ul className="divide-y divide-borda" data-testid="competencias-anteriores">
           {o.anteriores.map((a) => (
             <li key={a.chave} className="flex min-h-11 items-center justify-between gap-3 px-4 py-2 text-sm">
-              <Link className="text-texto hover:text-destaque-hover" to={`/interno/painel${qs({ competencia: a.chave })}`}>
+              <Link className="text-texto hover:text-destaque-hover" to={`/interno/painel${qs({ competencia: a.chave, responsavelId })}`}>
                 {a.rotulo}
               </Link>
               <span className="text-texto-secundario tabular-nums">{a.pendentes} apuração(ões)</span>
@@ -435,10 +437,10 @@ interface RespostaReconciliacao {
 
 /** Na ordem da especificação; a precedência (quem ganha quando há mais de uma) está em CATEGORIAS_RECONCILIACAO. */
 const CARTOES_RECONCILIACAO = [
-  { chave: 'IDENTIFICADO', cor: 'verde', icone: <FileCheck2 /> },
-  { chave: 'AGUARDANDO_DOCUMENTO', cor: 'ambar', icone: <FileUp /> },
-  { chave: 'SEM_EVIDENCIA', cor: 'vermelho', icone: <FileSearch /> },
-  { chave: 'DIVERGENCIA', cor: 'vermelho', icone: <ShieldAlert /> },
+  { chave: 'IDENTIFICADO', cor: 'verde' },
+  { chave: 'AGUARDANDO_DOCUMENTO', cor: 'ambar' },
+  { chave: 'SEM_EVIDENCIA', cor: 'vermelho' },
+  { chave: 'DIVERGENCIA', cor: 'vermelho' },
 ] as const;
 
 /**
@@ -446,14 +448,14 @@ const CARTOES_RECONCILIACAO = [
  * divididas em categorias exclusivas. A soma precisa fechar; o que sobra aparece como "Não classificadas", com a lista.
  * Cada número abre o painel com a mesma regra.
  */
-function Reconciliacao({ competencia, rotina, definir }: { competencia: string; rotina: string; definir: (m: Record<string, string>) => void }) {
+function Reconciliacao({ competencia, rotina, responsavelId, definir }: { competencia: string; rotina: string; responsavelId: string; definir: (m: Record<string, string>) => void }) {
   const tipos = useQuery({ queryKey: ['interno', 'tipos-rotina'], queryFn: () => api.get<TipoRotina[]>('/interno/tipos-rotina'), staleTime: 300_000 });
   const { data, isLoading, error, refetch } = useQuery({
-    queryKey: ['interno', 'reconciliacao', competencia, rotina],
-    queryFn: () => api.get<RespostaReconciliacao>(`/interno/visao-geral/reconciliacao${qs({ competencia, tipoRotinaId: rotina })}`),
+    queryKey: ['interno', 'reconciliacao', competencia, rotina, responsavelId],
+    queryFn: () => api.get<RespostaReconciliacao>(`/interno/visao-geral/reconciliacao${qs({ competencia, tipoRotinaId: rotina, responsavelId })}`),
     placeholderData: (a) => a,
   });
-  const painel = (filtro: FiltroReconciliacao) => `/interno/painel${qs({ competencia: data?.competencia?.chave, tipoRotinaId: data?.tipoRotina?.id, reconciliacao: filtro, minhaCarteira: 'false' })}`;
+  const painel = (filtro: FiltroReconciliacao) => `/interno/painel${qs({ competencia: data?.competencia?.chave, tipoRotinaId: data?.tipoRotina?.id, reconciliacao: filtro, minhaCarteira: 'false', responsavelId })}`;
   const n = data?.contagens;
   const diferenca = n?.NAO_CLASSIFICADA ?? 0;
 
@@ -483,12 +485,12 @@ function Reconciliacao({ competencia, rotina, definir }: { competencia: string; 
         ) : (
           <>
             <div className={cx('grid grid-cols-2 gap-3 md:grid-cols-3', diferenca !== 0 ? 'xl:grid-cols-6' : 'xl:grid-cols-5')}>
-              <CartaoNumero rotulo={ROTULO_RECONCILIACAO.ESPERADAS} valor={data.esperadas} icone={<Building2 />} cor="cinza" para={painel('ESPERADAS')} ajuda={DESCRICAO_RECONCILIACAO.ESPERADAS} testid="reconciliacao-ESPERADAS" />
+              <CartaoIndicador rotulo={ROTULO_RECONCILIACAO.ESPERADAS} valor={data.esperadas} cor="cinza" para={painel('ESPERADAS')} ajuda={DESCRICAO_RECONCILIACAO.ESPERADAS} testid="reconciliacao-ESPERADAS" />
               {CARTOES_RECONCILIACAO.map((c) => (
-                <CartaoNumero key={c.chave} rotulo={ROTULO_RECONCILIACAO[c.chave]} valor={n[c.chave]} icone={c.icone} cor={c.cor} para={painel(c.chave)} ajuda={DESCRICAO_RECONCILIACAO[c.chave]} testid={`reconciliacao-${c.chave}`} />
+                <CartaoIndicador key={c.chave} rotulo={ROTULO_RECONCILIACAO[c.chave]} valor={n[c.chave]} cor={c.cor} para={painel(c.chave)} ajuda={DESCRICAO_RECONCILIACAO[c.chave]} testid={`reconciliacao-${c.chave}`} />
               ))}
               {diferenca !== 0 && (
-                <CartaoNumero rotulo={ROTULO_RECONCILIACAO.NAO_CLASSIFICADA} valor={diferenca} icone={<CircleAlert />} cor="ambar" para={painel('NAO_CLASSIFICADA')} ajuda={DESCRICAO_RECONCILIACAO.NAO_CLASSIFICADA} testid="reconciliacao-NAO_CLASSIFICADA" />
+                <CartaoIndicador rotulo={ROTULO_RECONCILIACAO.NAO_CLASSIFICADA} valor={diferenca} cor="ambar" para={painel('NAO_CLASSIFICADA')} ajuda={DESCRICAO_RECONCILIACAO.NAO_CLASSIFICADA} testid="reconciliacao-NAO_CLASSIFICADA" />
               )}
             </div>
 
@@ -530,39 +532,6 @@ function Reconciliacao({ competencia, rotina, definir }: { competencia: string; 
           </>
         )}
       </div>
-    </div>
-  );
-}
-
-const CORES = {
-  verde: 'text-sucesso bg-sucesso-fundo ring-sucesso-borda',
-  indigo: 'text-andamento bg-andamento-fundo ring-andamento-borda',
-  ambar: 'text-atencao bg-atencao-fundo ring-atencao-borda',
-  vermelho: 'text-perigo bg-perigo-fundo ring-perigo-borda',
-  cinza: 'text-texto bg-superficie-elevada ring-borda',
-} as const;
-
-/** Número da reconciliação: abre o Painel com a mesma regra; a explicação fica no "i" (toque ou clique). */
-function CartaoNumero({ rotulo, valor, icone, cor, para, ajuda, testid }: { rotulo: string; valor: number; icone: ReactNode; cor: keyof typeof CORES; para: string; ajuda: string; testid: string }) {
-  return (
-    <div className="relative min-w-0 [&>*:first-child]:h-full">
-      <Link to={para} className="flex h-full min-w-0 items-center gap-3 rounded-xl border border-borda bg-superficie-elevada/60 p-3 pr-10 text-left transition hover:border-destaque/60" data-testid={testid}>
-        <span className={cx('flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ring-1 [&_svg]:h-4 [&_svg]:w-4', CORES[cor])}>{icone}</span>
-        <span className="min-w-0">
-          <span className="block text-xl leading-tight font-bold text-texto tabular-nums">{valor}</span>
-          <span className="block text-xs font-medium [overflow-wrap:anywhere] text-texto-secundario">{rotulo}</span>
-        </span>
-      </Link>
-      <Dica texto={ajuda} rotulo="Sobre este número" className="absolute top-1 right-1 text-texto-terciario" />
-    </div>
-  );
-}
-
-function Mini({ rotulo, valor, cor }: { rotulo: string; valor: number; cor: keyof typeof CORES }) {
-  return (
-    <div className="rounded-lg border border-borda bg-superficie-elevada/60 px-3 py-2">
-      <span className={cx('block text-xl leading-tight font-bold tabular-nums', valor === 0 ? 'text-texto-terciario' : CORES[cor].split(' ')[0])}>{valor}</span>
-      <span className="block text-xs text-texto-secundario">{rotulo}</span>
     </div>
   );
 }

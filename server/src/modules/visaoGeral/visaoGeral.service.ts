@@ -3,7 +3,7 @@ import { prisma } from '../../lib/prisma';
 import { hoje } from '../../lib/datas';
 import { chaveCompetencia, rotuloCompetencia, STATUS_CONCLUIDOS } from '../../../../shared/dominio';
 import { etapaReal } from '../../../../shared/etapa';
-import { filtroCarteira } from '../acesso/acesso.service';
+import { filtroCarteira, filtroResponsavelRotina } from '../acesso/acesso.service';
 import { obterConfig } from '../config/config.service';
 import { filtroCarteiraRotina, filtroProntoParaEnvio } from '../rotinas/painel.service';
 import { competenciaMaisRecente } from '../rotinas/competencias.service';
@@ -12,7 +12,7 @@ import { filtroProximasDaRecomendada } from '../preventivo/preventivo.service';
 import { resumoGrupos } from '../empresas/responsabilidade.service';
 import { paraEtapa } from '../pagamentos/pagamentos.regras';
 import { empresasComAlerta, mesesParaAlerta } from '../movimento/semMovimento.service';
-import { filtroItensDaCarteira } from '../conferencia/conferencia.service';
+import { filtroItensDaCarteira, filtroItensDoResponsavel } from '../conferencia/conferencia.service';
 
 /**
  * Bloco 7 — visão geral (painéis que refletem o processo real: evidência, entrega, pagamento e divergência).
@@ -36,12 +36,14 @@ const GUIA_VALIDA: Prisma.EntregaWhereInput = { tipo: 'GUIA', controlePagamento:
 export interface FiltrosVisaoGeral {
   competencia?: { ano: number; mes: number };
   minhaCarteira?: boolean;
+  /** D317 — só o que é deste responsável (Gestor e Administrador) */
+  responsavelId?: string;
 }
 
 export async function visaoGeral(usuarioId: string, caps: { visualizaTudo: boolean; gestao: boolean }, f: FiltrosVisaoGeral) {
   const dataHoje = hoje();
   const carteira = !caps.visualizaTudo || !!f.minhaCarteira;
-  const escopoRotina: Prisma.RotinaCompetenciaWhereInput = carteira ? filtroCarteiraRotina(usuarioId) : {};
+  const escopoRotina: Prisma.RotinaCompetenciaWhereInput = carteira ? filtroCarteiraRotina(usuarioId) : f.responsavelId ? filtroResponsavelRotina(f.responsavelId) : {};
   const competencia = f.competencia
     ? await prisma.competencia.findUnique({ where: { ano_mes: { ano: f.competencia.ano, mes: f.competencia.mes } } })
     : await competenciaMaisRecente(escopoRotina);
@@ -66,7 +68,7 @@ export async function visaoGeral(usuarioId: string, caps: { visualizaTudo: boole
     anteriores,
     guiasAConferir,
   ] = await Promise.all([
-    prisma.empresa.count({ where: { ativa: true, ...filtroCarteira(usuarioId, !carteira) } }),
+    prisma.empresa.count({ where: { ativa: true, ...filtroCarteira(usuarioId, !carteira), ...(f.responsavelId ? { responsavelFiscalId: f.responsavelId } : {}) } }),
     prisma.rotinaCompetencia.count({ where: { AND: [daCompetencia, { status: { in: PENDENTES } }] } }),
     prisma.rotinaCompetencia.count({ where: { AND: [daCompetencia, { evidencia: 'NAO_LOCALIZADA' }] } }),
     prisma.rotinaCompetencia.count({ where: { AND: [daCompetencia, filtroProntoParaEnvio()] } }),
@@ -96,7 +98,7 @@ export async function visaoGeral(usuarioId: string, caps: { visualizaTudo: boole
     prisma.entrega.count({ where: { ...GUIA_VALIDA, pagamentoStatus: { in: ['INFORMADO', 'COMPROVANTE_ANEXADO', 'CONFERIDO'] }, rotinaCompetencia: escopoRotina } }),
     prisma.entrega.count({ where: { ...GUIA_VALIDA, pagamentoStatus: 'NAO_INFORMADO', vencimento: { lt: dataHoje }, rotinaCompetencia: escopoRotina } }),
     prisma.entrega.count({ where: { ...GUIA_VALIDA, pagamentoStatus: 'NAO_INFORMADO', OR: [{ vencimento: null }, { vencimento: { gte: dataHoje } }], rotinaCompetencia: escopoRotina } }),
-    contarConferencia(usuarioId, carteira, caps.visualizaTudo),
+    contarConferencia(usuarioId, carteira, caps.visualizaTudo, f.responsavelId),
     competencia
       ? prisma.rotinaCompetencia.groupBy({
           by: ['competenciaId'],
@@ -176,10 +178,11 @@ export async function visaoGeral(usuarioId: string, caps: { visualizaTudo: boole
     })),
   };
 
-  return { operacao, gestao: caps.gestao ? await painelGestao(dataHoje, competencia) : null };
+  return { operacao, gestao: caps.gestao ? await painelGestao(dataHoje, competencia, f.responsavelId) : null };
 }
 
-async function contarConferencia(usuarioId: string, carteira: boolean, visualizaTudo: boolean) {
+async function contarConferencia(usuarioId: string, carteira: boolean, visualizaTudo: boolean, responsavelId?: string) {
+  if (!carteira && responsavelId) return prisma.itemConferencia.count({ where: { AND: [{ status: 'PENDENTE' }, await filtroItensDoResponsavel(responsavelId)] } });
   if (!carteira) return prisma.itemConferencia.count({ where: { status: 'PENDENTE' } });
   // Mesma regra da tela de conferência (D97 + D252): o item segue a rotina ou a empresa; sem empresa, o Fiscal só conta os lotes dele
   return prisma.itemConferencia.count({ where: { AND: [{ status: 'PENDENTE' }, await filtroItensDaCarteira(usuarioId, visualizaTudo)] } });
@@ -190,10 +193,13 @@ async function contarConferencia(usuarioId: string, carteira: boolean, visualiza
 const SITUACOES_EMPRESA = ['ATRASADA', 'DIVERGENCIA_CRITICA', 'AGUARDANDO_CLIENTE', 'EM_ANDAMENTO', 'CONCLUIDA'] as const;
 type SituacaoEmpresa = (typeof SITUACOES_EMPRESA)[number];
 
-async function painelGestao(dataHoje: Date, competencia: { id: string; ano: number; mes: number } | null) {
+async function painelGestao(dataHoje: Date, competencia: { id: string; ano: number; mes: number } | null, responsavelId?: string) {
+  // D317 — com um responsável escolhido, todos os quadros mostram só o que é dele
+  const doEscopo: Prisma.RotinaCompetenciaWhereInput = responsavelId ? filtroResponsavelRotina(responsavelId) : {};
+  const daEmpresa: Prisma.EmpresaWhereInput = responsavelId ? { responsavelFiscalId: responsavelId } : {};
   const rotinasComp = competencia
     ? await prisma.rotinaCompetencia.findMany({
-        where: { competenciaId: competencia.id, empresa: { ativa: true } },
+        where: { AND: [{ competenciaId: competencia.id, empresa: { ativa: true } }, doEscopo] },
         select: {
           id: true,
           empresaId: true,
@@ -208,12 +214,12 @@ async function painelGestao(dataHoje: Date, competencia: { id: string; ano: numb
     : [];
 
   const [empresasAtivas, criticasPorEmpresa, divPorGravidade, divPorTipo, atrasadas, atrasadasTotal, atrasadasCliente, guiasVencidas, usuarios, empresasPorFiscal, divergenciasPorRotina, grupos] = await Promise.all([
-    prisma.empresa.count({ where: { ativa: true } }),
-    prisma.divergencia.groupBy({ by: ['empresaId'], where: { status: 'ABERTA', gravidade: 'CRITICA' } }),
-    prisma.divergencia.groupBy({ by: ['gravidade'], where: { status: 'ABERTA' }, _count: { _all: true } }),
-    prisma.divergencia.groupBy({ by: ['tipo'], where: { status: 'ABERTA' }, _count: { _all: true } }),
+    prisma.empresa.count({ where: { ativa: true, ...daEmpresa } }),
+    prisma.divergencia.groupBy({ by: ['empresaId'], where: { status: 'ABERTA', gravidade: 'CRITICA', rotinaCompetencia: doEscopo } }),
+    prisma.divergencia.groupBy({ by: ['gravidade'], where: { status: 'ABERTA', rotinaCompetencia: doEscopo }, _count: { _all: true } }),
+    prisma.divergencia.groupBy({ by: ['tipo'], where: { status: 'ABERTA', rotinaCompetencia: doEscopo }, _count: { _all: true } }),
     prisma.rotinaCompetencia.findMany({
-      where: filtroAtrasadas(undefined, dataHoje),
+      where: { AND: [doEscopo, filtroAtrasadas(undefined, dataHoje)] },
       select: {
         id: true,
         status: true,
@@ -228,15 +234,15 @@ async function painelGestao(dataHoje: Date, competencia: { id: string; ano: numb
       orderBy: [{ prazoInterno: 'asc' }],
       take: 10,
     }),
-    prisma.rotinaCompetencia.count({ where: filtroAtrasadas(undefined, dataHoje) }),
-    prisma.rotinaCompetencia.count({ where: filtroAtrasadas('CLIENTE', dataHoje) }),
+    prisma.rotinaCompetencia.count({ where: { AND: [doEscopo, filtroAtrasadas(undefined, dataHoje)] } }),
+    prisma.rotinaCompetencia.count({ where: { AND: [doEscopo, filtroAtrasadas('CLIENTE', dataHoje)] } }),
     prisma.entrega.findMany({
-      where: { ...GUIA_VALIDA, pagamentoStatus: 'NAO_INFORMADO', vencimento: { lt: dataHoje } },
+      where: { ...GUIA_VALIDA, pagamentoStatus: 'NAO_INFORMADO', vencimento: { lt: dataHoje }, rotinaCompetencia: doEscopo },
       select: { empresaId: true, valorCentavos: true, vencimento: true, empresa: { select: { razaoSocial: true } } },
     }),
     prisma.usuario.findMany({ where: { tipo: 'INTERNO', status: 'ATIVO' }, select: { id: true, nome: true, perfilInterno: true }, orderBy: { nome: 'asc' } }),
-    prisma.empresa.groupBy({ by: ['responsavelFiscalId'], where: { ativa: true }, _count: { _all: true } }),
-    prisma.divergencia.findMany({ where: { status: 'ABERTA' }, select: { rotinaCompetencia: { select: { responsavelId: true, empresa: { select: { responsavelFiscalId: true } } } } } }),
+    prisma.empresa.groupBy({ by: ['responsavelFiscalId'], where: { ativa: true, ...daEmpresa }, _count: { _all: true } }),
+    prisma.divergencia.findMany({ where: { status: 'ABERTA', rotinaCompetencia: doEscopo }, select: { rotinaCompetencia: { select: { responsavelId: true, empresa: { select: { responsavelFiscalId: true } } } } } }),
     resumoGrupos({ divididos: true }),
   ]);
 
@@ -323,21 +329,21 @@ async function painelGestao(dataHoje: Date, competencia: { id: string; ano: numb
       porEmpresa: [...porEmpresaInad.values()].sort((a, b) => b.valorCentavos - a.valorCentavos || b.guias - a.guias).slice(0, 10),
     },
     cargaPorFiscal,
-    semMovimento: await resumoSemMovimento(),
-    gruposDivididos: grupos.map((g) => ({ id: g.id, nome: g.nome, empresas: g.empresas, responsaveis: g.responsaveis, excecoes: g.excecoes })),
+    semMovimento: await resumoSemMovimento(daEmpresa),
+    gruposDivididos: grupos.filter((g) => !responsavelId || g.responsaveis.some((r) => r.id === responsavelId)).map((g) => ({ id: g.id, nome: g.nome, numero: g.numero, empresas: g.empresas, responsaveis: g.responsaveis, excecoes: g.excecoes })),
   };
 }
 
 /** 8.11 — empresas ativas sem movimento há N+ competências seguidas (só equipe). */
-async function resumoSemMovimento() {
+async function resumoSemMovimento(daEmpresa: Prisma.EmpresaWhereInput) {
   const [meses, alertas] = await Promise.all([mesesParaAlerta(), empresasComAlerta()]);
   const empresas = await prisma.empresa.findMany({
-    where: { id: { in: [...alertas.keys()] } },
+    where: { id: { in: [...alertas.keys()] }, ...daEmpresa },
     select: { id: true, razaoSocial: true, responsavelFiscal: { select: { nome: true } } },
   });
   return {
     meses,
-    total: alertas.size,
+    total: empresas.length,
     empresas: empresas
       .map((e) => ({ id: e.id, razaoSocial: e.razaoSocial, responsavel: e.responsavelFiscal?.nome ?? null, ...alertas.get(e.id)!, competencias: undefined }))
       .sort((a, b) => b.meses - a.meses || a.razaoSocial.localeCompare(b.razaoSocial))

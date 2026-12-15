@@ -12,6 +12,7 @@ import {
   type CategoriaReconciliacao,
   type FiltroReconciliacao,
 } from '../../../../shared/dominio';
+import { filtroResponsavelRotina } from '../acesso/acesso.service';
 import { competenciaMaisRecente } from '../rotinas/competencias.service';
 
 /**
@@ -29,12 +30,14 @@ import { competenciaMaisRecente } from '../rotinas/competencias.service';
 /** Documento do cliente pendente: solicitação obrigatória (não avulsa) pendente ou com complemento solicitado. */
 export const DOCUMENTO_CLIENTE_PENDENTE: Prisma.SolicitacaoDocumentoWhereInput = { avulsa: false, obrigatorio: true, status: { in: ['PENDENTE', 'COMPLEMENTO_SOLICITADO'] } };
 
-/** Rotina do tipo em empresa ativa na competência: o universo da reconciliação. */
-const universo = (competenciaId: string, tipoRotinaId: string): Prisma.RotinaCompetenciaWhereInput => ({ competenciaId, tipoRotinaId, empresa: { ativa: true } });
+/** Rotina do tipo em empresa ativa na competência (e do responsável escolhido, D317): o universo da reconciliação. */
+const universo = (competenciaId: string, tipoRotinaId: string, responsavelId?: string): Prisma.RotinaCompetenciaWhereInput => ({
+  AND: [{ competenciaId, tipoRotinaId, empresa: { ativa: true } }, responsavelId ? filtroResponsavelRotina(responsavelId) : {}],
+});
 
-async function rotinasClassificadas(competenciaId: string, tipoRotinaId: string) {
+async function rotinasClassificadas(competenciaId: string, tipoRotinaId: string, responsavelId?: string) {
   const rotinas = await prisma.rotinaCompetencia.findMany({
-    where: universo(competenciaId, tipoRotinaId),
+    where: universo(competenciaId, tipoRotinaId, responsavelId),
     select: {
       id: true,
       empresaId: true,
@@ -76,7 +79,7 @@ export async function tipoRotinaReconciliacao(tipoRotinaId?: string) {
   );
 }
 
-export async function reconciliacao(f: { competencia?: { ano: number; mes: number }; tipoRotinaId?: string }) {
+export async function reconciliacao(f: { competencia?: { ano: number; mes: number }; tipoRotinaId?: string; responsavelId?: string }) {
   const tipo = await tipoRotinaReconciliacao(f.tipoRotinaId);
   const competencia = f.competencia
     ? await prisma.competencia.findUnique({ where: { ano_mes: { ano: f.competencia.ano, mes: f.competencia.mes } } })
@@ -90,8 +93,8 @@ export async function reconciliacao(f: { competencia?: { ano: number; mes: numbe
 
   // O total esperado é contado à parte (empresas distintas), para a soma ser conferida de verdade
   const [esperadasPorEmpresa, rotinas] = await Promise.all([
-    prisma.rotinaCompetencia.groupBy({ by: ['empresaId'], where: universo(competencia.id, tipo.id) }),
-    rotinasClassificadas(competencia.id, tipo.id),
+    prisma.rotinaCompetencia.groupBy({ by: ['empresaId'], where: universo(competencia.id, tipo.id, f.responsavelId) }),
+    rotinasClassificadas(competencia.id, tipo.id, f.responsavelId),
   ]);
   const empresas = porEmpresa(rotinas);
   const contagens = { ...zeradas };
@@ -127,11 +130,11 @@ export async function reconciliacao(f: { competencia?: { ano: number; mes: numbe
  * Filtro do painel aberto pela reconciliação — a mesma regra dos números.
  * ESPERADAS: todas as rotinas do universo; categoria: as rotinas que decidiram a categoria das empresas nela.
  */
-export async function filtroReconciliacao(competenciaId: string, tipoRotinaId: string | undefined, filtro: FiltroReconciliacao): Promise<Prisma.RotinaCompetenciaWhereInput> {
+export async function filtroReconciliacao(competenciaId: string, tipoRotinaId: string | undefined, filtro: FiltroReconciliacao, responsavelId?: string): Promise<Prisma.RotinaCompetenciaWhereInput> {
   const tipo = await tipoRotinaReconciliacao(tipoRotinaId);
   if (!tipo) return { id: '__nenhuma__' };
-  if (filtro === 'ESPERADAS') return universo(competenciaId, tipo.id);
-  const ids = porEmpresa(await rotinasClassificadas(competenciaId, tipo.id))
+  if (filtro === 'ESPERADAS') return universo(competenciaId, tipo.id, responsavelId);
+  const ids = porEmpresa(await rotinasClassificadas(competenciaId, tipo.id, responsavelId))
     .filter((e) => e.categoria === filtro)
     .flatMap((e) => e.rotinas.filter((r) => r.categoria === filtro).map((r) => r.id));
   return { id: { in: ids } };

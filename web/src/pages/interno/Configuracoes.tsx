@@ -67,7 +67,7 @@ export function Configuracoes() {
                   {c.tipo === 'boolean' ? (
                     <label className="inline-flex cursor-pointer items-center gap-2">
                       <input type="checkbox" className="peer sr-only" checked={c.valor as boolean} onChange={(e) => salvar.mutate({ chave: c.chave, valor: e.target.checked })} />
-                      <span className="relative h-6 w-11 rounded-full bg-borda-forte transition peer-checked:bg-destaque after:absolute after:top-0.5 after:left-0.5 after:h-5 after:w-5 after:rounded-full after:bg-texto after:transition peer-checked:after:translate-x-5" />
+                      <span className="relative h-6 w-11 rounded-full bg-borda-campo transition peer-checked:bg-destaque after:absolute after:top-0.5 after:left-0.5 after:h-5 after:w-5 after:rounded-full after:bg-sobre-destaque after:transition peer-checked:after:translate-x-5" />
                       <span className="w-14 text-sm text-texto-secundario">{c.valor ? 'Sim' : 'Não'}</span>
                     </label>
                   ) : (

@@ -23,7 +23,7 @@ export function Termos() {
       <article className="mx-auto max-w-3xl rounded-2xl border border-borda bg-superficie p-6 shadow-sm sm:p-10">
         <Link to="/" className="mb-6 flex items-center gap-3">
           <LogoGCF tamanho="pequeno" />
-          <span className="font-semibold tracking-wide text-destaque uppercase">{NOME_SISTEMA}</span>
+          <span className="font-semibold text-destaque">{NOME_SISTEMA}</span>
         </Link>
         <h1 className="text-2xl font-bold text-texto">Termo de uso e política de privacidade</h1>
         <p className="mt-1 text-sm text-texto-secundario">Versão {TERMO_VERSAO_ATUAL}</p>

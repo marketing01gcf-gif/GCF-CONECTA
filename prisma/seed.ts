@@ -670,7 +670,7 @@ async function main() {
   const fiscais = [ana, bruno];
 
   // ─── Grupo empresarial do documento ───
-  const grupo = await prisma.grupoEmpresarial.create({ data: { nome: 'Grupo Exemplo Participações' } });
+  const grupo = await prisma.grupoEmpresarial.create({ data: { nome: 'Grupo Exemplo Participações', numero: 12 } });
   const alfa = await empresa({ numero: '474', razaoSocial: 'Empresa Alfa Comércio Ltda', nomeFantasia: 'Alfa', cnpj: cnpj('12345678'), regime: 'SIMPLES_NACIONAL', grupoId: grupo.id, responsavelFiscalId: ana.id });
   const beta = await empresa({ numero: '514', razaoSocial: 'Empresa Beta Serviços Ltda', nomeFantasia: 'Beta', cnpj: cnpj('23456789'), regime: 'SIMPLES_NACIONAL', grupoId: grupo.id, responsavelFiscalId: ana.id });
   const gama = await empresa({ numero: '521', razaoSocial: 'Empresa Gama Indústria Ltda', nomeFantasia: 'Gama', cnpj: cnpj('34567890'), regime: 'LUCRO_PRESUMIDO', grupoId: grupo.id, responsavelFiscalId: bruno.id, municipio: 'São José de Ribamar' });
@@ -733,7 +733,7 @@ async function main() {
   }
   // Segundo grupo (sintético) para a lista de Empresas mostrar o agrupamento: Clínica Bem Viver e Laboratório
   // Análise Certa, as duas da Ana (o grupo segue o mesmo responsável, sem exceção)
-  const grupoSaude = await prisma.grupoEmpresarial.create({ data: { nome: 'Grupo Saúde Integrada', responsavelFiscalId: ana.id } });
+  const grupoSaude = await prisma.grupoEmpresarial.create({ data: { nome: 'Grupo Saúde Integrada', numero: 54, responsavelFiscalId: ana.id } });
   await prisma.empresa.updateMany({ where: { id: { in: [outras[2].id, outras[14].id] } }, data: { grupoId: grupoSaude.id } });
   await prisma.historicoResponsabilidade.create({ data: { alvo: 'GRUPO', grupoId: grupoSaude.id, novoId: ana.id, alteradoPorId: admin.id, origem: 'GRUPO' } });
 

@@ -5,7 +5,7 @@ import { Download, FileSpreadsheet } from 'lucide-react';
 import { api, mensagemErro } from '../../lib/api';
 import { Alerta, Badge, Botao, CabecalhoPagina, Cartao, TabelaResponsiva, type CorBadge } from '../../components/ui';
 import { SecaoRecolhida } from '../../components/verMais';
-import { CartaoResumo } from '../cliente/Dashboard';
+import { CartaoIndicador } from '../../components/indicador';
 
 type Acao = 'ATUALIZAR' | 'SEM_MUDANCA' | 'CONFERENCIA' | 'DESCARTADA' | 'ERRO';
 
@@ -113,7 +113,7 @@ export function ImportacaoDemandas() {
                 </Botao>
               </a>
             </div>
-            <label className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed border-borda-forte bg-superficie-elevada px-4 py-6 text-center hover:border-destaque/60">
+            <label className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed border-borda-campo bg-superficie-elevada px-4 py-6 text-center hover:border-destaque/60">
               <FileSpreadsheet className="h-8 w-8 text-destaque" />
               <span className="text-sm font-medium text-texto">{arquivo ? arquivo.name : 'Selecionar planilha (.xlsx ou .csv)'}</span>
               <input
@@ -154,11 +154,11 @@ export function ImportacaoDemandas() {
           {previa && r && (
             <>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-                <CartaoResumo rotulo="Atualizar" valor={r.atualizar} icone={<FileSpreadsheet />} cor="azul" ativo={filtro === 'ATUALIZAR'} aoClicar={() => alternar('ATUALIZAR')} />
-                <CartaoResumo rotulo="Sem mudança" valor={r.semMudanca} icone={<FileSpreadsheet />} cor="cinza" ativo={filtro === 'SEM_MUDANCA'} aoClicar={() => alternar('SEM_MUDANCA')} />
-                <CartaoResumo rotulo="Para conferência" valor={r.conferencia} icone={<FileSpreadsheet />} cor="ambar" ativo={filtro === 'CONFERENCIA'} aoClicar={() => alternar('CONFERENCIA')} />
-                <CartaoResumo rotulo="Descartadas antes" valor={r.descartadas} icone={<FileSpreadsheet />} cor="cinza" ativo={filtro === 'DESCARTADA'} aoClicar={() => alternar('DESCARTADA')} />
-                <CartaoResumo rotulo="Com erro" valor={r.erros} icone={<FileSpreadsheet />} cor="vermelho" ativo={filtro === 'ERRO'} aoClicar={() => alternar('ERRO')} />
+                <CartaoIndicador rotulo="Atualizar" valor={r.atualizar} cor="azul" ativo={filtro === 'ATUALIZAR'} aoClicar={() => alternar('ATUALIZAR')} />
+                <CartaoIndicador rotulo="Sem mudança" valor={r.semMudanca} cor="cinza" ativo={filtro === 'SEM_MUDANCA'} aoClicar={() => alternar('SEM_MUDANCA')} />
+                <CartaoIndicador rotulo="Para conferência" valor={r.conferencia} cor="ambar" ativo={filtro === 'CONFERENCIA'} aoClicar={() => alternar('CONFERENCIA')} />
+                <CartaoIndicador rotulo="Descartadas antes" valor={r.descartadas} cor="cinza" ativo={filtro === 'DESCARTADA'} aoClicar={() => alternar('DESCARTADA')} />
+                <CartaoIndicador rotulo="Com erro" valor={r.erros} cor="vermelho" ativo={filtro === 'ERRO'} aoClicar={() => alternar('ERRO')} />
               </div>
               <Cartao
                 titulo={`Pré-visualização (${r.total} linhas)`}

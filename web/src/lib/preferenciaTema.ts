@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 
 /**
  * Tema claro ou escuro (ajustes do supervisor, item 9): Claro, Escuro ou Automático (segue o sistema), salvo neste
- * navegador. Quem nunca escolheu continua no escuro, o tema de sempre. O <html> recebe data-tema="claro" ou
+ * navegador. Quem nunca escolheu fica no claro (D309); a escolha já salva continua valendo. O <html> recebe data-tema="claro" ou
  * "escuro"; as cores saem das variáveis CSS de index.css (nenhum componente duplicado).
  * Antes de o app carregar, /tema-inicial.js (web/public) aplica a mesma regra, para a tela não piscar no tema errado.
  */
@@ -25,7 +25,7 @@ function lerEscolha(): EscolhaTema {
   } catch {
     /* armazenamento indisponível */
   }
-  return 'escuro';
+  return 'claro';
 }
 
 const resolver = (e: EscolhaTema): TemaAplicado => (e === 'claro' || (e === 'automatico' && !!sistemaClaro?.matches) ? 'claro' : 'escuro');

@@ -8,7 +8,9 @@ import {
   useRef,
   useState,
   type ButtonHTMLAttributes,
+  type FocusEvent as ReactFocusEvent,
   type InputHTMLAttributes,
+  type PointerEvent as ReactPointerEvent,
   type ReactNode,
   type RefObject,
   type SelectHTMLAttributes,
@@ -27,7 +29,7 @@ type Variante = 'primario' | 'secundario' | 'perigo' | 'fantasma' | 'sucesso';
 // D270 — mesmos estados em todos os botões: hover, foco (contorno do tema), clique (afunda 1 px) e desabilitado
 const VARIANTES: Record<Variante, string> = {
   primario: 'bg-destaque text-sobre-destaque shadow-xs hover:bg-destaque-hover',
-  secundario: 'bg-superficie-elevada text-texto border border-borda-forte hover:bg-borda',
+  secundario: 'bg-superficie text-texto border border-borda-forte hover:bg-superficie-elevada',
   perigo: 'bg-perigo-solido text-sobre-destaque shadow-xs hover:brightness-110',
   sucesso: 'bg-sucesso-solido text-sobre-destaque shadow-xs hover:brightness-110',
   fantasma: 'text-texto-secundario hover:bg-superficie-elevada hover:text-texto',
@@ -49,8 +51,8 @@ export function Botao({
       {...props}
       disabled={disabled || carregando}
       className={cx(
-        'inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-[background-color,color,border-color,box-shadow,filter,transform] duration-150 enabled:active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:shrink-0',
-        tamanho === 'sm' ? 'px-2.5 py-1.5 text-xs' : tamanho === 'lg' ? 'px-5 py-3 text-base' : 'px-4 py-2 text-sm',
+        'inline-flex items-center justify-center gap-2 rounded-md font-medium transition-[background-color,color,border-color,box-shadow,filter,transform] duration-150 enabled:active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:shrink-0',
+        tamanho === 'sm' ? 'px-2.5 py-1 text-xs leading-5' : tamanho === 'lg' ? 'px-5 py-2.5 text-sm' : 'px-3.5 py-1.5 text-sm',
         VARIANTES[variante],
         className,
       )}
@@ -125,7 +127,7 @@ export function CampoTexto({ rotulo, erro, ajuda, obrigatorio, id, className, ..
 export function Checkbox({ rotulo, className, ...props }: InputHTMLAttributes<HTMLInputElement> & { rotulo: ReactNode }) {
   return (
     <label className={cx('inline-flex items-start gap-2 text-sm text-texto', className)}>
-      <input type="checkbox" className="mt-0.5 h-4 w-4 rounded border-borda-forte accent-destaque focus:ring-destaque" {...props} />
+      <input type="checkbox" className="mt-0.5 h-4 w-4 rounded border-borda-campo accent-destaque focus:ring-foco" {...props} />
       <span>{rotulo}</span>
     </label>
   );
@@ -151,8 +153,8 @@ export function Cartao({ titulo, acoes, children, className, semPadding }: { tit
   return (
     <section className={cx('sombra-suave rounded-2xl border border-borda bg-superficie', className)}>
       {(titulo || acoes) && (
-        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-borda px-4 py-3">
-          {typeof titulo === 'string' ? <h2 className="text-base font-semibold tracking-tight text-texto">{titulo}</h2> : titulo}
+        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-borda px-4 py-2.5">
+          {typeof titulo === 'string' ? <h2 className="text-sm font-semibold text-texto">{titulo}</h2> : titulo}
           {acoes && <div className="flex flex-wrap items-center gap-2">{acoes}</div>}
         </header>
       )}
@@ -183,12 +185,12 @@ export function CabecalhoPagina({ titulo, subtitulo, acoes, voltar, acoesLargas 
     );
   }
   return (
-    <div className="mb-6">
+    <div className="mb-5">
       {voltar && <div className="mb-2">{voltar}</div>}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-xl font-bold tracking-tight text-texto sm:text-2xl">{titulo}</h1>
-          {subtitulo && <div className="mt-1.5 text-sm text-texto-secundario">{subtitulo}</div>}
+          <h1 className="text-lg font-semibold tracking-tight text-texto sm:text-xl">{titulo}</h1>
+          {subtitulo && <div className="mt-0.5 text-sm text-texto-secundario">{subtitulo}</div>}
         </div>
         {acoes && <div className={cx('flex flex-wrap items-center gap-2', acoesLargas && 'w-full md:w-auto')}>{acoes}</div>}
       </div>
@@ -204,14 +206,14 @@ const CORES_BADGE = {
   verde: 'bg-sucesso-fundo text-sucesso ring-sucesso-borda',
   verdeEscuro: 'bg-sucesso-solido text-sobre-destaque ring-sucesso-solido',
   vermelho: 'bg-perigo-fundo text-perigo ring-perigo-borda',
-  marca: 'bg-destaque-suave text-destaque ring-destaque/40',
+  marca: 'bg-apoio-fundo text-texto ring-apoio-borda',
 } as const;
 export type CorBadge = keyof typeof CORES_BADGE;
 
 export function Badge({ cor = 'cinza', children, className, titulo }: { cor?: CorBadge; children: ReactNode; className?: string; titulo?: string }) {
   return (
     // D270 — selos menores e mais discretos (mesmas cores validadas no contraste)
-    <span title={titulo} className={cx('inline-flex items-center gap-1 rounded-full px-1.5 py-px text-[11px] leading-4 font-medium whitespace-nowrap ring-1 ring-inset [&_svg]:h-3 [&_svg]:w-3', CORES_BADGE[cor], className)}>
+    <span title={titulo} className={cx('inline-flex items-center gap-1 rounded-sm px-1.5 py-px text-[11px] leading-4 font-medium whitespace-nowrap ring-1 ring-inset [&_svg]:h-3 [&_svg]:w-3', CORES_BADGE[cor], className)}>
       {children}
     </span>
   );
@@ -243,7 +245,7 @@ export function Carregando({ texto = 'Carregando...', linhas = 4 }: { texto?: st
 export function EstadoVazio({ titulo, descricao, icone, acao }: { titulo: string; descricao?: ReactNode; icone?: ReactNode; acao?: ReactNode }) {
   return (
     <div className="flex flex-col items-center justify-center px-4 py-10 text-center">
-      {icone && <div className="mb-3 inline-flex rounded-full bg-superficie-elevada p-3 text-texto-terciario [&_svg]:h-7 [&_svg]:w-7">{icone}</div>}
+      {icone && <div className="mb-3 inline-flex rounded-full bg-superficie-elevada p-3 text-detalhe [&_svg]:h-7 [&_svg]:w-7">{icone}</div>}
       <p className="font-medium text-texto">{titulo}</p>
       <p className="mt-1 max-w-md text-sm text-texto-secundario">{descricao ?? 'Nada por aqui — quando houver algo, aparece nesta lista.'}</p>
       {acao && <div className="mt-4">{acao}</div>}
@@ -391,7 +393,7 @@ export function Modal({
   const larg = { sm: 'sm:max-w-sm', md: 'sm:max-w-lg', lg: 'sm:max-w-2xl', xl: 'sm:max-w-5xl' }[largura];
   return (
     <div className="fixed inset-0 z-50 flex items-stretch justify-center bg-black/60 sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && fechar()} data-testid={testid ? `${testid}-fundo` : undefined}>
-      <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={idTitulo} data-testid={testid} className={cx('surgir flex h-dvh w-full flex-col bg-superficie shadow-xl shadow-black/40 sm:h-auto sm:max-h-[92vh] sm:rounded-2xl sm:border sm:border-borda', larg)}>
+      <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={idTitulo} data-testid={testid} className={cx('surgir flex h-dvh w-full flex-col bg-superficie shadow-xl sm:h-auto sm:max-h-[92vh] sm:rounded-2xl sm:border sm:border-borda', larg)}>
         <header className="flex items-center justify-between gap-4 border-b border-borda px-5 py-3">
           <h2 id={idTitulo} className="min-w-0 text-base font-semibold text-texto">{titulo}</h2>
           {fechavel && (
@@ -441,7 +443,7 @@ export function Gaveta({
         aria-modal="true"
         aria-label={rotulo}
         className={cx(
-          'absolute flex flex-col overflow-y-auto overscroll-contain bg-superficie shadow-xl shadow-black/40',
+          'absolute flex flex-col overflow-y-auto overscroll-contain bg-superficie shadow-xl',
           lado === 'baixo' ? 'folha-inferior inset-x-0 bottom-0 max-h-[85dvh] rounded-t-2xl border-t border-borda' : 'inset-y-0 left-0 w-72 max-w-[85%]',
         )}
         data-testid={testid ?? (lado === 'baixo' ? 'folha-inferior' : 'gaveta')}
@@ -502,7 +504,7 @@ export function PainelFiltros({
     <button
       type="button"
       className={cx(
-        'inline-flex min-h-11 items-center gap-2 rounded-lg border border-borda-forte bg-superficie-elevada px-3 py-2 text-sm font-medium text-texto hover:bg-borda',
+        'inline-flex min-h-11 items-center gap-2 rounded-md border border-borda-forte bg-superficie px-3 py-1.5 text-sm font-medium text-texto hover:bg-superficie-elevada',
         !sempreRecolhivel && 'lg:hidden',
       )}
       aria-expanded={aberto}
@@ -513,7 +515,7 @@ export function PainelFiltros({
       <SlidersHorizontal className="h-4 w-4" aria-hidden />
       {rotulo}
       {ativos > 0 && (
-        <span className="rounded-full bg-destaque px-1.5 text-xs font-semibold text-sobre-destaque" data-testid="filtros-em-uso-contagem" aria-label={`${ativos} em uso`}>
+        <span className="rounded-sm bg-destaque px-1.5 text-xs font-semibold text-sobre-destaque" data-testid="filtros-em-uso-contagem" aria-label={`${ativos} em uso`}>
           {ativos}
         </span>
       )}
@@ -581,12 +583,12 @@ export function MenuMaisAcoes({ acoes, soNoCelular, rotulo = 'Mais ações' }: {
         <div className="hidden flex-wrap items-center gap-2 sm:flex">
           {visiveis.map((a) =>
             a.para ? (
-              <Link key={a.rotulo} to={a.para} className="inline-flex items-center justify-center gap-2 rounded-lg border border-borda-forte bg-superficie-elevada px-4 py-2 text-sm font-medium text-texto hover:bg-borda">
+              <Link key={a.rotulo} to={a.para} className="inline-flex items-center justify-center gap-2 rounded-md border border-borda-forte bg-superficie px-3.5 py-1.5 text-sm font-medium text-texto hover:bg-superficie-elevada">
                 {a.icone}
                 {a.rotulo}
               </Link>
             ) : a.href ? (
-              <a key={a.rotulo} href={a.href} className="inline-flex items-center justify-center gap-2 rounded-lg border border-borda-forte bg-superficie-elevada px-4 py-2 text-sm font-medium text-texto hover:bg-borda">
+              <a key={a.rotulo} href={a.href} className="inline-flex items-center justify-center gap-2 rounded-md border border-borda-forte bg-superficie px-3.5 py-1.5 text-sm font-medium text-texto hover:bg-superficie-elevada">
                 {a.icone}
                 {a.rotulo}
               </a>
@@ -603,7 +605,7 @@ export function MenuMaisAcoes({ acoes, soNoCelular, rotulo = 'Mais ações' }: {
           {rotulo}
         </Botao>
         {aberto && (
-          <div id={id} role="menu" className="absolute right-0 z-40 mt-1 w-64 max-w-[calc(100vw-1.5rem)] rounded-xl border border-borda-forte bg-superficie p-1 shadow-lg shadow-black/40">
+          <div id={id} role="menu" className="absolute right-0 z-40 mt-1 w-64 max-w-[calc(100vw-1.5rem)] rounded-xl border border-borda-forte bg-superficie p-1 shadow-lg">
             {visiveis.map((a) =>
               a.para ? (
                 <Link key={a.rotulo} role="menuitem" to={a.para} className={classeItem(a)} onClick={() => setAberto(false)}>
@@ -643,43 +645,91 @@ export function MenuMaisAcoes({ acoes, soNoCelular, rotulo = 'Mais ações' }: {
 /**
  * Explicação curta atrás de um ícone: abre com clique, toque ou Enter (não depende de passar o mouse) e fecha
  * com Esc, clique fora ou rolagem. O texto fica posicionado dentro da tela, sem criar rolagem lateral.
+ * D312 — com `aoPassar` (o ⚠ do vencimento), abre também ao passar o mouse e ao chegar com o Tab, e fecha ao sair. O
+ * clique ou o toque prende a dica aberta; clicar de novo fecha.
  */
-export function Dica({ texto, children, rotulo = 'Mais informações', className }: { texto: ReactNode; children?: ReactNode; rotulo?: string; className?: string }) {
-  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
+export function Dica({ texto, children, rotulo = 'Mais informações', className, aoPassar = false }: { texto: ReactNode; children?: ReactNode; rotulo?: string; className?: string; aoPassar?: boolean }) {
+  const [pos, setPos] = useState<{ left: number; top?: number; bottom?: number } | null>(null);
   const ref = useRef<HTMLSpanElement>(null);
+  const presa = useRef(false);
+  const saida = useRef<number | null>(null);
   const id = useId();
+  const cancelarSaida = () => {
+    if (saida.current) window.clearTimeout(saida.current);
+    saida.current = null;
+  };
+  useEffect(() => () => void (saida.current && window.clearTimeout(saida.current)), []);
   useEffect(() => {
     if (!pos) return;
     const fechar = () => setPos(null);
     const fora = (e: MouseEvent | TouchEvent) => ref.current && !ref.current.contains(e.target as Node) && fechar();
-    const tecla = (e: KeyboardEvent) => e.key === 'Escape' && fechar();
+    // Na captura e sem seguir adiante: o Esc fecha só a dica, não o painel ou a janela em volta dela
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.stopPropagation();
+      fechar();
+    };
     document.addEventListener('mousedown', fora);
     document.addEventListener('touchstart', fora);
-    document.addEventListener('keydown', tecla);
+    document.addEventListener('keydown', tecla, true);
     window.addEventListener('scroll', fechar, true);
     window.addEventListener('resize', fechar);
     return () => {
       document.removeEventListener('mousedown', fora);
       document.removeEventListener('touchstart', fora);
-      document.removeEventListener('keydown', tecla);
+      document.removeEventListener('keydown', tecla, true);
       window.removeEventListener('scroll', fechar, true);
       window.removeEventListener('resize', fechar);
     };
   }, [pos]);
-  const alternar = () => {
-    if (pos) return setPos(null);
+  const abrir = () => {
+    cancelarSaida();
     const r = ref.current?.getBoundingClientRect();
-    if (!r) return;
+    if (!r || pos) return;
     const largura = Math.min(256, window.innerWidth - 16);
-    setPos({ left: Math.max(8, Math.min(r.left + r.width / 2 - largura / 2, window.innerWidth - largura - 8)), top: r.bottom + 4 });
+    const left = Math.max(8, Math.min(r.left + r.width / 2 - largura / 2, window.innerWidth - largura - 8));
+    // Perto do rodapé, a dica sobe
+    setPos(window.innerHeight - r.bottom < 120 ? { left, bottom: window.innerHeight - r.top + 4 } : { left, top: r.bottom + 4 });
   };
+  const alternar = () => {
+    if (pos && (presa.current || !aoPassar)) {
+      presa.current = false;
+      return setPos(null);
+    }
+    presa.current = true;
+    abrir();
+  };
+  const sair = () => {
+    if (presa.current) return;
+    cancelarSaida();
+    saida.current = window.setTimeout(() => setPos(null), 150);
+  };
+  useEffect(() => {
+    if (!pos) presa.current = false;
+  }, [pos]);
+  // Só o mouse "passa por cima": no toque, quem abre é o próprio toque (o clique)
+  const passar = aoPassar
+    ? {
+        onPointerEnter: (e: ReactPointerEvent) => e.pointerType === 'mouse' && abrir(),
+        onPointerLeave: (e: ReactPointerEvent) => e.pointerType === 'mouse' && sair(),
+      }
+    : {};
+  const foco = aoPassar
+    ? {
+        onFocus: (e: ReactFocusEvent<HTMLButtonElement>) => e.currentTarget.matches(':focus-visible') && abrir(),
+        onBlur: () => {
+          presa.current = false;
+          sair();
+        },
+      }
+    : {};
   return (
-    <span ref={ref} className={cx('inline-flex align-middle', className)}>
-      <button type="button" aria-label={rotulo} aria-expanded={!!pos} aria-describedby={pos ? id : undefined} onClick={alternar} className="inline-flex items-center justify-center rounded-md p-0.5 text-current hover:bg-superficie-elevada" data-testid="dica">
+    <span ref={ref} className={cx('inline-flex align-middle', className)} {...passar}>
+      <button type="button" aria-label={rotulo} aria-expanded={!!pos} aria-describedby={pos ? id : undefined} onClick={alternar} {...foco} className="inline-flex items-center justify-center rounded-md p-0.5 text-current hover:bg-superficie-elevada" data-testid="dica">
         {children ?? <Info className="h-4 w-4" aria-hidden />}
       </button>
       {pos && (
-        <span id={id} role="tooltip" style={{ left: pos.left, top: pos.top, width: Math.min(256, window.innerWidth - 16) }} className="fixed z-70 rounded-lg border border-borda-forte bg-superficie-elevada p-2.5 text-left text-xs font-normal tracking-normal text-texto normal-case shadow-lg shadow-black/40" data-testid="dica-texto">
+        <span id={id} role="tooltip" style={{ left: pos.left, top: pos.top, bottom: pos.bottom, width: Math.min(256, window.innerWidth - 16) }} className="fixed z-70 rounded-lg border border-borda-forte bg-superficie-elevada p-2.5 text-left text-xs font-normal tracking-normal text-texto normal-case shadow-lg" data-testid="dica-texto">
           {texto}
         </span>
       )}
@@ -779,7 +829,7 @@ export function ProvedorToast({ children }: { children: ReactNode }) {
           <div
             key={t.id}
             className={cx(
-              'pointer-events-auto flex max-w-md items-start gap-2 rounded-lg px-4 py-3 text-sm font-medium shadow-lg shadow-black/40',
+              'pointer-events-auto flex max-w-md items-start gap-2 rounded-lg px-4 py-3 text-sm font-medium shadow-lg',
               t.tipo === 'sucesso' ? 'bg-sucesso-solido text-sobre-destaque' : t.tipo === 'erro' ? 'bg-perigo-solido text-sobre-destaque' : 'border border-borda-forte bg-superficie-elevada text-texto',
             )}
           >
@@ -800,7 +850,7 @@ export function useToast() {
 export function ItemDefinicao({ rotulo, children, className }: { rotulo: ReactNode; children: ReactNode; className?: string }) {
   return (
     <div className={className}>
-      <dt className="text-xs font-medium tracking-wide text-texto-secundario uppercase">{rotulo}</dt>
+      <dt className="rotulo">{rotulo}</dt>
       <dd className="mt-0.5 text-sm text-texto">{children}</dd>
     </div>
   );

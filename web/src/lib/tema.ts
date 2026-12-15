@@ -23,10 +23,10 @@ export const CORES_GRAFICO = {
 /**
  * Véu das telas públicas: na área do conteúdo (logo, cartão e textos de fora), o canvas do fundo apaga
  * as partículas com esta opacidade, esmaecendo na margem de 80 px em volta (components/FundoParticulas).
- * `npm run contraste` confere os textos fora do cartão contra o pior caso — a cor "destaque" opaca
+ * `npm run contraste` confere os textos fora do cartão contra o pior caso — a cor "particula" opaca
  * embaixo do véu — com 5 pontos de margem de segurança.
  */
-export const VEU_TELA_PUBLICA = 0.9;
+export const VEU_TELA_PUBLICA = 0.95;
 
 /** Estilo das dicas (tooltip) e da legenda: o texto usa as tintas do tema, nunca a cor da série. */
 export const DICA_GRAFICO: { contentStyle: CSSProperties; labelStyle: CSSProperties; itemStyle: CSSProperties } = {

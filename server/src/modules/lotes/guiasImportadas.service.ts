@@ -8,7 +8,7 @@ import { rotuloCompetencia } from '../../../../shared/dominio';
 import { auditar } from '../auditoria/auditoria.service';
 import { disponibilizarEntregas } from '../entregas/entregas.service';
 import { exigirCnpjDaEmpresa } from '../isolamento/cnpjDocumento';
-import { podeOperarRotina } from '../acesso/acesso.service';
+import { filtroResponsavelRotina, podeOperarRotina } from '../acesso/acesso.service';
 import { filtroCarteiraRotina } from '../rotinas/painel.service';
 import { lerConteudoGuardado } from './lotes.service';
 
@@ -48,10 +48,15 @@ const ondeAguardando = (req: Request, extra: Prisma.EntregaWhereInput = {}): Pri
   ],
 });
 
+const doResponsavel = (req: Request, responsavelId?: string): Prisma.EntregaWhereInput =>
+  responsavelId && req.auth!.capacidades.has('carteira.visualizarTudo') ? { rotinaCompetencia: filtroResponsavelRotina(responsavelId) } : {};
+
 export interface FiltrosGuiasImportadas {
   rotinaId?: string;
   loteId?: string;
   empresaId?: string;
+  /** D317 — só as guias deste responsável (Gestor e Administrador) */
+  responsavelId?: string;
 }
 
 /** Lista das guias aguardando conferência (respeita a carteira). CNPJ da guia sempre mascarado. */
@@ -61,6 +66,7 @@ export async function listarGuiasAguardando(req: Request, f: FiltrosGuiasImporta
       ...(f.rotinaId ? { rotinaCompetenciaId: f.rotinaId } : {}),
       ...(f.loteId ? { loteId: f.loteId } : {}),
       ...(f.empresaId ? { empresaId: f.empresaId } : {}),
+      ...doResponsavel(req, f.responsavelId),
     }),
     include: {
       empresa: { select: { id: true, razaoSocial: true, cnpj: true } },
@@ -102,8 +108,8 @@ export async function listarGuiasAguardando(req: Request, f: FiltrosGuiasImporta
 }
 
 /** Quantas guias aguardam conferência (para o menu / Visão geral). */
-export async function contarGuiasAguardando(req: Request) {
-  return prisma.entrega.count({ where: ondeAguardando(req) });
+export async function contarGuiasAguardando(req: Request, responsavelId?: string) {
+  return prisma.entrega.count({ where: ondeAguardando(req, doResponsavel(req, responsavelId)) });
 }
 
 export interface ResultadoConferencia {

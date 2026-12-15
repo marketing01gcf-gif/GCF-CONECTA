@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api, qs } from '../../lib/api';
 import { CabecalhoPagina, Checkbox, EstadoErro } from '../../components/ui';
 import { Calendario, periodoDaGrade, useMesCalendario, type EventoCalendario } from '../../components/Calendario';
-import { useEquipe } from './Empresas';
+import { FiltroResponsavel } from '../../components/filtroResponsavel';
 import { useAuth } from '../../auth/AuthContext';
 
 export function CalendarioInterno() {
@@ -25,7 +25,6 @@ export function CalendarioInterno() {
       },
       { replace: true },
     );
-  const equipe = useEquipe();
   // Ajustes de 10/12, item 4: o calendário mostra só o que está pendente (saiu a caixa "Só pendentes").
   // O servidor já tira as rotinas concluídas; o componente Calendario esconde os demais eventos concluídos.
   const { data, isFetching, error, refetch } = useQuery({
@@ -36,7 +35,7 @@ export function CalendarioInterno() {
 
   return (
     <>
-      <CabecalhoPagina titulo="Calendário interno" subtitulo={veTudo ? 'O que ainda está pendente. ⚠ = vencimento em fim de semana ou feriado.' : 'Prazos internos, datas recomendadas de entrega e vencimentos fiscais da carteira, com a etapa real de cada item. O alerta ⚠ marca vencimentos em fim de semana ou feriado. Os itens concluídos não aparecem.'} />
+      <CabecalhoPagina titulo="Calendário interno" subtitulo={veTudo ? 'O que ainda está pendente. Clique num dia para ver tudo o que há nele.' : 'Prazos internos, datas recomendadas de entrega e vencimentos fiscais da carteira, com a etapa real de cada item. Clique num dia para ver tudo o que há nele. Os itens concluídos não aparecem.'} />
       {error ? (
         <EstadoErro erro={error} tentarNovamente={refetch} />
       ) : (
@@ -53,14 +52,7 @@ export function CalendarioInterno() {
           extraCabecalho={
             veTudo ? (
               <>
-                <select className="campo-input w-44 py-1 text-xs" aria-label="Responsável" value={responsavelId} onChange={(e) => definir('responsavelId', e.target.value)}>
-                  <option value="">Todos os responsáveis</option>
-                  {(equipe.data ?? []).map((u) => (
-                    <option key={u.id} value={u.id}>
-                      {u.nome}
-                    </option>
-                  ))}
-                </select>
+                <FiltroResponsavel valor={responsavelId} aoMudar={(id) => definir('responsavelId', id)} className="campo-input w-56 py-1 text-xs" />
                 <Checkbox rotulo="Minha carteira" checked={minhaCarteira} onChange={(e) => definir('minhaCarteira', e.target.checked ? 'true' : '')} />
               </>
             ) : undefined

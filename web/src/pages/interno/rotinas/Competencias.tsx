@@ -6,8 +6,8 @@ import { api, mensagemErro } from '../../../lib/api';
 import { formatarDataHora } from '../../../lib/formato';
 import { REGIMES, ROTULO_REGIME, ROTULO_STATUS_ROTINA, STATUS_ROTINA, type Regime } from '@shared/dominio';
 import { chave, competenciaAnterior, rotuloDeChave, useCompetencias } from '../../../lib/competencias';
-import { Alerta, Botao, CabecalhoPagina, CampoSelect, Cartao, Carregando, EstadoVazio, TabelaResponsiva } from '../../../components/ui';
-import { COR_STATUS_ROTINA } from '../../../components/status';
+import { Alerta, Botao, CabecalhoPagina, CampoSelect, Cartao, Carregando, cx, Dica, EstadoVazio, TabelaResponsiva } from '../../../components/ui';
+import { ESTILO_SITUACAO_COMPETENCIA, LegendaSituacaoCompetencia, SeloSituacaoCompetencia } from '../../../components/situacaoCompetencia';
 
 export function Competencias() {
   const comps = useCompetencias();
@@ -68,47 +68,69 @@ export function Competencias() {
           </div>
         </Cartao>
 
-        <Cartao titulo="Competências abertas" className="lg:col-span-2" semPadding>
+        <Cartao titulo="Situação das competências" className="lg:col-span-2" semPadding>
           {comps.isLoading ? (
             <Carregando />
           ) : !comps.data?.length ? (
             <EstadoVazio titulo="Nenhuma competência aberta" />
           ) : (
-            <TabelaResponsiva>
-              <table className="tabela">
-                <thead>
-                  <tr>
-                    <th>Competência</th>
-                    <th>Rotinas</th>
-                    <th>Por status</th>
-                    <th>Aberta em</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-borda">
-                  {comps.data.map((c) => (
-                    <tr key={c.id}>
-                      <td>
-                        <Link to={`/interno/painel?competencia=${chave(c)}`} className="link">
-                          {c.rotulo}
-                        </Link>
-                      </td>
-                      <td>{c.total}</td>
-                      <td>
-                        <div className="flex h-3 w-full max-w-xs overflow-hidden rounded-full bg-superficie-elevada" title={STATUS_ROTINA.map((s) => `${ROTULO_STATUS_ROTINA[s]}: ${c.porStatus[s] ?? 0}`).join('\n')}>
-                          {STATUS_ROTINA.map((s) => {
-                            const n = c.porStatus[s] ?? 0;
-                            if (!n || !c.total) return null;
-                            const cor = { cinza: 'bg-texto-terciario', ambar: 'bg-atencao-solido', azul: 'bg-info-solido', indigo: 'bg-andamento-solido', verde: 'bg-sucesso-solido/55', verdeEscuro: 'bg-sucesso-solido' }[COR_STATUS_ROTINA[s] as string];
-                            return <span key={s} className={cor} style={{ width: `${(n / c.total) * 100}%` }} />;
-                          })}
-                        </div>
-                      </td>
-                      <td className="text-xs">{formatarDataHora(c.abertaEm)}</td>
+            <>
+              <div className="border-b border-borda px-4 py-2.5">
+                <LegendaSituacaoCompetencia />
+              </div>
+              <TabelaResponsiva>
+                <table className="tabela tabular-nums">
+                  <thead>
+                    <tr>
+                      <th>Competência</th>
+                      <th>Situação</th>
+                      <th>Rotinas concluídas</th>
+                      <th>Aberta em</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </TabelaResponsiva>
+                  </thead>
+                  <tbody className="divide-y divide-borda">
+                    {comps.data.map((c) => (
+                      <tr key={c.id} data-testid="linha-competencia">
+                        <td className={cx('border-l-[3px]', ESTILO_SITUACAO_COMPETENCIA[c.situacao].borda)}>
+                          <Link to={`/interno/painel?competencia=${chave(c)}`} className="link font-medium">
+                            {c.rotulo}
+                          </Link>
+                        </td>
+                        <td>
+                          <SeloSituacaoCompetencia situacao={c.situacao} />
+                        </td>
+                        <td>
+                          <div className="flex items-center gap-2">
+                            <div className="h-2 w-24 shrink-0 overflow-hidden rounded-xs bg-borda sm:w-32" aria-hidden>
+                              <div className={cx('h-full', ESTILO_SITUACAO_COMPETENCIA[c.situacao].barra)} style={{ width: `${c.total ? (c.concluidas / c.total) * 100 : 0}%` }} />
+                            </div>
+                            <span>
+                              {c.concluidas} de {c.total}
+                            </span>
+                            <Dica
+                              rotulo={`Rotinas de ${c.rotulo} por status`}
+                              className="text-texto-secundario"
+                              texto={
+                                <span className="block space-y-0.5">
+                                  {STATUS_ROTINA.filter((s) => c.porStatus[s]).map((s) => (
+                                    <span key={s} className="block">
+                                      {ROTULO_STATUS_ROTINA[s]}: {c.porStatus[s]}
+                                    </span>
+                                  ))}
+                                  {c.total === 0 && 'Nenhuma rotina nesta competência.'}
+                                </span>
+                              }
+                            />
+                          </div>
+                          {c.atrasadas > 0 && <p className="text-xs font-medium text-perigo">{c.atrasadas === 1 ? '1 fora do prazo' : `${c.atrasadas} fora do prazo`}</p>}
+                        </td>
+                        <td className="text-xs">{formatarDataHora(c.abertaEm)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </TabelaResponsiva>
+            </>
           )}
         </Cartao>
       </div>

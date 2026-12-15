@@ -5,7 +5,7 @@ import { ArrowLeft, Download, FileSpreadsheet } from 'lucide-react';
 import { api, mensagemErro } from '../../lib/api';
 import { Alerta, Badge, Botao, CabecalhoPagina, CampoTexto, Cartao, Checkbox, TabelaResponsiva } from '../../components/ui';
 import { SecaoRecolhida } from '../../components/verMais';
-import { CartaoResumo } from '../cliente/Dashboard';
+import { CartaoIndicador } from '../../components/indicador';
 
 interface Linha {
   linha: number;
@@ -98,7 +98,7 @@ export function ImportacaoEmpresas() {
                 </Botao>
               </a>
             </div>
-            <label className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed border-borda-forte bg-superficie-elevada px-4 py-6 text-center hover:border-destaque/60">
+            <label className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed border-borda-campo bg-superficie-elevada px-4 py-6 text-center hover:border-destaque/60">
               <FileSpreadsheet className="h-8 w-8 text-destaque" />
               <span className="text-sm font-medium text-texto">{arquivo ? arquivo.name : 'Selecionar planilha (.xlsx ou .csv)'}</span>
               <input
@@ -130,10 +130,10 @@ export function ImportacaoEmpresas() {
           {previa && (
             <>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <CartaoResumo rotulo="Linhas" valor={previa.resumo.total} icone={<FileSpreadsheet />} cor="cinza" />
-                <CartaoResumo rotulo="Novas" valor={previa.resumo.criar} icone={<FileSpreadsheet />} cor="verde" />
-                <CartaoResumo rotulo="Atualizações" valor={previa.resumo.atualizar} icone={<FileSpreadsheet />} cor="azul" />
-                <CartaoResumo rotulo="Com erro" valor={previa.resumo.erros} icone={<FileSpreadsheet />} cor="vermelho" ativo={filtro === 'ERRO'} aoClicar={() => setFiltro(filtro === 'ERRO' ? 'TODAS' : 'ERRO')} />
+                <CartaoIndicador rotulo="Linhas" valor={previa.resumo.total} cor="cinza" />
+                <CartaoIndicador rotulo="Novas" valor={previa.resumo.criar} cor="verde" />
+                <CartaoIndicador rotulo="Atualizações" valor={previa.resumo.atualizar} cor="azul" />
+                <CartaoIndicador rotulo="Com erro" valor={previa.resumo.erros} cor="vermelho" ativo={filtro === 'ERRO'} aoClicar={() => setFiltro(filtro === 'ERRO' ? 'TODAS' : 'ERRO')} />
               </div>
               {previa.conflitos > 0 && (
                 <Alerta tipo={previa.podeConfirmarDivisao ? 'aviso' : 'erro'} titulo={`${previa.conflitos} linha(s) com possível conflito de responsabilidade`}>

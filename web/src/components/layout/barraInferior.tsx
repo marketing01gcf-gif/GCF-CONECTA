@@ -102,7 +102,7 @@ export function BarraInferior({
               data-testid={`barra-${item.id}`}
             >
               {item.destaque ? (
-                <span className={cx('-mt-5 flex h-12 w-12 items-center justify-center rounded-full shadow-lg shadow-black/30 ring-4 ring-fundo', 'bg-destaque text-sobre-destaque')}>{item.icone}</span>
+                <span className={cx('-mt-5 flex h-12 w-12 items-center justify-center rounded-full shadow-lg ring-4 ring-fundo', 'bg-destaque text-sobre-destaque')}>{item.icone}</span>
               ) : (
                 <span className="relative">
                   {item.icone}

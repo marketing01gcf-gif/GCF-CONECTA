@@ -32,7 +32,7 @@ export function PassoDoCliente({ passo, acoes, children, className }: { passo: E
         </div>
       </div>
       <div className="mt-3 rounded-lg bg-superficie-elevada px-3 py-2.5">
-        <p className="text-xs font-semibold tracking-wide text-texto-secundario uppercase">Próximo passo</p>
+        <p className="rotulo">Próximo passo</p>
         <p className="mt-0.5 text-sm text-texto" data-testid="proximo-passo">
           {passo.proximoPasso}
         </p>

@@ -19,7 +19,7 @@ const MARGEM_VEU_PX = 80;
  */
 export function FundoParticulas({ protegido }: { protegido?: RefObject<HTMLElement | null> }) {
   const ref = useRef<HTMLCanvasElement>(null);
-  // A cor da rede é a "destaque" do tema em uso: ao trocar de tema, a rede é refeita com a cor nova
+  // A cor da rede é a "particula" do tema em uso: ao trocar de tema, a rede é refeita com a cor nova
   const { aplicado: tema } = useTema();
 
   useEffect(() => {
@@ -27,7 +27,7 @@ export function FundoParticulas({ protegido }: { protegido?: RefObject<HTMLEleme
     const ctx = canvas?.getContext('2d');
     if (!canvas || !ctx) return;
 
-    const cor = hexParaRgb(getComputedStyle(document.documentElement).getPropertyValue('--color-destaque'));
+    const cor = hexParaRgb(getComputedStyle(document.documentElement).getPropertyValue('--color-particula'));
     const movimentoReduzido = window.matchMedia('(prefers-reduced-motion: reduce)');
     let largura = 0;
     let altura = 0;

@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, KeyRound, Search, X } from 'lucide-react';
+import { Check, KeyRound, X } from 'lucide-react';
 import { api, mensagemErro, qs } from '../../lib/api';
+import { useAtraso } from '../../lib/useAtraso';
+import { BuscaEmpresas } from '../../components/busca';
 import { useAuth } from '../../auth/AuthContext';
 import { formatarCnpj, formatarDataHora } from '../../lib/formato';
 import { PERFIS_EXTERNOS, ROTULO_ORIGEM_VINCULO, ROTULO_PERFIL_EXTERNO, type OrigemVinculo, type PerfilExterno } from '@shared/dominio';
@@ -30,6 +32,7 @@ export interface VinculoInterno {
 export function Vinculos() {
   const [aba, setAba] = useState<'SOLICITADO' | 'APROVADO' | 'TODOS'>('SOLICITADO');
   const [busca, setBusca] = useState('');
+  const buscaFeita = useAtraso(busca);
   const [pagina, setPagina] = useState(1);
   const [acao, setAcao] = useState<{ tipo: 'aprovar' | 'recusar' | 'revogar'; v: VinculoInterno } | null>(null);
   const { tem } = useAuth();
@@ -46,8 +49,8 @@ export function Vinculos() {
   });
 
   const { data, isLoading, error, refetch } = useQuery({
-    queryKey: ['interno', 'vinculos', aba, busca, pagina],
-    queryFn: () => api.get<Paginado<VinculoInterno>>(`/interno/vinculos${qs({ status: aba === 'TODOS' ? undefined : aba, busca, pagina, porPagina: 25 })}`),
+    queryKey: ['interno', 'vinculos', aba, buscaFeita, pagina],
+    queryFn: () => api.get<Paginado<VinculoInterno>>(`/interno/vinculos${qs({ status: aba === 'TODOS' ? undefined : aba, busca: buscaFeita, pagina, porPagina: 25 })}`),
   });
 
   return (
@@ -65,12 +68,16 @@ export function Vinculos() {
           setPagina(1);
         }}
       />
-      <div className="mb-3 max-w-md">
-        <div className="relative">
-          <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-texto-terciario" />
-          <input className="campo-input pl-9" placeholder="Buscar por CNPJ, empresa ou e-mail" value={busca} onChange={(e) => { setBusca(e.target.value); setPagina(1); }} />
-        </div>
-      </div>
+      <BuscaEmpresas
+        className="mb-3 max-w-md"
+        rotulo="Buscar acesso"
+        placeholder="Buscar por CNPJ, empresa ou e-mail"
+        valor={busca}
+        aoMudar={(valor) => {
+          setBusca(valor);
+          setPagina(1);
+        }}
+      />
       <div className="rounded-xl border border-borda bg-superficie">
         {isLoading ? (
           <Carregando />

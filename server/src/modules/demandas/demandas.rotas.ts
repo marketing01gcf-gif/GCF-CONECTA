@@ -75,9 +75,12 @@ rotasGestorFiscal.get('/conferencia', requireCap('conferencia.operar'), async (r
       motivo: z.enum(MOTIVOS_CONFERENCIA).optional(),
       busca: z.string().trim().max(120).optional(),
       minhaCarteira: zBoolQuery,
+      responsavelId: zId.optional(),
     }),
     req.query,
   );
+  // D252/D317: o filtro de responsável é só de Gestor e Administrador
+  if (restritoACarteira(req)) f.responsavelId = undefined;
   res.json(await conferencia.listarConferencia(req.auth!.usuario.id, !restritoACarteira(req), f));
 });
 

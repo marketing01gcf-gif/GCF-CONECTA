@@ -7,7 +7,7 @@ import { formatarDataHora, formatarTamanho } from '../../lib/formato';
 import type { Paginado } from '../../lib/tipos';
 import { Abas, Alerta, Badge, Botao, CabecalhoPagina, Cartao, Dica, TabelaResponsiva, cx, type CorBadge } from '../../components/ui';
 import { SecaoRecolhida, useGestao } from '../../components/verMais';
-import { CartaoResumo } from '../cliente/Dashboard';
+import { CartaoIndicador } from '../../components/indicador';
 
 type Resultado = 'IDENTIFICADO' | 'CONFERENCIA' | 'INCOMPATIVEL' | 'DUPLICADO' | 'INVALIDO' | 'IGNORADO' | 'JA_IMPORTADO' | 'SEM_EMPRESA' | 'NAO_ENVIADO';
 
@@ -206,7 +206,7 @@ export function ImportacaoDocumentos() {
             }}
           />
           <div className="space-y-3">
-            <label className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed border-borda-forte bg-superficie-elevada px-4 py-6 text-center hover:border-destaque/60">
+            <label className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed border-borda-campo bg-superficie-elevada px-4 py-6 text-center hover:border-destaque/60">
               {modo === 'pasta' ? <FolderOpen className="h-8 w-8 text-destaque" /> : modo === 'zip' ? <FileArchive className="h-8 w-8 text-destaque" /> : <Files className="h-8 w-8 text-destaque" />}
               <span className="text-sm font-medium text-texto">
                 {modo === 'zip'
@@ -262,7 +262,7 @@ export function ImportacaoDocumentos() {
             {progresso && (
               <div aria-label="Progresso do envio">
                 <div className="h-2 overflow-hidden rounded-full bg-borda">
-                  <div className="h-full bg-destaque transition-all" style={{ width: `${progresso.percentual}%` }} />
+                  <div className="h-full bg-apoio transition-all" style={{ width: `${progresso.percentual}%` }} />
                 </div>
                 <p className="mt-1 text-xs text-texto-secundario">
                   {modo === 'zip' ? `Enviando o ZIP: ${progresso.percentual}%` : `${progresso.enviados} de ${progresso.total} arquivo(s) processado(s)`}
@@ -316,20 +316,20 @@ export function ImportacaoDocumentos() {
                   )
                     .filter(([, id, valor]) => valor > 0 || id === 'IDENTIFICADO')
                     .map(([rotulo, id, valor, icone, cor]) => (
-                      <CartaoResumo key={id} rotulo={rotulo} valor={valor} icone={icone} cor={cor} ativo={filtro === id} aoClicar={() => alternar(id)} />
+                      <CartaoIndicador key={id} rotulo={rotulo} valor={valor} cor={cor} ativo={filtro === id} aoClicar={() => alternar(id)} />
                     ))}
                 </div>
               )}
               {!gestao && (
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
-                  <CartaoResumo rotulo="Identificados" valor={conta('IDENTIFICADO')} icone={<FileCheck2 />} cor="verde" ativo={filtro === 'IDENTIFICADO'} aoClicar={() => alternar('IDENTIFICADO')} />
-                  <CartaoResumo rotulo="Conferência" valor={conta('CONFERENCIA')} icone={<FileWarning />} cor="ambar" ativo={filtro === 'CONFERENCIA'} aoClicar={() => alternar('CONFERENCIA')} />
-                  <CartaoResumo rotulo="Incompatíveis" valor={conta('INCOMPATIVEL')} icone={<FileWarning />} cor="vermelho" ativo={filtro === 'INCOMPATIVEL'} aoClicar={() => alternar('INCOMPATIVEL')} />
-                  <CartaoResumo rotulo="Já importados" valor={conta('JA_IMPORTADO')} icone={<Files />} cor="cinza" ativo={filtro === 'JA_IMPORTADO'} aoClicar={() => alternar('JA_IMPORTADO')} />
-                  <CartaoResumo rotulo="Sem empresa" valor={conta('SEM_EMPRESA')} icone={<FileWarning />} cor="vermelho" ativo={filtro === 'SEM_EMPRESA'} aoClicar={() => alternar('SEM_EMPRESA')} />
-                  <CartaoResumo rotulo="Em conflito" valor={conta('DUPLICADO')} icone={<Files />} cor="ambar" ativo={filtro === 'DUPLICADO'} aoClicar={() => alternar('DUPLICADO')} />
-                  <CartaoResumo rotulo="Inválidos" valor={conta('INVALIDO') + conta('NAO_ENVIADO')} icone={<FileWarning />} cor="vermelho" ativo={filtro === 'INVALIDO'} aoClicar={() => alternar('INVALIDO')} />
-                  <CartaoResumo rotulo="Ignorados" valor={conta('IGNORADO')} icone={<Files />} cor="cinza" ativo={filtro === 'IGNORADO'} aoClicar={() => alternar('IGNORADO')} />
+                  <CartaoIndicador rotulo="Identificados" valor={conta('IDENTIFICADO')} cor="verde" ativo={filtro === 'IDENTIFICADO'} aoClicar={() => alternar('IDENTIFICADO')} />
+                  <CartaoIndicador rotulo="Conferência" valor={conta('CONFERENCIA')} cor="ambar" ativo={filtro === 'CONFERENCIA'} aoClicar={() => alternar('CONFERENCIA')} />
+                  <CartaoIndicador rotulo="Incompatíveis" valor={conta('INCOMPATIVEL')} cor="vermelho" ativo={filtro === 'INCOMPATIVEL'} aoClicar={() => alternar('INCOMPATIVEL')} />
+                  <CartaoIndicador rotulo="Já importados" valor={conta('JA_IMPORTADO')} cor="cinza" ativo={filtro === 'JA_IMPORTADO'} aoClicar={() => alternar('JA_IMPORTADO')} />
+                  <CartaoIndicador rotulo="Sem empresa" valor={conta('SEM_EMPRESA')} cor="vermelho" ativo={filtro === 'SEM_EMPRESA'} aoClicar={() => alternar('SEM_EMPRESA')} />
+                  <CartaoIndicador rotulo="Em conflito" valor={conta('DUPLICADO')} cor="ambar" ativo={filtro === 'DUPLICADO'} aoClicar={() => alternar('DUPLICADO')} />
+                  <CartaoIndicador rotulo="Inválidos" valor={conta('INVALIDO') + conta('NAO_ENVIADO')} cor="vermelho" ativo={filtro === 'INVALIDO'} aoClicar={() => alternar('INVALIDO')} />
+                  <CartaoIndicador rotulo="Ignorados" valor={conta('IGNORADO')} cor="cinza" ativo={filtro === 'IGNORADO'} aoClicar={() => alternar('IGNORADO')} />
                 </div>
               )}
               <Cartao titulo={`Resultado por arquivo (${resultados.length})`} semPadding>

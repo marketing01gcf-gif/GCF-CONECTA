@@ -14,7 +14,7 @@ import { transicionar } from '../rotinas/rotinaStatus.service';
 import { exigirOperacao } from '../rotinas/execucao.service';
 import { filtroCarteiraRotina } from '../rotinas/painel.service';
 import { competenciaMaisRecente } from '../rotinas/competencias.service';
-import { filtroArquivoDaCarteira } from '../acesso/acesso.service';
+import { filtroArquivoDaCarteira, filtroResponsavelRotina } from '../acesso/acesso.service';
 import { filtroBuscaEmpresa } from '../empresas/empresas.service';
 import { NOME_OUTRO_DOCUMENTO } from './catalogo';
 import { emitir } from '../../lib/eventos';
@@ -544,7 +544,7 @@ export async function filaAnalise(
     rotinaCompetencia: {
       AND: [
         !visualizaTudo || f.minhaCarteira ? filtroCarteiraRotina(usuario.id) : {},
-        f.responsavelId ? { responsavelId: f.responsavelId } : {},
+        f.responsavelId ? filtroResponsavelRotina(f.responsavelId) : {},
         f.busca ? { empresa: filtroBuscaEmpresa(f.busca) } : {},
         // Item 4 (tributação) — filtro "Tributação" (parâmetro `regime`, como no Painel): pela tributação da empresa da rotina
         f.regime ? { empresa: { regime: f.regime } } : {},

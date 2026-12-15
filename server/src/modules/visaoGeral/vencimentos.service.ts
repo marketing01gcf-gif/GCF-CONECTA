@@ -4,6 +4,7 @@ import { hoje, somarDias } from '../../lib/datas';
 import { STATUS_CONCLUIDOS } from '../../../../shared/dominio';
 import { filtroAtrasadas } from '../rotinas/atraso';
 import { filtroCarteiraRotina, linhaPainel, paginarPorEmpresa } from '../rotinas/painel.service';
+import { filtroResponsavelRotina } from '../acesso/acesso.service';
 import { calendariosPara } from '../preventivo/preventivo.service';
 import { empresasComAlerta } from '../movimento/semMovimento.service';
 
@@ -43,11 +44,12 @@ export function filtrosFaixas(dataHoje: Date = hoje()): Record<FaixaVencimento, 
 export async function vencimentos(
   usuarioId: string,
   escopo: 'carteira' | 'escritorio',
-  f: { faixa?: FaixaVencimento; pagina: number; porPagina: number },
+  f: { faixa?: FaixaVencimento; responsavelId?: string; pagina: number; porPagina: number },
 ) {
   const dataHoje = hoje();
   const faixas = filtrosFaixas(dataHoje);
-  const doEscopo: Prisma.RotinaCompetenciaWhereInput = escopo === 'carteira' ? filtroCarteiraRotina(usuarioId) : {};
+  // D317 — no escritório, dá para ver só o que é de um responsável
+  const doEscopo: Prisma.RotinaCompetenciaWhereInput = escopo === 'carteira' ? filtroCarteiraRotina(usuarioId) : f.responsavelId ? filtroResponsavelRotina(f.responsavelId) : {};
   const [atrasadas, vencemHoje, proximos] = await Promise.all(FAIXAS_VENCIMENTO.map((k) => prisma.rotinaCompetencia.count({ where: { AND: [doEscopo, faixas[k]] } })));
   // Lista: a faixa escolhida, ou as três juntas
   const where: Prisma.RotinaCompetenciaWhereInput = { AND: [doEscopo, f.faixa ? faixas[f.faixa] : { OR: FAIXAS_VENCIMENTO.map((k) => faixas[k]) }] };

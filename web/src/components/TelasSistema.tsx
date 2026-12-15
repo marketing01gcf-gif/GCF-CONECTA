@@ -19,7 +19,7 @@ export function TelaCarregamento({ texto = 'Carregando...' }: { texto?: string }
 export function PaginaErro({ titulo, descricao, acoes, telaCheia }: { titulo: string; descricao?: ReactNode; acoes?: ReactNode; telaCheia?: boolean }) {
   return (
     <div className={telaCheia ? 'flex min-h-dvh items-center justify-center bg-fundo px-4 py-10' : 'flex justify-center py-10'} data-testid="pagina-erro">
-      <div className="flex w-full max-w-md flex-col items-center rounded-2xl border border-borda bg-superficie p-6 text-center shadow-lg shadow-black/30 sm:p-8">
+      <div className="flex w-full max-w-md flex-col items-center rounded-2xl border border-borda bg-superficie p-6 text-center shadow-lg sm:p-8">
         <LogoGCF tamanho="medio" className="mb-4" />
         <h1 className="text-xl font-bold text-texto">{titulo}</h1>
         {descricao && <div className="mt-2 text-sm text-texto-secundario">{descricao}</div>}
@@ -54,7 +54,7 @@ export class LimiteErro extends Component<{ children: ReactNode }, { erro: boole
             <button type="button" className="inline-flex min-h-11 items-center justify-center rounded-lg bg-destaque px-4 py-2 text-sm font-medium text-sobre-destaque hover:bg-destaque-hover" onClick={() => window.location.reload()}>
               Recarregar a página
             </button>
-            <a href="/" className="inline-flex min-h-11 items-center justify-center rounded-lg border border-borda-forte bg-superficie-elevada px-4 py-2 text-sm font-medium text-texto hover:bg-borda">
+            <a href="/" className="inline-flex min-h-11 items-center justify-center rounded-md border border-borda-forte bg-superficie px-4 py-2 text-sm font-medium text-texto hover:bg-superficie-elevada">
               Ir para o início
             </a>
           </>

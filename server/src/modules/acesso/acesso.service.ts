@@ -136,6 +136,14 @@ export function filtroCarteira(usuarioId: string, visualizaTudo: boolean) {
   };
 }
 
+/**
+ * D317 — filtro "Responsável": quem responde pela rotina ou, quando ela não tem responsável próprio, pela empresa. Cada
+ * rotina conta para uma pessoa só (a mesma regra da tabela "Carteiras dos fiscais"), então os números somam sem repetir.
+ */
+export function filtroResponsavelRotina(responsavelId: string) {
+  return { OR: [{ responsavelId }, { responsavelId: null, empresa: { responsavelFiscalId: responsavelId } }] };
+}
+
 /** O usuário interno pode OPERAR (alterar status, publicar, analisar) nesta empresa? */
 export async function podeOperarEmpresa(
   usuario: Pick<Usuario, 'id' | 'tipo' | 'perfilInterno'>,

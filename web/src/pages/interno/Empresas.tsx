@@ -1,15 +1,21 @@
 import { Fragment, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Building2, ChevronDown, FileUp, Plus, Search, Users2, X } from 'lucide-react';
+import { Building2, ChevronDown, FileUp, Plus, Users2, X } from 'lucide-react';
 import { api, mensagemErro, qs } from '../../lib/api';
 import { useBuscaNaUrl } from '../../lib/buscaNaUrl';
 import { useAuth } from '../../auth/AuthContext';
-import { cnpjValido, formatarCnpj, mascararCnpj } from '../../lib/formato';
+import { cnpjValido, formatarCnpj, formatarTelefone, mascararCnpj, mascararTelefone } from '../../lib/formato';
+import { useAtraso } from '../../lib/useAtraso';
+import { MENSAGEM_TELEFONE, normalizarTelefone, telefoneValido } from '@shared/telefone';
+import { grupoPorExtenso, siglaGrupo } from '@shared/grupo';
 import { MENSAGEM_NUMERO_EMPRESA, PREFERENCIAS_ENTREGA, REGEX_NUMERO_EMPRESA, REGIMES, ROTULO_PREFERENCIA_ENTREGA, ROTULO_REGIME, UFS, normalizarNumeroEmpresa, type PreferenciaEntrega, type Regime } from '@shared/dominio';
 import type { Paginado } from '../../lib/tipos';
 import { Alerta, Badge, Botao, cx, CabecalhoPagina, Campo, CampoSelect, CampoTexto, Carregando, Checkbox, EstadoErro, EstadoVazio, MenuMaisAcoes, Modal, Paginacao, PainelFiltros, TabelaResponsiva, useToast } from '../../components/ui';
 import { useGestao } from '../../components/verMais';
+import { BuscaEmpresas } from '../../components/busca';
+import { SiglaGrupo } from '../../components/grupo';
+import { FiltroResponsavel, nomeDoResponsavel, useEmpresasPorResponsavel } from '../../components/filtroResponsavel';
 import { corpoResolucao, extrairConflito, ModalConflitoResponsabilidade, type DadosConflito, type ResolucaoConflito } from '../../components/responsabilidade';
 
 export interface EmpresaInterna {
@@ -24,10 +30,12 @@ export interface EmpresaInterna {
   municipio: string;
   inscricaoEstadual: string | null;
   inscricaoMunicipal: string | null;
+  /** D316 — só os dígitos, com DDD; só a equipe vê */
+  telefone: string | null;
   ativa: boolean;
   grupoId: string | null;
   responsavelFiscalId: string | null;
-  grupo: { id: string; nome: string; responsavelFiscal?: { id: string; nome: string } | null } | null;
+  grupo: { id: string; nome: string; numero: number | null; responsavelFiscal?: { id: string; nome: string } | null } | null;
   responsavelFiscal: { id: string; nome: string } | null;
   responsavelExcecao?: boolean;
   responsavelExcecaoMotivo?: string | null;
@@ -47,6 +55,8 @@ export interface EmpresaInterna {
 export interface ResumoGrupo {
   id: string;
   nome: string;
+  /** D314 — "G54" */
+  numero: number | null;
   responsavelFiscal: { id: string; nome: string } | null;
   empresas: number;
   responsaveis: { id: string | null; nome: string; empresas: number }[];
@@ -73,6 +83,7 @@ export function useGrupos() {
 interface GrupoDaLista {
   id: string | null;
   nome: string;
+  numero: number | null;
   total: number;
 }
 
@@ -98,9 +109,9 @@ export function FiltrosEmUso({ filtros, limparTodos }: { filtros: FiltroEmUso[];
     <div className="mb-3 flex flex-wrap items-center gap-2" data-testid="filtros-em-uso">
       <span className="text-xs text-texto-secundario">Filtros em uso:</span>
       {filtros.map((x) => (
-        <span key={x.chave} className="inline-flex items-center gap-1 rounded-full border border-borda-forte bg-superficie-elevada py-0.5 pr-0.5 pl-2.5 text-xs text-texto" data-testid="filtro-em-uso">
+        <span key={x.chave} className="inline-flex items-center gap-1 rounded-md border border-borda-forte bg-superficie py-0.5 pr-0.5 pl-2.5 text-xs text-texto" data-testid="filtro-em-uso">
           {x.rotulo}
-          <button type="button" className="inline-flex h-7 w-7 items-center justify-center rounded-full text-texto-secundario hover:bg-borda hover:text-texto" aria-label={`Remover filtro: ${x.rotulo}`} onClick={x.limpar}>
+          <button type="button" className="inline-flex h-7 w-7 items-center justify-center rounded-sm text-texto-secundario hover:bg-borda hover:text-texto" aria-label={`Remover filtro: ${x.rotulo}`} onClick={x.limpar}>
             <X className="h-3.5 w-3.5" aria-hidden />
           </button>
         </span>
@@ -120,7 +131,7 @@ export function regimeDaUrl(valor: string | null): Regime | '' {
 export function Empresas() {
   const { tem } = useAuth();
   const veTudo = tem('carteira.visualizarTudo');
-  // Item 4 — os filtros moram na URL (?regime=, ?grupoId=, ?semGrupo=, ?ativa=, ?minhaCarteira=): um link abre a lista
+  // Item 4 — os filtros moram na URL (?regime=, ?grupoId=, ?semGrupo=, ?ativa=, ?responsavelId=, ?minhaCarteira=): um link abre a lista
   // já filtrada. D261 — "Grupo": '' = todos; SEM_GRUPO = só as sem grupo; senão, o id do grupo.
   // Situação: sem parâmetro = só as ativas (o padrão); ?ativa=false = inativas; ?ativa=todas = ativas e inativas.
   const [sp, setSp] = useSearchParams();
@@ -130,12 +141,16 @@ export function Empresas() {
   const ativa = ativaUrl === 'false' ? 'false' : ativaUrl === 'todas' || ativaUrl === '' ? 'todas' : 'true';
   // D252: o Fiscal já vê só a carteira dele; o filtro é de Gestor e Administrador
   const minhaCarteira = veTudo && sp.get('minhaCarteira') === 'true';
+  // D317 — um responsável ou "sem" (empresas sem responsável fiscal)
+  const responsavelId = veTudo ? (sp.get('responsavelId') ?? '') : '';
   // A busca filtra a cada tecla; na gestão ela também fica na URL (D302)
   const gestao = useGestao();
   const [busca, setBusca] = useBuscaNaUrl(gestao);
   // "Agrupar por grupo" vem ligado; a escolha fica salva neste navegador
   const [agrupar, setAgrupar] = useState(() => localStorage.getItem(CHAVE_AGRUPAR) !== 'nao');
-  const f = { busca, regime, ativa, grupo, minhaCarteira, agrupar };
+  // D313 — a consulta espera a pessoa parar de digitar
+  const buscaFeita = useAtraso(busca);
+  const f = { busca: buscaFeita, regime, ativa, grupo, responsavelId, minhaCarteira, agrupar };
   const [pagina, setPagina] = useState(1);
   const [nova, setNova] = useState(false);
   const [selecionadas, setSelecionadas] = useState<Set<string>>(new Set());
@@ -147,8 +162,9 @@ export function Empresas() {
     queryFn: () =>
       api.get<Paginado<EmpresaInterna> & { grupos?: GrupoDaLista[] }>(
         `/interno/empresas${qs({
-          busca,
+          busca: buscaFeita,
           regime,
+          responsavelId,
           ativa: ativa === 'todas' ? '' : ativa,
           grupoId: grupo && grupo !== SEM_GRUPO ? grupo : '',
           semGrupo: grupo === SEM_GRUPO ? 'true' : '',
@@ -178,18 +194,22 @@ export function Empresas() {
     setBusca(valor);
     setPagina(1);
   };
-  const nomeGrupo = (grupos.data ?? []).find((g) => g.id === grupo)?.nome ?? 'o escolhido';
+  const grupoEscolhido = (grupos.data ?? []).find((g) => g.id === grupo);
+  const nomeGrupo = grupoEscolhido ? siglaGrupo(grupoEscolhido) : 'o escolhido';
+  const filtroAtiva = ativa === 'todas' ? '' : ativa;
+  const porResponsavel = useEmpresasPorResponsavel(filtroAtiva, veTudo);
   // Filtros em uso (a quantidade vai no botão "Filtros"); a Situação "Ativas" é o padrão e não conta
   const filtrosEmUso: FiltroEmUso[] = [
     ...(busca ? [{ chave: 'busca', rotulo: `Busca: "${busca}"`, limpar: () => mudarBusca('') }] : []),
     ...(grupo ? [{ chave: 'grupo', rotulo: grupo === SEM_GRUPO ? 'Sem grupo' : `Grupo: ${nomeGrupo}`, limpar: () => escolherGrupo('') }] : []),
     ...(regime ? [{ chave: 'regime', rotulo: `Tributação: ${ROTULO_REGIME[regime]}`, limpar: () => definir({ regime: '' }) }] : []),
     ...(ativa !== 'true' ? [{ chave: 'ativa', rotulo: ativa === 'false' ? 'Situação: inativas' : 'Situação: ativas e inativas', limpar: () => escolherSituacao('true') }] : []),
+    ...(responsavelId ? [{ chave: 'responsavelId', rotulo: `Responsável: ${nomeDoResponsavel(porResponsavel.data, responsavelId)}`, limpar: () => definir({ responsavelId: '' }) }] : []),
     ...(minhaCarteira ? [{ chave: 'minhaCarteira', rotulo: 'Somente minha carteira', limpar: () => definir({ minhaCarteira: '' }) }] : []),
   ];
   const limparFiltros = () => {
     mudarBusca('');
-    definir({ regime: '', grupoId: '', semGrupo: '', ativa: '', minhaCarteira: '' });
+    definir({ busca: '', regime: '', grupoId: '', semGrupo: '', ativa: '', responsavelId: '', minhaCarteira: '' });
   };
   const alternar = (id: string) =>
     setSelecionadas((s) => {
@@ -213,8 +233,8 @@ export function Empresas() {
     <CampoSelect aria-label="Grupo" value={grupo} onChange={(e) => escolherGrupo(e.target.value)}>
       <option value="">Todos os grupos</option>
       {(grupos.data ?? []).map((g) => (
-        <option key={g.id} value={g.id}>
-          {g.nome}
+        <option key={g.id} value={g.id} title={g.nome}>
+          {siglaGrupo(g)}
         </option>
       ))}
       <option value={SEM_GRUPO}>Sem grupo</option>
@@ -283,7 +303,7 @@ export function Empresas() {
       {/* Item 4 — como no Painel (D266): "Filtros" (com a quantidade em uso) mostra e esconde Grupo, Tributação, Situação
           e "Somente minha carteira"; começa escondido e a escolha fica salva. A busca e "Agrupar por grupo" ficam à mostra. */}
       <PainelFiltros
-        ativos={(gestao ? filtrosEmUso.filter((x) => !['busca', 'grupo', 'regime'].includes(x.chave)) : filtrosEmUso).length}
+        ativos={(gestao ? filtrosEmUso.filter((x) => !['busca', 'grupo', 'regime', 'responsavelId'].includes(x.chave)) : filtrosEmUso).length}
         className="mb-3"
         sempreRecolhivel
         chaveArmazenamento={CHAVE_FILTROS}
@@ -291,14 +311,24 @@ export function Empresas() {
         botaoDepois={gestao}
         aoLadoDoBotao={
           <>
-            <div className={cx('relative w-full', gestao ? 'sm:w-80' : 'sm:w-96')}>
-              <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-texto-terciario" />
-              <input className="campo-input pl-9" placeholder="Número, razão social, fantasia ou CNPJ" aria-label="Buscar empresa" value={busca} onChange={(e) => mudarBusca(e.target.value)} />
-            </div>
+            <BuscaEmpresas
+              className={cx('w-full', gestao ? 'sm:w-80' : 'sm:w-96')}
+              placeholder="Nome, CNPJ, número ou grupo (G54)"
+              valor={busca}
+              aoMudar={mudarBusca}
+              // Aqui o grupo tem filtro próprio: a sugestão "G54" escolhe o filtro em vez de virar texto
+              aoEscolherGrupo={(id) => {
+                setBusca('');
+                definir({ busca: '', grupoId: id, semGrupo: '' });
+              }}
+            />
             {gestao ? (
               <>
-                <div className="min-w-32 flex-1 sm:max-w-52">{seletorGrupo}</div>
-                <div className="min-w-32 flex-1 sm:max-w-52">{seletorTributacao}</div>
+                <div className="min-w-32 flex-1 sm:max-w-40">{seletorGrupo}</div>
+                <div className="min-w-32 flex-1 sm:max-w-48">{seletorTributacao}</div>
+                <div className="w-full sm:w-56">
+                  <FiltroResponsavel valor={responsavelId} aoMudar={(id) => definir({ responsavelId: id })} ativa={filtroAtiva} comSem />
+                </div>
               </>
             ) : (
               caixaAgrupar
@@ -428,7 +458,7 @@ export function Empresas() {
                               </Badge>
                             )}
                           </td>
-                          {!agrupada && <td>{e.grupo?.nome ?? <span className="text-texto-terciario">—</span>}</td>}
+                          {!agrupada && <td>{e.grupo ? <SiglaGrupo grupo={e.grupo} /> : <span className="text-texto-terciario">—</span>}</td>}
                           <td className="text-center">{e._count?.vinculos ?? 0}</td>
                         </tr>
                       </Fragment>
@@ -533,7 +563,7 @@ function TabelaGestao({ itens, grupos, continuacao, selecao }: { itens: EmpresaI
                       </Badge>
                     )}
                   </td>
-                  {!grupos && <td>{e.grupo?.nome ?? <span className="text-texto-terciario">Sem grupo</span>}</td>}
+                  {!grupos && <td>{e.grupo ? <SiglaGrupo grupo={e.grupo} /> : <span className="text-texto-terciario">Sem grupo</span>}</td>}
                   <td className="linha-compacta-acao text-center">
                     <button
                       type="button"
@@ -562,6 +592,7 @@ function TabelaGestao({ itens, grupos, continuacao, selecao }: { itens: EmpresaI
                         <Detalhe rotulo="Local">
                           {e.municipio}/{e.uf}
                         </Detalhe>
+                        <Detalhe rotulo="Telefone">{formatarTelefone(e.telefone)}</Detalhe>
                         <Detalhe rotulo="Usuários">{e._count?.vinculos ?? 0}</Detalhe>
                       </dl>
                     </td>
@@ -607,9 +638,7 @@ function CabecalhoGrupo({ grupo, colunas, continuacao }: { grupo: GrupoDaLista; 
         <span className="flex flex-wrap items-center gap-2 text-sm text-texto">
           <Users2 className="h-4 w-4 text-texto-secundario" aria-hidden />
           {grupo.id ? (
-            <Link to={`/interno/grupos/${grupo.id}`} className="link" data-testid="nome-grupo">
-              {grupo.nome}
-            </Link>
+            <SiglaGrupo grupo={grupo} para={`/interno/grupos/${grupo.id}`} className="font-semibold" testid="nome-grupo" />
           ) : (
             <span className="font-semibold" data-testid="nome-grupo">
               {grupo.nome}
@@ -693,6 +722,7 @@ export function FormEmpresa({ empresa, aoFechar }: { empresa?: EmpresaInterna; a
     municipio: empresa?.municipio ?? 'São Luís',
     inscricaoEstadual: empresa?.inscricaoEstadual ?? '',
     inscricaoMunicipal: empresa?.inscricaoMunicipal ?? '',
+    telefone: empresa?.telefone ? formatarTelefone(empresa.telefone) : '',
     ativa: empresa?.ativa ?? true,
     responsavelFiscalId: empresa?.responsavelFiscalId ?? '',
     grupoId: empresa?.grupoId ?? '',
@@ -721,6 +751,7 @@ export function FormEmpresa({ empresa, aoFechar }: { empresa?: EmpresaInterna; a
         nomeFantasia: f.nomeFantasia || null,
         inscricaoEstadual: f.inscricaoEstadual || null,
         inscricaoMunicipal: f.inscricaoMunicipal || null,
+        telefone: normalizarTelefone(f.telefone),
         responsavelFiscalId: f.responsavelFiscalId || null,
         grupoId: f.grupoId || null,
         preferenciaEntregaTipo: f.preferenciaEntregaTipo || null,
@@ -758,10 +789,14 @@ export function FormEmpresa({ empresa, aoFechar }: { empresa?: EmpresaInterna; a
     },
     onError: (e) => setConflito((atual) => extrairConflito(e) ?? atual),
   });
-  const s = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setF({ ...f, [k]: k === 'cnpj' ? mascararCnpj(e.target.value) : e.target.value });
+  const s = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setF({ ...f, [k]: k === 'cnpj' ? mascararCnpj(e.target.value) : k === 'telefone' ? mascararTelefone(e.target.value) : e.target.value });
   const cnpjOk = cnpjValido(f.cnpj);
   const numeroNormalizado = normalizarNumeroEmpresa(f.numero);
   const numeroOk = !numeroNormalizado || REGEX_NUMERO_EMPRESA.test(numeroNormalizado);
+  const telefone = normalizarTelefone(f.telefone);
+  const telefoneOk = !telefone || telefoneValido(telefone);
+  // O aviso só aparece com o número completo ou ao sair do campo, para não reclamar de quem ainda está digitando
+  const [saiuDoTelefone, setSaiuDoTelefone] = useState(false);
   const valorPref = Number(f.preferenciaEntregaValor);
   const maxPref = f.preferenciaEntregaTipo === 'ATE_DIA' ? 31 : 60;
   const precisaValor = f.preferenciaEntregaTipo === 'ATE_DIA' || f.preferenciaEntregaTipo === 'DIAS_ANTES';
@@ -795,7 +830,7 @@ export function FormEmpresa({ empresa, aoFechar }: { empresa?: EmpresaInterna; a
           <Botao variante="secundario" onClick={aoFechar}>
             Cancelar
           </Botao>
-          <Botao carregando={m.isPending} disabled={!cnpjOk || !f.razaoSocial || !f.municipio || !prefOk || !numeroOk || (mudouPedido && !aplicarAbertas)} onClick={() => m.mutate(undefined)}>
+          <Botao carregando={m.isPending} disabled={!cnpjOk || !f.razaoSocial || !f.municipio || !prefOk || !numeroOk || !telefoneOk || (mudouPedido && !aplicarAbertas)} onClick={() => m.mutate(undefined)}>
             Salvar
           </Botao>
         </>
@@ -833,6 +868,19 @@ export function FormEmpresa({ empresa, aoFechar }: { empresa?: EmpresaInterna; a
         </div>
         <Campo rotulo="Inscrição estadual" value={f.inscricaoEstadual} onChange={s('inscricaoEstadual')} />
         <Campo rotulo="Inscrição municipal" value={f.inscricaoMunicipal} onChange={s('inscricaoMunicipal')} />
+        <Campo
+          rotulo="Telefone"
+          value={f.telefone}
+          onChange={s('telefone')}
+          onBlur={() => setSaiuDoTelefone(true)}
+          type="tel"
+          inputMode="tel"
+          autoComplete="off"
+          placeholder="(98) 98888-0000"
+          ajuda="Opcional. Fixo ou celular, com DDD. Só a equipe vê."
+          erro={!telefoneOk && (saiuDoTelefone || (telefone ?? '').length >= 11) ? MENSAGEM_TELEFONE : null}
+          data-testid="campo-telefone-empresa"
+        />
         <CampoSelect rotulo="Responsável fiscal" value={f.responsavelFiscalId} onChange={s('responsavelFiscalId')}>
           <option value="">— Sem responsável —</option>
           {(equipe.data ?? []).map((u) => (
@@ -854,7 +902,7 @@ export function FormEmpresa({ empresa, aoFechar }: { empresa?: EmpresaInterna; a
           <option value="">— Nenhum —</option>
           {(grupos.data ?? []).map((g) => (
             <option key={g.id} value={g.id}>
-              {g.nome}
+              {grupoPorExtenso(g)}
             </option>
           ))}
         </CampoSelect>

@@ -66,7 +66,7 @@ export function EmpresaDoEnvio({ empresa, className }: { empresa: EmpresaAcesso 
     <div className={cx('flex items-start gap-3 rounded-lg border border-destaque/40 bg-destaque-suave px-4 py-3', className)} data-testid="empresa-do-envio">
       <Building2 className="mt-0.5 h-5 w-5 shrink-0 text-destaque" aria-hidden />
       <div className="min-w-0">
-        <p className="text-xs font-semibold tracking-wide text-texto-secundario uppercase">Os documentos enviados aqui vão para</p>
+        <p className="rotulo">Os documentos enviados aqui vão para</p>
         <p className="font-semibold break-words text-texto">{empresa.razaoSocial}</p>
         <p className="text-sm text-texto-secundario">CNPJ {ocultarCnpj(empresa.cnpj)}</p>
       </div>

@@ -6,6 +6,8 @@ import { lerMatriz } from '../../lib/planilha';
 import { normalizarBusca } from '../../lib/texto';
 import { cnpjValido, formatarCnpj, normalizarCnpj } from '../../../../shared/cnpj';
 import { MENSAGEM_NUMERO_EMPRESA, REGEX_NUMERO_EMPRESA, REGIMES, UFS, normalizarNumeroEmpresa, type Regime } from '../../../../shared/dominio';
+import { normalizarTelefone, telefoneValido } from '../../../../shared/telefone';
+import { grupoPorExtenso, lerGrupoDaPlanilha } from '../../../../shared/grupo';
 import { auditar } from '../auditoria/auditoria.service';
 import { montarBusca } from './empresas.service';
 import { vincularSolicitacoesOrfas } from '../vinculos/vinculos.service';
@@ -32,6 +34,8 @@ export const COLUNAS = [
   { chave: 'municipio', titulo: 'municipio', obrigatoria: true, exemplo: 'São Luís' },
   { chave: 'inscricaoEstadual', titulo: 'inscricao_estadual', obrigatoria: false, exemplo: '' },
   { chave: 'inscricaoMunicipal', titulo: 'inscricao_municipal', obrigatoria: false, exemplo: '' },
+  // D316 — telefone da empresa (opcional; em branco = não altera; inválido = aviso, e o resto da linha segue)
+  { chave: 'telefone', titulo: 'telefone', obrigatoria: false, exemplo: '(98) 3222-0000' },
   { chave: 'responsavelEmail', titulo: 'responsavel_email', obrigatoria: false, exemplo: 'fiscal@gcf.com.br' },
   { chave: 'grupo', titulo: 'grupo', obrigatoria: false, exemplo: 'Grupo Exemplo' },
   { chave: 'ativa', titulo: 'ativa', obrigatoria: false, exemplo: 'sim' },
@@ -64,6 +68,14 @@ export function fontePlanilha(conteudo: Buffer, nomeArquivo: string): FonteEmpre
   return { nome: `planilha:${nomeArquivo}`, ler: () => lerPlanilha(conteudo, nomeArquivo) };
 }
 
+interface GrupoDaLinha {
+  id?: string;
+  nome: string;
+  numero: number | null;
+  /** O grupo já existe sem número e a planilha trouxe um ("G54 - Nome"): a confirmação grava */
+  gravarNumero?: boolean;
+}
+
 export interface LinhaValidada {
   linha: number;
   cnpj: string;
@@ -85,7 +97,10 @@ export interface LinhaValidada {
     inscricaoEstadual: string | null;
     inscricaoMunicipal: string | null;
     responsavelFiscalId: string | null;
-    grupoNome: string | null;
+    /** D314 — grupo já resolvido: `id` quando existe; sem `id`, é criado na confirmação. Ausente = não altera */
+    grupo?: GrupoDaLinha;
+    /** D316 — telefone (só os dígitos): ausente = não altera */
+    telefone?: string;
     ativa: boolean;
     /** Preferência de entrega: ausente = não altera */
     preferencia?: { preferenciaEntregaTipo: PreferenciaEntrega; preferenciaEntregaValor: number | null };
@@ -145,7 +160,7 @@ function chaveDoCabecalho(h: string): Chave | null {
   const n = normalizarBusca(h).replace(/[\s-]+/g, '_');
   const achada = COLUNAS.find((c) => c.titulo === n || normalizarBusca(c.chave) === n.replace(/_/g, ''));
   if (achada) return achada.chave;
-  const sinonimos: Record<string, Chave> = { razao: 'razaoSocial', fantasia: 'nomeFantasia', cidade: 'municipio', ie: 'inscricaoEstadual', im: 'inscricaoMunicipal', responsavel: 'responsavelEmail', regime_tributario: 'regime' };
+  const sinonimos: Record<string, Chave> = { razao: 'razaoSocial', fantasia: 'nomeFantasia', cidade: 'municipio', ie: 'inscricaoEstadual', im: 'inscricaoMunicipal', responsavel: 'responsavelEmail', regime_tributario: 'regime', fone: 'telefone', tel: 'telefone', celular: 'telefone', telefone_empresa: 'telefone', grupo_empresarial: 'grupo', numero_grupo: 'grupo' };
   return sinonimos[n] ?? null;
 }
 
@@ -165,6 +180,74 @@ export async function lerPlanilha(conteudo: Buffer, nomeArquivo: string): Promis
   });
 }
 
+/**
+ * D314 — coluna "grupo" da planilha: nome exato de um grupo, número ("G54") ou os dois ("G54 - Grupo Exemplo").
+ * O nome exato vem primeiro (há grupos cadastrados cujo nome termina em número). Número sozinho que não existe é erro:
+ * criar um grupo sem saber o nome dele deixaria o cadastro errado. Grupo existente nunca é renomeado nem renumerado.
+ */
+function criarResolvedorDeGrupo(existentes: { id: string; nome: string; numero: number | null }[], linhas: LinhaBruta[]) {
+  const grupos = existentes.map(({ id, nome, numero }) => ({ id, nome, numero }));
+  const porNome = new Map(grupos.map((g) => [normalizarBusca(g.nome), g]));
+  const porNumero = new Map(grupos.filter((g) => g.numero).map((g) => [g.numero!, g]));
+  // Grupos que a própria planilha cria: "G60 - Novo" numa linha vale para "G60" e "Novo" nas outras
+  const novos = new Map<string, number | null>();
+  for (const l of linhas) {
+    const { numero, nome } = lerGrupoDaPlanilha(l.grupo ?? '');
+    if (!nome || porNome.has(normalizarBusca(nome)) || (numero && porNumero.has(numero))) continue;
+    const chave = normalizarBusca(nome);
+    novos.set(chave, novos.get(chave) ?? numero);
+  }
+  const nomeNovo = new Map<number, string>();
+  for (const l of linhas) {
+    const { numero, nome } = lerGrupoDaPlanilha(l.grupo ?? '');
+    if (numero && nome && novos.get(normalizarBusca(nome)) === numero && !nomeNovo.has(numero)) nomeNovo.set(numero, nome);
+  }
+  /** Dois grupos da planilha não podem ficar com o mesmo número: vale o primeiro, o outro é erro na linha */
+  const numeroDeOutro = (numero: number | null, nome: string) => {
+    if (!numero) return false;
+    const dono = nomeNovo.get(numero);
+    if (!dono) nomeNovo.set(numero, nome);
+    return !!dono && normalizarBusca(dono) !== normalizarBusca(nome);
+  };
+  const repetido = (texto: string) => `Número de grupo repetido na planilha: ${texto.trim().slice(0, 80)}`;
+
+  return (texto: string, erros: string[], avisos: string[]): GrupoDaLinha | undefined => {
+    const inteiro = porNome.get(normalizarBusca(texto));
+    if (inteiro) return inteiro;
+    const { numero, nome } = lerGrupoDaPlanilha(texto);
+    if (!numero && !nome) return undefined;
+    const doNumero = numero ? porNumero.get(numero) : undefined;
+    if (doNumero) {
+      if (nome && normalizarBusca(nome) !== normalizarBusca(doNumero.nome)) avisos.push(`O grupo G${numero} está cadastrado como "${doNumero.nome}": vale o cadastro`);
+      return doNumero;
+    }
+    if (!nome) {
+      const doMesmoArquivo = nomeNovo.get(numero!);
+      if (doMesmoArquivo) return { nome: doMesmoArquivo, numero };
+      erros.push(`Grupo G${numero} não cadastrado: informe também o nome (ex.: G${numero} - Grupo Exemplo)`);
+      return undefined;
+    }
+    const doNome = porNome.get(normalizarBusca(nome));
+    if (doNome) {
+      if (numero && doNome.numero) {
+        erros.push(`O grupo ${grupoPorExtenso(doNome)} já tem outro número: a planilha trouxe G${numero}`);
+        return undefined;
+      }
+      if (numeroDeOutro(numero, nome)) {
+        erros.push(repetido(texto));
+        return undefined;
+      }
+      return { ...doNome, numero: numero ?? doNome.numero, gravarNumero: !!numero };
+    }
+    const numeroNovo = novos.get(normalizarBusca(nome)) ?? null;
+    if ((numero && numeroNovo !== numero) || numeroDeOutro(numeroNovo, nome)) {
+      erros.push(repetido(texto));
+      return undefined;
+    }
+    return { nome, numero: numeroNovo };
+  };
+}
+
 export interface ContextoImportacao {
   /** Usuário pode autorizar divisão de grupo (Administrador) */
   podeDividir: boolean;
@@ -181,6 +264,8 @@ export async function validarLinhas(linhas: LinhaBruta[], ctx: ContextoImportaca
   const numeros = linhas.map((l) => normalizarNumeroEmpresa(l.numero)).filter((n): n is string => !!n);
   const donoDoNumero = new Map((await prisma.empresa.findMany({ where: { numero: { in: numeros } }, select: { numero: true, cnpj: true, razaoSocial: true } })).map((e) => [e.numero!, e]));
   const numerosVistos = new Map<string, number>();
+  const gruposExistentes = await prisma.grupoEmpresarial.findMany({ select: { id: true, nome: true, numero: true, responsavelFiscalId: true } });
+  const resolverGrupo = criarResolvedorDeGrupo(gruposExistentes, linhas);
 
   const validadas = linhas.map((l, i): LinhaValidada => {
     const linha = i + 2; // +1 cabeçalho, +1 base 1
@@ -225,6 +310,12 @@ export async function validarLinhas(linhas: LinhaBruta[], ctx: ContextoImportaca
     if (contatos.invalidos.length) erros.push(`E-mail(s) de contato inválido(s): ${contatos.invalidos.slice(0, 5).join(', ')}`);
     else if (contatos.emails.length > MAX_EMAILS_CONTATO) erros.push(`No máximo ${MAX_EMAILS_CONTATO} e-mails de contato por empresa`);
 
+    // D316 — telefone fora do padrão não derruba a linha: avisa e deixa como está no cadastro
+    const telefone = normalizarTelefone(l.telefone);
+    const telefoneOk = !!telefone && telefoneValido(telefone);
+    if ((l.telefone ?? '').trim() && !telefoneOk) avisos.push(`Telefone "${(l.telefone ?? '').trim().slice(0, 40)}" inválido: não será gravado (use DDD + número, ex.: (98) 3222-0000)`);
+    const grupo = resolverGrupo(l.grupo ?? '', erros, avisos);
+
     const acao: LinhaValidada['acao'] = erros.length ? 'ERRO' : existentes.has(cnpj) ? 'ATUALIZAR' : 'CRIAR';
     return {
       linha,
@@ -248,7 +339,8 @@ export async function validarLinhas(linhas: LinhaBruta[], ctx: ContextoImportaca
               inscricaoEstadual: (l.inscricaoEstadual ?? '').trim() || null,
               inscricaoMunicipal: (l.inscricaoMunicipal ?? '').trim() || null,
               responsavelFiscalId,
-              grupoNome: (l.grupo ?? '').trim() || null,
+              ...(telefoneOk ? { telefone: telefone! } : {}),
+              ...(grupo ? { grupo } : {}),
               ativa,
               ...(preferencia ? { preferencia } : {}),
               ...(preferenciaObservacao ? { preferenciaObservacao } : {}),
@@ -271,15 +363,14 @@ export async function validarLinhas(linhas: LinhaBruta[], ctx: ContextoImportaca
 
   // ── Responsabilidade por grupo (Bloco 1) ──
   // Responsável efetivo: o da planilha; sem ele, o atual (atualização) ou o do grupo (empresa nova).
-  const gruposExistentes = await prisma.grupoEmpresarial.findMany({ select: { id: true, nome: true, responsavelFiscalId: true } });
-  const grupoPorNome = new Map(gruposExistentes.map((g) => [normalizarBusca(g.nome), g]));
+  const grupoPorId = new Map(gruposExistentes.map((g) => [g.id, g]));
   const porCnpj = new Map(existentesLista.map((e) => [e.cnpj, e]));
   const mudancas: MudancaResponsavel[] = [];
   for (const v of validadas) {
     if (!v.dados) continue;
     const atual = porCnpj.get(v.dados.cnpj);
-    const grupo = v.dados.grupoNome ? grupoPorNome.get(normalizarBusca(v.dados.grupoNome)) : undefined;
-    const novoGrupoId = v.dados.grupoNome ? (grupo?.id ?? null) : (atual?.grupoId ?? null);
+    const grupo = v.dados.grupo?.id ? grupoPorId.get(v.dados.grupo.id) : undefined;
+    const novoGrupoId = v.dados.grupo ? (grupo?.id ?? null) : (atual?.grupoId ?? null);
     if (!atual && !v.dados.responsavelFiscalId && grupo?.responsavelFiscalId) v.dados.responsavelFiscalId = grupo.responsavelFiscalId;
     mudancas.push({
       empresaId: atual?.id ?? null,
@@ -346,19 +437,22 @@ export async function importarDeFonte(req: Request | undefined, fonte: FonteEmpr
   }
   const nome = fonte.nome;
   const validas = linhas.filter((l) => l.dados);
-  const grupos = new Map<string, string>();
-  for (const g of await prisma.grupoEmpresarial.findMany()) grupos.set(normalizarBusca(g.nome), g.id);
+  /** Grupos criados nesta importação, para as linhas seguintes do mesmo grupo */
+  const gruposNovos = new Map<string, string>();
 
   let criadas = 0;
   let atualizadas = 0;
   const comPreferencia = new Set<string>();
   for (const l of validas) {
-    const { grupoNome, preferencia, preferenciaObservacao, emailsContato, ...d } = l.dados!;
+    const { grupo, preferencia, preferenciaObservacao, emailsContato, ...d } = l.dados!;
     let grupoId: string | null | undefined = undefined;
-    if (grupoNome) {
-      const chave = normalizarBusca(grupoNome);
-      if (!grupos.has(chave)) grupos.set(chave, (await prisma.grupoEmpresarial.create({ data: { nome: grupoNome } })).id);
-      grupoId = grupos.get(chave);
+    if (grupo?.id) {
+      grupoId = grupo.id;
+      if (grupo.gravarNumero) await prisma.grupoEmpresarial.update({ where: { id: grupo.id }, data: { numero: grupo.numero } });
+    } else if (grupo) {
+      const chave = normalizarBusca(grupo.nome);
+      if (!gruposNovos.has(chave)) gruposNovos.set(chave, (await prisma.grupoEmpresarial.create({ data: { nome: grupo.nome, numero: grupo.numero } })).id);
+      grupoId = gruposNovos.get(chave);
     }
     const existente = await prisma.empresa.findUnique({ where: { cnpj: d.cnpj }, select: { id: true, responsavelFiscalId: true, numero: true } });
     const dados = {
@@ -420,7 +514,8 @@ export async function gerarModelo(formato: 'xlsx' | 'csv'): Promise<Buffer> {
     ['• Colunas obrigatórias: cnpj, razao_social, regime, uf, municipio.'],
     ['• regime: Simples Nacional, Lucro Presumido, Lucro Real ou MEI.'],
     ['• responsavel_email: e-mail de um usuário da equipe GCF (opcional).'],
-    ['• grupo: nome do grupo empresarial (criado automaticamente se não existir).'],
+    ['• telefone: telefone da empresa com DDD, fixo ou celular (opcional). Em branco = não altera; fora do padrão, a linha entra sem o telefone e a prévia avisa.'],
+    ['• grupo: número ou nome do grupo empresarial. "G54" usa o grupo já cadastrado com esse número; um nome novo ("Grupo Exemplo") ou "G54 - Grupo Exemplo" cria o grupo, se ele não existir.'],
     ['• ativa: sim/não (padrão: sim).'],
     ['• Preferência de entrega (opcional, no máximo uma): receber_ate_dia (1 a 31), receber_dias_antes_vencimento (1 a 60) ou receber_primeiro_dia_util (sim). Em branco = não altera a preferência atual.'],
     ['• preferencia_observacao: observação livre sobre a preferência de entrega.'],

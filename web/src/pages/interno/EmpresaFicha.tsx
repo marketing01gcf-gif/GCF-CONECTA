@@ -4,10 +4,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Pencil, Ticket } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useAuth } from '../../auth/AuthContext';
-import { formatarCnpj, formatarData, formatarDataHora } from '../../lib/formato';
+import { formatarCnpj, formatarData, formatarDataHora, formatarTelefone } from '../../lib/formato';
 import { descreverPreferencia, ROTULO_ORIGEM_DATA_RECOMENDADA, ROTULO_PERFIL_EXTERNO, ROTULO_REGIME, type PerfilExterno } from '@shared/dominio';
 import { Abas, Alerta, Badge, Botao, CabecalhoPagina, Cartao, Carregando, EstadoErro, EstadoVazio, ItemDefinicao, SemMoldura, TabelaResponsiva, useToast } from '../../components/ui';
 import { BadgeStatusVinculo } from '../../components/status';
+import { SiglaGrupo } from '../../components/grupo';
 import { FormEmpresa, type EmpresaInterna } from './Empresas';
 import { ModalAcaoVinculo, ModalConvite, type VinculoInterno } from './Vinculos';
 import { Auditoria } from './Auditoria';
@@ -88,14 +89,17 @@ export function EmpresaFicha() {
           {/* Razão social, CNPJ, regime, inscrições, município/UF e responsável fiscal ficam no cabeçalho da ficha (sem repetir aqui) */}
           <dl className={gestao ? 'grid grid-cols-2 gap-4 sm:grid-cols-3' : 'grid gap-4 sm:grid-cols-3'}>
             <ItemDefinicao rotulo="Nome fantasia">{e.nomeFantasia ?? '—'}</ItemDefinicao>
-            <ItemDefinicao rotulo="Grupo empresarial">
-              {e.grupo ? (
-                <Link to={`/interno/grupos/${e.grupo.id}`} className="link">
-                  {e.grupo.nome}
-                </Link>
+            <ItemDefinicao rotulo="Telefone">
+              {e.telefone ? (
+                <a href={`tel:+55${e.telefone}`} className="link whitespace-nowrap" data-testid="ficha-telefone">
+                  {formatarTelefone(e.telefone)}
+                </a>
               ) : (
-                '—'
+                <span data-testid="ficha-telefone">—</span>
               )}
+            </ItemDefinicao>
+            <ItemDefinicao rotulo="Grupo empresarial">
+              {e.grupo ? <SiglaGrupo grupo={e.grupo} para={`/interno/grupos/${e.grupo.id}`} /> : '—'}
             </ItemDefinicao>
             <ItemDefinicao rotulo="Responsável do grupo">{e.grupo ? (e.grupo.responsavelFiscal?.nome ?? 'não definido') : '—'}</ItemDefinicao>
             <ItemDefinicao rotulo="Cadastrada em">{formatarData(e.criadoEm)}</ItemDefinicao>

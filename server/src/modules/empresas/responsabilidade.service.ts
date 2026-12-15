@@ -583,6 +583,8 @@ export function historicoGrupo(grupoId: string) {
 export interface ResumoGrupo {
   id: string;
   nome: string;
+  /** D314 — "G54" nas telas da equipe; null = ainda sem número */
+  numero: number | null;
   responsavelFiscal: { id: string; nome: string } | null;
   empresas: number;
   /** Responsáveis distintos entre o grupo e as empresas ativas */
@@ -616,6 +618,7 @@ export async function resumoGrupos(f: { divididos?: boolean; somenteCarteiraDe?:
       return {
         id: g.id,
         nome: g.nome,
+        numero: g.numero,
         responsavelFiscal: g.responsavelFiscal,
         empresas: g.empresas.length,
         responsaveis: proprio ? [{ ...proprio, empresas: ativas }] : [],
@@ -638,6 +641,7 @@ export async function resumoGrupos(f: { divididos?: boolean; somenteCarteiraDe?:
     return {
       id: g.id,
       nome: g.nome,
+      numero: g.numero,
       responsavelFiscal: g.responsavelFiscal,
       empresas: g.empresas.length,
       responsaveis,

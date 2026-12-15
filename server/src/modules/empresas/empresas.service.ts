@@ -5,6 +5,7 @@ import { erro } from '../../lib/erros';
 import { normalizarBusca } from '../../lib/texto';
 import { cnpjValido, normalizarCnpj } from '../../../../shared/cnpj';
 import type { Regime } from '../../../../shared/dominio';
+import { numeroDoGrupoNaBusca } from '../../../../shared/grupo';
 import { auditar } from '../auditoria/auditoria.service';
 import { filtroCarteira } from '../acesso/acesso.service';
 import { vincularSolicitacoesOrfas } from '../vinculos/vinculos.service';
@@ -37,6 +38,8 @@ export interface DadosEmpresa {
   municipio: string;
   inscricaoEstadual?: string | null;
   inscricaoMunicipal?: string | null;
+  /** D316 — telefone (só os dígitos, com DDD) */
+  telefone?: string | null;
   ativa?: boolean;
   responsavelFiscalId?: string | null;
   grupoId?: string | null;
@@ -70,14 +73,20 @@ export async function exigirNumeroLivre(numero: string | null | undefined, empre
   if (outra && outra.id !== empresaId) throw erro.conflito(`O número ${numero} já é da empresa ${outra.razaoSocial}.`);
 }
 
-/** Filtro de busca por razão social, nome fantasia ou CNPJ (com ou sem máscara). */
+/**
+ * Filtro de busca por número, razão social, nome fantasia ou CNPJ (com ou sem máscara). D313/D314: "G54" (ou "grupo 54")
+ * traz as empresas do grupo 54, e o nome exato do grupo também vale — é o que a sugestão de um grupo sem número preenche.
+ */
 export function filtroBuscaEmpresa(busca?: string): Prisma.EmpresaWhereInput {
   if (!busca) return {};
   const t = normalizarBusca(busca);
   const semMascara = normalizarCnpj(busca);
+  const grupo = numeroDoGrupoNaBusca(busca);
   return {
     OR: [
       { busca: { contains: t } },
+      ...(grupo ? [{ grupo: { numero: Number(grupo) } }] : []),
+      { grupo: { nome: busca.trim() } },
       ...(semMascara.length >= 3 && semMascara !== t.toUpperCase() ? [{ cnpj: { contains: semMascara } }] : []),
     ],
   };
@@ -94,6 +103,69 @@ export async function validarReferencias(dados: Partial<DadosEmpresa>) {
   }
 }
 
+const LIMITE_SUGESTOES_EMPRESA = 8;
+const LIMITE_SUGESTOES_GRUPO = 4;
+
+/**
+ * D313 — sugestões enquanto a pessoa digita (a partir de 2 caracteres). O Fiscal só recebe empresas da carteira dele e
+ * grupos com empresa da carteira (a contagem também é só dela): a sugestão nunca mostra mais do que a lista mostraria.
+ */
+export async function sugerirEmpresas(texto: string, usuarioId: string, visualizaTudo: boolean) {
+  const busca = texto.trim();
+  if (busca.length < 2) return { empresas: [], grupos: [] };
+  const carteira = filtroCarteira(usuarioId, visualizaTudo);
+  const t = normalizarBusca(busca);
+  const digitos = /^\d{1,5}$/.test(busca) ? String(Number(busca)) : null;
+  const doGrupo = numeroDoGrupoNaBusca(busca) ?? digitos;
+
+  const [candidatas, gruposVisiveis] = await Promise.all([
+    prisma.empresa.findMany({
+      where: { AND: [carteira, filtroBuscaEmpresa(busca)] },
+      select: { id: true, numero: true, razaoSocial: true, nomeFantasia: true, cnpj: true, ativa: true, busca: true, grupo: { select: { id: true, numero: true, nome: true } } },
+      orderBy: { razaoSocial: 'asc' },
+      take: 200,
+    }),
+    prisma.grupoEmpresarial.findMany({
+      where: { empresas: { some: carteira } },
+      select: { id: true, numero: true, nome: true, _count: { select: { empresas: { where: carteira } } } },
+    }),
+  ]);
+
+  // Primeiro o número exato, depois quem começa com o texto, depois o começo de uma palavra e por fim o resto
+  const peso = (e: (typeof candidatas)[number]) => {
+    if (e.numero && e.numero.toUpperCase() === busca.toUpperCase()) return 0;
+    if (normalizarBusca(e.razaoSocial).startsWith(t) || normalizarBusca(e.nomeFantasia).startsWith(t)) return 1;
+    return ` ${e.busca}`.includes(` ${t}`) ? 2 : 3;
+  };
+  const empresas = candidatas
+    .map((e) => ({ e, p: peso(e) + (e.ativa ? 0 : 10) }))
+    .sort((a, b) => a.p - b.p)
+    .slice(0, LIMITE_SUGESTOES_EMPRESA)
+    .map(({ e: { busca: _busca, ...e } }) => e);
+
+  const grupos = gruposVisiveis
+    .filter((g) => (doGrupo && g.numero && String(g.numero).startsWith(doGrupo)) || normalizarBusca(g.nome).includes(t))
+    .sort((a, b) => Number(String(b.numero) === doGrupo) - Number(String(a.numero) === doGrupo) || compararGrupos(a, b))
+    .slice(0, LIMITE_SUGESTOES_GRUPO)
+    .map((g) => ({ id: g.id, numero: g.numero, nome: g.nome, empresas: g._count.empresas }));
+  return { empresas, grupos };
+}
+
+/**
+ * D317 — empresas por responsável fiscal, para o filtro "Responsável". Traz os fiscais ativos (mesmo sem empresa) e quem
+ * mais tiver empresa na carteira; `semResponsavel` conta as que não têm ninguém.
+ */
+export async function empresasPorResponsavel(ativa?: boolean) {
+  const contagem = await prisma.empresa.groupBy({ by: ['responsavelFiscalId'], where: ativa === undefined ? {} : { ativa }, _count: { _all: true } });
+  const porId = new Map(contagem.map((c) => [c.responsavelFiscalId, c._count._all]));
+  const pessoas = await prisma.usuario.findMany({
+    where: { OR: [{ tipo: 'INTERNO', perfilInterno: 'FISCAL', status: 'ATIVO' }, { id: { in: [...porId.keys()].filter((x): x is string => !!x) } }] },
+    select: { id: true, nome: true },
+    orderBy: { nome: 'asc' },
+  });
+  return { responsaveis: pessoas.map((p) => ({ ...p, empresas: porId.get(p.id) ?? 0 })), semResponsavel: porId.get(null) ?? 0 };
+}
+
 export async function listarEmpresas(
   f: { busca?: string; regime?: string; ativa?: boolean; grupoId?: string; semGrupo?: boolean; responsavelId?: string; minhaCarteira?: boolean; agrupar?: boolean; pagina: number; porPagina: number },
   usuario: { id: string },
@@ -107,11 +179,11 @@ export async function listarEmpresas(
       f.ativa !== undefined ? { ativa: f.ativa } : {},
       // D261 — filtro "Grupo": um grupo ou "Sem grupo"
       f.semGrupo ? { grupoId: null } : f.grupoId ? { grupoId: f.grupoId } : {},
-      f.responsavelId ? { responsavelFiscalId: f.responsavelId } : {},
+      f.responsavelId ? { responsavelFiscalId: f.responsavelId === 'sem' ? null : f.responsavelId } : {},
     ],
   };
   const include = {
-    grupo: { select: { id: true, nome: true } },
+    grupo: { select: { id: true, nome: true, numero: true } },
     responsavelFiscal: { select: { id: true, nome: true } },
     _count: { select: { vinculos: { where: { status: 'APROVADO' } } } },
   } satisfies Prisma.EmpresaInclude;
@@ -126,18 +198,24 @@ export async function listarEmpresas(
   return { itens, total, pagina: f.pagina, porPagina: f.porPagina };
 }
 
+const comparar = new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true }).compare;
+
+/** D314 — ordem dos grupos: pelo número (G12, G54…); os que ainda não têm número vêm depois, pelo nome. */
+export function compararGrupos(a: { id: string; nome: string; numero: number | null }, b: { id: string; nome: string; numero: number | null }) {
+  return (a.numero ?? Infinity) - (b.numero ?? Infinity) || comparar(a.nome, b.nome) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+}
+
 /**
- * Lista agrupada por grupo empresarial: grupos em ordem alfabética, "Sem grupo" por último e, dentro de cada um,
+ * Lista agrupada por grupo empresarial: grupos na ordem de `compararGrupos`, "Sem grupo" por último e, dentro de cada um,
  * razão social. A ordem é montada com uma consulta leve (id, nome e grupo de todas as empresas do filtro) e só a
  * página pedida é carregada inteira. `grupos` traz, para cada grupo que aparece na página, o total de empresas do
  * filtro nesse grupo (o cabeçalho mostra o total, mesmo quando o grupo continua na página seguinte).
  */
 async function listarAgrupadas(where: Prisma.EmpresaWhereInput, include: Prisma.EmpresaInclude, pagina: number, porPagina: number) {
-  const leves = await prisma.empresa.findMany({ where, select: { id: true, razaoSocial: true, grupoId: true, grupo: { select: { nome: true } } } });
-  const comparar = new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true }).compare;
+  const leves = await prisma.empresa.findMany({ where, select: { id: true, razaoSocial: true, grupoId: true, grupo: { select: { id: true, nome: true, numero: true } } } });
   leves.sort((a, b) => {
     if (!a.grupo !== !b.grupo) return a.grupo ? -1 : 1;
-    const g = a.grupo && b.grupo ? comparar(a.grupo.nome, b.grupo.nome) || (a.grupoId! < b.grupoId! ? -1 : a.grupoId! > b.grupoId! ? 1 : 0) : 0;
+    const g = a.grupo && b.grupo ? compararGrupos(a.grupo, b.grupo) : 0;
     return g || comparar(a.razaoSocial, b.razaoSocial);
   });
   const totais = new Map<string | null, number>();
@@ -146,10 +224,10 @@ async function listarAgrupadas(where: Prisma.EmpresaWhereInput, include: Prisma.
   const linhas = await prisma.empresa.findMany({ where: { id: { in: ids } }, include });
   const porId = new Map(linhas.map((e) => [e.id, e]));
   const itens = ids.map((id) => porId.get(id)!).filter(Boolean);
-  const grupos: { id: string | null; nome: string; total: number }[] = [];
+  const grupos: { id: string | null; nome: string; numero: number | null; total: number }[] = [];
   for (const e of leves.slice((pagina - 1) * porPagina, pagina * porPagina)) {
     if (grupos.some((g) => g.id === e.grupoId)) continue;
-    grupos.push({ id: e.grupoId, nome: e.grupo?.nome ?? 'Sem grupo', total: totais.get(e.grupoId) ?? 0 });
+    grupos.push({ id: e.grupoId, nome: e.grupo?.nome ?? 'Sem grupo', numero: e.grupo?.numero ?? null, total: totais.get(e.grupoId) ?? 0 });
   }
   return { itens, total: leves.length, pagina, porPagina, grupos };
 }
@@ -158,7 +236,7 @@ export async function obterEmpresa(id: string) {
   const e = await prisma.empresa.findUnique({
     where: { id },
     include: {
-      grupo: { select: { id: true, nome: true, responsavelFiscal: { select: { id: true, nome: true } } } },
+      grupo: { select: { id: true, nome: true, numero: true, responsavelFiscal: { select: { id: true, nome: true } } } },
       responsavelFiscal: { select: { id: true, nome: true, email: true } },
       vinculos: {
         include: { usuario: { select: { id: true, nome: true, email: true, telefone: true, status: true, ultimoAcesso: true } } },
@@ -299,8 +377,14 @@ export async function listarGrupos(f: { divididos?: boolean; somenteCarteiraDe?:
   return resumoGrupos(f);
 }
 
-/** Cria/renomeia o grupo e (opcionalmente) define as empresas que fazem parte dele. */
-export async function salvarGrupo(req: Request, id: string | null, nome: string, empresaIds?: string[], divisao: PedidoDivisao = {}) {
+/** Cria/renomeia o grupo, define o número dele (D314) e, opcionalmente, as empresas que fazem parte. */
+export async function salvarGrupo(req: Request, id: string | null, dados: { nome: string; numero?: number | null; empresaIds?: string[] }, divisao: PedidoDivisao = {}) {
+  const { nome, numero } = dados;
+  let { empresaIds } = dados;
+  if (numero) {
+    const outro = await prisma.grupoEmpresarial.findUnique({ where: { numero }, select: { id: true, nome: true } });
+    if (outro && outro.id !== id) throw erro.conflito(`O número G${numero} já é do grupo ${outro.nome}.`);
+  }
   let decisao: DecisaoConflito = { tipo: 'NENHUM' };
   let anteriores: { id: string; responsavelFiscalId: string | null; grupoId: string | null }[] = [];
   let emConflito = new Set<string>();
@@ -323,7 +407,7 @@ export async function salvarGrupo(req: Request, id: string | null, nome: string,
   }
   const motivoDivisao = motivoDaExcecao(decisao);
   const grupo = await prisma.$transaction(async (tx) => {
-    const g = id ? await tx.grupoEmpresarial.update({ where: { id }, data: { nome } }) : await tx.grupoEmpresarial.create({ data: { nome } });
+    const g = id ? await tx.grupoEmpresarial.update({ where: { id }, data: { nome, numero } }) : await tx.grupoEmpresarial.create({ data: { nome, numero } });
     if (empresaIds) {
       const saindo = await tx.empresa.findMany({ where: { grupoId: g.id, id: { notIn: empresaIds } }, select: { id: true, responsavelFiscalId: true } });
       await tx.empresa.updateMany({ where: { id: { in: saindo.map((e) => e.id) } }, data: { grupoId: null } });
@@ -341,7 +425,7 @@ export async function salvarGrupo(req: Request, id: string | null, nome: string,
     }
     return g;
   });
-  await auditar({ req, acao: id ? 'grupo.atualizado' : 'grupo.criado', entidade: 'GrupoEmpresarial', entidadeId: grupo.id, depois: { nome, empresaIds, decisao: decisao.tipo, motivoDivisao } });
+  await auditar({ req, acao: id ? 'grupo.atualizado' : 'grupo.criado', entidade: 'GrupoEmpresarial', entidadeId: grupo.id, depois: { nome, ...(numero !== undefined ? { numero } : {}), empresaIds, decisao: decisao.tipo, motivoDivisao } });
   return grupo;
 }
 

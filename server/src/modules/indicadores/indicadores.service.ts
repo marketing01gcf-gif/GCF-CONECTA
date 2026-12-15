@@ -3,6 +3,7 @@ import { prisma } from '../../lib/prisma';
 import { diasEntre, hoje } from '../../lib/datas';
 import { chaveCompetencia, rotuloCompetencia } from '../../../../shared/dominio';
 import { motivoAtraso } from '../rotinas/atraso';
+import { filtroResponsavelRotina } from '../acesso/acesso.service';
 
 /**
  * Indicadores da operação fiscal (por competência, com filtros por rotina e responsável).
@@ -41,13 +42,14 @@ async function calcular(competenciaId: string, f: Filtros) {
   const where: Prisma.RotinaCompetenciaWhereInput = {
     competenciaId,
     ...(f.tipoRotinaId ? { tipoRotinaId: f.tipoRotinaId } : {}),
-    ...(f.responsavelId ? { responsavelId: f.responsavelId } : {}),
+    ...(f.responsavelId ? filtroResponsavelRotina(f.responsavelId) : {}),
   };
   const rotinas = await prisma.rotinaCompetencia.findMany({
     where,
     select: {
       status: true,
       responsavelId: true,
+      empresa: { select: { responsavelFiscalId: true } },
       tipoRotinaId: true,
       inicioPrevisto: true,
       prazoInterno: true,
@@ -274,7 +276,8 @@ export async function indicadores(f: Filtros) {
     }
     return m;
   };
-  const porResp = agrupar((l) => l.responsavelId);
+  // D317 — a mesma regra do filtro: o responsável da rotina ou, sem ele, o da empresa
+  const porResp = agrupar((l) => l.responsavelId ?? l.empresa.responsavelFiscalId);
   const porTipo = agrupar((l) => l.tipoRotinaId);
   const [usuarios, tipos] = await Promise.all([
     prisma.usuario.findMany({ where: { id: { in: [...porResp.keys()].filter((k) => k !== '—') } }, select: { id: true, nome: true } }),
