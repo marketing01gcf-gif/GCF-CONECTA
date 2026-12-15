@@ -313,7 +313,7 @@ export function Empresas() {
           <>
             <BuscaEmpresas
               className={cx('w-full', gestao ? 'sm:w-72' : 'sm:w-96')}
-              placeholder="Nome, CNPJ, número ou grupo (G54)"
+              placeholder="Nome, CNPJ, nº ou grupo (G54)"
               valor={busca}
               aoMudar={mudarBusca}
               // Aqui o grupo tem filtro próprio: a sugestão "G54" escolhe o filtro em vez de virar texto
