@@ -36,6 +36,12 @@ export const ENTREGA_VISIVEL_AO_CLIENTE = { canceladaEm: null, disponibilizadaEm
 /** Bloco 8.6 — visível ao cliente e ainda não aberta (nem visualizada nem baixada); substituída não conta. Ver `documentoNovo`. */
 export const ENTREGA_NOVA_AO_CLIENTE = { ...ENTREGA_VISIVEL_AO_CLIENTE, visualizadaEm: null, baixadaEm: null, substituidaEm: null } as const;
 
+/**
+ * D331 — publicada, válida e sem confirmação de recebimento de ninguém da empresa. Inclui a que o cliente nem abriu: só se
+ * confirma o que já foi aberto (D244).
+ */
+export const ENTREGA_NAO_CONFIRMADA = { ...ENTREGA_VISIVEL_AO_CLIENTE, substituidaEm: null, confirmacoes: { none: {} } } as const;
+
 function nomeRotina(r: { tipoRotina: { nome: string }; rotinaEmpresa: { descricao: string | null } }) {
   return r.rotinaEmpresa.descricao ? `${r.tipoRotina.nome} — ${r.rotinaEmpresa.descricao}` : r.tipoRotina.nome;
 }

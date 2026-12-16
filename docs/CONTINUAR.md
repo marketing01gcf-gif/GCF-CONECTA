@@ -2,7 +2,7 @@
 
 Para: quem for retomar o GCF Conecta em outro computador, sem a conversa anterior com o Claude Code. Leia junto com o [`CLAUDE.md`](../CLAUDE.md) da raiz, que tem as regras.
 
-Atualizado em 16/12/2026 (visual azul, D326–D329, e testes com data fixa, D330).
+Atualizado em 16/12/2026 (visual azul, D326–D329; testes com data fixa, D330; filtro "Não lidas pelo cliente", D331).
 
 ---
 
@@ -22,17 +22,18 @@ Atualizado em 16/12/2026 (visual azul, D326–D329, e testes com data fixa, D330
 - **Visual azul (15 e 16/12, D326–D329):** completo. A sessão de 15/12 caiu no meio (o VS Code foi fechado) e foi retomada em 16/12 sem refazer nada. Veja a seção 1c.
   - Nenhuma migration e nenhuma regra de negócio mudou.
   - Backup de antes: `backups-antes-visual-azul-15-12/dev.db`. Branch de segurança: `seguranca-antes-visual-azul-15-12` (commit `c41af65`).
+- **Filtro "Não lidas pelo cliente" no Painel (16/12, D331):** completo, em "Filtros" (Fiscal) e "Mais filtros" (Gestor e Administrador). Sem migration. Testes: `naoLidasCliente` (vitest) e o roteiro e2e 45 (prints 380 a 383). **Há 5 dúvidas de regra para confirmar:** veja a seção 3.
 - **O item 3 (Início novo do cliente) NÃO entrou.** As peças estão guardadas no branch `wip-cliente-10-12`, sem ligar nem testar. Veja a seção 2.
-- **Testes na última rodada (16/12/2026, com o relógio fixo da D330):** tudo passa.
+- **Testes na última rodada (16/12/2026, com o relógio fixo da D330 e o filtro da D331):** tudo passa.
 
   | Verificação | Resultado |
   |---|---|
   | `npm run typecheck` | sem erros |
-  | `npm test` (vitest) | 55 arquivos, **440 testes passam** (também com o computador simulado 31 dias à frente) |
-  | `npm run e2e` (Playwright) | 44 roteiros, **242 cenários passam** (cerca de 21 min) |
+  | `npm test` (vitest) | 56 arquivos, **450 testes passam** |
+  | `npm run e2e` (Playwright) | 45 roteiros, **246 cenários passam** (cerca de 22 min) |
   | `npm run contraste` | 253 pares, 0 abaixo do mínimo (126 no tema escuro, 127 no claro, AA) |
 
-- **Pacote de deploy:** gerado por `npm run pacote` em `pacote/` (fora do git). O mais recente é `pacote/gcf-conecta-0.1.0-2026-12-16.zip` (94 arquivos, 910 KB), conferido sem `.env`, bancos, `storage`, backups, prints e `amostras-das/`.
+- **Pacote de deploy:** gerado por `npm run pacote` em `pacote/` (fora do git). O mais recente é `pacote/gcf-conecta-0.1.0-2026-12-16.zip` (94 arquivos, 912 KB), conferido sem `.env`, bancos, `storage`, backups, prints e `amostras-das/`.
 - **Banco de demonstração:** `prisma/dev.db` **não foi recriado** em 11/12, 14/12, 15/12 nem 16/12. A migration de 14/12 (`20261214100000_telefone_empresa_numero_grupo`, só aditiva) foi aplicada com `migrate deploy`. Backups: `backups-antes-layout-processos-14-12/` (antes dela) e `backups-antes-retomada-11-12/`.
   - Backup de antes da área do Gestor (14/12): `backups-antes-simplificar-gestor-14-12/`.
   - Backups anteriores: `backups-antes-ajustes-10-12/`, `backups-antes-recriar-10-12/` e `backups-antes-confirmacao-leitura-10-12/`.
@@ -236,17 +237,23 @@ Repetições retiradas, como pedido na revisão:
 - O e2e `13-grupo-dividido` depende dos roteiros anteriores (o 01 monta as exceções do grupo). Ele passa na suíte completa e falha se rodar sozinho. Isso já era assim antes desta sessão.
 - O e2e `10-bloco-8-3-8-6` (cenário do selo "Novo") também depende dos anteriores. Rodando só ele, a rotina escolhida ainda tem a guia "Novo" do seed; abrir a rotina marca essa guia como vista, e o contador fica 1 abaixo do esperado. Na suíte completa, os roteiros anteriores já abriram essa guia. Conferido em 11/12: falha igual com e sem as mudanças do dia.
 - **As falhas de teste que dependiam do dia acabaram em 16/12 (D330).** O "hoje" dos testes é sempre 10/12/2026 (`e2e/relogio.cjs`). Conferido também com o computador simulado 31 dias à frente: o vitest passa inteiro. As datas que o próprio banco grava (`@default(now())`) continuam com o dia real: não compare uma delas com o "hoje" num teste.
+- **Filtro "Não lidas pelo cliente" (D331): dúvidas de regra para quem responde pelo projeto.** O filtro está pronto, e em cada ponto foi adotada a opção que não esconde pendência ou que segue uma regra já decidida:
+  1. **Várias pessoas na mesma empresa.** Basta **uma** confirmar, como na confirmação de recebimento (D244). A tela da rotina continua mostrando quem falta. Exigir todas deixaria a rotina na lista por causa de quem nunca entra no portal.
+  2. **Aviso marcado como lido pelo sino, sem "Li e estou ciente".** Continua na lista (D277). Só que a janela de entrada mostra apenas as não lidas, e depois disso o cliente **não tem mais onde confirmar** aquele aviso: a rotina só sai se outra pessoa da empresa confirmar. Decidir se a leitura pelo sino passa a valer ou se a tela Notificações ganha o "Li e estou ciente".
+  3. **Guia com recebimento confirmado, mas com o aviso dela sem "Li e estou ciente".** Continua na lista.
+  4. **Aviso de algo que já se resolveu** (guia cancelada ou substituída, documento já enviado). Continua na lista até alguém confirmar o aviso.
+  5. **Empresa sem usuário no portal.** A guia publicada fica na lista, porque ninguém a confirmou.
 - **Dois defeitos visuais antigos foram corrigidos só na área da gestão (D300)**, porque a do Fiscal não podia mudar. Nas telas dele, sobram cerca de 1.200 px vazios no fim de Divergências, e as duas abas da Conferência se encostam em 390 px. Para corrigir lá também, tire o `[data-area='gestao']` das regras `.cabecalho-fixo` e `[role='tab']` em `web/src/index.css`.
 - Fora do escopo, a pedido: PWA (é de outra pessoa), WhatsApp, integração direta com o gestor/Domínio, parcelamentos detalhados e monitor de consistência fiscal. Os dois últimos aparecem como "Em breve" no menu.
 
 - **Item 3 e os pontos do levantamento que ficaram para depois:** veja a seção 2.
 - **Auditoria de integração pausada em 10/12:** continua pausada (veja "Ajustes visuais (10/12, 16h)" na seção 2a).
 
-**Próximo passo sugerido:** conferir as telas novas no navegador (roteiro em `docs/ROTEIRO_VERIFICACAO.md`: 1.2a, 1.5, 1.7a a 1.7d, 2.4, 3.2, 4.2e, 4.2f, 4.7a, 5.2 a 5.2d, 5.3, 5.3a, 5.3c, 5.3g, 5.3i a 5.3l, 5.3n, 5.4, 5.5 e 6.6b a 6.6h). Depois, terminar o item 3 a partir do branch `wip-cliente-10-12` e, com os PENDENTES respondidos, seguir `docs/PILOTO.md`.
+**Próximo passo sugerido:** conferir as telas novas no navegador (roteiro em `docs/ROTEIRO_VERIFICACAO.md`: 1.2a, 1.5, 1.7a a 1.7d, 2.4, 3.2, 4.2e a 4.2g, 4.7a, 5.2 a 5.2e, 5.3, 5.3a, 5.3c, 5.3g, 5.3i a 5.3l, 5.3n, 5.4, 5.5 e 6.6b a 6.6h). Depois, terminar o item 3 a partir do branch `wip-cliente-10-12` e, com os PENDENTES respondidos, seguir `docs/PILOTO.md`.
 
 ## 4. Decisões que mais pesam no dia a dia
 
-A lista completa, numerada, está em `DECISOES.md`. A próxima decisão é a **D331**, e o último print usado é o **379**.
+A lista completa, numerada, está em `DECISOES.md`. A próxima decisão é a **D332**, e o último print usado é o **383**.
 
 - **Isolamento:** recurso de outra empresa responde **404**, nunca 403, para não revelar que existe. Toda rota nova de `/api/cliente` entra em `server/tests/isolamento.empresas.test.ts`.
 - **Carteira do Fiscal (D252):** o Fiscal vê e opera só a própria carteira, e o que é de outra carteira responde **404**. Rota interna nova precisa usar `restritoACarteira`, `exigirEmpresaVisivel` e `podeOperarRotina` (em `acesso.service.ts`) e entrar na varredura de `server/tests/carteiraFiscal.test.ts`.

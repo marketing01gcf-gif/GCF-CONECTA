@@ -15,6 +15,8 @@ import { calendariosPara, filtroProximasDaRecomendada } from '../preventivo/prev
 import type { CalendarioUtil, LocalEmpresa } from '../preventivo/regras';
 import { filtroReconciliacao } from '../visaoGeral/reconciliacao.service';
 import { empresasComAlerta, mesesParaAlerta } from '../movimento/semMovimento.service';
+import { rotinasComAvisoNaoLido } from '../notificacoes/notificacoes.service';
+import { ENTREGA_NAO_CONFIRMADA } from '../entregas/entregas.service';
 
 export { filtroCarteiraRotina };
 
@@ -44,6 +46,8 @@ export interface FiltrosPainel {
   reconciliacao?: FiltroReconciliacao;
   /** 8.11 — empresas sem movimento há N+ competências seguidas */
   semMovimento?: boolean;
+  /** D331 — com aviso ou documento publicado que o cliente ainda não abriu ou não confirmou */
+  naoLidasCliente?: boolean;
   busca?: string;
   ordenar?: OrdemPainel;
   /** Ajustes do supervisor (item 2): uma linha por empresa; a paginação passa a ser por EMPRESA (porPagina = empresas) */
@@ -121,6 +125,7 @@ export async function painel(usuarioId: string, visualizaTudo: boolean, f: Filtr
   // 8.11 — empresas em alerta de "sem movimento" (cálculo leve: uma linha por empresa × competência marcada)
   const semMovimento = await empresasComAlerta();
   const filtroSemMovimento: Prisma.RotinaCompetenciaWhereInput = { empresaId: { in: [...semMovimento.keys()] } };
+  const naoLidas = await filtroNaoLidasCliente(competencia.abertaEm);
   // Filtro "base": competência + carteira + busca + filtros que não são de status (os cartões usam esta base)
   const base: Prisma.RotinaCompetenciaWhereInput = {
     AND: [
@@ -146,13 +151,14 @@ export async function painel(usuarioId: string, visualizaTudo: boolean, f: Filtr
       f.proximasDaRecomendada ? proximas : {},
       f.reconciliacao ? await filtroReconciliacao(competencia.id, f.tipoRotinaId, f.reconciliacao, f.responsavelId) : {},
       f.semMovimento ? filtroSemMovimento : {},
+      f.naoLidasCliente ? naoLidas : {},
     ],
   };
 
   const porData = f.ordenar === 'prazo' || f.ordenar === 'vencimento';
 
   const agrupado = f.agrupar ? await paginarPorEmpresa(where, f.pagina, f.porPagina, f.ordenar) : null;
-  const [itens, total, porStatus, empresasDistintas, atrasadasCliente, atrasadasInterno, novos, prontos, naoLocalizados, comDivergencia, proximasDaRecomendada] = await Promise.all([
+  const [itens, total, porStatus, empresasDistintas, atrasadasCliente, atrasadasInterno, novos, prontos, naoLocalizados, comDivergencia, proximasDaRecomendada, naoLidasCliente] = await Promise.all([
     agrupado
       ? agrupado.itens
       : porData
@@ -174,6 +180,7 @@ export async function painel(usuarioId: string, visualizaTudo: boolean, f: Filtr
     prisma.rotinaCompetencia.count({ where: { AND: [base, { evidencia: 'NAO_LOCALIZADA' }] } }),
     prisma.rotinaCompetencia.count({ where: { AND: [base, { divergencias: { some: { status: 'ABERTA' } } }] } }),
     prisma.rotinaCompetencia.count({ where: { AND: [base, proximas] } }),
+    prisma.rotinaCompetencia.count({ where: { AND: [base, naoLidas] } }),
   ]);
   const calendario = await calendariosPara(itens.map((r) => r.vencimentoFiscal));
 
@@ -193,6 +200,7 @@ export async function painel(usuarioId: string, visualizaTudo: boolean, f: Filtr
       documentoNaoLocalizado: naoLocalizados,
       comDivergencia,
       proximasDaRecomendada,
+      naoLidasCliente,
       /** 8.11 — empresas (no recorte atual) sem movimento há N+ meses */
       semMovimento: empresasDistintas.filter((e) => semMovimento.has(e.empresaId)).length,
       mesesSemMovimento: await mesesParaAlerta(),
@@ -222,6 +230,11 @@ export function filtroAguardandoConferencia(): Prisma.RotinaCompetenciaWhereInpu
 /** Rotinas com arquivo novo do cliente aguardando validação da equipe. */
 export function filtroNovosArquivos(): Prisma.RotinaCompetenciaWhereInput {
   return { solicitacoes: { some: { status: 'EM_ANALISE' } } };
+}
+
+/** D331 — "Não lidas pelo cliente": aviso sem "Li e estou ciente" ou documento publicado sem confirmação de recebimento. */
+async function filtroNaoLidasCliente(abertaEm: Date): Promise<Prisma.RotinaCompetenciaWhereInput> {
+  return { OR: [{ id: { in: await rotinasComAvisoNaoLido(abertaEm) } }, { entregas: { some: ENTREGA_NAO_CONFIRMADA } }] };
 }
 
 export const incluirLinhaPainel = {

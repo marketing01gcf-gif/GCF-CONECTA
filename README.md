@@ -168,7 +168,7 @@ npm test
 
 O "hoje" dos testes é sempre **10/12/2026**, no vitest e no e2e (`e2e/relogio.cjs`, D330): o resultado não muda com o dia em que eles rodam. O sistema não usa esse arquivo.
 
-São 55 arquivos e 440 testes (Vitest + Supertest, banco próprio). Cobrem:
+São 56 arquivos e 450 testes (Vitest + Supertest, banco próprio). Cobrem:
 - autenticação: cadastro, bloqueio por tentativas, CSRF, sessões, recuperação de senha e MFA;
 - vínculos e convites;
 - **isolamento multiempresa**: a Alfa não lista, baixa, envia nem confirma nada da Beta por nenhuma rota, mesmo trocando IDs na URL ou no corpo — com um teste que percorre **todas** as rotas `/api/cliente` (ver [Isolamento entre empresas](#isolamento-entre-empresas));
@@ -229,6 +229,7 @@ No cadastro e na edição da empresa, em "Documentos do cliente", vem **ligado**
 - O botão **"Filtros (N)"** mostra e esconde o painel de filtros. Ele começa escondido, a escolha fica salva no navegador e a busca fica sempre à mostra.
 - **Cada função tem um caminho só.** Os cartões são os atalhos de situação, um por status, incluindo o novo "Confirmadas". Saíram o filtro "Status" e as caixas "Aguardando cliente", "Novos arquivos" e "Pronto para envio". "Atrasadas por" ficou só com os recortes cliente e interno, porque "todas" é o cartão. A tabela "antes e depois" está em `DECISOES.md`.
 - **"Filtros em uso"** mostra o que está filtrando (cada filtro sai no ✕), inclusive nos links antigos, que continuam funcionando.
+- **"Não lidas pelo cliente"** (D331), em "Filtros" ou "Mais filtros": as rotinas com aviso que ninguém da empresa confirmou ("Li e estou ciente") ou com guia publicada que o cliente ainda não abriu ou não confirmou. O Fiscal vê só a carteira dele. Link direto: `/interno/painel?naoLidasCliente=true`.
 
 ## Tributação: filtro e documentos por tributação (D284–D287)
 

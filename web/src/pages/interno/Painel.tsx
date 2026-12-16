@@ -19,7 +19,7 @@ import { useBuscaNaUrl } from '../../lib/buscaNaUrl';
 
 interface RespostaPainel {
   competencia: { id: string; ano: number; mes: number; rotulo: string } | null;
-  resumo: { empresas: number; rotinas: number; porStatus: Record<string, number>; atrasadasCliente: number; atrasadasInterno: number; novosArquivos: number; prontosParaEnvio: number; documentoNaoLocalizado: number; comDivergencia: number; proximasDaRecomendada: number; semMovimento?: number; mesesSemMovimento?: number } | null;
+  resumo: { empresas: number; rotinas: number; porStatus: Record<string, number>; atrasadasCliente: number; atrasadasInterno: number; novosArquivos: number; prontosParaEnvio: number; documentoNaoLocalizado: number; comDivergencia: number; proximasDaRecomendada: number; naoLidasCliente: number; semMovimento?: number; mesesSemMovimento?: number } | null;
   itens: LinhaPainel[];
   total: number;
   /** Só no painel agrupado */
@@ -30,7 +30,7 @@ const CHAVE_AGRUPAR = 'gcf:painel:agrupar';
 /** D266 — painel de filtros aberto ou fechado (começa fechado) */
 const CHAVE_FILTROS = 'gcf:painel:filtros';
 
-const PARAMS = ['competencia', 'tipoRotinaId', 'status', 'responsavelId', 'regime', 'minhaCarteira', 'novosArquivos', 'prazoDias', 'atrasadas', 'aguardandoCliente', 'prontoParaEnvio', 'documentoNaoLocalizado', 'comDivergencia', 'proximasDaRecomendada', 'reconciliacao', 'semMovimento', 'busca', 'ordenar'] as const;
+const PARAMS = ['competencia', 'tipoRotinaId', 'status', 'responsavelId', 'regime', 'minhaCarteira', 'novosArquivos', 'prazoDias', 'atrasadas', 'aguardandoCliente', 'prontoParaEnvio', 'documentoNaoLocalizado', 'comDivergencia', 'proximasDaRecomendada', 'reconciliacao', 'semMovimento', 'naoLidasCliente', 'busca', 'ordenar'] as const;
 
 type ParamPainel = (typeof PARAMS)[number];
 type Situacao = { rotulo: string; valor: number; apoio: string; cor: CorIndicador; filtro: Partial<Record<ParamPainel, string>>; ligado: boolean; ajuda?: string };
@@ -151,7 +151,7 @@ export function Painel() {
   };
   /** Cartões funcionam como filtro rápido (limpam os outros filtros de situação). */
   const filtroRapido = (m: Partial<Record<(typeof PARAMS)[number], string>>) =>
-    definir({ status: '', atrasadas: '', aguardandoCliente: '', novosArquivos: '', prazoDias: '', prontoParaEnvio: '', documentoNaoLocalizado: '', comDivergencia: '', proximasDaRecomendada: '', reconciliacao: '', semMovimento: '', ...m });
+    definir({ status: '', atrasadas: '', aguardandoCliente: '', novosArquivos: '', prazoDias: '', prontoParaEnvio: '', documentoNaoLocalizado: '', comDivergencia: '', proximasDaRecomendada: '', reconciliacao: '', semMovimento: '', naoLidasCliente: '', ...m });
   const ativo = (m: Partial<Record<string, string>>) => Object.entries(m).every(([k, v]) => f[k as (typeof PARAMS)[number]] === v);
 
   // D313 — a busca fica na URL um instante depois de a pessoa parar de digitar (escolher uma sugestão só preenche a caixa)
@@ -192,6 +192,7 @@ export function Painel() {
     ...ligado('comDivergencia', 'Com divergência'),
     ...ligado('proximasDaRecomendada', 'Perto da data recomendada'),
     ...ligado('semMovimento', 'Sem movimento'),
+    ...ligado('naoLidasCliente', 'Não lidas pelo cliente'),
     ...comValor('prazoDias', `Prazo nos próximos ${f.prazoDias} dia(s)`),
   ];
   const aVista = ['busca', 'status', 'aguardandoCliente', 'novosArquivos', 'prontoParaEnvio', 'tipoRotinaId', 'responsavelId', ...(f.atrasadas === 'TODAS' ? ['atrasadas'] : [])];
@@ -296,6 +297,15 @@ export function Painel() {
               onChange={(e) => definir({ proximasDaRecomendada: e.target.checked ? 'true' : '' })}
             />
             <Dica texto="Ainda não disponibilizadas, com a data recomendada de entrega próxima ou já passada" rotulo="Sobre o filtro Perto da data recomendada" className="text-texto-terciario" />
+          </span>
+          {/* D331 — mesma regra da tela da rotina: "lido" é a confirmação do cliente, e basta uma pessoa da empresa */}
+          <span className="inline-flex items-center gap-1" data-testid="filtro-nao-lidas-cliente">
+            <Checkbox
+              rotulo={`Não lidas pelo cliente${r ? ` (${r.naoLidasCliente})` : ''}`}
+              checked={f.naoLidasCliente === 'true'}
+              onChange={(e) => definir({ naoLidasCliente: e.target.checked ? 'true' : '' })}
+            />
+            <Dica texto={'Rotinas com aviso que ninguém da empresa confirmou ("Li e estou ciente") ou com guia publicada que o cliente ainda não abriu ou não confirmou'} rotulo="Sobre o filtro Não lidas pelo cliente" className="text-texto-terciario" />
           </span>
           <span className="inline-flex items-center gap-1" data-testid="filtro-sem-movimento">
             <Checkbox

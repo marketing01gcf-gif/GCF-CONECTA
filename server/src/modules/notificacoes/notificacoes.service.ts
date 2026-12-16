@@ -239,6 +239,26 @@ export async function leiturasClienteDaRotina(rotinaId: string) {
   return ns.map((n) => ({ ...n, itensIds: lerIds(n.itensIds) }));
 }
 
+/**
+ * D331 — rotinas com algum aviso ao cliente que ninguém confirmou ("Li e estou ciente").
+ * O mesmo aviso vai para várias pessoas da empresa (uma linha para cada, gravadas no mesmo instante): basta UMA confirmar,
+ * como na linha do item (D278) e na confirmação de recebimento (D244). Marcar como lida pelo sino não conta (D277).
+ * `desde`: abertura da competência; nenhum aviso das rotinas dela é mais antigo.
+ * Não filtra carteira nem competência: quem chama combina os ids com o filtro de quem pede.
+ */
+export async function rotinasComAvisoNaoLido(desde: Date): Promise<string[]> {
+  const linhas = await prisma.notificacao.findMany({
+    where: { rotinaIds: { not: null }, criadoEm: { gte: desde }, usuario: { tipo: 'EXTERNO' } },
+    select: { empresaId: true, titulo: true, criadoEm: true, rotinaIds: true, itensIds: true, leituraConfirmadaEm: true },
+  });
+  const avisos = new Map<string, { rotinaIds: string | null; lido: boolean }>();
+  for (const l of linhas) {
+    const chave = JSON.stringify([l.empresaId, l.titulo, l.criadoEm, l.rotinaIds, l.itensIds]);
+    avisos.set(chave, { rotinaIds: l.rotinaIds, lido: !!l.leituraConfirmadaEm || !!avisos.get(chave)?.lido });
+  }
+  return [...new Set([...avisos.values()].filter((a) => !a.lido).flatMap((a) => lerIds(a.rotinaIds)))];
+}
+
 export async function marcarTodasLidas(usuarioId: string, escopo: EscopoNotificacoes) {
   await prisma.notificacao.updateMany({ where: { ...filtroEscopo(usuarioId, escopo), lidaEm: null }, data: { lidaEm: new Date() } });
 }
