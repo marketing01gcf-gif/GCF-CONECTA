@@ -126,10 +126,20 @@ test.describe('Lista de empresas (D328)', () => {
   });
 
   test('fiscal: só as empresas da carteira, sem a coluna Responsável no Painel e em Minhas atividades', async ({ page }) => {
-    const api = await apiComo(FISCAL);
-    const carteira = (await (await api.get('/api/interno/empresas?porPagina=100')).json()) as { itens: { razaoSocial: string }[] };
+    // Quem diz o que é da carteira é a visão do Gestor, e não a do próprio Fiscal. Pela D252, a rotina é da carteira de
+    // quem responde por ela ou pela empresa (o roteiro 13 passa a Alfa ao Bruno, e as rotinas já abertas ficam com a Ana)
+    const api = await apiComo(GESTOR);
+    type Linha = { responsavel: { nome: string } | null; empresa: { razaoSocial: string; responsavelFiscal: { nome: string } | null } };
+    const linhas: Linha[] = [];
+    for (const competencia of ['2026-09', '2026-10', '2026-11']) {
+      const r = await api.get(`/api/interno/painel?competencia=${competencia}&agrupar=true&porPagina=100`);
+      expect(r.ok(), competencia).toBe(true);
+      linhas.push(...((await r.json()) as { itens: Linha[] }).itens);
+    }
     await api.dispose();
-    const daCarteira = new Set(carteira.itens.map((e) => e.razaoSocial));
+    const daCarteira = new Set(linhas.filter((l) => [l.responsavel?.nome, l.empresa.responsavelFiscal?.nome].includes('Ana Fiscal')).map((l) => l.empresa.razaoSocial));
+    const doEscritorio = new Set(linhas.map((l) => l.empresa.razaoSocial));
+    expect(daCarteira.size, 'há empresas fora da carteira, para o teste valer').toBeLessThan(doEscritorio.size);
 
     await entrar(page, FISCAL);
     for (const endereco of ['/interno/painel?competencia=2026-11', '/interno/minha-carteira']) {

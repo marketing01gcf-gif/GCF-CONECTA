@@ -23,17 +23,17 @@ Atualizado em 16/12/2026 (visual azul, D326–D329).
   - Nenhuma migration e nenhuma regra de negócio mudou.
   - Backup de antes: `backups-antes-visual-azul-15-12/dev.db`. Branch de segurança: `seguranca-antes-visual-azul-15-12` (commit `c41af65`).
 - **O item 3 (Início novo do cliente) NÃO entrou.** As peças estão guardadas no branch `wip-cliente-10-12`, sem ligar nem testar. Veja a seção 2.
-- **Testes na última rodada (15/12/2026, depois do perfil do Gestor):**
+- **Testes na última rodada (16/12/2026, depois do visual azul):** todas as falhas que restam dependem da data (veja a seção 3).
 
   | Verificação | Resultado |
   |---|---|
   | `npm run typecheck` | sem erros |
-  | `npm test` (vitest) | 53 arquivos, 429 testes: **428 passam**; 1 falha que depende da data (`demandasDivergencias`; veja a seção 3) |
-  | `npm run e2e` (Playwright) | 42 roteiros, 231 cenários (cerca de 22 min): **227 passam**; 1 falha que depende da data (`02-bloco-3`, gravidade da divergência; veja a seção 3), e os 3 cenários seguintes do mesmo bloco serial não rodam. Rodados à parte, 2 passam e 1 também depende da data |
-  | `npm run contraste` | 279 pares, 0 abaixo do mínimo (139 no tema escuro, 140 no claro, AA) |
+  | `npm test` (vitest) | 54 arquivos, 438 testes: **430 passam** e 8 falham pela data (`demandasDivergencias`, `reconciliacao` e `automacao.guias`) |
+  | `npm run e2e` (Playwright) | 44 roteiros, 242 cenários (cerca de 23 min): **229 passam**, 5 falharam e 8 não rodaram, por estarem no mesmo bloco serial de uma falha. 4 das 5 falhas são pela data (roteiros 02, 04, 08 e 10). A outra era do próprio roteiro 44, que usava a lista de Empresas como carteira do Fiscal: corrigido, passou sozinho e depois do roteiro 13; a suíte inteira não foi repetida |
+  | `npm run contraste` | 253 pares, 0 abaixo do mínimo (126 no tema escuro, 127 no claro, AA) |
 
-- **Pacote de deploy:** gerado por `npm run pacote` em `pacote/` (fora do git). O mais recente é `pacote/gcf-conecta-0.1.0-2026-12-15.zip` (98 arquivos, 1059 KB), conferido sem `.env`, bancos, `storage`, backups, prints e `amostras-das/`.
-- **Banco de demonstração:** `prisma/dev.db` **não foi recriado** em 11/12, 14/12 nem 15/12. A migration de 14/12 (`20261214100000_telefone_empresa_numero_grupo`, só aditiva) foi aplicada com `migrate deploy`. Backups: `backups-antes-layout-processos-14-12/` (antes dela) e `backups-antes-retomada-11-12/`.
+- **Pacote de deploy:** gerado por `npm run pacote` em `pacote/` (fora do git). O mais recente é `pacote/gcf-conecta-0.1.0-2026-12-16.zip` (94 arquivos, 910 KB), conferido sem `.env`, bancos, `storage`, backups, prints e `amostras-das/`.
+- **Banco de demonstração:** `prisma/dev.db` **não foi recriado** em 11/12, 14/12, 15/12 nem 16/12. A migration de 14/12 (`20261214100000_telefone_empresa_numero_grupo`, só aditiva) foi aplicada com `migrate deploy`. Backups: `backups-antes-layout-processos-14-12/` (antes dela) e `backups-antes-retomada-11-12/`.
   - Backup de antes da área do Gestor (14/12): `backups-antes-simplificar-gestor-14-12/`.
   - Backups anteriores: `backups-antes-ajustes-10-12/`, `backups-antes-recriar-10-12/` e `backups-antes-confirmacao-leitura-10-12/`.
   - Bancos e backups não vão para o git.
@@ -98,7 +98,8 @@ O pedido: trocar a paleta do GCF Processos por um visual azul, limpo e profissio
 - **Cor nova:** só como token em `web/src/index.css`, misturada dos 4 azuis. O dourado não passa em texto; o texto de atenção usa o token `atencao`.
 - **Ordem por urgência:** a regra está em `shared/urgencia.ts`, e quem ordena e pagina é o servidor (`ordenar=urgencia`). Sem o parâmetro, a API responde na ordem de antes.
 - **Testes novos:** `urgencia` e casos em `painelVencimentos` e `statusPrincipal` (vitest); roteiros e2e 43 (prints antes e depois) e 44 (lista de empresas, prints 373 a 379, e nenhuma rolagem lateral a 390 px em todos os perfis e nos dois temas).
-- **Prints:** `e2e/prints-ui/visual-azul/antes` e `.../depois`, a 1366 e 390 px, nos dois temas (fora do git).
+- **Corrigido na retomada (16/12):** em Empresas, sem agrupar, a ordem por nome punha "Ótica" depois de "Transportes"; e a busca pelo número exato só trazia a empresa para a frente dentro da página. Agora a lista toda é ordenada antes de paginar.
+- **Prints:** `e2e/prints-ui/visual-azul/antes` e `.../depois`, a 1366 e 390 px, nos dois temas (fora do git). Os "antes" são de 15/12 e os "depois", de 16/12: por isso há mais atrasadas nos "depois" (o prazo do DAS venceu entre os dois dias).
 
 ## 2. Entrega de 11/12: tributação e navegação do cliente
 
@@ -240,6 +241,12 @@ Repetições retiradas, como pedido na revisão:
   - e2e `02-bloco-3`, cenário "fiscal1: vê as divergências da carteira e resolve a nova com conclusão" (os 3 seguintes não rodam).
   - Entre esses 3, o do Fiscal "o painel e a rotina mostram as divergências abertas" também falha pela data: as duas rotinas da Clínica Bem Viver já estão "Atrasada", que vem antes de "Divergência" no status principal. Conferido em 14/12, rodando o bloco sem os cenários de cima.
   - Conferido em 14/12: os dois falham igual no código de antes do D295. Para corrigir: calcular a gravidade esperada pela data do dia, ou fixar a data nos testes.
+- **Desde 16/12, a data derruba mais testes.** O prazo interno do DAS 11/2026 era 15/12. Passado esse dia, toda empresa do Simples com o DAS em aberto conta como atrasada e ganha divergência, e os testes esperam o contrário:
+  - vitest: 4 casos de `demandasDivergencias`, 3 de `reconciliacao` e 1 de `automacao.guias`;
+  - e2e: o 1º cenário de `02-bloco-3`, "fiscal2: vê o pedido aberto da Gama…" (`04-bloco-5`), "gestor: guias vencidas sem informação de pagamento…" (`08-bloco-8-7-8-9`) e "administrador: o que não fecha aparece como "Não classificadas"…" (`10-bloco-8-3-8-6`), mais 8 cenários seguintes, que não rodam.
+  - **Conferido em 16/12, dos dois lados.** No código de antes do visual azul (`c41af65`), as falhas são as mesmas, uma a uma. No código atual, com o relógio em 15/12, o vitest só tem a falha de 14/12; com o relógio em 10/12, os 54 cenários dos roteiros 01 a 10 passam.
+  - Para corrigir de vez: fixar a data nos testes e no seed do e2e, em vez de usar o dia de hoje.
+- Na lista do Painel **sem** "Agrupar por empresa", a ordem por nome ainda vem do SQLite, que põe os acentos no fim ("Ótica" depois de "Transportes"). Em Empresas isso foi corrigido em 16/12 (D328).
 - **Dois defeitos visuais antigos foram corrigidos só na área da gestão (D300)**, porque a do Fiscal não podia mudar. Nas telas dele, sobram cerca de 1.200 px vazios no fim de Divergências, e as duas abas da Conferência se encostam em 390 px. Para corrigir lá também, tire o `[data-area='gestao']` das regras `.cabecalho-fixo` e `[role='tab']` em `web/src/index.css`.
 - Fora do escopo, a pedido: PWA (é de outra pessoa), WhatsApp, integração direta com o gestor/Domínio, parcelamentos detalhados e monitor de consistência fiscal. Os dois últimos aparecem como "Em breve" no menu.
 
