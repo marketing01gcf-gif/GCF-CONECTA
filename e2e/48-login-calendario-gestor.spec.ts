@@ -92,3 +92,167 @@ test.describe('D333 — telas públicas em duas colunas', () => {
     await expect(page.getByRole('heading', { name: 'Meu Acompanhamento Fiscal' })).toBeVisible();
   });
 });
+
+test.describe('D334 — o dia do calendário abre num cartão preso a ele', () => {
+  type Evento = { rotinaId: string; tipo: string; data: string; concluido: boolean; titulo: string; empresa?: { razaoSocial: string } };
+  const ORDEM = ['Vencimentos', 'Prazos internos', 'Datas recomendadas'];
+  const celulaDe = (page: Page, dia: string) => page.locator(`[data-testid="dia-calendario"][data-dia="${dia}"]`);
+
+  /** Abre o calendário da equipe no mês e devolve os eventos pendentes por dia, do dia mais cheio para o mais vazio. */
+  async function abrirCalendario(page: Page) {
+    const resposta = page.waitForResponse((r) => r.url().includes('/api/interno/calendario?'));
+    await page.goto('/interno/calendario');
+    const eventos = ((await (await resposta).json()) as Evento[]).filter((e) => !e.concluido);
+    await page.getByRole('button', { name: 'Mês', exact: true }).click();
+    const porDia = new Map<string, Evento[]>();
+    for (const e of eventos) porDia.set(e.data.slice(0, 10), [...(porDia.get(e.data.slice(0, 10)) ?? []), e]);
+    return [...porDia].filter(([dia]) => dia.startsWith('2026-12')).sort((a, b) => b[1].length - a[1].length);
+  }
+
+  test('abre no clique, preso ao dia, por cima da grade, com os eventos por tipo e o nome inteiro; fecha no X, com Esc e no clique fora', async ({ page }) => {
+    await usarTema(page, 'claro');
+    await entrar(page, 'gestor@gcf.local');
+    const dias = await abrirCalendario(page);
+    const [dia, eventos] = dias[0];
+    const celula = celulaDe(page, dia);
+    const cartao = page.getByTestId('painel-dia');
+    const grade = async () => (await page.locator('.dia-semana').first().locator('..').boundingBox())!;
+    const antes = await grade();
+
+    await celula.click();
+    await expect(cartao).toBeVisible();
+    await expect(cartao).toHaveAttribute('role', 'dialog');
+    await page.waitForTimeout(200); // fim da animação de abertura
+    const c = (await cartao.boundingBox())!;
+    const d = (await celula.boundingBox())!;
+    expect(c.width).toBe(360);
+    expect(c.height).toBeLessThanOrEqual(440);
+    expect(c.y + c.height).toBeLessThanOrEqual(900);
+    // Preso ao dia: alinhado a um dos lados dele e encostado em cima ou embaixo
+    expect(Math.min(Math.abs(c.x - d.x), Math.abs(c.x + c.width - d.x - d.width)), 'alinhado ao dia').toBeLessThanOrEqual(13);
+    expect(Math.min(Math.abs(c.y - d.y), Math.abs(c.y + c.height - d.y - d.height)), 'encostado no dia').toBeLessThanOrEqual(2);
+    expect(await grade(), 'a grade não se mexe').toEqual(antes);
+
+    // Agrupado por tipo, na ordem pedida, com uma linha por evento e sem etiquetas
+    const titulos = await cartao.getByTestId('grupo-do-dia').locator('p').allInnerTexts();
+    expect(titulos.map((t) => t.replace(/ \(\d+\)$/, ''))).toEqual(ORDEM.filter((t) => titulos.some((x) => x.startsWith(t))));
+    await expect(cartao.getByTestId('evento-do-dia')).toHaveCount(eventos.length);
+    await expect(cartao.locator('[class*="rounded-full"][class*="-fundo"]'), 'nenhuma etiqueta nas linhas').toHaveCount(0);
+    const nomes = await cartao.getByTestId('evento-dia-completo').allInnerTexts();
+    expect([...nomes].sort()).toEqual(eventos.map((e) => `${e.empresa!.razaoSocial} — ${e.titulo}`).sort());
+    // Rola por dentro: a página não
+    expect(await page.evaluate<boolean>(`(() => { const l = document.querySelector('[data-testid="eventos-do-dia"]'); return l.scrollHeight > l.clientHeight; })()`)).toBe(true);
+    await page.screenshot({ path: 'e2e/prints/387-calendario-cartao-do-dia.png' });
+
+    await page.getByTestId('fechar-dia').click();
+    await expect(cartao).toHaveCount(0);
+    await expect(celula, 'o foco volta ao dia').toBeFocused();
+
+    await celula.click();
+    await expect(cartao).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(cartao).toHaveCount(0);
+    await expect(celula).toBeFocused();
+
+    await celula.click();
+    await expect(cartao).toBeVisible();
+    await page.getByRole('heading', { name: 'Calendário interno' }).click();
+    await expect(cartao).toHaveCount(0);
+
+    // Clicar em outro dia troca o cartão de lugar; o duplo clique no dia só abre
+    await celula.click();
+    const outro = dias.find(([k]) => Math.abs(new Date(k).getTime() - new Date(dia).getTime()) >= 4 * 86_400_000 && new Date(k).getUTCDay() <= 1)![0];
+    await celulaDe(page, outro).click();
+    await expect(cartao).toHaveCount(1);
+    await expect(cartao.getByRole('heading')).toContainText(`${Number(outro.slice(8))} de dezembro`);
+    await page.keyboard.press('Escape');
+    await celula.dblclick();
+    await expect(cartao).toBeVisible();
+    await expect(page).toHaveURL(/\/interno\/calendario/);
+  });
+
+  test('clicar no evento abre a rotina dele', async ({ page }) => {
+    await entrar(page, 'gestor@gcf.local');
+    const [[dia, eventos]] = await abrirCalendario(page);
+    await celulaDe(page, dia).click();
+    const linha = page.getByTestId('evento-do-dia').first();
+    const destino = (await linha.getByRole('link').getAttribute('href'))!;
+    expect(eventos.map((e) => `/interno/rotinas/${e.rotinaId}`)).toContain(destino);
+    await linha.click({ position: { x: 4, y: 12 } }); // a linha inteira é o alvo, não só o nome
+    await expect(page).toHaveURL(new RegExp(`${destino}$`));
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  });
+
+  test('cabe na tela em qualquer dia, no tablet e no computador, sem rolagem lateral', async ({ page }) => {
+    await entrar(page, 'gestor@gcf.local');
+    for (const [largura, altura] of [[768, 1024], [1024, 768], [1366, 700], [1920, 1080]]) {
+      await page.setViewportSize({ width: largura, height: altura });
+      const dias = await abrirCalendario(page);
+      for (const [dia] of dias) {
+        await celulaDe(page, dia).click({ position: { x: 8, y: 8 } });
+        const cartao = page.getByTestId('painel-dia');
+        await expect(cartao).toBeVisible();
+        const c = (await cartao.boundingBox())!;
+        const onde = `${dia} em ${largura}x${altura}`;
+        expect(c.x, onde).toBeGreaterThanOrEqual(0);
+        expect(c.x + c.width, onde).toBeLessThanOrEqual(largura);
+        expect(c.y, onde).toBeGreaterThanOrEqual(56);
+        expect(c.y + c.height, onde).toBeLessThanOrEqual(altura);
+        expect(await sobraLateral(page), onde).toBeLessThanOrEqual(0);
+        await page.keyboard.press('Escape');
+      }
+    }
+  });
+
+  test('tema claro: dias do mês em branco, fins de semana e outros meses em azul-névoa, hoje com círculo marinho e borda', async ({ page }) => {
+    await usarTema(page, 'claro');
+    await entrar(page, 'gestor@gcf.local');
+    await abrirCalendario(page);
+    await expect(page.locator('.dia-semana').first()).toHaveCSS('background-color', 'rgb(220, 227, 237)'); // #dce3ed
+    const cores = await page.evaluate<string[]>(`[...document.querySelector('.dia-semana').parentElement.children].slice(7).map((c) => getComputedStyle(c).backgroundColor)`);
+    // Dezembro de 2026 começa numa terça: domingo 29/11 e segunda 30/11 são de outro mês
+    cores.forEach((cor, i) => {
+      const apagado = i % 7 === 0 || i % 7 === 6 || i < 2 || i >= 2 + 31;
+      expect(cor, `célula ${i}`).toBe(apagado ? 'rgb(242, 246, 251)' : BRANCO); // #f2f6fb
+    });
+    await expect(page.locator('.numero-hoje')).toHaveText('10');
+    await expect(page.locator('.numero-hoje')).toHaveCSS('background-color', MARINHO);
+    await expect(page.locator('.dia-hoje')).toHaveCSS('box-shadow', /rgb\(67, 98, 127\).*inset/);
+    await page.screenshot({ path: 'e2e/prints/388-calendario-cores-do-mes.png' });
+  });
+
+  test.describe('no celular', () => {
+    test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+
+    test('o dia abre numa folha que sobe de baixo, com a mesma lista; fecha no X, com Esc e no toque fora; o evento abre a rotina', async ({ page }) => {
+      await entrar(page, 'gestor@gcf.local');
+      const [[dia, eventos]] = await abrirCalendario(page);
+      const celula = celulaDe(page, dia);
+      const folha = page.getByTestId('painel-dia');
+      await celula.tap();
+      await expect(folha.getByTestId('evento-do-dia')).toHaveCount(eventos.length);
+      await page.waitForTimeout(250);
+      const f = (await folha.boundingBox())!;
+      expect([f.x, f.width, Math.round(f.y + f.height)]).toEqual([0, 390, 844]);
+      expect(f.y).toBeGreaterThan(60); // dá para ver (e tocar) a tela atrás
+      for (const linha of await folha.getByTestId('evento-do-dia').all()) expect((await linha.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      expect(await sobraLateral(page)).toBeLessThanOrEqual(0);
+      await page.screenshot({ path: 'e2e/prints/389-calendario-folha-do-dia-celular.png' });
+
+      await page.getByTestId('fechar-dia').tap();
+      await expect(folha).toHaveCount(0);
+      await celula.tap();
+      await expect(folha).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(folha).toHaveCount(0);
+      await celula.tap();
+      await expect(folha).toBeVisible();
+      await page.touchscreen.tap(195, 30);
+      await expect(folha).toHaveCount(0);
+
+      await celula.tap();
+      await folha.getByTestId('evento-do-dia').first().tap();
+      await expect(page).toHaveURL(/\/interno\/rotinas\//);
+    });
+  });
+});

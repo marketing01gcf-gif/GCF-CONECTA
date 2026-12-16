@@ -8,10 +8,11 @@ async function print(page: Page, nome: string) {
 }
 
 /**
- * O dia do calendário, na equipe e no cliente: o clique, o toque ou o Enter abre um painel embaixo da semana com TODOS os
- * eventos pendentes do dia, sem cortar o texto (inclusive os do "+N eventos"); passar o mouse não abre nada. Começou como
- * cartão flutuante ao passar o mouse (D269) e virou painel na D312. O clique no evento abre a rotina. Não há rolagem
- * lateral. O roteiro 41 confere o ⚠ e as formas de fechar. Dados SINTÉTICOS do seed.
+ * O dia do calendário, na equipe e no cliente: o clique, o toque ou o Enter abre um cartão preso ao dia (no celular, uma
+ * folha que sobe de baixo) com TODOS os eventos pendentes do dia, sem cortar o texto (inclusive os do "+N eventos"); passar
+ * o mouse não abre nada. Foi cartão ao passar o mouse (D269), painel embaixo da semana (D312) e cartão por clique (D334).
+ * O clique no evento abre a rotina. Não há rolagem lateral. O roteiro 41 confere o ⚠; o 48, as formas de fechar e as cores.
+ * Dados SINTÉTICOS do seed.
  */
 
 type Evento = { data: string; concluido: boolean };
@@ -89,7 +90,7 @@ test.describe.serial('Calendário: o dia abre com todos os eventos', () => {
     await expect(celula).toBeFocused();
   });
 
-  test('cliente: o mesmo painel no calendário dele; o clique abre a rotina dele', async ({ page }) => {
+  test('cliente: o mesmo cartão no calendário dele; o clique abre a rotina dele', async ({ page }) => {
     await entrar(page, 'responsavel@alfa.local');
     const eu = (await (await page.request.get('/api/auth/me')).json()) as { empresas: { id: string; razaoSocial: string }[] };
     const alfaId = eu.empresas.find((e) => e.razaoSocial.startsWith('Empresa Alfa'))!.id;
@@ -110,7 +111,7 @@ test.describe.serial('Calendário: o dia abre com todos os eventos', () => {
 test.describe('Calendário no celular (toque)', () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
 
-  test('tocar no dia abre o painel dentro da tela, sem rolagem lateral', async ({ page }) => {
+  test('tocar no dia abre a folha dentro da tela, sem rolagem lateral', async ({ page }) => {
     await entrar(page, 'gestor@gcf.local');
     const resposta = page.waitForResponse((r) => r.url().includes('/api/interno/calendario?'));
     await page.goto('/interno/calendario');

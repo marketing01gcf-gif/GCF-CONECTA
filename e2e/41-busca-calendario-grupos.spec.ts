@@ -181,7 +181,7 @@ test.describe.serial('Calendário: alerta explicado e dia aberto', () => {
     await expect(dica).toHaveCount(0);
   });
 
-  test('clicar no dia mostra todos os itens; clicar de novo, "Fechar" ou Esc fecham', async ({ page }) => {
+  test('clicar no dia mostra todos os itens num cartão preso a ele; clicar fora, "Fechar" ou Esc fecham', async ({ page }) => {
     await entrar(page, GESTOR);
     const porDia = await abrirCalendario(page);
     const [dia, eventos] = [...porDia].sort((a, b) => b[1].length - a[1].length)[0];
@@ -197,10 +197,10 @@ test.describe.serial('Calendário: alerta explicado e dia aberto', () => {
     expect(await page.evaluate(`[...document.querySelectorAll('[data-testid="evento-do-dia"]')].filter((s) => s.scrollWidth > s.clientWidth + 1).length`)).toBe(0);
     await semRolagemLateral(page);
     await print(page, '354-calendario-dia-aberto');
-    await celula.click();
+    await page.getByRole('heading', { name: 'Calendário interno' }).click();
     await expect(painel).toHaveCount(0);
 
-    // Pelo teclado: Enter abre, o Tab segue para dentro do painel e Esc fecha, devolvendo o foco ao dia
+    // Pelo teclado: Enter abre, o Tab segue para dentro do cartão e Esc fecha, devolvendo o foco ao dia
     await celula.focus();
     await page.keyboard.press('Enter');
     await expect(painel).toBeVisible();

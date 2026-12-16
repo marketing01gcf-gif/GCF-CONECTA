@@ -274,9 +274,9 @@ O que saiu, foi agrupado ou recolhido, tela por tela: `docs/SIMPLIFICAR_GESTOR.m
 - **Indicadores:** 4 números e 2 gráficos; o resto em "Ver mais".
 - No seed, números de grupo sintéticos: G12 (Grupo Exemplo Participações) e G54 (Grupo Saúde Integrada).
 
-## Calendário: o dia aberto e o ⚠ explicado (D312)
+## Calendário: o dia aberto e o ⚠ explicado (D312, D334)
 
-Nos calendários da equipe e do cliente, na visão "Mês", clicar num dia (ou tocar, ou Enter no teclado) abre um **painel embaixo da semana** com todos os eventos do dia, sem cortar o texto (inclusive os do "+N eventos"). Clicar de novo, "Fechar" ou Esc fecham. O **⚠** de vencimento em fim de semana ou feriado explica o motivo ao passar o mouse, ao tocar ou pelo foco do teclado; no celular, a explicação está no dia aberto. Os eventos já concluídos não aparecem no calendário (D274). O clique no evento abre a rotina. Não há rolagem lateral.
+Nos calendários da equipe e do cliente, na visão "Mês", clicar num dia (ou tocar, ou Enter no teclado) abre um **cartão preso ao dia**, por cima do calendário, com todos os eventos (inclusive os do "+N eventos") agrupados por tipo e sem cortar o nome; no celular, a mesma lista vem numa folha que sobe de baixo. O X, Esc ou um clique fora fecham. O **⚠** de vencimento em fim de semana ou feriado explica o motivo ao passar o mouse, ao tocar ou pelo foco do teclado; no celular, a explicação está no dia aberto. Os eventos já concluídos não aparecem no calendário (D274). O clique no evento abre a rotina. Não há rolagem lateral.
 
 ## Lista de empresas: uma só em todas as telas (D328)
 

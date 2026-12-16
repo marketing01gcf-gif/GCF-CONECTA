@@ -247,6 +247,17 @@ html[data-tema='claro'] .dia-semana {
 html[data-tema='claro'] .branco-no-claro {
   background-color: var(--color-superficie);
 }
+/* D334 — calendário: fins de semana e dias de outro mês no azul-névoa do bloco (só no claro); hoje com contorno nos dois temas e,
+   no claro, com o número num círculo marinho */
+html[data-tema='claro'] .dia-apagado {
+  background-color: var(--color-bloco);
+}
+.dia-hoje {
+  box-shadow: inset 0 0 0 2px var(--color-foco);
+}
+html[data-tema='claro'] .numero-hoje {
+  background-color: var(--color-menu);
+}
 
 /* Logo no tema claro: o selo branco ganha um contorno visível (no escuro, o próprio selo claro destaca a marca) */
 html[data-tema='claro'] .selo-logo {
@@ -540,8 +551,7 @@ html[data-tema='claro'] .selo-logo {
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .surgir,
-  .painel-dia {
+  .surgir {
     animation: surgir 140ms ease-out;
   }
   .esqueleto {

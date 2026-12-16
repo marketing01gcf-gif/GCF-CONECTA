@@ -1,10 +1,13 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FocusEvent, type ReactNode, type RefObject } from 'react';
 import { Link } from 'react-router-dom';
 import { CalendarDays, ChevronLeft, ChevronRight, List, TriangleAlert, X } from 'lucide-react';
 import { ROTULO_ORIGEM_DATA_RECOMENDADA, type AlertaVencimento } from '@shared/dominio';
+import { ROTULO_ETAPA, type Etapa } from '@shared/etapa';
+import { ROTULO_ETAPA_DO_CLIENTE, type EtapaDoCliente } from '@shared/etapaCliente';
 import { siglaGrupo, type GrupoComNumero } from '@shared/grupo';
 import { formatarData, formatarMoeda } from '../lib/formato';
-import { AreaRolagemHorizontal, Badge, Botao, cx, Dica, EstadoVazio } from './ui';
+import { useCelular } from '../lib/useCelular';
+import { AreaRolagemHorizontal, Badge, Botao, cx, Dica, EstadoVazio, Gaveta } from './ui';
 import { MarcaGrupo } from './grupo';
 import { BadgeAtrasada, BadgeEtapa, BadgeEtapaDoCliente } from './status';
 import { BotaoVerMais } from './verMais';
@@ -117,14 +120,14 @@ const iso = (d: Date) => `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).pa
 const textoCurto = (e: EventoCalendario) =>
   e.empresa ? `${TIPOS_EVENTO[e.tipo].curto}: ${e.empresa.grupo?.numero ? `${siglaGrupo(e.empresa.grupo)} · ` : ''}${e.empresa.razaoSocial}` : e.titulo;
 
-/** Uma linha de evento, igual na lista do mês e no dia aberto: tipo, empresa e rotina, valor, etapa e alertas. */
-function LinhaEvento({ e, linkDoEvento, etapaDoCliente, testidLink }: { e: EventoCalendario; linkDoEvento: (e: EventoCalendario) => string; etapaDoCliente?: boolean; testidLink?: string }) {
+/** Uma linha da visão "Lista" do mês: tipo, empresa e rotina, valor, etapa e alertas. */
+function LinhaEvento({ e, linkDoEvento, etapaDoCliente }: { e: EventoCalendario; linkDoEvento: (e: EventoCalendario) => string; etapaDoCliente?: boolean }) {
   return (
     <>
       <Marcador tipo={e.tipo} tamanho="md" atraso={!!e.atraso} />
       <span className="text-xs text-texto-secundario">{TIPOS_EVENTO[e.tipo].rotulo}</span>
       <MarcaGrupo grupo={e.empresa?.grupo} />
-      <Link to={linkDoEvento(e)} className="link min-w-0 [overflow-wrap:anywhere]" data-testid={testidLink}>
+      <Link to={linkDoEvento(e)} className="link min-w-0 [overflow-wrap:anywhere]">
         {e.empresa ? `${e.empresa.razaoSocial} — ` : ''}
         {e.titulo}
       </Link>
@@ -138,54 +141,184 @@ function LinhaEvento({ e, linkDoEvento, etapaDoCliente, testidLink }: { e: Event
   );
 }
 
-/**
- * D312 — o dia aberto: um painel na largura toda, logo abaixo da semana, com TODOS os eventos pendentes do dia. Abre e
- * fecha no clique (mouse, toque ou Enter) no dia; Esc ou "Fechar" também fecham. No DOM vem logo depois do dia, então o
- * Tab segue do dia para os eventos.
- */
-function PainelDoDia({
-  id,
-  rotulo,
-  eventos,
-  ordem,
-  linkDoEvento,
-  etapaDoCliente,
-  aoFechar,
-}: {
-  id: string;
-  rotulo: string;
-  eventos: EventoCalendario[];
-  ordem: number;
-  linkDoEvento: (e: EventoCalendario) => string;
-  etapaDoCliente?: boolean;
-  aoFechar: () => void;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  // Última semana do mês ou celular: traz o painel para a tela, sem mexer se ele já aparece inteiro
-  // Com chaves: no Chrome recente o scrollIntoView devolve uma Promise, que o React tomaria por função de limpeza (erro ao fechar)
-  useEffect(() => {
-    ref.current?.scrollIntoView({ block: 'nearest' });
-  }, []);
+// ─────────── O dia aberto (D334) ───────────
+
+/** Grupos do dia aberto, na ordem em que aparecem (os do cliente têm outros tipos de evento). */
+const GRUPOS_DO_DIA: { tipo: EventoCalendario['tipo']; titulo: string }[] = [
+  { tipo: 'VENCIMENTO', titulo: 'Vencimentos' },
+  { tipo: 'PRAZO_INTERNO', titulo: 'Prazos internos' },
+  { tipo: 'DATA_RECOMENDADA', titulo: 'Datas recomendadas' },
+  { tipo: 'PRAZO_DOCUMENTOS', titulo: 'Documentos a enviar' },
+  { tipo: 'GUIA_VENCE', titulo: 'Vencimentos de guias' },
+  { tipo: 'ENTREGA_DISPONIVEL', titulo: 'Guias disponibilizadas' },
+];
+
+/** A situação num texto só, o que mais importa primeiro: atraso, preferência não atendida ou a etapa. */
+function situacaoCurta(e: EventoCalendario, etapaDoCliente?: boolean): { texto: string; atrasada?: boolean } | null {
+  if (e.atraso) return { texto: e.atraso === 'CLIENTE' ? 'Atrasada (documentação)' : 'Atrasada', atrasada: true };
+  if (e.naoAtendida) return { texto: 'Preferência não atendida' };
+  // No prazo de documentos do cliente, o próprio título já diz "Enviar…"
+  if (!e.etapa || e.tipo === 'PRAZO_DOCUMENTOS') return null;
+  // "Documento pronto (aguardando envio)" → "Documento pronto": na linha compacta vai só o essencial
+  return { texto: ((etapaDoCliente ? ROTULO_ETAPA_DO_CLIENTE[e.etapa as EtapaDoCliente] : ROTULO_ETAPA[e.etapa as Etapa]) ?? e.etapa).replace(/ \(.+\)$/, '') };
+}
+
+/** Uma linha por evento, no estilo das linhas do próprio dia: marcador, tipo curto, empresa e rotina (sem cortar) e a situação discreta. */
+function EventoDoDia({ e, linkDoEvento, etapaDoCliente, comAlerta }: { e: EventoCalendario; linkDoEvento: (e: EventoCalendario) => string; etapaDoCliente?: boolean; comAlerta: boolean }) {
+  const situacao = situacaoCurta(e, etapaDoCliente);
+  const complemento = [e.valorCentavos != null && formatarMoeda(e.valorCentavos), e.tipo === 'DATA_RECOMENDADA' && e.origem && ROTULO_ORIGEM_DATA_RECOMENDADA[e.origem]].filter(Boolean);
   return (
-    <div ref={ref} id={id} role="region" aria-label={`Eventos de ${rotulo}`} data-testid="painel-dia" style={{ order: ordem }} className="painel-dia col-span-7 scroll-mt-20 scroll-mb-24 border-b border-borda border-l-[3px] border-l-destaque-texto bg-destaque-suave/40">
-      <div className="flex items-center justify-between gap-2 px-3 py-1.5 sm:px-4">
+    // A linha inteira abre a rotina (o link se estende até as bordas dela); só o ⚠ fica por cima
+    <li className="relative flex min-h-11 items-center gap-2 rounded-md px-1.5 py-1 text-xs leading-5 hover:bg-linha-empresa-hover pointer-fine:min-h-0" data-testid="evento-do-dia">
+      {/* O marcador acompanha a primeira linha do texto */}
+      <div className="flex min-w-0 flex-1 items-start gap-2">
+        <span className="flex h-5 shrink-0 items-center">
+          <Marcador tipo={e.tipo} atraso={!!e.atraso} />
+        </span>
+        <span className="min-w-0 flex-1 text-texto-secundario [overflow-wrap:anywhere]">
+          {TIPOS_EVENTO[e.tipo].curto}{' '}
+          {e.empresa?.grupo && <span title={e.empresa.grupo.nome}>{siglaGrupo(e.empresa.grupo)} · </span>}
+          <Link to={linkDoEvento(e)} className="font-medium text-texto after:absolute after:inset-0 after:rounded-md hover:underline" data-testid="evento-dia-completo">
+            {e.empresa ? `${e.empresa.razaoSocial} — ` : ''}
+            {e.titulo}
+          </Link>
+          {complemento.map((c) => (
+            <span key={c as string}>{'\u00a0· '}{c}</span>
+          ))}
+          {situacao && (
+            <span data-testid="situacao-evento">
+              {'\u00a0· '}
+              <span className={cx(situacao.atrasada && 'font-medium text-perigo')}>{situacao.texto}</span>
+            </span>
+          )}
+        </span>
+      </div>
+      {comAlerta && (
+        <span className="relative z-10 flex">
+          <SinalAlerta alerta={e.alerta} />
+        </span>
+      )}
+    </li>
+  );
+}
+
+/** Conteúdo do dia aberto, igual no cartão (computador e tablet) e na folha (celular): data, "Fechar" e os eventos por tipo. */
+function ConteudoDoDia({ rotulo, eventos, linkDoEvento, etapaDoCliente, aoFechar }: { rotulo: string; eventos: EventoCalendario[]; linkDoEvento: (e: EventoCalendario) => string; etapaDoCliente?: boolean; aoFechar: () => void }) {
+  return (
+    <>
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-borda py-1 pr-1.5 pl-3">
         <h3 className="subtitulo">
           {rotulo} <span className="font-normal text-texto-secundario">· {eventos.length === 1 ? '1 evento' : `${eventos.length} eventos`}</span>
         </h3>
-        <Botao variante="fantasma" tamanho="sm" onClick={aoFechar} icone={<X className="h-4 w-4" />} data-testid="fechar-dia">
-          Fechar
-        </Botao>
+        <button type="button" onClick={() => aoFechar()} className="inline-flex shrink-0 items-center justify-center rounded-md p-1.5 text-texto-secundario hover:bg-superficie-elevada hover:text-texto" aria-label="Fechar" data-testid="fechar-dia">
+          <X className="h-4 w-4" aria-hidden />
+        </button>
       </div>
-      <ul className="divide-y divide-borda border-t border-borda bg-superficie">
-        {eventos.map((e, i) => (
-          <li key={`${e.rotinaId}-${e.tipo}-${i}`} className="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2 text-sm sm:px-4" data-testid="evento-do-dia">
-            <LinhaEvento e={e} linkDoEvento={linkDoEvento} etapaDoCliente={etapaDoCliente} testidLink="evento-dia-completo" />
-          </li>
-        ))}
-      </ul>
+      <div className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain px-1.5 py-2" data-testid="eventos-do-dia">
+        {GRUPOS_DO_DIA.map(({ tipo, titulo }) => {
+          const doGrupo = eventos.filter((e) => e.tipo === tipo);
+          if (doGrupo.length === 0) return null;
+          // O mesmo ⚠ em todos os vencimentos do dia aparece uma vez só, no título do grupo
+          const mensagens = new Set(doGrupo.map((e) => e.alerta?.mensagem ?? ''));
+          const alertaDoGrupo = mensagens.size === 1 ? doGrupo[0].alerta : null;
+          return (
+            <section key={tipo} aria-label={titulo} data-testid="grupo-do-dia">
+              <div className="flex items-center justify-between gap-2 px-1.5">
+                <p className="text-xs font-semibold text-texto-secundario">
+                  {titulo} <span className="font-normal">({doGrupo.length})</span>
+                </p>
+                <SinalAlerta alerta={alertaDoGrupo} />
+              </div>
+              <ul className="mt-0.5">
+                {doGrupo.map((e, i) => (
+                  <EventoDoDia key={`${e.rotinaId}-${e.tipo}-${i}`} e={e} linkDoEvento={linkDoEvento} etapaDoCliente={etapaDoCliente} comAlerta={!alertaDoGrupo && !!e.alerta} />
+                ))}
+              </ul>
+            </section>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
+const LARGURA_DO_CARTAO = 360;
+const ALTURA_MAXIMA_DO_CARTAO = 440;
+/** Com esta altura livre abaixo do dia, o cartão desce a partir dele; com menos, cresce para cima */
+const ALTURA_CONFORTAVEL = 300;
+/** Barra do topo (3.5rem) e uma folga até as bordas da tela */
+const TOPO_DA_TELA = 56;
+const FOLGA = 12;
+
+/**
+ * D334 — o cartão flutuante do dia: abre por cima do calendário, preso ao dia clicado (acompanha a rolagem da página), e
+ * rola por dentro. Alinha com o dia pela esquerda ou, na metade direita do mês, pela direita; perto do rodapé da tela,
+ * cresce para cima. A grade não se mexe. Fecha no clique fora, no X, com Esc ou quando o Tab sai dele. Clicar em outro dia
+ * troca o cartão de lugar.
+ */
+function CartaoDoDia({ id, dia, rotulo, calendario, aoFechar, children }: { id: string; dia: string; rotulo: string; calendario: RefObject<HTMLDivElement | null>; aoFechar: (devolverFoco: boolean) => void; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [estilo, setEstilo] = useState<CSSProperties>({ opacity: 0, width: LARGURA_DO_CARTAO });
+  const posicionar = useCallback(() => {
+    const caixa = calendario.current?.getBoundingClientRect();
+    const celula = celulaDoDia(dia)?.getBoundingClientRect();
+    if (!caixa || !celula || !ref.current) return;
+    const largura = Math.min(LARGURA_DO_CARTAO, caixa.width - 2 * FOLGA);
+    const aDireita = celula.left + celula.width / 2 > caixa.left + caixa.width / 2;
+    const esquerda = Math.min(Math.max((aDireita ? celula.right - largura : celula.left) - caixa.left, FOLGA), caixa.width - largura - FOLGA);
+    const topo = Math.max(celula.top, TOPO_DA_TELA + FOLGA);
+    const base = Math.min(celula.bottom, window.innerHeight - FOLGA);
+    const [abaixo, acima] = [window.innerHeight - FOLGA - topo, base - TOPO_DA_TELA - FOLGA];
+    const conteudo = [...ref.current.children].reduce((soma, filho) => soma + filho.scrollHeight, 2);
+    const paraCima = abaixo < Math.min(conteudo, ALTURA_CONFORTAVEL) && acima > abaixo;
+    setEstilo({
+      width: largura,
+      left: esquerda,
+      maxHeight: Math.min(ALTURA_MAXIMA_DO_CARTAO, Math.max(200, paraCima ? acima : abaixo)),
+      ...(paraCima ? { bottom: caixa.bottom - base } : { top: topo - caixa.top }),
+    });
+  }, [calendario, dia]);
+  useLayoutEffect(posicionar, [posicionar]);
+  useEffect(() => {
+    ref.current?.focus({ preventScroll: true });
+    window.addEventListener('resize', posicionar);
+    const fora = (e: MouseEvent | TouchEvent) => {
+      const alvo = e.target as Element;
+      // No dia, quem decide é o clique dele (fecha o mesmo dia ou abre o outro)
+      if (!ref.current?.contains(alvo) && !alvo.closest('[data-dia]')) aoFechar(false);
+    };
+    document.addEventListener('mousedown', fora);
+    document.addEventListener('touchstart', fora, { passive: true });
+    return () => {
+      window.removeEventListener('resize', posicionar);
+      document.removeEventListener('mousedown', fora);
+      document.removeEventListener('touchstart', fora);
+    };
+  }, [posicionar, aoFechar]);
+  const aoSairOFoco = (e: FocusEvent<HTMLDivElement>) => {
+    const para = e.relatedTarget;
+    if (para && !e.currentTarget.contains(para) && !para.closest('[data-dia]')) aoFechar(false);
+  };
+  return (
+    <div
+      ref={ref}
+      id={id}
+      role="dialog"
+      aria-label={`Eventos de ${rotulo}`}
+      tabIndex={-1}
+      style={estilo}
+      onBlur={aoSairOFoco}
+      // O cartão abre sob o ponteiro: o segundo clique de um duplo clique no dia não pode abrir uma rotina sem querer
+      onClickCapture={(e) => e.detail > 1 && e.preventDefault()}
+      className="surgir absolute z-20 flex flex-col rounded-xl border border-borda-forte bg-superficie shadow-lg outline-none"
+      data-testid="painel-dia"
+    >
+      {children}
     </div>
   );
 }
+
+const celulaDoDia = (dia: string) => document.querySelector<HTMLElement>(`[data-testid="dia-calendario"][data-dia="${dia}"]`);
 
 /** Período (de/até) que cobre a grade do mês (semanas completas). */
 export function periodoDaGrade(ano: number, mes: number) {
@@ -262,23 +395,32 @@ export function Calendario({
   const aPartirDeHoje = diasDaLista.some((d) => d >= hojeIso) ? diasDaLista.filter((d) => d >= hojeIso) : diasDaLista;
   const diasCurtos = listaCurta && !mesInteiro ? aPartirDeHoje.slice(0, DIAS_NA_LISTA_CURTA) : diasDaLista;
 
-  // D312 — um dia aberto por vez. Clicar no mesmo dia, "Fechar" ou Esc fecham, e o foco volta para o dia
+  // D334 — um dia aberto por vez: cartão preso ao dia ou, no celular, folha que sobe de baixo. No X e no Esc, o foco volta ao dia
   const [diaAberto, setDiaAberto] = useState<string | null>(null);
-  const fecharDia = useCallback(() => {
-    (document.querySelector(`[data-testid="dia-calendario"][data-dia="${diaAberto}"]`) as HTMLElement | null)?.focus({ preventScroll: true });
-    setDiaAberto(null);
-  }, [diaAberto]);
+  const celular = useCelular();
+  const calendario = useRef<HTMLDivElement>(null);
+  const fecharDia = useCallback(
+    (devolverFoco = true) => {
+      if (devolverFoco && diaAberto) celulaDoDia(diaAberto)?.focus({ preventScroll: true });
+      setDiaAberto(null);
+    },
+    [diaAberto],
+  );
   useEffect(() => {
-    if (!diaAberto) return;
+    // Na folha do celular, quem cuida do Esc é a própria folha
+    if (!diaAberto || celular) return;
     const tecla = (e: KeyboardEvent) => e.key === 'Escape' && fecharDia();
     document.addEventListener('keydown', tecla);
     return () => document.removeEventListener('keydown', tecla);
-  }, [diaAberto, fecharDia]);
+  }, [diaAberto, celular, fecharDia]);
   // Trocar de mês ou de visão fecha o dia
   useEffect(() => setDiaAberto(null), [ano, mes, visao]);
+  const eventosDoDia = (diaAberto && porDia.get(diaAberto)) || [];
+  const rotuloDoDia = (k: string) => `${Number(k.slice(8, 10))} de ${MESES[Number(k.slice(5, 7)) - 1].toLowerCase()}`;
+  const conteudoDoDia = diaAberto && eventosDoDia.length > 0 && <ConteudoDoDia rotulo={rotuloDoDia(diaAberto)} eventos={eventosDoDia} linkDoEvento={linkDoEvento} etapaDoCliente={etapaDoCliente} aoFechar={fecharDia} />;
 
   return (
-    <div className="sombra-suave rounded-2xl border border-borda bg-bloco">
+    <div ref={calendario} className="sombra-suave relative rounded-2xl border border-borda bg-bloco">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-borda px-4 py-3">
         {/* D293: quebra a linha no celular — o "carregando..." passava da largura da tela (rolagem lateral) enquanto o mês carregava */}
         <div className="flex flex-wrap items-center gap-1">
@@ -325,12 +467,24 @@ export function Calendario({
         )}
       </ul>
 
+      {diaAberto &&
+        conteudoDoDia &&
+        (celular ? (
+          <Gaveta aberto aoFechar={fecharDia} rotulo={`Eventos de ${rotuloDoDia(diaAberto)}`} lado="baixo" testid="painel-dia">
+            {conteudoDoDia}
+          </Gaveta>
+        ) : (
+          <CartaoDoDia key={diaAberto} id={`painel-dia-${diaAberto}`} dia={diaAberto} rotulo={rotuloDoDia(diaAberto)} calendario={calendario} aoFechar={fecharDia}>
+            {conteudoDoDia}
+          </CartaoDoDia>
+        ))}
+
       {visao === 'mes' ? (
         <AreaRolagemHorizontal>
           {/* No celular a grade cabe na tela: cada dia mostra o número, um marcador por evento e "+N" */}
           <div className="grid grid-cols-7 md:min-w-[720px]">
             {DIAS_SEMANA.map((d) => (
-              <div key={d} style={{ order: -1 }} className="dia-semana border-b border-borda bg-cabecalho-tabela py-1.5 text-center text-xs font-semibold text-texto-secundario md:px-2 md:text-left">
+              <div key={d} className="dia-semana border-b border-borda bg-cabecalho-tabela py-1.5 text-center text-xs font-semibold text-texto-secundario md:px-2 md:text-left">
                 {d}
               </div>
             ))}
@@ -338,47 +492,52 @@ export function Calendario({
               const k = iso(d);
               const doDia = porDia.get(k) ?? [];
               const foraDoMes = d.getUTCMonth() + 1 !== mes;
-              const rotuloDia = `${d.getUTCDate()} de ${MESES[d.getUTCMonth()].toLowerCase()}`;
+              const fimDeSemana = i % 7 === 0 || i % 7 === 6;
+              const rotuloDia = rotuloDoDia(k);
               const aberto = diaAberto === k && doDia.length > 0;
-              // A ordem visual põe o painel depois da semana inteira, sem tirá-lo de perto do dia no DOM
-              const semana = Math.floor(i / 7) * 10;
               return (
-                <Fragment key={k}>
-                  <div style={{ order: semana + (i % 7) }} className={cx('relative min-h-18 min-w-0 border-r border-b border-borda p-1 md:min-h-28 md:p-1.5', !foraDoMes && !aberto && 'branco-no-claro', foraDoMes && 'bg-superficie-elevada/70', aberto && 'bg-destaque-suave')}>
-                    <SinalAlertaDoDia eventos={doDia} />
-                    {/* O dia inteiro é o alvo: abre (e fecha) a lista completa */}
-                    {doDia.length > 0 && (
-                      <button
-                        type="button"
-                        className={cx('absolute inset-0 z-0 h-full w-full cursor-pointer rounded-none hover:bg-destaque-suave/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foco', aberto && 'shadow-[inset_0_0_0_2px_var(--color-foco)]')}
-                        aria-label={`${rotuloDia}: ${doDia.length === 1 ? '1 evento' : `${doDia.length} eventos`}${doDia.some((e) => e.alerta) ? ', com alerta de vencimento' : ''}. ${aberto ? 'Fechar' : 'Ver todos'}`}
-                        aria-expanded={aberto}
-                        aria-controls={aberto ? `painel-dia-${k}` : undefined}
-                        onClick={() => (aberto ? fecharDia() : setDiaAberto(k))}
-                        data-testid="dia-calendario"
-                        data-dia={k}
-                      />
-                    )}
-                    <div className="pointer-events-none relative" aria-hidden={doDia.length > 0 || undefined}>
-                      <p className={cx('mb-1 text-xs font-medium', k === hojeIso ? 'inline-flex h-5 w-5 items-center justify-center rounded-full bg-destaque text-sobre-destaque' : foraDoMes ? 'text-texto-terciario' : 'text-texto-secundario')}>{d.getUTCDate()}</p>
-                      <ul className="flex flex-wrap items-center gap-1 md:block md:space-y-0.5">
-                        {doDia.slice(0, 4).map((e, n) => (
-                          <li key={`${e.rotinaId}-${e.tipo}-${n}`} className="flex min-w-0 items-center gap-1 text-xs leading-tight text-texto md:rounded md:px-1 md:py-0.5" data-testid="evento-dia-previa">
-                            <Marcador tipo={e.tipo} atraso={!!e.atraso} />
-                            <span className="hidden truncate md:inline">{textoCurto(e)}</span>
-                          </li>
-                        ))}
-                        {doDia.length > 4 && (
-                          <li className="text-xs text-texto-secundario md:px-1">
-                            +{doDia.length - 4}
-                            <span className="hidden md:inline"> evento(s)</span>
-                          </li>
-                        )}
-                      </ul>
-                    </div>
+                <div
+                  key={k}
+                  className={cx(
+                    'relative min-h-18 min-w-0 border-r border-b border-borda p-1 md:min-h-28 md:p-1.5',
+                    aberto ? 'bg-destaque-suave' : foraDoMes || fimDeSemana ? 'dia-apagado' : 'branco-no-claro',
+                    foraDoMes && !aberto && 'bg-superficie-elevada/70',
+                    k === hojeIso && 'dia-hoje',
+                  )}
+                >
+                  <SinalAlertaDoDia eventos={doDia} />
+                  {/* O dia inteiro é o alvo: abre (e fecha) a lista completa */}
+                  {doDia.length > 0 && (
+                    <button
+                      type="button"
+                      className={cx('absolute inset-0 z-0 h-full w-full cursor-pointer rounded-none hover:bg-destaque-suave/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foco', aberto && 'shadow-[inset_0_0_0_2px_var(--color-foco)]')}
+                      aria-label={`${rotuloDia}: ${doDia.length === 1 ? '1 evento' : `${doDia.length} eventos`}${doDia.some((e) => e.alerta) ? ', com alerta de vencimento' : ''}. ${aberto ? 'Fechar' : 'Ver todos'}`}
+                      aria-haspopup="dialog"
+                      aria-expanded={aberto}
+                      aria-controls={aberto && !celular ? `painel-dia-${k}` : undefined}
+                      onClick={() => (aberto ? fecharDia() : setDiaAberto(k))}
+                      data-testid="dia-calendario"
+                      data-dia={k}
+                    />
+                  )}
+                  <div className="pointer-events-none relative" aria-hidden={doDia.length > 0 || undefined}>
+                    <p className={cx('mb-1 text-xs font-medium', k === hojeIso ? 'numero-hoje inline-flex h-5 w-5 items-center justify-center rounded-full bg-destaque text-sobre-destaque' : foraDoMes ? 'text-texto-terciario' : 'text-texto-secundario')}>{d.getUTCDate()}</p>
+                    <ul className="flex flex-wrap items-center gap-1 md:block md:space-y-0.5">
+                      {doDia.slice(0, 4).map((e, n) => (
+                        <li key={`${e.rotinaId}-${e.tipo}-${n}`} className="flex min-w-0 items-center gap-1 text-xs leading-tight text-texto md:rounded md:px-1 md:py-0.5" data-testid="evento-dia-previa">
+                          <Marcador tipo={e.tipo} atraso={!!e.atraso} />
+                          <span className="hidden truncate md:inline">{textoCurto(e)}</span>
+                        </li>
+                      ))}
+                      {doDia.length > 4 && (
+                        <li className="text-xs text-texto-secundario md:px-1">
+                          +{doDia.length - 4}
+                          <span className="hidden md:inline"> evento(s)</span>
+                        </li>
+                      )}
+                    </ul>
                   </div>
-                  {aberto && <PainelDoDia id={`painel-dia-${k}`} rotulo={rotuloDia} eventos={doDia} ordem={semana + 9} linkDoEvento={linkDoEvento} etapaDoCliente={etapaDoCliente} aoFechar={fecharDia} />}
-                </Fragment>
+                </div>
               );
             })}
           </div>

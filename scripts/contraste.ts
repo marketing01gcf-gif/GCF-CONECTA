@@ -196,7 +196,14 @@ export function paresDoTema(series: string[], tema: NomeTema = 'escuro'): Par[] 
     for (const s of STATUS) pares.push({ frente: s, fundo, minimo: 4.5, uso: `${estado}: texto de ${s}` });
     pares.push({ frente: 'borda-controle', fundo, minimo: 3, uso: `${estado}: caixa de seleção` });
   }
+  // D334 — calendário: número de hoje no círculo marinho (só no claro; no escuro é o de `destaque`), contorno do dia aberto
+  if (tema === 'claro') {
+    pares.push({ frente: 'sobre-destaque', fundo: 'menu', minimo: 4.5, uso: 'dia de hoje no calendário (número no círculo marinho)' });
+    for (const fundo of ['superficie', 'bloco']) pares.push({ frente: 'menu', fundo, minimo: 3, uso: 'dia de hoje no calendário (círculo marinho)' });
+  }
+  pares.push({ frente: 'foco', fundo: 'destaque-suave', minimo: 3, uso: 'contorno do dia aberto no calendário' });
   series.forEach((serie, i) => {
+    pares.push({ frente: serie, fundo: 'linha-empresa-hover', minimo: 3, uso: `série ${i + 1} (marcador do evento com o mouse em cima, no dia aberto)` });
     for (const fundo of PLANOS) pares.push({ frente: serie, fundo, minimo: 3, uso: `série ${i + 1} (gráficos e calendário)` });
   });
   return pares;
