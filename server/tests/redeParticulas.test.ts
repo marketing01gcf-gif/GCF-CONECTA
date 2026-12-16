@@ -83,7 +83,7 @@ describe('Fundo das telas públicas — rede de partículas (lógica)', () => {
   it('as opacidades são discretas (nenhum elemento opaco)', () => {
     for (const v of [REDE.opacidadePonto, REDE.opacidadeLinha, REDE.opacidadeLinhaMouse]) {
       expect(v).toBeGreaterThan(0);
-      expect(v).toBeLessThan(0.6);
+      expect(v).toBeLessThan(0.9);
     }
   });
 

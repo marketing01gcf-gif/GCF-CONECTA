@@ -7,15 +7,17 @@ import { useTema } from '../lib/preferenciaTema';
 const MARGEM_VEU_PX = 80;
 
 /**
- * Fundo das telas públicas: rede de pontos ligados por linhas finas que reage ao mouse.
- * Canvas fixo atrás do conteúdo, sem eventos (pointer-events: none) e oculto para leitores de tela.
+ * Painel da marca nas telas públicas (D333): rede de pontos ligados por linhas finas que reage ao mouse.
+ * Canvas atrás do conteúdo do painel, do tamanho dele, sem eventos (pointer-events: none) e oculto para leitores de tela.
+ * - Só no computador: no celular e no tablet o painel é uma faixa estreita e o canvas não aparece (estado "oculto").
  * - Pausa quando a aba não está visível (estado "pausado").
  * - Com "reduzir movimento" no sistema, desenha um quadro estático e ignora o mouse (estado "estatico").
- * - Acompanha o tamanho da janela (densidade proporcional à área, nitidez em telas de alta densidade).
- * - Véu: na área do elemento `protegido` (o conteúdo da tela), o próprio canvas apaga as partículas
+ * - Acompanha o tamanho do painel (densidade proporcional à área, nitidez em telas de alta densidade).
+ * - Véu: na área do elemento `protegido` (a logo e os textos do painel), o próprio canvas apaga as partículas
  *   (composição "destination-out", opacidade VEU_TELA_PUBLICA), esmaecendo na margem de 80 px. Onde não
  *   há partícula nada muda, então o fundo fica com a cor exata do token, sem faixas.
- * O estado atual fica em data-estado e a área do véu em data-veu ("x,y,largura,altura"), para os testes.
+ * O estado atual fica em data-estado e a área do véu em data-veu ("x,y,largura,altura", a partir do canto do painel), para
+ * os testes.
  */
 export function FundoParticulas({ protegido }: { protegido?: RefObject<HTMLElement | null> }) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -65,7 +67,8 @@ export function FundoParticulas({ protegido }: { protegido?: RefObject<HTMLEleme
       const el = protegido?.current;
       if (!el) return;
       const r = el.getBoundingClientRect();
-      const area = [r.left - MARGEM_VEU_PX, r.top - MARGEM_VEU_PX, r.width + 2 * MARGEM_VEU_PX, r.height + 2 * MARGEM_VEU_PX].map(Math.round);
+      const c = canvas.getBoundingClientRect();
+      const area = [r.left - c.left - MARGEM_VEU_PX, r.top - c.top - MARGEM_VEU_PX, r.width + 2 * MARGEM_VEU_PX, r.height + 2 * MARGEM_VEU_PX].map(Math.round);
       const chave = `${area.join(',')}|${largura}x${altura}`;
       if (chave !== chaveMascara) {
         chaveMascara = chave;
@@ -113,7 +116,7 @@ export function FundoParticulas({ protegido }: { protegido?: RefObject<HTMLEleme
     };
     /** Parado (estático ou pausado): redesenha quando o conteúdo muda de lugar ou de tamanho. */
     const redesenharSeParado = () => {
-      if (!quadro) desenhar();
+      if (!quadro && largura && altura) desenhar();
     };
 
     const passoDoQuadro = (agora: number) => {
@@ -128,7 +131,9 @@ export function FundoParticulas({ protegido }: { protegido?: RefObject<HTMLEleme
       cancelAnimationFrame(quadro);
       quadro = 0;
       ultimo = 0;
-      if (movimentoReduzido.matches) {
+      if (!largura || !altura) {
+        canvas.dataset.estado = 'oculto';
+      } else if (movimentoReduzido.matches) {
         mouse = null;
         canvas.dataset.estado = 'estatico';
         desenhar();
@@ -142,28 +147,29 @@ export function FundoParticulas({ protegido }: { protegido?: RefObject<HTMLEleme
 
     const redimensionar = () => {
       const densidade = Math.min(window.devicePixelRatio || 1, 2);
-      largura = window.innerWidth;
-      altura = window.innerHeight;
+      largura = canvas.clientWidth;
+      altura = canvas.clientHeight;
       canvas.width = Math.round(largura * densidade);
       canvas.height = Math.round(altura * densidade);
       ctx.setTransform(densidade, 0, 0, densidade, 0, 0);
-      particulas = ajustarParticulas(particulas, largura, altura);
-      if (!quadro) desenhar(); // parado (estático ou pausado): redesenha no novo tamanho
+      if (largura && altura) particulas = ajustarParticulas(particulas, largura, altura);
+      atualizarEstado(); // aparece, some ou redesenha no novo tamanho
     };
 
     const aoMover = (e: PointerEvent) => {
-      if (!movimentoReduzido.matches) mouse = { x: e.clientX, y: e.clientY };
+      if (movimentoReduzido.matches) return;
+      const c = canvas.getBoundingClientRect();
+      mouse = { x: e.clientX - c.left, y: e.clientY - c.top };
     };
     const aoSair = () => {
       mouse = null;
     };
 
     redimensionar();
-    atualizarEstado();
-    const observador = protegido?.current && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(redesenharSeParado) : null;
-    if (observador && protegido?.current) observador.observe(protegido.current);
-    window.addEventListener('scroll', redesenharSeParado, { passive: true });
-    window.addEventListener('resize', redimensionar);
+    // O tamanho que vale é o do painel: muda com a janela e ao passar de faixa (celular) para coluna (computador)
+    const observador = new ResizeObserver((entradas) => (entradas.some((e) => e.target === canvas) ? redimensionar() : redesenharSeParado()));
+    observador.observe(canvas);
+    if (protegido?.current) observador.observe(protegido.current);
     window.addEventListener('pointermove', aoMover, { passive: true });
     document.documentElement.addEventListener('pointerleave', aoSair);
     window.addEventListener('blur', aoSair);
@@ -171,9 +177,7 @@ export function FundoParticulas({ protegido }: { protegido?: RefObject<HTMLEleme
     movimentoReduzido.addEventListener('change', atualizarEstado);
     return () => {
       cancelAnimationFrame(quadro);
-      observador?.disconnect();
-      window.removeEventListener('scroll', redesenharSeParado);
-      window.removeEventListener('resize', redimensionar);
+      observador.disconnect();
       window.removeEventListener('pointermove', aoMover);
       document.documentElement.removeEventListener('pointerleave', aoSair);
       window.removeEventListener('blur', aoSair);
@@ -182,5 +186,5 @@ export function FundoParticulas({ protegido }: { protegido?: RefObject<HTMLEleme
     };
   }, [protegido, tema]);
 
-  return <canvas ref={ref} aria-hidden="true" data-testid="fundo-particulas" className="pointer-events-none fixed inset-0 h-full w-full" />;
+  return <canvas ref={ref} aria-hidden="true" data-testid="fundo-particulas" className="pointer-events-none absolute inset-0 hidden h-full w-full lg:block" />;
 }

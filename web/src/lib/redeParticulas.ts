@@ -1,5 +1,5 @@
 /**
- * Rede de partículas do fundo das telas públicas (login, cadastro, senha e MFA).
+ * Rede de partículas do painel marinho das telas públicas (login, cadastro, senha e MFA; D333).
  * Só a lógica (pura, sem DOM): quantidade, movimento, reação ao mouse e ligações.
  * O desenho no canvas fica em components/FundoParticulas.tsx.
  */
@@ -18,24 +18,24 @@ export interface Ponto {
 }
 
 export const REDE = {
-  /** Uma partícula a cada N px² de tela, entre o mínimo e o máximo. */
-  areaPorParticula: 16000,
+  /** Uma partícula a cada N px² do painel, entre o mínimo e o máximo. */
+  areaPorParticula: 14000,
   minimo: 18,
   maximo: 90,
   /** Velocidade em px por quadro (~60 quadros/s). */
   velocidadeMin: 0.08,
   velocidadeMax: 0.3,
-  raioMin: 1,
-  raioMax: 2.2,
+  raioMin: 1.2,
+  raioMax: 2.6,
   /** Distância máxima para ligar duas partículas por uma linha. */
   distanciaLigacao: 130,
   /** Distância em que o mouse liga linhas às partículas e as afasta de leve. */
   distanciaMouse: 170,
   forcaMouse: 0.6,
-  /** Opacidades máximas (o tom é o token "destaque"). */
-  opacidadePonto: 0.55,
-  opacidadeLinha: 0.3,
-  opacidadeLinhaMouse: 0.45,
+  /** Opacidades máximas. O tom é o token "particula" (#43627F), já próximo do marinho do painel. */
+  opacidadePonto: 0.85,
+  opacidadeLinha: 0.6,
+  opacidadeLinhaMouse: 0.75,
 } as const;
 
 export function quantidadeDeParticulas(largura: number, altura: number) {

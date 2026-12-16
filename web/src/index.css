@@ -69,6 +69,9 @@
   --text-color-destaque: var(--color-destaque-texto);
   --text-color-destaque-hover: var(--color-destaque-texto-hover);
   --color-foco: #a4bad2;
+  /* D333 — botão "Entrar" (e os das outras telas públicas) enquanto falta preencher */
+  --color-destaque-inativo: #2e4d6b;
+  --color-sobre-destaque-inativo: #c0cfe0;
 
   /* Apoio (azul-claro): progresso e etiquetas neutras, como o grupo da empresa */
   --color-apoio: #7d97b1;
@@ -128,7 +131,7 @@
 /*
  * Séries de gráfico e marcadores do calendário (lib/tema.ts): azul escuro, dourado e azul-claro no degrau de cada tema,
  * com todos os pares separados para daltonismo e visão normal. Fora do @theme porque só são usadas por var() no código.
- * `particula`: a rede de pontos das telas públicas (components/FundoParticulas.tsx).
+ * `particula`: a rede de pontos do painel marinho das telas públicas, igual nos dois temas (components/FundoParticulas.tsx).
  */
 :root {
   --color-serie-1: #7d97b1;
@@ -186,6 +189,8 @@ html[data-tema='claro'] {
   --color-destaque-texto: #43627f;
   --color-destaque-texto-hover: #0d2a4a;
   --color-foco: #43627f;
+  --color-destaque-inativo: #a4bad2;
+  --color-sobre-destaque-inativo: #284665;
 
   --color-apoio: #65819c;
   --color-apoio-texto: #43627f;
@@ -225,7 +230,6 @@ html[data-tema='claro'] {
   --color-serie-1: #284665;
   --color-serie-2: #b8740c;
   --color-serie-3: #6a85a0;
-  --color-particula: #a4bad2;
 }
 /* D329 — seta das listas de opções (.campo-input): uma imagem não lê os tokens, então a cor entra aqui, por tema */
 html {
@@ -247,6 +251,20 @@ html[data-tema='claro'] .branco-no-claro {
 /* Logo no tema claro: o selo branco ganha um contorno visível (no escuro, o próprio selo claro destaca a marca) */
 html[data-tema='claro'] .selo-logo {
   --tw-ring-color: var(--color-borda-controle);
+}
+
+/*
+ * D333 — telas públicas (pages/auth/TelaPublica.tsx). Fora das camadas, para valer sobre as classes utilitárias:
+ * - botão principal ainda desabilitado em azul-claro, sem transparência;
+ * - campos com o contorno de controle (3:1): aqui eles são o centro da tela. O foco continua no token `foco`.
+ */
+.tela-publica button[type='submit']:disabled {
+  opacity: 1;
+  background-color: var(--color-destaque-inativo);
+  color: var(--color-sobre-destaque-inativo);
+}
+.tela-publica .campo-input:not(:focus) {
+  border-color: var(--color-borda-controle);
 }
 
 /*

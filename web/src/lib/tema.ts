@@ -21,10 +21,9 @@ export const CORES_GRAFICO = {
 } as const;
 
 /**
- * Véu das telas públicas: na área do conteúdo (logo, cartão e textos de fora), o canvas do fundo apaga
- * as partículas com esta opacidade, esmaecendo na margem de 80 px em volta (components/FundoParticulas).
- * `npm run contraste` confere os textos fora do cartão contra o pior caso — a cor "particula" opaca
- * embaixo do véu — com 5 pontos de margem de segurança.
+ * Véu das telas públicas: atrás da logo e dos textos do painel marinho (D333), o canvas apaga as partículas com esta
+ * opacidade, esmaecendo na margem de 80 px em volta (components/FundoParticulas). `npm run contraste` confere esses textos
+ * contra o pior caso — a cor "particula" opaca embaixo do véu — com 5 pontos de margem de segurança.
  */
 export const VEU_TELA_PUBLICA = 0.95;
 

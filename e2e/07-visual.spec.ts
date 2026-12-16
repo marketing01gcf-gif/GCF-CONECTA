@@ -41,7 +41,7 @@ test.describe.serial(`Identidade visual — prints (${ETAPA})`, () => {
     await printVisual(page, '01-login');
   });
 
-  test('fundo de partículas: só nas telas públicas, acompanha a janela, pausa com a aba oculta e fica estático com movimento reduzido', async ({ page }) => {
+  test('fundo de partículas: só nas telas públicas, acompanha o painel, pausa com a aba oculta e fica estático com movimento reduzido', async ({ page }) => {
     test.skip(ETAPA === 'antes', 'o fundo de partículas não existe no build anterior');
     const fundo = page.getByTestId('fundo-particulas');
     for (const rota of ['/login', '/equipe/login', '/cadastro', '/esqueci-senha']) {
@@ -54,24 +54,28 @@ test.describe.serial(`Identidade visual — prints (${ETAPA})`, () => {
     await expect(page.getByRole('heading', { name: /Termo de uso/ })).toBeVisible();
     await expect(fundo).toHaveCount(0);
 
-    // O véu cobre todo o conteúdo (logo, cartão e textos de fora) com 80 px de folga para esmaecer
+    // D333: a rede fica só no painel marinho, e o véu cobre a logo e os textos dele com 80 px de folga para esmaecer
     // (o canvas apaga as partículas nessa área e publica o retângulo em data-veu = "x,y,largura,altura")
     await page.goto('/login');
     await expect(fundo).toHaveAttribute('data-veu', /^-?\d+,-?\d+,\d+,\d+$/);
     const [vx, vy, vl, va] = (await fundo.getAttribute('data-veu'))!.split(',').map(Number);
     const logo = (await page.getByTestId('logo-gcf').boundingBox())!; // selo da <LogoGCF>
-    const cartao = (await page.getByRole('heading', { name: 'Entrar' }).boundingBox())!;
-    const termo = (await page.getByRole('link', { name: 'Termo de uso e política de privacidade' }).boundingBox())!;
+    const frase = (await page.getByText('Acompanhamento fiscal do Grupo Conceito Fiscal').boundingBox())!;
+    const painel = (await fundo.boundingBox())!;
+    expect(painel.x + painel.width).toBeLessThan((await page.getByTestId('login-cliente').boundingBox())!.x);
     expect(vy).toBeLessThanOrEqual(logo.y - 80 + 1);
-    expect(vy + va).toBeGreaterThanOrEqual(termo.y + termo.height + 80 - 1);
-    expect(vx).toBeLessThanOrEqual(cartao.x - 80);
-    expect(vx + vl).toBeGreaterThanOrEqual(cartao.x + cartao.width + 80);
+    expect(vy + va).toBeGreaterThanOrEqual(frase.y + frase.height + 80 - 1);
+    expect(vx).toBeLessThanOrEqual(logo.x - 80 + 1);
+    expect(vx + vl).toBeGreaterThanOrEqual(frase.x + frase.width + 80 - 1);
 
-    // Acompanha o tamanho da janela
-    await page.setViewportSize({ width: 800, height: 600 });
+    // Acompanha o tamanho do painel; no tablet e no celular, o painel vira faixa e a rede some
     // (expressões em texto: o tsconfig do e2e não carrega os tipos do navegador)
-    const tamanho = `(() => { const c = document.querySelector('[data-testid="fundo-particulas"]'); return [c.clientWidth, c.clientHeight, c.width / window.devicePixelRatio]; })()`;
-    await expect.poll(() => page.evaluate(tamanho)).toEqual([800, 600, 800]);
+    const tamanho = `(() => { const c = document.querySelector('[data-testid="fundo-particulas"]'); const p = c.parentElement; return [c.clientHeight, c.clientWidth === p.clientWidth, Math.abs(c.width / window.devicePixelRatio - c.clientWidth) < 1]; })()`;
+    await page.setViewportSize({ width: 1100, height: 600 });
+    await expect.poll(() => page.evaluate(tamanho)).toEqual([600, true, true]);
+    await page.setViewportSize({ width: 800, height: 600 });
+    await expect(fundo).toBeHidden();
+    await expect(fundo).toHaveAttribute('data-estado', 'oculto');
     await page.setViewportSize({ width: 1366, height: 900 });
 
     // Pausa quando a aba fica oculta e volta quando fica visível

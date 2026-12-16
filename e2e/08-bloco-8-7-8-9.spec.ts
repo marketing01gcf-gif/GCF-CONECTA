@@ -24,7 +24,7 @@ test.describe.serial('Bloco 8.7 + 8.9 — GCF Conecta, vocabulário do documento
     await page.goto('/login');
     await expect(page).toHaveTitle('GCF Conecta');
     await expect(page.getByText('GCF Conecta', { exact: true })).toBeVisible();
-    await expect(page.getByText('Acompanhamento fiscal · Grupo Conceito Fiscal')).toBeVisible();
+    await expect(page.getByText('Acompanhamento fiscal do Grupo Conceito Fiscal')).toBeVisible();
     await expect(page.getByText(/Portal de Acompanhamento Fiscal|Portal Fiscal/)).toHaveCount(0);
     await print(page, '100-login-gcf-conecta');
 

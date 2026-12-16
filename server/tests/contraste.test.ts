@@ -30,16 +30,13 @@ describe('Temas escuro e claro — contraste (Bloco 8.1; ajustes do supervisor, 
     expect(lerVeu('nada')).toBeNull();
   });
 
-  it('telas públicas: textos fora do cartão passam AA mesmo com a rede opaca sob o véu (nos dois temas)', () => {
+  it('telas públicas: logo e textos do painel marinho passam AA mesmo com a rede opaca, com ou sem o véu (nos dois temas)', () => {
     const resultado = verificarTemaDoProjeto().filter((r) => r.uso.startsWith('tela pública'));
-    expect(resultado.filter((r) => r.tema === 'escuro').map((r) => r.frente)).toEqual(['destaque-texto', 'texto-secundario', 'selo-marca']);
-    // no claro, o selo da logo é branco: o que se confere é o contorno dele
-    expect(resultado.filter((r) => r.tema === 'claro').map((r) => r.frente)).toEqual(['destaque-texto', 'texto-secundario', 'borda-controle']);
-    expect(resultado.every((r) => r.ok && r.minimo === (['selo-marca', 'borda-controle'].includes(r.frente) ? 3 : 4.5))).toBe(true);
-    // sem véu, o pior caso (rede opaca) não daria leitura ao texto secundário: o véu é necessário
-    const tokens = lerTemas(readFileSync(path.resolve(process.cwd(), 'web/src/index.css'), 'utf8')).escuro;
-    const semVeu = verificarContraste(tokens, paresTelaPublica(tokens, 0.05));
-    expect(semVeu.find((r) => r.frente === 'texto-secundario')?.ok).toBe(false);
+    for (const tema of ['escuro', 'claro']) expect(resultado.filter((r) => r.tema === tema).map((r) => r.frente)).toEqual(['sobre-menu-ativo', 'sobre-menu', 'selo-marca']);
+    expect(resultado.every((r) => r.ok && r.minimo === (r.frente === 'selo-marca' ? 3 : 4.5))).toBe(true);
+    // D333: no painel marinho a rede é #43627F, então a leitura não depende do véu (ele só deixa a área da marca mais limpa)
+    for (const tokens of Object.values(lerTemas(readFileSync(path.resolve(process.cwd(), 'web/src/index.css'), 'utf8'))))
+      expect(verificarContraste(tokens, paresTelaPublica(tokens, 0.05)).filter((r) => !r.ok)).toEqual([]);
   });
 
   it('aponta par abaixo do mínimo e token inexistente', () => {

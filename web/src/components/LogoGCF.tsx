@@ -17,14 +17,15 @@ export const ARQUIVO_LOGO = '/marca/logo-gcf.jpg';
 /** Largura real do arquivo, em px (a imagem atual é 150x150). `null` para SVG. */
 export const TAMANHO_ORIGINAL_LOGO: number | null = 150;
 
-const TAMANHOS = { pequeno: 40, medio: 56, grande: 72 } as const;
+/** `publica` (D333): 56 px na faixa do celular e 72 px no painel do computador, pela largura da tela. */
+const TAMANHOS = { pequeno: 40, medio: 56, grande: 72, publica: 72 } as const;
 export type TamanhoLogo = keyof typeof TAMANHOS;
 
 export function LogoGCF({ tamanho = 'medio', className }: { tamanho?: TamanhoLogo; className?: string }) {
   const px = TAMANHO_ORIGINAL_LOGO === null ? TAMANHOS[tamanho] : Math.min(TAMANHOS[tamanho], TAMANHO_ORIGINAL_LOGO);
   return (
     <span className={cx('selo-logo inline-flex shrink-0 items-center justify-center rounded-lg bg-selo-marca p-1 ring-1 ring-black/10', className)} data-testid="logo-gcf">
-      <img src={ARQUIVO_LOGO} alt="Grupo Conceito Fiscal" width={px} height={px} className="block h-auto max-w-none rounded-md object-contain" style={{ width: px }} decoding="async" draggable={false} />
+      <img src={ARQUIVO_LOGO} alt="Grupo Conceito Fiscal" width={px} height={px} className={cx('block h-auto max-w-none rounded-md object-contain', tamanho === 'publica' && 'w-14 lg:w-18')} style={tamanho === 'publica' ? undefined : { width: px }} decoding="async" draggable={false} />
     </span>
   );
 }

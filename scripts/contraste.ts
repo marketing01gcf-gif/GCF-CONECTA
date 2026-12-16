@@ -91,19 +91,17 @@ export function lerVeu(ts: string): number | null {
 export const MARGEM_VEU = 0.05;
 
 /**
- * Textos fora do cartão nas telas públicas, sobre o pior caso da rede: "particula" opaca sob o véu (com margem).
- * Logo: no escuro, o selo claro contra o fundo; no claro (selo branco), o contorno do selo (borda-controle).
+ * D333 — painel marinho das telas públicas: a logo e os textos sobre o pior caso da rede, "particula" opaca sob o véu (com
+ * margem). Os textos fora do cartão ficam sobre o `fundo`, sem partículas: são os pares comuns de paresDoTema.
  */
-export function paresTelaPublica(tokens: Record<string, string>, veu: number, tema: NomeTema = 'escuro'): Par[] {
+export function paresTelaPublica(tokens: Record<string, string>, veu: number): Par[] {
   const efetivo = Math.max(0, veu - MARGEM_VEU);
-  const piorCaso = misturar(tokens.fundo, tokens.particula, efetivo);
-  const uso = `tela pública, fora do cartão (pior caso: rede opaca sob véu de ${Math.round(efetivo * 100)}%)`;
+  const piorCaso = misturar(tokens.menu, tokens.particula, efetivo);
+  const uso = `tela pública, painel da marca (pior caso: rede opaca sob véu de ${Math.round(efetivo * 100)}%)`;
   return [
-    { frente: 'destaque-texto', fundo: piorCaso, minimo: 4.5, uso: `${uso} — nome do portal, links` },
-    { frente: 'texto-secundario', fundo: piorCaso, minimo: 4.5, uso: `${uso} — subtítulo, rodapé e termo de uso` },
-    tema === 'claro'
-      ? { frente: 'borda-controle', fundo: piorCaso, minimo: 3, uso: `${uso} — contorno do selo da logo` }
-      : { frente: 'selo-marca', fundo: piorCaso, minimo: 3, uso: `${uso} — selo claro da logo` },
+    { frente: 'sobre-menu-ativo', fundo: piorCaso, minimo: 4.5, uso: `${uso} — nome do sistema` },
+    { frente: 'sobre-menu', fundo: piorCaso, minimo: 4.5, uso: `${uso} — frase e "Equipe GCF"` },
+    { frente: 'selo-marca', fundo: piorCaso, minimo: 3, uso: `${uso} — selo claro da logo` },
   ];
 }
 
@@ -141,6 +139,8 @@ export function paresDoTema(series: string[], tema: NomeTema = 'escuro'): Par[] 
   pares.push({ frente: 'texto-secundario', fundo: 'destaque-suave', minimo: 4.5, uso: 'texto secundário em seleção' });
   pares.push({ frente: 'sobre-destaque', fundo: 'destaque', minimo: 4.5, uso: 'botão primário, dia de hoje' });
   pares.push({ frente: 'sobre-destaque', fundo: 'destaque-hover', minimo: 4.5, uso: 'botão primário (hover)' });
+  // D333 — botão principal das telas públicas enquanto falta preencher
+  pares.push({ frente: 'sobre-destaque-inativo', fundo: 'destaque-inativo', minimo: 4.5, uso: 'botão "Entrar" desabilitado' });
   for (const s of STATUS) {
     pares.push({ frente: s, fundo: `${s}-fundo`, minimo: 4.5, uso: `selo, etiqueta e ícone de ${s}` });
     for (const fundo of ['superficie', 'bloco', 'fundo']) pares.push({ frente: s, fundo, minimo: 4.5, uso: `texto de ${s} em cartão, bloco ou página` });
@@ -222,7 +222,7 @@ export function verificarTemaDoProjeto(raiz = process.cwd()): ResultadoPar[] {
     const tokens = temas[tema];
     const series = nomesSeries(tokens);
     if (series.length === 0) throw new Error(`Séries (--color-serie-N) não encontradas no tema ${tema}`);
-    return verificarContraste(tokens, [...paresDoTema(series, tema), ...paresTelaPublica(tokens, veu, tema)]).map((r) => ({ ...r, tema }));
+    return verificarContraste(tokens, [...paresDoTema(series, tema), ...paresTelaPublica(tokens, veu)]).map((r) => ({ ...r, tema }));
   });
 }
 
