@@ -40,7 +40,7 @@ test.describe.serial('Busca com sugestões', () => {
     await page.keyboard.press('Enter');
     await expect(lista).toHaveCount(0);
     await expect(busca).toHaveValue(/Empresa Alfa/);
-    await expect(page.getByTestId('tabela-empresas')).toContainText('Empresa Alfa');
+    await expect(page.getByTestId('lista-empresas')).toContainText('Empresa Alfa');
 
     // Pelo CNPJ (com pontuação) e Esc, que fecha sem apagar o que foi digitado
     await busca.fill('12.345');
@@ -57,8 +57,8 @@ test.describe.serial('Busca com sugestões', () => {
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/grupoId=/);
-    await expect(page.getByTestId('tabela-empresas')).toContainText('Clínica Bem Viver');
-    await expect(page.getByTestId('tabela-empresas')).not.toContainText('Empresa Alfa');
+    await expect(page.getByTestId('lista-empresas')).toContainText('Clínica Bem Viver');
+    await expect(page.getByTestId('lista-empresas')).not.toContainText('Empresa Alfa');
   });
 
   test('gestor: abrir a empresa logo depois de digitar leva à ficha, sem voltar para a lista', async ({ page }) => {

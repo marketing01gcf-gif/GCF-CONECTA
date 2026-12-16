@@ -208,14 +208,14 @@ test.describe.serial('Simplificação — perfis, menu, telas únicas e redefini
     expect(r.status()).toBe(403);
   });
 
-  test('Empresas: Inscrição Estadual e Municipal (e Tributação) na lista — no detalhe da linha para a Gestora; ficha com cabeçalho completo; regime no painel', async ({ page }) => {
+  test('Empresas: Inscrição Estadual e Municipal ao abrir a linha; ficha com cabeçalho completo; regime no painel', async ({ page }) => {
     await entrar(page, 'gestor@gcf.local');
     await page.getByTestId('menu-principal').getByRole('link', { name: 'Empresas', exact: true }).click();
-    // D302: na gestão, só as colunas essenciais; as inscrições abrem no detalhe da linha
-    await expect(page.getByRole('columnheader', { name: 'Tributação' })).toBeVisible();
+    // D328: só as colunas essenciais, com a tributação embaixo do nome; as inscrições aparecem ao abrir a linha
+    await expect(page.getByTestId('regime-empresa-painel').first()).toBeVisible();
     await expect(page.getByRole('columnheader', { name: 'Insc. estadual' })).toHaveCount(0);
     await expect(page.getByTestId('ie-empresa')).toHaveCount(0);
-    await page.getByTestId('mais-dados-empresa').first().click();
+    await page.getByTestId('abrir-empresa').first().click();
     await expect(page.getByTestId('detalhe-empresa')).toHaveCount(1);
     await expect(page.getByTestId('ie-empresa').first()).toBeVisible();
     await expect(page.getByTestId('im-empresa').first()).toBeVisible();
@@ -235,12 +235,13 @@ test.describe.serial('Simplificação — perfis, menu, telas únicas e redefini
     for (const rotulo of ['CNPJ', 'Regime', 'Inscrição estadual', 'Inscrição municipal', 'Município/UF', 'Responsável fiscal']) await expect(cabecalho).toContainText(rotulo);
     await print(page, '251-ficha-empresa-cabecalho');
 
-    // O Fiscal continua com as colunas na tabela
+    // O Fiscal tem a mesma lista (D328): as inscrições também aparecem ao abrir a linha
     await page.context().clearCookies();
     await entrar(page, 'fiscal1@gcf.local');
     await page.goto('/interno/empresas');
-    await expect(page.getByRole('columnheader', { name: 'Insc. estadual' })).toBeVisible();
-    await expect(page.getByRole('columnheader', { name: 'Insc. municipal' })).toBeVisible();
+    await page.getByTestId('abrir-empresa').first().click();
+    await expect(page.getByTestId('ie-empresa').first()).toBeVisible();
+    await expect(page.getByTestId('im-empresa').first()).toBeVisible();
   });
 
   test('Cliente: etapas na linguagem dele (Enviar documentos → Escritório trabalhando → Guia disponível → Concluído), sem status internos', async ({ page }) => {

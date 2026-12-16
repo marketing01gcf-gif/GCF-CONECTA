@@ -11,16 +11,15 @@ const CNPJ_NOVO = (() => {
 /**
  * Ajustes de 10/12 — item 3 (D260–D262): número interno da empresa e filtro por grupo (dados SINTÉTICOS do seed:
  * Alfa = 474, Beta = 514; os dois MEI sem número).
- * - Lista de Empresas: coluna "Nº", busca pelo número e filtro "Grupo" (lista dos grupos + "Sem grupo").
+ * - Lista de Empresas: número numa etiqueta ao lado do nome (D328), busca pelo número e filtro "Grupo" (lista dos grupos + "Sem grupo").
  * - Cadastro: campo "Número da empresa", único quando preenchido.
- * - Painel e seletor de empresas da equipe: "474 · Razão social".
+ * - Painel: a mesma etiqueta; seletor de empresas da equipe: "474 · Razão social".
  */
 test.describe.serial('Empresas: número da empresa e filtro por grupo', () => {
-  test('lista: coluna "Nº", busca pelo número e filtro "Grupo" (um grupo ou "Sem grupo")', async ({ page }) => {
+  test('lista: número da empresa, busca pelo número e filtro "Grupo" (um grupo ou "Sem grupo")', async ({ page }) => {
     await entrar(page, 'gestor@gcf.local');
     await page.goto('/interno/empresas');
-    await expect(page.getByRole('columnheader', { name: 'Nº' })).toBeVisible();
-    const alfa = page.getByRole('row').filter({ hasText: 'Empresa Alfa Comércio Ltda' });
+    const alfa = page.getByTestId('linha-empresa').filter({ hasText: 'Empresa Alfa Comércio Ltda' });
     await expect(alfa.getByTestId('numero-empresa')).toHaveText('474');
     // MEI sem número: "—"
     await buscarEmpresa(page, 'Costura');
@@ -69,10 +68,10 @@ test.describe.serial('Empresas: número da empresa e filtro por grupo', () => {
     await expect(page.getByRole('row').filter({ hasText: 'Comércio Número Novo Ltda' }).getByTestId('numero-empresa')).toHaveText('990');
   });
 
-  test('Painel e seletor de empresas da equipe mostram "474 · Razão social"', async ({ page }) => {
+  test('Painel e seletor de empresas da equipe mostram o número da empresa', async ({ page }) => {
     await entrar(page, 'admin@gcf.local');
     await page.goto('/interno/painel?competencia=2026-11&busca=Empresa%20Alfa');
-    await expect(page.getByTestId('abrir-empresa').filter({ hasText: 'Empresa Alfa Comércio Ltda' }).first()).toContainText('474 · Empresa Alfa Comércio Ltda');
+    await expect(page.getByTestId('linha-empresa').filter({ hasText: 'Empresa Alfa Comércio Ltda' }).getByTestId('numero-empresa')).toHaveText('474');
     await print(page, '299-painel-numero-da-empresa');
 
     // Seletor de empresas da equipe: "Atribuir uma rotina a várias empresas" (Cadastros › Rotinas › Atribuir em lote)

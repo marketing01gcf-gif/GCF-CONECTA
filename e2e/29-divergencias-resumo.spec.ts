@@ -81,7 +81,7 @@ test.describe.serial('Divergências resumidas e CNPJ/regime mais visíveis', () 
     await print(page, '316-divergencias-celular-cartao-aberto');
   });
 
-  test('painel: CNPJ e regime em fonte normal, peso médio, cor própria (texto-dado) e 14 px', async ({ page }) => {
+  test('painel: CNPJ e regime em fonte normal, menores que o nome e em cinza-azulado (D328)', async ({ page }) => {
     await entrar(page, 'fiscal1@gcf.local');
     // Competência com rotinas no seed (a do mês corrente pode vir vazia na carteira da Ana)
     await page.goto('/interno/painel?competencia=2026-11');
@@ -92,17 +92,22 @@ test.describe.serial('Divergências resumidas e CNPJ/regime mais visíveis', () 
     const regime = empresa.getByTestId('regime-empresa-painel');
     await expect(cnpj).toBeVisible();
     await expect(cnpj).not.toHaveClass(/font-mono/);
-    // D282: classe compartilhada .dado-empresa (token texto-dado, peso médio, 14 px)
-    await expect(cnpj).toHaveClass(/dado-empresa/);
-    await expect(regime).toHaveClass(/dado-empresa/);
-    await expect(cnpj).toHaveCSS('font-size', '14px');
-    await expect(regime).toHaveCSS('font-size', '14px');
-    await expect(cnpj).toHaveCSS('font-weight', '500');
-    // Cor do token texto-dado (D308: #3a5166 no claro, #cfdae5 no escuro); o nome da empresa tem cor própria, mais forte
-    const corDado = /rgb\((58, 81, 102|207, 218, 229)\)/;
+    // D328: embaixo do nome, em 12 px e na cor dos textos secundários (token texto-secundario, D326)
+    await expect(cnpj).toHaveCSS('font-size', '12px');
+    await expect(regime).toHaveCSS('font-size', '12px');
+    const corDado = await page.evaluate<string>(`(() => {
+      const e = document.createElement('span');
+      e.style.color = 'var(--color-texto-secundario)';
+      document.body.append(e);
+      const cor = getComputedStyle(e).color;
+      e.remove();
+      return cor;
+    })()`);
     await expect(cnpj).toHaveCSS('color', corDado);
     await expect(regime).toHaveCSS('color', corDado);
-    await expect(empresa.getByTestId('abrir-empresa')).not.toHaveCSS('color', corDado);
+    const nome = empresa.getByTestId('nome-empresa');
+    await expect(nome).not.toHaveCSS('color', corDado);
+    await expect(nome).toHaveCSS('font-weight', '700');
     await print(page, '317-painel-cnpj-regime-visiveis');
   });
 });

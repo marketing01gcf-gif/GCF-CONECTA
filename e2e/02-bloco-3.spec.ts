@@ -166,7 +166,7 @@ test.describe.serial('Bloco 3 — demandas do gestor atual, divergências e conf
     await busca.press('Enter');
     // Um status por rotina: "Divergência" (de atenção) ou, perto do prazo, "Divergência crítica" — a gravidade muda
     // com a data de hoje (o seed calcula os prazos pelo dia); a gravidade e a quantidade ficam nos detalhes da linha
-    await expect(page.getByTestId('resumo-empresa').first()).toContainText('com divergência');
+    await expect(page.getByTestId('resumo-empresa').first()).toContainText(/\d+ divergências?/); // D328: etiqueta, não texto corrido
     const linha = page.getByTestId('linha-rotina').filter({ has: page.getByTestId('status-principal').filter({ hasText: /^Divergência( crítica)?$/ }) }).first();
     await expect(linha).toBeVisible();
     await linha.getByRole('button', { name: /^Detalhes de Clínica Bem Viver Ltda/ }).click();

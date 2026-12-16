@@ -217,7 +217,6 @@ html[data-tema='claro'] {
   --color-serie-3: #6f8aa4;
   --color-particula: #a4bad2;
 }
-/* Logo no tema claro: o selo branco ganha um contorno visível (no escuro, o próprio selo claro destaca a marca) */
 /* D329 — seta das listas de opções (.campo-input): uma imagem não lê os tokens, então a cor entra aqui, por tema */
 html {
   --seta-campo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a4bad2' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
@@ -226,6 +225,7 @@ html[data-tema='claro'] {
   --seta-campo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2343627f' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 }
 
+/* Logo no tema claro: o selo branco ganha um contorno visível (no escuro, o próprio selo claro destaca a marca) */
 html[data-tema='claro'] .selo-logo {
   --tw-ring-color: var(--color-borda-campo);
 }

@@ -37,7 +37,7 @@ async function abrirTudo(page: Page) {
   const fechados = page.locator('[data-testid^="ver-mais-"][aria-expanded="false"]:not([aria-disabled="true"])');
   for (let i = 0; i < 20 && (await fechados.count()) > 0; i++) await fechados.first().click();
   await expect(fechados).toHaveCount(0);
-  const detalhe = page.getByTestId('mais-dados-empresa').first();
+  const detalhe = page.getByTestId('abrir-empresa').first();
   if (await detalhe.isVisible()) await detalhe.click();
   await page.waitForLoadState('networkidle').catch(() => undefined);
 }
@@ -61,7 +61,7 @@ test.describe('Gestor — telas simplificadas', () => {
     // A tabela de empresas vira lista de cartões (o cabeçalho da tabela some)
     await page.goto('/interno/empresas');
     await expect(page.getByTestId('numero-empresa').first()).toBeVisible();
-    await expect(page.getByTestId('tabela-empresas').locator('tbody tr').first()).not.toHaveCSS('display', 'table-row');
+    await expect(page.getByTestId('linha-empresa').first()).not.toHaveCSS('display', 'table-row');
     await print(page, '341-gestor-empresas-cartoes-390');
 
     // Telas de operação e a rotina com todas as ações: Administrador
@@ -138,9 +138,9 @@ test.describe('Gestor — telas simplificadas', () => {
     // Empresas: o detalhe da linha traz o que saiu das colunas
     await page.goto('/interno/empresas');
     await expect(page.getByTestId('detalhe-empresa')).toHaveCount(0);
-    await page.getByTestId('mais-dados-empresa').first().click();
+    await page.getByTestId('abrir-empresa').first().click();
     for (const rotulo of ['Inscrição estadual', 'Inscrição municipal', 'Local', 'Usuários']) await expect(page.getByTestId('detalhe-empresa')).toContainText(rotulo);
-    await page.getByTestId('mais-dados-empresa').first().click();
+    await page.getByTestId('abrir-empresa').first().click();
     await expect(page.getByTestId('detalhe-empresa')).toHaveCount(0);
 
     await page.goto(`/interno/rotinas/${rotinaId}`);
@@ -229,7 +229,7 @@ test.describe('Gestor — telas simplificadas', () => {
       for (const endereco of telas) {
         await page.goto(endereco);
         await esperarTela(page);
-        expect(await page.evaluate<string>('getComputedStyle(document.body).backgroundColor'), endereco).toBe('rgb(233, 238, 243)'); // D308: #e9eef3
+        expect(await page.evaluate<string>('getComputedStyle(document.body).backgroundColor'), endereco).toBe('rgb(238, 242, 247)'); // D326: #eef2f7
       }
     };
     await entrar(page, ADMIN);
@@ -238,20 +238,22 @@ test.describe('Gestor — telas simplificadas', () => {
     await entrar(page, GESTOR);
     await fundoTingido(['/interno/gestao', '/interno/painel', '/interno/empresas', '/notificacoes', '/interno/indicadores', `/interno/rotinas/${rotinaId}`, `/interno/empresas/${empresaId}`]);
     await page.goto('/interno/empresas');
-    const cabecalho = page.getByTestId('tabela-empresas').locator('thead th').first();
-    await expect(cabecalho).toHaveCSS('background-color', 'rgb(237, 242, 247)'); // D308: #edf2f7
+    const cabecalho = page.getByTestId('lista-empresas').locator('thead th').first();
+    await expect(cabecalho).toHaveCSS('background-color', 'rgb(220, 227, 237)'); // D326: #dce3ed
     await print(page, '348-gestor-empresas-tema-claro');
   });
 
-  test('Fiscal: as telas continuam as de antes (sem "Ver mais", com os 10 cartões e as colunas da lista de empresas)', async ({ page }) => {
+  test('Fiscal: as telas continuam as de antes (sem "Ver mais", com os 10 cartões)', async ({ page }) => {
     await entrar(page, 'fiscal1@gcf.local');
     await page.goto('/interno/painel?competencia=2026-11');
     await expect(page.locator('[data-area="gestao"]')).toHaveCount(0);
     await expect(page.getByTestId('cartoes-painel').locator('button[aria-pressed]')).toHaveCount(10);
     await expect(page.getByTestId('botao-filtros')).toHaveText(/^Filtros/);
     await page.goto('/interno/empresas');
-    for (const coluna of ['Regime', 'Insc. estadual', 'Insc. municipal']) await expect(page.getByRole('columnheader', { name: coluna })).toBeVisible();
-    await expect(page.getByTestId('mais-dados-empresa')).toHaveCount(0);
+    // D328: a lista de empresas é a mesma para todos os perfis; as inscrições aparecem ao abrir a linha
+    for (const coluna of ['Empresa', 'Situação', 'Responsável', 'Próximo vencimento']) await expect(page.getByRole('columnheader', { name: coluna, exact: true })).toBeVisible();
+    await page.getByTestId('abrir-empresa').first().click();
+    for (const rotulo of ['Inscrição estadual', 'Inscrição municipal']) await expect(page.getByTestId('detalhe-empresa').first()).toContainText(rotulo);
     const { rotinaId } = await (async () => {
       const r = await page.request.get('/api/interno/painel?competencia=2026-11&porPagina=1');
       return { rotinaId: ((await r.json()) as { itens: { id: string }[] }).itens[0].id };

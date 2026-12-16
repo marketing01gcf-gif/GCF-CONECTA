@@ -210,7 +210,7 @@ O **Fiscal vê e opera somente a própria carteira**, em todas as telas e na API
 
 ## Número da empresa e filtro por grupo (D260–D262)
 
-- **Número da empresa** é o número interno do escritório (ex.: 474). É opcional e único quando preenchido. Aparece na coluna "Nº" da lista de Empresas, no cadastro ("Número da empresa"), no Painel ("474 · Razão social") e nos seletores de empresa da equipe. A busca de empresas encontra pelo número.
+- **Número da empresa** é o número interno do escritório (ex.: 474). É opcional e único quando preenchido. Aparece numa etiqueta ao lado do nome, nas listas de empresas (D328), no cadastro ("Número da empresa") e nos seletores de empresa da equipe ("474 · Razão social"). A busca de empresas encontra pelo número.
 - **Importação**: coluna opcional `numero`. Em branco não altera; repetido ou de outra empresa vira erro na linha.
 - **Filtro "Grupo"** na lista de Empresas: cada grupo (pelo número, "G54", desde a D314) ou "Sem grupo".
 - No seed, números sintéticos: Alfa 474, Beta 514, Gama 521, Delta 533, as demais a partir de 601, e os MEI sem número.
@@ -230,7 +230,7 @@ No cadastro e na edição da empresa, em "Documentos do cliente", vem **ligado**
 
 ## Tributação: filtro e documentos por tributação (D284–D287)
 
-- **Filtro "Tributação"** no Painel, em Empresas e na Análise de documentos. Na URL e na API o parâmetro continua `regime`, então os links antigos valem. A coluna "Regime" e a ficha da empresa não mudaram.
+- **Filtro "Tributação"** no Painel, em Empresas e na Análise de documentos. Na URL e na API o parâmetro continua `regime`, então os links antigos valem. Na lista de empresas, a tributação fica embaixo do nome, ao lado do CNPJ (D328).
 - **Empresas e Análise de documentos** ganharam o mesmo botão "Filtros (N)" e os "Filtros em uso" do Painel. Os filtros ficam na URL, e um link abre a tela já filtrada. Na fila, cada item mostra "CNPJ · Tributação".
 - **Aba "Por tributação"** na Análise de documentos (`?aba=tributacao`): para cada tributação, as empresas com rotina na competência, as rotinas configuradas e os documentos pedidos (pendentes, em análise e recebidos). O cadastro ainda não liga documentos à tributação, por isso a tela mostra o que está **configurado nas empresas**, e um aviso diz isso. Tem links para o Painel e para a fila com o mesmo recorte. O Fiscal conta só a carteira dele.
 
@@ -256,7 +256,7 @@ Vale para o **Gestor e o Administrador**; as telas de operação, só para o Adm
 - **Gestão do escritório:** 6 indicadores no topo, a lista do que está atrasado ou vence em até 3 dias, "Para resolver" ("Pendências da equipe", para o Gestor) e, em **"Ver mais"**, os quadros de acompanhamento.
 - **"Ver mais"** começa fechado e guarda no navegador o que ficou aberto. Também está na Rotina, na ficha da empresa, em Importar e em Indicadores.
 - **Filtros:** os principais ficam à vista e o resto em **"Mais filtros"**. Todos ficam na URL, inclusive a busca de Empresas e da Análise de documentos.
-- **Tabelas:** só as colunas essenciais. Em Empresas, a seta da linha abre IE, IM, local e usuários. No celular, a tabela vira lista de cartões.
+- **Tabelas:** só as colunas essenciais. Em Empresas, a seta da linha abre IE, IM, local, usuários e as rotinas em aberto. No celular, a tabela vira lista de cartões.
 - **No código:** `useGestao()` e os componentes em `web/src/components/verMais.tsx`; os ajustes visuais ficam em `index.css`, presos a `data-area="gestao"`.
 
 O que saiu, foi agrupado ou recolhido, tela por tela: `docs/SIMPLIFICAR_GESTOR.md`. Prints antes e depois (1366 e 390 px, dois temas): `e2e/prints-ui/gestor/`, gerados pelo `e2e/38-gestor-telas-visual.spec.ts` (fora do git).
@@ -274,6 +274,16 @@ O que saiu, foi agrupado ou recolhido, tela por tela: `docs/SIMPLIFICAR_GESTOR.m
 ## Calendário: o dia aberto e o ⚠ explicado (D312)
 
 Nos calendários da equipe e do cliente, na visão "Mês", clicar num dia (ou tocar, ou Enter no teclado) abre um **painel embaixo da semana** com todos os eventos do dia, sem cortar o texto (inclusive os do "+N eventos"). Clicar de novo, "Fechar" ou Esc fecham. O **⚠** de vencimento em fim de semana ou feriado explica o motivo ao passar o mouse, ao tocar ou pelo foco do teclado; no celular, a explicação está no dia aberto. Os eventos já concluídos não aparecem no calendário (D274). O clique no evento abre a rotina. Não há rolagem lateral.
+
+## Lista de empresas: uma só em todas as telas (D328)
+
+Painel, Gestão, Minhas atividades e Empresas usam o mesmo componente (`web/src/components/listaEmpresas.tsx`).
+- **Colunas:** Empresa (número, nome, CNPJ · regime e grupo), Situação, Responsável e Próximo vencimento. O Fiscal não vê a coluna Responsável no Painel nem em Minhas atividades.
+- **Situação** em etiquetas com ícone e número: "2 atrasadas", "1 divergência", "1 do cliente", "N no prazo" ou "Tudo concluído".
+- **Ordem:** o mais urgente primeiro. Com "Agrupar por grupo", os grupos seguem o número, e a urgência vale dentro de cada um. Em "Ordenar por" dá para voltar à ordem por nome.
+- **A seta**, ou um toque na linha, abre as rotinas: Rotina, Prazo interno, Vencimento e Status.
+- **No celular**, cada empresa é um cartão empilhado.
+- **No código:** a regra da urgência está em `shared/urgencia.ts`; a ordenação e a paginação são do servidor (`ordenar=urgencia`). Testes: `server/tests/painelVencimentos.test.ts` e `e2e/44-lista-empresas.spec.ts`.
 
 ## Interface mais moderna (D270)
 
@@ -603,8 +613,9 @@ Todas podem ser executadas manualmente em *Configurações → Rotinas automáti
 
 ## Identidade visual
 
-- **Visual do GCF Processos (D308–D311):** azul-aço `#527A9F`, verde-água `#68959C` e cinzas-azulados, cantos de 3 a 8 px, sombra só no que flutua, menu lateral azul-aço com texto branco e o mesmo cartão de indicador em todas as áreas (`web/src/components/indicador.tsx`). Prints antes e depois, a 1366 e 390 px, nos dois temas: `e2e/prints-ui/layout-processos/`, gerados pelo `e2e/40-layout-processos-visual.spec.ts` (fora do git).
-- **Cores (temas escuro e claro):** tokens semânticos no `@theme` de `web/src/index.css` — `fundo`, `superficie`, `superficie-elevada`, `borda`, `texto`, `texto-secundario`, `destaque`, `destaque-hover` e outros (D134); o tema claro é o bloco `html[data-tema='claro']`, com os mesmos tokens e outros valores (D251; tons de azul na D294, com os tokens `menu`, `menu-hover`, `menu-ativo` e, só no claro, `linha-empresa`). As cores de status (sucesso, atenção, perigo, informação, em andamento) mantêm o significado (D135). Gráficos e calendário usam as variáveis do tema (`web/src/lib/tema.ts`, D136). A escolha Claro/Escuro/Automático fica em `web/src/lib/preferenciaTema.ts` e é aplicada antes da primeira pintura por `web/public/tema-inicial.js`. O fundo das telas públicas (login, cadastro, senha e MFA) é uma rede de partículas em canvas (D138), com a lógica em `web/src/lib/redeParticulas.ts`. Depois de mudar qualquer cor, rode `npm run contraste`.
+- **Visual azul (D326–D329):** 4 tons de azul — marinho `#0D2A4A`, azul-aço `#43627F`, azul-claro `#A4BAD2` e azul-névoa `#DCE3ED` —, com vermelho, verde e dourado só nos estados e sempre suaves. Cantos de 8 a 12 px nos cartões, menu lateral marinho e o mesmo cartão de indicador em todas as áreas: neutro, com uma faixa fina no topo (`web/src/components/indicador.tsx`). Substitui a paleta do GCF Processos (D308). Prints antes e depois, a 1366 e 390 px, nos dois temas: `e2e/prints-ui/visual-azul/`, gerados pelo `e2e/43-visual-azul.spec.ts` (fora do git).
+- **Fonte:** Plus Jakarta Sans, embutida no projeto pelo pacote `@fontsource-variable/plus-jakarta-sans`, sem CDN (D327).
+- **Cores (temas escuro e claro):** tokens semânticos no `@theme` de `web/src/index.css` — `fundo`, `superficie`, `superficie-elevada`, `borda`, `texto`, `texto-secundario`, `destaque`, `destaque-hover` e outros (D134); o tema claro é o bloco `html[data-tema='claro']`, com os mesmos tokens e outros valores (D251; tons atuais na D326, com os tokens `menu`, `menu-hover`, `menu-ativo` e, só no claro, `linha-empresa`). As cores de status (sucesso, atenção, perigo, informação, em andamento) mantêm o significado (D135). Gráficos e calendário usam as variáveis do tema (`web/src/lib/tema.ts`, D136). A escolha Claro/Escuro/Automático fica em `web/src/lib/preferenciaTema.ts` e é aplicada antes da primeira pintura por `web/public/tema-inicial.js`. O fundo das telas públicas (login, cadastro, senha e MFA) é uma rede de partículas em canvas (D138), com a lógica em `web/src/lib/redeParticulas.ts`. Depois de mudar qualquer cor, rode `npm run contraste`.
 - **Nome:** "GCF Conecta" (`NOME_SISTEMA` em `shared/dominio.ts`; em títulos e no logotipo aparece em maiúsculas). Ficaram com o nome antigo, de propósito, os modelos de e-mail e o remetente padrão (com outras pessoas da equipe), o nome do pacote npm e o do processo no PM2 (D140).
 - **Logo:** um componente só, `<LogoGCF>` (`web/src/components/LogoGCF.tsx`), usado nas telas de login (cliente e equipe) e demais telas públicas, no menu lateral e no cabeçalho das áreas logadas, na tela de carregamento, nas páginas de erro e no termo de uso; `alt="Grupo Conceito Fiscal"`. A imagem vai num selo claro de cantos arredondados (token `selo-marca`), sem redesenhar, recolorir, distorcer, recortar nem ampliar além do tamanho original. O favicon (`web/public/favicon.ico` e `web/public/marca/favicon-32.png`) é gerado da mesma imagem por `npm run favicon`. Para trocar a logo, veja a pendência no checklist acima (D156–D157).
 - **Telas em qualquer tamanho:** celular, tablet, notebook pequeno e desktop (360 a 1920 px, e zoom de 200%) sem rolagem lateral. Até 767 px a navegação é uma barra fixa embaixo, com "Menu" numa folha que sobe de baixo (D250); de 768 a 1023 px o menu vira gaveta; tabelas viram cartões no celular e rolam com a primeira coluna fixa no tablet; filtros e ações secundárias se agrupam em "Filtros" e "Mais ações"; modais ocupam a tela no celular; alvos de toque têm 44x44 px; explicações abrem por toque (D158–D163). O e2e `11-responsividade` confere tudo isso em cada perfil.

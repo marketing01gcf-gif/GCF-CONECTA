@@ -40,8 +40,9 @@ test.describe.serial('Ajustes do supervisor', () => {
     await expect(cabecalhos.filter({ hasText: 'Grupo Saúde Integrada' })).toContainText('2 empresas');
     await expect(cabecalhos.first()).toContainText('Grupo Exemplo Participações');
     await expect(cabecalhos.last()).toContainText('Sem grupo');
-    // Com o agrupamento, a coluna "Grupo" sai (o cabeçalho já diz o grupo)
+    // D328: sem coluna "Grupo" (a marca G12 fica embaixo do nome da empresa)
     await expect(page.getByRole('columnheader', { name: 'Grupo', exact: true })).toHaveCount(0);
+    await expect(page.getByTestId('linha-empresa').first().getByTestId('marca-grupo')).toBeVisible();
     await print(page, '260-empresas-agrupadas');
 
     // Busca: só as empresas encontradas, com o total do grupo seguindo o filtro
@@ -51,10 +52,10 @@ test.describe.serial('Ajustes do supervisor', () => {
     await expect(cabecalhos.first()).toContainText('1 empresa');
     await buscarEmpresa(page, '');
 
-    // Desligar: volta a lista simples, com a coluna "Grupo"; a escolha fica salva no navegador
+    // Desligar: volta a lista simples, com a marca do grupo em cada empresa; a escolha fica salva no navegador
     await page.getByTestId('agrupar-por-grupo').uncheck();
     await expect(cabecalhos).toHaveCount(0);
-    await expect(page.getByRole('columnheader', { name: 'Grupo', exact: true })).toBeVisible();
+    await expect(page.getByTestId('linha-empresa').getByTestId('marca-grupo').first()).toBeVisible();
     await page.reload();
     await expect(page.getByTestId('agrupar-por-grupo')).not.toBeChecked();
     await page.getByTestId('agrupar-por-grupo').check();
@@ -63,7 +64,7 @@ test.describe.serial('Ajustes do supervisor', () => {
     // Celular: cabeçalho do grupo e o detalhe da empresa (IE/IM) dentro do cartão, sem rolagem lateral
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(cabecalhos.first()).toBeVisible();
-    await page.getByTestId('mais-dados-empresa').first().click();
+    await page.getByTestId('abrir-empresa').first().click();
     await expect(page.getByTestId('ie-empresa').first()).toBeVisible();
     expect(await page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')).toBe(true);
     await print(page, '260b-empresas-agrupadas-celular');
@@ -75,9 +76,9 @@ test.describe.serial('Ajustes do supervisor', () => {
     await expect(page.getByTestId('agrupar-por-empresa')).toBeChecked();
     const empresas = page.getByTestId('linha-empresa');
     await expect(empresas.first()).toBeVisible();
-    // Muitas empresas na página: começam fechadas, cada uma com o alerta resumido ("N rotinas · ...")
+    // Muitas empresas na página: começam fechadas, cada uma com as etiquetas da situação (D328)
     await expect(page.getByTestId('linha-rotina')).toHaveCount(0);
-    await expect(page.getByTestId('resumo-empresa').first()).toContainText(/\d+ rotinas? ·|\d+ rotinas?$/);
+    await expect(page.getByTestId('resumo-empresa').first()).toContainText(/\d+ (atrasadas?|divergências?|do cliente|no prazo)|Tudo concluído/);
     await expect(page.getByRole('columnheader', { name: 'Responsável' })).toBeVisible();
     await print(page, '261-painel-agrupado-fechado');
 
@@ -110,7 +111,7 @@ test.describe.serial('Ajustes do supervisor', () => {
     await page.goto('/interno/painel?competencia=2026-11');
     await expect(page.getByTestId('linha-empresa').first()).toBeVisible();
     await expect(page.getByRole('columnheader', { name: 'Responsável' })).toHaveCount(0);
-    await expect(page.getByRole('columnheader', { name: 'Empresa / rotina' })).toBeVisible();
+    for (const coluna of ['Empresa', 'Situação', 'Próximo vencimento']) await expect(page.getByRole('columnheader', { name: coluna, exact: true })).toBeVisible();
     await print(page, '263-painel-fiscal-sem-responsavel');
   });
 
@@ -455,8 +456,8 @@ test.describe.serial('Ajustes do supervisor', () => {
     const tema = () => page.evaluate<string | null>('document.documentElement.getAttribute("data-tema")');
     const fundoDaPagina = () => page.evaluate<string>('getComputedStyle(document.body).backgroundColor');
     const salvo = () => page.evaluate<string | null>('localStorage.getItem("gcf:tema")');
-    const ESCURO = 'rgb(15, 28, 40)'; // D308: fundo do tema escuro #0f1c28
-    const CLARO = 'rgb(233, 238, 243)'; // D308: fundo do tema claro #e9eef3
+    const ESCURO = 'rgb(13, 42, 74)'; // D326: fundo do tema escuro #0d2a4a
+    const CLARO = 'rgb(238, 242, 247)'; // D326: fundo do tema claro #eef2f7
 
     // D309: quem nunca escolheu entra no claro, mesmo com o sistema no escuro
     await page.emulateMedia({ colorScheme: 'dark' });
@@ -488,7 +489,7 @@ test.describe.serial('Ajustes do supervisor', () => {
     // Gráficos seguem o tema (série 1 no degrau do claro) e o theme-color do PWA não muda
     const linha = page.locator('.recharts-line-curve').first();
     await expect(linha).toBeVisible();
-    await expect.poll(() => page.evaluate<string>('getComputedStyle(document.querySelector(".recharts-line-curve")).stroke')).toBe('rgb(47, 111, 174)');
+    await expect.poll(() => page.evaluate<string>('getComputedStyle(document.querySelector(".recharts-line-curve")).stroke')).toBe('rgb(40, 70, 101)');
     expect(await page.locator('meta[name="theme-color"]').getAttribute('content')).toBe('#0b1220');
     await print(page, '282-tema-claro-indicadores');
 
