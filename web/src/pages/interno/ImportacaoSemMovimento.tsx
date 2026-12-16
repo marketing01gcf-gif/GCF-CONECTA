@@ -107,7 +107,7 @@ export function ImportacaoSemMovimento() {
                 Modelo sem_movimento.csv
               </Botao>
             </a>
-            <label className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed border-borda-campo bg-superficie-elevada px-4 py-6 text-center hover:border-destaque/60">
+            <label className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed border-borda-controle bg-superficie-elevada px-4 py-6 text-center hover:border-destaque/60">
               <FileSpreadsheet className="h-8 w-8 text-destaque" />
               <span className="text-sm font-medium break-all text-texto">{arquivo ? arquivo.name : 'Selecionar sem_movimento.csv'}</span>
               <input

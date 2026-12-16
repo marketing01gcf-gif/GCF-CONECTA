@@ -178,7 +178,7 @@ export function FilaDocumentos() {
           ) : error ? (
             <EstadoErro erro={error} tentarNovamente={refetch} />
           ) : itens.length === 0 ? (
-            <div className="sombra-suave rounded-2xl border border-borda bg-superficie">
+            <div className="sombra-suave rounded-2xl border border-borda bg-bloco">
               {filtrosEmUso.length > 0 ? (
                 <EstadoVazio icone={<ClipboardCheck className="h-10 w-10" />} titulo="Nenhum documento com estes filtros" descricao={'Nada por aqui — tire um filtro em "Filtros em uso" ou mude a busca.'} />
               ) : (
@@ -187,7 +187,7 @@ export function FilaDocumentos() {
             </div>
           ) : (
             <div className={cx('grid gap-4 lg:grid-cols-5', gestao && 'lg:items-start')}>
-              <div className="sombra-suave overflow-hidden rounded-2xl border border-borda bg-superficie lg:col-span-2">
+              <div className="sombra-suave overflow-hidden rounded-2xl border border-borda bg-bloco lg:col-span-2">
                 <ul className="max-h-[70vh] divide-y divide-borda overflow-y-auto">
                   {itens.map((i) => (
                     <li key={i.id}>
@@ -238,7 +238,7 @@ function PainelAnalise({ item, gestao }: { item: ItemFila; gestao: boolean }) {
   const temPrevia = !!arquivoPrevia && PREVIA.test(arquivoPrevia.nome);
 
   return (
-    <div className="space-y-3 sombra-suave rounded-2xl border border-borda bg-superficie p-4">
+    <div className="space-y-3 sombra-suave rounded-2xl border border-borda bg-bloco p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <Link to={`/interno/empresas/${item.empresa.id}`} className="font-semibold link">

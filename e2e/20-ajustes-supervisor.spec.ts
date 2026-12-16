@@ -459,7 +459,7 @@ test.describe.serial('Ajustes do supervisor', () => {
     const fundoDaPagina = () => page.evaluate<string>('getComputedStyle(document.body).backgroundColor');
     const salvo = () => page.evaluate<string | null>('localStorage.getItem("gcf:tema")');
     const ESCURO = 'rgb(13, 42, 74)'; // D326: fundo do tema escuro #0d2a4a
-    const CLARO = 'rgb(238, 242, 247)'; // D326: fundo do tema claro #eef2f7
+    const CLARO = 'rgb(230, 237, 245)'; // D332: fundo do tema claro #e6edf5
 
     // D309: quem nunca escolheu entra no claro, mesmo com o sistema no escuro
     await page.emulateMedia({ colorScheme: 'dark' });

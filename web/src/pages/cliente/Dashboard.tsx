@@ -105,7 +105,7 @@ export function Dashboard() {
       />
 
       {!data.competencia ? (
-        <div className="sombra-suave rounded-2xl border border-borda bg-superficie">
+        <div className="sombra-suave rounded-2xl border border-borda bg-bloco">
           <EstadoVazio icone={<ListChecks className="h-10 w-10" />} titulo="Ainda não há rotinas para esta empresa" descricao="Assim que o escritório programar as rotinas da competência, elas aparecerão aqui." />
         </div>
       ) : (
@@ -196,7 +196,7 @@ export function Dashboard() {
             )}
           </div>
           {lista.length === 0 ? (
-            <div className="sombra-suave rounded-2xl border border-borda bg-superficie">
+            <div className="sombra-suave rounded-2xl border border-borda bg-bloco">
               <EstadoVazio titulo="Nenhuma rotina neste filtro" descricao="Nada por aqui — toque em outro cartão acima para ver as demais rotinas." />
             </div>
           ) : (
@@ -404,8 +404,8 @@ function PainelDoCliente({ empresaId, painel, veEntregas, veDocumentos }: { empr
 
 function BlocoPainel({ titulo, icone, testid, acao, children }: { titulo: string; icone: React.ReactNode; testid: string; acao?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <section id={testid} className="scroll-mt-20 sombra-suave rounded-2xl border border-borda bg-superficie" data-testid={testid} aria-label={titulo}>
-      <div className="flex items-center justify-between gap-2 rounded-t-xl border-b border-borda bg-superficie px-4 py-3">
+    <section id={testid} className="scroll-mt-20 sombra-suave rounded-2xl border border-borda bg-bloco" data-testid={testid} aria-label={titulo}>
+      <div className="flex items-center justify-between gap-2 rounded-t-xl border-b border-borda bg-bloco px-4 py-3">
         <h2 className="titulo-secao flex items-center gap-2 [&_svg]:h-4 [&_svg]:w-4 [&_svg]:text-detalhe">
           {icone} {titulo}
         </h2>

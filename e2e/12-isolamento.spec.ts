@@ -77,6 +77,9 @@ test.describe('Isolamento entre empresas', () => {
     await page.getByRole('button', { name: /Alfa/ }).first().click();
     await page.getByRole('option', { name: new RegExp(beta.razaoSocial) }).click();
     await expect(page).toHaveURL(new RegExp(`/empresas/${beta.id}$`));
+    // O endereço muda alguns milissegundos antes de a tela ser redesenhada. A Beta segue presa: a Alfa tem de sair sem esperar por ela
+    await expect(page.locator('main')).not.toContainText(alfa.razaoSocial, { timeout: 2_000 });
+    await expect(page.locator('main')).not.toContainText(beta.razaoSocial);
     await semNadaDa(page, alfa);
     await print(page, '151-isolamento-beta-carregando');
     liberar();

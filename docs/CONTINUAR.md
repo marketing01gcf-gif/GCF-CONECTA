@@ -2,7 +2,7 @@
 
 Para: quem for retomar o GCF Conecta em outro computador, sem a conversa anterior com o Claude Code. Leia junto com o [`CLAUDE.md`](../CLAUDE.md) da raiz, que tem as regras.
 
-Atualizado em 16/12/2026 (visual azul, D326–D329; testes com data fixa, D330; filtro "Não lidas pelo cliente", D331).
+Atualizado em 16/12/2026 (visual azul, D326–D329; testes com data fixa, D330; filtro "Não lidas pelo cliente", D331; tema claro em azul clarinho, D332).
 
 ---
 
@@ -23,17 +23,18 @@ Atualizado em 16/12/2026 (visual azul, D326–D329; testes com data fixa, D330; 
   - Nenhuma migration e nenhuma regra de negócio mudou.
   - Backup de antes: `backups-antes-visual-azul-15-12/dev.db`. Branch de segurança: `seguranca-antes-visual-azul-15-12` (commit `c41af65`).
 - **Filtro "Não lidas pelo cliente" no Painel (16/12, D331):** completo, em "Filtros" (Fiscal) e "Mais filtros" (Gestor e Administrador). Sem migration. Testes: `naoLidasCliente` (vitest) e o roteiro e2e 45 (prints 380 a 383). **Há 5 dúvidas de regra para confirmar:** veja a seção 3.
+- **Tema claro em azul bem clarinho (16/12, D332):** completo, em todas as áreas. Só cor, sem migration; o escuro não mudou. Roteiro e2e 46, com os prints em `e2e/prints-ui/azul-clarinho/` (fora do git). **Para saber:** a borda dos campos (`#A4BAD2`, como pedido) dá 2:1 no branco, abaixo dos 3:1 recomendados para contorno. Se alguém tiver dificuldade para ver os campos, basta igualar `--color-borda-campo` a `--color-borda-controle` no bloco do tema claro em `web/src/index.css`.
 - **O item 3 (Início novo do cliente) NÃO entrou.** As peças estão guardadas no branch `wip-cliente-10-12`, sem ligar nem testar. Veja a seção 2.
-- **Testes na última rodada (16/12/2026, com o relógio fixo da D330 e o filtro da D331):** tudo passa.
+- **Testes na última rodada (16/12/2026, com o relógio fixo da D330, o filtro da D331 e o tema claro da D332):** tudo passa, com uma observação no e2e.
 
   | Verificação | Resultado |
   |---|---|
   | `npm run typecheck` | sem erros |
   | `npm test` (vitest) | 56 arquivos, **450 testes passam** |
-  | `npm run e2e` (Playwright) | 45 roteiros, **246 cenários passam** (cerca de 22 min) |
-  | `npm run contraste` | 253 pares, 0 abaixo do mínimo (126 no tema escuro, 127 no claro, AA) |
+  | `npm run e2e` (Playwright) | 46 roteiros, 250 cenários (cerca de 22 min): **249 passaram na rodada completa**; o que falhou era do próprio teste, foi corrigido e passou 3 vezes rodando o roteiro 12 sozinho (veja a seção 3) |
+  | `npm run contraste` | 336 pares, 0 abaixo do mínimo (170 no tema escuro, 166 no claro, AA) |
 
-- **Pacote de deploy:** gerado por `npm run pacote` em `pacote/` (fora do git). O mais recente é `pacote/gcf-conecta-0.1.0-2026-12-16.zip` (94 arquivos, 912 KB), conferido sem `.env`, bancos, `storage`, backups, prints e `amostras-das/`.
+- **Pacote de deploy:** gerado por `npm run pacote` em `pacote/` (fora do git). O mais recente é `pacote/gcf-conecta-0.1.0-2026-12-16.zip` (94 arquivos, 914 KB), conferido sem `.env`, bancos, `storage`, backups, prints e `amostras-das/`.
 - **Banco de demonstração:** `prisma/dev.db` **não foi recriado** em 11/12, 14/12, 15/12 nem 16/12. A migration de 14/12 (`20261214100000_telefone_empresa_numero_grupo`, só aditiva) foi aplicada com `migrate deploy`. Backups: `backups-antes-layout-processos-14-12/` (antes dela) e `backups-antes-retomada-11-12/`.
   - Backup de antes da área do Gestor (14/12): `backups-antes-simplificar-gestor-14-12/`.
   - Backups anteriores: `backups-antes-ajustes-10-12/`, `backups-antes-recriar-10-12/` e `backups-antes-confirmacao-leitura-10-12/`.
@@ -96,7 +97,7 @@ O pedido: trocar a paleta do GCF Processos por um visual azul, limpo e profissio
 | 3. Lista de empresas | Um componente só (`web/src/components/listaEmpresas.tsx`) para Painel, Gestão, Minhas atividades e Empresas, com etiquetas de situação e o mais urgente primeiro. | D328 | `489ab41` |
 | 4. Acabamento | Espaços na escala de 4 e 8 px, cantos de 8 a 12 px, botões e campos com a mesma altura. | D329 | `8992623` |
 
-- **Cor nova:** só como token em `web/src/index.css`, misturada dos 4 azuis. O dourado não passa em texto; o texto de atenção usa o token `atencao`.
+- **Cor nova:** só como token em `web/src/index.css`, misturada dos 4 azuis. No tema claro, cartão ou bloco novo usa `bg-bloco`, e o que fica branco dentro dele, `bg-superficie` (D332). O dourado não passa em texto; o texto de atenção usa o token `atencao`.
 - **Ordem por urgência:** a regra está em `shared/urgencia.ts`, e quem ordena e pagina é o servidor (`ordenar=urgencia`). Sem o parâmetro, a API responde na ordem de antes.
 - **Testes novos:** `urgencia` e casos em `painelVencimentos` e `statusPrincipal` (vitest); roteiros e2e 43 (prints antes e depois) e 44 (lista de empresas, prints 373 a 379, e nenhuma rolagem lateral a 390 px em todos os perfis e nos dois temas).
 - **Corrigido na retomada (16/12):** em Empresas, sem agrupar, a ordem por nome punha "Ótica" depois de "Transportes"; e a busca pelo número exato só trazia a empresa para a frente dentro da página. Agora a lista toda é ordenada antes de paginar.
@@ -237,6 +238,7 @@ Repetições retiradas, como pedido na revisão:
 - O e2e `13-grupo-dividido` depende dos roteiros anteriores (o 01 monta as exceções do grupo). Ele passa na suíte completa e falha se rodar sozinho. Isso já era assim antes desta sessão.
 - O e2e `10-bloco-8-3-8-6` (cenário do selo "Novo") também depende dos anteriores. Rodando só ele, a rotina escolhida ainda tem a guia "Novo" do seed; abrir a rotina marca essa guia como vista, e o contador fica 1 abaixo do esperado. Na suíte completa, os roteiros anteriores já abriram essa guia. Conferido em 11/12: falha igual com e sem as mudanças do dia.
 - **As falhas de teste que dependiam do dia acabaram em 16/12 (D330).** O "hoje" dos testes é sempre 10/12/2026 (`e2e/relogio.cjs`). Conferido também com o computador simulado 31 dias à frente: o vitest passa inteiro. As datas que o próprio banco grava (`@default(now())`) continuam com o dia real: não compare uma delas com o "hoje" num teste.
+- **Roteiro e2e 12 (isolamento), corrigido em 16/12.** Ao trocar de empresa no seletor, ele às vezes lia a tela no instante entre a troca do endereço e o redesenho, e acusava a empresa anterior. Medido, com a empresa nova sem responder: a anterior sai em 12 a 26 ms (cerca de 200 ms com o processador 6 vezes mais lento) e não volta, igual antes e depois da D332. Não é vazamento entre empresas. O teste agora dá até 2 s para ela sair, com a resposta da nova ainda presa.
 - **Filtro "Não lidas pelo cliente" (D331): dúvidas de regra para quem responde pelo projeto.** O filtro está pronto, e em cada ponto foi adotada a opção que não esconde pendência ou que segue uma regra já decidida:
   1. **Várias pessoas na mesma empresa.** Basta **uma** confirmar, como na confirmação de recebimento (D244). A tela da rotina continua mostrando quem falta. Exigir todas deixaria a rotina na lista por causa de quem nunca entra no portal.
   2. **Aviso marcado como lido pelo sino, sem "Li e estou ciente".** Continua na lista (D277). Só que a janela de entrada mostra apenas as não lidas, e depois disso o cliente **não tem mais onde confirmar** aquele aviso: a rotina só sai se outra pessoa da empresa confirmar. Decidir se a leitura pelo sino passa a valer ou se a tela Notificações ganha o "Li e estou ciente".
@@ -253,7 +255,7 @@ Repetições retiradas, como pedido na revisão:
 
 ## 4. Decisões que mais pesam no dia a dia
 
-A lista completa, numerada, está em `DECISOES.md`. A próxima decisão é a **D332**, e o último print usado é o **383**.
+A lista completa, numerada, está em `DECISOES.md`. A próxima decisão é a **D333**, e o último print usado é o **383**.
 
 - **Isolamento:** recurso de outra empresa responde **404**, nunca 403, para não revelar que existe. Toda rota nova de `/api/cliente` entra em `server/tests/isolamento.empresas.test.ts`.
 - **Carteira do Fiscal (D252):** o Fiscal vê e opera só a própria carteira, e o que é de outra carteira responde **404**. Rota interna nova precisa usar `restritoACarteira`, `exigirEmpresaVisivel` e `podeOperarRotina` (em `acesso.service.ts`) e entrar na varredura de `server/tests/carteiraFiscal.test.ts`.

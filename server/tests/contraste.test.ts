@@ -34,8 +34,8 @@ describe('Temas escuro e claro — contraste (Bloco 8.1; ajustes do supervisor, 
     const resultado = verificarTemaDoProjeto().filter((r) => r.uso.startsWith('tela pública'));
     expect(resultado.filter((r) => r.tema === 'escuro').map((r) => r.frente)).toEqual(['destaque-texto', 'texto-secundario', 'selo-marca']);
     // no claro, o selo da logo é branco: o que se confere é o contorno dele
-    expect(resultado.filter((r) => r.tema === 'claro').map((r) => r.frente)).toEqual(['destaque-texto', 'texto-secundario', 'borda-campo']);
-    expect(resultado.every((r) => r.ok && r.minimo === (['selo-marca', 'borda-campo'].includes(r.frente) ? 3 : 4.5))).toBe(true);
+    expect(resultado.filter((r) => r.tema === 'claro').map((r) => r.frente)).toEqual(['destaque-texto', 'texto-secundario', 'borda-controle']);
+    expect(resultado.every((r) => r.ok && r.minimo === (['selo-marca', 'borda-controle'].includes(r.frente) ? 3 : 4.5))).toBe(true);
     // sem véu, o pior caso (rede opaca) não daria leitura ao texto secundário: o véu é necessário
     const tokens = lerTemas(readFileSync(path.resolve(process.cwd(), 'web/src/index.css'), 'utf8')).escuro;
     const semVeu = verificarContraste(tokens, paresTelaPublica(tokens, 0.05));
@@ -57,7 +57,7 @@ describe('Temas escuro e claro — contraste (Bloco 8.1; ajustes do supervisor, 
     // o texto principal, secundário e terciário são lidos em todos os planos, nos dois temas
     for (const tema of ['escuro', 'claro'])
       for (const frente of ['texto', 'texto-secundario', 'texto-terciario'])
-        for (const fundo of ['fundo', 'superficie', 'superficie-elevada'])
+        for (const fundo of ['fundo', 'superficie', 'superficie-elevada', 'barra', 'bloco'])
           expect(resultado.find((r) => r.tema === tema && r.frente === frente && r.fundo === fundo)?.razao).toBeGreaterThanOrEqual(4.5);
     // os temas são de fato diferentes (o claro não é o escuro repetido)
     const fundo = (tema: string) => resultado.find((r) => r.tema === tema && r.fundo === 'fundo')?.corFundo;

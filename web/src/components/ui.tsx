@@ -160,7 +160,7 @@ export function Cartao({ titulo, acoes, children, className, semPadding }: { tit
     );
   }
   return (
-    <section className={cx('sombra-suave rounded-2xl border border-borda bg-superficie', className)}>
+    <section className={cx('sombra-suave rounded-2xl border border-borda bg-bloco', className)}>
       {(titulo || acoes) && (
         <header className="flex flex-wrap items-center justify-between gap-2 border-b border-borda px-4 py-3">
           {typeof titulo === 'string' ? <h2 className="titulo-secao">{titulo}</h2> : titulo}

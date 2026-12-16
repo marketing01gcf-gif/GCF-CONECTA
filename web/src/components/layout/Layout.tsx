@@ -347,7 +347,7 @@ export function Layout() {
       </Gaveta>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-borda bg-superficie px-3 sm:px-5">
+        <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-borda bg-barra px-3 sm:px-5">
           <button type="button" onClick={() => setMenuAberto(true)} className="hidden shrink-0 items-center justify-center rounded-md p-2 text-texto-secundario hover:bg-superficie-elevada md:inline-flex lg:hidden" aria-label="Abrir menu" aria-expanded={menuAberto} aria-haspopup="dialog" data-testid="abrir-menu">
             <Menu className="h-5 w-5" />
           </button>

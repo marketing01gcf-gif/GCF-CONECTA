@@ -278,7 +278,7 @@ export function Calendario({
   useEffect(() => setDiaAberto(null), [ano, mes, visao]);
 
   return (
-    <div className="sombra-suave rounded-2xl border border-borda bg-superficie">
+    <div className="sombra-suave rounded-2xl border border-borda bg-bloco">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-borda px-4 py-3">
         {/* D293: quebra a linha no celular — o "carregando..." passava da largura da tela (rolagem lateral) enquanto o mês carregava */}
         <div className="flex flex-wrap items-center gap-1">
@@ -330,7 +330,7 @@ export function Calendario({
           {/* No celular a grade cabe na tela: cada dia mostra o número, um marcador por evento e "+N" */}
           <div className="grid grid-cols-7 md:min-w-[720px]">
             {DIAS_SEMANA.map((d) => (
-              <div key={d} style={{ order: -1 }} className="border-b border-borda bg-superficie-elevada py-1.5 text-center text-xs font-semibold text-texto-secundario md:px-2 md:text-left">
+              <div key={d} style={{ order: -1 }} className="dia-semana border-b border-borda bg-cabecalho-tabela py-1.5 text-center text-xs font-semibold text-texto-secundario md:px-2 md:text-left">
                 {d}
               </div>
             ))}
@@ -344,7 +344,7 @@ export function Calendario({
               const semana = Math.floor(i / 7) * 10;
               return (
                 <Fragment key={k}>
-                  <div style={{ order: semana + (i % 7) }} className={cx('relative min-h-18 min-w-0 border-r border-b border-borda p-1 md:min-h-28 md:p-1.5', foraDoMes && 'bg-superficie-elevada/70', aberto && 'bg-destaque-suave')}>
+                  <div style={{ order: semana + (i % 7) }} className={cx('relative min-h-18 min-w-0 border-r border-b border-borda p-1 md:min-h-28 md:p-1.5', !foraDoMes && !aberto && 'branco-no-claro', foraDoMes && 'bg-superficie-elevada/70', aberto && 'bg-destaque-suave')}>
                     <SinalAlertaDoDia eventos={doDia} />
                     {/* O dia inteiro é o alvo: abre (e fecha) a lista completa */}
                     {doDia.length > 0 && (

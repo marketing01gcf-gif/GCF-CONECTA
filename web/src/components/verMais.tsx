@@ -93,7 +93,7 @@ export function SecaoRecolhida({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return (
-    <section ref={ref} className={cx('sombra-suave min-w-0 scroll-mt-20 rounded-2xl border border-borda bg-superficie', className)}>
+    <section ref={ref} className={cx('sombra-suave min-w-0 scroll-mt-20 rounded-2xl border border-borda bg-bloco', className)}>
       <Titulo className="subtitulo">
         <button
           type="button"

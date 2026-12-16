@@ -39,7 +39,7 @@ export function Usuarios() {
         <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-texto-terciario" />
         <input className="campo-input pl-9" placeholder="Buscar por nome ou e-mail" value={busca} onChange={(e) => { setBusca(e.target.value); setPagina(1); }} />
       </div>
-      <div className="sombra-suave rounded-2xl border border-borda bg-superficie">
+      <div className="sombra-suave rounded-2xl border border-borda bg-bloco">
         {isLoading ? (
           <Carregando />
         ) : error ? (

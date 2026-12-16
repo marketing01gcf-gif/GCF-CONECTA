@@ -186,7 +186,7 @@ function CabecalhoEmpresa({ empresa: e }: { empresa: Ficha }) {
   const valor = 'text-sm font-semibold text-texto sm:text-base [overflow-wrap:anywhere]';
   const gestao = useGestao();
   return (
-    <dl className="mb-5 grid grid-cols-2 gap-x-4 gap-y-3 sombra-suave rounded-2xl border border-borda bg-superficie p-4 sm:grid-cols-3 xl:grid-cols-6" data-testid="cabecalho-empresa">
+    <dl className="mb-5 grid grid-cols-2 gap-x-4 gap-y-3 sombra-suave rounded-2xl border border-borda bg-bloco p-4 sm:grid-cols-3 xl:grid-cols-6" data-testid="cabecalho-empresa">
       <ItemDefinicao rotulo="CNPJ" className="col-span-2 sm:col-span-1">
         {/* Na gestão, o CNPJ não quebra de linha */}
         <span className={gestao ? 'text-sm font-semibold whitespace-nowrap text-texto' : valor}>{formatarCnpj(e.cnpj)}</span>

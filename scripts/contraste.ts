@@ -92,7 +92,7 @@ export const MARGEM_VEU = 0.05;
 
 /**
  * Textos fora do cartão nas telas públicas, sobre o pior caso da rede: "particula" opaca sob o véu (com margem).
- * Logo: no escuro, o selo claro contra o fundo; no claro (selo branco), o contorno do selo (borda-campo).
+ * Logo: no escuro, o selo claro contra o fundo; no claro (selo branco), o contorno do selo (borda-controle).
  */
 export function paresTelaPublica(tokens: Record<string, string>, veu: number, tema: NomeTema = 'escuro'): Par[] {
   const efetivo = Math.max(0, veu - MARGEM_VEU);
@@ -102,12 +102,13 @@ export function paresTelaPublica(tokens: Record<string, string>, veu: number, te
     { frente: 'destaque-texto', fundo: piorCaso, minimo: 4.5, uso: `${uso} — nome do portal, links` },
     { frente: 'texto-secundario', fundo: piorCaso, minimo: 4.5, uso: `${uso} — subtítulo, rodapé e termo de uso` },
     tema === 'claro'
-      ? { frente: 'borda-campo', fundo: piorCaso, minimo: 3, uso: `${uso} — contorno do selo da logo` }
+      ? { frente: 'borda-controle', fundo: piorCaso, minimo: 3, uso: `${uso} — contorno do selo da logo` }
       : { frente: 'selo-marca', fundo: piorCaso, minimo: 3, uso: `${uso} — selo claro da logo` },
   ];
 }
 
-const PLANOS = ['fundo', 'superficie', 'superficie-elevada'];
+/** D332 — `barra` (topo e barra de baixo do celular) e `bloco` (blocos de seção) têm tom próprio no tema claro. */
+const PLANOS = ['fundo', 'superficie', 'superficie-elevada', 'barra', 'bloco'];
 const STATUS = ['sucesso', 'atencao', 'perigo', 'info', 'andamento'];
 
 /**
@@ -115,6 +116,9 @@ const STATUS = ['sucesso', 'atencao', 'perigo', 'info', 'andamento'];
  * azul-aço do botão (`destaque`) não se separa do cartão, então ele só aparece como fundo de um texto branco (D326).
  * `atencao-faixa` (#FCA311) fica de fora de propósito: é um detalhe pequeno (ponto ou faixa fina) sempre ao lado de um
  * texto ou número que já diz a mesma coisa; o texto de atenção usa `atencao`, que passa em AA.
+ * `borda-campo` (#A4BAD2) no tema claro também fica de fora, a pedido (D332): dá 2:1 no branco. O campo não depende só da
+ * borda: é branco sobre azul, tem rótulo, texto ou seta que passam, e em foco ganha o contorno `foco`. Onde o contorno é o
+ * único sinal (caixa de marcar, chave liga/desliga, área de soltar arquivo), vale `borda-controle`, que passa em 3:1.
  */
 export function paresDoTema(series: string[], tema: NomeTema = 'escuro'): Par[] {
   const pares: Par[] = [];
@@ -124,10 +128,11 @@ export function paresDoTema(series: string[], tema: NomeTema = 'escuro'): Par[] 
     pares.push({ frente: 'texto-terciario', fundo, minimo: 4.5, uso: 'texto de apoio, placeholder, "—"' });
     pares.push({ frente: 'destaque-texto', fundo, minimo: 4.5, uso: 'links e ações' });
     pares.push({ frente: 'foco', fundo, minimo: 3, uso: 'contorno de foco' });
-    pares.push({ frente: 'borda-campo', fundo, minimo: 3, uso: 'borda de campo, caixa de seleção, chave liga/desliga' });
+    pares.push({ frente: 'borda-controle', fundo, minimo: 3, uso: 'caixa de seleção, chave liga/desliga, área de soltar arquivo' });
+    if (tema === 'escuro') pares.push({ frente: 'borda-campo', fundo, minimo: 3, uso: 'borda de campo' });
   }
-  // O azul-claro não passa em texto no tema claro: só ícone e detalhe ao lado de um texto, sobre a superfície
-  pares.push({ frente: 'detalhe', fundo: 'superficie', minimo: 3, uso: 'ícone de detalhe ao lado do texto' });
+  // O azul-claro não passa em texto no tema claro: só ícone e detalhe ao lado de um texto, no cartão e no bloco
+  for (const fundo of ['superficie', 'bloco']) pares.push({ frente: 'detalhe', fundo, minimo: 3, uso: 'ícone de detalhe ao lado do texto' });
   // D282 — CNPJ · regime ao lado do nome da empresa (classe .dado-empresa), sobre os planos e na linha selecionada
   for (const fundo of [...PLANOS, 'destaque-suave']) pares.push({ frente: 'texto-dado', fundo, minimo: 4.5, uso: 'CNPJ e regime da empresa (fichas e telas do cliente)' });
   pares.push({ frente: 'destaque-texto-hover', fundo: 'superficie', minimo: 4.5, uso: 'link em foco/hover' });
@@ -138,31 +143,33 @@ export function paresDoTema(series: string[], tema: NomeTema = 'escuro'): Par[] 
   pares.push({ frente: 'sobre-destaque', fundo: 'destaque-hover', minimo: 4.5, uso: 'botão primário (hover)' });
   for (const s of STATUS) {
     pares.push({ frente: s, fundo: `${s}-fundo`, minimo: 4.5, uso: `selo, etiqueta e ícone de ${s}` });
-    pares.push({ frente: s, fundo: 'superficie', minimo: 4.5, uso: `texto de ${s} em cartão` });
+    for (const fundo of ['superficie', 'bloco', 'fundo']) pares.push({ frente: s, fundo, minimo: 4.5, uso: `texto de ${s} em cartão, bloco ou página` });
     pares.push({ frente: s, fundo: 'superficie-elevada', minimo: 4.5, uso: `texto de ${s} em área elevada` });
     pares.push({ frente: 'texto', fundo: `${s}-fundo`, minimo: 4.5, uso: `texto de aviso (${s})` });
     pares.push({ frente: 'texto-secundario', fundo: `${s}-fundo`, minimo: 4.5, uso: `texto de apoio em aviso (${s})` });
     pares.push({ frente: 'sobre-destaque', fundo: `${s}-solido`, minimo: 4.5, uso: `contador com texto branco (${s})` });
-    if (s !== 'atencao') pares.push({ frente: `${s}-faixa`, fundo: 'superficie', minimo: 3, uso: `faixa fina e ponto de ${s}` });
+    if (s !== 'atencao') for (const fundo of ['superficie', 'bloco']) pares.push({ frente: `${s}-faixa`, fundo, minimo: 3, uso: `faixa fina e ponto de ${s}` });
   }
   // D326 — apoio (azul-claro): barra de progresso e etiqueta neutra (grupo da empresa, origem, "Padrão")
-  pares.push({ frente: 'apoio', fundo: 'superficie', minimo: 3, uso: 'apoio: barra de progresso e detalhe' });
-  pares.push({ frente: 'apoio-texto', fundo: 'superficie', minimo: 4.5, uso: 'apoio: texto pequeno' });
+  for (const fundo of ['superficie', 'bloco']) {
+    pares.push({ frente: 'apoio', fundo, minimo: 3, uso: 'apoio: barra de progresso e detalhe' });
+    pares.push({ frente: 'apoio-texto', fundo, minimo: 4.5, uso: 'apoio: texto pequeno' });
+  }
   pares.push({ frente: 'apoio-texto', fundo: 'apoio-fundo', minimo: 4.5, uso: 'apoio: etiqueta neutra' });
-  // Logo (<LogoGCF>): no escuro, o selo claro destaca a marca; no claro, o selo branco ganha contorno (borda-campo)
+  // Logo (<LogoGCF>): no escuro, o selo claro destaca a marca; no claro, o selo branco ganha contorno (borda-controle)
   for (const fundo of [...PLANOS, 'menu'])
     pares.push(
       tema === 'claro' && fundo !== 'menu'
-        ? { frente: 'borda-campo', fundo, minimo: 3, uso: 'contorno do selo da logo' }
+        ? { frente: 'borda-controle', fundo, minimo: 3, uso: 'contorno do selo da logo' }
         : { frente: 'selo-marca', fundo, minimo: 3, uso: 'selo claro da logo (menu, cabeçalho, carregamento, erro)' },
     );
-  if (tema === 'claro') pares.push({ frente: 'borda-campo', fundo: 'selo-marca', minimo: 3, uso: 'contorno do selo da logo (lado de dentro)' });
+  if (tema === 'claro') pares.push({ frente: 'borda-controle', fundo: 'selo-marca', minimo: 3, uso: 'contorno do selo da logo (lado de dentro)' });
   // Cabeçalho das tabelas (.tabela th): azul-névoa com texto em marinho. O cabeçalho dos cartões usa a superfície (D326)
   pares.push({ frente: 'texto', fundo: 'cabecalho-tabela', minimo: 4.5, uso: 'cabeçalho de tabela' });
   pares.push({ frente: 'destaque-texto', fundo: 'cabecalho-tabela', minimo: 4.5, uso: 'link/ação no cabeçalho' });
   pares.push({ frente: 'destaque-texto-hover', fundo: 'cabecalho-tabela', minimo: 4.5, uso: 'link/ação no cabeçalho (hover)' });
   pares.push({ frente: 'foco', fundo: 'cabecalho-tabela', minimo: 3, uso: 'contorno de foco no cabeçalho' });
-  pares.push({ frente: 'borda-campo', fundo: 'cabecalho-tabela', minimo: 3, uso: 'caixa de seleção no cabeçalho de tabela' });
+  pares.push({ frente: 'borda-controle', fundo: 'cabecalho-tabela', minimo: 3, uso: 'caixa de seleção no cabeçalho de tabela' });
   // D328 — rotinas da empresa aberta (listaEmpresas), paradas e com o mouse em cima
   for (const fundo of ['subnivel', 'subnivel-hover']) {
     const estado = fundo === 'subnivel' ? 'rotina da empresa aberta' : 'rotina da empresa aberta (hover)';
@@ -172,7 +179,7 @@ export function paresDoTema(series: string[], tema: NomeTema = 'escuro'): Par[] 
     pares.push({ frente: 'destaque-texto', fundo, minimo: 4.5, uso: `${estado}: link da rotina` });
     pares.push({ frente: 'destaque-texto-hover', fundo, minimo: 4.5, uso: `${estado}: link da rotina (hover)` });
     pares.push({ frente: 'atencao', fundo, minimo: 3, uso: `${estado}: ícone de alerta de vencimento` });
-    pares.push({ frente: 'borda-campo', fundo, minimo: 3, uso: `${estado}: caixa de seleção` });
+    pares.push({ frente: 'borda-controle', fundo, minimo: 3, uso: `${estado}: caixa de seleção` });
   }
   // D326 — menu lateral: texto claro no marinho, com o mouse em cima e no item ativo, e a barrinha do item ativo
   for (const fundo of ['menu', 'menu-hover']) pares.push({ frente: 'sobre-menu', fundo, minimo: 4.5, uso: `item, título de seção e foco no menu (${fundo})` });
@@ -181,13 +188,13 @@ export function paresDoTema(series: string[], tema: NomeTema = 'escuro'): Par[] 
   pares.push({ frente: 'menu-marca', fundo: 'menu-ativo', minimo: 3, uso: 'barrinha do item ativo do menu' });
   // D328 — linha-cartão da empresa (listaEmpresas). As etiquetas têm fundo próprio (pares de STATUS, acima)
   for (const fundo of ['linha-empresa', 'linha-empresa-hover']) {
-    const estado = fundo === 'linha-empresa' ? 'linha da empresa' : 'linha da empresa (hover)';
+    const estado = fundo === 'linha-empresa' ? 'linha da empresa' : 'linha da empresa ou da tabela (hover)';
     pares.push({ frente: 'texto', fundo, minimo: 4.5, uso: `${estado}: nome, responsável e data` });
     pares.push({ frente: 'texto-secundario', fundo, minimo: 4.5, uso: `${estado}: CNPJ · regime, "em 2 dias" e etiqueta neutra` });
     pares.push({ frente: 'texto-terciario', fundo, minimo: 4.5, uso: `${estado}: "—"` });
     pares.push({ frente: 'destaque-texto', fundo, minimo: 4.5, uso: `${estado}: nome com o mouse em cima (link da ficha)` });
     for (const s of STATUS) pares.push({ frente: s, fundo, minimo: 4.5, uso: `${estado}: texto de ${s}` });
-    pares.push({ frente: 'borda-campo', fundo, minimo: 3, uso: `${estado}: caixa de seleção` });
+    pares.push({ frente: 'borda-controle', fundo, minimo: 3, uso: `${estado}: caixa de seleção` });
   }
   series.forEach((serie, i) => {
     for (const fundo of PLANOS) pares.push({ frente: serie, fundo, minimo: 3, uso: `série ${i + 1} (gráficos e calendário)` });

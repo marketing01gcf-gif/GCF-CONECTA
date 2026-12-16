@@ -91,7 +91,7 @@ export function SeletorEmpresas() {
         }
       />
       {empresas.length === 0 ? (
-        <div className="sombra-suave rounded-2xl border border-borda bg-superficie">
+        <div className="sombra-suave rounded-2xl border border-borda bg-bloco">
           <EstadoVazio
             icone={<Building2 className="h-10 w-10" />}
             titulo="Você ainda não tem empresas liberadas"

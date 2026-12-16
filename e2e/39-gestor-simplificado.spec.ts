@@ -229,7 +229,7 @@ test.describe('Gestor — telas simplificadas', () => {
       for (const endereco of telas) {
         await page.goto(endereco);
         await esperarTela(page);
-        expect(await page.evaluate<string>('getComputedStyle(document.body).backgroundColor'), endereco).toBe('rgb(238, 242, 247)'); // D326: #eef2f7
+        expect(await page.evaluate<string>('getComputedStyle(document.body).backgroundColor'), endereco).toBe('rgb(230, 237, 245)'); // D332: #e6edf5
       }
     };
     await entrar(page, ADMIN);

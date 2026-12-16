@@ -20,10 +20,15 @@
   --color-fundo: #0d2a4a;
   --color-superficie: #193656;
   --color-superficie-elevada: #203e5d;
+  /* D332 — barra do topo (e a de baixo do celular) e bloco de seção: iguais ao cartão no escuro; azul-névoa no claro */
+  --color-barra: #193656;
+  --color-bloco: #193656;
   --color-borda: #2e4d6b;
-  /* Borda forte: divisores e contornos de enfeite. Campo e caixa de seleção usam `borda-campo` (3:1) */
+  /* Borda forte: divisores e contornos de enfeite. Borda de campo: texto, data e lista de opções. Borda de controle:
+     caixa de marcar, opção, chave liga/desliga e área de soltar arquivo, que só se veem pelo contorno (3:1) */
   --color-borda-forte: #43627f;
   --color-borda-campo: #7d97b1;
+  --color-borda-controle: #7d97b1;
   /* Selo claro atrás da logo (a imagem tem fundo cinza próprio) */
   --color-selo-marca: #f3f5f9;
   /* Cabeçalho das tabelas */
@@ -139,21 +144,26 @@
  * não muda.
  * Por causa do contraste: o texto de apoio é o azul-aço levemente clareado; o dourado #FCA311 não passa em texto (2:1 no
  * branco), então o texto de atenção usa #87570A e o #FCA311 fica só no ponto, no ícone pequeno e na faixa fina.
+ * D332 — azul bem clarinho com branco: página #E6EDF5, barra do topo e blocos de seção #F2F6FB, e em branco só o que é
+ * para ler ou tocar (indicadores, linhas das listas e tabelas, campos e janelas).
  */
 html[data-tema='claro'] {
   color-scheme: light;
-  --color-fundo: #eef2f7;
+  --color-fundo: #e6edf5;
   --color-superficie: #ffffff;
-  --color-superficie-elevada: #e8edf3;
+  --color-superficie-elevada: #e1e7f0;
+  --color-barra: #f2f6fb;
+  --color-bloco: #f2f6fb;
   --color-borda: #dce3ed;
   --color-borda-forte: #a4bad2;
-  --color-borda-campo: #65819c;
+  --color-borda-campo: #a4bad2;
+  --color-borda-controle: #65819c;
   --color-selo-marca: #ffffff;
   --color-cabecalho-tabela: #dce3ed;
   --color-linha-empresa: #ffffff;
-  --color-linha-empresa-hover: #f3f5f9;
-  --color-subnivel: #eff2f7;
-  --color-subnivel-hover: #e8edf3;
+  --color-linha-empresa-hover: #eef3f9;
+  --color-subnivel: #f8fafd;
+  --color-subnivel-hover: #eef3f9;
 
   --color-menu: #0d2a4a;
   --color-menu-hover: #1d3b5a;
@@ -164,9 +174,9 @@ html[data-tema='claro'] {
   --color-sobre-menu-ativo: #ffffff;
 
   --color-texto: #0d2a4a;
-  --color-texto-secundario: #4d6b87;
-  --color-texto-terciario: #4f6d88;
-  --color-detalhe: #7892ad;
+  --color-texto-secundario: #476582;
+  --color-texto-terciario: #4b6884;
+  --color-detalhe: #748ea9;
   --color-texto-dado: #43627f;
 
   --color-destaque: #43627f;
@@ -214,7 +224,7 @@ html[data-tema='claro'] {
 
   --color-serie-1: #284665;
   --color-serie-2: #b8740c;
-  --color-serie-3: #6f8aa4;
+  --color-serie-3: #6a85a0;
   --color-particula: #a4bad2;
 }
 /* D329 — seta das listas de opções (.campo-input): uma imagem não lê os tokens, então a cor entra aqui, por tema */
@@ -225,9 +235,18 @@ html[data-tema='claro'] {
   --seta-campo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2343627f' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 }
 
+/* D332 — nomes dos dias no calendário: em marinho no tema claro, como os cabeçalhos das tabelas */
+html[data-tema='claro'] .dia-semana {
+  color: var(--color-texto);
+}
+/* D332 — itens que ficam brancos sobre o bloco azulado do tema claro (dias do calendário, notificações). No escuro, nada muda */
+html[data-tema='claro'] .branco-no-claro {
+  background-color: var(--color-superficie);
+}
+
 /* Logo no tema claro: o selo branco ganha um contorno visível (no escuro, o próprio selo claro destaca a marca) */
 html[data-tema='claro'] .selo-logo {
-  --tw-ring-color: var(--color-borda-campo);
+  --tw-ring-color: var(--color-borda-controle);
 }
 
 /*
@@ -285,7 +304,7 @@ html[data-tema='claro'] .selo-logo {
     place-content: center;
     width: 1rem;
     height: 1rem;
-    border: 1px solid var(--color-borda-campo);
+    border: 1px solid var(--color-borda-controle);
     border-radius: var(--radius-xs);
     background-color: var(--color-superficie);
     vertical-align: middle;
@@ -383,6 +402,13 @@ html[data-tema='claro'] .selo-logo {
   .tabela > tbody > tr {
     @apply transition-colors duration-150 hover:bg-superficie-elevada/60;
   }
+  /* D332 — no claro, o bloco é azul-névoa e as linhas são brancas, com o mesmo realce da lista de empresas */
+  html[data-tema='claro'] .tabela > tbody > tr {
+    background-color: var(--color-linha-empresa);
+  }
+  html[data-tema='claro'] .tabela > tbody > tr:hover {
+    background-color: var(--color-linha-empresa-hover);
+  }
   .link {
     @apply font-semibold text-destaque underline-offset-2 hover:text-destaque-hover hover:underline;
   }
@@ -428,10 +454,10 @@ html[data-tema='claro'] .selo-logo {
   .sombra-suave {
     box-shadow: var(--shadow-sm);
   }
-  /* Cabeçalho dos cartões na cor do cartão, com a linha fina embaixo: o azul-névoa fica para o cabeçalho das tabelas */
+  /* Cabeçalho dos blocos na cor do bloco, com a linha fina embaixo: o azul-névoa mais forte fica para o das tabelas */
   .sombra-suave > header {
     border-radius: calc(var(--radius-2xl) - 1px) calc(var(--radius-2xl) - 1px) 0 0;
-    background-color: var(--color-superficie);
+    background-color: var(--color-bloco);
   }
   /* D329 — tabela ou calendário encostado na borda do cartão: o fundo do cabeçalho acompanha o canto arredondado */
   .sombra-suave > :is(.tabela-responsiva, .overflow-x-auto):first-child,
@@ -451,7 +477,7 @@ html[data-tema='claro'] .selo-logo {
     font-weight: 600;
     color: var(--color-texto-secundario);
   }
-  /* Tema claro: o fundo da página ficou cinza-azulado; o campo ativo usa a superfície (mais clara) e o desativado continua elevado */
+  /* Tema claro: campo ativo branco (D332) e desativado no azul-névoa */
   html[data-tema='claro'] .campo-input:not(:disabled) {
     background-color: var(--color-superficie);
   }
@@ -566,6 +592,18 @@ html[data-tema='claro'] .selo-logo {
   }
   .tabela-cartoes .tabela td:empty {
     display: none;
+  }
+  /* D332 — no claro as linhas são brancas: a primeira e a última acompanham os cantos arredondados do bloco */
+  html[data-tema='claro'] .tabela-cartoes :is(.tabela, .tabela > tbody) {
+    border-radius: inherit;
+  }
+  html[data-tema='claro'] .tabela-cartoes .tabela > tbody > tr:first-child {
+    border-top-left-radius: inherit;
+    border-top-right-radius: inherit;
+  }
+  html[data-tema='claro'] .tabela-cartoes .tabela > tbody:last-child > tr:last-child {
+    border-bottom-left-radius: inherit;
+    border-bottom-right-radius: inherit;
   }
   /* Coluna que, no cartão, já aparece em outro lugar (ex.: IE/IM na linha embaixo da razão social) */
   .tabela-cartoes .tabela td.so-tabela {

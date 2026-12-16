@@ -119,7 +119,7 @@ export function Vencimentos({
           <CheckCircle2 className="h-5 w-5 text-sucesso" aria-hidden /> Nada vencendo nos próximos dias
         </p>
       ) : (
-        <div className="sombra-suave mt-3 rounded-2xl border border-borda bg-superficie">
+        <div className="sombra-suave mt-3 rounded-2xl border border-borda bg-bloco">
           {/* Minhas atividades: sem título no cartão (os 3 contadores de cima já explicam a lista); "Abrir todas" fica no topo. */}
           {data.itens.length === 0 && faixa && (
             <div className="flex justify-end border-b border-borda px-3 py-1.5">

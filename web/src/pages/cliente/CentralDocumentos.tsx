@@ -80,7 +80,7 @@ export function CentralDocumentos() {
   return (
     <>
       <CabecalhoPagina titulo="Central de Documentos" />
-      <div className="sombra-suave rounded-2xl border border-borda bg-superficie">
+      <div className="sombra-suave rounded-2xl border border-borda bg-bloco">
         <EstadoVazio icone={<FileStack className="h-10 w-10" />} titulo="Seu acesso não inclui a Central de documentos desta empresa" descricao="Fale com o responsável pela empresa ou com o escritório se precisar desse acesso." />
       </div>
     </>
@@ -303,7 +303,7 @@ function CentralCompleta({ empresaId, veEntregas }: { empresaId: string; veEntre
 
       {!data.competencia ? (
         <div className="space-y-5">
-          <div className="sombra-suave rounded-2xl border border-borda bg-superficie">
+          <div className="sombra-suave rounded-2xl border border-borda bg-bloco">
             <EstadoVazio icone={<FileStack className="h-10 w-10" />} titulo="Nenhum documento solicitado ainda" descricao="Nada por aqui — quando o escritório pedir um documento, ele aparece nesta lista e você recebe um aviso." />
           </div>
           {veEntregas && <Disponibilizados empresaId={empresaId} competencia={undefined} aoTrocarCompetencia={mudarCompetencia} />}

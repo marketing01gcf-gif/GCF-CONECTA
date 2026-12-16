@@ -112,7 +112,7 @@ export function DocumentosPorTributacao({ aoAbrirFila }: { aoAbrirFila?: () => v
       ) : error ? (
         <EstadoErro erro={error} tentarNovamente={refetch} />
       ) : !comp ? (
-        <div className="sombra-suave rounded-2xl border border-borda bg-superficie">
+        <div className="sombra-suave rounded-2xl border border-borda bg-bloco">
           {/* Link com uma competência que não foi aberta: diz qual é, em vez de "nenhuma competência aberta" */}
           {competencia ? (
             <EstadoVazio icone={<Layers className="h-10 w-10" />} titulo={`A competência ${rotuloDeChave(competencia)} não foi aberta`} descricao="Escolha outra competência." />
@@ -121,7 +121,7 @@ export function DocumentosPorTributacao({ aoAbrirFila }: { aoAbrirFila?: () => v
           )}
         </div>
       ) : data!.tributacoes.length === 0 ? (
-        <div className="sombra-suave rounded-2xl border border-borda bg-superficie">
+        <div className="sombra-suave rounded-2xl border border-borda bg-bloco">
           <EstadoVazio icone={<Layers className="h-10 w-10" />} titulo="Nenhuma empresa com rotina nesta competência" descricao="Nada por aqui — escolha outra competência." />
         </div>
       ) : (
@@ -141,7 +141,7 @@ function CartaoTributacao({ t, competencia, aoAbrirFila, gestao }: { gestao: boo
   const [aberta, alternar] = useRecolhida(titulo);
   const detalhe = `${titulo}-detalhe`;
   return (
-    <section className="sombra-suave rounded-2xl border border-borda bg-superficie" aria-labelledby={titulo} data-testid="tributacao" data-regime={t.regime}>
+    <section className="sombra-suave rounded-2xl border border-borda bg-bloco" aria-labelledby={titulo} data-testid="tributacao" data-regime={t.regime}>
       <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 border-b border-borda px-4 py-3">
         <div className="min-w-0">
           <h2 id={titulo} className="titulo-secao">

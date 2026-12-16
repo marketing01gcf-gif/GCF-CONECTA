@@ -65,7 +65,7 @@ export function Auditoria({ empresaId }: { empresaId?: string }) {
           </a>
         </div>
       </form>
-      <div className="sombra-suave rounded-2xl border border-borda bg-superficie">
+      <div className="sombra-suave rounded-2xl border border-borda bg-bloco">
         {isLoading ? (
           <Carregando />
         ) : error ? (

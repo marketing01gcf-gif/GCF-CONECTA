@@ -66,7 +66,7 @@ export function Notificacoes() {
           Os avisos são mostrados por empresa. Escolha uma empresa no seletor do topo para ver os avisos dela; aqui aparecem só os avisos gerais da sua conta.
         </p>
       )}
-      <div className="sombra-suave overflow-hidden rounded-2xl border border-borda bg-superficie">
+      <div className="sombra-suave overflow-hidden rounded-2xl border border-borda bg-bloco">
         {isLoading ? (
           <Carregando />
         ) : error ? (
@@ -75,7 +75,7 @@ export function Notificacoes() {
           <EstadoVazio icone={<Bell className="h-10 w-10" />} titulo="Nenhuma notificação" descricao="Avisos sobre documentos, guias e prazos aparecerão aqui." />
         ) : (
           <>
-            <ul className="divide-y divide-borda">
+            <ul className="branco-no-claro divide-y divide-borda">
               {data!.itens.map((n) => {
                 const estruturado = !!lerItensDoAviso(n.mensagem);
                 return (

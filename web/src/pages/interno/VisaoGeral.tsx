@@ -197,14 +197,14 @@ export function VisaoGeral() {
         </SecaoRecolhida>
 
         {c.solicitacoesClientes.enviosAvulsos > 0 && !tem('documento.analisar') && (
-          <p className="sombra-suave flex min-h-11 items-center rounded-2xl border border-borda bg-superficie px-4 py-2 text-sm font-semibold text-texto" data-testid="envios-avulsos">
+          <p className="sombra-suave flex min-h-11 items-center rounded-2xl border border-borda bg-bloco px-4 py-2 text-sm font-semibold text-texto" data-testid="envios-avulsos">
             <span>
               Envios avulsos para analisar <span className="font-normal text-texto-secundario">({c.solicitacoesClientes.enviosAvulsos})</span>
             </span>
           </p>
         )}
         {c.solicitacoesClientes.enviosAvulsos > 0 && tem('documento.analisar') && (
-          <Link to={`/interno/documentos${qs({ responsavelId })}`} className="sombra-suave flex min-h-11 items-center gap-2 rounded-2xl border border-borda bg-superficie px-4 py-2 text-sm font-semibold text-texto hover:bg-superficie-elevada" data-testid="envios-avulsos">
+          <Link to={`/interno/documentos${qs({ responsavelId })}`} className="sombra-suave flex min-h-11 items-center gap-2 rounded-2xl border border-borda bg-bloco px-4 py-2 text-sm font-semibold text-texto hover:bg-superficie-elevada" data-testid="envios-avulsos">
             <ArrowRight className="h-4 w-4 shrink-0 text-texto-secundario" aria-hidden />
             <span>
               Envios avulsos para analisar <span className="font-normal text-texto-secundario">({c.solicitacoesClientes.enviosAvulsos})</span>

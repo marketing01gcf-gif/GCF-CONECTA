@@ -78,7 +78,7 @@ export function Vinculos() {
           setPagina(1);
         }}
       />
-      <div className="sombra-suave rounded-2xl border border-borda bg-superficie">
+      <div className="sombra-suave rounded-2xl border border-borda bg-bloco">
         {isLoading ? (
           <Carregando />
         ) : error ? (

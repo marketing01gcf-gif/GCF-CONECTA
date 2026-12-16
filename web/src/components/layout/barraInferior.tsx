@@ -87,7 +87,7 @@ export function BarraInferior({
   }
 
   return (
-    <nav className="barra-inferior fixed inset-x-0 bottom-0 z-30 border-t border-borda bg-superficie/95 backdrop-blur md:hidden" aria-label="Navegação principal" data-testid="barra-inferior">
+    <nav className="barra-inferior fixed inset-x-0 bottom-0 z-30 border-t border-borda bg-barra/95 backdrop-blur md:hidden" aria-label="Navegação principal" data-testid="barra-inferior">
       <ul className="mx-auto flex h-[calc(var(--altura-barra-inferior)_-_1px)] max-w-lg items-stretch justify-around px-1">
         {itens.map((item) => (
           <li key={item.id} className="flex min-w-0 flex-1">

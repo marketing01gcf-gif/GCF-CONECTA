@@ -47,7 +47,7 @@ export function CartaoIndicador({
     ESTILOS[zero ? 'cinza' : cor],
     ajuda && 'pr-10 sm:pr-10',
     ativo ? 'border-destaque-texto ring-2 ring-foco/40' : 'border-borda',
-    (aoClicar || para) && 'hover:border-borda-campo',
+    (aoClicar || para) && 'hover:border-borda-controle',
   );
   const conteudo = (
     <>
