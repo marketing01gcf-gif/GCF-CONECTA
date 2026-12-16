@@ -2,7 +2,7 @@
 
 Para: quem for retomar o GCF Conecta em outro computador, sem a conversa anterior com o Claude Code. Leia junto com o [`CLAUDE.md`](../CLAUDE.md) da raiz, que tem as regras.
 
-Atualizado em 15/12/2026, fim da tarde (perfil do Gestor, D319–D325).
+Atualizado em 16/12/2026 (visual azul, D326–D329).
 
 ---
 
@@ -19,6 +19,9 @@ Atualizado em 15/12/2026, fim da tarde (perfil do Gestor, D319–D325).
 - **Perfil do Gestor (15/12, D319–D325):** completo. O Gestor acompanha e decide; a operação é do Fiscal e do Administrador. Veja a seção 1b e `docs/PERFIL_GESTOR.md`.
   - Nenhuma migration: as permissões ficam em `server/src/modules/acesso/capacidades.ts`.
   - Backup de antes: `backups-antes-perfil-gestor-15-12/dev.db`. Branch de segurança: `seguranca-antes-perfil-gestor-15-12` (commit `156d276`).
+- **Visual azul (15 e 16/12, D326–D329):** completo. A sessão de 15/12 caiu no meio (o VS Code foi fechado) e foi retomada em 16/12 sem refazer nada. Veja a seção 1c.
+  - Nenhuma migration e nenhuma regra de negócio mudou.
+  - Backup de antes: `backups-antes-visual-azul-15-12/dev.db`. Branch de segurança: `seguranca-antes-visual-azul-15-12` (commit `c41af65`).
 - **O item 3 (Início novo do cliente) NÃO entrou.** As peças estão guardadas no branch `wip-cliente-10-12`, sem ligar nem testar. Veja a seção 2.
 - **Testes na última rodada (15/12/2026, depois do perfil do Gestor):**
 
@@ -80,6 +83,22 @@ O pedido: a área do gestor tinha telas de operação (Conferência, Análise de
 - **No código:** `usePerfilGestor()` (só o Gestor) ao lado de `useGestao()` (Gestor e Administrador), em `web/src/components/verMais.tsx`. Rota nova de operação: use no servidor uma permissão que o Gestor não tem, e no `App.tsx` a mesma permissão em `<SomenteInterno cap="…">`.
 - **Testes novos:** `perfilGestor` (vitest) e o roteiro e2e 42 (prints 364 a 372). Nos roteiros antigos, o que era operação feita com o Gestor passou ao Administrador; consulta e gestão continuam com o Gestor.
 - **As telas do Fiscal e do cliente não mudaram:** 236 telas comparadas antes e depois (o HTML, no computador e no celular), nenhuma diferente, e o CSS não foi tocado.
+
+## 1c. Entrega de 15 e 16/12: visual azul
+
+O pedido: trocar a paleta do GCF Processos por um visual azul, limpo e profissional, com outra fonte e outra lista de empresas. Um commit por etapa.
+
+| Etapa | Como ficou | Decisão | Commit |
+|---|---|---|---|
+| 1. Paleta | 4 azuis (`#0D2A4A`, `#43627F`, `#A4BAD2`, `#DCE3ED`) nos dois temas, menu marinho e o dourado `#FCA311` só em detalhes. | D326 | `5df4360` |
+| 2. Fonte | Plus Jakarta Sans embutida no projeto e uma hierarquia só de títulos e textos. | D327 | `67eea80` |
+| 3. Lista de empresas | Um componente só (`web/src/components/listaEmpresas.tsx`) para Painel, Gestão, Minhas atividades e Empresas, com etiquetas de situação e o mais urgente primeiro. | D328 | `489ab41` |
+| 4. Acabamento | Espaços na escala de 4 e 8 px, cantos de 8 a 12 px, botões e campos com a mesma altura. | D329 | `8992623` |
+
+- **Cor nova:** só como token em `web/src/index.css`, misturada dos 4 azuis. O dourado não passa em texto; o texto de atenção usa o token `atencao`.
+- **Ordem por urgência:** a regra está em `shared/urgencia.ts`, e quem ordena e pagina é o servidor (`ordenar=urgencia`). Sem o parâmetro, a API responde na ordem de antes.
+- **Testes novos:** `urgencia` e casos em `painelVencimentos` e `statusPrincipal` (vitest); roteiros e2e 43 (prints antes e depois) e 44 (lista de empresas, prints 373 a 379, e nenhuma rolagem lateral a 390 px em todos os perfis e nos dois temas).
+- **Prints:** `e2e/prints-ui/visual-azul/antes` e `.../depois`, a 1366 e 390 px, nos dois temas (fora do git).
 
 ## 2. Entrega de 11/12: tributação e navegação do cliente
 
@@ -191,7 +210,7 @@ Repetições retiradas, como pedido na revisão:
 - Migrations aditivas `20261207090000_guia_aberta` e `20261207100000_prazo_pedido_documento`.
 - `shared/statusPrincipal.ts`.
 - `server/src/modules/visaoGeral/vencimentos.service.ts`.
-- Componentes `avisosAoEntrar`, `layout/barraInferior`, `listaPorEmpresa`, `seletorTema` e `vencimentos`.
+- Componentes `avisosAoEntrar`, `layout/barraInferior`, `listaPorEmpresa` (hoje `listaEmpresas`, D328), `seletorTema` e `vencimentos`.
 - `web/src/lib/preferenciaTema.ts` e `web/public/tema-inicial.js`.
 - A tela `TiposDocumento`.
 - O e2e `20-ajustes-supervisor` (prints 260 a 286).
@@ -231,7 +250,7 @@ Repetições retiradas, como pedido na revisão:
 
 ## 4. Decisões que mais pesam no dia a dia
 
-A lista completa, numerada, está em `DECISOES.md`. A próxima decisão é a **D326**, e o último print usado é o **372**.
+A lista completa, numerada, está em `DECISOES.md`. A próxima decisão é a **D330**, e o último print usado é o **379**.
 
 - **Isolamento:** recurso de outra empresa responde **404**, nunca 403, para não revelar que existe. Toda rota nova de `/api/cliente` entra em `server/tests/isolamento.empresas.test.ts`.
 - **Carteira do Fiscal (D252):** o Fiscal vê e opera só a própria carteira, e o que é de outra carteira responde **404**. Rota interna nova precisa usar `restritoACarteira`, `exigirEmpresaVisivel` e `podeOperarRotina` (em `acesso.service.ts`) e entrar na varredura de `server/tests/carteiraFiscal.test.ts`.

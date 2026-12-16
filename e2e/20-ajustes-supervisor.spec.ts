@@ -56,6 +56,8 @@ test.describe.serial('Ajustes do supervisor', () => {
     await page.getByTestId('agrupar-por-grupo').uncheck();
     await expect(cabecalhos).toHaveCount(0);
     await expect(page.getByTestId('linha-empresa').getByTestId('marca-grupo').first()).toBeVisible();
+    // A busca vai para a URL um instante depois de digitar (D302): recarregar antes disso traria a "Clínica" de volta
+    await expect(page).not.toHaveURL(/busca=/);
     await page.reload();
     await expect(page.getByTestId('agrupar-por-grupo')).not.toBeChecked();
     await page.getByTestId('agrupar-por-grupo').check();

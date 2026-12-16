@@ -175,6 +175,18 @@ describe('Painel agrupado por empresa e faixa de vencimento', () => {
     await prisma.empresa.delete({ where: { id: vazia.id } });
   });
 
+  it('Empresas por nome: os acentos não mudam a ordem, com e sem página', async () => {
+    const criadas = [await criarEmpresa({ razaoSocial: 'Zeta Ltda' }), await criarEmpresa({ razaoSocial: 'Ótica Ltda' }), await criarEmpresa({ razaoSocial: 'Água Ltda' })];
+    const ordem = ['Água Ltda', 'Alfa Ltda', 'Beta Ltda', 'Gama Ltda', 'Ótica Ltda', 'Zeta Ltda'];
+    const pedir = async (parametros: string) => (await gestor.get(`/api/interno/empresas${parametros}`)).body;
+    const lista = (p: { itens: { razaoSocial: string }[] }) => p.itens.map((e) => e.razaoSocial);
+    expect(lista(await pedir('?ordenar=empresa'))).toEqual(ordem);
+    const segunda = await pedir('?ordenar=empresa&porPagina=2&pagina=3');
+    expect(lista(segunda)).toEqual(ordem.slice(4));
+    expect(segunda.total).toBe(6);
+    await prisma.empresa.deleteMany({ where: { id: { in: criadas.map((e) => e.id) } } });
+  });
+
   it('Empresas para o Fiscal: só a carteira; de uma empresa alheia, só a rotina dele (na situação e na ordem)', async () => {
     const daAna = (await ana.get('/api/interno/empresas?ordenar=urgencia&comSituacao=true')).body;
     expect(daAna.itens.map((e: { id: string }) => e.id)).toEqual([ids.alfa, ids.beta]);

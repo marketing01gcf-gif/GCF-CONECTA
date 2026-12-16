@@ -192,19 +192,12 @@ export async function listarEmpresas(
   // D260 — buscando pelo número, a empresa com esse número exato vem primeiro (o resto segue a ordem pedida)
   const numeroBuscado = f.busca ? f.busca.trim().toUpperCase() : '';
   const exata = (e: { numero: string | null }) => Number(!!numeroBuscado && e.numero === numeroBuscado);
-  if (porUrgencia) {
-    const leves = await prisma.empresa.findMany({ where, select: { id: true, numero: true, razaoSocial: true } });
-    leves.sort((a, b) => exata(b) - exata(a) || porUrgencia(a, b) || comparar(a.razaoSocial, b.razaoSocial));
-    const ids = leves.slice((f.pagina - 1) * f.porPagina, f.pagina * f.porPagina).map((e) => e.id);
-    const itens = await prisma.empresa.findMany({ where: { id: { in: ids } }, include });
-    return { itens: itens.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)), total: leves.length, pagina: f.pagina, porPagina: f.porPagina };
-  }
-  const [itens, total] = await Promise.all([
-    prisma.empresa.findMany({ where, include, orderBy: { razaoSocial: 'asc' }, skip: (f.pagina - 1) * f.porPagina, take: f.porPagina }),
-    prisma.empresa.count({ where }),
-  ]);
-  if (numeroBuscado) itens.sort((a, b) => exata(b) - exata(a));
-  return { itens, total, pagina: f.pagina, porPagina: f.porPagina };
+  // A ordem é montada aqui, e não no banco: o SQLite poria "Ótica" depois de "Zeta"
+  const leves = await prisma.empresa.findMany({ where, select: { id: true, numero: true, razaoSocial: true } });
+  leves.sort((a, b) => exata(b) - exata(a) || (porUrgencia?.(a, b) ?? 0) || comparar(a.razaoSocial, b.razaoSocial));
+  const ids = leves.slice((f.pagina - 1) * f.porPagina, f.pagina * f.porPagina).map((e) => e.id);
+  const itens = await prisma.empresa.findMany({ where: { id: { in: ids } }, include });
+  return { itens: itens.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)), total: leves.length, pagina: f.pagina, porPagina: f.porPagina };
 }
 
 const comparar = new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true }).compare;

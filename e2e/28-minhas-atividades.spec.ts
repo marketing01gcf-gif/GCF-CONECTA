@@ -107,39 +107,28 @@ test.describe.serial('Minhas atividades — gavetas', () => {
     await expect(page.getByTestId(`gaveta-painel-${vazia.chave}`)).toHaveCount(0);
   });
 
-  test('linha da empresa: divisor fino entre nome | CNPJ · regime | resumo, que some no começo de cada linha (D283)', async ({ page }) => {
-    // Posição de cada bloco e se o divisor dele (o ::before na borda esquerda) cai dentro da área visível do contêiner
-    type Bloco = { topo: number; base: number; visivel: boolean };
-    const blocos = () =>
-      page.evaluate<Bloco[]>(`(() => {
-        const c = document.querySelector('[data-testid="blocos-empresa"]');
-        const borda = c.getBoundingClientRect().left;
-        return Array.from(c.querySelectorAll('.bloco-dividido')).map((b) => {
-          const r = b.getBoundingClientRect();
-          return { topo: r.top, base: r.bottom, visivel: r.left >= borda - 0.5 };
-        });
-      })()`);
-    const conferir = (lista: Bloco[]) => {
-      expect(lista).toHaveLength(3);
-      lista.forEach((b, i) => {
-        const comecaLinha = i === 0 || b.topo >= lista[i - 1].base - 1;
-        expect(b.visivel, `bloco ${i + 1}: divisor ${comecaLinha ? 'escondido no começo da linha' : 'visível entre os blocos'}`).toBe(!comecaLinha);
-      });
-    };
-
+  test('linha da empresa: CNPJ · regime embaixo do nome e etiquetas ao lado; no celular, tudo empilhado e sem rolagem lateral (D328)', async ({ page }) => {
     await page.setViewportSize({ width: 1600, height: 900 });
     await entrar(page, 'fiscal1@gcf.local');
     await page.goto('/interno/minha-carteira');
-    await expect(page.getByTestId('blocos-empresa').first()).toBeVisible();
-    // Computador (tela larga): os três blocos na mesma linha, com os dois divisores à mostra
-    const largo = await blocos();
-    conferir(largo);
-    expect(largo.filter((b) => b.visivel)).toHaveLength(2);
+    const linha = page.getByTestId('linha-empresa').first();
+    await expect(linha).toBeVisible();
+    const caixa = async (id: string) => (await linha.getByTestId(id).boundingBox())!;
 
-    // Celular: quando quebra de linha, nenhum divisor sobra no começo da linha; e a tela não rola para o lado
+    // Computador: o CNPJ embaixo do nome; a situação e o vencimento nas colunas ao lado
+    let [nome, cnpj, situacao, vencimento] = [await caixa('nome-empresa'), await caixa('cnpj-empresa-painel'), await caixa('resumo-empresa'), await caixa('vencimento-empresa')];
+    expect(cnpj.y).toBeGreaterThanOrEqual(nome.y + nome.height - 1);
+    expect(situacao.x).toBeGreaterThanOrEqual(nome.x + nome.width);
+    expect(vencimento.x).toBeGreaterThanOrEqual(situacao.x + situacao.width);
+    expect(situacao.y, 'a situação fica na mesma linha da empresa').toBeLessThan(cnpj.y + cnpj.height);
+
+    // Celular estreito: a situação desce para baixo do CNPJ, e a tela não rola para o lado
     await page.setViewportSize({ width: 360, height: 800 });
-    await expect(page.getByTestId('blocos-empresa').first()).toBeVisible();
-    conferir(await blocos());
+    await expect(linha).toBeVisible();
+    [nome, cnpj, situacao, vencimento] = [await caixa('nome-empresa'), await caixa('cnpj-empresa-painel'), await caixa('resumo-empresa'), await caixa('vencimento-empresa')];
+    expect(cnpj.y).toBeGreaterThanOrEqual(nome.y + nome.height - 1);
+    expect(situacao.y).toBeGreaterThanOrEqual(cnpj.y + cnpj.height - 1);
+    expect(vencimento.y).toBeGreaterThanOrEqual(situacao.y + situacao.height - 1);
     expect(await page.evaluate<boolean>('document.documentElement.scrollWidth <= window.innerWidth')).toBe(true);
   });
 });
