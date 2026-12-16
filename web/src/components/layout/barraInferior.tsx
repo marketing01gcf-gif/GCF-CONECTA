@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Bell, Building2, CalendarCheck, CalendarDays, FileStack, FolderUp, Gauge, House, LayoutDashboard, Menu } from 'lucide-react';
+import { Bell, Building2, CalendarCheck, CalendarDays, FileStack, FolderUp, Gauge, House, LayoutDashboard, LineChart, Menu } from 'lucide-react';
 import { useAuth } from '../../auth/AuthContext';
 import { api, qs } from '../../lib/api';
 import { cx } from '../ui';
@@ -17,6 +17,9 @@ export function useNaoLidas(empresaId: string | null) {
   });
   return data?.naoLidas ?? 0;
 }
+
+/** D335 — telas que o Gestor abre por dentro da Gestão: o Painel e a rotina deixam a Gestão marcada no menu e na barra. */
+export const TELAS_DA_GESTAO = /^\/interno\/(gestao|painel|rotinas)(\/|$)/;
 
 interface ItemBarra {
   id: string;
@@ -38,6 +41,9 @@ interface ItemBarra {
  * Cliente: Início · Documentos · Calendário · Menu, um destino por item e todos da mesma largura (Documentos é uma tela
  * só, com abas; a folha do "Menu" traz só o que não está aqui). O "Enviar" saiu da barra (D295): levava à mesma tela de
  * "Documentos", que agora tem o botão "Enviar documento" no topo.
+ *
+ * Gestor (D335): os itens do menu dele, Gestão · Empresas · Calendário · Indicadores · Menu. As notificações ficam no sino,
+ * e o Painel abre por dentro da Gestão. O Administrador continua com Gestão · Painel · Empresas · Notificações · Menu.
  */
 export function BarraInferior({
   interno,
@@ -59,7 +65,8 @@ export function BarraInferior({
   const em = (re: RegExp) => re.test(pathname);
   const notificacoes: ItemBarra = { id: 'notificacoes', para: '/notificacoes', rotulo: 'Notificações', icone: <Bell className={i} />, ativo: em(/^\/notificacoes/), contador: naoLidas };
   // Cliente: as telas que só se abrem pela folha do "Menu" deixam o "Menu" destacado (Minhas empresas, com uma empresa aberta)
-  const naFolhaDoMenu = !interno && (pathname === '/perfil' || pathname === '/solicitar-acesso' || (!!empresaId && pathname === '/empresas'));
+  // Gestor: a Administração e "Meu perfil" também só abrem pela folha
+  const naFolhaDoMenu = perfilInterno === 'GESTOR' ? em(/^\/(perfil|interno\/(usuarios|vinculos|auditoria))(\/|$)/) : !interno && (pathname === '/perfil' || pathname === '/solicitar-acesso' || (!!empresaId && pathname === '/empresas'));
 
   const itens: ItemBarra[] = [];
   if (!interno) {
@@ -79,10 +86,15 @@ export function BarraInferior({
     if (tem('painel.visualizar')) itens.push({ id: 'carteira', para: '/interno/painel', rotulo: 'Carteira', icone: <Gauge className={i} />, ativo: em(/^\/interno\/(painel|rotinas\/[^/]+)/) });
     if (abasImportarPermitidas(tem).length > 0) itens.push({ id: 'importar', para: '/interno/importar', rotulo: 'Importar', icone: <FolderUp className={i} />, ativo: em(/^\/interno\/importar/), destaque: true });
     itens.push(notificacoes);
+  } else if (perfilInterno === 'GESTOR') {
+    if (tem('painel.visualizar')) itens.push({ id: 'gestao', para: '/interno/gestao', rotulo: 'Gestão', icone: <LayoutDashboard className={i} />, ativo: em(TELAS_DA_GESTAO) });
+    if (tem('empresa.visualizar')) itens.push({ id: 'empresas', para: '/interno/empresas', rotulo: 'Empresas', icone: <Building2 className={i} />, ativo: em(/^\/interno\/(empresas|grupos|importar)(\/|$)/) });
+    if (tem('calendario.visualizar')) itens.push({ id: 'calendario', para: '/interno/calendario', rotulo: 'Calendário', icone: <CalendarDays className={i} />, ativo: em(/^\/interno\/calendario/) });
+    if (tem('indicadores.visualizar')) itens.push({ id: 'indicadores', para: '/interno/indicadores', rotulo: 'Indicadores', icone: <LineChart className={i} />, ativo: em(/^\/interno\/indicadores/) });
   } else {
     if (tem('painel.visualizar')) itens.push({ id: 'gestao', para: '/interno/gestao', rotulo: 'Gestão', icone: <LayoutDashboard className={i} />, ativo: em(/^\/interno\/gestao/) });
     if (tem('painel.visualizar')) itens.push({ id: 'painel', para: '/interno/painel', rotulo: 'Painel', icone: <Gauge className={i} />, ativo: em(/^\/interno\/(painel|rotinas\/[^/]+)/) });
-    if (tem('empresa.visualizar')) itens.push({ id: 'empresas', para: '/interno/empresas', rotulo: 'Empresas', icone: <Building2 className={i} />, ativo: em((perfilInterno === 'GESTOR' ? /^\/interno\/(empresas|grupos|importar)(\/|$)/ : /^\/interno\/(empresas|grupos)(\/|$)/)) });
+    if (tem('empresa.visualizar')) itens.push({ id: 'empresas', para: '/interno/empresas', rotulo: 'Empresas', icone: <Building2 className={i} />, ativo: em(/^\/interno\/(empresas|grupos)(\/|$)/) });
     itens.push(notificacoes);
   }
 

@@ -2,23 +2,23 @@
 
 O gestor **acompanha a equipe e o escritório e decide**. Quem trabalha nas rotinas é o Fiscal. O que era só do gestor e é operação passou para o Administrador.
 
-O levantamento foi feito no código antes de tirar qualquer coisa: menu lateral, barra e folha do "Menu" no celular, atalhos da Gestão, links de cartões e avisos, notificações e permissões. As decisões estão em [`DECISOES.md`](../DECISOES.md), da D319 à D325.
+O levantamento foi feito no código antes de tirar qualquer coisa: menu lateral, barra e folha do "Menu" no celular, atalhos da Gestão, links de cartões e avisos, notificações e permissões. As decisões estão em [`DECISOES.md`](../DECISOES.md), da D319 à D325, e na D335 (16/12/2026: o Painel saiu do menu).
 
 ## 1. Telas
 
 | Tela | Onde o gestor via | Fica ou sai | Motivo |
 |---|---|---|---|
 | Gestão do escritório | Menu, barra do celular, tela inicial | **FICA** | Visão do escritório. Os números operacionais viram só indicador |
-| Painel de apuração | Menu, barra | **FICA**, para consulta | Carteira de todos, com o filtro "Responsável" |
+| Painel de apuração | Menu, barra | **SAI do menu e da barra** (D335). A tela **FICA**, para consulta, por dentro da Gestão | Carteira de todos, com o filtro "Responsável". Abre por "Abrir todas no Painel", pelo nome do responsável e pelos números da Gestão, com os filtros em uso |
 | Rotina (detalhe) | Painel, Gestão, Calendário, notificações | **FICA**, para consulta | Sem botões de operação. Trocar o responsável continua |
-| Calendário | Menu | **FICA** | |
+| Calendário | Menu | **FICA**, e entrou na barra do celular (D335) | |
 | Empresas e ficha da empresa | Menu, barra | **FICA** | Consulta, cadastro, responsável, rotinas e documentos de cada empresa |
 | Grupos e ficha do grupo | Empresas | **FICA** | Grupos e distribuição das carteiras |
-| Indicadores | Menu | **FICA** | |
+| Indicadores | Menu | **FICA**, e entrou na barra do celular (D335) | |
 | Usuários | Menu | **FICA** | Consulta e "Redefinir senha", como antes |
 | Acessos de clientes | Menu | **FICA** | Consulta e revogação, como antes |
 | Auditoria | Menu | **FICA** | Acompanhar quem fez o quê |
-| Notificações | Sino, barra | **FICA**, só as de gestão | Ver a parte 4 |
+| Notificações | Sino, barra | **FICA** no sino, só as de gestão. Saiu da barra do celular (D335) | Ver a parte 4 |
 | Conferência (todas as abas) | Menu, cartão "Para conferir" | **SAI** | Operação |
 | Conferir guias importadas | Aba da Conferência | **SAI** | Operação |
 | Análise de documentos e "Por tributação" | Menu, "Envios avulsos" | **SAI** | Operação |

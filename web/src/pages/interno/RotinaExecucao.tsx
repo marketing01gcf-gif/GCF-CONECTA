@@ -14,7 +14,7 @@ import { LinhaDoTempoEntrega, ModalDisponibilizarEntrega, OpcaoSubstituirGuia, t
 import { PagamentoGuiaInterno, type PagamentoInterno } from '../../components/pagamentos';
 import { ListaDivergenciasRotina, type Divergencia } from '../../components/divergencias';
 import { AcoesArquivo, AreaUpload, ListaArquivosSelecionados, type ArquivoInfo } from '../../components/arquivos';
-import { BotaoVerMais, GrupoDeSecoes, SecaoRecolhida, useGestao, useRecolhida } from '../../components/verMais';
+import { BotaoVerMais, GrupoDeSecoes, SecaoRecolhida, useGestao, usePerfilGestor, useRecolhida } from '../../components/verMais';
 import { OpcoesEquipe } from '../../components/opcoesEquipe';
 import { useEquipe } from './Empresas';
 import { SolicitacoesRotina } from './documentos/SolicitacoesRotina';
@@ -97,6 +97,7 @@ export function RotinaExecucao() {
   const [disponibilizar, setDisponibilizar] = useState<EntregaPronta | null>(null);
   // D306 — na gestão: cada informação num lugar só e o secundário em "Ver mais"
   const gestao = useGestao();
+  const gestor = usePerfilGestor();
   const [maisDados, alternarMaisDados] = useRecolhida('rotina-dados');
   const chaveQuery = ['interno', 'rotina', id];
   const { data: r, isLoading, error, refetch } = useQuery({ queryKey: chaveQuery, queryFn: () => api.get<DetalheInterno>(`/interno/rotinas/${id}`) });
@@ -159,8 +160,8 @@ export function RotinaExecucao() {
     <>
       <CabecalhoPagina
         voltar={
-          <Link to="/interno/painel" className="inline-flex items-center gap-1 text-sm link">
-            <ArrowLeft className="h-4 w-4" /> Painel
+          <Link to={gestor ? '/interno/gestao' : '/interno/painel'} className="inline-flex items-center gap-1 text-sm link">
+            <ArrowLeft className="h-4 w-4" /> {gestor ? 'Gestão do escritório' : 'Painel'}
           </Link>
         }
         titulo={nome}

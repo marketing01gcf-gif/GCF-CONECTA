@@ -54,6 +54,7 @@ export function Vencimentos({
   aoMudarFaixa,
   resumoAtrasadas,
   responsavelId = '',
+  abrirTodasEm,
 }: {
   escopo: 'carteira' | 'escritorio';
   /** Outros indicadores, na mesma linha dos contadores (Gestão) */
@@ -65,6 +66,8 @@ export function Vencimentos({
   resumoAtrasadas?: string;
   /** D317 — só as rotinas de um responsável (Gestão) */
   responsavelId?: string;
+  /** D335 — endereço do "Abrir todas no Painel" (Gestão do Gestor) */
+  abrirTodasEm?: string;
 }) {
   const { sessao } = useAuth();
   const gestao = escopo === 'escritorio';
@@ -132,7 +135,7 @@ export function Vencimentos({
             <p className="px-4 py-6 text-center text-sm text-texto-secundario">Nenhuma rotina nesta faixa.</p>
           ) : (
             <>
-              <ListaEmpresas key={`${faixa}|${pagina}|${responsavelId}`} empresas={empresasDasRotinas(data.itens)} mostrarResponsavel={sessao?.usuario.perfilInterno !== 'FISCAL'} mostrarCompetencia titulo={titulo} />
+              <ListaEmpresas key={`${faixa}|${pagina}|${responsavelId}`} empresas={empresasDasRotinas(data.itens)} mostrarResponsavel={sessao?.usuario.perfilInterno !== 'FISCAL'} mostrarCompetencia titulo={titulo} abrirTodasEm={abrirTodasEm} />
               <Paginacao pagina={pagina} porPagina={porPagina} total={data.totalEmpresas} aoMudar={setPagina} />
             </>
           )}

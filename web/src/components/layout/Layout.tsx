@@ -39,7 +39,7 @@ import { Alerta, Botao, Carregando, cx, Gaveta } from '../ui';
 import { LogoGCF } from '../LogoGCF';
 import { AvisosAoEntrar } from '../avisosAoEntrar';
 import { AvisosObrigatoriosCliente } from '../avisosCliente';
-import { BarraInferior, useNaoLidas } from './barraInferior';
+import { BarraInferior, TELAS_DA_GESTAO, useNaoLidas } from './barraInferior';
 import { OpcoesTema, SeletorTema } from '../seletorTema';
 import { useGestao } from '../verMais';
 import { consultaDeOutraEmpresa, escolherEmpresaAtual, salvarEmpresaAtual } from '../../lib/empresaAtual';
@@ -133,8 +133,8 @@ export function Layout() {
   const minhasEmpresas: ItemMenu = { para: '/empresas', rotulo: 'Minhas empresas', icone: <Building2 className={i} />, fim: true };
   if (interno && perfilInterno === 'GESTOR') {
     // D323 — menu do Gestor: curto e na ordem de uso. Acompanhar e decidir; a operação é do Fiscal e do Administrador
-    const gestor: ItemMenu[] = [{ para: '/interno/gestao', rotulo: 'Gestão do escritório', icone: <LayoutDashboard className={i} /> }];
-    if (tem('painel.visualizar')) gestor.push({ para: '/interno/painel', rotulo: 'Painel de apuração', icone: <Gauge className={i} />, ativoEm: /^\/interno\/rotinas\/[^/]+/ });
+    // D335 — sem "Painel de apuração": ele abre por dentro da Gestão, que fica marcada no Painel e na rotina aberta
+    const gestor: ItemMenu[] = [{ para: '/interno/gestao', rotulo: 'Gestão do escritório', icone: <LayoutDashboard className={i} />, ativoEm: TELAS_DA_GESTAO }];
     // A planilha de empresas e os grupos abrem por Empresas
     if (tem('empresa.visualizar')) gestor.push({ para: '/interno/empresas', rotulo: 'Empresas', icone: <Building2 className={i} />, ativoEm: /^\/interno\/(grupos|importar)(\/|$)/ });
     if (tem('calendario.visualizar')) gestor.push({ para: '/interno/calendario', rotulo: 'Calendário', icone: <CalendarDays className={i} /> });
@@ -279,8 +279,8 @@ export function Layout() {
     </nav>
   );
   const menu = montarMenu(secoes);
-  // D299 — folha do "Menu" da gestão no celular: sem o que já está na barra de baixo (Gestão, Painel e Empresas)
-  const NA_BARRA = ['/interno/gestao', '/interno/painel', '/interno/empresas'];
+  // D299 — folha do "Menu" da gestão no celular: sem o que já está na barra de baixo (D335: a do Gestor tem outros itens)
+  const NA_BARRA = perfilInterno === 'GESTOR' ? ['/interno/gestao', '/interno/empresas', '/interno/calendario', '/interno/indicadores'] : ['/interno/gestao', '/interno/painel', '/interno/empresas'];
   const menuDaFolha = gestao ? montarMenu(secoes.map((s) => ({ ...s, itens: s.itens.filter((x) => !NA_BARRA.includes(x.para)) }))) : menu;
 
   // Folha do "Menu" do CLIENTE no celular: só o que não está na barra de baixo (Início, Documentos e Calendário

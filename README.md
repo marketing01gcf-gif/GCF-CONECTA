@@ -114,7 +114,7 @@ Apresentação de **10 minutos** (11/12/2026), só com os dados fictícios do se
 | Tempo | Quem (login) | Tela | O que mostrar |
 |---|---|---|---|
 | 0:00–1:00 | — | `/login` e `/equipe/login` | O portal "GCF Conecta": entrada separada para clientes e equipe, tema escuro ou claro (ícone de sol/lua), funciona no celular (barra de navegação embaixo). |
-| 1:00–3:00 | Gestora — `gestor@gcf.local` | **Gestão do escritório** (tela inicial) | O cabeçalho mostra "Gabriela · Gestor(a)" e o menu é curto: só o que serve para acompanhar e decidir. No topo, os **6 indicadores** (tocar em "Atrasadas" filtra a lista) e as **Pendências da equipe**. Em **Ver mais**, abrir a **Reconciliação** do Simples Nacional 11/2026 (cada número abre o painel filtrado), as **Carteiras dos fiscais** e as empresas sem movimento há 3+ meses (Gráfica Ilha Bela). Depois o **Painel de apuração** com os filtros. |
+| 1:00–3:00 | Gestora — `gestor@gcf.local` | **Gestão do escritório** (tela inicial) | O cabeçalho mostra "Gabriela · Gestor(a)" e o menu é curto: só o que serve para acompanhar e decidir. No topo, os **6 indicadores** (tocar em "Atrasadas" filtra a lista) e as **Pendências da equipe**. Em **Ver mais**, abrir a **Reconciliação** do Simples Nacional 11/2026 (cada número abre o painel filtrado), as **Carteiras dos fiscais** e as empresas sem movimento há 3+ meses (Gráfica Ilha Bela). Depois, **Abrir todas no Painel**, para ver o Painel de apuração com os filtros. |
 | 3:00–5:00 | Fiscal Bruno — `fiscal2@gcf.local` | **Minhas atividades** (tela inicial) e **Conferência** | "Minhas atividades": só a carteira do Bruno, com as seções em gavetas fechadas (guias para conferir, divergências, documentos, empresas aguardando o cliente), cada uma com a quantidade; abrir uma gaveta mostra os itens, cada um com o botão que resolve. Abrir "Guias para conferir" → **Conferir**: a aba **Guias para publicar** mostra o PDF ao lado dos dados (CNPJ mascarado) → **Publicar para o cliente**. Abrir a rotina e mostrar o rastreio (documento pronto → disponibilizado → visualizado → baixado). |
 | 5:00–7:00 | Cliente Responsável — `responsavel@alfa.local` (janela anônima) | **Meu Acompanhamento Fiscal** e **Central de documentos** | As etapas na linguagem do cliente: cada rotina mostra o passo — **Enviar documentos → Escritório trabalhando → Guia disponível → Concluído** — e o próximo passo; abrir uma rotina em "Enviar documentos" ("Faltam N documentos: …" e **Enviar agora**) e uma em "Guia disponível" (**Baixar a guia**). Nada de "Aguardando cliente" nem status interno. Contador e selo "Novo" no que o escritório disponibilizou; documentos pedidos × enviados (o extrato já enviado e o relatório pendente); enviar um documento; calendário de vencimentos. |
 | 7:00–8:00 | Cliente Financeiro — `financeiro@alfa.local` | Painel e Central de documentos | Vê só guias e documentos disponibilizados, baixa a guia e informa o pagamento. Comentar: o Administrativo vê só os documentos pedidos; nenhum cliente vê dados de outra empresa. |
@@ -237,7 +237,7 @@ No cadastro e na edição da empresa, em "Documentos do cliente", vem **ligado**
 - **Empresas e Análise de documentos** ganharam o mesmo botão "Filtros (N)" e os "Filtros em uso" do Painel. Os filtros ficam na URL, e um link abre a tela já filtrada. Na fila, cada item mostra "CNPJ · Tributação".
 - **Aba "Por tributação"** na Análise de documentos (`?aba=tributacao`): para cada tributação, as empresas com rotina na competência, as rotinas configuradas e os documentos pedidos (pendentes, em análise e recebidos). O cadastro ainda não liga documentos à tributação, por isso a tela mostra o que está **configurado nas empresas**, e um aviso diz isso. Tem links para o Painel e para a fila com o mesmo recorte. O Fiscal conta só a carteira dele.
 
-## Perfil do Gestor: acompanhar e decidir (D319–D325)
+## Perfil do Gestor: acompanhar e decidir (D319–D325, D335)
 
 O **Gestor** acompanha a equipe e o escritório e decide. Quem trabalha nas rotinas é o **Fiscal**; o **Administrador** faz tudo, inclusive o que era só do Gestor.
 
@@ -247,6 +247,7 @@ O **Gestor** acompanha a equipe e o escritório e decide. Quem trabalha nas roti
 | **Não tem mais** | Conferência, Análise de documentos, Divergências, Importar (menos a planilha de empresas, em Empresas), Rotinas, Tipos de documento, Competências, "Em breve" e os botões de operação da rotina |
 
 - **Na Gestão**, divergências e pendências aparecem como quantidade, também por responsável, sem link para a tela de operação. O nome do responsável abre o Painel filtrado.
+- **O Painel não está no menu nem na barra do celular (D335).** Abre por dentro da Gestão, para consulta: "Abrir todas no Painel", o nome do responsável e os números, sempre com os filtros em uso.
 - **Pela URL**, uma tela que saiu mostra "Você não tem acesso a esta tela" e o botão "Ir para a Gestão". A API responde 403.
 - **O Gestor não responde por carteira:** não aparece entre os responsáveis. Empresa antiga no nome de um Gestor continua assim até alguém trocar.
 - **As permissões** ficam em `server/src/modules/acesso/capacidades.ts`, sem migration.

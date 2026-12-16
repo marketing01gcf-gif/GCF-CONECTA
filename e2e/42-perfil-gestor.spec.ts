@@ -81,8 +81,8 @@ test.describe('Perfil do Gestor', () => {
     await entrar(page, GESTOR);
     await expect(page).toHaveURL(/\/interno\/gestao/);
     const menu = page.getByTestId('menu-lateral').getByTestId('menu-principal');
-    await expect(menu.getByTestId('menu-secao').getByRole('link')).toHaveText(['Gestão do escritório', 'Painel de apuração', 'Empresas', 'Calendário', 'Indicadores', 'Usuários', 'Acessos de clientes', 'Auditoria']);
-    for (const saiu of ['Conferência', 'Análise de documentos', 'Divergências', 'Importar', 'Rotinas', 'Tipos de documento', 'Competências', 'Configurações', 'Saúde do sistema']) {
+    await expect(menu.getByTestId('menu-secao').getByRole('link')).toHaveText(['Gestão do escritório', 'Empresas', 'Calendário', 'Indicadores', 'Usuários', 'Acessos de clientes', 'Auditoria']);
+    for (const saiu of ['Painel de apuração', 'Conferência', 'Análise de documentos', 'Divergências', 'Importar', 'Rotinas', 'Tipos de documento', 'Competências', 'Configurações', 'Saúde do sistema']) {
       await expect(menu.getByRole('link', { name: saiu, exact: true })).toHaveCount(0);
     }
     await expect(menu.getByTestId('menu-em-breve')).toHaveCount(0);
@@ -91,7 +91,7 @@ test.describe('Perfil do Gestor', () => {
     await page.context().clearCookies();
     await entrar(page, ADMIN);
     const doAdmin = page.getByTestId('menu-lateral').getByTestId('menu-principal');
-    for (const nome of ['Conferência', 'Análise de documentos', 'Divergências', 'Importar', 'Rotinas', 'Tipos de documento', 'Competências', 'Indicadores', 'Configurações']) {
+    for (const nome of ['Painel de apuração', 'Conferência', 'Análise de documentos', 'Divergências', 'Importar', 'Rotinas', 'Tipos de documento', 'Competências', 'Indicadores', 'Configurações']) {
       await expect(doAdmin.getByRole('link', { name: nome, exact: true })).toHaveCount(1);
     }
     await expect(doAdmin.getByTestId('menu-em-breve')).toHaveText('Em breve (2)');
@@ -101,11 +101,11 @@ test.describe('Perfil do Gestor', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await entrar(page, GESTOR);
     const barra = page.getByTestId('barra-inferior');
-    for (const id of ['gestao', 'painel', 'empresas', 'notificacoes', 'menu']) await expect(barra.getByTestId(`barra-${id}`)).toBeVisible();
+    for (const id of ['gestao', 'empresas', 'calendario', 'indicadores', 'menu']) await expect(barra.getByTestId(`barra-${id}`)).toBeVisible();
     await barra.getByTestId('barra-menu').click();
     const folha = page.getByTestId('folha-menu');
-    // Gestão, Painel e Empresas já estão na barra de baixo (D299)
-    await expect(folha.getByTestId('menu-secao').getByRole('link')).toHaveText(['Calendário', 'Indicadores', 'Usuários', 'Acessos de clientes', 'Auditoria']);
+    // O que já está na barra de baixo não se repete na folha (D299, D335)
+    await expect(folha.getByTestId('menu-secao').getByRole('link')).toHaveText(['Usuários', 'Acessos de clientes', 'Auditoria']);
     expect(await sobraLateral(page)).toBeLessThanOrEqual(0);
     await page.waitForTimeout(350); // a folha termina de subir
     await page.screenshot({ path: 'e2e/prints/365-perfil-gestor-menu-390.png' });

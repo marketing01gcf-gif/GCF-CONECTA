@@ -38,10 +38,11 @@ test.describe.serial('Simplificação — perfis, menu, telas únicas e redefini
     // D323: o menu da Gestora é curto; as telas de operação e de configuração ficam com o Administrador (no fim deste teste)
     expect((await secoesDoMenu(page)).map((t) => t.toUpperCase())).toEqual(['ADMINISTRAÇÃO']);
     const menu = page.getByTestId('menu-lateral').getByTestId('menu-principal');
-    for (const item of ['Gestão do escritório', 'Painel de apuração', 'Empresas', 'Calendário', 'Indicadores', 'Usuários', 'Acessos de clientes', 'Auditoria'])
+    for (const item of ['Gestão do escritório', 'Empresas', 'Calendário', 'Indicadores', 'Usuários', 'Acessos de clientes', 'Auditoria'])
       await expect(menu.getByRole('link', { name: item, exact: true })).toBeVisible();
     // Uma entrada por tela: sem "Conferir guias", sem as 4 importações separadas e sem "Notificações" (o sino do cabeçalho leva lá)
-    for (const antigo of ['Visão geral', 'Conferir guias', 'Importar documentos', 'Importar demandas', 'Importar sem movimento', 'Notificações'])
+    // D335: o Painel saiu do menu dela (abre por dentro da Gestão)
+    for (const antigo of ['Painel de apuração', 'Visão geral', 'Conferir guias', 'Importar documentos', 'Importar demandas', 'Importar sem movimento', 'Notificações'])
       await expect(menu.getByRole('link', { name: antigo, exact: true })).toHaveCount(0);
     await expect(page.getByTestId('sino-notificacoes')).toBeVisible();
     // Configurações e Saúde do sistema são do Administrador

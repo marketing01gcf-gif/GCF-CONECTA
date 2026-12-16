@@ -433,10 +433,10 @@ test.describe.serial('Ajustes do supervisor', () => {
     await expect.poll(atual).toBe('barra-carteira');
     await page.context().clearCookies();
 
-    // Gestora: Gestão · Painel · Empresas · Notificações · Menu
+    // Gestora (D335): Gestão · Empresas · Calendário · Indicadores · Menu
     await entrar(page, 'gestor@gcf.local');
     await page.goto('/interno/gestao');
-    await expect.poll(itens).toEqual(['barra-gestao', 'barra-painel', 'barra-empresas', 'barra-notificacoes', 'barra-menu']);
+    await expect.poll(itens).toEqual(['barra-gestao', 'barra-empresas', 'barra-calendario', 'barra-indicadores', 'barra-menu']);
     await expect.poll(atual).toBe('barra-gestao');
     await nadaAtrasDaBarra();
     await barra.getByTestId('barra-empresas').click();

@@ -256,3 +256,81 @@ test.describe('D334 — o dia do calendário abre num cartão preso a ele', () =
     });
   });
 });
+
+test.describe('D335 — o menu da gestora sem o Painel, que abre por dentro da Gestão', () => {
+  const menuDela = (page: Page) => page.getByTestId('menu-lateral').getByTestId('menu-principal');
+  const marcado = (page: Page) => menuDela(page).locator('a.bg-menu-ativo');
+
+  test('computador: sem "Painel" no menu; "Abrir todas no Painel" leva ao Painel com os filtros, e a Gestão continua marcada', async ({ page }) => {
+    await entrar(page, 'gestor@gcf.local');
+    await page.goto('/interno/gestao');
+    await expect(menuDela(page).getByRole('link')).toHaveText(['Gestão do escritório', 'Empresas', 'Calendário', 'Indicadores', 'Usuários', 'Acessos de clientes', 'Auditoria', 'Meu perfil']);
+
+    // Expandir aqui mesmo continua existindo, com outro nome
+    const expandir = page.getByTestId('abrir-todas-empresas');
+    await expect(expandir).toHaveText('Expandir todas');
+    await expandir.click();
+    await expect(page.getByTestId('linha-rotina').first()).toBeVisible();
+    await expect(expandir).toHaveText('Recolher todas');
+
+    // Com um responsável e uma faixa escolhidos, o Painel abre com os mesmos filtros
+    const equipe = (await (await page.request.get('/api/interno/painel?porPagina=100&atrasadas=TODAS')).json()) as { itens: { responsavel: { id: string; nome: string } | null }[] };
+    const responsavel = equipe.itens.find((i) => i.responsavel)!.responsavel!;
+    await page.goto(`/interno/gestao?responsavelId=${responsavel.id}&faixa=ATRASADAS`);
+    await page.getByRole('link', { name: 'Abrir todas no Painel' }).click();
+    await expect(page).toHaveURL(/\/interno\/painel\?/);
+    const filtros = new URL(page.url()).searchParams;
+    expect([filtros.get('responsavelId'), filtros.get('atrasadas')]).toEqual([responsavel.id, 'TODAS']);
+    await expect(page.getByRole('heading', { name: 'Painel de apuração fiscal' })).toBeVisible();
+    await expect(page.getByTestId('filtros-em-uso')).toContainText(`Responsável: ${responsavel.nome}`);
+    await expect(page.getByTestId('filtros-em-uso')).toContainText('Atrasadas');
+    await expect(marcado(page)).toHaveText('Gestão do escritório');
+    await print(page, '390-gestora-painel-pela-gestao');
+
+    // Na rotina também; e o caminho de volta é a Gestão, com o mesmo responsável
+    await page.getByTestId('voltar-gestao').click();
+    await expect(page).toHaveURL(new RegExp(`/interno/gestao\\?responsavelId=${responsavel.id}$`));
+    await page.getByTestId('abrir-todas-empresas').or(page.getByTestId('nada-vencendo')).first().waitFor();
+    const rotina = (await (await page.request.get('/api/interno/painel?porPagina=1')).json()) as { itens: { id: string }[] };
+    await page.goto(`/interno/rotinas/${rotina.itens[0].id}`);
+    await expect(marcado(page)).toHaveText('Gestão do escritório');
+    await expect(page.getByRole('main').getByRole('link', { name: 'Gestão do escritório' })).toHaveAttribute('href', '/interno/gestao');
+  });
+
+  test('o nome do responsável e o número de concluídas continuam levando ao Painel filtrado', async ({ page }) => {
+    await entrar(page, 'gestor@gcf.local');
+    await page.goto('/interno/gestao');
+    await page.getByTestId('indicador-concluidas').click();
+    await expect(page).toHaveURL(/\/interno\/painel\?competencia=/);
+    await page.goto('/interno/gestao');
+    await page.getByRole('button', { name: /Carteiras dos fiscais/ }).click();
+    await page.getByTestId('carga-por-fiscal').getByRole('link').first().click();
+    await expect(page).toHaveURL(/\/interno\/painel\?competencia=[^&]+&responsavelId=/);
+    await expect(page.getByTestId('filtros-em-uso')).toContainText('Responsável:');
+  });
+
+  test('celular: a barra e o "Menu" dela, com o item atual marcado; o administrador não muda', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await entrar(page, 'gestor@gcf.local');
+    const barra = page.getByTestId('barra-inferior');
+    const atual = barra.locator('[aria-current="page"]');
+    await expect(barra.locator('[data-testid^="barra-"]')).toHaveText(['Gestão', 'Empresas', 'Calendário', 'Indicadores', 'Menu']);
+    for (const [endereco, item] of [['gestao', 'Gestão'], ['painel', 'Gestão'], ['empresas', 'Empresas'], ['grupos', 'Empresas'], ['calendario', 'Calendário'], ['indicadores', 'Indicadores'], ['usuarios', 'Menu'], ['vinculos', 'Menu'], ['auditoria', 'Menu']]) {
+      await page.goto(`/interno/${endereco}`);
+      await expect(atual, endereco).toHaveText(item);
+    }
+    await barra.getByTestId('barra-menu').click();
+    await expect(page.getByTestId('folha-menu').getByTestId('menu-secao').getByRole('link')).toHaveText(['Usuários', 'Acessos de clientes', 'Auditoria']);
+    await page.waitForTimeout(350);
+    await page.screenshot({ path: 'e2e/prints/391-gestora-menu-celular.png' });
+
+    await page.context().clearCookies();
+    await entrar(page, 'admin@gcf.local');
+    await expect(barra.locator('[data-testid^="barra-"]')).toHaveText(['Gestão', 'Painel', 'Empresas', 'Notificações', 'Menu']);
+    await page.setViewportSize({ width: 1366, height: 900 });
+    await page.goto('/interno/gestao');
+    await expect(menuDela(page).getByRole('link', { name: 'Painel de apuração' })).toBeVisible();
+    await expect(page.getByTestId('abrir-todas-no-painel')).toHaveCount(0);
+    await expect(page.getByTestId('abrir-todas-empresas')).toHaveText('Abrir todas');
+  });
+});

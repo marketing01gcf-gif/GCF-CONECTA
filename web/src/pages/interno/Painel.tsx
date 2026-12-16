@@ -1,7 +1,7 @@
 import { useState, type ChangeEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { CheckCircle2, FolderInput, Scale, Send, X } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, FolderInput, Scale, Send, X } from 'lucide-react';
 import { api, qs } from '../../lib/api';
 import { useAuth } from '../../auth/AuthContext';
 import { DESCRICAO_RECONCILIACAO, FILTROS_RECONCILIACAO, REGIMES, ROTULO_RECONCILIACAO, ROTULO_REGIME, ROTULO_STATUS_ROTINA, type FiltroReconciliacao, type Regime, type StatusRotina } from '@shared/dominio';
@@ -193,7 +193,7 @@ export function Painel() {
     ...ligado('proximasDaRecomendada', 'Perto da data recomendada'),
     ...ligado('semMovimento', 'Sem movimento'),
     ...ligado('naoLidasCliente', 'Não lidas pelo cliente'),
-    ...comValor('prazoDias', `Prazo nos próximos ${f.prazoDias} dia(s)`),
+    ...comValor('prazoDias', f.prazoDias === '0' ? 'Prazo hoje' : `Prazo nos próximos ${f.prazoDias} dia(s)`),
   ];
   const aVista = ['busca', 'status', 'aguardandoCliente', 'novosArquivos', 'prontoParaEnvio', 'tipoRotinaId', 'responsavelId', ...(f.atrasadas === 'TODAS' ? ['atrasadas'] : [])];
 
@@ -212,6 +212,14 @@ export function Painel() {
   return (
     <>
       <CabecalhoPagina
+        voltar={
+          // D335 — o Gestor chega aqui por dentro da Gestão (o Painel não está no menu dele)
+          gestor && (
+            <Link to={`/interno/gestao${qs({ responsavelId: f.responsavelId })}`} className="inline-flex items-center gap-1 text-sm link" data-testid="voltar-gestao">
+              <ArrowLeft className="h-4 w-4" aria-hidden /> Gestão do escritório
+            </Link>
+          )
+        }
         titulo="Painel de apuração fiscal"
         subtitulo={data?.competencia && !gestao ? `Competência ${data.competencia.rotulo}` : undefined}
         acoes={

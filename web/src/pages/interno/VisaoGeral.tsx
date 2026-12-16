@@ -80,6 +80,9 @@ const SITUACOES = [
 
 type Competencias = CompetenciaResumo[];
 
+/** D335 — a faixa da Gestão no filtro equivalente do Painel, para o "Abrir todas no Painel" continuar com o mesmo recorte. */
+const FAIXA_NO_PAINEL: Record<Faixa, Record<string, string>> = { ATRASADAS: { atrasadas: 'TODAS' }, HOJE: { prazoDias: '0' }, PROXIMOS_3: { prazoDias: '3' } };
+
 /**
  * Gestão do escritório (Administrador e Gestor): sempre o escritório todo; a carteira de cada um fica no Painel.
  * D298 — três partes: 6 indicadores; abaixo, só o que pede ação (a lista do que venceu ou vence em até 3 dias, pedidos de
@@ -132,6 +135,7 @@ export function VisaoGeral() {
         escopo="escritorio"
         responsavelId={responsavelId}
         faixa={ehFaixa(faixaUrl) ? faixaUrl : null}
+        abrirTodasEm={gestor ? `/interno/painel${qs({ competencia, responsavelId, ...(ehFaixa(faixaUrl) ? FAIXA_NO_PAINEL[faixaUrl] : {}) })}` : undefined}
         aoMudarFaixa={(f: Faixa | null) => definir({ faixa: f ?? '' })}
         resumoAtrasadas={g ? `${g.entregasAtrasadas.cliente} por documentação do cliente · ${g.entregasAtrasadas.interno} internas` : undefined}
         indicadores={

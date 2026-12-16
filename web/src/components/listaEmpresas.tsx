@@ -8,7 +8,7 @@ import { resumoEmpresa, statusPrincipal, type ResumoEmpresa } from '@shared/stat
 import { quandoVence } from '@shared/urgencia';
 import { formatarCnpj, formatarData } from '../lib/formato';
 import type { LinhaPainel } from '../lib/tiposRotinas';
-import { Badge, Botao, cx, Dica } from './ui';
+import { Badge, Botao, classeBotao, cx, Dica } from './ui';
 import { MarcaGrupo } from './grupo';
 
 /**
@@ -290,6 +290,7 @@ export function ListaEmpresas({
   mostrarResponsavel,
   titulo,
   acoes,
+  abrirTodasEm,
   linkFicha,
   parcial,
   mostrarCompetencia,
@@ -303,6 +304,8 @@ export function ListaEmpresas({
   titulo?: ReactNode;
   /** Controles da lista (ex.: marcar a página toda), antes de "Abrir todas" */
   acoes?: ReactNode;
+  /** D335 — "Abrir todas no Painel", com os filtros da tela (Gestão do Gestor); o botão de abrir aqui mesmo vira "Expandir todas" */
+  abrirTodasEm?: string;
   /** O nome da empresa leva à ficha dela (Empresas) */
   linkFicha?: boolean;
   /** A lista traz só parte das rotinas de cada empresa (há filtro de situação ou de rotina em uso) */
@@ -347,8 +350,13 @@ export function ListaEmpresas({
         {titulo && <div className="min-w-0">{titulo}</div>}
         <div className="ml-auto flex flex-wrap items-center justify-end gap-x-4 gap-y-1">
           {acoes}
+          {abrirTodasEm && (
+            <Link to={abrirTodasEm} className={classeBotao('fantasma', 'sm')} data-testid="abrir-todas-no-painel">
+              Abrir todas no Painel
+            </Link>
+          )}
           <Botao tamanho="sm" variante="fantasma" onClick={() => setAbertas(todasAbertas ? new Set() : new Set(empresas.map((e) => e.id)))} data-testid="abrir-todas-empresas">
-            {todasAbertas ? 'Fechar todas' : 'Abrir todas'}
+            {abrirTodasEm ? (todasAbertas ? 'Recolher todas' : 'Expandir todas') : todasAbertas ? 'Fechar todas' : 'Abrir todas'}
           </Botao>
         </div>
       </div>
