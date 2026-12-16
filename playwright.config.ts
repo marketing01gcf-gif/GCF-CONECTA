@@ -1,3 +1,4 @@
+import './e2e/relogio.cjs'; // D330 — o "hoje" dos testes é fixo (vale para os roteiros e, por herança, para o servidor)
 import { defineConfig, devices } from '@playwright/test';
 
 /**

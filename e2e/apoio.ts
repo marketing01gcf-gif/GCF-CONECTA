@@ -1,5 +1,9 @@
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { expect, request, type APIRequestContext, type Page } from '@playwright/test';
+
+/** D330 — o mesmo "hoje" do servidor, dentro do navegador (as telas mostram "em 2 dias", "Próximos 3 dias"...). */
+const { scriptDoNavegador } = createRequire(path.join(process.cwd(), 'package.json'))('./e2e/relogio.cjs') as { scriptDoNavegador: string };
 
 /** Senha de todos os usuários do seed de demonstração. */
 export const SENHA_SEED = 'Gcf@2026Teste';
@@ -26,6 +30,7 @@ export async function dispensarAvisosAoEntrar(page: Page) {
 }
 
 export async function entrar(page: Page, email: string, opcoes: { avisosAoEntrar?: boolean } = {}) {
+  await page.context().addInitScript(scriptDoNavegador);
   if (!opcoes.avisosAoEntrar) await dispensarAvisosAoEntrar(page);
   await page.goto(ehEquipe(email) ? '/equipe/login' : '/login');
   await page.getByLabel('E-mail').fill(email);

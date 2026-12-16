@@ -2,7 +2,7 @@
 
 Para: quem for retomar o GCF Conecta em outro computador, sem a conversa anterior com o Claude Code. Leia junto com o [`CLAUDE.md`](../CLAUDE.md) da raiz, que tem as regras.
 
-Atualizado em 16/12/2026 (visual azul, D326–D329).
+Atualizado em 16/12/2026 (visual azul, D326–D329, e testes com data fixa, D330).
 
 ---
 
@@ -23,13 +23,13 @@ Atualizado em 16/12/2026 (visual azul, D326–D329).
   - Nenhuma migration e nenhuma regra de negócio mudou.
   - Backup de antes: `backups-antes-visual-azul-15-12/dev.db`. Branch de segurança: `seguranca-antes-visual-azul-15-12` (commit `c41af65`).
 - **O item 3 (Início novo do cliente) NÃO entrou.** As peças estão guardadas no branch `wip-cliente-10-12`, sem ligar nem testar. Veja a seção 2.
-- **Testes na última rodada (16/12/2026, depois do visual azul):** todas as falhas que restam dependem da data (veja a seção 3).
+- **Testes na última rodada (16/12/2026, com o relógio fixo da D330):** tudo passa.
 
   | Verificação | Resultado |
   |---|---|
   | `npm run typecheck` | sem erros |
-  | `npm test` (vitest) | 54 arquivos, 438 testes: **430 passam** e 8 falham pela data (`demandasDivergencias`, `reconciliacao` e `automacao.guias`) |
-  | `npm run e2e` (Playwright) | 44 roteiros, 242 cenários (cerca de 23 min): **229 passam**, 5 falharam e 8 não rodaram, por estarem no mesmo bloco serial de uma falha. 4 das 5 falhas são pela data (roteiros 02, 04, 08 e 10). A outra era do próprio roteiro 44, que usava a lista de Empresas como carteira do Fiscal: corrigido, passou sozinho e depois do roteiro 13; a suíte inteira não foi repetida |
+  | `npm test` (vitest) | 55 arquivos, **440 testes passam** (também com o computador simulado 31 dias à frente) |
+  | `npm run e2e` (Playwright) | 44 roteiros, **242 cenários passam** (cerca de 21 min) |
   | `npm run contraste` | 253 pares, 0 abaixo do mínimo (126 no tema escuro, 127 no claro, AA) |
 
 - **Pacote de deploy:** gerado por `npm run pacote` em `pacote/` (fora do git). O mais recente é `pacote/gcf-conecta-0.1.0-2026-12-16.zip` (94 arquivos, 910 KB), conferido sem `.env`, bancos, `storage`, backups, prints e `amostras-das/`.
@@ -235,18 +235,7 @@ Repetições retiradas, como pedido na revisão:
 **Técnico (conhecido, sem urgência):**
 - O e2e `13-grupo-dividido` depende dos roteiros anteriores (o 01 monta as exceções do grupo). Ele passa na suíte completa e falha se rodar sozinho. Isso já era assim antes desta sessão.
 - O e2e `10-bloco-8-3-8-6` (cenário do selo "Novo") também depende dos anteriores. Rodando só ele, a rotina escolhida ainda tem a guia "Novo" do seed; abrir a rotina marca essa guia como vista, e o contador fica 1 abaixo do esperado. Na suíte completa, os roteiros anteriores já abriram essa guia. Conferido em 11/12: falha igual com e sem as mudanças do dia.
-- O e2e `02-bloco-3` (cenário "fiscal1: recebe o aviso agrupado das divergências críticas") depende da data. Ele compara o número do aviso, gravado no seed (10), com as críticas de HOJE. Em 11/12, a divergência aberta pela importação do cenário anterior também já é crítica (11), e o cenário falha, e os 4 seguintes do mesmo bloco (serial) não chegam a rodar. Em 10/12 passava. Nenhuma das mudanças de 11/12 toca em divergências, importação ou notificações. Para corrigir: comparar com o número escrito no próprio aviso, ou contar as críticas antes da importação.
-- **Desde 14/12, mais dois testes dependem da data, pelo mesmo motivo.** A divergência "Concluído sem evidência" do DAS 11/2026 nasce "Atenção" e vira "Crítica" quando chega a data recomendada de entrega (14/12/2026), e os testes ainda esperam "Atenção":
-  - vitest `demandasDivergencias`, caso "confirmação: atualiza a situação do gestor…";
-  - e2e `02-bloco-3`, cenário "fiscal1: vê as divergências da carteira e resolve a nova com conclusão" (os 3 seguintes não rodam).
-  - Entre esses 3, o do Fiscal "o painel e a rotina mostram as divergências abertas" também falha pela data: as duas rotinas da Clínica Bem Viver já estão "Atrasada", que vem antes de "Divergência" no status principal. Conferido em 14/12, rodando o bloco sem os cenários de cima.
-  - Conferido em 14/12: os dois falham igual no código de antes do D295. Para corrigir: calcular a gravidade esperada pela data do dia, ou fixar a data nos testes.
-- **Desde 16/12, a data derruba mais testes.** O prazo interno do DAS 11/2026 era 15/12. Passado esse dia, toda empresa do Simples com o DAS em aberto conta como atrasada e ganha divergência, e os testes esperam o contrário:
-  - vitest: 4 casos de `demandasDivergencias`, 3 de `reconciliacao` e 1 de `automacao.guias`;
-  - e2e: o 1º cenário de `02-bloco-3`, "fiscal2: vê o pedido aberto da Gama…" (`04-bloco-5`), "gestor: guias vencidas sem informação de pagamento…" (`08-bloco-8-7-8-9`) e "administrador: o que não fecha aparece como "Não classificadas"…" (`10-bloco-8-3-8-6`), mais 8 cenários seguintes, que não rodam.
-  - **Conferido em 16/12, dos dois lados.** No código de antes do visual azul (`c41af65`), as falhas são as mesmas, uma a uma. No código atual, com o relógio em 15/12, o vitest só tem a falha de 14/12; com o relógio em 10/12, os 54 cenários dos roteiros 01 a 10 passam.
-  - Para corrigir de vez: fixar a data nos testes e no seed do e2e, em vez de usar o dia de hoje.
-- Na lista do Painel **sem** "Agrupar por empresa", a ordem por nome ainda vem do SQLite, que põe os acentos no fim ("Ótica" depois de "Transportes"). Em Empresas isso foi corrigido em 16/12 (D328).
+- **As falhas de teste que dependiam do dia acabaram em 16/12 (D330).** O "hoje" dos testes é sempre 10/12/2026 (`e2e/relogio.cjs`). Conferido também com o computador simulado 31 dias à frente: o vitest passa inteiro. As datas que o próprio banco grava (`@default(now())`) continuam com o dia real: não compare uma delas com o "hoje" num teste.
 - **Dois defeitos visuais antigos foram corrigidos só na área da gestão (D300)**, porque a do Fiscal não podia mudar. Nas telas dele, sobram cerca de 1.200 px vazios no fim de Divergências, e as duas abas da Conferência se encostam em 390 px. Para corrigir lá também, tire o `[data-area='gestao']` das regras `.cabecalho-fixo` e `[role='tab']` em `web/src/index.css`.
 - Fora do escopo, a pedido: PWA (é de outra pessoa), WhatsApp, integração direta com o gestor/Domínio, parcelamentos detalhados e monitor de consistência fiscal. Os dois últimos aparecem como "Em breve" no menu.
 
@@ -257,7 +246,7 @@ Repetições retiradas, como pedido na revisão:
 
 ## 4. Decisões que mais pesam no dia a dia
 
-A lista completa, numerada, está em `DECISOES.md`. A próxima decisão é a **D330**, e o último print usado é o **379**.
+A lista completa, numerada, está em `DECISOES.md`. A próxima decisão é a **D331**, e o último print usado é o **379**.
 
 - **Isolamento:** recurso de outra empresa responde **404**, nunca 403, para não revelar que existe. Toda rota nova de `/api/cliente` entra em `server/tests/isolamento.empresas.test.ts`.
 - **Carteira do Fiscal (D252):** o Fiscal vê e opera só a própria carteira, e o que é de outra carteira responde **404**. Rota interna nova precisa usar `restritoACarteira`, `exigirEmpresaVisivel` e `podeOperarRotina` (em `acesso.service.ts`) e entrar na varredura de `server/tests/carteiraFiscal.test.ts`.

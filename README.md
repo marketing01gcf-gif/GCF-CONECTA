@@ -166,7 +166,9 @@ Quem abrir a tela errada com a senha certa recebe o aviso com o link para a tela
 npm test
 ```
 
-São 42 arquivos e 367 testes (Vitest + Supertest, banco próprio). Cobrem:
+O "hoje" dos testes é sempre **10/12/2026**, no vitest e no e2e (`e2e/relogio.cjs`, D330): o resultado não muda com o dia em que eles rodam. O sistema não usa esse arquivo.
+
+São 55 arquivos e 440 testes (Vitest + Supertest, banco próprio). Cobrem:
 - autenticação: cadastro, bloqueio por tentativas, CSRF, sessões, recuperação de senha e MFA;
 - vínculos e convites;
 - **isolamento multiempresa**: a Alfa não lista, baixa, envia nem confirma nada da Beta por nenhuma rota, mesmo trocando IDs na URL ou no corpo — com um teste que percorre **todas** as rotas `/api/cliente` (ver [Isolamento entre empresas](#isolamento-entre-empresas));

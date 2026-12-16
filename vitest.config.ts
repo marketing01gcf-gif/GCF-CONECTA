@@ -4,6 +4,8 @@ export default defineConfig({
   test: {
     include: ['server/tests/**/*.test.ts', 'shared/**/*.test.ts'],
     globalSetup: ['server/tests/globalSetup.ts'],
+    // D330 — o "hoje" dos testes é fixo
+    setupFiles: ['e2e/relogio.cjs'],
     // Os testes de integração compartilham um único banco SQLite de teste.
     fileParallelism: false,
     pool: 'forks',

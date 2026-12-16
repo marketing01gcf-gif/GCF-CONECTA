@@ -52,6 +52,8 @@ export interface FiltrosPainel {
   porPagina: number;
 }
 
+const compararNomes = new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true }).compare;
+
 /**
  * Página de rotinas agrupada por empresa: a empresa nunca fica dividida entre duas páginas.
  * Empresas por razão social (ou pela urgência, pelo prazo interno ou pelo vencimento mais próximo, se `ordenar` pedir);
@@ -72,11 +74,10 @@ export async function paginarPorEmpresa(
     e.vencimento = Math.min(e.vencimento, tempo(r.vencimentoFiscal));
     empresas.set(r.empresaId, e);
   }
-  const comparar = new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true }).compare;
   const urgencia = ordenar === 'urgencia' ? urgenciaPorEmpresa(leves) : null;
   const chave = ordenar === 'prazo' || ordenar === 'vencimento' ? ordenar : null;
   const ordem = [...empresas.entries()].sort(
-    ([idA, a], [idB, b]) => (urgencia ? compararUrgencia(urgencia.get(idA)!, urgencia.get(idB)!) : chave ? a[chave] - b[chave] : 0) || comparar(a.razao, b.razao),
+    ([idA, a], [idB, b]) => (urgencia ? compararUrgencia(urgencia.get(idA)!, urgencia.get(idB)!) : chave ? a[chave] - b[chave] : 0) || compararNomes(a.razao, b.razao),
   );
   const ids = ordem.slice((pagina - 1) * porPagina, pagina * porPagina).map(([id]) => id);
   const posicao = new Map(ids.map((id, i) => [id, i]));
@@ -92,15 +93,17 @@ export async function paginarPorEmpresa(
   return { itens, totalEmpresas: empresas.size, totalRotinas: leves.length };
 }
 
-/** D328 — lista sem agrupar na ordem de urgência: a ordem sai de uma consulta leve e só a página pedida é carregada. */
-async function paginarPorUrgencia(where: Prisma.RotinaCompetenciaWhereInput, pagina: number, porPagina: number, dataHoje: Date) {
+/**
+ * D328 — lista sem agrupar, por urgência ou pelo nome da empresa: a ordem sai de uma consulta leve e só a página pedida é
+ * carregada. O nome é comparado aqui, e não no banco: o SQLite poria "Ótica" depois de "Transportes".
+ */
+async function paginarLinhas(where: Prisma.RotinaCompetenciaWhereInput, pagina: number, porPagina: number, porUrgencia: ReturnType<typeof compararLinhas> | null) {
   const leves = await prisma.rotinaCompetencia.findMany({
     where,
-    select: { id: true, status: true, prazoInterno: true, vencimentoFiscal: true },
-    orderBy: [{ empresa: { razaoSocial: 'asc' } }, { tipoRotina: { ordem: 'asc' } }],
+    select: { id: true, status: true, prazoInterno: true, vencimentoFiscal: true, empresa: { select: { razaoSocial: true } }, tipoRotina: { select: { ordem: true } } },
   });
   const ids = leves
-    .sort(compararLinhas(dataHoje))
+    .sort((a, b) => (porUrgencia?.(a, b) ?? 0) || compararNomes(a.empresa.razaoSocial, b.empresa.razaoSocial) || a.tipoRotina.ordem - b.tipoRotina.ordem)
     .slice((pagina - 1) * porPagina, pagina * porPagina)
     .map((r) => r.id);
   const linhas = await prisma.rotinaCompetencia.findMany({ where: { id: { in: ids } }, include: incluirLinhaPainel });
@@ -146,26 +149,21 @@ export async function painel(usuarioId: string, visualizaTudo: boolean, f: Filtr
     ],
   };
 
-  const ordem: Prisma.RotinaCompetenciaOrderByWithRelationInput[] =
-    f.ordenar === 'prazo'
-      ? [{ prazoInterno: 'asc' }, { empresa: { razaoSocial: 'asc' } }]
-      : f.ordenar === 'vencimento'
-        ? [{ vencimentoFiscal: 'asc' }, { empresa: { razaoSocial: 'asc' } }]
-        : [{ empresa: { razaoSocial: 'asc' } }, { tipoRotina: { ordem: 'asc' } }];
+  const porData = f.ordenar === 'prazo' || f.ordenar === 'vencimento';
 
   const agrupado = f.agrupar ? await paginarPorEmpresa(where, f.pagina, f.porPagina, f.ordenar) : null;
   const [itens, total, porStatus, empresasDistintas, atrasadasCliente, atrasadasInterno, novos, prontos, naoLocalizados, comDivergencia, proximasDaRecomendada] = await Promise.all([
     agrupado
       ? agrupado.itens
-      : f.ordenar === 'urgencia'
-        ? paginarPorUrgencia(where, f.pagina, f.porPagina, dataHoje)
-        : prisma.rotinaCompetencia.findMany({
+      : porData
+        ? prisma.rotinaCompetencia.findMany({
             where,
             include: incluirLinhaPainel,
-            orderBy: ordem,
+            orderBy: [f.ordenar === 'prazo' ? { prazoInterno: 'asc' } : { vencimentoFiscal: 'asc' }, { empresa: { razaoSocial: 'asc' } }],
             skip: (f.pagina - 1) * f.porPagina,
             take: f.porPagina,
-          }),
+          })
+        : paginarLinhas(where, f.pagina, f.porPagina, f.ordenar === 'urgencia' ? compararLinhas(dataHoje) : null),
     agrupado ? agrupado.totalRotinas : prisma.rotinaCompetencia.count({ where }),
     prisma.rotinaCompetencia.groupBy({ by: ['status'], where: base, _count: { _all: true } }),
     prisma.rotinaCompetencia.groupBy({ by: ['empresaId'], where: base }),

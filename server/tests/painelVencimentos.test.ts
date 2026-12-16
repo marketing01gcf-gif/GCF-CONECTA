@@ -148,6 +148,17 @@ describe('Painel agrupado por empresa e faixa de vencimento', () => {
     expect((await gestor.get(`${url}&porPagina=2&pagina=2`)).body.itens.map((l: Linha) => l.id)).toEqual(plano.slice(2, 4));
   });
 
+  it('Painel sem agrupar, por nome da empresa: os acentos não mudam a ordem, com e sem página', async () => {
+    await prisma.empresa.update({ where: { id: ids.beta }, data: { razaoSocial: 'Ágil Ltda' } });
+    const url = `/api/interno/painel?competencia=${competencia}&ordenar=empresa`;
+    const lista = async (u: string) => (await gestor.get(u)).body.itens.map((l: Linha) => l.id);
+    const tudo = await lista(url);
+    expect(nomes((await gestor.get(url)).body.itens)).toEqual(['Ágil Ltda', 'Alfa Ltda', 'Gama Ltda']);
+    expect(tudo).toHaveLength(6);
+    expect(await lista(`${url}&porPagina=2&pagina=2`)).toEqual(tudo.slice(2, 4));
+    await prisma.empresa.update({ where: { id: ids.beta }, data: { razaoSocial: 'Beta Ltda' } });
+  });
+
   it('a lista de vencimentos segue a mesma ordem', async () => {
     expect(nomes((await gestor.get('/api/interno/vencimentos')).body.itens)).toEqual(['Gama Ltda', 'Alfa Ltda', 'Beta Ltda']);
   });

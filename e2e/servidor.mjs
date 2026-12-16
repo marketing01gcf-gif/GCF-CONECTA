@@ -9,6 +9,7 @@ import { execSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import './relogio.cjs'; // D330 — o "hoje" dos testes é fixo
 
 const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 process.chdir(raiz);
@@ -39,7 +40,7 @@ for (const f of ['prisma/e2e.db', 'prisma/e2e.db-journal']) fs.rmSync(path.join(
 console.log('[e2e] Aplicando migrations no banco do e2e...');
 execSync('npx prisma migrate deploy', { cwd: raiz, env, stdio: 'inherit' });
 console.log('[e2e] Rodando o seed de demonstração...');
-execSync('npx tsx prisma/seed.ts', { cwd: raiz, env, stdio: 'inherit' });
+execSync('npx tsx --require ./e2e/relogio.cjs prisma/seed.ts', { cwd: raiz, env, stdio: 'inherit' });
 
 console.log('[e2e] Subindo o servidor na porta 3100...');
 await import(pathToFileURL(path.join(raiz, 'dist', 'server', 'index.js')).href);
