@@ -116,7 +116,10 @@ export async function calendarioCliente(empresaId: string, caps: Set<CapacidadeE
       const base = { rotinaId: r.id, status: r.status, concluido: r.status === 'RECEBIMENTO_CONFIRMADO', atraso: null, valorCentavos: e.valorCentavos, etapa };
       const disp = e.disponibilizadaEm!;
       if (disp >= de && disp < fimExclusivo) eventos.push({ ...base, data: disp, tipo: 'ENTREGA_DISPONIVEL', titulo: `Disponível — ${e.titulo}` });
-      if (e.vencimento && e.vencimento >= de && e.vencimento < fimExclusivo) eventos.push({ ...base, data: e.vencimento, tipo: 'GUIA_VENCE', titulo: `Guia vence — ${e.titulo}` });
+      // D349 (GN1) — o vencimento da guia sob controle de pagamento só sai do calendário com o pagamento informado:
+      // "Confirmar recebimento" não esconde um prazo de pagamento ainda em aberto (complementa a D274)
+      const guiaPaga = e.tipo === 'GUIA' && e.controlePagamento ? e.pagamentoStatus !== 'NAO_INFORMADO' : base.concluido;
+      if (e.vencimento && e.vencimento >= de && e.vencimento < fimExclusivo) eventos.push({ ...base, concluido: guiaPaga, data: e.vencimento, tipo: 'GUIA_VENCE', titulo: `Guia vence — ${e.titulo}` });
     }
   }
   return eventos.sort((a, b) => a.data.getTime() - b.data.getTime());

@@ -16,6 +16,7 @@ import { emitir } from '../../lib/eventos';
 import { reavaliarRotinas } from '../divergencias/divergencias.service';
 import { substituirGuia, validarGuiaSubstituivel } from '../pagamentos/pagamentos.service';
 import { exigirCnpjDaEmpresa } from '../isolamento/cnpjDocumento';
+import { MENSAGEM_GUIA_COM_PAGAMENTO, guiaComPagamento } from '../../../../shared/guias';
 import { comTrava, JANELA_DUPLICIDADE_MS } from '../../lib/trava';
 
 export interface DadosEntrega {
@@ -210,7 +211,8 @@ async function notificarDisponibilizacao(
 
 export interface ResultadoDisponibilizacao {
   disponibilizadas: number;
-  ignoradas: { entregaId: string; titulo: string; empresa: string; motivo: string }[];
+  /** `codigo`: o código do erro de negócio que impediu (ex.: GUIA_COM_PAGAMENTO, D345) */
+  ignoradas: { entregaId: string; titulo: string; empresa: string; motivo: string; codigo?: string }[];
 }
 
 /**
@@ -232,8 +234,8 @@ export async function disponibilizarEntregas(
     include: { rotinaCompetencia: { include: incluirRotinaNotificacao } },
   });
   const resultado: ResultadoDisponibilizacao = { disponibilizadas: 0, ignoradas: [] };
-  const ignorar = (e: (typeof candidatas)[number], motivo: string) =>
-    resultado.ignoradas.push({ entregaId: e.id, titulo: e.titulo, empresa: e.rotinaCompetencia.empresa.razaoSocial, motivo });
+  const ignorar = (e: (typeof candidatas)[number], motivo: string, codigo?: string) =>
+    resultado.ignoradas.push({ entregaId: e.id, titulo: e.titulo, empresa: e.rotinaCompetencia.empresa.razaoSocial, motivo, ...(codigo ? { codigo } : {}) });
 
   // Entregas pedidas que não estão prontas (já disponibilizadas, canceladas ou inexistentes)
   for (const id of alvo.entregaIds ?? []) {
@@ -275,7 +277,7 @@ export async function disponibilizarEntregas(
     } catch (err) {
       if (!(err instanceof AppError)) console.error('[entregas] falha ao disponibilizar', err);
       const motivo = err instanceof AppError ? err.message : 'Falha ao disponibilizar. Tente novamente.';
-      for (const e of liberadas) ignorar(e, motivo);
+      for (const e of liberadas) ignorar(e, motivo, err instanceof AppError ? err.codigo : undefined);
       continue;
     }
     for (const e of liberadas) if (!efetivas.includes(e)) ignorar(e, 'Entrega já disponibilizada (por outra pessoa ou por um clique duplo).');
@@ -347,17 +349,34 @@ export async function atualizarEntregaPronta(
   return atualizada;
 }
 
-/** Cancela uma entrega (pronta ou disponibilizada). Sem entregas visíveis ao cliente, a rotina volta para EM_ANDAMENTO. */
+/** D346 — guia com pagamento informado não se cancela: ela fica guardada. Para cobrar a mais, publica-se uma guia complementar. */
+export const erroGuiaPagaNaoCancela = (titulo: string) =>
+  erro.conflito(`${MENSAGEM_GUIA_COM_PAGAMENTO} ("${titulo}"): ela fica guardada e não pode ser cancelada. Para cobrar um valor a mais, publique uma guia complementar ao lado dela.`, 'GUIA_COM_PAGAMENTO');
+
+/**
+ * Cancela uma entrega (pronta ou disponibilizada). Sem entrega válida visível ao cliente, a rotina volta para EM_ANDAMENTO.
+ * D346 — guia com pagamento informado não se cancela (409), nem se o pagamento chegar no meio do cancelamento: a gravação
+ * só acontece se a guia continuar sem pagamento. D347 — cancelar a guia nova NÃO reativa a antiga que ela substituiu.
+ */
 export async function cancelarEntrega(req: Request, entregaId: string, motivo: string) {
   const entrega = await prisma.entrega.findUnique({ where: { id: entregaId } });
   if (!entrega) throw erro.naoEncontrado('Entrega não encontrada.');
   await exigirOperacao(req, entrega.rotinaCompetenciaId);
   if (entrega.canceladaEm) return;
-  await prisma.$transaction(async (tx) => {
-    await tx.entrega.update({ where: { id: entregaId }, data: { canceladaEm: new Date(), canceladaPorId: req.auth!.usuario.id, motivoCancelamento: motivo } });
-    // A guia que esta substituíra volta a ser a válida
-    await tx.entrega.updateMany({ where: { substituidaPorId: entregaId }, data: { substituidaEm: null, substituidaPorId: null } });
-    const visiveis = await tx.entrega.count({ where: { rotinaCompetenciaId: entrega.rotinaCompetenciaId, ...ENTREGA_VISIVEL_AO_CLIENTE } });
+  if (guiaComPagamento(entrega)) throw erroGuiaPagaNaoCancela(entrega.titulo);
+  const cancelou = await prisma.$transaction(async (tx) => {
+    const { count } = await tx.entrega.updateMany({
+      where: { id: entregaId, canceladaEm: null, OR: [{ tipo: { not: 'GUIA' } }, { pagamentoStatus: 'NAO_INFORMADO' }] },
+      data: { canceladaEm: new Date(), canceladaPorId: req.auth!.usuario.id, motivoCancelamento: motivo },
+    });
+    if (count === 0) {
+      const agora = await tx.entrega.findUniqueOrThrow({ where: { id: entregaId } });
+      if (guiaComPagamento(agora)) throw erroGuiaPagaNaoCancela(agora.titulo);
+      return false; // outro pedido cancelou ao mesmo tempo: nada a fazer
+    }
+    // D347 (GN3): a guia que esta substituíra continua substituída. Nunca volta a valer sozinha: o cliente não pode
+    // ser levado a pagar uma guia velha. Se faltar guia, o fiscal publica outra.
+    const visiveis = await tx.entrega.count({ where: { rotinaCompetenciaId: entrega.rotinaCompetenciaId, ...ENTREGA_VISIVEL_AO_CLIENTE, substituidaEm: null } });
     if (visiveis === 0) {
       await transicionar(tx, {
         rotinaId: entrega.rotinaCompetenciaId,
@@ -371,7 +390,9 @@ export async function cancelarEntrega(req: Request, entregaId: string, motivo: s
     }
     await recalcularEvidencia(tx, entrega.rotinaCompetenciaId);
     await auditar({ req, acao: 'entrega.cancelada', entidade: 'Entrega', entidadeId: entregaId, empresaId: entrega.empresaId, depois: { motivo, estavaDisponivel: !!entrega.disponibilizadaEm } }, tx);
+    return true;
   });
+  if (!cancelou) return;
   emitir('entrega.cancelada', { entregaId, rotinaId: entrega.rotinaCompetenciaId, empresaId: entrega.empresaId, motivo });
   await reavaliarRotinas([entrega.rotinaCompetenciaId]);
 }

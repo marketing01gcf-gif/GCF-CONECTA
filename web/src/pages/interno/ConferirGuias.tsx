@@ -6,6 +6,7 @@ import { api, mensagemErro, qs } from '../../lib/api';
 import { useAuth } from '../../auth/AuthContext';
 import { formatarData, formatarDataHora, formatarMoeda } from '../../lib/formato';
 import { ROTULO_TIPO_ENTREGA, type TipoEntrega } from '@shared/dominio';
+import { MENSAGEM_GUIA_COM_PAGAMENTO } from '@shared/guias';
 import { Alerta, Badge, Botao, CabecalhoPagina, Carregando, EstadoErro, EstadoVazio, Modal, cx, useToast } from '../../components/ui';
 import { useGestao } from '../../components/verMais';
 
@@ -27,7 +28,49 @@ export interface GuiaAguardando {
   rotina: { id: string; nome: string; status: string };
   arquivos: { id: string; nome: string; mime: string }[];
   lote: { id: string; nome: string | null; criadoEm: string } | null;
+  /** D345 — guia que esta substitui ao ser publicada (só guia sem pagamento informado) */
+  substituira?: { id: string; titulo: string; vencimento: string | null } | null;
+  /** D345 — a sugestão da importação aponta para uma guia que recebeu pagamento depois */
+  substituiGuiaPaga?: boolean;
+  /** D345 — guias da rotina com pagamento informado (ficam guardadas; esta entra ao lado) */
+  guiasPagas?: { id: string; titulo: string; vencimento: string | null }[];
   podeOperar: boolean;
+}
+
+/** D345 — o que a publicação faz com as guias que já estão com o cliente. */
+function SubstituicaoDaGuia({ g, compacto }: { g: GuiaAguardando; compacto?: boolean }) {
+  const pagas = g.guiasPagas ?? [];
+  const lista = pagas.map((p) => `“${p.titulo}”`).join(', ');
+  if (compacto) {
+    return (
+      <>
+        {g.substituira && <span className="text-xs text-texto-secundario">Substitui “{g.substituira.titulo}”</span>}
+        {pagas.length > 0 && (
+          <span className="inline-flex items-center gap-1 text-xs text-atencao">
+            <ShieldAlert className="h-3.5 w-3.5" /> Ao lado de guia paga: {lista}
+          </span>
+        )}
+      </>
+    );
+  }
+  if (!g.substituira && pagas.length === 0) return null;
+  return (
+    <div className="mt-2 space-y-2" data-testid="substituicao-da-guia">
+      {g.substituira && (
+        <p className="text-sm text-texto">
+          Ao publicar, esta guia substitui <strong>“{g.substituira.titulo}”</strong>
+          {g.substituira.vencimento && ` (vencimento ${formatarData(g.substituira.vencimento)})`}, que fica no histórico.
+        </p>
+      )}
+      {pagas.length > 0 && (
+        <Alerta tipo="aviso" titulo={`${MENSAGEM_GUIA_COM_PAGAMENTO}: ${lista}`}>
+          {g.substituiGuiaPaga
+            ? 'A importação sugeriu substituir essa guia, mas ela já tem pagamento informado e fica guardada. Se esta guia é uma cobrança a mais, publique-a como guia complementar, ao lado da paga.'
+            : 'A guia paga fica guardada. Esta entra ao lado dela, como guia complementar: confira se não é a mesma cobrança, para o cliente não pagar duas vezes.'}
+        </Alerta>
+      )}
+    </div>
+  );
 }
 
 interface ResultadoConferencia {
@@ -63,7 +106,8 @@ export function ConferirGuias() {
   });
   const itens = data?.itens ?? [];
   const atual = itens.find((g) => g.id === atualId) ?? itens[0] ?? null;
-  const publicaveis = itens.filter((g) => g.podeOperar && g.situacaoCnpj !== 'OUTRO_CNPJ');
+  // D345: a guia que substituiria uma guia paga só sai depois de o fiscal escolher publicá-la ao lado (complementar)
+  const publicaveis = itens.filter((g) => g.podeOperar && g.situacaoCnpj !== 'OUTRO_CNPJ' && !g.substituiGuiaPaga);
 
   // Guias que saíram da lista (publicadas por outra pessoa) deixam de ficar marcadas
   useEffect(() => {
@@ -85,6 +129,16 @@ export function ConferirGuias() {
       toast('erro', mensagemErro(e));
       refetch();
     },
+  });
+
+  // D345 — a importação sugeriu substituir uma guia que recebeu pagamento depois: tirar a substituição e publicar ao lado
+  const semSubstituir = useMutation({
+    mutationFn: (entregaId: string) => api.patch(`/interno/entregas/${entregaId}`, { substituiEntregaId: null }),
+    onSuccess: () => {
+      toast('sucesso', 'Pronto: esta guia será publicada ao lado da guia paga, como guia complementar.');
+      refetch();
+    },
+    onError: (e) => toast('erro', mensagemErro(e)),
   });
 
   const alternar = (id: string) =>
@@ -158,7 +212,7 @@ export function ConferirGuias() {
             </div>
             <ul className="divide-y divide-borda" data-testid="lista-guias">
               {itens.map((g) => {
-                const bloqueada = g.situacaoCnpj === 'OUTRO_CNPJ';
+                const bloqueada = g.situacaoCnpj === 'OUTRO_CNPJ' || !!g.substituiGuiaPaga;
                 return (
                   <li key={g.id} className={cx('flex gap-3 px-4 py-3', atual?.id === g.id && 'bg-destaque-suave')} data-testid="guia-aguardando">
                     {/* Toque de 44 px em volta da caixa (no celular a caixa sozinha teria 20 px) */}
@@ -181,6 +235,7 @@ export function ConferirGuias() {
                         {(!gestao || g.situacaoCnpj !== 'CONFERE') && <SituacaoCnpj g={g} />}
                         {/* D252: o selo "Fora da sua carteira" saiu — o Fiscal só recebe guias da carteira dele */}
                         {g.rotina.status === 'AGUARDANDO_CLIENTE' && <Badge cor="ambar">Rotina aguardando o cliente</Badge>}
+                        {(g.guiasPagas?.length ?? 0) > 0 && <Badge cor="ambar">Rotina com guia paga</Badge>}
                       </div>
                     </button>
                   </li>
@@ -231,13 +286,19 @@ export function ConferirGuias() {
                     {atual.lote?.nome && ` · lote ${atual.lote.nome}`}
                   </span>
                 </div>
+                <SubstituicaoDaGuia g={atual} />
                 {atual.situacaoCnpj === 'OUTRO_CNPJ' && (
                   <Alerta tipo="erro" className="mt-2">
                     O CNPJ lido no PDF não é o da empresa. A publicação fica bloqueada: confira se o arquivo é desta empresa e, se não for, cancele a entrega na rotina.
                   </Alerta>
                 )}
                 <div className="mt-3 flex flex-wrap gap-2">
-                  {atual.podeOperar && atual.situacaoCnpj !== 'OUTRO_CNPJ' && (
+                  {atual.podeOperar && atual.situacaoCnpj !== 'OUTRO_CNPJ' && atual.substituiGuiaPaga && (
+                    <Botao variante="secundario" carregando={semSubstituir.isPending} onClick={() => semSubstituir.mutate(atual.id)} data-testid="publicar-complementar">
+                      Não substituir: publicar ao lado da paga
+                    </Botao>
+                  )}
+                  {atual.podeOperar && atual.situacaoCnpj !== 'OUTRO_CNPJ' && !atual.substituiGuiaPaga && (
                     <Botao variante="sucesso" icone={<ShieldCheck className="h-4 w-4" />} onClick={() => setConfirmar([atual.id])} data-testid="conferir-uma">
                       Publicar para o cliente
                     </Botao>
@@ -292,6 +353,7 @@ export function ConferirGuias() {
                   <ShieldAlert className="h-3.5 w-3.5" /> CNPJ não lido no PDF
                 </span>
               )}
+              <SubstituicaoDaGuia g={g} compacto />
             </li>
           ))}
         </ul>

@@ -189,7 +189,8 @@ function ModalInformarPagamento({ aberto, aoFechar, empresaId, entrega }: { aber
           <Botao variante="secundario" onClick={aoFechar}>
             Cancelar
           </Botao>
-          <Botao carregando={acao.isPending} disabled={!data} onClick={enviar}>
+          {/* D348 — sem comprovante o botão não conclui (o servidor também recusa) */}
+          <Botao carregando={acao.isPending} disabled={!data || !arquivo} onClick={enviar}>
             Informar pagamento
           </Botao>
         </>
@@ -201,8 +202,10 @@ function ModalInformarPagamento({ aberto, aoFechar, empresaId, entrega }: { aber
       </p>
       <div className="space-y-3">
         <Campo rotulo="Data do pagamento" type="date" max={hojeIso()} value={data} onChange={(e) => setData(e.target.value)} obrigatorio />
-        <SeletorComprovante arquivo={arquivo} aoMudar={setArquivo} />
-        <p className="text-xs text-texto-secundario">O escritório confere o comprovante e confirma o pagamento. Você pode anexar o comprovante depois.</p>
+        <SeletorComprovante arquivo={arquivo} aoMudar={setArquivo} obrigatorio />
+        <p className="text-xs text-texto-secundario" data-testid="comprovante-obrigatorio">
+          {arquivo ? 'O escritório confere o comprovante e confirma o pagamento.' : 'Anexe o comprovante para informar o pagamento. O escritório confere o comprovante e confirma o pagamento.'}
+        </p>
       </div>
     </Modal>
   );
@@ -369,11 +372,17 @@ export function PagamentoGuiaInterno({ entrega, podeOperar, aoAtualizar }: { ent
               Conferir pagamento
             </Botao>
           )}
+          {/* D348 — a baixa só acontece com o comprovante: informado sem comprovante (dado antigo) espera o cliente anexar */}
+          {s === 'INFORMADO' && (
+            <p className="w-full text-xs text-texto-secundario" data-testid="aguardando-comprovante">
+              Aguardando o comprovante do cliente: a baixa só acontece depois de conferir o comprovante.
+            </p>
+          )}
           {['INFORMADO', 'COMPROVANTE_ANEXADO', 'CONFERIDO'].includes(s) && (
             <>
-              <Botao tamanho="sm" variante="sucesso" icone={<BadgeCheck className="h-4 w-4" />} carregando={acao.isPending && acao.variables?.caminho === `${base}/confirmar`} onClick={() => acao.mutate({ caminho: `${base}/confirmar` })}>
+              {s !== 'INFORMADO' && <Botao tamanho="sm" variante="sucesso" icone={<BadgeCheck className="h-4 w-4" />} carregando={acao.isPending && acao.variables?.caminho === `${base}/confirmar`} onClick={() => acao.mutate({ caminho: `${base}/confirmar` })}>
                 Verificar pagamento
-              </Botao>
+              </Botao>}
               <Botao tamanho="sm" variante="secundario" icone={<XCircle className="h-4 w-4" />} onClick={() => setRecusar(true)}>
                 Recusar
               </Botao>

@@ -89,9 +89,16 @@ describe('Pagamento de guias e guia vencida', () => {
     expect((await admAlfa.post(`/api/cliente/empresas/${alfa.id}/entregas/${guiaAlfa}/pagamento`, { dataPagamento: iso(hoje()) })).status).toBe(403);
   });
 
-  it('informar pagamento: data futura recusada; informa sem comprovante; não informa duas vezes', async () => {
-    const futura = await respAlfa.post(`/api/cliente/empresas/${alfa.id}/entregas/${guiaAlfa}/pagamento`, { dataPagamento: iso(somarDias(hoje(), 1)) });
+  it('informar pagamento: data futura recusada; sem comprovante recusado (D348); não informa duas vezes', async () => {
+    const futura = await respAlfa.upload(`/api/cliente/empresas/${alfa.id}/entregas/${guiaAlfa}/pagamento`, { nome: 'comprovante.pdf', conteudo: PDF }, { dataPagamento: iso(somarDias(hoje(), 1)) });
     expect(futura.status).toBe(400);
+    // D348: sem comprovante o pagamento não é informado, e nada muda
+    const semComprovante = await respAlfa.post(`/api/cliente/empresas/${alfa.id}/entregas/${guiaAlfa}/pagamento`, { dataPagamento: iso(hoje()) });
+    expect(semComprovante.status).toBe(400);
+    expect(semComprovante.body.codigo).toBe('COMPROVANTE_OBRIGATORIO');
+    expect(semComprovante.body.erro).toContain('Anexe o comprovante de pagamento');
+    expect((await prisma.entrega.findUniqueOrThrow({ where: { id: guiaAlfa } })).pagamentoStatus).toBe('NAO_INFORMADO');
+    expect(await prisma.historicoPagamento.count({ where: { entregaId: guiaAlfa } })).toBe(0);
     // Financeiro informa a data e anexa o comprovante no mesmo envio
     const ok = await finAlfa.upload(`/api/cliente/empresas/${alfa.id}/entregas/${guiaAlfa}/pagamento`, { nome: 'comprovante.pdf', conteudo: PDF }, { dataPagamento: iso(hoje()) });
     expect(ok.status).toBe(200);
@@ -141,7 +148,7 @@ describe('Pagamento de guias e guia vencida', () => {
   });
 
   it('recusar exige motivo, volta para "não informado" e avisa quem informa pagamento', async () => {
-    await respBeta.post(`/api/cliente/empresas/${beta.id}/entregas/${guiaBeta}/pagamento`, { dataPagamento: iso(hoje()) });
+    expect((await respBeta.upload(`/api/cliente/empresas/${beta.id}/entregas/${guiaBeta}/pagamento`, { nome: 'comprovante-beta.pdf', conteudo: Buffer.concat([PDF, Buffer.from('beta')]) }, { dataPagamento: iso(hoje()) })).status).toBe(200);
     expect((await bruno.post(`/api/interno/entregas/${guiaBeta}/pagamento/recusar`, { motivo: 'abc' })).status).toBe(400);
     const r = await bruno.post(`/api/interno/entregas/${guiaBeta}/pagamento/recusar`, { motivo: 'O pagamento não consta no extrato do e-CAC.' });
     expect(r.body.status).toBe('NAO_INFORMADO');
@@ -242,13 +249,17 @@ describe('Pagamento de guias e guia vencida', () => {
     const cruzada = await ana.upload(`/api/interno/rotinas/${rotinaAlfa}/entregas`, { nome: 'g.pdf', conteudo: PDF }, { tipo: 'GUIA', titulo: 'X', substituiEntregaId: nova.body.id });
     expect(cruzada.status).toBe(400);
 
-    // Cancelar a guia nova devolve a anterior como válida
-    await bruno.post(`/api/interno/entregas/${nova.body.id}/cancelar`, { motivo: 'Guia emitida com erro' });
-    expect((await prisma.entrega.findUniqueOrThrow({ where: { id: guiaBeta } })).substituidaEm).toBeNull();
+    // D347 (GN3): cancelar a guia nova NÃO devolve a anterior; ela continua substituída e bloqueada
+    expect((await bruno.post(`/api/interno/entregas/${nova.body.id}/cancelar`, { motivo: 'Guia emitida com erro' })).status).toBe(200);
+    const antigaDepois = await prisma.entrega.findUniqueOrThrow({ where: { id: guiaBeta } });
+    expect(antigaDepois.substituidaEm).not.toBeNull();
+    expect(antigaDepois.substituidaPorId).toBe(nova.body.id);
+    expect((await respBeta.get(`/api/cliente/empresas/${beta.id}/arquivos/${arquivoGuiaBeta}`)).status).toBe(422);
   });
 
   it('guia anterior ao controle de pagamento (controlePagamento = false): nunca bloqueia nem gera divergência', async () => {
-    await prisma.entrega.update({ where: { id: guiaBeta }, data: { controlePagamento: false } });
+    // Volta a guia da Beta a ser a válida (o teste anterior a deixou substituída), só para este cenário
+    await prisma.entrega.update({ where: { id: guiaBeta }, data: { controlePagamento: false, substituidaEm: null, substituidaPorId: null } });
     expect((await respBeta.get(`/api/cliente/empresas/${beta.id}/arquivos/${arquivoGuiaBeta}`)).status).toBe(200);
     await sincronizarDivergencias();
     expect(await prisma.divergencia.count({ where: { rotinaCompetenciaId: rotinaBeta, tipo: 'PAGAMENTO_NAO_INFORMADO', status: 'ABERTA' } })).toBe(0);

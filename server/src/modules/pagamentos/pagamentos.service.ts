@@ -1,7 +1,7 @@
 import type { Request } from 'express';
 import type { Prisma } from '@prisma/client';
 import { prisma, type Tx } from '../../lib/prisma';
-import { erro } from '../../lib/erros';
+import { AppError, erro } from '../../lib/erros';
 import { formatarData, hoje } from '../../lib/datas';
 import { ROTULO_STATUS_PAGAMENTO, rotuloCompetencia, type StatusPagamento } from '../../../../shared/dominio';
 import { auditar } from '../auditoria/auditoria.service';
@@ -12,14 +12,15 @@ import { reavaliarRotinas } from '../divergencias/divergencias.service';
 import { exigirOperacao, carregarRotinaInterna } from '../rotinas/execucao.service';
 import { filtroCarteiraRotina } from '../rotinas/painel.service';
 import { emitir } from '../../lib/eventos';
+import { MENSAGEM_COMPROVANTE_OBRIGATORIO, MENSAGEM_GUIA_COM_PAGAMENTO, guiaComPagamento } from '../../../../shared/guias';
 
 /**
  * Pagamento de guias (Bloco 5) — separado do status da rotina e do rastreio da entrega.
  *
  *   NAO_INFORMADO → INFORMADO → COMPROVANTE_ANEXADO → CONFERIDO → CONFIRMADO
  *
- * Cliente (capability 'pagamento.informar'): informa a data (com ou sem comprovante) e pode anexar depois.
- * Equipe ('pagamento.conferir', Fiscal só na carteira): confere o comprovante, confirma ou recusa (com motivo).
+ * Cliente (capability 'pagamento.informar'): informa a data COM o comprovante (D348: obrigatório) e pode trocar o comprovante depois.
+ * Equipe ('pagamento.conferir', Fiscal só na carteira): confere o comprovante, confirma (só com comprovante, D348) ou recusa (com motivo).
  * Guia vencida sem pagamento informado: download BLOQUEADO para o cliente (422 GUIA_VENCIDA) e "Solicitar nova guia".
  */
 
@@ -53,15 +54,20 @@ const equipeDa = (r: { responsavelId: string | null; empresa: { responsavelFisca
 export async function informarPagamento(req: Request, empresaId: string, entregaId: string, dataPagamento: Date, comprovante?: ArquivoValidado | null) {
   const e = await guiaDoCliente(empresaId, entregaId);
   if (e.pagamentoStatus !== 'NAO_INFORMADO') throw erro.regra('O pagamento desta guia já foi informado.', 'PAGAMENTO_JA_INFORMADO');
+  // D345 — guia substituída fica só no histórico: o pagamento é informado na guia nova
+  if (e.substituidaEm) throw erro.regra('Esta guia foi substituída por uma guia atualizada. Informe o pagamento na guia nova.', 'GUIA_SUBSTITUIDA');
   if (dataPagamento.getTime() > hoje().getTime()) throw erro.requisicao('A data do pagamento não pode ser futura.');
+  // D348 — o comprovante é obrigatório: sem ele o pagamento não é informado (a tela também não conclui)
+  if (!comprovante) throw new AppError(400, MENSAGEM_COMPROVANTE_OBRIGATORIO, 'COMPROVANTE_OBRIGATORIO');
   const usuario = req.auth!.usuario;
-  const para: StatusPagamento = comprovante ? 'COMPROVANTE_ANEXADO' : 'INFORMADO';
+  const para: StatusPagamento = 'COMPROVANTE_ANEXADO';
   await prisma.$transaction(async (tx) => {
+    // D345/D346 — só grava se a guia continua válida (não foi cancelada nem substituída nesse meio-tempo)
     const r = await tx.entrega.updateMany({
-      where: { id: e.id, pagamentoStatus: 'NAO_INFORMADO' },
+      where: { id: e.id, pagamentoStatus: 'NAO_INFORMADO', canceladaEm: null, substituidaEm: null },
       data: { pagamentoStatus: para, pagamentoData: dataPagamento, pagamentoInformadoEm: new Date(), pagamentoInformadoPorId: usuario.id, pagamentoRecusadoEm: null, pagamentoRecusaMotivo: null },
     });
-    if (r.count === 0) throw erro.conflito('O pagamento foi informado por outra pessoa. Atualize a página.');
+    if (r.count === 0) throw erro.conflito('Esta guia mudou enquanto você informava o pagamento (pagamento já informado, ou guia cancelada ou substituída). Atualize a página.');
     const arquivo = comprovante
       ? await gravarArquivo(comprovante, { empresaId, competenciaId: e.competenciaId, rotinaCompetenciaId: e.rotinaCompetenciaId, comprovanteEntregaId: e.id, origem: 'CLIENTE', enviadoPorId: usuario.id }, tx)
       : null;
@@ -130,7 +136,8 @@ export async function solicitarNovaGuia(req: Request, empresaId: string, entrega
 type AcaoEquipe = 'CONFERIR' | 'CONFIRMAR' | 'RECUSAR';
 const REGRAS: Record<AcaoEquipe, { de: StatusPagamento[]; para: StatusPagamento }> = {
   CONFERIR: { de: ['COMPROVANTE_ANEXADO'], para: 'CONFERIDO' },
-  CONFIRMAR: { de: ['INFORMADO', 'COMPROVANTE_ANEXADO', 'CONFERIDO'], para: 'CONFIRMADO' },
+  // D348 — a baixa só acontece com o comprovante na mão: pagamento informado sem comprovante (dado antigo) não se confirma
+  CONFIRMAR: { de: ['COMPROVANTE_ANEXADO', 'CONFERIDO'], para: 'CONFIRMADO' },
   RECUSAR: { de: ['INFORMADO', 'COMPROVANTE_ANEXADO', 'CONFERIDO'], para: 'NAO_INFORMADO' },
 };
 
@@ -177,25 +184,41 @@ export async function acaoEquipe(req: Request, entregaId: string, acao: AcaoEqui
 
 // ─────────── Substituição de guia ───────────
 
-/** Guia válida (visível, não cancelada, não substituída) de uma rotina que pode ser substituída. */
+/** D345 — 409 para quem tenta substituir uma guia paga: a guia nova entra ao lado (complementar), sem substituir. */
+export const erroGuiaPagaNaoSubstitui = (titulo: string) =>
+  erro.conflito(
+    `${MENSAGEM_GUIA_COM_PAGAMENTO} ("${titulo}"): ela fica guardada e não pode ser substituída. Para cobrar um valor a mais, publique a nova guia sem substituir, como guia complementar.`,
+    'GUIA_COM_PAGAMENTO',
+  );
+
+/** Guia válida (visível, não cancelada, não substituída) de uma rotina que pode ser substituída: nunca uma guia paga (D345). */
 export async function validarGuiaSubstituivel(tx: Tx, rotinaId: string, entregaId: string) {
   const antiga = await tx.entrega.findFirst({ where: { id: entregaId, rotinaCompetenciaId: rotinaId, tipo: 'GUIA', canceladaEm: null, substituidaEm: null, disponibilizadaEm: { not: null } } });
   if (!antiga) throw erro.requisicao('A guia a substituir não é uma guia válida desta rotina.');
+  if (guiaComPagamento(antiga)) throw erroGuiaPagaNaoSubstitui(antiga.titulo);
   return antiga;
 }
 
-/** A guia antiga deixa de ser a válida (fica no histórico, nunca é apagada); pedidos de nova guia são atendidos. */
+/**
+ * A guia antiga deixa de ser a válida (fica no histórico, nunca é apagada); pedidos de nova guia são atendidos.
+ * D345 — gravação condicional: se o cliente informou o pagamento da antiga nesse meio-tempo, nada muda e a publicação
+ * da nova é recusada (409), com o motivo.
+ */
 export async function substituirGuia(tx: Tx, antigaId: string, novaId: string, usuarioId: string | null, req?: Request) {
-  const r = await tx.entrega.updateMany({ where: { id: antigaId, substituidaEm: null, canceladaEm: null }, data: { substituidaEm: new Date(), substituidaPorId: novaId } });
-  if (r.count === 0) return;
+  const r = await tx.entrega.updateMany({ where: { id: antigaId, substituidaEm: null, canceladaEm: null, pagamentoStatus: 'NAO_INFORMADO' }, data: { substituidaEm: new Date(), substituidaPorId: novaId } });
+  if (r.count === 0) {
+    const atual = await tx.entrega.findUnique({ where: { id: antigaId }, select: { tipo: true, titulo: true, pagamentoStatus: true, substituidaEm: true, canceladaEm: true } });
+    if (atual && !atual.substituidaEm && !atual.canceladaEm && guiaComPagamento(atual)) throw erroGuiaPagaNaoSubstitui(atual.titulo);
+    return;
+  }
   const antiga = await tx.entrega.findUniqueOrThrow({ where: { id: antigaId }, select: { empresaId: true, titulo: true } });
   await tx.pedidoCliente.updateMany({ where: { entregaId: antigaId, status: 'ABERTO' }, data: { status: 'ATENDIDO', chaveAberta: null, atendidoEm: new Date(), atendidoPorId: usuarioId, resposta: 'Nova guia disponibilizada.' } });
   await auditar({ req, usuarioId, acao: 'entrega.substituida', entidade: 'Entrega', entidadeId: antigaId, empresaId: antiga.empresaId, depois: { substituidaPor: novaId, titulo: antiga.titulo } }, tx);
 }
 
-/** Guia válida única da rotina (para sugerir a substituição na importação em lote). */
+/** Guia válida única da rotina (para sugerir a substituição na importação em lote). D345: guia paga nunca é sugerida. */
 export async function guiaValidaUnica(rotinaId: string) {
-  const guias = await prisma.entrega.findMany({ where: { rotinaCompetenciaId: rotinaId, tipo: 'GUIA', canceladaEm: null, substituidaEm: null, disponibilizadaEm: { not: null } }, select: { id: true } });
+  const guias = await prisma.entrega.findMany({ where: { rotinaCompetenciaId: rotinaId, tipo: 'GUIA', canceladaEm: null, substituidaEm: null, disponibilizadaEm: { not: null }, pagamentoStatus: 'NAO_INFORMADO' }, select: { id: true } });
   return guias.length === 1 ? guias[0].id : null;
 }
 

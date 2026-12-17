@@ -5,6 +5,7 @@ import { prisma } from '../../lib/prisma';
 import { AppError } from '../../lib/erros';
 import { ocultarCnpj } from '../../../../shared/cnpj';
 import { rotuloCompetencia } from '../../../../shared/dominio';
+import { guiaComPagamento } from '../../../../shared/guias';
 import { auditar } from '../auditoria/auditoria.service';
 import { disponibilizarEntregas } from '../entregas/entregas.service';
 import { exigirCnpjDaEmpresa } from '../isolamento/cnpjDocumento';
@@ -78,8 +79,16 @@ export async function listarGuiasAguardando(req: Request, f: FiltrosGuiasImporta
     take: 500,
   });
   const usuario = req.auth!.usuario;
+  // D345 — guias válidas das rotinas da lista: o que a guia importada vai substituir e as guias já pagas, que ficam
+  // guardadas (a importada entra ao lado delas, como complementar)
+  const validas = await prisma.entrega.findMany({
+    where: { rotinaCompetenciaId: { in: [...new Set(entregas.map((e) => e.rotinaCompetenciaId))] }, tipo: 'GUIA', canceladaEm: null, substituidaEm: null, disponibilizadaEm: { not: null } },
+    select: { id: true, rotinaCompetenciaId: true, titulo: true, vencimento: true, pagamentoStatus: true, tipo: true },
+  });
   const itens = [];
   for (const e of entregas) {
+    const daRotina = validas.filter((v) => v.rotinaCompetenciaId === e.rotinaCompetenciaId);
+    const alvo = e.substituiEntregaId ? daRotina.find((v) => v.id === e.substituiEntregaId) : undefined;
     const leitura = lerJson(e.leituraDocumento);
     const cnpjGuia = leitura.campos?.cnpj ?? null;
     const situacaoCnpj: SituacaoCnpjGuia = !cnpjGuia ? 'SEM_CNPJ' : cnpjGuia === e.empresa.cnpj ? 'CONFERE' : 'OUTRO_CNPJ';
@@ -101,6 +110,12 @@ export async function listarGuiasAguardando(req: Request, f: FiltrosGuiasImporta
       // O nome da automação traz o CNPJ (SN_DAS_<CNPJ>_<AAAA-MM>.pdf): também sai mascarado
       arquivos: e.arquivos.map((a) => ({ id: a.id, nome: nomeComCnpjMascarado(a.nomeOriginal), mime: a.mime })),
       lote: e.lote ? { id: e.lote.id, nome: e.lote.nome, criadoEm: e.lote.criadoEm } : null,
+      /** D345 — guia que esta substitui ao ser publicada (só guia sem pagamento informado) */
+      substituira: alvo && !guiaComPagamento(alvo) ? { id: alvo.id, titulo: alvo.titulo, vencimento: alvo.vencimento } : null,
+      /** D345 — a importação sugeriu substituir uma guia que, depois, recebeu pagamento: a publicação fica recusada (409) */
+      substituiGuiaPaga: !!alvo && guiaComPagamento(alvo),
+      /** D345 — guias da rotina com pagamento informado: ficam guardadas, e esta entra ao lado delas */
+      guiasPagas: daRotina.filter(guiaComPagamento).map((v) => ({ id: v.id, titulo: v.titulo, vencimento: v.vencimento })),
       podeOperar: await podeOperarRotina(usuario, { empresaId: e.empresaId, responsavelId: e.rotinaCompetencia.responsavelId }),
     });
   }

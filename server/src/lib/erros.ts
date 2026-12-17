@@ -19,7 +19,7 @@ export const erro = {
   // 404 também é usado quando o recurso existe mas pertence a outra empresa
   // (não revelamos a existência de dados de terceiros).
   naoEncontrado: (msg = 'Registro não encontrado.') => new AppError(404, msg, 'NAO_ENCONTRADO'),
-  conflito: (msg: string) => new AppError(409, msg, 'CONFLITO'),
+  conflito: (msg: string, codigo = 'CONFLITO') => new AppError(409, msg, codigo),
   regra: (msg: string, codigo = 'REGRA_DE_NEGOCIO') => new AppError(422, msg, codigo),
   muitasTentativas: (msg = 'Muitas tentativas. Aguarde alguns minutos e tente novamente.') =>
     new AppError(429, msg, 'MUITAS_TENTATIVAS'),

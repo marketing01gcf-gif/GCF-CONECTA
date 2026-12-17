@@ -10,7 +10,7 @@ import { ROTULO_ETAPA, type Etapa } from '@shared/etapa';
 import { Alerta, Badge, Botao, CabecalhoPagina, Campo, CampoSelect, CampoTexto, Cartao, Carregando, Checkbox, cx, EstadoErro, EstadoVazio, Gaveta, ItemDefinicao, Modal, SemMoldura, TabelaResponsiva, useToast } from '../../components/ui';
 import { BadgeAtrasada, BadgeEtapa, BadgeEvidencia, BadgeSituacaoGestor, BadgeStatusRotina } from '../../components/status';
 import { CartaoMovimentoRotina, type MovimentoCompetenciaInfo } from '../../components/movimento';
-import { LinhaDoTempoEntrega, ModalDisponibilizarEntrega, OpcaoSubstituirGuia, type EntregaPronta, type GuiaValida, type RastreioEntrega } from '../../components/entregas';
+import { LinhaDoTempoEntrega, ModalDisponibilizarEntrega, OpcaoSubstituirGuia, guiaASubstituirPadrao, type EntregaPronta, type GuiaValida, type RastreioEntrega } from '../../components/entregas';
 import { PagamentoGuiaInterno, type PagamentoInterno } from '../../components/pagamentos';
 import { ListaDivergenciasRotina, type Divergencia } from '../../components/divergencias';
 import { AcoesArquivo, AreaUpload, ListaArquivosSelecionados, type ArquivoInfo } from '../../components/arquivos';
@@ -20,6 +20,7 @@ import { useEquipe } from './Empresas';
 import { SolicitacoesRotina } from './documentos/SolicitacoesRotina';
 import { AvisosAoCliente, LeituraClienteItem, type LeituraCliente } from '../../components/leituraCliente';
 import { useCelularDaEquipe } from '../../lib/celularDaEquipe';
+import { MENSAGEM_GUIA_COM_PAGAMENTO, guiaComPagamento } from '@shared/guias';
 
 interface Transicao {
   para: StatusRotina;
@@ -73,6 +74,8 @@ export interface DetalheInterno {
     Omit<PagamentoInterno, keyof RastreioEntrega | keyof EntregaPronta> & {
       observacao: string | null;
       motivoCancelamento: string | null;
+      /** Guia atualizada que substituiu esta (D347: cancelar a nova não devolve esta) */
+      substituidaPorId?: string | null;
       origem: string;
       leituraDocumento: string | null;
       prontaParaEnvio: boolean;
@@ -341,12 +344,27 @@ export function RotinaExecucao() {
                           </Botao>
                         )}
                         {!e.canceladaEm && r.podeOperar && tem('entrega.cancelar') && (
-                          <Botao tamanho="sm" variante="fantasma" icone={<Ban className="h-3.5 w-3.5" />} onClick={() => setCancelar(e.id)}>
+                          <Botao
+                            tamanho="sm"
+                            variante="fantasma"
+                            icone={guiaComPagamento(e) ? <Lock className="h-3.5 w-3.5" /> : <Ban className="h-3.5 w-3.5" />}
+                            disabled={guiaComPagamento(e)}
+                            title={guiaComPagamento(e) ? `${MENSAGEM_GUIA_COM_PAGAMENTO}: não pode ser cancelada nem substituída.` : undefined}
+                            aria-describedby={guiaComPagamento(e) ? `guia-paga-${e.id}` : undefined}
+                            onClick={() => setCancelar(e.id)}
+                          >
                             Cancelar
                           </Botao>
                         )}
                       </div>
                     </div>
+                    {/* D346 — guia paga fica guardada: o motivo aparece junto do botão desabilitado */}
+                    {!e.canceladaEm && guiaComPagamento(e) && r.podeOperar && tem('entrega.cancelar') && (
+                      <p id={`guia-paga-${e.id}`} data-testid="guia-paga-nao-cancela" className="mt-1 flex items-start gap-1 text-xs text-texto-secundario">
+                        <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+                        <span>{MENSAGEM_GUIA_COM_PAGAMENTO}: não pode ser cancelada nem substituída. Para cobrar um valor a mais, publique uma guia complementar.</span>
+                      </p>
+                    )}
                     <div className="mt-1 flex flex-wrap gap-2">
                       {e.arquivos.map((a) => (
                         <span key={a.id} className="inline-flex items-center gap-1 rounded-lg border border-borda bg-superficie pl-2 text-xs">
@@ -562,7 +580,14 @@ export function RotinaExecucao() {
       {transicao && <ModalTransicao rotinaId={r.id} transicao={transicao} aoFechar={() => setTransicao(null)} aoConcluir={atualizar} />}
       {publicar && <ModalPublicar rotina={r} guiasValidas={guiasValidas} aoFechar={() => setPublicar(false)} aoConcluir={() => refetch()} />}
       {editarDatas && <ModalDatas r={r} aoFechar={() => setEditarDatas(false)} aoConcluir={atualizar} />}
-      {cancelar && <ModalCancelarEntrega entregaId={cancelar} aoFechar={() => setCancelar(null)} aoConcluir={() => refetch()} />}
+      {cancelar && (
+        <ModalCancelarEntrega
+          entregaId={cancelar}
+          guiaSubstituida={r.entregas.find((x) => x.substituidaPorId === cancelar)?.titulo ?? null}
+          aoFechar={() => setCancelar(null)}
+          aoConcluir={() => refetch()}
+        />
+      )}
       {disponibilizar && (
         <ModalDisponibilizarEntrega
           entrega={disponibilizar}
@@ -640,8 +665,8 @@ function ModalTransicao({ rotinaId, transicao, aoFechar, aoConcluir }: { rotinaI
 }
 
 function ModalPublicar({ rotina, guiasValidas, aoFechar, aoConcluir }: { rotina: DetalheInterno; guiasValidas: GuiaValida[]; aoFechar: () => void; aoConcluir: () => void }) {
-  // Bloco 5.4: nova guia na mesma rotina substitui a anterior (marcado por padrão)
-  const [substitui, setSubstitui] = useState<string | null>(guiasValidas[0]?.id ?? null);
+  // Bloco 5.4: nova guia na mesma rotina substitui a anterior (marcado por padrão); D345: nunca uma guia paga
+  const [substitui, setSubstitui] = useState<string | null>(guiaASubstituirPadrao(guiasValidas));
   const [f, setF] = useState({ tipo: 'GUIA' as TipoEntrega, titulo: `${rotina.tipoRotina.nome} ${rotina.competenciaRotulo}`, valor: '', vencimento: rotina.vencimentoFiscal?.slice(0, 10) ?? '', observacao: '' });
   const [arquivos, setArquivos] = useState<File[]>([]);
   const statusPermitePublicar = ['EM_ANDAMENTO', 'DISPONIVEL', 'RECEBIMENTO_CONFIRMADO'].includes(rotina.status);
@@ -746,7 +771,7 @@ function ModalDatas({ r, aoFechar, aoConcluir }: { r: DetalheInterno; aoFechar: 
   );
 }
 
-function ModalCancelarEntrega({ entregaId, aoFechar, aoConcluir }: { entregaId: string; aoFechar: () => void; aoConcluir: () => void }) {
+function ModalCancelarEntrega({ entregaId, guiaSubstituida, aoFechar, aoConcluir }: { entregaId: string; guiaSubstituida: string | null; aoFechar: () => void; aoConcluir: () => void }) {
   const [motivo, setMotivo] = useState('');
   const m = useMutation({
     mutationFn: () => api.post(`/interno/entregas/${entregaId}/cancelar`, { motivo }),
@@ -754,12 +779,19 @@ function ModalCancelarEntrega({ entregaId, aoFechar, aoConcluir }: { entregaId: 
       aoConcluir();
       aoFechar();
     },
+    // D346 — a guia ganhou pagamento enquanto o modal estava aberto: a tela recarrega para mostrar o bloqueio
+    onError: () => aoConcluir(),
   });
   return (
     <Modal aberto aoFechar={aoFechar} titulo="Cancelar entrega" rodape={<><Botao variante="secundario" onClick={aoFechar}>Voltar</Botao><Botao variante="perigo" carregando={m.isPending} disabled={motivo.trim().length < 5} onClick={() => m.mutate()}>Cancelar entrega</Botao></>}>
       <div className="space-y-3">
         {m.error && <Alerta tipo="erro">{mensagemErro(m.error)}</Alerta>}
         <Alerta tipo="aviso">O cliente deixará de ver esta entrega. Sem outras entregas ativas, a rotina volta para “Em andamento”.</Alerta>
+        {guiaSubstituida && (
+          <p data-testid="cancelar-nao-reativa" className="text-sm text-texto-secundario">
+            Esta guia substituiu “{guiaSubstituida}”. A guia antiga continua substituída e não volta a valer: se o cliente precisar de guia, publique uma nova.
+          </p>
+        )}
         <CampoTexto rotulo="Motivo" value={motivo} onChange={(e) => setMotivo(e.target.value)} obrigatorio />
       </div>
     </Modal>

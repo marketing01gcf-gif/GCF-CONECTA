@@ -336,6 +336,15 @@ Em Documentos → Meus envios, o cliente vê na hora o que está com o escritór
 - **API:** cada solicitação da Central traz `aceitoEm` (só leitura).
 - **Testes:** `server/tests/documentos.test.ts` (`aceitoEm`), `e2e/57-meus-envios.spec.ts` (o envio passa de "Em análise" a "Aceitos" e a "Precisa de atenção"; "Enviar novamente" e versões anteriores; "Todas"; os nomes; quem envia; isolamento; 360 e 390 px) e `e2e/56-meus-envios-prints.spec.ts`, que grava os prints de antes e depois em `e2e/prints-ui/meus-envios/` (`PRINTS_UI=antes` grava em "antes").
 
+## Guia paga fica guardada (D345–D350)
+
+Correção dos críticos B-1, GN2, GN3, GN1 e E-21 da auditoria (`docs/AUDITORIA_INTEGRACAO.md`). As regras e as mensagens ficam em `shared/guias.ts`, usado pelo servidor e pelas telas.
+- **Guia paga não é substituída nem cancelada (D345, D346):** "paga" = pagamento em qualquer situação diferente de "não informado". A API responde 409 `GUIA_COM_PAGAMENTO` ("Esta guia já tem pagamento informado…"), com gravação condicional, então nem um pagamento que chega no mesmo instante se perde. Para cobrar a mais, o fiscal publica a guia nova **ao lado** da paga (guia complementar). Nas telas, a guia paga não é oferecida para substituir, o "Cancelar" fica desabilitado com o motivo, e a Conferência mostra "Rotina com guia paga" com "Não substituir: publicar ao lado da paga".
+- **Cancelar a guia nova não reativa a antiga (D347):** a antiga continua substituída (muda a D105).
+- **Comprovante obrigatório (D348):** sem comprovante, o cliente não informa o pagamento (400 `COMPROVANTE_OBRIGATORIO`; na tela, o botão fica desabilitado). A baixa ("Verificar pagamento") só acontece com o comprovante; até lá a guia fica em "Pagamentos a conferir".
+- **Calendário e lembrete (D349, D350):** "Guia vence" fica no calendário do cliente até o pagamento ser informado; o lembrete "Vencimento próximo" vai só para guias publicadas e não pagas.
+- **Testes:** `guiasPagas`, `calendarioGuia`, `lembreteVencimento` e `pagamentos` (vitest); `e2e/58-guias-pagas.spec.ts` (prints 422 a 424).
+
 ## Interface mais moderna (D270)
 
 Acabamento geral nos componentes compartilhados, sem mudar regras, permissões, fluxos, layout, textos nem as cores dos dois temas:

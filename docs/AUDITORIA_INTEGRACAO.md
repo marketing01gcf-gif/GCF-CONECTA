@@ -32,6 +32,24 @@ Todos os nove foram reproduzidos ao vivo na API do servidor do e2e (porta 3100, 
 | 8 | **A-1 / E-27 / D-23** — Aceitar e pedir complemento ao mesmo tempo: um desfaz o outro | `server/src/modules/documentos/documentos.service.ts:438-477` | Em 3 de 3 rodadas, Ana aceitou enquanto o Administrador pedia complemento. As duas respostas foram 200. O pedido terminou em "Complemento solicitado", e o aceite sumiu sem aviso. |
 | 9 | **DN2** — O Gestor muda a etapa de rotinas e aceita documentos pela edição da empresa | `server/src/modules/empresas/empresas.rotas.ts:178-188` → `documentos.service.ts:113-151` | O Gestor ligou "Pedir documentos pelo portal" com "Aplicar nas rotinas abertas" na Construtora Lençóis (200). O ISS passou de "Documentos em análise" para "Aguardando cliente", e cliente4@cliente.local recebeu "Documentos pedidos pelo escritório". |
 
+#### Situação da correção dos críticos (17/12/2026)
+
+As decisões do T.I. estão em `DECISOES.md`, a partir da D345. Cada crítico corrigido tem um teste que falhava antes e passa agora.
+
+| Crítico | Situação | Decisão | Teste |
+|---|---|---|---|
+| B-1 (e B-13) | **Corrigido.** Guia paga não é substituída: 409; a guia nova entra ao lado, como complementar. O cliente não informa pagamento em guia substituída | D345 | `guiasPagas` (vitest); roteiro e2e 58 |
+| GN2 | **Corrigido.** Guia paga não é cancelada: 409, botão desabilitado com o motivo | D346 | `guiasPagas`; roteiro e2e 58 |
+| GN3 | **Corrigido.** Cancelar a guia nova não reativa a antiga | D347 | `guiasPagas` e `pagamentos` |
+| GN1 | **Corrigido.** "Guia vence" fica no calendário até o pagamento ser informado | D349 | `calendarioGuia` |
+| E-21 | **Corrigido.** O lembrete vai só para guias publicadas e não pagas | D350 | `lembreteVencimento` |
+| A-9 | Em correção | — | — |
+| A-1 / E-27 / D-23 | Em correção | — | — |
+| DN2 | Em correção | — | — |
+| D-25 | Em correção | — | — |
+
+Junto com o item 1 do T.I. entrou também a D348: o comprovante é obrigatório para informar o pagamento, e a baixa ("Verificar pagamento") só acontece com o comprovante.
+
 ### O que funciona de ponta a ponta (conferido ao vivo)
 
 - **Isolamento entre empresas:** a Beta tentou 11 vezes chegar a dados da Alfa e recebeu 404 em todas:
@@ -80,6 +98,8 @@ Todos os nove foram reproduzidos ao vivo na API do servidor do e2e (porta 3100, 
   | Vencimentos de dezembro ainda abertos | Calendário × Painel | 10 = 10 |
 
 ### Decisões que este relatório pede
+
+O T.I. decidiu as seis em 17/12/2026 (D345 em diante, em `DECISOES.md`); o quadro "Situação da correção dos críticos" acima diz o que já foi corrigido.
 
 1. **Guia paga** (B-1, GN2, GN3, B-13, B-15): ela pode ser substituída ou cancelada?
    - Sugestão: bloquear, ou pedir confirmação mostrando o pagamento;
@@ -422,6 +442,7 @@ Na API, a equipe ainda consegue verificar o pagamento de uma guia substituída (
   5. responsavel@beta.local vê a guia nova como "Pagamento não informado" e o passo "Guia disponível".
   6. **Pela importação:** importe um DAS sintético da mesma competência (como `pdfDasSintetico` do seed) e use "Publicar para o cliente" na Conferência.
 - **Gravidade:** crítico. É guia paga substituída sem aviso, com risco de o cliente pagar de novo, e a equipe perde o pagamento de vista.
+- **Situação:** corrigido na D345 (17/12/2026). A guia paga não é substituída (409 `GUIA_COM_PAGAMENTO`); a sugestão da importação nunca aponta para ela; as telas mostram o motivo e publicam a guia nova ao lado, como complementar. Teste: `server/tests/guiasPagas.test.ts` e o roteiro e2e 58.
 - **Sugestão:** decidir a regra (muda a D105).
   - `guiaValidaUnica` não sugere a substituição quando a guia tem pagamento ≠ NAO_INFORMADO.
   - `validarGuiaSubstituivel`/`substituirGuia` recusam (ou exigem confirmação explícita) para guia paga.
@@ -441,6 +462,7 @@ Na API, a equipe ainda consegue verificar o pagamento de uma guia substituída (
   4. No Início, a mesma guia segue em "Próximos prazos" e "Pagamentos pendentes".
   - Conferir ao vivo em qual mês cai o vencimento (é o vencimento fiscal da rotina).
 - **Gravidade:** crítico. O cliente perde no calendário um prazo de pagamento ainda em aberto (informação errada sobre o prazo; risco de multa). Atenuante: outras telas ainda mostram a guia. A D274 decidiu tirar do calendário "as guias com recebimento confirmado", mas não tratou da guia sem pagamento, e isso contraria a D102.
+- **Situação:** corrigido na D349 (17/12/2026). "Guia vence" só fica concluído com o pagamento informado. Teste: `server/tests/calendarioGuia.test.ts`.
 - **Sugestão:** em `calendarioCliente`, o evento GUIA_VENCE de guia com controle de pagamento só fica concluído com pagamento informado ou além (`pagamentoStatus ≠ NAO_INFORMADO`), e não pelo recebimento. ENTREGA_DISPONIVEL pode continuar usando o recebimento. Registrar como complemento da D274.
 
 #### GN2 — Cancelar uma guia com pagamento informado ou verificado: sem aviso, sem bloqueio, e o pagamento some das telas
@@ -457,6 +479,7 @@ Na API, a equipe ainda consegue verificar o pagamento de uma guia substituída (
   3. responsavel@beta.local não recebe aviso. A guia e o comprovante somem do Início e da rotina dela.
   4. Se a Ana publicar outra guia, o cliente a vê como "Pagamento não informado".
 - **Gravidade:** crítico. O pagamento informado fica invisível para todos, sem aviso ao cliente, com risco de pagamento em dobro (mesmo efeito da B-1).
+- **Situação:** corrigido na D346 (17/12/2026). Cancelar guia paga responde 409, com gravação condicional; na tela, o "Cancelar" fica desabilitado com o motivo. A corrida de `informarPagamento` também foi fechada (D345). Teste: `server/tests/guiasPagas.test.ts` e o roteiro e2e 58.
 - **Sugestão:**
   - bloquear o cancelamento de guia com pagamento ≠ NAO_INFORMADO, ou exigir confirmação explícita mostrando o pagamento no modal;
   - continuar mostrando o bloco de pagamento (só leitura, com Recusar/Verificar) em guia cancelada com pagamento;
@@ -473,6 +496,7 @@ Na API, a equipe ainda consegue verificar o pagamento de uma guia substituída (
   4. A guia A volta a "Disponível ao cliente".
   5. grupo@cliente.local vê A (vencida, com "Solicitar nova guia") e C como válidas, e "Guias vencidas" volta a contar 1.
 - **Gravidade:** crítico. O cliente volta a ver como válida uma guia antiga, de valor ou vencimento errados, ao lado da certa.
+- **Situação:** corrigido na D347 (17/12/2026). Cancelar a guia nova nunca reativa a antiga. Teste: `server/tests/guiasPagas.test.ts` e `pagamentos.test.ts`.
 - **Sugestão:** em `cancelarEntrega`, devolver a anterior só se a entrega cancelada ainda era a válida (`substituidaEm` nulo). Se ela já tinha sido substituída, passar a cadeia adiante (`substituidaPorId` da anterior aponta para a sucessora) ou não mexer. Tirar o botão "Cancelar" de guia substituída, ou explicar o efeito.
 
 #### B-2 — "Confirmar recebimento" da rotina com as checagens fora da transação
@@ -692,6 +716,7 @@ Na API, a equipe ainda consegue verificar o pagamento de uma guia substituída (
 - **Onde:** `server/src/jobs/alertas.ts:71-74` x `server/src/modules/rotinas/cliente.service.ts:280`.
 - **Como reproduzir:** fiscal1@gcf.local publica duas guias para a Alfa vencendo em 2 dias. Em uma, financeiro@alfa.local confirma o recebimento sem informar pagamento (rotina vira RECEBIMENTO_CONFIRMADO); na outra, informa o pagamento sem confirmar recebimento. Rodar o job diário: o cliente é lembrado da guia paga e não da não paga; o painel do cliente mostra o contrário. Guia substituída também é lembrada.
 - **Gravidade:** crítico, o cliente recebe informação errada sobre guia e pode deixar de pagar a que falta.
+- **Situação:** corrigido na D350 (17/12/2026). O lembrete usa o critério de "Próximos prazos": guia publicada, válida e sem pagamento. Teste: `server/tests/lembreteVencimento.test.ts`.
 - **Sugestão:** usar o mesmo critério de "Próximos prazos" (tipo guia, não substituída, publicada, pagamento não informado), sem exigir rotina "Disponível".
 
 #### A-6 / E-25 — Empresa sem responsável, ninguém é avisado e o Gestor não acha mais o documento (mudou desde 10/12)

@@ -226,6 +226,8 @@ rotasRotinasInterno.post('/entregas/:id/disponibilizar', requireCap('entrega.pub
   if (!alvo) throw erro.naoEncontrado('Entrega não encontrada.');
   await execucao.carregarRotinaInterna(req, alvo.rotinaCompetenciaId);
   const r = await entregas.disponibilizarEntregas(req, { entregaIds: [String(req.params.id)] }, { confirmarSugestoes: d.confirmarSugestao });
+  // D345 — substituir uma guia paga: 409, com o motivo
+  if (r.disponibilizadas === 0 && r.ignoradas[0]?.codigo === 'GUIA_COM_PAGAMENTO') throw erro.conflito(r.ignoradas[0].motivo, 'GUIA_COM_PAGAMENTO');
   if (r.disponibilizadas === 0) throw erro.regra(r.ignoradas[0]?.motivo ?? 'Não foi possível disponibilizar a entrega.', 'NAO_DISPONIBILIZADA');
   res.json(r);
 });

@@ -67,9 +67,19 @@ export async function executarAlertasDiarios(dataHoje: Date = hoje()) {
   const nome = (r: { tipoRotina: { nome: string }; rotinaEmpresa: { descricao: string | null } }) => (r.rotinaEmpresa.descricao ? `${r.tipoRotina.nome} — ${r.rotinaEmpresa.descricao}` : r.tipoRotina.nome);
   const incluir = { tipoRotina: { select: { nome: true } }, rotinaEmpresa: { select: { descricao: true } }, competencia: true, empresa: { select: { razaoSocial: true, responsavelFiscalId: true } } } as const;
 
-  // ── Cliente: guias disponíveis (não confirmadas) com vencimento próximo ──
+  // ── Cliente: guias recebidas e NÃO pagas com vencimento próximo ──
+  // D350 (E-21) — o mesmo critério de "Próximos prazos" do Início: guia publicada ao cliente, válida (não cancelada nem
+  // substituída) e sem pagamento informado, confirmada ou não. Guia paga nunca entra. A guia anterior ao controle de
+  // pagamento (sem a informação) segue a regra antiga: só enquanto a rotina não teve o recebimento confirmado.
   const entregas = await prisma.entrega.findMany({
-    where: { canceladaEm: null, disponibilizadaEm: { not: null }, vencimento: { gte: dataHoje, lte: limite }, rotinaCompetencia: { status: 'DISPONIVEL' } },
+    where: {
+      tipo: 'GUIA',
+      canceladaEm: null,
+      substituidaEm: null,
+      disponibilizadaEm: { not: null },
+      vencimento: { gte: dataHoje, lte: limite },
+      OR: [{ controlePagamento: true, pagamentoStatus: 'NAO_INFORMADO' }, { controlePagamento: false, rotinaCompetencia: { status: 'DISPONIVEL' } }],
+    },
     include: { rotinaCompetencia: { include: incluir } },
   });
   const venc: Agrupado = new Map();

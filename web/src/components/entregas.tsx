@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { CheckCircle2, Circle, Send } from 'lucide-react';
+import { CheckCircle2, Circle, Lock, Send } from 'lucide-react';
 import { api, mensagemErro } from '../lib/api';
 import { formatarData, formatarDataHora, formatarMoeda, parseMoeda } from '../lib/formato';
 import { ROTULO_TIPO_ENTREGA, TIPOS_ENTREGA, type TipoEntrega } from '@shared/dominio';
+import { MENSAGEM_GUIA_COM_PAGAMENTO, guiaComPagamento } from '@shared/guias';
 import { Alerta, Botao, Campo, CampoSelect, Checkbox, Modal, cx, useToast } from './ui';
 
 export interface ResultadoDisponibilizacao {
@@ -101,29 +102,58 @@ export interface GuiaValida {
   id: string;
   titulo: string;
   vencimento: string | null;
+  /** D345 — guia com pagamento informado fica guardada: nunca é substituída */
+  pagamentoStatus?: string;
 }
 
-/** "Substituir a guia anterior" (marcado por padrão quando há uma guia válida). */
+/** D345 — só a guia sem pagamento informado pode ser substituída. */
+export const podeSubstituir = (g: GuiaValida) => !guiaComPagamento({ tipo: 'GUIA', pagamentoStatus: g.pagamentoStatus });
+
+/** Guia que a nova guia substitui por padrão: a primeira sem pagamento informado (D345). */
+export const guiaASubstituirPadrao = (guias: GuiaValida[], sugerida?: string | null) => {
+  const substituiveis = guias.filter(podeSubstituir);
+  return sugerida !== undefined ? (substituiveis.some((g) => g.id === sugerida) ? sugerida : null) : (substituiveis[0]?.id ?? null);
+};
+
+/**
+ * "Substituir a guia anterior" (marcado por padrão quando há uma guia válida sem pagamento).
+ * D345: guia com pagamento informado não aparece como opção; o motivo fica à vista e a nova guia entra ao lado dela.
+ */
 export function OpcaoSubstituirGuia({ guias, valor, aoMudar }: { guias: GuiaValida[]; valor: string | null; aoMudar: (id: string | null) => void }) {
   if (guias.length === 0) return null;
   const rotulo = (g: GuiaValida) => `${g.titulo}${g.vencimento ? ` (vencimento ${formatarData(g.vencimento)})` : ''}`;
+  const substituiveis = guias.filter(podeSubstituir);
+  const pagas = guias.filter((g) => !podeSubstituir(g));
   return (
-    <div className="rounded-lg border border-borda bg-superficie-elevada p-3 sm:col-span-2">
-      <Checkbox
-        rotulo={guias.length === 1 ? <>Substituir a guia anterior: <strong>{rotulo(guias[0])}</strong></> : 'Substituir uma guia anterior'}
-        checked={!!valor}
-        onChange={(e) => aoMudar(e.target.checked ? guias[0].id : null)}
-      />
-      {guias.length > 1 && valor && (
-        <select className="campo-input mt-2" aria-label="Guia a substituir" value={valor} onChange={(e) => aoMudar(e.target.value)}>
-          {guias.map((g) => (
-            <option key={g.id} value={g.id}>
-              {rotulo(g)}
-            </option>
-          ))}
-        </select>
+    <div className="rounded-lg border border-borda bg-superficie-elevada p-3 sm:col-span-2" data-testid="opcao-substituir-guia">
+      {substituiveis.length > 0 && (
+        <>
+          <Checkbox
+            rotulo={substituiveis.length === 1 ? <>Substituir a guia anterior: <strong>{rotulo(substituiveis[0])}</strong></> : 'Substituir uma guia anterior'}
+            checked={!!valor}
+            onChange={(e) => aoMudar(e.target.checked ? substituiveis[0].id : null)}
+          />
+          {substituiveis.length > 1 && valor && (
+            <select className="campo-input mt-2" aria-label="Guia a substituir" value={valor} onChange={(e) => aoMudar(e.target.value)}>
+              {substituiveis.map((g) => (
+                <option key={g.id} value={g.id}>
+                  {rotulo(g)}
+                </option>
+              ))}
+            </select>
+          )}
+          <p className="mt-1 text-xs text-texto-secundario">A guia anterior fica no histórico como “substituída” (nunca é apagada) e deixa de aparecer como a guia válida para o cliente. Pedidos de nova guia são atendidos.</p>
+        </>
       )}
-      <p className="mt-1 text-xs text-texto-secundario">A guia anterior fica no histórico como “substituída” (nunca é apagada) e deixa de aparecer como a guia válida para o cliente. Pedidos de nova guia são atendidos.</p>
+      {pagas.length > 0 && (
+        <div className={cx('text-xs text-texto-secundario', substituiveis.length > 0 && 'mt-2 border-t border-borda pt-2')} data-testid="guias-pagas-nao-substituiveis">
+          <p className="flex items-start gap-1.5 font-medium text-texto">
+            <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+            {MENSAGEM_GUIA_COM_PAGAMENTO}: {pagas.map((g) => `“${rotulo(g)}”`).join(', ')}.
+          </p>
+          <p className="mt-0.5">Ela fica guardada e não pode ser substituída. Esta guia é publicada ao lado dela, como guia complementar (para cobrar um valor a mais).</p>
+        </div>
+      )}
     </div>
   );
 }
@@ -136,7 +166,8 @@ export function ModalDisponibilizarEntrega({ entrega, guiasValidas = [], aoFecha
     valor: entrega.valorCentavos !== null ? (entrega.valorCentavos / 100).toFixed(2).replace('.', ',') : '',
     vencimento: entrega.vencimento?.slice(0, 10) ?? '',
   });
-  const [substitui, setSubstitui] = useState<string | null>(entrega.substituiEntregaId ?? null);
+  // D345: a sugestão da importação vale só enquanto a guia anterior continua sem pagamento informado
+  const [substitui, setSubstitui] = useState<string | null>(guiaASubstituirPadrao(guiasValidas, entrega.substituiEntregaId ?? null));
   const toast = useToast();
   const m = useMutation({
     mutationFn: async () => {
