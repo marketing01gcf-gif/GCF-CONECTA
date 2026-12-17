@@ -4,7 +4,8 @@ import { Check, FilePlus2, MessageSquareWarning } from 'lucide-react';
 import { api, mensagemErro } from '../../../lib/api';
 import { useAuth } from '../../../auth/AuthContext';
 import { formatarData, formatarDataHora } from '../../../lib/formato';
-import { Alerta, Badge, Botao, Campo, CampoSelect, CampoTexto, Cartao, Checkbox, EstadoVazio, Modal, useToast } from '../../../components/ui';
+import { Alerta, Badge, Botao, Campo, CampoSelect, CampoTexto, Cartao, Checkbox, cx, EstadoVazio, Modal, useToast } from '../../../components/ui';
+import { useCelularDaEquipe } from '../../../lib/celularDaEquipe';
 import { BadgeStatusSolicitacao } from '../../../components/status';
 import { AcoesArquivo, type ArquivoInfo } from '../../../components/arquivos';
 import { LeituraClienteItem } from '../../../components/leituraCliente';
@@ -33,12 +34,23 @@ export function useTiposDocumento() {
 }
 
 /** Documentos solicitados de uma rotina (tela de execução). */
-export function SolicitacoesRotina({ rotina }: { rotina: DetalheInterno & { solicitacoes?: SolicitacaoInterna[] } }) {
+export function SolicitacoesRotina({
+  rotina,
+  pedido,
+}: {
+  rotina: DetalheInterno & { solicitacoes?: SolicitacaoInterna[] };
+  /** D343 — quem controla a janela "Pedir documento" (no celular, ela também abre pela folha "Ações da rotina") */
+  pedido?: { aberto: boolean; mudar: (aberto: boolean) => void };
+}) {
   const { tem } = useAuth();
   const qc = useQueryClient();
   const toast = useToast();
   const [complemento, setComplemento] = useState<SolicitacaoInterna | null>(null);
-  const [nova, setNova] = useState(false);
+  const [novaInterna, setNovaInterna] = useState(false);
+  const nova = pedido ? pedido.aberto : novaInterna;
+  const setNova = pedido ? pedido.mudar : setNovaInterna;
+  // D343 — no celular da equipe, "Aceitar" e "Pedir complemento" são botões grandes, que dividem a largura do cartão
+  const celular = useCelularDaEquipe();
   const sols = rotina.solicitacoes ?? [];
   const pode = rotina.podeOperar && tem('documento.analisar');
   const aceitar = useMutation({
@@ -100,7 +112,7 @@ export function SolicitacoesRotina({ rotina }: { rotina: DetalheInterno & { soli
                 </ul>
               )}
               {pode && (
-                <div className="mt-2 flex flex-wrap gap-2">
+                <div className={cx('mt-2 flex flex-wrap gap-2', celular && '[&>button]:min-h-11 [&>button]:flex-1 [&>button]:text-sm')} data-testid="acoes-pedido">
                   {s.status === 'EM_ANALISE' && (
                     <Botao tamanho="sm" variante="sucesso" icone={<Check className="h-3.5 w-3.5" />} onClick={() => aceitar.mutate({ id: s.id, foraPortal: false })}>
                       Aceitar

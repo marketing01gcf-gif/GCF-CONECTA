@@ -32,7 +32,7 @@ const CHAVE_AGRUPAR = 'gcf:painel:agrupar';
 /** D266 — painel de filtros aberto ou fechado (começa fechado) */
 const CHAVE_FILTROS = 'gcf:painel:filtros';
 
-/** D337 — o que fica na folha de filtros do celular da gestão (a busca e os cartões de situação ficam na tela) */
+/** D337 / D341 — o que fica na folha de filtros do celular da equipe (a busca e os cartões de situação ficam na tela) */
 const NA_FOLHA = ['responsavelId', 'tipoRotinaId', 'regime', 'atrasadas', 'minhaCarteira', 'documentoNaoLocalizado', 'comDivergencia', 'proximasDaRecomendada', 'naoLidasCliente', 'semMovimento', 'prazoDias', 'ordenar'] as const;
 type CampoDaFolha = (typeof NA_FOLHA)[number] | 'agrupar';
 
@@ -224,7 +224,7 @@ export function Painel() {
   );
   const seletorResponsavel = veTudo && <FiltroResponsavel valor={f.responsavelId} aoMudar={(id) => definir({ responsavelId: id })} />;
 
-  // D337 — celular da gestão: a busca e "Filtros (n)" na mesma linha; o resto numa folha que sobe de baixo e só vale no
+  // D337 / D341 — celular da equipe: a busca e "Filtros (n)" na mesma linha; o resto numa folha que sobe de baixo e só vale no
   // "Aplicar". Os cartões de situação continuam sendo o filtro rápido, fora da folha. "Agrupar por empresa" vai junto.
   const valoresDaFolha = {
     ...(Object.fromEntries(NA_FOLHA.map((k) => [k, f[k]])) as Record<(typeof NA_FOLHA)[number], string>),
@@ -350,9 +350,11 @@ export function Painel() {
 
       {/* D267 — 10 cartões = os atalhos de situação (cada status tem o seu; o filtro "Status" saiu por repetir os cartões).
           2 por linha no celular, 3 no tablet/notebook pequeno, 5 do notebook em diante. */}
-      {!r && gestao && isLoading && <EsqueletoIndicadores n={6} className="mb-14 grid grid-cols-2 gap-2 md:grid-cols-3" />}
-      {r && gestao && <SituacoesGestao r={r} ativo={ativo} f={f} filtroRapido={filtroRapido} outrasAbertas={outrasSituacoes} alternarOutras={alternarOutras} />}
-      {r && !gestao && (
+      {/* D343 — no celular, o Fiscal vê as situações como a gestão: 6 à vista e as outras em "Ver mais situações" (o total
+          de empresas e rotinas fica no topo da lista) */}
+      {!r && (gestao || celular) && isLoading && <EsqueletoIndicadores n={6} className="mb-14 grid grid-cols-2 gap-2 md:grid-cols-3" />}
+      {r && (gestao || celular) && <SituacoesGestao r={r} ativo={ativo} f={f} filtroRapido={filtroRapido} outrasAbertas={outrasSituacoes} alternarOutras={alternarOutras} />}
+      {r && !gestao && !celular && (
         <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5" data-testid="cartoes-painel">
           <CartaoIndicador rotulo="Empresas" valor={r.empresas} apoio={`${r.rotinas} rotinas`} cor="cinza" ativo={!f.status && !f.atrasadas && !f.aguardandoCliente && !f.novosArquivos && !f.prontoParaEnvio && !f.reconciliacao} aoClicar={() => filtroRapido({})} ajuda="Total de empresas com rotinas na competência (limpa os filtros de situação)" />
           <CartaoIndicador rotulo="Docs pendentes" valor={ps.AGUARDANDO_CLIENTE ?? 0} apoio="esperando o cliente" cor="ambar" ativo={ativo({ status: 'AGUARDANDO_CLIENTE' }) || f.aguardandoCliente === 'true'} aoClicar={() => filtroRapido({ status: 'AGUARDANDO_CLIENTE' })} />
@@ -530,7 +532,7 @@ export function Painel() {
                 selecaoRotinas={podeDisponibilizar ? { selecionadas, alternar: alternarSelecao } : undefined}
                 acoes={podeDisponibilizar && prontas.length > 0 && <Checkbox rotulo={rotuloSelecionarPagina} {...selecionarPagina} />}
                 titulo={
-                  gestao ? (
+                  gestao || celular ? (
                     <span className="text-sm text-texto-secundario" data-testid="total-painel">
                       {data.totalEmpresas ?? 0} empresa(s) · {data.total} rotina(s)
                     </span>

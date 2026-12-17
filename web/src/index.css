@@ -803,6 +803,24 @@ html[data-tema='claro'] .selo-logo {
 [data-area='gestao'] [role='tab'] {
   flex-shrink: 0;
 }
+/*
+ * D343 — barra de ações da rotina no celular de quem trabalha nela: presa embaixo, logo acima da barra de navegação, com
+ * folga para o botão do meio (que sobe 1.25rem). Deitado, fica no fim da página, para sobrar tela.
+ */
+.acoes-rotina {
+  bottom: calc(var(--altura-barra-inferior) + env(safe-area-inset-bottom, 0px));
+  padding-bottom: 1.75rem;
+}
+/* Botão grande (48 px), para o polegar: vale sobre a altura mínima de toque de todos os botões (44 px) */
+.botao-grande {
+  min-height: 3rem;
+}
+@media (max-height: 480px) {
+  .acoes-rotina {
+    position: static;
+    padding-bottom: 0.5rem;
+  }
+}
 /* D341 — os mesmos ajustes no celular do Fiscal (no computador e no tablet, as telas dele não mudam) */
 @media (max-width: 767.98px) {
   [data-equipe] .cabecalho-fixo {

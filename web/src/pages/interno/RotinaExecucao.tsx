@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Ban, Lock, Send, ShieldCheck, TriangleAlert, Upload } from 'lucide-react';
+import { ArrowLeft, Ban, CalendarClock, FilePlus2, Lock, MoreHorizontal, Play, Send, ShieldCheck, TriangleAlert, Undo2, Upload, X } from 'lucide-react';
 import { api, mensagemErro } from '../../lib/api';
 import { useAuth } from '../../auth/AuthContext';
 import { formatarCnpj, formatarData, formatarDataHora, formatarMoeda, parseMoeda } from '../../lib/formato';
 import { ROTULO_ORIGEM_DATA_RECOMENDADA, ROTULO_STATUS_ROTINA, ROTULO_TIPO_ENTREGA, TIPOS_ENTREGA, type AlertaVencimento, type StatusRotina, type TipoEntrega } from '@shared/dominio';
 import { ROTULO_ETAPA, type Etapa } from '@shared/etapa';
-import { Alerta, Badge, Botao, CabecalhoPagina, Campo, CampoSelect, CampoTexto, Cartao, Carregando, Checkbox, EstadoErro, EstadoVazio, ItemDefinicao, Modal, SemMoldura, TabelaResponsiva, useToast } from '../../components/ui';
+import { Alerta, Badge, Botao, CabecalhoPagina, Campo, CampoSelect, CampoTexto, Cartao, Carregando, Checkbox, cx, EstadoErro, EstadoVazio, Gaveta, ItemDefinicao, Modal, SemMoldura, TabelaResponsiva, useToast } from '../../components/ui';
 import { BadgeAtrasada, BadgeEtapa, BadgeEvidencia, BadgeSituacaoGestor, BadgeStatusRotina } from '../../components/status';
 import { CartaoMovimentoRotina, type MovimentoCompetenciaInfo } from '../../components/movimento';
 import { LinhaDoTempoEntrega, ModalDisponibilizarEntrega, OpcaoSubstituirGuia, type EntregaPronta, type GuiaValida, type RastreioEntrega } from '../../components/entregas';
@@ -101,6 +101,9 @@ export function RotinaExecucao() {
   const gestor = usePerfilGestor();
   const celular = useCelularDaEquipe();
   const [maisDados, alternarMaisDados] = useRecolhida('rotina-dados');
+  // D343 — celular do Fiscal: a folha "Ações da rotina" e o "Pedir documento" aberto por ela
+  const [acoesAbertas, setAcoesAbertas] = useState(false);
+  const [pedirDocumento, setPedirDocumento] = useState(false);
   const chaveQuery = ['interno', 'rotina', id];
   const { data: r, isLoading, error, refetch } = useQuery({ queryKey: chaveQuery, queryFn: () => api.get<DetalheInterno>(`/interno/rotinas/${id}`) });
   const equipe = useEquipe();
@@ -158,6 +161,20 @@ export function RotinaExecucao() {
   );
   const guiasValidas: GuiaValida[] = r.entregas.filter((e) => e.tipo === 'GUIA' && e.disponibilizadaEm && !e.canceladaEm && !e.substituidaEm);
 
+  // D343 — celular de quem trabalha na rotina (Fiscal e Administrador fora da gestão): as ações ficam numa barra presa
+  // embaixo, perto do polegar — a principal à mostra e as outras na folha "Ações da rotina", todas em botões grandes. O
+  // cartão "Andamento" sai da página (o que ele tinha está na folha).
+  const avancos = podeMudarStatus ? r.transicoes.filter((t) => !t.retrocesso) : [];
+  const rotuloAvanco = (t: Transicao) => (t.para === 'EM_ANDAMENTO' ? 'Iniciar apuração' : `Mover para "${t.rotulo}"`);
+  const podePedirDocumento = r.podeOperar && tem('documento.solicitar');
+  const acoesNoPolegar = celular && !gestao && r.podeOperar;
+  const avancoPrincipal = avancos.find((t) => t.para === 'EM_ANDAMENTO') ?? avancos[0];
+  const daFolha = (acao: () => void) => () => {
+    setAcoesAbertas(false);
+    acao();
+  };
+  const botaoDaFolha = 'botao-grande w-full text-base';
+
   return (
     <>
       <CabecalhoPagina
@@ -210,7 +227,7 @@ export function RotinaExecucao() {
 
       <div className="grid gap-5 lg:grid-cols-3">
         <div className="space-y-5 lg:col-span-2">
-          {podeMudarStatus && r.transicoes.length > (gestao ? retrocessos.length : 0) && (
+          {!acoesNoPolegar && podeMudarStatus && r.transicoes.length > (gestao ? retrocessos.length : 0) && (
             <Cartao titulo="Andamento">
               <div className="flex flex-wrap gap-2">
                 {r.transicoes
@@ -235,13 +252,13 @@ export function RotinaExecucao() {
               {r.status === 'AGUARDANDO_CLIENTE' && <p className="mt-3 text-xs text-texto-secundario">A rotina avança sozinha para “Documentos em análise” quando o cliente envia todos os documentos obrigatórios.</p>}
             </Cartao>
           )}
-          {r.podeOperar && !r.transicoes.length && podePublicar && !gestao && (
+          {!acoesNoPolegar && r.podeOperar && !r.transicoes.length && podePublicar && !gestao && (
             <Botao variante="sucesso" icone={<Upload className="h-4 w-4" />} onClick={() => setPublicar(true)}>
               Publicar entrega
             </Botao>
           )}
 
-          <SolicitacoesRotina rotina={r} />
+          <SolicitacoesRotina rotina={r} pedido={{ aberto: pedirDocumento, mudar: setPedirDocumento }} />
 
           <Cartao
             titulo="Entregas"
@@ -309,7 +326,8 @@ export function RotinaExecucao() {
                         <ResumoLeitura json={e.leituraDocumento} />
                         <LeituraClienteItem itemId={e.id} leituras={r.leiturasCliente} />
                       </div>
-                      <div className="flex gap-1">
+                      {/* D343 — no celular da equipe, os botões de cada entrega numa linha própria, dividindo a largura */}
+                      <div className={celular ? 'flex w-full flex-wrap gap-2 [&>*]:flex-auto [&_button]:min-h-11 [&_button]:w-full [&_button]:text-sm' : 'flex gap-1'}>
                         {e.aguardandoConferencia && r.podeOperar && tem('entrega.publicar') && (
                           <Link to={`/interno/conferencia?aba=guias&rotina=${r.id}`}>
                             <Botao tamanho="sm" variante="sucesso" icone={<ShieldCheck className="h-3.5 w-3.5" />}>
@@ -474,6 +492,72 @@ export function RotinaExecucao() {
           </SecaoRecolhida>
         </GrupoDeSecoes>
       )}
+
+      {acoesNoPolegar && (
+        <div className="acoes-rotina sticky z-20 -mx-3 mt-5 flex gap-2 border-t border-borda bg-barra px-3 pt-2 sm:-mx-6 sm:px-6" data-testid="acoes-rotina">
+          {avancoPrincipal ? (
+            <Botao className="botao-grande min-w-0 flex-1 text-base" icone={<Play className="h-4 w-4" />} onClick={() => setTransicao(avancoPrincipal)} data-testid="acao-principal-rotina">
+              {rotuloAvanco(avancoPrincipal)}
+            </Botao>
+          ) : (
+            podePublicar && (
+              <Botao variante="sucesso" className="botao-grande min-w-0 flex-1 text-base" icone={<Upload className="h-4 w-4" />} onClick={() => setPublicar(true)} data-testid="acao-principal-rotina">
+                Publicar entrega
+              </Botao>
+            )
+          )}
+          <Botao
+            variante="secundario"
+            className={cx('botao-grande text-base', avancoPrincipal || podePublicar ? 'shrink-0' : 'flex-1')}
+            icone={<MoreHorizontal className="h-4 w-4" />}
+            onClick={() => setAcoesAbertas(true)}
+            aria-haspopup="dialog"
+            aria-expanded={acoesAbertas}
+            data-testid="abrir-acoes-rotina"
+          >
+            Ações
+          </Botao>
+        </div>
+      )}
+      <Gaveta aberto={acoesAbertas} aoFechar={() => setAcoesAbertas(false)} rotulo="Ações da rotina" lado="baixo" testid="folha-acoes-rotina">
+        <header className="flex shrink-0 items-center justify-between gap-2 border-b border-borda py-1 pr-1.5 pl-4">
+          <h2 className="titulo-secao">Ações da rotina</h2>
+          <button type="button" onClick={() => setAcoesAbertas(false)} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-texto-secundario hover:bg-superficie-elevada hover:text-texto" aria-label="Fechar">
+            <X className="h-5 w-5" aria-hidden />
+          </button>
+        </header>
+        <div className="space-y-2 px-4 py-3">
+          {avancos.map((t) => (
+            <Botao key={t.para} className={botaoDaFolha} icone={<Play className="h-4 w-4" />} onClick={daFolha(() => setTransicao(t))}>
+              {rotuloAvanco(t)}
+            </Botao>
+          ))}
+          {podePublicar && (
+            <Botao variante="sucesso" className={botaoDaFolha} icone={<Upload className="h-4 w-4" />} onClick={daFolha(() => setPublicar(true))}>
+              Publicar entrega
+            </Botao>
+          )}
+          {podePedirDocumento && (
+            <Botao variante="secundario" className={botaoDaFolha} icone={<FilePlus2 className="h-4 w-4" />} onClick={daFolha(() => setPedirDocumento(true))}>
+              Pedir documento
+            </Botao>
+          )}
+          <Botao variante="secundario" className={botaoDaFolha} icone={<CalendarClock className="h-4 w-4" />} onClick={daFolha(() => setEditarDatas(true))}>
+            Editar datas
+          </Botao>
+          {podeMudarStatus && retrocessos.length > 0 && (
+            <div className="space-y-2 border-t border-borda pt-3" data-testid="folha-retroceder">
+              <p className="rotulo">Reabrir / retroceder (exige justificativa)</p>
+              {retrocessos.map((t) => (
+                <Botao key={t.para} variante="secundario" className={botaoDaFolha} icone={<Undo2 className="h-4 w-4" />} onClick={daFolha(() => setTransicao(t))}>
+                  {t.rotulo}
+                </Botao>
+              ))}
+            </div>
+          )}
+          {r.status === 'AGUARDANDO_CLIENTE' && <p className="text-xs text-texto-secundario">A rotina avança sozinha para “Documentos em análise” quando o cliente envia todos os documentos obrigatórios.</p>}
+        </div>
+      </Gaveta>
 
       {transicao && <ModalTransicao rotinaId={r.id} transicao={transicao} aoFechar={() => setTransicao(null)} aoConcluir={atualizar} />}
       {publicar && <ModalPublicar rotina={r} guiasValidas={guiasValidas} aoFechar={() => setPublicar(false)} aoConcluir={() => refetch()} />}

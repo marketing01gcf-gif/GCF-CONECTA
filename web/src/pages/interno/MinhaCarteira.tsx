@@ -8,6 +8,10 @@ import { formatarData, formatarDataHora, formatarMoeda } from '../../lib/formato
 import { CabecalhoPagina, Carregando, Cartao, EstadoErro, classeBotao } from '../../components/ui';
 import { BadgeGravidade, rotuloTipoDivergencia } from '../../components/divergencias';
 import { Vencimentos } from '../../components/vencimentos';
+import { useCelularDaEquipe } from '../../lib/celularDaEquipe';
+
+/** Os títulos das seções, na ordem da tela (o esqueleto do celular usa os mesmos, para ter a mesma altura) */
+const TITULOS_SECOES = ['Guias para conferir', 'Divergências abertas', 'Documentos para analisar', 'Aguardando o cliente', 'Pagamentos informados para conferir', 'Pedidos de nova guia'];
 
 interface Ref {
   id: string;
@@ -65,6 +69,28 @@ export function MinhaCarteira() {
       return nova;
     });
   };
+  // D341 — no celular, enquanto carrega: o título já no topo, os números e a lista no lugar e as seções com os nomes
+  // (a tela não pula quando os dados chegam). No computador e no tablet, como antes.
+  const celular = useCelularDaEquipe();
+  if (isLoading && celular)
+    return (
+      <>
+        <CabecalhoPagina titulo="Minhas atividades" />
+        <Vencimentos escopo="carteira" />
+        <div className="flex min-w-0 flex-col gap-3" role="status" aria-busy="true" data-testid="carregando">
+          <span className="sr-only">Carregando...</span>
+          {TITULOS_SECOES.map((titulo) => (
+            <Cartao key={titulo} semPadding className="min-w-0">
+              <p className="titulo-secao flex min-h-11 items-center gap-2 px-4 py-2 text-texto-secundario" aria-hidden>
+                <span className="min-w-0 break-words">
+                  {titulo} <span className="esqueleto inline-block h-3 w-6 align-middle" />
+                </span>
+              </p>
+            </Cartao>
+          ))}
+        </div>
+      </>
+    );
   if (isLoading) return <Carregando />;
   if (error || !data) return <EstadoErro erro={error} tentarNovamente={refetch} />;
   const d = data;
