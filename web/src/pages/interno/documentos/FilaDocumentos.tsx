@@ -16,7 +16,8 @@ import { AcoesArquivo, type ArquivoInfo } from '../../../components/arquivos';
 import { useGestao } from '../../../components/verMais';
 import { useAuth } from '../../../auth/AuthContext';
 import { regimeDaUrl } from '../Empresas';
-import { FiltrosEmUso, type FiltroEmUso } from '../../../components/filtros';
+import { FiltrosEmFolha, FiltrosEmUso, ItemDaFolha, type FiltroEmUso } from '../../../components/filtros';
+import { useCelularDaEquipe } from '../../../lib/celularDaEquipe';
 import { competenciaDaUrl, DocumentosPorTributacao } from './DocumentosPorTributacao';
 
 interface ItemFila {
@@ -114,6 +115,7 @@ export function FilaDocumentos() {
   const [busca, setBusca] = useBuscaNaUrl(gestao);
   const buscaFeita = useAtraso(busca);
   const telaLarga = useTelaLarga();
+  const celular = useCelularDaEquipe();
   const docNaUrl = sp.get('doc');
   const [pagina, setPagina] = useState(1);
   const [selecionado, setSelecionado] = useState<string | null>(docNaUrl);
@@ -218,6 +220,43 @@ export function FilaDocumentos() {
         <DocumentosPorTributacao aoAbrirFila={() => mudarBusca('')} />
       ) : (
         <>
+          {/* D342 — celular da equipe: a busca e "Filtros (n)" na mesma linha; tributação, competência e "Somente minha
+              carteira" numa folha que só vale no "Aplicar" */}
+          {celular ? (
+            <FiltrosEmFolha
+              valores={{ regime, competencia, minhaCarteira: minha ? 'true' : '' }}
+              vazio={{ regime: '', competencia: '', minhaCarteira: '' }}
+              ativos={filtrosEmUso.filter((x) => x.chave !== 'busca').length}
+              aoAplicar={(v) => definir({ regime: v.regime, competencia: v.competencia, minhaCarteira: veTudo ? v.minhaCarteira : '' })}
+              aoLado={<BuscaEmpresas className="w-full" placeholder="Nome, CNPJ ou nº" valor={busca} aoMudar={mudarBusca} />}
+            >
+              {(v, mudar) => (
+                <>
+                  <ItemDaFolha rotulo="Tributação">
+                    <select className="campo-input" value={v.regime} onChange={(e) => mudar({ regime: e.target.value })}>
+                      <option value="">Todas as tributações</option>
+                      {REGIMES.map((r) => (
+                        <option key={r} value={r}>
+                          {ROTULO_REGIME[r]}
+                        </option>
+                      ))}
+                    </select>
+                  </ItemDaFolha>
+                  <ItemDaFolha rotulo="Competência">
+                    <select className="campo-input" value={v.competencia} onChange={(e) => mudar({ competencia: e.target.value })}>
+                      <option value="">Todas as competências</option>
+                      <OpcoesCompetencia lista={competencias.data} />
+                    </select>
+                  </ItemDaFolha>
+                  {veTudo && (
+                    <div className="border-t border-borda pt-1">
+                      <Checkbox rotulo="Somente minha carteira" checked={v.minhaCarteira === 'true'} onChange={(e) => mudar({ minhaCarteira: e.target.checked ? 'true' : '' })} />
+                    </div>
+                  )}
+                </>
+              )}
+            </FiltrosEmFolha>
+          ) : (
           <PainelFiltros
             ativos={(gestao ? filtrosEmUso.filter((x) => x.chave === 'minhaCarteira') : filtrosEmUso).length}
             className="mb-3"
@@ -245,6 +284,7 @@ export function FilaDocumentos() {
               </div>
             )}
           </PainelFiltros>
+          )}
           <FiltrosEmUso filtros={filtrosEmUso} limparTodos={limparFiltros} />
           {isLoading ? (
             <Carregando />

@@ -14,7 +14,9 @@ import { BadgeGravidade, ModalResolverDivergencia, rotuloTipoDivergencia, type D
 import { CartaoIndicador } from '../../components/indicador';
 import { BuscaEmpresas } from '../../components/busca';
 import { OpcoesCompetencia } from '../../components/situacaoCompetencia';
-import { FiltroResponsavel } from '../../components/filtroResponsavel';
+import { FiltroResponsavel, nomeDoResponsavel, useEmpresasPorResponsavel } from '../../components/filtroResponsavel';
+import { FiltrosEmFolha, FiltrosEmUso, ItemDaFolha } from '../../components/filtros';
+import { useCelularDaEquipe } from '../../lib/celularDaEquipe';
 import { useBuscaNaUrl } from '../../lib/buscaNaUrl';
 
 interface Resposta extends Paginado<Divergencia> {
@@ -52,7 +54,9 @@ export function Divergencias() {
   const minhaCarteira = veTudo && f.minhaCarteira === 'true';
   const competencias = useCompetencias();
   const gestao = useGestao();
+  const celular = useCelularDaEquipe();
   const porPagina = gestao ? 15 : 30;
+  const porResponsavel = useEmpresasPorResponsavel('true', celular && veTudo && !!f.responsavelId);
   const { data, isLoading, error, refetch, isFetching } = useQuery({
     queryKey: ['interno', 'divergencias', f, minhaCarteira, pagina],
     queryFn: () => api.get<Resposta>(`/interno/divergencias${qs({ ...f, status, minhaCarteira: minhaCarteira ? 'true' : '', pagina, porPagina })}`),
@@ -97,6 +101,56 @@ export function Divergencias() {
     </select>
   );
 
+  // D342 — celular da equipe: a busca e "Filtros (n)" na mesma linha; tipo, competência e (para quem vê tudo) responsável
+  // e "Somente minha carteira" numa folha que só vale no "Aplicar". O que está em uso aparece logo abaixo, removível.
+  const NOME_TIPO = ROTULO_TIPO_DIVERGENCIA as Record<string, string>;
+  const filtrosEmUso = [
+    ...(f.tipo ? [{ chave: 'tipo', rotulo: `Tipo: ${NOME_TIPO[f.tipo] ?? f.tipo}`, limpar: () => definir({ tipo: '' }) }] : []),
+    ...(f.competencia ? [{ chave: 'competencia', rotulo: `Competência: ${f.competencia.slice(5)}/${f.competencia.slice(0, 4)}`, limpar: () => definir({ competencia: '' }) }] : []),
+    ...(veTudo && f.responsavelId ? [{ chave: 'responsavelId', rotulo: `Responsável: ${nomeDoResponsavel(porResponsavel.data, f.responsavelId)}`, limpar: () => definir({ responsavelId: '' }) }] : []),
+    ...(minhaCarteira ? [{ chave: 'minhaCarteira', rotulo: 'Somente minha carteira', limpar: () => definir({ minhaCarteira: '' }) }] : []),
+  ];
+  const folha = (
+    <FiltrosEmFolha
+      valores={{ tipo: f.tipo, competencia: f.competencia, responsavelId: veTudo ? f.responsavelId : '', minhaCarteira: minhaCarteira ? 'true' : '' }}
+      vazio={{ tipo: '', competencia: '', responsavelId: '', minhaCarteira: '' }}
+      ativos={filtrosEmUso.length}
+      aoAplicar={(v) => definir({ tipo: v.tipo, competencia: v.competencia, responsavelId: veTudo ? v.responsavelId : '', minhaCarteira: veTudo ? v.minhaCarteira : '' })}
+      aoLado={campoBusca}
+    >
+      {(v, mudar) => (
+        <>
+          <ItemDaFolha rotulo="Tipo">
+            <select className="campo-input" value={v.tipo} onChange={(e) => mudar({ tipo: e.target.value })}>
+              <option value="">Todos os tipos</option>
+              {TIPOS_DIVERGENCIA.map((t) => (
+                <option key={t} value={t}>
+                  {ROTULO_TIPO_DIVERGENCIA[t]} {data?.resumo.porTipo[t] ? `(${data.resumo.porTipo[t]})` : ''}
+                </option>
+              ))}
+            </select>
+          </ItemDaFolha>
+          <ItemDaFolha rotulo="Competência">
+            <select className="campo-input" value={v.competencia} onChange={(e) => mudar({ competencia: e.target.value })}>
+              <option value="">Todas as competências</option>
+              <OpcoesCompetencia lista={competencias.data} />
+            </select>
+          </ItemDaFolha>
+          {veTudo && (
+            <>
+              <ItemDaFolha rotulo="Responsável">
+                <FiltroResponsavel valor={v.responsavelId} aoMudar={(id) => mudar({ responsavelId: id })} />
+              </ItemDaFolha>
+              <div className="border-t border-borda pt-1">
+                <Checkbox rotulo="Somente minha carteira" checked={v.minhaCarteira === 'true'} onChange={(e) => mudar({ minhaCarteira: e.target.checked ? 'true' : '' })} />
+              </div>
+            </>
+          )}
+        </>
+      )}
+    </FiltrosEmFolha>
+  );
+
   return (
     <>
       <CabecalhoPagina
@@ -111,12 +165,14 @@ export function Divergencias() {
         ativa={status}
         aoMudar={(s) => definir({ status: s === 'RESOLVIDA' ? 'RESOLVIDA' : '' })}
       />
-      <div className={gestao ? 'mb-4 grid grid-cols-2 gap-2 sm:grid-cols-3 max-sm:[&>:first-child]:col-span-2' : 'mb-4 grid gap-3 sm:grid-cols-3 md:max-w-2xl'}>
+      <div className={gestao || celular ? 'mb-4 grid grid-cols-2 gap-2 sm:grid-cols-3 max-sm:[&>:first-child]:col-span-2' : 'mb-4 grid gap-3 sm:grid-cols-3 md:max-w-2xl'}>
         <CartaoIndicador rotulo="Críticas" valor={g.CRITICA ?? 0} cor="vermelho" ativo={f.gravidade === 'CRITICA'} aoClicar={() => definir({ gravidade: f.gravidade === 'CRITICA' ? '' : 'CRITICA' })} />
         <CartaoIndicador rotulo="Atenção" valor={g.ATENCAO ?? 0} cor="ambar" ativo={f.gravidade === 'ATENCAO'} aoClicar={() => definir({ gravidade: f.gravidade === 'ATENCAO' ? '' : 'ATENCAO' })} />
         <CartaoIndicador rotulo="Informativas" valor={g.INFORMATIVA ?? 0} cor="azul" ativo={f.gravidade === 'INFORMATIVA'} aoClicar={() => definir({ gravidade: f.gravidade === 'INFORMATIVA' ? '' : 'INFORMATIVA' })} />
       </div>
-      {gestao && (
+      {celular && folha}
+      {celular && <FiltrosEmUso filtros={filtrosEmUso} limparTodos={() => definir({ tipo: '', competencia: '', responsavelId: '', minhaCarteira: '' })} />}
+      {gestao && !celular && (
         <PainelFiltros
           ativos={(f.competencia ? 1 : 0) + (minhaCarteira ? 1 : 0)}
           className="mb-3"
@@ -138,7 +194,7 @@ export function Divergencias() {
           </div>
         </PainelFiltros>
       )}
-      {!gestao && (
+      {!gestao && !celular && (
         <div className="mb-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
           {campoBusca}
           {seletorTipo}

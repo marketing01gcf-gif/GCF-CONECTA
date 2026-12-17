@@ -10,6 +10,8 @@ import { useCompetencias, chave } from '../../lib/competencias';
 import type { Paginado } from '../../lib/tipos';
 import { Abas, Alerta, Badge, Botao, CabecalhoPagina, Campo, CampoSelect, CampoTexto, Carregando, Checkbox, EstadoErro, EstadoVazio, Modal, Paginacao, PainelFiltros, TabelaResponsiva, useToast } from '../../components/ui';
 import { useGestao } from '../../components/verMais';
+import { FiltrosEmFolha, FiltrosEmUso, ItemDaFolha } from '../../components/filtros';
+import { useCelularDaEquipe } from '../../lib/celularDaEquipe';
 import type { EmpresaInterna } from './Empresas';
 
 export interface ItemConferencia {
@@ -43,6 +45,7 @@ type Param = (typeof PARAMS)[number];
 export function Conferencia() {
   const { tem } = useAuth();
   const gestao = useGestao();
+  const celular = useCelularDaEquipe();
   const [sp, setSp] = useSearchParams();
   const [pagina, setPagina] = useState(1);
   const [acao, setAcao] = useState<{ tipo: 'vincular' | 'descartar'; item: ItemConferencia } | null>(null);
@@ -130,7 +133,57 @@ export function Conferencia() {
         ativa={status}
         aoMudar={(s) => definir({ status: s === 'RESOLVIDO' ? 'RESOLVIDO' : '' })}
       />
-      {gestao ? (
+      {/* D342 — celular da equipe: a busca e "Filtros (n)" na mesma linha; origem, motivo e (para quem vê tudo) "Somente minha
+          carteira" numa folha que só vale no "Aplicar"; o que está em uso aparece logo abaixo, removível */}
+      {celular ? (
+        <>
+          <FiltrosEmFolha
+            valores={{ origem: f.origem, motivo: f.motivo, minhaCarteira: minhaCarteira ? 'true' : '' }}
+            vazio={{ origem: '', motivo: '', minhaCarteira: '' }}
+            ativos={(f.origem ? 1 : 0) + (f.motivo ? 1 : 0) + (minhaCarteira ? 1 : 0)}
+            aoAplicar={(v) => definir({ origem: v.origem, motivo: v.motivo, minhaCarteira: veTudo ? v.minhaCarteira : '' })}
+            aoLado={campoBusca}
+          >
+            {(v, mudar) => (
+              <>
+                <ItemDaFolha rotulo="Origem">
+                  <select className="campo-input" value={v.origem} onChange={(e) => mudar({ origem: e.target.value })}>
+                    <option value="">Todas as origens</option>
+                    {ORIGENS_CONFERENCIA.map((o) => (
+                      <option key={o} value={o}>
+                        {ROTULO_ORIGEM_CONFERENCIA[o]}
+                      </option>
+                    ))}
+                  </select>
+                </ItemDaFolha>
+                <ItemDaFolha rotulo="Motivo">
+                  <select className="campo-input" value={v.motivo} onChange={(e) => mudar({ motivo: e.target.value })}>
+                    <option value="">Todos os motivos</option>
+                    {MOTIVOS_CONFERENCIA.map((m) => (
+                      <option key={m} value={m}>
+                        {ROTULO_MOTIVO_CONFERENCIA[m]} {data?.resumo[m] ? `(${data.resumo[m]})` : ''}
+                      </option>
+                    ))}
+                  </select>
+                </ItemDaFolha>
+                {veTudo && (
+                  <div className="border-t border-borda pt-1">
+                    <Checkbox rotulo="Somente minha carteira" checked={v.minhaCarteira === 'true'} onChange={(e) => mudar({ minhaCarteira: e.target.checked ? 'true' : '' })} />
+                  </div>
+                )}
+              </>
+            )}
+          </FiltrosEmFolha>
+          <FiltrosEmUso
+            filtros={[
+              ...(f.origem ? [{ chave: 'origem', rotulo: `Origem: ${ROTULO_ORIGEM_CONFERENCIA[f.origem as OrigemConferencia] ?? f.origem}`, limpar: () => definir({ origem: '' }) }] : []),
+              ...(f.motivo ? [{ chave: 'motivo', rotulo: `Motivo: ${ROTULO_MOTIVO_CONFERENCIA[f.motivo as MotivoConferencia] ?? f.motivo}`, limpar: () => definir({ motivo: '' }) }] : []),
+              ...(minhaCarteira ? [{ chave: 'minhaCarteira', rotulo: 'Somente minha carteira', limpar: () => definir({ minhaCarteira: '' }) }] : []),
+            ]}
+            limparTodos={() => definir({ origem: '', motivo: '', minhaCarteira: '' })}
+          />
+        </>
+      ) : gestao ? (
         <PainelFiltros
           ativos={minhaCarteira ? 1 : 0}
           className="mb-3"
