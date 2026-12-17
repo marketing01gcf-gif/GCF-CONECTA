@@ -306,6 +306,16 @@ Os dois cartões eram só número. Agora abrem o Painel já filtrado, **só para
 - **A Gestora continua sem as telas Divergências e Conferência.** Para o Fiscal e o Administrador nada muda: os cartões abrem a tela que resolve.
 - **No código:** `filtroDivergenciaCritica` e `filtroParaConferir` em `server/src/modules/rotinas/painel.service.ts` (uma regra para o número e para a lista). Testes: `server/tests/cartoesGestao.test.ts` e `e2e/51-cartoes-gestao.spec.ts`.
 
+## Análise de documentos redesenhada (D340)
+
+A tela do Fiscal e do Administrador ficou limpa, com a paleta e os cartões da Gestão e da lista de empresas. **Só apresentação:** rotas, regras, permissões e números são os mesmos.
+- **Aguardando análise:** um cartão compacto por documento: o nome em negrito (com "avulso", "opcional", "nova versão" ou "complemento" só quando há), "número · empresa" e "rotina · enviado há 2 dias". Quem espera há mais tempo vem primeiro. CNPJ e tributação ficam no detalhe.
+- **Detalhe:** a situação do documento ("Em análise" ou "Nova versão") e as ações sempre à vista: "Aceitar", "Pedir complemento" e "Baixar". Rotina, responsável, prazo e instruções ficam em "Detalhes"; as versões anteriores, em "Versões anteriores (n)". O PDF aparece numa moldura clara, na largura do painel.
+- **Celular e tablet (até 1023 px):** a lista é a tela principal. O documento abre em tela cheia, com as ações embaixo, e o "voltar" do aparelho fecha (`?doc=` na URL).
+- **Por tributação:** uma linha por tributação, com as empresas, uma barra empilhada (recebidos, em análise, pendentes) e os três números. Cada bloco abre e fecha (aberto só o primeiro com pendência). Aberto, mostra as rotinas em etiquetas e os documentos em linhas com "5 de 9 empresas pendentes"; os completos vão para o fim.
+- **API:** a fila passa a mandar `empresa.numero` e `motivoComplemento` (só leitura).
+- **Testes:** `server/tests/analiseDocumentos.test.ts`, `e2e/53-analise-documentos.spec.ts` (regras) e `e2e/52-analise-documentos-prints.spec.ts`. O 52 grava os prints antes e depois, a 1366 e 390 px, nos dois temas, em `e2e/prints-ui/analise-documentos/`; `PRINTS_UI=antes` grava em "antes".
+
 ## Interface mais moderna (D270)
 
 Acabamento geral nos componentes compartilhados, sem mudar regras, permissões, fluxos, layout, textos nem as cores dos dois temas:

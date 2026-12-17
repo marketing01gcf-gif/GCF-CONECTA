@@ -248,7 +248,7 @@ O detalhe da rotina (`GET /rotinas/:id`) traz `movimento` (situação da compet�
 ### Documentos
 | Método | Rota | Capability |
 |---|---|---|
-| GET | `/documentos/fila?competencia=&busca=&minhaCarteira=&responsavelId=&regime=` | `documento.analisar`. `regime` (D286): um dos valores de `REGIMES`, pela tributação da empresa da rotina; cada item traz `empresa.regime`. `responsavelId` e `minhaCarteira` são só do Administrador (o Fiscal fica sempre na carteira dele, D252) |
+| GET | `/documentos/fila?competencia=&busca=&minhaCarteira=&responsavelId=&regime=` | `documento.analisar`. `regime` (D286): um dos valores de `REGIMES`, pela tributação da empresa da rotina; cada item traz `empresa.regime`. `responsavelId` e `minhaCarteira` são só do Administrador (o Fiscal fica sempre na carteira dele, D252). Ordem: `ultimoEnvioEm` crescente (quem espera há mais tempo primeiro). D340: cada item traz também `empresa.numero` (ou `null`) e `motivoComplemento`, o motivo do último pedido de complemento quando o cliente reenviou depois dele (senão `null`). São campos só de leitura, para a tela |
 | GET | `/documentos/por-tributacao?competencia=` | `documento.analisar` (D287). Sem `competencia`, a mais recente com rotinas. Resposta: `{ competencia: { chave, rotulo } \| null, tributacoes: [{ regime, rotulo, empresas, rotinas: [{ tipoRotinaId, nome, empresas }], documentos: [{ tipoDocumentoId, nome, empresas, pendentes, emAnalise, recebidos, recebidosForaPortal }], totais: { pendentes, emAnalise, recebidos } }] }`. Só entram tributações com empresa no recorte; o Fiscal conta só a carteira dele |
 | POST | `/solicitacoes/:id/aceitar` | `documento.analisar`: `{ recebidoForaPortal? }` |
 | POST | `/solicitacoes/:id/complemento` | `documento.analisar`: `{ motivo }` |

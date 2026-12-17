@@ -1,18 +1,17 @@
-import { useEffect, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useEffect, useId, useRef, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, ClipboardCheck, FileQuestion, MessageSquareWarning } from 'lucide-react';
+import { ArrowLeft, Check, ChevronDown, ClipboardCheck, Download, FileQuestion, MessageSquareWarning } from 'lucide-react';
 import { REGIMES, ROTULO_REGIME, type Regime } from '@shared/dominio';
 import { api, mensagemErro, qs } from '../../../lib/api';
 import { useBuscaNaUrl } from '../../../lib/buscaNaUrl';
 import { useAtraso } from '../../../lib/useAtraso';
 import { BuscaEmpresas } from '../../../components/busca';
-import { formatarCnpj, formatarData, formatarDataHora, formatarTamanho } from '../../../lib/formato';
+import { formatarCnpj, formatarData, formatarDataHora, formatarHaQuanto, formatarTamanho } from '../../../lib/formato';
 import type { Paginado } from '../../../lib/tipos';
-import { chave, rotuloDeChave, useCompetencias } from '../../../lib/competencias';
-import { Abas, Alerta, Badge, Botao, CabecalhoPagina, CampoTexto, Carregando, Checkbox, cx, EstadoErro, EstadoVazio, Modal, Paginacao, PainelFiltros, useToast } from '../../../components/ui';
+import { rotuloDeChave, useCompetencias } from '../../../lib/competencias';
+import { Abas, Alerta, Badge, Botao, CabecalhoPagina, CampoTexto, Carregando, Checkbox, classeBotao, cx, EstadoErro, EstadoVazio, Modal, Paginacao, PainelFiltros, useFocoPreso, useToast } from '../../../components/ui';
 import { OpcoesCompetencia } from '../../../components/situacaoCompetencia';
-import { BadgeStatusRotina } from '../../../components/status';
 import { AcoesArquivo, type ArquivoInfo } from '../../../components/arquivos';
 import { useGestao } from '../../../components/verMais';
 import { useAuth } from '../../../auth/AuthContext';
@@ -28,7 +27,9 @@ interface ItemFila {
   avulsa: boolean;
   origem: string;
   ultimoEnvioEm: string;
-  empresa: { id: string; razaoSocial: string; cnpj: string; regime: string };
+  /** D340 — o cliente reenviou depois de um pedido de complemento (o motivo daquele pedido) */
+  motivoComplemento: string | null;
+  empresa: { id: string; numero: string | null; razaoSocial: string; cnpj: string; regime: string };
   rotina: { id: string; nome: string; status: string; prazoInterno: string | null };
   competencia: string;
   responsavel: string | null;
@@ -38,48 +39,105 @@ interface ItemFila {
 const PREVIA = /\.(pdf|png|jpe?g|gif|webp)$/i;
 /** Item 4 — painel "Filtros" da fila aberto ou fechado (começa fechado; a escolha fica salva neste navegador) */
 const CHAVE_FILTROS = 'gcf:documentos:filtros';
+const POR_PAGINA = 20;
 type AbaAnalise = 'fila' | 'tributacao';
 
-/** "CNPJ · Tributação" da empresa (classe .dado-empresa, D282). */
-function dadoEmpresa(e: { cnpj: string; regime: string }) {
-  return `${formatarCnpj(e.cnpj)} · ${ROTULO_REGIME[e.regime as Regime] ?? e.regime}`;
+/** D340 — lista e detalhe lado a lado só do computador em diante; abaixo disso o detalhe abre em tela cheia. */
+const TELA_LARGA = '(min-width: 1024px)';
+function useTelaLarga() {
+  const [larga, setLarga] = useState(() => window.matchMedia(TELA_LARGA).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(TELA_LARGA);
+    const f = () => setLarga(mq.matches);
+    f();
+    mq.addEventListener('change', f);
+    return () => mq.removeEventListener('change', f);
+  }, []);
+  return larga;
+}
+
+/** "474 · Empresa Alfa Comércio Ltda" (sem número cadastrado, só o nome). */
+function empresaComNumero(e: ItemFila['empresa']) {
+  return e.numero ? `${e.numero} · ${e.razaoSocial}` : e.razaoSocial;
+}
+
+const temNovaVersao = (i: ItemFila) => i.arquivos.some((a) => a.substituido);
+
+/**
+ * D340 — etiquetas pequenas ao lado do nome do documento, só quando houver. O envio avulso do cliente já é opcional:
+ * "opcional" fica só para os pedidos do escritório que não são obrigatórios.
+ */
+function etiquetasDoItem(i: ItemFila, comNovaVersao = true) {
+  const lista: { texto: string; cor: 'contorno' | 'marca' }[] = [];
+  if (i.avulsa) lista.push({ texto: 'avulso', cor: 'contorno' });
+  else if (!i.obrigatorio) lista.push({ texto: 'opcional', cor: 'contorno' });
+  if (comNovaVersao && temNovaVersao(i)) lista.push({ texto: 'nova versão', cor: 'marca' });
+  if (i.motivoComplemento) lista.push({ texto: 'complemento', cor: 'marca' });
+  return lista;
+}
+
+function Etiquetas({ item, comNovaVersao }: { item: ItemFila; comNovaVersao?: boolean }) {
+  const lista = etiquetasDoItem(item, comNovaVersao);
+  if (!lista.length) return null;
+  return (
+    <>
+      {lista.map((e) => (
+        <Badge key={e.texto} cor={e.cor} redondo>
+          {e.texto}
+        </Badge>
+      ))}
+    </>
+  );
 }
 
 /**
- * Análise de documentos (equipe), em duas abas — sem item novo no menu:
+ * Análise de documentos (equipe: Fiscal e Administrador), em duas abas — sem item novo no menu:
  * - "Aguardando análise (N)": a fila (pedidos com arquivo do cliente esperando a validação da equipe);
  * - "Por tributação" (?aba=tributacao): o que está configurado nas empresas de cada tributação, com as contagens.
  * Item 4 — os filtros da fila ficam na URL (?regime=, ?competencia=, ?minhaCarteira=) e dentro de "Filtros", como no
  * Painel; a busca fica sempre à mostra. A carteira do Fiscal continua valendo (o servidor garante).
+ * D340 — redesenho: cada documento é um cartão compacto (o documento em destaque, a empresa e há quanto tempo espera),
+ * na ordem de quem espera há mais tempo; o detalhe tem as ações sempre à vista (no alto; no celular, embaixo, em tela
+ * cheia). No celular, o documento aberto fica na URL (?doc=): o "voltar" do aparelho fecha o detalhe.
  */
 export function FilaDocumentos() {
   const veTudo = useAuth().tem('carteira.visualizarTudo');
   const [sp, setSp] = useSearchParams();
+  const navigate = useNavigate();
   const aba: AbaAnalise = sp.get('aba') === 'tributacao' ? 'tributacao' : 'fila';
   const regime = regimeDaUrl(sp.get('regime'));
   const competencia = competenciaDaUrl(sp.get('competencia'));
   // D252: o Fiscal já vê só a carteira dele; o filtro é de Gestor e Administrador
   const minha = veTudo && sp.get('minhaCarteira') === 'true';
-  // D303 — na gestão: busca na URL, filtros principais à vista e o detalhe sem repetir o que já está na lista
+  // D303 — na gestão: busca na URL e filtros principais à vista
   const gestao = useGestao();
   const [busca, setBusca] = useBuscaNaUrl(gestao);
   const buscaFeita = useAtraso(busca);
-  const detalhe = useRef<HTMLDivElement>(null);
+  const telaLarga = useTelaLarga();
+  const docNaUrl = sp.get('doc');
   const [pagina, setPagina] = useState(1);
-  const [selecionado, setSelecionado] = useState<string | null>(null);
+  const [selecionado, setSelecionado] = useState<string | null>(docNaUrl);
+  /** O detalhe foi aberto por um toque nesta tela (entrada nova no histórico): fechar = voltar. */
+  const empurrou = useRef(false);
   const competencias = useCompetencias();
   // A fila carrega também na outra aba: o número dela fica no nome da aba
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['interno', 'fila', buscaFeita, regime, competencia, minha, pagina],
-    queryFn: () => api.get<Paginado<ItemFila>>(`/interno/documentos/fila${qs({ busca: buscaFeita, regime, competencia, minhaCarteira: minha, pagina, porPagina: 20 })}`),
+    queryFn: () => api.get<Paginado<ItemFila>>(`/interno/documentos/fila${qs({ busca: buscaFeita, regime, competencia, minhaCarteira: minha, pagina, porPagina: POR_PAGINA })}`),
     placeholderData: (anterior) => anterior,
   });
   const itens = data?.itens ?? [];
   const atual = itens.find((i) => i.id === selecionado) ?? itens[0] ?? null;
+  const aberto = !telaLarga && !!docNaUrl && atual?.id === docNaUrl;
 
   useEffect(() => {
     if (itens.length && !itens.some((i) => i.id === selecionado)) setSelecionado(itens[0].id);
   }, [itens, selecionado]);
+  // Voltar/avançar do navegador: o documento da URL passa a ser o escolhido
+  useEffect(() => {
+    if (docNaUrl) setSelecionado(docNaUrl);
+    else empurrou.current = false;
+  }, [docNaUrl]);
 
   /** Grava na URL (vazio = tira o parâmetro); filtro novo volta à primeira página. */
   const definir = (mudancas: Record<string, string>) => {
@@ -123,10 +181,24 @@ export function FilaDocumentos() {
       <OpcoesCompetencia lista={competencias.data} />
     </select>
   );
-  /** Com a lista em cima do detalhe (até 1023 px), escolher um item leva a tela até ele. */
+  /** No computador, escolher mostra o detalhe ao lado; abaixo disso, abre o detalhe em tela cheia (com entrada no histórico). */
   const escolher = (id: string) => {
     setSelecionado(id);
-    if (gestao && window.matchMedia('(max-width: 1023.98px)').matches) requestAnimationFrame(() => detalhe.current?.scrollIntoView({ block: 'start' }));
+    if (telaLarga) return;
+    const novo = new URLSearchParams(sp);
+    novo.set('doc', id);
+    setSp(novo);
+    empurrou.current = true;
+  };
+  const fechar = () => {
+    if (empurrou.current) {
+      empurrou.current = false;
+      navigate(-1);
+      return;
+    }
+    const novo = new URLSearchParams(sp);
+    novo.delete('doc');
+    setSp(novo, { replace: true });
   };
 
   return (
@@ -139,10 +211,10 @@ export function FilaDocumentos() {
           { id: 'tributacao', rotulo: 'Por tributação', testid: 'aba-documentos-tributacao' },
         ]}
         ativa={aba}
-        aoMudar={(nova) => definir({ aba: nova === 'fila' ? '' : nova })}
+        aoMudar={(nova) => definir({ aba: nova === 'fila' ? '' : nova, doc: '' })}
       />
       {aba === 'tributacao' ? (
-        // "Ver na fila (N em análise)" leva a tributação e a competência; a busca digitada antes sai, para a fila mostrar o mesmo N
+        // "Ver na fila" leva a tributação e a competência; a busca digitada antes sai, para a fila mostrar o mesmo N
         <DocumentosPorTributacao aoAbrirFila={() => mudarBusca('')} />
       ) : (
         <>
@@ -187,32 +259,44 @@ export function FilaDocumentos() {
               )}
             </div>
           ) : (
-            <div className={cx('grid gap-4 lg:grid-cols-5', gestao && 'lg:items-start')}>
-              <div className="sombra-suave overflow-hidden rounded-2xl border border-borda bg-bloco lg:col-span-2">
-                <ul className="max-h-[70vh] divide-y divide-borda overflow-y-auto">
+            // A coluna do detalhe tem a altura da lista: só assim o painel (sticky) acompanha a rolagem
+            <div className="grid gap-4 lg:grid-cols-5">
+              <div className="min-w-0 lg:col-span-2">
+                <p className="mb-2 text-xs text-texto-secundario" data-testid="ordem-fila">
+                  {data!.total} {data!.total === 1 ? 'documento' : 'documentos'} · quem espera há mais tempo primeiro
+                </p>
+                <ul className="space-y-2" aria-label="Documentos aguardando análise" data-testid="lista-fila">
                   {itens.map((i) => (
                     <li key={i.id}>
-                      <button type="button" onClick={() => escolher(i.id)} className={cx('w-full px-4 py-3 text-left hover:bg-superficie-elevada', atual?.id === i.id && 'bg-destaque-suave hover:bg-destaque-suave')} data-testid="item-fila">
-                        <p className="truncate font-medium text-texto">{i.empresa.razaoSocial}</p>
-                        {/* Item 4: CNPJ e tributação da empresa (mesma classe do Painel, D282) */}
-                        <p className="dado-empresa break-words" data-testid="dado-empresa-fila">
-                          {dadoEmpresa(i.empresa)}
-                        </p>
-                        <p className="text-sm text-texto">
-                          {i.titulo} {i.avulsa && <Badge cor="cinza">avulso</Badge>} {!i.obrigatorio && <span className="text-xs text-texto-terciario">(opcional)</span>}
-                        </p>
-                        <p className="text-xs text-texto-secundario">
-                          {i.rotina.nome} {i.competencia} · enviado {formatarDataHora(i.ultimoEnvioEm)}
-                        </p>
+                      <button type="button" onClick={() => escolher(i.id)} aria-current={atual?.id === i.id && (telaLarga || aberto) ? 'true' : undefined} className="cartao-fila" data-testid="item-fila" data-id={i.id}>
+                        <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+                          <span className="font-bold text-texto" data-testid="titulo-item-fila">
+                            {i.titulo}
+                          </span>
+                          <Etiquetas item={i} />
+                        </span>
+                        <span className="mt-0.5 block truncate text-sm text-texto" data-testid="empresa-item-fila">
+                          {empresaComNumero(i.empresa)}
+                        </span>
+                        <span className="mt-0.5 block text-xs text-texto-secundario">
+                          {i.rotina.nome} {i.competencia} ·{' '}
+                          <time dateTime={i.ultimoEnvioEm} title={`Enviado em ${formatarDataHora(i.ultimoEnvioEm)}`} data-testid="envio-item-fila">
+                            enviado {formatarHaQuanto(i.ultimoEnvioEm)}
+                          </time>
+                        </span>
                       </button>
                     </li>
                   ))}
                 </ul>
-                <Paginacao pagina={pagina} porPagina={20} total={data!.total} aoMudar={setPagina} />
+                <div className="mt-2">
+                  <Paginacao pagina={pagina} porPagina={POR_PAGINA} total={data!.total} aoMudar={setPagina} />
+                </div>
               </div>
-              <div ref={detalhe} className={cx('lg:col-span-3', gestao && 'min-w-0 scroll-mt-20')}>
-                {atual && <PainelAnalise key={atual.id} item={atual} gestao={gestao} />}
-              </div>
+              {telaLarga ? (
+                <div className="min-w-0 lg:col-span-3">{atual && <PainelAnalise key={atual.id} item={atual} telaCheia={false} aoFechar={fechar} />}</div>
+              ) : (
+                aberto && atual && <PainelAnalise key={atual.id} item={atual} telaCheia aoFechar={fechar} />
+              )}
             </div>
           )}
         </>
@@ -221,78 +305,185 @@ export function FilaDocumentos() {
   );
 }
 
-function PainelAnalise({ item, gestao }: { item: ItemFila; gestao: boolean }) {
+function PainelAnalise({ item, telaCheia, aoFechar }: { item: ItemFila; telaCheia: boolean; aoFechar: () => void }) {
   const atuais = item.arquivos.filter((a) => !a.substituido && !a.removido);
+  const anteriores = item.arquivos.filter((a) => a.substituido && !a.removido);
   const [previa, setPrevia] = useState<string | null>(atuais[0]?.id ?? null);
   const [complemento, setComplemento] = useState(false);
+  const [detalhes, setDetalhes] = useState(false);
+  const [versoes, setVersoes] = useState(false);
+  const ref = useRef<HTMLElement>(null);
+  const idTitulo = useId();
+  const idDetalhes = useId();
+  const idVersoes = useId();
+  // Em tela cheia é uma janela: foco preso, Esc fecha (menos com o pedido de complemento aberto por cima)
+  useFocoPreso(ref, telaCheia && !complemento, aoFechar);
   const qc = useQueryClient();
   const toast = useToast();
   const aceitar = useMutation({
     mutationFn: () => api.post(`/interno/solicitacoes/${item.id}/aceitar`),
     onSuccess: () => {
       toast('sucesso', `"${item.titulo}" aceito.`);
+      // No celular o documento sai da fila: volta para a lista
+      if (telaCheia) aoFechar();
       qc.invalidateQueries({ queryKey: ['interno'] });
     },
     onError: (e) => toast('erro', mensagemErro(e)),
   });
-  const arquivoPrevia = atuais.find((a) => a.id === previa);
+  const arquivoPrevia = atuais.find((a) => a.id === previa) ?? null;
   const temPrevia = !!arquivoPrevia && PREVIA.test(arquivoPrevia.nome);
+  const novaVersao = temNovaVersao(item);
+  const urlArquivo = (id: string) => `/api/interno/arquivos/${id}`;
+
+  const acoes = (
+    // Em tela cheia: "Pedir complemento" e "Baixar" (só a largura dele) numa linha e, embaixo, "Aceitar" na largura toda
+    <div className={cx('gap-2', telaCheia ? 'grid grid-cols-[minmax(0,1fr)_auto]' : 'mt-3 flex flex-wrap items-center')} data-testid="acoes-documento">
+      <Botao variante="primario" icone={<Check className="h-4 w-4" />} carregando={aceitar.isPending} onClick={() => aceitar.mutate()} className={cx(telaCheia && 'order-last col-span-2 min-h-11')}>
+        Aceitar
+      </Botao>
+      <Botao variante="secundario" icone={<MessageSquareWarning className="h-4 w-4" />} onClick={() => setComplemento(true)} className={cx(telaCheia && 'min-h-11')}>
+        Pedir complemento
+      </Botao>
+      {arquivoPrevia ? (
+        <a href={urlArquivo(arquivoPrevia.id)} download className={classeBotao('secundario', 'md', telaCheia ? 'min-h-11' : undefined)} title={`Baixar ${arquivoPrevia.nome}`} data-testid="baixar-documento">
+          <Download className="h-4 w-4" /> Baixar
+        </a>
+      ) : (
+        <Botao variante="secundario" icone={<Download className="h-4 w-4" />} disabled className={cx(telaCheia && 'min-h-11')}>
+          Baixar
+        </Botao>
+      )}
+    </div>
+  );
 
   return (
-    <div className="space-y-3 sombra-suave rounded-2xl border border-borda bg-bloco p-4">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <Link to={`/interno/empresas/${item.empresa.id}`} className="font-semibold link">
-            {item.empresa.razaoSocial}
-          </Link>
-          {/* Na gestão, o CNPJ e a tributação ficam só na lista */}
-          {!gestao && <p className="dado-empresa">{dadoEmpresa(item.empresa)}</p>}
-          <p className="mt-1 text-sm">
-            <strong>{item.titulo}</strong> — <Link to={`/interno/rotinas/${item.rotina.id}`} className="link">{item.rotina.nome} {item.competencia}</Link>
-          </p>
-          <p className="text-xs text-texto-secundario">
-            Responsável: {item.responsavel ?? '—'} · Prazo interno: {formatarData(item.rotina.prazoInterno)}
-          </p>
-        </div>
-        <BadgeStatusRotina status={item.rotina.status} />
-      </div>
-      {item.instrucoes && <p className="rounded-lg bg-superficie-elevada p-2 text-xs text-texto-secundario">Instruções ao cliente: {item.instrucoes}</p>}
-
-      <ul className="space-y-1">
-        {item.arquivos.map((a) => (
-          <li key={a.id} className={cx('flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-1.5 text-sm', a.id === previa ? 'border-destaque/40 bg-destaque-suave' : 'border-borda', a.substituido && 'opacity-60')}>
-            <button type="button" className="min-w-0 truncate text-left" onClick={() => setPrevia(a.id)} disabled={a.substituido}>
-              {a.nome} <span className="text-xs text-texto-terciario">({formatarTamanho(a.tamanho)}) · {a.enviadoPor}{!(gestao && item.arquivos.length === 1) && <> · {formatarDataHora(a.criadoEm)}</>}</span>
-              {a.substituido && <Badge className="ml-1">versão anterior</Badge>}
-            </button>
-            {!a.removido && <AcoesArquivo url={`/api/interno/arquivos/${a.id}`} nome={a.nome} compacto />}
-          </li>
-        ))}
-      </ul>
-
-      {/* Sem pré-visualização, a gestão não reserva a altura da tela */}
-      <div className={cx((temPrevia || !gestao) && 'h-[55vh]', 'overflow-hidden rounded-lg border border-borda bg-superficie-elevada')}>
-        {arquivoPrevia && PREVIA.test(arquivoPrevia.nome) ? (
-          /\.pdf$/i.test(arquivoPrevia.nome) ? (
-            <iframe title={`Pré-visualização de ${arquivoPrevia.nome}`} src={`/api/interno/arquivos/${arquivoPrevia.id}?inline=1`} className="h-full w-full" />
-          ) : (
-            <img src={`/api/interno/arquivos/${arquivoPrevia.id}?inline=1`} alt={arquivoPrevia.nome} className="h-full w-full object-contain" />
-          )
-        ) : (
-          <EstadoVazio icone={<FileQuestion className="h-10 w-10" />} titulo="Pré-visualização indisponível" descricao="Este tipo de arquivo (XML, planilha, OFX, ZIP...) precisa ser baixado para conferência." />
+    <section
+      ref={ref}
+      role={telaCheia ? 'dialog' : undefined}
+      aria-modal={telaCheia || undefined}
+      aria-labelledby={idTitulo}
+      className="detalhe-documento sombra-suave flex flex-col rounded-2xl border border-borda"
+      data-testid="detalhe-documento"
+    >
+      <header className="shrink-0 border-b border-borda px-4 py-3">
+        {telaCheia && (
+          <button type="button" onClick={aoFechar} className="-ml-2 mb-1 inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 text-sm font-medium text-destaque hover:bg-destaque-suave" data-testid="voltar-fila">
+            <ArrowLeft className="h-4 w-4" aria-hidden /> Voltar à fila
+          </button>
         )}
+        <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+          <h2 id={idTitulo} className="min-w-0 text-lg leading-snug font-bold break-words text-texto">
+            {item.titulo}
+          </h2>
+          <span className="flex flex-wrap items-center gap-1.5">
+            {/* A situação do DOCUMENTO (não a da rotina) */}
+            <span data-testid="situacao-documento">
+              <Badge cor={novaVersao ? 'azul' : 'indigo'} redondo>
+                {novaVersao ? 'Nova versão' : 'Em análise'}
+              </Badge>
+            </span>
+            <Etiquetas item={item} comNovaVersao={false} />
+          </span>
+        </div>
+        <p className="dado-empresa mt-0.5 break-words" data-testid="dado-empresa-detalhe">
+          <Link to={`/interno/empresas/${item.empresa.id}`} className="link">
+            {empresaComNumero(item.empresa)}
+          </Link>{' '}
+          · {formatarCnpj(item.empresa.cnpj)} · {ROTULO_REGIME[item.empresa.regime as Regime] ?? item.empresa.regime}
+        </p>
+        {!telaCheia && acoes}
+      </header>
+
+      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
+        {/* Rotina, responsável, prazo e instruções: numa linha que abre */}
+        <div className="rounded-xl border border-borda bg-superficie">
+          <button type="button" onClick={() => setDetalhes(!detalhes)} aria-expanded={detalhes} aria-controls={detalhes ? idDetalhes : undefined} className="flex min-h-11 w-full items-center gap-2 px-3 text-left text-sm" data-testid="detalhes-documento">
+            <ChevronDown className={cx('h-4 w-4 shrink-0 text-texto-secundario transition-transform duration-150', detalhes && 'rotate-180')} aria-hidden />
+            <span className="font-medium text-texto">Detalhes</span>
+            <span className="min-w-0 truncate text-texto-secundario">
+              · {item.rotina.nome} {item.competencia}
+            </span>
+          </button>
+          {detalhes && (
+            <div id={idDetalhes} className="space-y-1.5 border-t border-borda px-3 py-2 text-sm text-texto" data-testid="detalhes-documento-conteudo">
+              <p>
+                <span className="text-texto-secundario">Rotina:</span>{' '}
+                <Link to={`/interno/rotinas/${item.rotina.id}`} className="link">
+                  {item.rotina.nome} {item.competencia}
+                </Link>{' '}
+                · <span className="text-texto-secundario">Responsável:</span> {item.responsavel ?? '—'} · <span className="text-texto-secundario">Prazo interno:</span> {formatarData(item.rotina.prazoInterno)}
+              </p>
+              {item.instrucoes && (
+                <p>
+                  <span className="text-texto-secundario">Instruções ao cliente:</span> {item.instrucoes}
+                </p>
+              )}
+              {item.motivoComplemento && (
+                <p>
+                  <span className="text-texto-secundario">Complemento pedido antes:</span> {item.motivoComplemento}
+                </p>
+              )}
+            </div>
+          )}
+        </div>
+
+        <div>
+          <h3 className="rotulo mb-1">{atuais.length === 1 ? 'Arquivo enviado' : 'Arquivos enviados'}</h3>
+          <ul className="space-y-1" data-testid="arquivos-documento">
+            {atuais.map((a) => (
+              <li key={a.id} className={cx('flex items-center justify-between gap-2 rounded-lg border px-3 py-1.5 text-sm', a.id === previa ? 'border-borda-forte bg-destaque-suave' : 'border-borda bg-superficie')}>
+                <button type="button" className="min-w-0 flex-1 text-left" onClick={() => setPrevia(a.id)} aria-pressed={a.id === previa}>
+                  <span className="block truncate font-medium text-texto">{a.nome}</span>
+                  <span className="block text-xs text-texto-secundario">
+                    {formatarTamanho(a.tamanho)} · {a.enviadoPor ?? '—'} · {formatarDataHora(a.criadoEm)}
+                  </span>
+                </button>
+                <AcoesArquivo url={urlArquivo(a.id)} nome={a.nome} compacto />
+              </li>
+            ))}
+          </ul>
+          {anteriores.length > 0 && (
+            <div className="mt-1">
+              <button type="button" onClick={() => setVersoes(!versoes)} aria-expanded={versoes} aria-controls={versoes ? idVersoes : undefined} className="-ml-2 inline-flex min-h-11 items-center gap-1 rounded-md px-2 text-sm font-medium text-destaque hover:bg-destaque-suave" data-testid="versoes-anteriores">
+                <ChevronDown className={cx('h-4 w-4 transition-transform duration-150', versoes && 'rotate-180')} aria-hidden />
+                Versões anteriores ({anteriores.length})
+              </button>
+              {versoes && (
+                <ul id={idVersoes} className="space-y-1" data-testid="versoes-anteriores-lista">
+                  {anteriores.map((a) => (
+                    <li key={a.id} className="flex items-center justify-between gap-2 rounded-lg border border-borda px-3 py-1.5 text-sm">
+                      <span className="min-w-0">
+                        <span className="block truncate text-texto-secundario">{a.nome}</span>
+                        <span className="block text-xs text-texto-secundario">
+                          {formatarTamanho(a.tamanho)} · {a.enviadoPor ?? '—'} · {formatarDataHora(a.criadoEm)}
+                        </span>
+                      </span>
+                      <AcoesArquivo url={urlArquivo(a.id)} nome={a.nome} compacto />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Moldura clara do tema; o PDF na largura do painel e com altura que cabe na tela */}
+        <div className={cx('moldura-previa', temPrevia && 'h-[max(20rem,calc(100dvh-24rem))]')} data-testid="previa-documento">
+          {arquivoPrevia && temPrevia ? (
+            /\.pdf$/i.test(arquivoPrevia.nome) ? (
+              <iframe title={`Pré-visualização de ${arquivoPrevia.nome}`} src={`${urlArquivo(arquivoPrevia.id)}?inline=1#view=FitH`} className="h-full w-full" />
+            ) : (
+              <img src={`${urlArquivo(arquivoPrevia.id)}?inline=1`} alt={arquivoPrevia.nome} className="h-full w-full object-contain" />
+            )
+          ) : (
+            <EstadoVazio icone={<FileQuestion className="h-10 w-10" />} titulo="Pré-visualização indisponível" descricao="Este tipo de arquivo (XML, planilha, OFX, ZIP...) precisa ser baixado para conferência." />
+          )}
+        </div>
       </div>
 
-      <div className="flex flex-wrap justify-end gap-2">
-        <Botao variante="secundario" icone={<MessageSquareWarning className="h-4 w-4" />} onClick={() => setComplemento(true)}>
-          Solicitar complemento/substituição
-        </Botao>
-        <Botao variante="sucesso" icone={<Check className="h-4 w-4" />} carregando={aceitar.isPending} onClick={() => aceitar.mutate()}>
-          Aceitar
-        </Botao>
-      </div>
+      {telaCheia && <footer className="acoes-documento shrink-0 border-t border-borda bg-barra px-4 pt-3">{acoes}</footer>}
       {complemento && <ModalComplemento solicitacaoId={item.id} titulo={item.titulo} aoFechar={() => setComplemento(false)} />}
-    </div>
+    </section>
   );
 }
 
@@ -312,7 +503,7 @@ export function ModalComplemento({ solicitacaoId, titulo, aoFechar }: { solicita
     <Modal
       aberto
       aoFechar={aoFechar}
-      titulo={`Solicitar complemento — ${titulo}`}
+      titulo={`Pedir complemento — ${titulo}`}
       rodape={
         <>
           <Botao variante="secundario" onClick={aoFechar}>

@@ -130,12 +130,16 @@ test.describe.serial('Tributação: filtro no Painel, em Empresas e na Análise 
     await expect(page).toHaveURL(new RegExp(`regime=${escolhida}`));
     await expect(page.getByTestId('filtros-em-uso').getByTestId('filtro-em-uso')).toHaveText([`Tributação: ${ROTULOS[escolhida]}`]);
     await expect(abaFila).toHaveText(`Aguardando análise (${maior})`);
-    const dados = page.getByTestId('dado-empresa-fila');
+    // D340 — CNPJ e tributação saíram da lista: ficam na linha discreta do detalhe ("número · empresa · CNPJ · tributação")
+    const dados = page.getByTestId('dado-empresa-detalhe');
     if (maior > 0) {
-      // "00.000.000/0000-00 · Tributação" (o CNPJ pode ter letras), com a classe dos dados da empresa (D282)
-      await expect(dados.first()).toHaveText(new RegExp(`^[0-9A-Z]{2}\\.[0-9A-Z]{3}\\.[0-9A-Z]{3}/[0-9A-Z]{4}-\\d{2} · ${ROTULOS[escolhida]}$`));
-      await expect(dados.first()).toHaveClass(/dado-empresa/);
-      await expect(dados.filter({ hasNotText: ROTULOS[escolhida] })).toHaveCount(0);
+      // "… · 00.000.000/0000-00 · Tributação" (o CNPJ pode ter letras), com a classe dos dados da empresa (D282)
+      await expect(dados).toHaveText(new RegExp(` · [0-9A-Z]{2}\\.[0-9A-Z]{3}\\.[0-9A-Z]{3}/[0-9A-Z]{4}-\\d{2} · ${ROTULOS[escolhida]}$`));
+      await expect(dados).toHaveClass(/dado-empresa/);
+      // O servidor filtra: todos os documentos da lista são de empresas dessa tributação
+      const filtrada = (await (await page.request.get(`/api/interno/documentos/fila?porPagina=20&regime=${escolhida}`)).json()) as { itens: { empresa: { regime: string } }[] };
+      expect(filtrada.itens.every((i) => i.empresa.regime === escolhida)).toBe(true);
+      await expect(page.getByTestId('item-fila')).toHaveCount(filtrada.itens.length);
     } else {
       await expect(page.getByText('Nenhum documento com estes filtros')).toBeVisible();
     }
@@ -174,17 +178,20 @@ test.describe.serial('Tributação: filtro no Painel, em Empresas e na Análise 
       const c = cartoes.nth(i);
       await expect(c).toHaveAttribute('data-regime', t.regime);
       await expect(c.getByRole('heading', { level: 2 })).toHaveText(t.rotulo);
-      await expect(c.getByTestId('empresas-tributacao')).toHaveText(`${nEmpresas(t.empresas)} com rotina em ${api.competencia!.rotulo}`);
+      // D340 — "9 empresas" na linha; "com rotina em 11/2026" ao passar o mouse
+      await expect(c.getByTestId('empresas-tributacao')).toHaveText(nEmpresas(t.empresas));
+      await expect(c.getByTestId('empresas-tributacao')).toHaveAttribute('title', `${nEmpresas(t.empresas)} com rotina em ${api.competencia!.rotulo}`);
       await expect(c.getByTestId('totais-tributacao')).toContainText(`${t.totais.emAnalise} em análise`);
-      // D303 — rotinas e documentos abrem em "Ver detalhes"
-      await expect(c.getByTestId('rotinas-tributacao')).toHaveCount(0);
-      await c.getByTestId('ver-mais-tributacao').click();
+      // D340 — bloco recolhível (aberto só o primeiro com pendência): rotinas e documentos aparecem ao abrir
+      if ((await c.getAttribute('data-aberto')) !== 'true') {
+        await expect(c.getByTestId('rotinas-tributacao')).toHaveCount(0);
+        await c.getByTestId('ver-mais-tributacao').click();
+      }
       await expect(c.getByTestId('rotinas-tributacao').getByRole('listitem')).toHaveCount(t.rotinas.length);
       await expect(c.getByTestId('documento-tributacao')).toHaveCount(t.documentos.length);
     }
     const comDocumentos = api.tributacoes.find((t) => t.documentos.length > 0)!;
-    const linha = cartao(page, comDocumentos.regime).getByTestId('documento-tributacao').first();
-    await expect(linha).toContainText(comDocumentos.documentos[0].nome);
+    await expect(cartao(page, comDocumentos.regime).getByTestId('documento-tributacao').filter({ hasText: comDocumentos.documentos[0].nome })).toHaveCount(1);
     await print(page, '333-documentos-por-tributacao');
 
     // "Ver na fila": a fila com a mesma tributação e competência mostra o mesmo número "em análise"
@@ -209,7 +216,7 @@ test.describe.serial('Tributação: filtro no Painel, em Empresas e na Análise 
     await page.goto('/interno/documentos?aba=tributacao');
     await page.getByLabel('Competência').selectOption('2026-10');
     await expect(page).toHaveURL(/competencia=2026-10/);
-    await expect(page.getByTestId('empresas-tributacao').first()).toContainText('10/2026');
+    await expect(page.getByTestId('empresas-tributacao').first()).toHaveAttribute('title', /com rotina em 10\/2026$/);
   });
 
   test('Fiscal: a aba "Por tributação" só conta a carteira dela — empresa de outra carteira não entra', async ({ page }) => {
@@ -240,9 +247,13 @@ test.describe.serial('Tributação: filtro no Painel, em Empresas e na Análise 
 
     // Na tela: as tributações dela com os números dela; a que só existe em outra carteira não aparece
     await page.goto('/interno/documentos?aba=tributacao');
-    await expect(page.getByTestId('aviso-tributacao')).toHaveText(AVISO);
+    // D340 — o Fiscal também vê a frase curta; o aviso completo abre no "i"
+    await expect(page.getByTestId('aviso-tributacao')).toContainText('O que está configurado em cada tributação.');
+    await page.getByRole('button', { name: 'Como ler estes números' }).click();
+    await expect(page.getByText(AVISO)).toBeVisible();
+    await page.keyboard.press('Escape');
     await expect(page.getByTestId('tributacao')).toHaveCount(dela.tributacoes.length);
-    for (const t of dela.tributacoes) await expect(cartao(page, t.regime).getByTestId('empresas-tributacao')).toHaveText(`${nEmpresas(t.empresas)} com rotina em ${dela.competencia!.rotulo}`);
+    for (const t of dela.tributacoes) await expect(cartao(page, t.regime).getByTestId('empresas-tributacao')).toHaveText(nEmpresas(t.empresas));
     for (const t of todas.tributacoes.filter((x) => !dela.tributacoes.some((d) => d.regime === x.regime))) await expect(cartao(page, t.regime)).toHaveCount(0);
     await print(page, '334-fiscal-documentos-por-tributacao-so-carteira');
   });

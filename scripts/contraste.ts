@@ -202,6 +202,8 @@ export function paresDoTema(series: string[], tema: NomeTema = 'escuro'): Par[] 
     for (const fundo of ['superficie', 'bloco']) pares.push({ frente: 'menu', fundo, minimo: 3, uso: 'dia de hoje no calendário (círculo marinho)' });
   }
   pares.push({ frente: 'foco', fundo: 'destaque-suave', minimo: 3, uso: 'contorno do dia aberto no calendário' });
+  // D340 — fila da Análise de documentos: a barrinha do documento escolhido, sobre o azul-névoa da seleção
+  pares.push({ frente: 'selecao-marca', fundo: 'destaque-suave', minimo: 3, uso: 'barrinha do item escolhido na fila de documentos' });
   series.forEach((serie, i) => {
     pares.push({ frente: serie, fundo: 'linha-empresa-hover', minimo: 3, uso: `série ${i + 1} (marcador do evento com o mouse em cima, no dia aberto)` });
     for (const fundo of PLANOS) pares.push({ frente: serie, fundo, minimo: 3, uso: `série ${i + 1} (gráficos e calendário)` });

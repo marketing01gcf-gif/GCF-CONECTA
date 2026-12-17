@@ -16,6 +16,25 @@ export function formatarDataHora(valor?: string | Date | null): string {
   return new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).format(d);
 }
 
+/**
+ * D340 — há quanto tempo, em dias de calendário no fuso do navegador: "hoje", "ontem", "há 2 dias", "há 1 mês"...
+ * A data completa vai junto, no `title` de quem usa.
+ */
+export function formatarHaQuanto(valor?: string | Date | null, agora: Date = new Date()): string {
+  if (!valor) return '—';
+  const d = typeof valor === 'string' ? new Date(valor) : valor;
+  if (Number.isNaN(d.getTime())) return '—';
+  const dia = (x: Date) => Date.UTC(x.getFullYear(), x.getMonth(), x.getDate());
+  const dias = Math.round((dia(agora) - dia(d)) / 86_400_000);
+  if (dias <= 0) return 'hoje';
+  if (dias === 1) return 'ontem';
+  if (dias < 30) return `há ${dias} dias`;
+  const meses = Math.floor(dias / 30);
+  if (meses < 12) return `há ${meses} ${meses === 1 ? 'mês' : 'meses'}`;
+  const anos = Math.floor(dias / 365);
+  return `há ${anos} ${anos === 1 ? 'ano' : 'anos'}`;
+}
+
 export function formatarMoeda(centavos?: number | null): string {
   if (centavos === null || centavos === undefined) return '—';
   return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(centavos / 100);

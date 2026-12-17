@@ -565,11 +565,13 @@ export async function filaAnalise(
             competencia: true,
             tipoRotina: { select: { nome: true } },
             rotinaEmpresa: { select: { descricao: true } },
-            empresa: { select: { id: true, razaoSocial: true, cnpj: true, regime: true } },
+            // D340 — o número da empresa vai na linha 2 do cartão da fila ("474 · Empresa Alfa")
+            empresa: { select: { id: true, numero: true, razaoSocial: true, cnpj: true, regime: true } },
           },
         },
         arquivos: { where: { removidoEm: null }, include: { enviadoPor: { select: { nome: true } }, substituidoPor: { select: { id: true } } }, orderBy: { criadoEm: 'desc' } },
       },
+      // Quem espera há mais tempo vem primeiro (D340 deixa isso à vista na tela)
       orderBy: { ultimoEnvioEm: 'asc' },
       skip: (f.pagina - 1) * f.porPagina,
       take: f.porPagina,
@@ -585,6 +587,9 @@ export async function filaAnalise(
       avulsa: s.avulsa,
       origem: s.origem,
       ultimoEnvioEm: s.ultimoEnvioEm,
+      // D340 — etiqueta "complemento": o cliente reenviou depois de um pedido de complemento (o motivo fica gravado até o
+      // aceite, que o limpa). Só leitura: nada muda na regra da análise
+      motivoComplemento: s.motivoRecusa ?? null,
       empresa: s.rotinaCompetencia.empresa,
       rotina: { id: s.rotinaCompetencia.id, nome: nomeRotina(s.rotinaCompetencia), status: s.rotinaCompetencia.status, prazoInterno: s.rotinaCompetencia.prazoInterno },
       competencia: rotuloCompetencia(s.rotinaCompetencia.competencia),
