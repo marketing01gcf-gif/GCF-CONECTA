@@ -1,7 +1,7 @@
 import { useState, type ChangeEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, CheckCircle2, FolderInput, Scale, Send, X } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, FolderInput, Scale, Send } from 'lucide-react';
 import { api, qs } from '../../lib/api';
 import { useAuth } from '../../auth/AuthContext';
 import { DESCRICAO_RECONCILIACAO, FILTROS_RECONCILIACAO, REGIMES, ROTULO_RECONCILIACAO, ROTULO_REGIME, ROTULO_STATUS_ROTINA, type FiltroReconciliacao, type Regime, type StatusRotina } from '@shared/dominio';
@@ -16,6 +16,8 @@ import { BotaoVerMais, useGestao, usePerfilGestor, useRecolhida } from '../../co
 import { BuscaEmpresas } from '../../components/busca';
 import { FiltroResponsavel, nomeDoResponsavel, useEmpresasPorResponsavel } from '../../components/filtroResponsavel';
 import { useBuscaNaUrl } from '../../lib/buscaNaUrl';
+import { useCelularDaGestao } from '../../lib/celularDaGestao';
+import { FiltrosEmFolha, FiltrosEmUso, ItemDaFolha } from '../../components/filtros';
 
 interface RespostaPainel {
   competencia: { id: string; ano: number; mes: number; rotulo: string } | null;
@@ -29,6 +31,10 @@ interface RespostaPainel {
 const CHAVE_AGRUPAR = 'gcf:painel:agrupar';
 /** D266 — painel de filtros aberto ou fechado (começa fechado) */
 const CHAVE_FILTROS = 'gcf:painel:filtros';
+
+/** D337 — o que fica na folha de filtros do celular da gestão (a busca e os cartões de situação ficam na tela) */
+const NA_FOLHA = ['responsavelId', 'tipoRotinaId', 'regime', 'atrasadas', 'minhaCarteira', 'documentoNaoLocalizado', 'comDivergencia', 'proximasDaRecomendada', 'naoLidasCliente', 'semMovimento', 'prazoDias', 'ordenar'] as const;
+type CampoDaFolha = (typeof NA_FOLHA)[number] | 'agrupar';
 
 const PARAMS = ['competencia', 'tipoRotinaId', 'status', 'responsavelId', 'regime', 'minhaCarteira', 'novosArquivos', 'prazoDias', 'atrasadas', 'aguardandoCliente', 'prontoParaEnvio', 'documentoNaoLocalizado', 'comDivergencia', 'proximasDaRecomendada', 'reconciliacao', 'semMovimento', 'naoLidasCliente', 'busca', 'ordenar'] as const;
 
@@ -106,6 +112,12 @@ export function Painel() {
 
   // Agrupar por empresa (ligado por padrão; a escolha fica salva neste navegador). Agrupado, a página conta empresas.
   const [agrupar, setAgrupar] = useState(() => localStorage.getItem(CHAVE_AGRUPAR) !== 'nao');
+  const mudarAgrupar = (sim: boolean) => {
+    localStorage.setItem(CHAVE_AGRUPAR, sim ? 'sim' : 'nao');
+    setAgrupar(sim);
+    setPagina(1);
+  };
+  const celular = useCelularDaGestao();
   const porPagina = agrupar ? 20 : 30;
   // O Fiscal não vê a coluna "Responsável" (a carteira é dele); Gestor e Administrador continuam vendo
   const mostrarResponsavel = sessao?.usuario.perfilInterno !== 'FISCAL';
@@ -209,6 +221,100 @@ export function Painel() {
   );
   const seletorResponsavel = veTudo && <FiltroResponsavel valor={f.responsavelId} aoMudar={(id) => definir({ responsavelId: id })} />;
 
+  // D337 — celular da gestão: a busca e "Filtros (n)" na mesma linha; o resto numa folha que sobe de baixo e só vale no
+  // "Aplicar". Os cartões de situação continuam sendo o filtro rápido, fora da folha. "Agrupar por empresa" vai junto.
+  const valoresDaFolha = {
+    ...(Object.fromEntries(NA_FOLHA.map((k) => [k, f[k]])) as Record<(typeof NA_FOLHA)[number], string>),
+    minhaCarteira: minhaCarteira ? 'true' : '',
+    agrupar: agrupar ? 'sim' : 'nao',
+  };
+  const folhaVazia = { ...(Object.fromEntries(NA_FOLHA.map((k) => [k, ''])) as Record<(typeof NA_FOLHA)[number], string>), agrupar: valoresDaFolha.agrupar };
+  const marcar = (v: Record<CampoDaFolha, string>, mudar: (m: Partial<Record<CampoDaFolha, string>>) => void, k: CampoDaFolha, rotulo: string) => (
+    <Checkbox rotulo={rotulo} checked={v[k] === 'true'} onChange={(e) => mudar({ [k]: e.target.checked ? 'true' : '' })} />
+  );
+  const folha = (
+    <FiltrosEmFolha<CampoDaFolha>
+      valores={valoresDaFolha}
+      vazio={folhaVazia}
+      ativos={filtrosEmUso.filter((x) => (NA_FOLHA as readonly string[]).includes(x.chave)).length}
+      aoAplicar={({ agrupar: ag, ...escolhidos }) => {
+        if ((ag === 'sim') !== agrupar) mudarAgrupar(ag === 'sim');
+        definir(escolhidos);
+      }}
+      aoLado={<BuscaEmpresas className="w-full" placeholder="Nome, CNPJ ou nº" valor={busca} aoMudar={mudarBusca} />}
+    >
+      {(v, mudar) => (
+        <>
+          {veTudo && (
+            <ItemDaFolha rotulo="Responsável">
+              <FiltroResponsavel valor={v.responsavelId} aoMudar={(id) => mudar({ responsavelId: id })} />
+            </ItemDaFolha>
+          )}
+          <ItemDaFolha rotulo="Rotina">
+            <select className="campo-input" value={v.tipoRotinaId} onChange={(e) => mudar({ tipoRotinaId: e.target.value })}>
+              <option value="">Todas as rotinas</option>
+              {(tipos.data ?? []).map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.nome}
+                </option>
+              ))}
+            </select>
+          </ItemDaFolha>
+          <ItemDaFolha rotulo="Tributação">
+            <select className="campo-input" value={v.regime} onChange={(e) => mudar({ regime: e.target.value })}>
+              <option value="">Todas as tributações</option>
+              {REGIMES.map((g) => (
+                <option key={g} value={g}>
+                  {ROTULO_REGIME[g]}
+                </option>
+              ))}
+            </select>
+          </ItemDaFolha>
+          {/* O cartão "Atrasadas" escolhe "todas"; aqui também dá para escolher o motivo */}
+          <ItemDaFolha rotulo="Atraso">
+            <select className="campo-input" value={v.atrasadas} onChange={(e) => mudar({ atrasadas: e.target.value })}>
+              <option value="">Com ou sem atraso</option>
+              <option value="TODAS">Só as atrasadas</option>
+              <option value="CLIENTE">Atrasadas por documentação do cliente</option>
+              <option value="INTERNO">Atrasadas internamente</option>
+            </select>
+          </ItemDaFolha>
+          <ItemDaFolha rotulo="Prazo interno">
+            <select className="campo-input" value={v.prazoDias} onChange={(e) => mudar({ prazoDias: e.target.value })}>
+              <option value="">Qualquer prazo</option>
+              <option value="0">Hoje</option>
+              {[1, 3, 5, 7, 15].map((d) => (
+                <option key={d} value={d}>
+                  Nos próximos {d} dia{d > 1 ? 's' : ''}
+                </option>
+              ))}
+            </select>
+          </ItemDaFolha>
+          <ItemDaFolha rotulo="Ordenar por">
+            <select className="campo-input" value={v.ordenar} onChange={(e) => mudar({ ordenar: e.target.value })}>
+              <option value="">Mais urgente</option>
+              <option value="empresa">Empresa</option>
+              <option value="prazo">Prazo interno</option>
+              <option value="vencimento">Vencimento</option>
+            </select>
+          </ItemDaFolha>
+          <fieldset className="flex flex-col">
+            <legend className="mb-1 text-sm font-medium text-texto">Mostrar só</legend>
+            {temCarteira && marcar(v, mudar, 'minhaCarteira', 'Somente minha carteira')}
+            {marcar(v, mudar, 'documentoNaoLocalizado', `Documento não localizado${r ? ` (${r.documentoNaoLocalizado})` : ''}`)}
+            {marcar(v, mudar, 'comDivergencia', `Com divergência${r ? ` (${r.comDivergencia})` : ''}`)}
+            {marcar(v, mudar, 'proximasDaRecomendada', `Perto da data recomendada${r ? ` (${r.proximasDaRecomendada})` : ''}`)}
+            <span data-testid="filtro-nao-lidas-cliente">{marcar(v, mudar, 'naoLidasCliente', `Não lidas pelo cliente${r ? ` (${r.naoLidasCliente})` : ''}`)}</span>
+            <span data-testid="filtro-sem-movimento">{marcar(v, mudar, 'semMovimento', `Sem movimento há ${r?.mesesSemMovimento ?? 3}+ meses${r ? ` (${r.semMovimento ?? 0})` : ''}`)}</span>
+          </fieldset>
+          <div className="border-t border-borda pt-1">
+            <Checkbox rotulo="Agrupar por empresa" checked={v.agrupar === 'sim'} onChange={(e) => mudar({ agrupar: e.target.checked ? 'sim' : 'nao' })} data-testid="agrupar-por-empresa" />
+          </div>
+        </>
+      )}
+    </FiltrosEmFolha>
+  );
+
   return (
     <>
       <CabecalhoPagina
@@ -260,6 +366,7 @@ export function Painel() {
 
       {/* D266 — "Filtros" (com a quantidade em uso) mostra e esconde o painel; começa escondido e a escolha fica salva.
           A busca fica sempre à mostra, ao lado do botão. */}
+      {celular ? folha : (
       <PainelFiltros
         ativos={(gestao ? filtrosEmUso.filter((x) => !aVista.includes(x.chave)) : filtrosEmUso).length}
         className="mb-3"
@@ -347,24 +454,10 @@ export function Painel() {
           {isFetching && <span className="text-xs text-texto-terciario">atualizando...</span>}
         </div>
       </PainelFiltros>
+      )}
 
       {/* D268 — filtros em uso sempre à mostra (inclusive os de links antigos, sem controle no painel), cada um com ✕ */}
-      {filtrosEmUso.length > 0 && (
-        <div className="mb-3 flex flex-wrap items-center gap-2" data-testid="filtros-em-uso">
-          <span className="text-xs text-texto-secundario">Filtros em uso:</span>
-          {filtrosEmUso.map((x) => (
-            <span key={x.chave} className="inline-flex items-center gap-1 rounded-md border border-borda-forte bg-superficie py-0.5 pr-0.5 pl-2.5 text-xs text-texto" data-testid="filtro-em-uso">
-              {x.rotulo}
-              <button type="button" className="inline-flex h-7 w-7 items-center justify-center rounded-sm text-texto-secundario hover:bg-borda hover:text-texto" aria-label={`Remover filtro: ${x.rotulo}`} onClick={() => definir(x.limpar)}>
-                <X className="h-3.5 w-3.5" aria-hidden />
-              </button>
-            </span>
-          ))}
-          <Botao tamanho="sm" variante="fantasma" onClick={() => definir(Object.assign({}, ...filtrosEmUso.map((x) => x.limpar)))} data-testid="limpar-filtros">
-            Limpar filtros
-          </Botao>
-        </div>
-      )}
+      <FiltrosEmUso filtros={filtrosEmUso.map((x) => ({ chave: x.chave, rotulo: x.rotulo, limpar: () => definir(x.limpar) }))} limparTodos={() => definir(Object.assign({}, ...filtrosEmUso.map((x) => x.limpar)))} />
 
       {reconciliacao && (
         <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-destaque/40 bg-destaque-suave px-4 py-2 text-sm" data-testid="filtro-reconciliacao">
@@ -397,25 +490,18 @@ export function Painel() {
           </Botao>
         </div>
       )}
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <Checkbox
-          rotulo="Agrupar por empresa"
-          checked={agrupar}
-          onChange={(e) => {
-            localStorage.setItem(CHAVE_AGRUPAR, e.target.checked ? 'sim' : 'nao');
-            setAgrupar(e.target.checked);
-            setPagina(1);
-          }}
-          data-testid="agrupar-por-empresa"
-        />
-        {/* D301 — na gestão agrupada, o total vai para o topo da lista */}
-        {data && !(gestao && agrupar && data.itens.length > 0) && (
-          <span className="text-xs text-texto-secundario">
-            {agrupar ? `${data.totalEmpresas ?? 0} empresa(s) · ` : ''}
-            {data.total} rotina(s)
-          </span>
-        )}
-      </div>
+      {/* D301 — na gestão agrupada, o total vai para o topo da lista. D337 — no celular, "Agrupar" está na folha */}
+      {(!celular || (data && !(agrupar && data.itens.length > 0))) && (
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          {!celular && <Checkbox rotulo="Agrupar por empresa" checked={agrupar} onChange={(e) => mudarAgrupar(e.target.checked)} data-testid="agrupar-por-empresa" />}
+          {data && !(gestao && agrupar && data.itens.length > 0) && (
+            <span className="text-xs text-texto-secundario">
+              {agrupar ? `${data.totalEmpresas ?? 0} empresa(s) · ` : ''}
+              {data.total} rotina(s)
+            </span>
+          )}
+        </div>
+      )}
       <div className="sombra-suave rounded-2xl border border-borda bg-bloco">
         {isLoading ? (
           <Carregando />

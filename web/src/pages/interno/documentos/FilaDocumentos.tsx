@@ -16,7 +16,8 @@ import { BadgeStatusRotina } from '../../../components/status';
 import { AcoesArquivo, type ArquivoInfo } from '../../../components/arquivos';
 import { useGestao } from '../../../components/verMais';
 import { useAuth } from '../../../auth/AuthContext';
-import { FiltrosEmUso, regimeDaUrl, type FiltroEmUso } from '../Empresas';
+import { regimeDaUrl } from '../Empresas';
+import { FiltrosEmUso, type FiltroEmUso } from '../../../components/filtros';
 import { competenciaDaUrl, DocumentosPorTributacao } from './DocumentosPorTributacao';
 
 interface ItemFila {

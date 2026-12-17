@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Building2, ChevronDown, FileUp, Plus, Users2, X } from 'lucide-react';
+import { Building2, ChevronDown, FileUp, Plus, Users2 } from 'lucide-react';
 import { api, mensagemErro, qs } from '../../lib/api';
 import { useBuscaNaUrl } from '../../lib/buscaNaUrl';
 import { useAuth } from '../../auth/AuthContext';
@@ -20,6 +20,8 @@ import { BuscaEmpresas } from '../../components/busca';
 import { SiglaGrupo } from '../../components/grupo';
 import { FiltroResponsavel, nomeDoResponsavel, useEmpresasPorResponsavel } from '../../components/filtroResponsavel';
 import { corpoResolucao, extrairConflito, ModalConflitoResponsabilidade, type DadosConflito, type ResolucaoConflito } from '../../components/responsabilidade';
+import { FiltrosEmFolha, FiltrosEmUso, ItemDaFolha, type FiltroEmUso } from '../../components/filtros';
+import { useCelularDaGestao } from '../../lib/celularDaGestao';
 
 export interface EmpresaInterna {
   id: string;
@@ -97,37 +99,6 @@ const CHAVE_AGRUPAR = 'gcf:empresas:agrupar';
 const CHAVE_FILTROS = 'gcf:empresas:filtros';
 const SEM_GRUPO = 'SEM_GRUPO';
 
-/** Um filtro em uso: o texto do chip e como tirá-lo. */
-export interface FiltroEmUso {
-  chave: string;
-  rotulo: string;
-  limpar: () => void;
-}
-
-/**
- * "Filtros em uso" (o mesmo desenho do Painel, D268): cada filtro com ✕ e, no fim, "Limpar filtros".
- * Item 4 — usado em Empresas e na Análise de documentos.
- */
-export function FiltrosEmUso({ filtros, limparTodos }: { filtros: FiltroEmUso[]; limparTodos: () => void }) {
-  if (filtros.length === 0) return null;
-  return (
-    <div className="mb-3 flex flex-wrap items-center gap-2" data-testid="filtros-em-uso">
-      <span className="text-xs text-texto-secundario">Filtros em uso:</span>
-      {filtros.map((x) => (
-        <span key={x.chave} className="inline-flex items-center gap-1 rounded-md border border-borda-forte bg-superficie py-0.5 pr-0.5 pl-2.5 text-xs text-texto" data-testid="filtro-em-uso">
-          {x.rotulo}
-          <button type="button" className="inline-flex h-7 w-7 items-center justify-center rounded-sm text-texto-secundario hover:bg-borda hover:text-texto" aria-label={`Remover filtro: ${x.rotulo}`} onClick={x.limpar}>
-            <X className="h-3.5 w-3.5" aria-hidden />
-          </button>
-        </span>
-      ))}
-      <Botao tamanho="sm" variante="fantasma" onClick={limparTodos} data-testid="limpar-filtros">
-        Limpar filtros
-      </Botao>
-    </div>
-  );
-}
-
 /** Tributação vinda da URL: só os valores conhecidos (um link com valor estranho abre sem o filtro, em vez de dar erro). */
 export function regimeDaUrl(valor: string | null): Regime | '' {
   return valor && (REGIMES as readonly string[]).includes(valor) ? (valor as Regime) : '';
@@ -152,6 +123,7 @@ export function Empresas() {
   // A busca filtra a cada tecla; na gestão ela também fica na URL (D302)
   const gestao = useGestao();
   const gestor = usePerfilGestor();
+  const celular = useCelularDaGestao();
   const [busca, setBusca] = useBuscaNaUrl(gestao);
   // "Agrupar por grupo" vem ligado; a escolha fica salva neste navegador
   const [agrupar, setAgrupar] = useState(() => localStorage.getItem(CHAVE_AGRUPAR) !== 'nao');
@@ -260,18 +232,96 @@ export function Empresas() {
       ))}
     </CampoSelect>
   );
-  const caixaAgrupar = (
-    <Checkbox
-      rotulo="Agrupar por grupo"
-      checked={agrupar}
-      onChange={(e) => {
-        localStorage.setItem(CHAVE_AGRUPAR, e.target.checked ? 'sim' : 'nao');
-        setAgrupar(e.target.checked);
-        setPagina(1);
+  const mudarAgrupar = (sim: boolean) => {
+    localStorage.setItem(CHAVE_AGRUPAR, sim ? 'sim' : 'nao');
+    setAgrupar(sim);
+    setPagina(1);
+  };
+  const caixaAgrupar = <Checkbox rotulo="Agrupar por grupo" checked={agrupar} onChange={(e) => mudarAgrupar(e.target.checked)} className={gestao ? undefined : 'sm:ml-2'} data-testid="agrupar-por-grupo" />;
+  const buscaEmpresas = (largura: string) => (
+    <BuscaEmpresas
+      className={largura}
+      placeholder={celular ? 'Nome, CNPJ ou nº' : 'Nome, CNPJ, nº ou grupo (G54)'}
+      valor={busca}
+      aoMudar={mudarBusca}
+      // Aqui o grupo tem filtro próprio: a sugestão "G54" escolhe o filtro em vez de virar texto
+      aoEscolherGrupo={(id) => {
+        setBusca('');
+        definir({ busca: '', grupoId: id, semGrupo: '' });
       }}
-      className={gestao ? undefined : 'sm:ml-2'}
-      data-testid="agrupar-por-grupo"
     />
+  );
+
+  // D337 — celular da gestão: a busca e "Filtros (n)" na mesma linha; o resto numa folha que só vale no "Aplicar"
+  const valoresDaFolha = { grupo, regime, responsavelId, ativa, ordenar, minhaCarteira: minhaCarteira ? 'true' : '', agrupar: agrupar ? 'sim' : 'nao' };
+  const folha = (
+    <FiltrosEmFolha
+      valores={valoresDaFolha}
+      vazio={{ grupo: '', regime: '', responsavelId: '', ativa: 'true', ordenar: 'urgencia', minhaCarteira: '', agrupar: valoresDaFolha.agrupar }}
+      ativos={filtrosEmUso.filter((x) => x.chave !== 'busca').length}
+      aoAplicar={(v) => {
+        if ((v.agrupar === 'sim') !== agrupar) mudarAgrupar(v.agrupar === 'sim');
+        definir({
+          grupoId: v.grupo && v.grupo !== SEM_GRUPO ? v.grupo : '',
+          semGrupo: v.grupo === SEM_GRUPO ? 'true' : '',
+          regime: v.regime,
+          responsavelId: v.responsavelId,
+          ativa: v.ativa === 'true' ? '' : v.ativa,
+          ordenar: v.ordenar === 'empresa' ? 'empresa' : '',
+          minhaCarteira: v.minhaCarteira,
+        });
+      }}
+      aoLado={buscaEmpresas('w-full')}
+    >
+      {(v, mudar) => (
+        <>
+          <ItemDaFolha rotulo="Grupo">
+            <select className="campo-input" value={v.grupo} onChange={(e) => mudar({ grupo: e.target.value })}>
+              <option value="">Todos os grupos</option>
+              {(grupos.data ?? []).map((g) => (
+                <option key={g.id} value={g.id}>
+                  {siglaGrupo(g)}
+                  {g.numero ? ` · ${g.nome}` : ''}
+                </option>
+              ))}
+              <option value={SEM_GRUPO}>Sem grupo</option>
+            </select>
+          </ItemDaFolha>
+          <ItemDaFolha rotulo="Tributação">
+            <select className="campo-input" value={v.regime} onChange={(e) => mudar({ regime: e.target.value })}>
+              <option value="">Todas as tributações</option>
+              {REGIMES.map((r) => (
+                <option key={r} value={r}>
+                  {ROTULO_REGIME[r]}
+                </option>
+              ))}
+            </select>
+          </ItemDaFolha>
+          {veTudo && (
+            <ItemDaFolha rotulo="Responsável">
+              <FiltroResponsavel valor={v.responsavelId} aoMudar={(id) => mudar({ responsavelId: id })} ativa={filtroAtiva} comSem />
+            </ItemDaFolha>
+          )}
+          <ItemDaFolha rotulo="Situação">
+            <select className="campo-input" value={v.ativa} onChange={(e) => mudar({ ativa: e.target.value })}>
+              <option value="true">Empresas ativas</option>
+              <option value="false">Empresas inativas</option>
+              <option value="todas">Ativas e inativas</option>
+            </select>
+          </ItemDaFolha>
+          <ItemDaFolha rotulo="Ordenar por">
+            <select className="campo-input" value={v.ordenar} onChange={(e) => mudar({ ordenar: e.target.value })}>
+              <option value="urgencia">Mais urgente primeiro</option>
+              <option value="empresa">Nome da empresa</option>
+            </select>
+          </ItemDaFolha>
+          <div className="flex flex-col border-t border-borda pt-1">
+            {temCarteira && <Checkbox rotulo="Somente minha carteira" checked={v.minhaCarteira === 'true'} onChange={(e) => mudar({ minhaCarteira: e.target.checked ? 'true' : '' })} />}
+            <Checkbox rotulo="Agrupar por grupo" checked={v.agrupar === 'sim'} onChange={(e) => mudar({ agrupar: e.target.checked ? 'sim' : 'nao' })} data-testid="agrupar-por-grupo" />
+          </div>
+        </>
+      )}
+    </FiltrosEmFolha>
   );
 
   return (
@@ -311,6 +361,7 @@ export function Empresas() {
       )}
       {/* Item 4 — como no Painel (D266): "Filtros" (com a quantidade em uso) mostra e esconde Grupo, Tributação, Situação
           e "Somente minha carteira"; começa escondido e a escolha fica salva. A busca e "Agrupar por grupo" ficam à mostra. */}
+      {celular ? folha : (
       <PainelFiltros
         ativos={(gestao ? filtrosEmUso.filter((x) => !['busca', 'grupo', 'regime', 'responsavelId'].includes(x.chave)) : filtrosEmUso).length}
         className="mb-3"
@@ -320,17 +371,7 @@ export function Empresas() {
         botaoDepois={gestao}
         aoLadoDoBotao={
           <>
-            <BuscaEmpresas
-              className={cx('w-full', gestao ? 'sm:w-72' : 'sm:w-96')}
-              placeholder="Nome, CNPJ, nº ou grupo (G54)"
-              valor={busca}
-              aoMudar={mudarBusca}
-              // Aqui o grupo tem filtro próprio: a sugestão "G54" escolhe o filtro em vez de virar texto
-              aoEscolherGrupo={(id) => {
-                setBusca('');
-                definir({ busca: '', grupoId: id, semGrupo: '' });
-              }}
-            />
+            {buscaEmpresas(cx('w-full', gestao ? 'sm:w-72' : 'sm:w-96'))}
             {gestao ? (
               <>
                 <div className="min-w-32 flex-1 sm:max-w-44">{seletorGrupo}</div>
@@ -365,8 +406,9 @@ export function Empresas() {
           </div>
         )}
       </PainelFiltros>
+      )}
       <FiltrosEmUso filtros={filtrosEmUso} limparTodos={limparFiltros} />
-      {gestao && (
+      {gestao && !celular && (
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           {caixaAgrupar}
         </div>

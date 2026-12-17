@@ -2,9 +2,11 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Download, ShieldCheck } from 'lucide-react';
 import { api, qs } from '../../lib/api';
-import { formatarCnpj, formatarDataHora } from '../../lib/formato';
+import { formatarCnpj, formatarData, formatarDataHora } from '../../lib/formato';
 import type { Paginado } from '../../lib/tipos';
-import { Botao, CabecalhoPagina, Campo, Carregando, EstadoErro, EstadoVazio, Modal, Paginacao, TabelaResponsiva } from '../../components/ui';
+import { Botao, CabecalhoPagina, Campo, Carregando, classeBotao, EstadoErro, EstadoVazio, Modal, Paginacao, TabelaResponsiva } from '../../components/ui';
+import { FiltrosEmFolha, FiltrosEmUso } from '../../components/filtros';
+import { useCelularDaGestao } from '../../lib/celularDaGestao';
 
 interface Registro {
   id: string;
@@ -42,8 +44,49 @@ export function Auditoria({ empresaId }: { empresaId?: string }) {
     queryFn: () => api.get<Paginado<Registro>>(`/interno/auditoria${qs({ ...filtros, pagina, porPagina: 50 })}`),
   });
 
+  const celular = useCelularDaGestao();
+  const aplicar = (v: typeof f) => {
+    setF(v);
+    setAplicado(v);
+    setPagina(1);
+  };
+  const ROTULOS: Record<keyof typeof f, string> = { usuario: 'Usuário', acao: 'Ação', de: 'De', ate: 'Até' };
+  const mostrar = (k: keyof typeof f, v: string) => (k === 'de' || k === 'ate' ? formatarData(`${v}T12:00:00`) : `"${v}"`);
+  const filtrosEmUso = (Object.keys(ROTULOS) as (keyof typeof f)[])
+    .filter((k) => aplicado[k])
+    .map((k) => ({ chave: k, rotulo: `${ROTULOS[k]}: ${mostrar(k, aplicado[k])}`, limpar: () => aplicar({ ...aplicado, [k]: '' }) }));
+  const vazio = { usuario: '', acao: '', de: '', ate: '' };
+
   const conteudo = (
     <>
+      {celular ? (
+        // D337 — celular da gestão: os 4 campos numa folha de filtros; à mostra, o CSV e o que estiver em uso
+        <>
+          <FiltrosEmFolha
+            valores={aplicado}
+            vazio={vazio}
+            ativos={filtrosEmUso.length}
+            aoAplicar={aplicar}
+            aoLado={
+              <a href={`/api/interno/auditoria/exportar.csv${qs(filtros)}`} className={classeBotao('secundario')}>
+                <Download className="h-4 w-4" aria-hidden /> Exportar CSV
+              </a>
+            }
+          >
+            {(v, mudar) => (
+              <>
+                <Campo rotulo="Usuário (e-mail)" value={v.usuario} onChange={(e) => mudar({ usuario: e.target.value })} />
+                <Campo rotulo="Ação (prefixo)" placeholder="ex.: login, arquivo" value={v.acao} onChange={(e) => mudar({ acao: e.target.value })} />
+                <div className="grid grid-cols-2 gap-2">
+                  <Campo rotulo="De" type="date" value={v.de} onChange={(e) => mudar({ de: e.target.value })} />
+                  <Campo rotulo="Até" type="date" value={v.ate} onChange={(e) => mudar({ ate: e.target.value })} />
+                </div>
+              </>
+            )}
+          </FiltrosEmFolha>
+          <FiltrosEmUso filtros={filtrosEmUso} limparTodos={() => aplicar(vazio)} />
+        </>
+      ) : (
       <form
         className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5"
         onSubmit={(e) => {
@@ -65,6 +108,7 @@ export function Auditoria({ empresaId }: { empresaId?: string }) {
           </a>
         </div>
       </form>
+      )}
       <div className="sombra-suave rounded-2xl border border-borda bg-bloco">
         {isLoading ? (
           <Carregando />

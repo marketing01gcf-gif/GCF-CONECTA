@@ -19,7 +19,9 @@ import { BadgeEvidencia, BadgeStatusRotina } from '../../components/status';
 import { rotuloTipoDivergencia } from '../../components/divergencias';
 import { ehFaixa, EsqueletoGestao, Vencimentos, type Faixa } from '../../components/vencimentos';
 import { CartaoIndicador } from '../../components/indicador';
-import { FiltroResponsavel } from '../../components/filtroResponsavel';
+import { FiltroResponsavel, nomeDoResponsavel, useEmpresasPorResponsavel } from '../../components/filtroResponsavel';
+import { FiltrosEmFolha, FiltrosEmUso, ItemDaFolha } from '../../components/filtros';
+import { useCelularDaGestao } from '../../lib/celularDaGestao';
 import { SiglaGrupo } from '../../components/grupo';
 import { OpcoesCompetencia } from '../../components/situacaoCompetencia';
 import { GrupoDeSecoes, SecaoRecolhida, usePerfilGestor } from '../../components/verMais';
@@ -106,6 +108,8 @@ export function VisaoGeral() {
     enabled: !fiscal,
   });
   const competencias = useQuery({ queryKey: ['interno', 'competencias'], queryFn: () => api.get<Competencias>('/interno/competencias'), staleTime: 60_000 });
+  const celular = useCelularDaGestao();
+  const porResponsavel = useEmpresasPorResponsavel('true', celular && !!responsavelId);
   const definir = (mudancas: Record<string, string>) => {
     const novo = new URLSearchParams(sp);
     for (const [k, v] of Object.entries(mudancas)) {
@@ -117,12 +121,33 @@ export function VisaoGeral() {
 
   // O Fiscal não tem tela do escritório inteiro: a tela inicial dele é "Minhas atividades"
   if (fiscal) return <Navigate to="/interno/minha-carteira" replace />;
-  const cabecalho = (
-    <CabecalhoPagina
-      titulo="Gestão do escritório"
-      subtitulo={gestor ? 'Como estão a equipe e o escritório hoje, em todas as competências.' : 'O que pede ação hoje, em todas as competências.'}
-      acoes={<FiltroResponsavel valor={responsavelId} aoMudar={(id) => definir({ responsavelId: id })} className="campo-input w-full sm:w-64" />}
-    />
+  const subtitulo = gestor ? 'Como estão a equipe e o escritório hoje, em todas as competências.' : 'O que pede ação hoje, em todas as competências.';
+  // D337 — celular: o subtítulo e "Filtros" na mesma linha; o responsável escolhido fica em "Filtros em uso"
+  const cabecalho = celular ? (
+    <>
+      <CabecalhoPagina
+        titulo="Gestão do escritório"
+        acoes={
+          <FiltrosEmFolha
+            className="w-full"
+            valores={{ responsavelId }}
+            vazio={{ responsavelId: '' }}
+            ativos={responsavelId ? 1 : 0}
+            aoAplicar={(v) => definir(v)}
+            aoLado={<p className="text-sm text-texto-secundario">{subtitulo}</p>}
+          >
+            {(v, mudar) => (
+              <ItemDaFolha rotulo="Responsável">
+                <FiltroResponsavel valor={v.responsavelId} aoMudar={(id) => mudar({ responsavelId: id })} />
+              </ItemDaFolha>
+            )}
+          </FiltrosEmFolha>
+        }
+      />
+      <FiltrosEmUso filtros={responsavelId ? [{ chave: 'responsavelId', rotulo: `Responsável: ${nomeDoResponsavel(porResponsavel.data, responsavelId)}`, limpar: () => definir({ responsavelId: '' }) }] : []} limparTodos={() => definir({ responsavelId: '' })} />
+    </>
+  ) : (
+    <CabecalhoPagina titulo="Gestão do escritório" subtitulo={subtitulo} acoes={<FiltroResponsavel valor={responsavelId} aoMudar={(id) => definir({ responsavelId: id })} className="campo-input w-full sm:w-64" />} />
   );
   // O título e o filtro já aparecem enquanto os números chegam
   if (isLoading)

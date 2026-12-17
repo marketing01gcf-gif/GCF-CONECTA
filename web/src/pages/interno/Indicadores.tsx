@@ -6,8 +6,10 @@ import { LineChart as IconeGrafico } from 'lucide-react';
 import { ROTULO_EVIDENCIA, type Evidencia } from '@shared/dominio';
 import { api, qs } from '../../lib/api';
 import { rotuloTipoDivergencia } from '../../components/divergencias';
-import { FiltroResponsavel } from '../../components/filtroResponsavel';
-import { CartaoIndicador } from '../../components/indicador';
+import { FiltroResponsavel, nomeDoResponsavel, useEmpresasPorResponsavel } from '../../components/filtroResponsavel';
+import { FiltrosEmFolha, FiltrosEmUso, ItemDaFolha } from '../../components/filtros';
+import { useCelularDaGestao } from '../../lib/celularDaGestao';
+import { CartaoIndicador, EsqueletoIndicadores } from '../../components/indicador';
 import { OpcoesCompetencia } from '../../components/situacaoCompetencia';
 import { useCompetencias } from '../../lib/competencias';
 import { formatarDias, formatarPercentual } from '../../lib/formato';
@@ -127,29 +129,66 @@ export function Indicadores() {
   const a = data?.atual;
   const serie = data?.serie ?? [];
   const rotulo = data?.competencia?.rotulo ?? '';
+  const celular = useCelularDaGestao();
+  const porResponsavel = useEmpresasPorResponsavel('true', celular && !!f.responsavelId);
+  const seletorCompetencia = (
+    <select className="campo-input w-full sm:w-52" aria-label="Competência" value={f.competencia || data?.competencia?.chave || ''} onChange={(e) => definir({ competencia: e.target.value })}>
+      <OpcoesCompetencia lista={competencias.data} />
+    </select>
+  );
+  const seletorRotina = (valor: string, aoMudar: (id: string) => void, className = 'campo-input') => (
+    <select className={className} aria-label="Rotina" value={valor} onChange={(e) => aoMudar(e.target.value)}>
+      <option value="">Todas as rotinas</option>
+      {(tipos.data ?? []).map((t) => (
+        <option key={t.id} value={t.id}>
+          {t.nome}
+        </option>
+      ))}
+    </select>
+  );
 
   return (
     <>
       <CabecalhoPagina titulo="Indicadores" />
 
-      {/* Filtros: uma linha acima dos gráficos */}
-      <div className="mb-4 flex flex-wrap gap-2">
-        <select className="campo-input w-full sm:w-52" aria-label="Competência" value={f.competencia || data?.competencia?.chave || ''} onChange={(e) => definir({ competencia: e.target.value })}>
-          <OpcoesCompetencia lista={competencias.data} />
-        </select>
-        <select className="campo-input min-w-32 flex-1 sm:max-w-56" aria-label="Rotina" value={f.tipoRotinaId} onChange={(e) => definir({ tipoRotinaId: e.target.value })}>
-          <option value="">Todas as rotinas</option>
-          {(tipos.data ?? []).map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.nome}
-            </option>
-          ))}
-        </select>
-        <FiltroResponsavel valor={f.responsavelId} aoMudar={(id) => definir({ responsavelId: id })} className="campo-input min-w-32 flex-1 sm:max-w-64" />
-      </div>
+      {celular ? (
+        // D337 — celular: a competência à mostra; Rotina e Responsável na folha de filtros
+        <>
+          <FiltrosEmFolha
+            valores={{ tipoRotinaId: f.tipoRotinaId, responsavelId: f.responsavelId }}
+            vazio={{ tipoRotinaId: '', responsavelId: '' }}
+            ativos={(f.tipoRotinaId ? 1 : 0) + (f.responsavelId ? 1 : 0)}
+            aoAplicar={definir}
+            aoLado={seletorCompetencia}
+          >
+            {(v, mudar) => (
+              <>
+                <ItemDaFolha rotulo="Rotina">{seletorRotina(v.tipoRotinaId, (id) => mudar({ tipoRotinaId: id }))}</ItemDaFolha>
+                <ItemDaFolha rotulo="Responsável">
+                  <FiltroResponsavel valor={v.responsavelId} aoMudar={(id) => mudar({ responsavelId: id })} />
+                </ItemDaFolha>
+              </>
+            )}
+          </FiltrosEmFolha>
+          <FiltrosEmUso
+            filtros={[
+              ...(f.tipoRotinaId ? [{ chave: 'tipoRotinaId', rotulo: `Rotina: ${(tipos.data ?? []).find((t) => t.id === f.tipoRotinaId)?.nome ?? 'a escolhida'}`, limpar: () => definir({ tipoRotinaId: '' }) }] : []),
+              ...(f.responsavelId ? [{ chave: 'responsavelId', rotulo: `Responsável: ${nomeDoResponsavel(porResponsavel.data, f.responsavelId)}`, limpar: () => definir({ responsavelId: '' }) }] : []),
+            ]}
+            limparTodos={() => definir({ tipoRotinaId: '', responsavelId: '' })}
+          />
+        </>
+      ) : (
+        /* Filtros: uma linha acima dos gráficos */
+        <div className="mb-4 flex flex-wrap gap-2">
+          {seletorCompetencia}
+          {seletorRotina(f.tipoRotinaId, (id) => definir({ tipoRotinaId: id }), 'campo-input min-w-32 flex-1 sm:max-w-56')}
+          <FiltroResponsavel valor={f.responsavelId} aoMudar={(id) => definir({ responsavelId: id })} className="campo-input min-w-32 flex-1 sm:max-w-64" />
+        </div>
+      )}
 
       {isLoading ? (
-        <Carregando />
+        celular ? <EsqueletoIndicadores n={4} className="grid grid-cols-2 gap-2" /> : <Carregando />
       ) : error ? (
         <EstadoErro erro={error} tentarNovamente={refetch} />
       ) : !a ? (
