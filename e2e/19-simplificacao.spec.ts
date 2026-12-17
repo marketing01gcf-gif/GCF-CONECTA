@@ -131,7 +131,9 @@ test.describe.serial('Simplificação — perfis, menu, telas únicas e redefini
         return { overflowY: getComputedStyle(c).overflowY, sobraVertical: c.scrollHeight - c.clientHeight };
       })`)) as { overflowY: string; sobraVertical: number }[];
       expect(faixas.length).toBeGreaterThan(0);
-      for (const f of faixas) expect(f, `abas @${largura}px`).toEqual({ overflowY: 'hidden', sobraVertical: 0 });
+      // No celular da gestão (D338), as três abas são uma grade que divide a largura e não rola: nada a esconder
+      const overflowY = largura < 768 ? 'visible' : 'hidden';
+      for (const f of faixas) expect(f, `abas @${largura}px`).toEqual({ overflowY, sobraVertical: 0 });
     }
     await page.setViewportSize({ width: 1366, height: 900 });
     await print(page, '249-acessos-de-clientes-abas');

@@ -79,7 +79,18 @@ async function medir(page: Page, alvosDeToque: boolean): Promise<Medida> {
         if (cs.visibility === 'hidden') continue;
         if (el.tagName === 'A' && cs.display === 'inline') continue; // link no meio do texto
         if (el.closest('[aria-hidden="true"]')) continue;
-        if (r.height < 43.5 || r.width < 43.5) pequenos.push(descrever(el) + ' (' + Math.round(r.width) + 'x' + Math.round(r.height) + ')');
+        // Link que se estende por um ::after absoluto (o cartão inteiro, D338): o alvo é o bloco que o contém
+        let w = r.width, h = r.height;
+        const depois = getComputedStyle(el, '::after');
+        if (depois.content !== 'none' && depois.position === 'absolute') {
+          let bloco = el;
+          while (bloco && getComputedStyle(bloco).position === 'static') bloco = bloco.parentElement;
+          const b = (bloco || el).getBoundingClientRect();
+          const n = (v) => parseFloat(v) || 0;
+          w = Math.max(w, b.width - n(depois.left) - n(depois.right));
+          h = Math.max(h, b.height - n(depois.top) - n(depois.bottom));
+        }
+        if (h < 43.5 || w < 43.5) pequenos.push(descrever(el) + ' (' + Math.round(w) + 'x' + Math.round(h) + ')');
       }
     }
     // Barra de rolagem sem necessidade: contêiner com rolagem própria que rola só 1–3 px (ex.: a barrinha ↑↓ ao lado

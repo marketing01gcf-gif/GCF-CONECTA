@@ -1,4 +1,4 @@
-# Celular da gestora: levantamento e correções (16/12/2026)
+# Celular da gestora: levantamento e correções (16 e 17/12/2026)
 
 Pedido: a área do gestor, e tudo o que ele abre a partir dela, deve funcionar no celular como um aplicativo.
 
@@ -39,3 +39,56 @@ O Administrador usa estas mesmas telas (D296), então recebe as mesmas melhorias
 | **Notificações** | 844 px | Só os pontos gerais |
 | **Meu perfil** | 1.345 px | O link "ler" do termo tem 17 x 18 px. Campos de senha com 14 px |
 | **Rotina** (aberta pela Gestão) | 2.128 px | O CNPJ e a competência ficam soltos em linhas diferentes |
+
+## 2. O que mudou (D336 a D338)
+
+Três etapas, um commit cada: a base (D336), os filtros numa folha de baixo (D337) e as tabelas em cartões com os ajustes de cada tela (D338). Só apresentação: nenhuma migration, nenhuma rota e nenhuma permissão mudou. Prints de depois: `e2e/prints-ui/gestor-celular/depois/` (fora do git), com os mesmos nomes dos de antes.
+
+### Em todas as telas
+
+| Ponto | Agora |
+|---|---|
+| Topo | Fixo, com 56 px: a seta de voltar (44 x 44 px; só a seta à vista, e o nome da tela de trás continua para o leitor de tela), o título da tela em até duas linhas, o sino e as iniciais de quem usa ("GG"), que abrem o Meu perfil. A logo só aparece na tela sem título |
+| Barra de baixo | A mesma de antes (Gestão, Empresas, Calendário, Indicadores, Menu), sempre à mostra |
+| Rolagem lateral | Nenhuma, nem dentro da página, de 360 a 740 px |
+| Campos | Letra de 16 px, também nas telas de entrada (o iPhone não aproxima mais a página ao tocar) |
+| Alvos de toque | Todos com 44 x 44 px ou mais, contando a área estendida (a etiqueta de filtro, o nome da empresa, a linha do evento, o cartão inteiro) |
+| Filtros | Fica à mostra só o que se usa toda hora e um botão "Filtros (n)". O resto abre numa folha que sobe de baixo, com o nome de cada campo em cima. A escolha só vale no "Aplicar"; fechar desiste, e "Limpar" volta a folha ao padrão. O que está em uso aparece logo abaixo, como etiquetas que saem com um toque |
+| Tabelas | Viram cartões: o primeiro texto é o título, o resto em "nome do campo \| valor", sem as linhas vazias ("—"), com as ações embaixo. Quando há um destino principal, o cartão inteiro o abre e mostra uma seta à direita |
+| Abas | Mais de três viram o campo "Seção"; até três, botões que dividem a largura |
+| Carregando | O esqueleto tem o tamanho do conteúdo, e o título já está no topo. Salto ao carregar (CLS), com as respostas atrasadas em 0,8 s: 0 em todas as telas de pé, menos o Calendário, com 0,006 (antes: até 0,74; bom é até 0,1) |
+| Celular deitado | Topo e barra de 48 px: sobram 264 px de conteúdo em 360 px de altura (antes, 240) |
+| Janelas | Ocupam a tela inteira, e os botões do rodapé dividem a largura |
+| Menu | O tema passou para antes do "Sair" |
+
+### Tela por tela
+
+| Tela | Altura a 390 px (antes → agora) | O que mudou |
+|---|---|---|
+| **Gestão** | 2.735 → 2.661 px | O filtro de responsável foi para a folha; à mostra ficam o subtítulo e o botão "Filtros". "Para conferir" diz só "guias e documentos", numa linha. Os botões da lista ficam numa linha só, de ponta a ponta |
+| **Painel** | 4.393 → 4.198 px | À mostra: a competência, os cartões de situação (o filtro rápido) e a busca "Nome, CNPJ ou nº". Responsável, rotina, tributação, atraso, prazo, ordem, "Mostrar só" e "Agrupar por empresa" vão para a folha |
+| **Empresas** | 5.438 → 4.682 px | À mostra, a busca; grupo, tributação, responsável, situação, ordem, "Somente minha carteira" e "Agrupar por grupo" na folha. As caixas de marcar só aparecem depois de "Selecionar" (com "Todas desta página" e "Cancelar"), e a barra "N empresa(s) selecionada(s)" acompanha a rolagem logo abaixo do topo. O nome da empresa tem 44 px de toque |
+| **Ficha da empresa** | 1.154 → 1.134 px | As 7 abas viraram o campo "Seção" |
+| **Grupos** | 862 → 976 px | Cada grupo é um cartão com "G12 · nome" no título, que abre a ficha do grupo. Os responsáveis nas empresas ficam juntos, na coluna do valor. "Criar grupo" desce para uma linha própria, na largura toda (o campo do nome ficava estreito e cortava o texto). A página ficou mais alta porque agora tem sempre a altura da tela |
+| **Ficha do grupo** | 1.889 → 1.789 px | Cada empresa é um cartão que abre a ficha da empresa; o histórico também em cartões, com o motivo inteiro na coluna do valor |
+| **Calendário** | 5.157 → 2.919 px | Responsável e "Minha carteira" na folha. A legenda fica recolhida ("Legenda", abre ao toque). A lista usa a linha compacta do dia aberto: cada evento em uma a três linhas, e a linha inteira abre a rotina |
+| **Indicadores** | 1.496 → 1.404 px | À mostra, a competência; rotina e responsável na folha. "Docs até a publicação" cabe numa linha. O gráfico tem menos margem à direita. Esqueleto de 4 cartões ao carregar |
+| **Usuários** | 1.379 → 1.070 px | Cartões com o nome e o e-mail no título, sem as linhas vazias ("MFA: —"); as duas abas em botões que dividem a largura |
+| **Acessos de clientes** | 863 → 976 px | O mesmo; as três abas em botões. Deitado, não rola mais para o lado. Mais alta só pela altura mínima da página |
+| **Auditoria** | 1.231 px → (não comparável) | Usuário, ação e período foram para a folha; à mostra fica "Exportar CSV". Cada registro é um cartão com a data no título, sem o "—" solto. A altura não dá para comparar: cada entrada nos testes grava novos registros |
+| **Notificações** | 844 → 976 px | Só os pontos gerais (a página tem a altura da tela) |
+| **Meu perfil** | 1.345 → 1.349 px | O link "ler" do termo e os campos de senha seguem os pontos gerais (44 px e 16 px) |
+| **Rotina** | 2.128 → 2.066 px | O CNPJ e a competência ficam juntos, numa linha abaixo do nome da empresa |
+
+Do tablet (768 px) em diante nada muda, e o Fiscal e o cliente também não: o roteiro e2e 50 confere os dois.
+
+## 3. Como foi conferido
+
+- **Roteiro e2e 50 (`e2e/50-gestor-celular.spec.ts`, prints 391 a 400):** em 360, 390, 414 e 740 px (deitado), abre as 14 telas e mede em cada uma: nenhuma rolagem lateral (nem dentro da página), o título no topo, a barra de baixo à mostra, todos os alvos com 44 px, todos os campos com 16 px e nenhuma tabela fora do desenho de cartões. Depois confere o topo fixo e a seta de voltar, a folha de filtros (rascunho, "Limpar", "Aplicar", etiquetas) em seis telas, os cartões que abrem a ficha, o campo "Seção", o modo de seleção de Empresas, o Calendário, o esqueleto sem salto e que o Fiscal e o tablet não mudaram.
+- **Roteiro e2e 49:** os prints de antes (`PRINTS_UI=antes`, tirados antes de qualquer mudança) e de depois, a 390 px, nos dois temas.
+- Typecheck, vitest, contraste (AA nos dois temas) e a e2e completa: veja o `docs/CONTINUAR.md`.
+
+### Para saber
+
+- A Auditoria guarda os filtros na própria tela, e não no endereço, como já era antes: ao sair dela, os filtros se perdem.
+- "Criar grupo" na linha de baixo vale para qualquer tela abaixo de 640 px, mas só quem pode gerenciar grupos (Gestor e Administrador) vê o formulário.

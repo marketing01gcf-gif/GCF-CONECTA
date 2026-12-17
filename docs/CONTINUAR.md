@@ -2,7 +2,7 @@
 
 Para: quem for retomar o GCF Conecta em outro computador, sem a conversa anterior com o Claude Code. Leia junto com o [`CLAUDE.md`](../CLAUDE.md) da raiz, que tem as regras.
 
-Atualizado em 16/12/2026 (visual azul, D326–D329; testes com data fixa, D330; filtro "Não lidas pelo cliente", D331; tema claro em azul clarinho, D332).
+Atualizado em 17/12/2026 (celular da gestora, D336–D338). Antes: login em duas colunas, dia do calendário num cartão e menu da gestora sem o Painel (D333–D335); tema claro em azul clarinho (D332); filtro "Não lidas pelo cliente" (D331); testes com data fixa (D330); visual azul (D326–D329).
 
 ---
 
@@ -24,17 +24,21 @@ Atualizado em 16/12/2026 (visual azul, D326–D329; testes com data fixa, D330; 
   - Backup de antes: `backups-antes-visual-azul-15-12/dev.db`. Branch de segurança: `seguranca-antes-visual-azul-15-12` (commit `c41af65`).
 - **Filtro "Não lidas pelo cliente" no Painel (16/12, D331):** completo, em "Filtros" (Fiscal) e "Mais filtros" (Gestor e Administrador). Sem migration. Testes: `naoLidasCliente` (vitest) e o roteiro e2e 45 (prints 380 a 383). **Há 5 dúvidas de regra para confirmar:** veja a seção 3.
 - **Tema claro em azul bem clarinho (16/12, D332):** completo, em todas as áreas. Só cor, sem migration; o escuro não mudou. Roteiro e2e 46, com os prints em `e2e/prints-ui/azul-clarinho/` (fora do git). **Para saber:** a borda dos campos (`#A4BAD2`, como pedido) dá 2:1 no branco, abaixo dos 3:1 recomendados para contorno. Se alguém tiver dificuldade para ver os campos, basta igualar `--color-borda-campo` a `--color-borda-controle` no bloco do tema claro em `web/src/index.css`.
+- **Login em duas colunas, dia do calendário num cartão e menu da gestora sem o Painel (16/12, D333–D335):** completos. Roteiros e2e 47 (prints antes e depois) e 48 (prints 384 a 390).
+- **Celular da gestora (16 e 17/12, D336–D338):** completo. A sessão de 16/12 parou depois da etapa 1 e foi retomada em 17/12 sem refazer nada. Todas as telas do Gestor (e do Administrador, que usa as mesmas) funcionam no celular como um aplicativo, em 360, 390, 414 e 740 px (deitado): topo fixo com o título, barra de baixo, tabelas em cartões, filtros numa folha de baixo, toques de 44 px, campos com letra de 16 px e esqueleto ao carregar. Do tablet em diante, e para o Fiscal e o cliente, nada mudou. Um commit por etapa: levantamento (`f076b45`), base (D336), filtros (D337) e cartões com os ajustes de cada tela (D338).
+  - Só apresentação: nenhuma migration, rota ou permissão mudou, e o banco não foi tocado.
+  - Antes e depois por tela: `docs/CELULAR_GESTOR.md`. Prints: `e2e/prints-ui/gestor-celular/antes/` e `.../depois/` (fora do git), do roteiro 49. O roteiro 50 confere as regras (prints 391 a 400).
 - **O item 3 (Início novo do cliente) NÃO entrou.** As peças estão guardadas no branch `wip-cliente-10-12`, sem ligar nem testar. Veja a seção 2.
-- **Testes na última rodada (16/12/2026, com o relógio fixo da D330, o filtro da D331 e o tema claro da D332):** tudo passa, com uma observação no e2e.
+- **Testes na última rodada (17/12/2026, com o celular da gestora, D336–D338):** tudo passa.
 
   | Verificação | Resultado |
   |---|---|
   | `npm run typecheck` | sem erros |
   | `npm test` (vitest) | 56 arquivos, **450 testes passam** |
-  | `npm run e2e` (Playwright) | 46 roteiros, 250 cenários (cerca de 22 min): **249 passaram na rodada completa**; o que falhou era do próprio teste, foi corrigido e passou 3 vezes rodando o roteiro 12 sozinho (veja a seção 3) |
-  | `npm run contraste` | 336 pares, 0 abaixo do mínimo (170 no tema escuro, 166 no claro, AA) |
+  | `npm run e2e` (Playwright) | 50 roteiros, **278 cenários passam**. A rodada completa foi interrompida por fora no cenário 206, sem falha de teste, e o resto rodou em duas partes (11, 19 e 40 a 43; depois, 44 a 50). Duas medições antigas foram ajustadas ao desenho novo: o roteiro 11 passou a contar o cartão inteiro como alvo do link que o cobre, e o 19 aceita as abas em grade, que não rolam, no celular da gestão |
+  | `npm run contraste` | 349 pares, 0 abaixo do mínimo (175 no tema escuro, 174 no claro, AA) |
 
-- **Pacote de deploy:** gerado por `npm run pacote` em `pacote/` (fora do git). O mais recente é `pacote/gcf-conecta-0.1.0-2026-12-16.zip` (94 arquivos, 914 KB), conferido sem `.env`, bancos, `storage`, backups, prints e `amostras-das/`.
+- **Pacote de deploy:** gerado por `npm run pacote` em `pacote/` (fora do git). O mais recente é `pacote/gcf-conecta-0.1.0-2026-12-17.zip` (96 arquivos, 931 KB), conferido sem `.env`, bancos, `storage`, backups, prints e `amostras-das/`.
 - **Banco de demonstração:** `prisma/dev.db` **não foi recriado** em 11/12, 14/12, 15/12 nem 16/12. A migration de 14/12 (`20261214100000_telefone_empresa_numero_grupo`, só aditiva) foi aplicada com `migrate deploy`. Backups: `backups-antes-layout-processos-14-12/` (antes dela) e `backups-antes-retomada-11-12/`.
   - Backup de antes da área do Gestor (14/12): `backups-antes-simplificar-gestor-14-12/`.
   - Backups anteriores: `backups-antes-ajustes-10-12/`, `backups-antes-recriar-10-12/` e `backups-antes-confirmacao-leitura-10-12/`.
@@ -251,11 +255,11 @@ Repetições retiradas, como pedido na revisão:
 - **Item 3 e os pontos do levantamento que ficaram para depois:** veja a seção 2.
 - **Auditoria de integração pausada em 10/12:** continua pausada (veja "Ajustes visuais (10/12, 16h)" na seção 2a).
 
-**Próximo passo sugerido:** conferir as telas novas no navegador (roteiro em `docs/ROTEIRO_VERIFICACAO.md`: 1.2a, 1.5, 1.7a a 1.7d, 2.4, 3.2, 4.2e a 4.2g, 4.7a, 5.2 a 5.2e, 5.3, 5.3a, 5.3c, 5.3g, 5.3i a 5.3l, 5.3n, 5.4, 5.5 e 6.6b a 6.6h). Depois, terminar o item 3 a partir do branch `wip-cliente-10-12` e, com os PENDENTES respondidos, seguir `docs/PILOTO.md`.
+**Próximo passo sugerido:** conferir as telas novas no navegador (roteiro em `docs/ROTEIRO_VERIFICACAO.md`: 1.2a, 1.5, 1.7a a 1.7d, 2.4, 3.2, 4.2e a 4.2g, 4.7a, 5.2 a 5.2e, 5.3, 5.3a, 5.3c, 5.3g, 5.3i a 5.3l, 5.3n, 5.4, 5.5, 5.7a a 5.7f, no celular, e 6.6b a 6.6h). Depois, terminar o item 3 a partir do branch `wip-cliente-10-12` e, com os PENDENTES respondidos, seguir `docs/PILOTO.md`.
 
 ## 4. Decisões que mais pesam no dia a dia
 
-A lista completa, numerada, está em `DECISOES.md`. A próxima decisão é a **D333**, e o último print usado é o **383**.
+A lista completa, numerada, está em `DECISOES.md`. A próxima decisão é a **D339**, e o último print usado é o **400**.
 
 - **Isolamento:** recurso de outra empresa responde **404**, nunca 403, para não revelar que existe. Toda rota nova de `/api/cliente` entra em `server/tests/isolamento.empresas.test.ts`.
 - **Carteira do Fiscal (D252):** o Fiscal vê e opera só a própria carteira, e o que é de outra carteira responde **404**. Rota interna nova precisa usar `restritoACarteira`, `exigirEmpresaVisivel` e `podeOperarRotina` (em `acesso.service.ts`) e entrar na varredura de `server/tests/carteiraFiscal.test.ts`.

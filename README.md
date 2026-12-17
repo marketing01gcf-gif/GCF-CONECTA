@@ -289,6 +289,15 @@ Painel, Gestão, Minhas atividades e Empresas usam o mesmo componente (`web/src/
 - **No celular**, cada empresa é um cartão empilhado.
 - **No código:** a regra da urgência está em `shared/urgencia.ts`; a ordenação e a paginação são do servidor (`ordenar=urgencia`). Testes: `server/tests/painelVencimentos.test.ts` e `e2e/44-lista-empresas.spec.ts`.
 
+## Celular da gestora, como um aplicativo (D336–D338)
+
+Vale para o Gestor e o Administrador, até 767 px de largura (também com o celular deitado). Do tablet em diante, e para o Fiscal e o cliente, nada muda. Antes e depois, tela por tela: [`docs/CELULAR_GESTOR.md`](docs/CELULAR_GESTOR.md).
+- **Topo fixo:** a seta de voltar, o título da tela, o sino e as iniciais de quem usa. A barra de baixo continua: Gestão, Empresas, Calendário, Indicadores e Menu.
+- **Filtros numa folha de baixo:** cada tela deixa à mostra só o que se usa toda hora e o botão "Filtros (n)". A escolha só vale no "Aplicar", e o que está em uso aparece como etiquetas que saem com um toque.
+- **Tabelas viram cartões:** título, "campo | valor", sem as linhas vazias. Quando há um destino, o cartão inteiro o abre. Mais de três abas viram o campo "Seção".
+- **Toques de 44 px, campos com letra de 16 px e esqueleto do tamanho da tela ao carregar.**
+- **No código:** `web/src/lib/celularDaGestao.ts` (quem está no celular da gestão), `web/src/components/filtros.tsx` (a folha e as etiquetas), a `TabelaResponsiva` de `web/src/components/ui.tsx` (marca os cartões) e os blocos D336 e D338 de `web/src/index.css`. Testes: `e2e/50-gestor-celular.spec.ts` (as regras em 14 telas, de 360 a 740 px) e os prints de antes e depois do `e2e/49-gestor-celular-prints.spec.ts`, em `e2e/prints-ui/gestor-celular/`.
+
 ## Interface mais moderna (D270)
 
 Acabamento geral nos componentes compartilhados, sem mudar regras, permissões, fluxos, layout, textos nem as cores dos dois temas:
