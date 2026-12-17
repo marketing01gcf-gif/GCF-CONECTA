@@ -161,14 +161,16 @@ export function ConferirGuias() {
                 const bloqueada = g.situacaoCnpj === 'OUTRO_CNPJ';
                 return (
                   <li key={g.id} className={cx('flex gap-3 px-4 py-3', atual?.id === g.id && 'bg-destaque-suave')} data-testid="guia-aguardando">
-                    <input
-                      type="checkbox"
-                      className="mt-1"
-                      aria-label={`Marcar ${g.empresa.razaoSocial} — ${g.titulo}`}
-                      checked={marcadas.has(g.id)}
-                      disabled={!g.podeOperar || bloqueada}
-                      onChange={() => alternar(g.id)}
-                    />
+                    {/* Toque de 44 px em volta da caixa (no celular a caixa sozinha teria 20 px) */}
+                    <label className="-my-2.5 -ml-3 flex h-11 w-11 shrink-0 cursor-pointer items-start justify-center pt-3">
+                      <input
+                        type="checkbox"
+                        aria-label={`Marcar ${g.empresa.razaoSocial} — ${g.titulo}`}
+                        checked={marcadas.has(g.id)}
+                        disabled={!g.podeOperar || bloqueada}
+                        onChange={() => alternar(g.id)}
+                      />
+                    </label>
                     <button type="button" className="min-w-0 flex-1 text-left" onClick={() => setAtualId(g.id)}>
                       <p className="font-medium text-texto">{g.empresa.razaoSocial}</p>
                       <p className="text-xs text-texto-secundario">
