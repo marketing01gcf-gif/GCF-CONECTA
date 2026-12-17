@@ -2,7 +2,51 @@
 
 Para: quem for retomar o GCF Conecta em outro computador, sem a conversa anterior com o Claude Code. Leia junto com o [`CLAUDE.md`](../CLAUDE.md) da raiz, que tem as regras.
 
-Atualizado em 17/12/2026 ("Meus envios" do cliente por situação, D344; celular do Fiscal, D341–D343; Análise de documentos redesenhada, D340; cartões da Gestão que abrem o Painel, D339; auditoria de integração concluída). Antes: celular da gestora (D336–D338); login em duas colunas, dia do calendário num cartão e menu da gestora sem o Painel (D333–D335); tema claro em azul clarinho (D332); filtro "Não lidas pelo cliente" (D331); testes com data fixa (D330); visual azul (D326–D329).
+Atualizado em 17/12/2026, no fim do dia (ponto de parada no meio da correção dos críticos da auditoria: leia a seção 0 primeiro). Antes: "Meus envios" do cliente por situação, D344; celular do Fiscal, D341–D343; Análise de documentos redesenhada, D340; cartões da Gestão que abrem o Painel, D339; auditoria de integração concluída). Antes: celular da gestora (D336–D338); login em duas colunas, dia do calendário num cartão e menu da gestora sem o Painel (D333–D335); tema claro em azul clarinho (D332); filtro "Não lidas pelo cliente" (D331); testes com data fixa (D330); visual azul (D326–D329).
+
+---
+
+## 0. Ponto de parada (17/12/2026, fim do dia)
+
+O computador foi desligado no meio da **correção dos 9 críticos da auditoria** (`docs/AUDITORIA_INTEGRACAO.md`). Nada ficou sem commit (só `.vscode/`, que não vai para o git). Os commits com "WIP:" estão completos no código, mas faltam testes ou docs, como está abaixo. Nenhum processo ficou aberto: a e2e parcial foi interrompida e o servidor dela (porta 3100) encerrado pelo PID.
+
+### 0.1 Concluído
+
+| O quê | Commit | Testes |
+|---|---|---|
+| **D344 — "Meus envios" do cliente** (pedido F) | `41706a1` | typecheck OK; vitest 58 arquivos / 457 testes; contraste 351 pares, 0 abaixo; e2e completa 312 passam e 4 falham, todas do roteiro 55, pelo defeito da linha de baixo (não da D344) |
+| Conferência: caixa "Marcar" com toque de 44 px no celular (defeito da D343 achado pela e2e) | `bbc492d` (WIP) | **falta** confirmar no roteiro 55 (veja 0.3) |
+
+### 0.2 Pela metade (código pronto e commitado como WIP)
+
+1. **Item 1 do T.I., "guia paga fica guardada" (D345–D350)**, commit `f80b177`. Código, testes vitest e docs (DECISOES, AUDITORIA, README, API e ROTEIRO) prontos. Os testes `guiasPagas`, `pagamentos`, `calendarioGuia`, `lembreteVencimento`, `falhas` e `isolamento.empresas` passam (49), e cada crítico falhava antes da correção. **Passo exato que falta:** `npm run build` e `npx playwright test e2e/58-guias-pagas.spec.ts` (3 cenários: D345, D346, D348; prints 422 a 424). O roteiro 58 ainda **nunca rodou**; se falhar, ajuste o roteiro ou a tela e faça um commit sem WIP.
+2. **Item 3 e complemento B do T.I., "só o Administrador mexe nas rotinas da empresa" (D353)**, commit `4a2528b`. O Gestor perdeu `empresa.configurarRotinas` (`server/src/modules/acesso/capacidades.ts`); "Aplicar nas rotinas abertas" responde 403 para ele (`server/src/modules/empresas/empresas.rotas.ts`); as telas escondem os controles (`AbaRotinasEmpresa.tsx`: "Só consulta"; `Empresas.tsx`: "Aplicar nas rotinas em aberto é com o Administrador"). Vitest `perfilGestor` e `pedirDocumentosPortal`: 17 passam (4 falhavam antes). **Passos que faltam:**
+   - rodar os roteiros e2e 24 e 42, já ajustados (o 24 ganhou o cenário da Gestora sem a opção, print 425, e o "desliga e aplica" passou ao Administrador; o 42 confere "Só consulta", print 426);
+   - escrever a linha **D353** em `DECISOES.md` (o Gestor só consulta as rotinas da empresa; o recálculo da data recomendada ao editar a preferência de entrega continua, porque não muda a etapa);
+   - atualizar `docs/PERFIL_GESTOR.md`, `docs/API.md` (linhas das rotas `/empresas/:empresaId/rotinas`, `/rotinas-empresa/:id`, `/rotinas-empresa/:id/documentos` e `PATCH /empresas/:id` com `aplicarRotinasAbertas`), `docs/ROTEIRO_VERIFICACAO.md` (seção 5, Gestor) e a tabela da AUDITORIA (DN2 corrigido);
+   - fazer o commit sem WIP.
+
+### 0.3 Na fila, nesta ordem
+
+Os pedidos estão por extenso na conversa de 17/12; o resumo:
+
+1. **Fim da D344:** só falta confirmar a caixa da Conferência no roteiro 55. Ele só pega o defeito se houver guia **aguardando conferência na carteira da Ana**, o que acontece na e2e completa (algum roteiro anterior importa a guia da Farmácia São Francisco). Rodar a e2e completa no fim resolve.
+2. **Críticos que faltam** (números de decisão já combinados):
+   - **D351 — A-9, prazo do cliente:** vale o prazo do pedido; sem prazo, a data da rotina. A mesma regra no Início, Documentos, Meus envios, rotina, calendário e avisos (`atraso.ts`, `cliente.service.ts`, `documentos.service.ts` `prazoEnvio`, `calendario.service.ts`, `jobs/alertas.ts` "prazo-docs", `Dashboard.tsx`, `RotinaDetalhe.tsx`, `CentralDocumentos.tsx`).
+   - **D352 — A-1, aceitar × pedir complemento:** só a primeira ação vale; a segunda recebe 409 "Este documento já foi analisado por <nome>" e a tela recarrega. Atualização condicional (só muda se ainda estiver EM_ANALISE); clique duplo em "Aceitar" é uma linha só na auditoria. Pedir complemento num documento já aceito precisa de um campo explícito na API (hoje é permitido; `e2e/apoioEnvios.ts` usa isso).
+   - **D354 — D-25, empresa e grupo:** campo "Grupo" com 3 opções (grupo existente "G + número", novo grupo, empresa solitária); ao pôr a empresa num grupo com usuários do cliente com acesso ao grupo, confirmar com "Estas pessoas passarão a ver esta empresa: <lista>"; auditar; a regra fica no serviço, para a importação usar.
+   - **D355 — números de atalho:** contam todas as competências, e o link abre o Painel com "Todas" (o Painel precisa aceitar `competencia=todas`); inclui o V2 de "Divergências críticas".
+   - **D356 — complemento A, prazo do comprovante:** 5 dias corridos depois do vencimento, numa constante única (já existe: `DIAS_PRAZO_COMPROVANTE` em `shared/guias.ts`, com `prazoDoComprovante`, `esperaComprovante` e `comprovanteAtrasado`). Falta: "Envie o comprovante até DD/MM" na guia do cliente; "Comprovante atrasado" para o cliente e o fiscal; filtro e contadores do fiscal e da gestora (só consulta); lembrete diário perto do fim do prazo (reusar o tipo de aviso GUIA_VENCIDA, porque os tipos ficam em `templates.ts`, que não se mexe).
+   - **D357 — GN7, nomes de "concluída":** "Guia disponível", "Recebimento confirmado" e "Pago" em todas as telas.
+   - Para cada um: teste que falha antes e passa depois, commit por item (autor Jhonatta Evaristo), marcar na tabela "Situação da correção dos críticos" da AUDITORIA e no fim um resumo curto em português simples para cliente, fiscal e gestora.
+3. **Depois dos críticos — tirar "Por tributação" da Análise de documentos (D358):** a tela fica só com a fila "Aguardando análise", sem faixa de abas, para o Fiscal e o Administrador; `?aba=tributacao` abre a fila sem erro e sem criar histórico; o cálculo do servidor fica, e a visão vai para a Gestão do escritório, só consulta, num bloco recolhido "Documentos por tributação", com os mesmos números; ajustar os e2e 35, 53, 55 e a varredura do celular e os docs; celular sem rolagem lateral, toques de 44 px, contraste AA.
+
+### 0.4 Testes que faltam rodar
+
+- `npm run typecheck` (a última passada foi antes dos ajustes nos roteiros 24, 42 e 58);
+- `npm test` completo (o vitest só rodou por arquivo depois da D345);
+- `npx playwright test e2e/58-guias-pagas.spec.ts e2e/24-pedir-documentos.spec.ts e2e/42-perfil-gestor.spec.ts` (depois de `npm run build`);
+- no fim de tudo: `npm run e2e` completo, `npm run contraste` e `npm run pacote`.
 
 ---
 
