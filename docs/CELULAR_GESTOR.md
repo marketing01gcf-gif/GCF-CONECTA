@@ -1,4 +1,4 @@
-# Celular da gestora: levantamento e correções (16 e 17/12/2026)
+# Celular da gestora e do fiscal: levantamento e correções (16 e 17/12/2026)
 
 Pedido: a área do gestor, e tudo o que ele abre a partir dela, deve funcionar no celular como um aplicativo.
 
@@ -131,3 +131,54 @@ O levantamento foi feito **antes** de corrigir, com o usuário `fiscal1@gcf.loca
 | **Calendário** | 5.288 px | Cada evento ocupa 3 ou 4 linhas (tipo, grupo, nome, situação, origem). A legenda ocupa 3 linhas. A tela pula ao carregar (0,20) |
 | **Notificações** | 2.274 px | Só os pontos gerais |
 | **Meu perfil** | 1.345 px | O link "ler" do termo tem 17 x 18 px. Os campos de senha com letra de 14 px |
+
+### 4.2 O que mudou (D341 a D343)
+
+Três etapas, um commit cada: a base (D341), os filtros numa folha de baixo (D342) e as ações da rotina com os ajustes de cada tela (D343). Só apresentação: nenhuma migration, rota, permissão ou texto de e-mail mudou, e o banco não foi tocado. Prints e medidas de depois: `e2e/prints-ui/fiscal-celular/depois/` (fora do git), com os mesmos nomes dos de antes.
+
+**Como:** o que era o "celular da gestão" passou a ser o "celular da equipe" (`web/src/lib/celularDaEquipe.ts`), que vale para Gestor, Administrador e Fiscal até 767 px. O `Layout` marca a equipe com `data-equipe`, e as regras de celular do `index.css` passaram a usar esse atributo. As regras de tela da gestão que valem também no computador (D300) continuam só dela. Para a gestora, nada mudou.
+
+#### Em todas as telas
+
+| Ponto | Agora |
+|---|---|
+| Topo | Fixo, com 56 px: a seta de voltar (44 x 44 px), o título da tela, o sino e as iniciais ("AF"), que abrem o Meu perfil |
+| Barra de baixo | A mesma de antes (Hoje, Carteira, Importar, Notificações, Menu). A folha do "Menu" não repete o que está na barra e tem o tema antes do "Sair" |
+| Rolagem lateral | Nenhuma, nem dentro da página, de 360 a 740 px |
+| Campos | Letra de 16 px em todas as telas |
+| Alvos de toque | Todos com 44 x 44 px ou mais (o "Termo de uso", o "ler", o nome da empresa, o "Ver todas as divergências") |
+| Filtros | Painel, Empresas, Análise de documentos, Divergências e Conferência (documentos não identificados): à mostra, a busca e o botão "Filtros (n)"; o resto na folha que sobe de baixo, que só vale no "Aplicar". O que está em uso aparece como etiqueta que sai com um toque |
+| Tabelas | Viram cartões (Divergências) |
+| Abas | Mais de três viram o campo "Seção" (ficha da empresa); até três, botões que dividem a largura (Conferência, Análise de documentos, Divergências) |
+| Janelas | Em tela cheia, com os botões do rodapé dividindo a largura |
+| Carregando | Salto ao carregar (CLS), com as respostas atrasadas em 0,8 s: no máximo 0,03, em Empresas (antes: até 0,80) |
+| Celular deitado | Topo e barra de 48 px: sobram 264 px de conteúdo em 360 px de altura (antes, 240) |
+
+#### Tela por tela
+
+| Tela | Altura a 390 px (antes → agora) | Salto ao carregar (antes → agora) | O que mudou |
+|---|---|---|---|
+| **Minhas atividades** | 2.163 → 2.043 px | 0,57 → 0 | "Atrasadas" na largura toda e "Vencem hoje" e "Próximos 3 dias" lado a lado. Enquanto carrega, o título já está no topo, e os números, a lista e as seções aparecem como esqueleto do mesmo tamanho |
+| **Painel** | 3.235 → 2.970 px | 0,64 → 0,02 | As situações como na gestão: 6 cartões à vista e "Ver mais situações (3)"; tocar de novo num cartão tira o filtro. O total ("12 empresa(s) · 19 rotina(s)") vai para o topo da lista. Rotina, tributação, atraso, prazo, ordem, "Mostrar só" e "Agrupar por empresa" na folha |
+| **Rotina** | 3.779 → 3.577 px | 0,08 → 0 | Uma barra presa embaixo, logo acima da navegação, com a ação principal ("Iniciar apuração" quando a rotina ainda pode avançar; senão "Publicar entrega") e "Ações", em botões de 48 px. "Ações" abre a folha com avançar, publicar, pedir documento, editar datas e, separado, reabrir ou retroceder. O cartão "Andamento" saiu da página (o que ele tinha está na folha). "Aceitar", "Pedir complemento" e os botões de cada entrega ficam com 44 px, na largura do cartão. O CNPJ e a competência ficam juntos, abaixo da empresa. Deitado, a barra vai para o fim da página |
+| **Análise de documentos** | 941 → 1.020 px | 0,05 → 0 | Tributação, competência (e, para o Administrador, "Somente minha carteira") na folha. As duas abas em botões. Mais alta só pela altura mínima da página |
+| **Por tributação** | 1.606 → 1.596 px | 0,09 → 0 | A competência com letra de 16 px |
+| **Conferência** | 844 → 1.020 px | 0 → 0 | As duas abas em botões que dividem a largura (antes rolavam para o lado). Em "Documentos não identificados", origem e motivo na folha |
+| **Divergências** | 5.290 → 4.466 px | 0 → 0 | Cada divergência é um cartão, com a gravidade em cima e o "Resolver" embaixo; o nome da empresa com 44 px de toque. Os números de gravidade em duas colunas. Tipo e competência na folha |
+| **Empresas** | 2.807 → 2.749 px | 0,80 → 0,03 | Grupo, tributação, situação, ordem e "Agrupar por grupo" na folha. O nome da empresa com 44 px de toque |
+| **Ficha da empresa** | 1.753 → 1.705 px | 0,08 → 0 | As 5 abas viraram o campo "Seção" (antes os nomes ficavam um por cima do outro) |
+| **Calendário** | 5.288 → 2.942 px | 0,20 → 0 | Legenda recolhida e a lista em linhas compactas, cada uma abrindo a rotina (como na gestão) |
+| **Notificações** | 2.274 → 2.264 px | 0,02 → 0,02 | Só os pontos gerais |
+| **Meu perfil** | 1.345 → 1.349 px | 0 → 0 | O link "ler" do termo e os campos de senha seguem os pontos gerais (44 px e 16 px) |
+
+### 4.3 Como foi conferido
+
+- **Roteiro e2e 55 (`e2e/55-fiscal-celular.spec.ts`, prints 409 a 415):** em 360, 390, 414 e 740 px (deitado), abre 13 telas do Fiscal e mede em cada uma: nenhuma rolagem lateral (nem dentro da página), o título no topo, a barra de baixo à mostra, todos os alvos com 44 px, todos os campos com 16 px e nenhuma tabela fora do desenho de cartões. Depois confere o topo, o campo "Seção", os botões das abas, os cartões das Divergências e o "Menu"; a folha de filtros em cinco telas (rascunho, "Aplicar", etiqueta, "Limpar"); a barra de ações da rotina presa embaixo, a folha "Ações", as janelas em tela cheia e os botões de "Aceitar"; o esqueleto sem salto; que a carteira continua só do Fiscal; e que o tablet (768 px) e o computador (1366 px) não mudaram.
+- **Roteiro e2e 54:** os prints de antes (`PRINTS_UI=antes`, tirados antes de qualquer mudança) e de depois, a 390 px, nos dois temas, e as medidas em `medidas.json`.
+- **Roteiro e2e 50:** a gestora continua igual; o teste que conferia "o Fiscal não muda" passou a conferir o cliente.
+- Typecheck, vitest, contraste (AA nos dois temas) e a e2e completa: veja o `docs/CONTINUAR.md`.
+
+### Para saber
+
+- O Administrador também trabalha nas rotinas: no celular, ele vê a mesma barra de ações (a Gestora não, porque só consulta).
+- Na folha de filtros de Análise de documentos, Divergências e Conferência, o Administrador vê também "Somente minha carteira" (e, nas Divergências, o Responsável). Antes ele via esses campos em "Mais filtros".

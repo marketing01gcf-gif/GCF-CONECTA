@@ -291,12 +291,12 @@ Painel, Gestão, Minhas atividades e Empresas usam o mesmo componente (`web/src/
 
 ## Celular da gestora, como um aplicativo (D336–D338)
 
-Vale para o Gestor e o Administrador, até 767 px de largura (também com o celular deitado). Do tablet em diante, e para o Fiscal e o cliente, nada muda. Antes e depois, tela por tela: [`docs/CELULAR_GESTOR.md`](docs/CELULAR_GESTOR.md).
+Vale para o Gestor e o Administrador, até 767 px de largura (também com o celular deitado), e desde a D341 também para o Fiscal (veja abaixo). Do tablet em diante, e para o cliente, nada muda. Antes e depois, tela por tela: [`docs/CELULAR_GESTOR.md`](docs/CELULAR_GESTOR.md).
 - **Topo fixo:** a seta de voltar, o título da tela, o sino e as iniciais de quem usa. A barra de baixo continua: Gestão, Empresas, Calendário, Indicadores e Menu.
 - **Filtros numa folha de baixo:** cada tela deixa à mostra só o que se usa toda hora e o botão "Filtros (n)". A escolha só vale no "Aplicar", e o que está em uso aparece como etiquetas que saem com um toque.
 - **Tabelas viram cartões:** título, "campo | valor", sem as linhas vazias. Quando há um destino, o cartão inteiro o abre. Mais de três abas viram o campo "Seção".
 - **Toques de 44 px, campos com letra de 16 px e esqueleto do tamanho da tela ao carregar.**
-- **No código:** `web/src/lib/celularDaGestao.ts` (quem está no celular da gestão), `web/src/components/filtros.tsx` (a folha e as etiquetas), a `TabelaResponsiva` de `web/src/components/ui.tsx` (marca os cartões) e os blocos D336 e D338 de `web/src/index.css`. Testes: `e2e/50-gestor-celular.spec.ts` (as regras em 14 telas, de 360 a 740 px) e os prints de antes e depois do `e2e/49-gestor-celular-prints.spec.ts`, em `e2e/prints-ui/gestor-celular/`.
+- **No código:** `web/src/lib/celularDaEquipe.ts` (quem está no celular da equipe; até a D341 se chamava `celularDaGestao.ts`), `web/src/components/filtros.tsx` (a folha e as etiquetas), a `TabelaResponsiva` de `web/src/components/ui.tsx` (marca os cartões) e os blocos D336 e D338 de `web/src/index.css`. Testes: `e2e/50-gestor-celular.spec.ts` (as regras em 14 telas, de 360 a 740 px) e os prints de antes e depois do `e2e/49-gestor-celular-prints.spec.ts`, em `e2e/prints-ui/gestor-celular/`.
 
 ## Gestão da gestora: "Divergências críticas" e "Para conferir" abrem o Painel (D339)
 
@@ -315,6 +315,16 @@ A tela do Fiscal e do Administrador ficou limpa, com a paleta e os cartões da G
 - **Por tributação:** uma linha por tributação, com as empresas, uma barra empilhada (recebidos, em análise, pendentes) e os três números. Cada bloco abre e fecha (aberto só o primeiro com pendência). Aberto, mostra as rotinas em etiquetas e os documentos em linhas com "5 de 9 empresas pendentes"; os completos vão para o fim.
 - **API:** a fila passa a mandar `empresa.numero` e `motivoComplemento` (só leitura).
 - **Testes:** `server/tests/analiseDocumentos.test.ts`, `e2e/53-analise-documentos.spec.ts` (regras) e `e2e/52-analise-documentos-prints.spec.ts`. O 52 grava os prints antes e depois, a 1366 e 390 px, nos dois temas, em `e2e/prints-ui/analise-documentos/`; `PRINTS_UI=antes` grava em "antes".
+
+## Celular do Fiscal (D341–D343)
+
+As telas do Fiscal ganharam o que a gestora tem no celular (até 767 px): Minhas atividades, Painel, Rotina, Análise de documentos e "Por tributação", Conferência, Divergências, Empresas, ficha da empresa, Calendário, Notificações e Meu perfil. Do tablet em diante e para o cliente, nada muda; a carteira do Fiscal também não. Antes e depois: [`docs/CELULAR_GESTOR.md`](docs/CELULAR_GESTOR.md), seção 4.
+- **Celular da equipe:** o contexto virou `CelularDaEquipe` (`web/src/lib/celularDaEquipe.ts`) e vale para Gestor, Administrador e Fiscal. O `Layout` marca a equipe com `data-equipe`, e as regras de celular do `index.css` usam esse atributo; as de tela da gestão (D300) continuam com `data-area="gestao"`. A classe dos cartões é `.cartoes-celular`.
+- **Com isso, sem mudar as telas:** topo fixo com voltar, título, sino e iniciais; tabelas em cartões; abas em "Seção" ou botões; janelas em tela cheia; campos de 16 px; toques de 44 px; deitado, topo e barra de 48 px; o "Menu" sem o que está na barra e com o tema antes do "Sair".
+- **Filtros numa folha:** também em Análise de documentos, Divergências e Conferência (documentos não identificados), além de Painel e Empresas.
+- **Rotina:** a ação principal ("Iniciar apuração" ou "Publicar entrega") e "Ações" ficam numa barra presa embaixo, perto do polegar, em botões de 48 px (`.acoes-rotina` e `.botao-grande`). "Ações" abre a folha com avançar, publicar, pedir documento, editar datas e reabrir/retroceder. "Aceitar" e "Pedir complemento" ficam grandes.
+- **Painel e Minhas atividades:** as situações do Painel como na gestão (6 e "Ver mais situações"); em Minhas atividades, os três números em duas linhas e um esqueleto do tamanho do conteúdo.
+- **Testes:** `e2e/55-fiscal-celular.spec.ts` (as regras em 13 telas, de 360 a 740 px, os filtros, as ações da rotina, o esqueleto, a carteira e o tablet e o computador sem mudança) e `e2e/54-fiscal-celular-prints.spec.ts`, que grava os prints e as medidas de antes e depois em `e2e/prints-ui/fiscal-celular/` (`PRINTS_UI=antes` grava em "antes").
 
 ## Interface mais moderna (D270)
 
