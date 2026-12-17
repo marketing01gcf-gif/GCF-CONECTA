@@ -144,6 +144,13 @@ describe('Documentos: solicitação, envio, análise e efeitos na rotina', () =>
     expect(rc.docsAceitosEm).not.toBeNull();
     const r = await resp.upload(`/api/cliente/empresas/${alfa.id}/solicitacoes/${solExtrato}/arquivos`, { nome: 'outro.pdf', conteudo: PDF });
     expect(r.status).toBe(422);
+    // D344 — "Meus envios › Aceitos" mostra a data do aceite; quem não foi aceito vem sem ela
+    const c = await resp.get(`/api/cliente/empresas/${alfa.id}/documentos`);
+    const aceito = c.body.solicitacoes.find((s: { id: string }) => s.id === solExtrato);
+    const sol = await prisma.solicitacaoDocumento.findUniqueOrThrow({ where: { id: solExtrato } });
+    expect(aceito.status).toBe('ACEITO');
+    expect(aceito.aceitoEm).toBe(sol.analisadoEm!.toISOString());
+    expect(c.body.solicitacoes.filter((s: { status: string }) => s.status !== 'ACEITO').every((s: { aceitoEm: unknown }) => s.aceitoEm === null)).toBe(true);
   });
 
   it('envio avulso ("outro documento") entra na fila de análise', async () => {

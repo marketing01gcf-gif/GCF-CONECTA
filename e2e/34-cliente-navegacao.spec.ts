@@ -33,11 +33,14 @@ async function alfaDaSessao(page: Page) {
   return { alfaId: alfa!.id, empresas: me.empresas.length };
 }
 
-/** Pedidos pendentes e envios da competência que Documentos abre (a mais recente). */
+/**
+ * Pedidos pendentes e envios da competência que Documentos abre (a mais recente). D344: "Meus envios" lista tudo o que
+ * já foi enviado, inclusive o que tem complemento pedido (que também está nos Pedidos).
+ */
 async function contagensDosDocumentos(page: Page, alfaId: string) {
   const central = (await (await page.request.get(`/api/cliente/empresas/${alfaId}/documentos`)).json()) as { solicitacoes: { status: string }[] };
   const pendentes = central.solicitacoes.filter((s) => PENDENTE.includes(s.status)).length;
-  return { pendentes, envios: central.solicitacoes.length - pendentes };
+  return { pendentes, envios: central.solicitacoes.filter((s) => s.status !== 'PENDENTE').length };
 }
 
 function barraDe(page: Page) {

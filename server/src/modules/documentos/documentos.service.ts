@@ -386,6 +386,8 @@ export async function centralDocumentos(empresaId: string, competencia?: { ano: 
       prazo: s.prazo,
       status: s.status,
       motivoRecusa: s.status === 'COMPLEMENTO_SOLICITADO' ? s.motivoRecusa : null,
+      /** D344 — data do aceite, para "Meus envios › Aceitos" (só leitura: o campo já existia no banco) */
+      aceitoEm: s.status === 'ACEITO' ? s.analisadoEm : null,
       rotina: { id: s.rotinaCompetencia.id, nome: nomeRotina(s.rotinaCompetencia) },
       podeEnviar: STATUS_QUE_ACEITAM_ENVIO.includes(s.status),
       arquivos: s.arquivos.map((a) => ({ ...arquivoPublico(a), substituido: !!a.substituidoPor })),

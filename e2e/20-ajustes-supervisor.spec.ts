@@ -317,7 +317,8 @@ test.describe.serial('Ajustes do supervisor', () => {
     await expect(envios.getByRole('heading', { name: 'Meus envios' })).toBeVisible();
     await expect(pedidos).toHaveCount(0);
     await expect(envios.getByTestId('situacao-envio').first()).toBeVisible();
-    for (const s of await envios.getByTestId('situacao-envio').allInnerTexts()) expect(['Em análise', 'Aceito', 'Recusado']).toContain(s.trim());
+    // D344 — os nomes do cliente em todas as telas dele ("Recusado" virou "Complemento pedido")
+    for (const s of await envios.getByTestId('situacao-envio').allInnerTexts()) expect(['Em análise', 'Aceito', 'Complemento pedido']).toContain(s.trim());
     // Guias do escritório
     await page.getByTestId('aba-central-guias').click();
     await expect(guias.getByRole('heading', { name: /Guias e documentos do escritório/ })).toBeVisible();

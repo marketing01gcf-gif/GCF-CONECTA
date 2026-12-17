@@ -1,6 +1,7 @@
 import { AlarmClock } from 'lucide-react';
 import {
   ROTULO_EVIDENCIA,
+  ROTULO_SITUACAO_DOCUMENTO_CLIENTE,
   ROTULO_SITUACAO_GESTOR,
   ROTULO_STATUS_ROTINA,
   ROTULO_STATUS_SOLICITACAO,
@@ -109,8 +110,14 @@ const COR_SOLICITACAO: Record<StatusSolicitacao, CorBadge> = {
   COMPLEMENTO_SOLICITADO: 'vermelho',
 };
 
+/** Situação do documento pedido — telas da equipe ("Recebido", "Complemento solicitado"). */
 export function BadgeStatusSolicitacao({ status }: { status: string }) {
   return <Badge cor={COR_SOLICITACAO[status as StatusSolicitacao] ?? 'cinza'}>{ROTULO_STATUS_SOLICITACAO[status as StatusSolicitacao] ?? status}</Badge>;
+}
+
+/** D344 — a mesma situação nas telas do cliente, com os nomes dele: Pendente, Em análise, Aceito e Complemento pedido. */
+export function BadgeSituacaoDocumento({ status }: { status: string }) {
+  return <Badge cor={COR_SOLICITACAO[status as StatusSolicitacao] ?? 'cinza'}>{ROTULO_SITUACAO_DOCUMENTO_CLIENTE[status as StatusSolicitacao] ?? status}</Badge>;
 }
 
 const COR_VINCULO: Record<StatusVinculo, CorBadge> = {

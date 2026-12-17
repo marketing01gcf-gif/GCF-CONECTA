@@ -278,11 +278,23 @@ export const DESCRICAO_STATUS_ROTINA: Record<StatusRotina, string> = {
 /** Tipo de documento do envio avulso do cliente: não pode ser renomeado nem inativado */
 export const NOME_OUTRO_DOCUMENTO = 'Outro documento';
 
+/** Situação do documento pedido nas telas da EQUIPE. O cliente tem os nomes dele (ROTULO_SITUACAO_DOCUMENTO_CLIENTE). */
 export const ROTULO_STATUS_SOLICITACAO: Record<StatusSolicitacao, string> = {
   PENDENTE: 'Pendente',
   EM_ANALISE: 'Em análise',
   ACEITO: 'Recebido',
   COMPLEMENTO_SOLICITADO: 'Complemento solicitado',
+};
+
+/**
+ * D344 — situação do documento nas telas do CLIENTE (Início, Documentos e rotina): os mesmos nomes em todas
+ * (antes eram "Recebido" numa e "Aceito" ou "Recusado" noutra, achado A-7 da auditoria de 10/12).
+ */
+export const ROTULO_SITUACAO_DOCUMENTO_CLIENTE: Record<StatusSolicitacao, string> = {
+  PENDENTE: 'Pendente',
+  EM_ANALISE: 'Em análise',
+  ACEITO: 'Aceito',
+  COMPLEMENTO_SOLICITADO: 'Complemento pedido',
 };
 
 export const ROTULO_TIPO_ENTREGA: Record<TipoEntrega, string> = {

@@ -10,7 +10,7 @@ import { ROTULO_TIPO_ENTREGA, textoDocumentosNovos } from '@shared/dominio';
 import { ROTULO_ETAPA_DO_CLIENTE, type EtapaDoCliente } from '@shared/etapaCliente';
 import type { Dashboard as DadosDashboard, PainelCliente, RotinaCliente } from '../../lib/tiposRotinas';
 import { Badge, Botao, CabecalhoPagina, Carregando, cx, EstadoErro, EstadoVazio, useToast } from '../../components/ui';
-import { BadgeAtrasada, BadgeEtapaDoCliente, BadgeNovo, BadgeStatusSolicitacao } from '../../components/status';
+import { BadgeAtrasada, BadgeEtapaDoCliente, BadgeNovo, BadgeSituacaoDocumento } from '../../components/status';
 import { ArquivosEntregaCliente, BadgeGuiaVencida, PagamentoGuiaCliente } from '../../components/pagamentos';
 import { SubtituloEmpresaCliente } from '../../components/empresaCliente';
 import { CartaoIndicador, type CorIndicador } from '../../components/indicador';
@@ -337,7 +337,7 @@ function PainelDoCliente({ empresaId, painel, veEntregas, veDocumentos }: { empr
                     {pendencias.complementosSolicitados > 0 && (
                       <>
                         {' '}
-                        · <strong>{pendencias.complementosSolicitados}</strong> complemento(s) solicitado(s)
+                        · <strong>{pendencias.complementosSolicitados}</strong> complemento(s) pedido(s)
                       </>
                     )}
                     <Link to={linkEnviarDocumentos(empresaId, pendencias.competencia)} className="ml-1 link">
@@ -384,7 +384,7 @@ function PainelDoCliente({ empresaId, painel, veEntregas, veDocumentos }: { empr
                       <li key={s.id} className="text-sm" data-testid="envio-avulso">
                         <span className="flex flex-wrap items-center justify-between gap-1">
                           <span className="font-medium text-texto">{s.titulo}</span>
-                          <BadgeStatusSolicitacao status={s.status} />
+                          <BadgeSituacaoDocumento status={s.status} />
                         </span>
                         <span className="block text-xs text-texto-secundario">
                           Enviado em {formatarData(s.criadoEm)} · {s.rotina.nome} {s.rotina.competencia}

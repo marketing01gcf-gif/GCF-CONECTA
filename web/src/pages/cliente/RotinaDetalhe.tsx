@@ -9,7 +9,7 @@ import { linkEnviarDocumentos } from '../../lib/linkDocumentos';
 import { ROTULO_TIPO_ENTREGA } from '@shared/dominio';
 import type { RotinaCliente } from '../../lib/tiposRotinas';
 import { Badge, Botao, CabecalhoPagina, Cartao, Carregando, cx, EstadoErro, EstadoVazio, ItemDefinicao, useToast, classeBotao } from '../../components/ui';
-import { BadgeAtrasada, BadgeEtapaDoCliente, BadgeNovo, BadgeStatusSolicitacao } from '../../components/status';
+import { BadgeAtrasada, BadgeEtapaDoCliente, BadgeNovo, BadgeSituacaoDocumento } from '../../components/status';
 import { ArquivosEntregaCliente, BadgeGuiaVencida, PagamentoGuiaCliente } from '../../components/pagamentos';
 import { PassoDoCliente } from '../../components/etapaCliente';
 import { useConfirmarRecebimento } from './Dashboard';
@@ -139,7 +139,7 @@ export function RotinaDetalhe() {
                       <p className="font-medium text-texto">
                         {s.titulo} {!s.obrigatorio && <span className="text-xs font-normal text-texto-secundario">(opcional)</span>}
                       </p>
-                      <BadgeStatusSolicitacao status={s.status} />
+                      <BadgeSituacaoDocumento status={s.status} />
                     </div>
                     {s.prazo && <p className="mt-0.5 text-xs font-medium text-texto-secundario">Enviar até {formatarData(s.prazo)}</p>}
                     {s.instrucoes && <p className="mt-1 text-sm text-texto-secundario">{s.instrucoes}</p>}

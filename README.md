@@ -326,6 +326,16 @@ As telas do Fiscal ganharam o que a gestora tem no celular (até 767 px): Minhas
 - **Painel e Minhas atividades:** as situações do Painel como na gestão (6 e "Ver mais situações"); em Minhas atividades, os três números em duas linhas e um esqueleto do tamanho do conteúdo.
 - **Testes:** `e2e/55-fiscal-celular.spec.ts` (as regras em 13 telas, de 360 a 740 px, os filtros, as ações da rotina, o esqueleto, a carteira e o tablet e o computador sem mudança) e `e2e/54-fiscal-celular-prints.spec.ts`, que grava os prints e as medidas de antes e depois em `e2e/prints-ui/fiscal-celular/` (`PRINTS_UI=antes` grava em "antes").
 
+## "Meus envios" do cliente por situação (D344)
+
+Em Documentos → Meus envios, o cliente vê na hora o que está com o escritório e o que já foi aceito. **Só apresentação e organização:** o que é aceito ou pedido, as rotas e o banco não mudaram.
+- **Três grupos, sempre nesta ordem, com a quantidade no título:** "Precisa de atenção" (complemento pedido, com o motivo e "Enviar novamente"; só aparece quando há algum), "Em análise" e "Aceitos" (com a data do aceite).
+- **Um cartão por envio:** o nome do documento, "rotina · competência", "Enviado em", "Enviado por" (quando há envio de outra pessoa da empresa), "Aceito em", os arquivos com "Ver" e "Baixar" e as versões trocadas em "Versões anteriores". "Enviar novamente", "Enviar mais arquivos" e "Substituir" abrem a área de envio no próprio cartão. A tabela "Todos os arquivos enviados" saiu: cada arquivo está no cartão do seu envio.
+- **Competência:** o seletor do topo ganha "Todas" nesta aba (`?competencia=todas`); por padrão, abre na competência atual. "Todas" chama a mesma rota uma vez por competência.
+- **Os mesmos nomes de situação em todas as telas do cliente** (Início, Documentos e rotina): "Pendente", "Em análise", "Aceito" e "Complemento pedido" (`ROTULO_SITUACAO_DOCUMENTO_CLIENTE` em `shared/dominio.ts` e `BadgeSituacaoDocumento`). As telas da equipe mantêm os nomes delas.
+- **API:** cada solicitação da Central traz `aceitoEm` (só leitura).
+- **Testes:** `server/tests/documentos.test.ts` (`aceitoEm`), `e2e/57-meus-envios.spec.ts` (o envio passa de "Em análise" a "Aceitos" e a "Precisa de atenção"; "Enviar novamente" e versões anteriores; "Todas"; os nomes; quem envia; isolamento; 360 e 390 px) e `e2e/56-meus-envios-prints.spec.ts`, que grava os prints de antes e depois em `e2e/prints-ui/meus-envios/` (`PRINTS_UI=antes` grava em "antes").
+
 ## Interface mais moderna (D270)
 
 Acabamento geral nos componentes compartilhados, sem mudar regras, permissões, fluxos, layout, textos nem as cores dos dois temas:

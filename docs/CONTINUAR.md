@@ -2,7 +2,7 @@
 
 Para: quem for retomar o GCF Conecta em outro computador, sem a conversa anterior com o Claude Code. Leia junto com o [`CLAUDE.md`](../CLAUDE.md) da raiz, que tem as regras.
 
-Atualizado em 17/12/2026 (celular do Fiscal, D341–D343; Análise de documentos redesenhada, D340; cartões da Gestão que abrem o Painel, D339; auditoria de integração concluída). Antes: celular da gestora (D336–D338); login em duas colunas, dia do calendário num cartão e menu da gestora sem o Painel (D333–D335); tema claro em azul clarinho (D332); filtro "Não lidas pelo cliente" (D331); testes com data fixa (D330); visual azul (D326–D329).
+Atualizado em 17/12/2026 ("Meus envios" do cliente por situação, D344; celular do Fiscal, D341–D343; Análise de documentos redesenhada, D340; cartões da Gestão que abrem o Painel, D339; auditoria de integração concluída). Antes: celular da gestora (D336–D338); login em duas colunas, dia do calendário num cartão e menu da gestora sem o Painel (D333–D335); tema claro em azul clarinho (D332); filtro "Não lidas pelo cliente" (D331); testes com data fixa (D330); visual azul (D326–D329).
 
 ---
 
@@ -34,14 +34,15 @@ Atualizado em 17/12/2026 (celular do Fiscal, D341–D343; Análise de documentos
 - **Celular do Fiscal (17/12, D341–D343):** completo. As telas do Fiscal (Minhas atividades, Painel, Rotina, Análise de documentos e "Por tributação", Conferência, Divergências, Empresas, ficha da empresa, Calendário, Notificações e Meu perfil) ganharam o que a gestora tem no celular: topo fixo com voltar, título, sino e iniciais; barra de baixo; filtros numa folha que só vale no "Aplicar", com etiquetas removíveis; tabelas em cartões; abas em "Seção" ou botões; toques de 44 px; campos de 16 px; esqueleto do tamanho do conteúdo; deitado, topo e barra de 48 px. Na Rotina, as ações ficam numa barra presa embaixo (a principal e "Ações", em botões de 48 px), e as janelas abrem em tela cheia. O contexto passou a se chamar `CelularDaEquipe` (`web/src/lib/celularDaEquipe.ts`), e as regras de celular do `index.css` usam `[data-equipe]`. Do tablet em diante e para o cliente, nada mudou; a carteira do Fiscal também não. Um commit por etapa: levantamento (`2a7aafc`), base (D341), filtros (D342), Rotina e ajustes tela a tela (D343).
   - Só apresentação: nenhuma migration, rota ou permissão mudou, e o banco não foi tocado.
   - Antes e depois por tela: `docs/CELULAR_GESTOR.md`, seção 4. Prints e medidas: `e2e/prints-ui/fiscal-celular/antes/` e `.../depois/` (fora do git), do roteiro 54. O roteiro 55 confere as regras (prints 409 a 415).
+- **"Meus envios" do cliente por situação (17/12, D344):** completo. Em Documentos → Meus envios, três grupos com a quantidade no título: "Precisa de atenção" (complemento pedido, com o motivo e "Enviar novamente"; só quando há algum), "Em análise" e "Aceitos" (com a data do aceite). Cada envio é um cartão com os arquivos e as versões anteriores recolhidas; o seletor de competência ganhou "Todas" nesta aba. As situações têm os mesmos nomes no Início, em Documentos e na rotina: "Pendente", "Em análise", "Aceito" e "Complemento pedido" (achado A-7 da auditoria). Só apresentação: sem migration e sem rota nova; a Central manda um campo a mais, só de leitura (`aceitoEm`). Testes: `documentos` (vitest) e os roteiros e2e 56 (prints antes e depois em `e2e/prints-ui/meus-envios/`, 1366 e 390 px) e 57 (prints 416 a 421).
 - **O item 3 (Início novo do cliente) NÃO entrou.** As peças estão guardadas no branch `wip-cliente-10-12`, sem ligar nem testar. Veja a seção 2.
-- **Testes na última rodada (17/12/2026, com o celular do Fiscal, D341–D343):**
+- **Testes na última rodada (17/12/2026, com "Meus envios", D344):**
 
   | Verificação | Resultado |
   |---|---|
   | `npm run typecheck` | sem erros |
   | `npm test` (vitest) | 58 arquivos, **457 testes passam** |
-  | `npm run e2e` (Playwright) | 55 roteiros, rodada completa (31,5 min): **300 cenários passam**; os 7 do roteiro 55 falharam antes de abrir a tela, porque os roteiros anteriores já tinham publicado as guias e analisado os documentos da carteira da Ana. O roteiro 55 passou a preparar o que falta (uma apuração iniciada e um documento do cliente da Alfa), e esse caminho foi conferido à parte (3 de 3). Sozinho, o 55 já passava inteiro. A próxima rodada completa roda tudo de novo |
+  | `npm run e2e` (Playwright) | 57 roteiros, rodada completa (33,3 min): **312 cenários passam**, inclusive os novos 56 e 57. Falharam 4 do roteiro 55 (celular do Fiscal), todos pelo mesmo motivo, que não vem da D344: na Conferência, a caixa "Marcar" de cada guia tinha 20 × 20 px no celular. O defeito é da D343: na rodada anterior o 55 parava antes desta tela, e sozinho a fila de conferência está vazia. A caixa ganhou uma área de toque de 44 px no commit seguinte |
   | `npm run contraste` | 351 pares, 0 abaixo do mínimo (176 no tema escuro, 175 no claro, AA) |
 
 - **Pacote de deploy:** gerado por `npm run pacote` em `pacote/` (fora do git). O mais recente é `pacote/gcf-conecta-0.1.0-2026-12-17.zip` (96 arquivos, 931 KB), conferido sem `.env`, bancos, `storage`, backups, prints e `amostras-das/`.
@@ -261,11 +262,11 @@ Repetições retiradas, como pedido na revisão:
 - **Item 3 e os pontos do levantamento que ficaram para depois:** veja a seção 2.
 - **Auditoria de integração:** a pausada em 10/12 foi retomada e concluída em 17/12. Veja [`docs/AUDITORIA_INTEGRACAO.md`](AUDITORIA_INTEGRACAO.md). O material de 10/12 continua em `backups-auditoria-pausada-10-12/`.
 
-**Próximo passo sugerido:** conferir as telas novas no navegador (roteiro em `docs/ROTEIRO_VERIFICACAO.md`: 1.2a, 1.5, 1.7a a 1.7d, 2.4, 3.2, 4.2e a 4.2l, 4.7a, 5.2 a 5.2e, 5.3, 5.3a, 5.3c, 5.3g, 5.3i a 5.3l, 5.3n, 5.4, 5.5, 5.7a a 5.7g, no celular, e 6.6b a 6.6h, com o 6.6d1). Depois, terminar o item 3 a partir do branch `wip-cliente-10-12` e, com os PENDENTES respondidos, seguir `docs/PILOTO.md`.
+**Próximo passo sugerido:** conferir as telas novas no navegador (roteiro em `docs/ROTEIRO_VERIFICACAO.md`: 1.2a, 1.5 a 1.5e, 1.7a a 1.7d, 2.4, 3.2, 4.2e a 4.2l, 4.7a, 5.2 a 5.2e, 5.3, 5.3a, 5.3c, 5.3g, 5.3i a 5.3l, 5.3n, 5.4, 5.5, 5.7a a 5.7g, no celular, e 6.6b a 6.6h, com o 6.6d1). Depois, terminar o item 3 a partir do branch `wip-cliente-10-12` e, com os PENDENTES respondidos, seguir `docs/PILOTO.md`.
 
 ## 4. Decisões que mais pesam no dia a dia
 
-A lista completa, numerada, está em `DECISOES.md`. A próxima decisão é a **D344**, e o último print usado é o **415**.
+A lista completa, numerada, está em `DECISOES.md`. A próxima decisão é a **D345**, e o último print usado é o **421**.
 
 - **Isolamento:** recurso de outra empresa responde **404**, nunca 403, para não revelar que existe. Toda rota nova de `/api/cliente` entra em `server/tests/isolamento.empresas.test.ts`.
 - **Carteira do Fiscal (D252):** o Fiscal vê e opera só a própria carteira, e o que é de outra carteira responde **404**. Rota interna nova precisa usar `restritoACarteira`, `exigirEmpresaVisivel` e `podeOperarRotina` (em `acesso.service.ts`) e entrar na varredura de `server/tests/carteiraFiscal.test.ts`.
