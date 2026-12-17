@@ -98,7 +98,7 @@ export function GrupoFicha() {
                   return (
                     <tr key={e.id}>
                       <td>
-                        <Link to={`/interno/empresas/${e.id}`} className="link">
+                        <Link to={`/interno/empresas/${e.id}`} className="link link-do-cartao">
                           {e.razaoSocial}
                         </Link>
                         {!e.ativa && <Badge className="ml-1">Inativa</Badge>}

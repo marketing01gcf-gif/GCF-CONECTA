@@ -137,6 +137,7 @@ export function Empresas() {
   const [selecionadas, setSelecionadas] = useState<Set<string>>(new Set());
   const [redistribuir, setRedistribuir] = useState(false);
   const podeRedistribuir = tem('carteira.redistribuir');
+  const [selecionando, setSelecionando] = useState(false);
   const grupos = useGrupos();
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['interno', 'empresas', f, pagina],
@@ -349,7 +350,8 @@ export function Empresas() {
         }
       />
       {podeRedistribuir && selecionadas.size > 0 && (
-        <div className="mb-3 flex flex-wrap items-center gap-3 rounded-lg border border-destaque/40 bg-destaque-suave px-4 py-2 text-sm">
+        // D338 — no celular, a barra acompanha a rolagem logo abaixo do topo, enquanto se marcam as empresas
+        <div className={cx('mb-3 flex flex-wrap items-center gap-3 rounded-lg border border-destaque/40 bg-destaque-suave px-4 py-2 text-sm', celular && 'barra-selecao sticky z-20')} data-testid="barra-selecao">
           <span className="font-medium text-destaque">{selecionadas.size} empresa(s) selecionada(s)</span>
           <Botao tamanho="sm" onClick={() => setRedistribuir(true)}>
             Redistribuir responsável
@@ -436,8 +438,33 @@ export function Empresas() {
               linkFicha
               mostrarCompetencia
               titulo={gestao ? <span className="text-sm text-texto-secundario">{data!.total} empresa(s)</span> : undefined}
-              acoes={podeRedistribuir && <Checkbox rotulo="Selecionar todas desta página" checked={todasDaPagina} onChange={alternarPagina} />}
-              selecaoEmpresas={podeRedistribuir ? { selecionadas, alternar } : null}
+              acoes={
+                podeRedistribuir &&
+                (!celular ? (
+                  <Checkbox rotulo="Selecionar todas desta página" checked={todasDaPagina} onChange={alternarPagina} />
+                ) : selecionando ? (
+                  // D338 — celular: a caixa de cada empresa só aparece no modo de seleção, para não apertar o cartão
+                  <>
+                    <Checkbox rotulo="Todas desta página" checked={todasDaPagina} onChange={alternarPagina} />
+                    <Botao
+                      tamanho="sm"
+                      variante="secundario"
+                      onClick={() => {
+                        setSelecionando(false);
+                        setSelecionadas(new Set());
+                      }}
+                      data-testid="cancelar-selecao"
+                    >
+                      Cancelar
+                    </Botao>
+                  </>
+                ) : (
+                  <Botao tamanho="sm" variante="fantasma" onClick={() => setSelecionando(true)} data-testid="selecionar-empresas">
+                    Selecionar
+                  </Botao>
+                ))
+              }
+              selecaoEmpresas={podeRedistribuir && (!celular || selecionando) ? { selecionadas, alternar } : null}
               cabecalhoAntes={(i) => {
                 if (!agrupada || (i > 0 && data!.itens[i - 1].grupoId === data!.itens[i].grupoId)) return null;
                 const doGrupo = data!.grupos!.find((g) => g.id === data!.itens[i].grupoId);
@@ -455,6 +482,7 @@ export function Empresas() {
           aoFechar={() => setRedistribuir(false)}
           aoConcluir={() => {
             setSelecionadas(new Set());
+            setSelecionando(false);
             setRedistribuir(false);
           }}
         />

@@ -19,6 +19,7 @@ import { OpcoesEquipe } from '../../components/opcoesEquipe';
 import { useEquipe } from './Empresas';
 import { SolicitacoesRotina } from './documentos/SolicitacoesRotina';
 import { AvisosAoCliente, LeituraClienteItem, type LeituraCliente } from '../../components/leituraCliente';
+import { useCelularDaGestao } from '../../lib/celularDaGestao';
 
 interface Transicao {
   para: StatusRotina;
@@ -98,6 +99,7 @@ export function RotinaExecucao() {
   // D306 — na gestão: cada informação num lugar só e o secundário em "Ver mais"
   const gestao = useGestao();
   const gestor = usePerfilGestor();
+  const celular = useCelularDaGestao();
   const [maisDados, alternarMaisDados] = useRecolhida('rotina-dados');
   const chaveQuery = ['interno', 'rotina', id];
   const { data: r, isLoading, error, refetch } = useQuery({ queryKey: chaveQuery, queryFn: () => api.get<DetalheInterno>(`/interno/rotinas/${id}`) });
@@ -170,7 +172,16 @@ export function RotinaExecucao() {
             <Link to={`/interno/empresas/${r.empresa.id}`} className="link">
               {r.empresa.razaoSocial}
             </Link>
-            <span className="dado-empresa">{formatarCnpj(r.empresa.cnpj)}</span>· Competência {r.competenciaRotulo}
+            {celular ? (
+              // D338 — no celular, o CNPJ e a competência juntos, numa linha embaixo do nome da empresa
+              <span className="basis-full">
+                <span className="dado-empresa whitespace-nowrap">{formatarCnpj(r.empresa.cnpj)}</span> · <span className="whitespace-nowrap">Competência {r.competenciaRotulo}</span>
+              </span>
+            ) : (
+              <>
+                <span className="dado-empresa">{formatarCnpj(r.empresa.cnpj)}</span>· Competência {r.competenciaRotulo}
+              </>
+            )}
           </span>
         }
         acoes={

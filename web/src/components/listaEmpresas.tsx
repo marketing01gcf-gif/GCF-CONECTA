@@ -342,7 +342,7 @@ export function ListaEmpresas({
     <>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 pt-3 pb-2">
         {titulo && <div className="min-w-0">{titulo}</div>}
-        <div className="ml-auto flex flex-wrap items-center justify-end gap-x-4 gap-y-1">
+        <div className="acoes-da-lista ml-auto flex flex-wrap items-center justify-end gap-x-4 gap-y-1">
           {acoes}
           {abrirTodasEm && (
             <Link to={abrirTodasEm} className={classeBotao('fantasma', 'sm')} data-testid="abrir-todas-no-painel">

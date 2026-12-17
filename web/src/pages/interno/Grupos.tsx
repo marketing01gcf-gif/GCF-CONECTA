@@ -7,12 +7,15 @@ import { useAuth } from '../../auth/AuthContext';
 import { Badge, Botao, CabecalhoPagina, Carregando, Checkbox, EstadoErro, EstadoVazio, TabelaResponsiva, useToast } from '../../components/ui';
 import { SiglaGrupo } from '../../components/grupo';
 import { useGrupos } from './Empresas';
+import { siglaGrupo } from '@shared/grupo';
+import { useCelularDaGestao } from '../../lib/celularDaGestao';
 
 /** Lista de grupos empresariais com o resumo de responsabilidade (grupos divididos em destaque). */
 export function Grupos() {
   const { tem } = useAuth();
   const grupos = useGrupos();
   const [somenteDivididos, setSomenteDivididos] = useState(false);
+  const celular = useCelularDaGestao();
   const [novo, setNovo] = useState('');
   const [numero, setNumero] = useState('');
   const qc = useQueryClient();
@@ -50,7 +53,7 @@ export function Grupos() {
           <div className="flex w-full flex-wrap gap-2 sm:w-auto sm:flex-nowrap">
             <input className="campo-input w-24" aria-label="Número do novo grupo" placeholder="Nº (54)" inputMode="numeric" maxLength={5} value={numero} onChange={(e) => setNumero(e.target.value.replace(/\D/g, ''))} />
             <input className="campo-input min-w-0 flex-1 sm:w-64 sm:flex-none" aria-label="Nome do novo grupo" placeholder="Nome do novo grupo" value={novo} onChange={(e) => setNovo(e.target.value)} />
-            <Botao icone={<Plus className="h-4 w-4" />} carregando={criar.isPending} disabled={novo.trim().length < 2} onClick={() => criar.mutate()}>
+            <Botao className="w-full sm:w-auto" icone={<Plus className="h-4 w-4" />} carregando={criar.isPending} disabled={novo.trim().length < 2} onClick={() => criar.mutate()}>
               Criar grupo
             </Botao>
           </div>
@@ -85,16 +88,26 @@ export function Grupos() {
                 {lista.map((g) => (
                   <tr key={g.id}>
                     <td>
-                      <SiglaGrupo grupo={g} para={`/interno/grupos/${g.id}`} className="font-semibold" />
+                      {/* D338 — no celular não há o "passar o mouse": o cartão mostra o número e o nome, e abre a ficha */}
+                      {celular ? (
+                        <Link to={`/interno/grupos/${g.id}`} className="link link-do-cartao" data-testid="sigla-grupo">
+                          {siglaGrupo(g)}
+                          {g.numero ? ` · ${g.nome}` : ''}
+                        </Link>
+                      ) : (
+                        <SiglaGrupo grupo={g} para={`/interno/grupos/${g.id}`} className="font-semibold" />
+                      )}
                     </td>
                     <td>{g.responsavelFiscal?.nome ?? <span className="text-texto-terciario">Não definido</span>}</td>
                     <td className="text-center">{g.empresas}</td>
                     <td className="text-xs">
-                      {g.responsaveis.map((r) => (
-                        <span key={r.id ?? 'sem'} className="mr-2 inline-block">
-                          {r.nome} ({r.empresas})
-                        </span>
-                      ))}
+                      <div>
+                        {g.responsaveis.map((r) => (
+                          <span key={r.id ?? 'sem'} className="mr-2 inline-block">
+                            {r.nome} ({r.empresas})
+                          </span>
+                        ))}
+                      </div>
                     </td>
                     <td>
                       {g.dividido ? (

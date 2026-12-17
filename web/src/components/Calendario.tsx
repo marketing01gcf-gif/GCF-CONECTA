@@ -7,6 +7,7 @@ import { ROTULO_ETAPA_DO_CLIENTE, type EtapaDoCliente } from '@shared/etapaClien
 import { siglaGrupo, type GrupoComNumero } from '@shared/grupo';
 import { formatarData, formatarMoeda } from '../lib/formato';
 import { useCelular } from '../lib/useCelular';
+import { useCelularDaGestao } from '../lib/celularDaGestao';
 import { AreaRolagemHorizontal, Badge, Botao, cx, Dica, EstadoVazio, Gaveta } from './ui';
 import { MarcaGrupo } from './grupo';
 import { BadgeAtrasada, BadgeEtapa, BadgeEtapaDoCliente } from './status';
@@ -164,12 +165,12 @@ function situacaoCurta(e: EventoCalendario, etapaDoCliente?: boolean): { texto: 
 }
 
 /** Uma linha por evento, no estilo das linhas do próprio dia: marcador, tipo curto, empresa e rotina (sem cortar) e a situação discreta. */
-function EventoDoDia({ e, linkDoEvento, etapaDoCliente, comAlerta }: { e: EventoCalendario; linkDoEvento: (e: EventoCalendario) => string; etapaDoCliente?: boolean; comAlerta: boolean }) {
+function EventoDoDia({ e, linkDoEvento, etapaDoCliente, comAlerta, testid = 'evento-do-dia' }: { e: EventoCalendario; linkDoEvento: (e: EventoCalendario) => string; etapaDoCliente?: boolean; comAlerta: boolean; testid?: string }) {
   const situacao = situacaoCurta(e, etapaDoCliente);
   const complemento = [e.valorCentavos != null && formatarMoeda(e.valorCentavos), e.tipo === 'DATA_RECOMENDADA' && e.origem && ROTULO_ORIGEM_DATA_RECOMENDADA[e.origem]].filter(Boolean);
   return (
     // A linha inteira abre a rotina (o link se estende até as bordas dela); só o ⚠ fica por cima
-    <li className="relative flex min-h-11 items-center gap-2 rounded-md px-1.5 py-1 text-xs leading-5 hover:bg-linha-empresa-hover pointer-fine:min-h-0" data-testid="evento-do-dia">
+    <li className="relative flex min-h-11 items-center gap-2 rounded-md px-1.5 py-1 text-xs leading-5 hover:bg-linha-empresa-hover pointer-fine:min-h-0" data-testid={testid}>
       {/* O marcador acompanha a primeira linha do texto */}
       <div className="flex min-w-0 flex-1 items-start gap-2">
         <span className="flex h-5 shrink-0 items-center">
@@ -418,6 +419,29 @@ export function Calendario({
   const eventosDoDia = (diaAberto && porDia.get(diaAberto)) || [];
   const rotuloDoDia = (k: string) => `${Number(k.slice(8, 10))} de ${MESES[Number(k.slice(5, 7)) - 1].toLowerCase()}`;
   const conteudoDoDia = diaAberto && eventosDoDia.length > 0 && <ConteudoDoDia rotulo={rotuloDoDia(diaAberto)} eventos={eventosDoDia} linkDoEvento={linkDoEvento} etapaDoCliente={etapaDoCliente} aoFechar={fecharDia} />;
+  // D338 — celular da gestão (o cliente e o Fiscal não mudam): legenda recolhida e uma linha por evento na lista
+  const celularDaGestao = useCelularDaGestao();
+  const legenda = (
+    <ul className={cx('flex flex-wrap gap-x-4 gap-y-1 text-xs text-texto-secundario', celularDaGestao ? 'pb-3' : 'border-b border-borda px-4 py-2')} aria-label="Legenda">
+      {[...new Set(tiposVisiveis.map((t) => `${TIPOS_EVENTO[t].cor}|${TIPOS_EVENTO[t].losango ? 1 : 0}`))].map((grupo) => {
+        const tipos = tiposVisiveis.filter((t) => `${TIPOS_EVENTO[t].cor}|${TIPOS_EVENTO[t].losango ? 1 : 0}` === grupo);
+        return (
+          <li key={grupo} className="inline-flex items-center gap-1.5">
+            <Marcador tipo={tipos[0]} tamanho="md" />
+            {tipos.map((t) => TIPOS_EVENTO[t].rotulo).join(' / ')}
+          </li>
+        );
+      })}
+      <li className="inline-flex items-center gap-1.5">
+        <span className="h-2.5 w-2.5 rounded-full border-2 border-perigo-solido" aria-hidden /> Atrasado
+      </li>
+      {tiposVisiveis.includes('DATA_RECOMENDADA') && (
+        <li className="inline-flex items-center gap-1.5">
+          <TriangleAlert className="h-3 w-3 text-atencao" aria-hidden /> Vencimento em fim de semana ou feriado (conferir)
+        </li>
+      )}
+    </ul>
+  );
 
   return (
     <div ref={calendario} className="sombra-suave relative rounded-2xl border border-borda bg-bloco">
@@ -447,25 +471,15 @@ export function Calendario({
         </div>
       </div>
 
-      <ul className="flex flex-wrap gap-x-4 gap-y-1 border-b border-borda px-4 py-2 text-xs text-texto-secundario" aria-label="Legenda">
-        {[...new Set(tiposVisiveis.map((t) => `${TIPOS_EVENTO[t].cor}|${TIPOS_EVENTO[t].losango ? 1 : 0}`))].map((grupo) => {
-          const tipos = tiposVisiveis.filter((t) => `${TIPOS_EVENTO[t].cor}|${TIPOS_EVENTO[t].losango ? 1 : 0}` === grupo);
-          return (
-            <li key={grupo} className="inline-flex items-center gap-1.5">
-              <Marcador tipo={tipos[0]} tamanho="md" />
-              {tipos.map((t) => TIPOS_EVENTO[t].rotulo).join(' / ')}
-            </li>
-          );
-        })}
-        <li className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full border-2 border-perigo-solido" aria-hidden /> Atrasado
-        </li>
-        {tiposVisiveis.includes('DATA_RECOMENDADA') && (
-          <li className="inline-flex items-center gap-1.5">
-            <TriangleAlert className="h-3 w-3 text-atencao" aria-hidden /> Vencimento em fim de semana ou feriado (conferir)
-          </li>
-        )}
-      </ul>
+      {celularDaGestao ? (
+        // D338 — no celular a legenda fica recolhida: na lista, cada evento já diz o tipo por extenso ("Venc.", "Prazo", "Rec.")
+        <details className="border-b border-borda px-4 text-xs text-texto-secundario" data-testid="legenda-calendario">
+          <summary className="flex cursor-pointer items-center font-medium">Legenda</summary>
+          {legenda}
+        </details>
+      ) : (
+        legenda
+      )}
 
       {diaAberto &&
         conteudoDoDia &&
@@ -548,17 +562,25 @@ export function Calendario({
         <>
           <ul className="divide-y divide-borda">
             {diasCurtos.map((dia) => (
-              <li key={dia} className="px-4 py-3">
-                <p className={cx('mb-1 text-sm font-semibold', dia === hojeIso ? 'text-destaque' : 'text-texto')}>
+              <li key={dia} className={celularDaGestao ? 'px-2.5 py-2' : 'px-4 py-3'}>
+                <p className={cx('mb-1 text-sm font-semibold', dia === hojeIso ? 'text-destaque' : 'text-texto', celularDaGestao && 'px-1.5')}>
                   {formatarData(dia + 'T00:00:00Z')} {dia === hojeIso && '(hoje)'}
                 </p>
-                <ul className="space-y-1">
-                  {porDia.get(dia)!.map((e, i) => (
-                    <li key={`${e.rotinaId}-${e.tipo}-${i}`} className="flex flex-wrap items-center gap-2 text-sm" data-testid="evento-calendario">
-                      <LinhaEvento e={e} linkDoEvento={linkDoEvento} etapaDoCliente={etapaDoCliente} />
-                    </li>
-                  ))}
-                </ul>
+                {celularDaGestao ? (
+                  <ul>
+                    {porDia.get(dia)!.map((e, i) => (
+                      <EventoDoDia key={`${e.rotinaId}-${e.tipo}-${i}`} e={e} linkDoEvento={linkDoEvento} etapaDoCliente={etapaDoCliente} comAlerta={!!e.alerta} testid="evento-calendario" />
+                    ))}
+                  </ul>
+                ) : (
+                  <ul className="space-y-1">
+                    {porDia.get(dia)!.map((e, i) => (
+                      <li key={`${e.rotinaId}-${e.tipo}-${i}`} className="flex flex-wrap items-center gap-2 text-sm" data-testid="evento-calendario">
+                        <LinhaEvento e={e} linkDoEvento={linkDoEvento} etapaDoCliente={etapaDoCliente} />
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </li>
             ))}
           </ul>

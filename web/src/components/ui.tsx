@@ -826,6 +826,41 @@ export function Abas<T extends string>({ abas, ativa, aoMudar, rotulo }: { abas:
   // rolagem vertical (a borda da aba ativa passava 1 px da faixa) e aparecia uma barrinha com setas ↑↓ ao lado das abas.
   // A linha de base é uma sombra interna: a borda da aba ativa fica por cima dela sem sair da faixa.
   const ref = useRolagemHorizontalSoSePrecisa<HTMLDivElement>();
+  const celular = useCelularDaGestao();
+  // D338 — celular da gestão, sem rolagem para o lado: com mais de 3 abas, uma lista de escolha "Seção"; até 3, um
+  // seletor que divide a largura (o texto pode quebrar em duas linhas)
+  const textos = abas.map((a) => (typeof a.rotulo === 'string' || typeof a.rotulo === 'number' ? String(a.rotulo) : null));
+  if (celular && abas.length > 3 && textos.every((t) => t !== null))
+    return (
+      <label className="mb-4 block">
+        <span className="mb-1 block text-sm font-medium text-texto">{rotulo ?? 'Seção'}</span>
+        <select className="campo-input" value={ativa} onChange={(e) => aoMudar(e.target.value as T)} data-testid="abas-no-celular">
+          {abas.map((a, i) => (
+            <option key={a.id} value={a.id}>
+              {textos[i]}
+            </option>
+          ))}
+        </select>
+      </label>
+    );
+  if (celular)
+    return (
+      <nav className={cx('mb-4 grid gap-1 rounded-lg border border-borda bg-superficie p-1', abas.length === 2 ? 'grid-cols-2' : 'grid-cols-3')} role="tablist" aria-label={rotulo}>
+        {abas.map((a) => (
+          <button
+            key={a.id}
+            type="button"
+            role="tab"
+            aria-selected={a.id === ativa}
+            data-testid={a.testid}
+            onClick={() => aoMudar(a.id)}
+            className={cx('rounded-md px-2 py-1 text-center text-sm leading-tight font-medium', a.id === ativa ? 'bg-destaque text-sobre-destaque' : 'text-texto-secundario hover:bg-superficie-elevada hover:text-texto')}
+          >
+            {a.rotulo}
+          </button>
+        ))}
+      </nav>
+    );
   return (
     <div ref={ref} className="mb-4 overflow-x-auto overflow-y-hidden shadow-[inset_0_-1px_0_var(--color-borda)]">
       <nav className="flex gap-1" role="tablist" aria-label={rotulo}>
@@ -912,6 +947,8 @@ export function ItemDefinicao({ rotulo, children, className }: { rotulo: ReactNo
  */
 export function TabelaResponsiva({ children, cartoes = true, cabecalhoFixo = false }: { children: ReactNode; cartoes?: boolean; /** D270 — lista longa: o cabeçalho fica fixo e a lista rola dentro do quadro (do tablet em diante) */ cabecalhoFixo?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
+  // D338 — celular da gestão (até 767 px, também deitado): cartões próprios, com título, campos que têm valor e ações
+  const cartoesDaGestao = useCelularDaGestao() && cartoes;
   useLayoutEffect(() => {
     const raiz = ref.current;
     if (!raiz) return;
@@ -929,11 +966,21 @@ export function TabelaResponsiva({ children, cartoes = true, cabecalhoFixo = fal
         });
         t.querySelectorAll<HTMLTableRowElement>(':scope > tbody > tr, :scope > tfoot > tr').forEach((tr) => {
           let coluna = 0;
+          let titulo = false;
           for (const celula of Array.from(tr.cells)) {
             // Célula que junta colunas (ex.: "nenhum registro") fica sem rótulo
             const rotulo = celula.colSpan > 1 ? '' : (rotulos[coluna] ?? '');
             if (celula.dataset.rotulo !== rotulo) celula.dataset.rotulo = rotulo;
             coluna += celula.colSpan || 1;
+            // D338 — no cartão: a 1ª célula com texto é o título; "—" ou nada não aparece; a caixa de seleção vai no canto
+            const texto = (celula.textContent ?? '').trim();
+            const selecao = !texto && !!celula.querySelector('input[type="checkbox"]');
+            const vazia = !selecao && (texto === '' || texto === '—') && !celula.querySelector('a, button, input, select, img, svg');
+            const ehTitulo = !titulo && !selecao && !vazia;
+            if (ehTitulo) titulo = true;
+            marcar(celula, 'titulo', ehTitulo);
+            marcar(celula, 'vazia', vazia);
+            marcar(celula, 'selecao', selecao);
           }
         });
       });
@@ -951,8 +998,14 @@ export function TabelaResponsiva({ children, cartoes = true, cabecalhoFixo = fal
     };
   }, []);
   return (
-    <div ref={ref} className={cx('tabela-responsiva', cartoes && 'tabela-cartoes', cabecalhoFixo && 'cabecalho-fixo')}>
+    <div ref={ref} className={cx('tabela-responsiva', cartoes && 'tabela-cartoes', cartoesDaGestao && 'cartoes-gestao', cabecalhoFixo && 'cabecalho-fixo')}>
       {children}
     </div>
   );
+}
+
+/** Liga ou desliga um `data-*` sem valor, só quando muda (o MutationObserver da tabela não entra em laço). */
+function marcar(el: HTMLElement, chave: string, ligado: boolean) {
+  if (ligado && el.dataset[chave] === undefined) el.dataset[chave] = '';
+  else if (!ligado && el.dataset[chave] !== undefined) delete el.dataset[chave];
 }

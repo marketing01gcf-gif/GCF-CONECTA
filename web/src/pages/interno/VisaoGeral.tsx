@@ -194,7 +194,8 @@ export function VisaoGeral() {
               para={tem('conferencia.operar') ? `/interno/conferencia${qs({ responsavelId })}` : undefined}
               valor={c.conferencia + c.guiasParaConferir}
               rotulo="Para conferir"
-              apoio={gestor ? 'guias e documentos, com a equipe' : 'guias e documentos'}
+              // D338 — no celular cabe numa linha só, como os outros cartões
+              apoio={gestor && !celular ? 'guias e documentos, com a equipe' : 'guias e documentos'}
               cor="ambar"
               testid="indicador-conferencia"
             />

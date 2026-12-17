@@ -201,7 +201,7 @@ export function Indicadores() {
             <CartaoIndicador rotulo="Rotinas concluídas" valor={formatarPercentual(a.rotinas ? a.concluidas / a.rotinas : null)} apoio={`${a.concluidas} de ${a.rotinas}`} cor="concluido" />
             <CartaoIndicador rotulo="Atrasadas" valor={a.atrasadasCliente + a.atrasadasInterno} apoio={`${a.atrasadasCliente} pelo cliente · ${a.atrasadasInterno} internas`} cor="vermelho" />
             <CartaoIndicador rotulo="Documentos pelo portal" valor={formatarPercentual(a.percentualViaPortal)} apoio={`${a.documentosViaPortal} pelo portal · ${a.documentosForaPortal} por fora`} cor="azul" />
-            <CartaoIndicador rotulo="Documentos até a publicação" valor={formatarDias(a.tempoMedioDocumentacaoAtePublicacaoDias)} apoio={`${a.publicadasAposVencimento} depois do vencimento`} cor="azul" />
+            <CartaoIndicador rotulo={celular ? 'Docs até a publicação' : 'Documentos até a publicação'} valor={formatarDias(a.tempoMedioDocumentacaoAtePublicacaoDias)} apoio={`${a.publicadasAposVencimento} depois do vencimento`} cor="azul" />
           </div>
 
           <div className="mt-4 grid gap-4 xl:grid-cols-2" data-testid="indicadores-graficos">
@@ -235,6 +235,8 @@ export function Indicadores() {
 
 /** Gráfico 1: como UMA medida andou nas últimas competências. A medida é o título (um seletor). */
 function Evolucao({ serie, metrica, aoMudar }: { serie: Resposta['serie']; metrica: Metrica; aoMudar: (id: string) => void }) {
+  // D338 — no celular, menos sobra à direita (o valor do último ponto ainda cabe)
+  const celular = useCelularDaGestao();
   const pontos = serie.map((s) => ({ competencia: s.competencia, valor: metrica.valor(s) }));
   const temDados = pontos.some((p) => p.valor !== null);
   const tinta = { fontSize: 12, fill: CORES_GRAFICO.tintaSecundaria };
@@ -253,7 +255,7 @@ function Evolucao({ serie, metrica, aoMudar }: { serie: Resposta['serie']; metri
     >
       {temDados ? (
         <Grafico altura={240}>
-          <LineChart data={pontos} margin={{ top: 16, right: 48, bottom: 0, left: -12 }}>
+          <LineChart data={pontos} margin={{ top: 16, right: celular ? 36 : 48, bottom: 0, left: -12 }}>
             <CartesianGrid vertical={false} stroke={CORES_GRAFICO.grade} />
             <XAxis dataKey="competencia" tick={tinta} axisLine={{ stroke: CORES_GRAFICO.eixo }} tickLine={false} />
             <YAxis domain={metrica.unidade === '%' ? [0, 100] : [0, 'auto']} ticks={metrica.unidade === '%' ? [0, 50, 100] : undefined} tickCount={4} allowDecimals={false} tickFormatter={(v) => (metrica.unidade === '%' ? `${v}%` : String(v))} tick={tinta} axisLine={false} tickLine={false} />
