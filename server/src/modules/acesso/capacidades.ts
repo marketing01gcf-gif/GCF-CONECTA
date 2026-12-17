@@ -27,7 +27,10 @@ export const CAPACIDADES_INTERNAS = [
   'empresa.visualizar',
   'empresa.gerenciar',
   'empresa.importar',
-  /** Rotinas e documentos exigidos de UMA empresa, na ficha dela (cadastro): Gestor e Administrador (D319) */
+  /**
+   * Rotinas e documentos exigidos de UMA empresa, na ficha dela (cadastro), e "Aplicar nas rotinas abertas" ao mudar
+   * "Pedir documentos pelo portal": somente Administrador desde a D353 (antes, também o Gestor — D319/D323)
+   */
   'empresa.configurarRotinas',
   'grupo.gerenciar',
   /** Catálogos: tipos de rotina, tipos de documento e atribuição em lote (somente Administrador desde a D320) */
@@ -116,7 +119,8 @@ export const CAPACIDADES_POR_PERFIL_INTERNO: Record<PerfilInterno, readonly Capa
     'carteira.redistribuir',
     'empresa.gerenciar',
     'empresa.importar',
-    'empresa.configurarRotinas',
+    // D353 — sem 'empresa.configurarRotinas': o Gestor só consulta as rotinas da empresa (criar, remover, mudar datas e
+    // "Aplicar nas rotinas abertas" mudam a etapa das rotinas e são só do Administrador)
     'grupo.gerenciar',
     // Acessos de clientes e Usuários: Gestor e Administrador (o Fiscal vê quem acessa só na ficha da empresa)
     'vinculo.visualizar',

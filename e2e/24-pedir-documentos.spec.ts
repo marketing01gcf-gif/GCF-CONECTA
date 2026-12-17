@@ -4,7 +4,8 @@ import { abrirFichaEmpresa, entrar, print } from './apoio';
 /**
  * Ajustes de 10/12 — item 4 (D263–D265): "Pedir documentos ao cliente pelo portal" no cadastro da empresa
  * (dados SINTÉTICOS do seed).
- * - Farmácia São Francisco (cliente5): a Gestora desliga e aplica nas rotinas em aberto.
+ * - Farmácia São Francisco (cliente5): o Administrador desliga e aplica nas rotinas em aberto (D353: só ele aplica; a Gestora
+ *   desliga, mas a mudança vale para as próximas competências).
  * - Construtora Lençóis (cliente4): vem desligada no seed (no fim, aplicada às rotinas em aberto).
  * Desligada: o cliente não vê "Enviar documentos" nem pedidos; a equipe vê "recebido fora do portal".
  */
@@ -20,8 +21,23 @@ async function etapasDoCliente(page: Page) {
 }
 
 test.describe.serial('Pedir documentos ao cliente pelo portal (liga/desliga)', () => {
-  test('Gestora desliga na edição da empresa: a tela pergunta se aplica às rotinas em aberto', async ({ page }) => {
+  test('D353 — a Gestora edita o cadastro, mas não vê "Aplicar nas rotinas em aberto"', async ({ page }) => {
     await entrar(page, 'gestor@gcf.local');
+    await abrirFichaEmpresa(page, 'Farmácia', 'Farmácia São Francisco Ltda');
+    await page.getByRole('button', { name: 'Editar' }).first().click();
+    const modal = page.getByRole('dialog');
+    await modal.getByLabel('Pedir documentos ao cliente pelo portal').uncheck();
+    await expect(modal.getByTestId('pergunta-rotinas-abertas')).toHaveCount(0);
+    await expect(modal.getByTestId('aplicar-so-administrador')).toContainText('Aplicar nas rotinas em aberto é com o Administrador');
+    await expect(modal.getByRole('button', { name: 'Salvar' })).toBeEnabled();
+    await print(page, '425-gestora-sem-aplicar-rotinas-abertas');
+    // Fecha sem salvar: quem desliga e aplica, no próximo passo, é o Administrador
+    await modal.getByRole('button', { name: 'Cancelar' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+
+  test('Administrador desliga na edição da empresa: a tela pergunta se aplica às rotinas em aberto', async ({ page }) => {
+    await entrar(page, 'admin@gcf.local');
     await abrirFichaEmpresa(page, 'Farmácia', 'Farmácia São Francisco Ltda');
     await page.getByRole('button', { name: 'Editar' }).first().click();
     const modal = page.getByRole('dialog');

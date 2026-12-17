@@ -100,8 +100,20 @@ describe('D263–D265 — pedir documentos ao cliente pelo portal', () => {
     expect(solicitacoes.some((s) => s.status === 'PENDENTE' && s.titulo === 'Contrato de locação (pedido avulso)')).toBe(true);
   });
 
-  it('desligar aplicando nas rotinas abertas: o pendente automático vira "recebido fora do portal"', async () => {
+  it('D353 (DN2) — o Gestor não aplica nas rotinas abertas: 403 antes de gravar, e nada muda (nem a opção, nem a etapa)', async () => {
+    const rotinaAntes = await rotinaDe(ids.x, 2026, 11);
     const r = await gestor.patch(`/api/interno/empresas/${ids.x}`, { pedirDocumentosPortal: false, aplicarRotinasAbertas: true });
+    expect(r.status).toBe(403);
+    expect(r.body.erro).toContain('Só o Administrador aplica');
+    expect((await prisma.empresa.findUniqueOrThrow({ where: { id: ids.x } })).pedirDocumentosPortal).toBe(true);
+    const rotinaDepois = await rotinaDe(ids.x, 2026, 11);
+    expect(rotinaDepois.status).toBe(rotinaAntes.status);
+    expect(rotinaDepois.solicitacoes.map((s) => s.status)).toEqual(rotinaAntes.solicitacoes.map((s) => s.status));
+    expect(await prisma.auditLog.count({ where: { acao: 'empresa.pedir_documentos_aplicado', empresaId: ids.x } })).toBe(0);
+  });
+
+  it('desligar aplicando nas rotinas abertas (Administrador): o pendente automático vira "recebido fora do portal"', async () => {
+    const r = await admin.patch(`/api/interno/empresas/${ids.x}`, { pedirDocumentosPortal: false, aplicarRotinasAbertas: true });
     expect(r.status).toBe(200);
     expect(r.body.rotinasAjustadas).toEqual({ rotinas: 1, documentos: Number(ids.automaticosX) });
     const rx = await rotinaDe(ids.x, 2026, 11);
@@ -112,7 +124,7 @@ describe('D263–D265 — pedir documentos ao cliente pelo portal', () => {
   });
 
   it('religar aplicando: o pedido volta para o cliente, a rotina espera o cliente e ele recebe o aviso', async () => {
-    const r = await gestor.patch(`/api/interno/empresas/${ids.x}`, { pedirDocumentosPortal: true, aplicarRotinasAbertas: true });
+    const r = await admin.patch(`/api/interno/empresas/${ids.x}`, { pedirDocumentosPortal: true, aplicarRotinasAbertas: true });
     expect(r.body.rotinasAjustadas).toEqual({ rotinas: 1, documentos: Number(ids.automaticosX) });
     const rx = await rotinaDe(ids.x, 2026, 11);
     for (const s of rx.solicitacoes) expect(s).toMatchObject({ status: 'PENDENTE', recebidoForaPortal: false });
@@ -135,7 +147,7 @@ describe('D263–D265 — pedir documentos ao cliente pelo portal', () => {
   });
 
   it('desligar aplicando não mexe no pedido avulso da equipe', async () => {
-    const r = await gestor.patch(`/api/interno/empresas/${ids.y}`, { pedirDocumentosPortal: false, aplicarRotinasAbertas: true });
+    const r = await admin.patch(`/api/interno/empresas/${ids.y}`, { pedirDocumentosPortal: false, aplicarRotinasAbertas: true });
     expect(r.body.rotinasAjustadas).toEqual({ rotinas: 1, documentos: Number(ids.automaticosY12) }); // só os automáticos de 12/2026
     const avulso = await prisma.solicitacaoDocumento.findFirstOrThrow({ where: { empresaId: ids.y, titulo: 'Contrato de locação (pedido avulso)' } });
     expect(avulso.status).toBe('PENDENTE');

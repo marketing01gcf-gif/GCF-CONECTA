@@ -180,6 +180,11 @@ rotasEmpresasInterno.patch('/empresas/:id', requireCap('empresa.gerenciar'), asy
   // D265 — mudou "Pedir documentos ao cliente pelo portal": vale para as próximas competências; com
   // `aplicarRotinasAbertas`, também para as rotinas da empresa ainda não concluídas
   const { aplicarRotinasAbertas } = validar(z.object({ aplicarRotinasAbertas: z.boolean().optional() }), req.body ?? {});
+  // D353 (DN2) — aplicar nas rotinas abertas muda a etapa delas e aceita documentos: só o Administrador. O Gestor continua
+  // editando os dados cadastrais (a mudança vale para as próximas competências); recusado ANTES de gravar qualquer coisa.
+  if (aplicarRotinasAbertas && !req.auth!.capacidades.has('empresa.configurarRotinas')) {
+    throw erro.proibido('Só o Administrador aplica a mudança nas rotinas em aberto. Salve sem aplicar: ela vale para as próximas competências.');
+  }
   const id = String(req.params.id);
   const antes = await prisma.empresa.findUnique({ where: { id }, select: { pedirDocumentosPortal: true } });
   const empresa = await empresas.atualizarEmpresa(req, id, dados, validar(zDivisao, req.body));

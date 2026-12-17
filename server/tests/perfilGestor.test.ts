@@ -108,7 +108,6 @@ describe('D319 — o Gestor acompanha e decide, não opera', () => {
         'calendario.visualizar',
         'carteira.redistribuir',
         'carteira.visualizarTudo',
-        'empresa.configurarRotinas',
         'empresa.gerenciar',
         'empresa.importar',
         'empresa.visualizar',
@@ -264,15 +263,27 @@ describe('D319 — o Gestor acompanha e decide, não opera', () => {
     for (const quem of [admin, ana]) expect((await cartoes(quem)).guiasParaConferir).toBe((await quem.get('/api/interno/guias-importadas/contagem')).body.total);
   });
 
-  it('o Gestor distribui as carteiras, cadastra empresa e ajusta as rotinas de uma empresa', async () => {
+  it('o Gestor distribui as carteiras e cadastra empresa; as rotinas da empresa ele só consulta (D353)', async () => {
     const nova = await gestor.post('/api/interno/empresas', { razaoSocial: 'Nova do Gestor', cnpj: cnpjTeste(), regime: 'SIMPLES_NACIONAL', uf: 'MA', municipio: 'São Luís', responsavelFiscalId: ids.ana });
     expect(nova.status, JSON.stringify(nova.body)).toBe(201);
     expect((await gestor.post('/api/interno/carteira/redistribuir', { empresaIds: [nova.body.id], responsavelId: ids.bruno })).status).toBe(200);
     expect((await prisma.empresa.findUniqueOrThrow({ where: { id: nova.body.id } })).responsavelFiscalId).toBe(ids.bruno);
     expect((await gestor.patch(`/api/interno/rotinas/${ids.rotinaSolta}/responsavel`, { responsavelId: ids.bruno })).status).toBe(200);
-    expect((await gestor.patch(`/api/interno/rotinas-empresa/${ids.rotinaEmpresa}`, { diaPrazoInterno: 12 })).status).toBe(200);
-    expect((await gestor.post(`/api/interno/rotinas-empresa/${ids.rotinaEmpresa}/documentos`, { tipoDocumentoId: ids.tipoDoc, obrigatorio: false })).status).toBe(201);
-    expect((await gestor.post(`/api/interno/empresas/${nova.body.id}/rotinas`, { tipoRotinaId: ids.das })).status).toBe(201);
+    // D353 — criar, remover ou alterar as rotinas (e os documentos exigidos) de uma empresa é só do Administrador: 403, nada muda
+    const antes = await prisma.rotinaEmpresa.findUniqueOrThrow({ where: { id: ids.rotinaEmpresa } });
+    expect((await gestor.patch(`/api/interno/rotinas-empresa/${ids.rotinaEmpresa}`, { diaPrazoInterno: 12 })).status).toBe(403);
+    expect((await gestor.patch(`/api/interno/rotinas-empresa/${ids.rotinaEmpresa}`, { ativa: false })).status).toBe(403);
+    expect((await gestor.post(`/api/interno/rotinas-empresa/${ids.rotinaEmpresa}/documentos`, { tipoDocumentoId: ids.tipoDoc, obrigatorio: false })).status).toBe(403);
+    expect((await gestor.post(`/api/interno/empresas/${nova.body.id}/rotinas`, { tipoRotinaId: ids.das })).status).toBe(403);
+    expect(await prisma.rotinaEmpresa.findUniqueOrThrow({ where: { id: ids.rotinaEmpresa } })).toEqual(antes);
+    expect(await prisma.rotinaEmpresa.count({ where: { empresaId: nova.body.id } })).toBe(0);
+    // ...mas consulta as rotinas e os documentos exigidos
+    expect((await gestor.get(`/api/interno/empresas/${ids.alfa}/rotinas`)).status).toBe(200);
+    expect((await gestor.get(`/api/interno/rotinas-empresa/${ids.rotinaEmpresa}/documentos`)).status).toBe(200);
+    // O Administrador faz
+    expect((await admin.patch(`/api/interno/rotinas-empresa/${ids.rotinaEmpresa}`, { diaPrazoInterno: 12 })).status).toBe(200);
+    expect((await admin.post(`/api/interno/rotinas-empresa/${ids.rotinaEmpresa}/documentos`, { tipoDocumentoId: ids.tipoDoc, obrigatorio: false })).status).toBe(201);
+    expect((await admin.post(`/api/interno/empresas/${nova.body.id}/rotinas`, { tipoRotinaId: ids.das })).status).toBe(201);
     // O Fiscal continua sem cadastrar nem distribuir
     expect((await ana.patch(`/api/interno/rotinas-empresa/${ids.rotinaEmpresa}`, { diaPrazoInterno: 13 })).status).toBe(403);
     expect((await ana.post('/api/interno/carteira/redistribuir', { empresaIds: [ids.alfa], responsavelId: ids.ana })).status).toBe(403);
@@ -285,7 +296,8 @@ describe('D319 — o Gestor acompanha e decide, não opera', () => {
       ['redistribuir', () => gestor.post('/api/interno/carteira/redistribuir', { empresaIds: [ids.alfa], responsavelId: ids.gestor })],
       ['grupo', () => gestor.put(`/api/interno/grupos/${grupo.id}/responsavel`, { responsavelFiscalId: ids.gestor })],
       ['rotina', () => gestor.patch(`/api/interno/rotinas/${ids.rotina}/responsavel`, { responsavelId: ids.gestor })],
-      ['rotina da empresa', () => gestor.patch(`/api/interno/rotinas-empresa/${ids.rotinaEmpresa}`, { responsavelId: ids.gestor })],
+      // D353: a rotina da empresa é do Administrador — é ele quem tenta pôr o Gestor como responsável
+      ['rotina da empresa', () => admin.patch(`/api/interno/rotinas-empresa/${ids.rotinaEmpresa}`, { responsavelId: ids.gestor })],
       ['atribuição em lote', () => admin.post('/api/interno/rotinas-empresa/lote', { tipoRotinaId: ids.das, empresaIds: [ids.alfa], responsavelId: ids.gestor })],
     ];
     for (const [nome, tentar] of tentativas) {

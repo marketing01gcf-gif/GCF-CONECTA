@@ -636,6 +636,10 @@ export function FormEmpresa({ empresa, aoFechar }: { empresa?: EmpresaInterna; a
   });
   // D265 — mudou a opção numa empresa já cadastrada: vale para as próximas competências; a pergunta decide as rotinas em aberto
   const mudouPedido = !!empresa && f.pedirDocumentosPortal !== (empresa.pedirDocumentosPortal ?? true);
+  // D353 (DN2) — "Aplicar nas rotinas abertas" muda a etapa das rotinas: só o Administrador vê a pergunta. Para o Gestor, a
+  // mudança vale para as próximas competências (a API recusa a aplicação com 403)
+  const podeAplicarAbertas = useAuth().tem('empresa.configurarRotinas');
+  const perguntaAbertas = mudouPedido && podeAplicarAbertas;
   const [aplicarAbertas, setAplicarAbertas] = useState<'nao' | 'sim' | ''>('');
   // 8.4 — a lista só é enviada quando foi carregada (ficha) ou na empresa nova: editar pela lista não apaga os contatos
   const editaContatos = !empresa || Array.isArray(empresa.emailsContato);
@@ -659,7 +663,7 @@ export function FormEmpresa({ empresa, aoFechar }: { empresa?: EmpresaInterna; a
         preferenciaEntregaValor: f.preferenciaEntregaTipo && f.preferenciaEntregaTipo !== 'PRIMEIRO_DIA_UTIL' && f.preferenciaEntregaValor ? Number(f.preferenciaEntregaValor) : null,
         preferenciaEntregaObservacao: f.preferenciaEntregaObservacao.trim() || null,
         emailsContato: editaContatos ? f.emailsContato.split(/[;,\s]+/).filter(Boolean) : undefined,
-        ...(mudouPedido ? { aplicarRotinasAbertas: aplicarAbertas === 'sim' } : {}),
+        ...(perguntaAbertas ? { aplicarRotinasAbertas: aplicarAbertas === 'sim' } : {}),
         ...corpoResolucao(resolucao),
       };
       return empresa
@@ -731,7 +735,7 @@ export function FormEmpresa({ empresa, aoFechar }: { empresa?: EmpresaInterna; a
           <Botao variante="secundario" onClick={aoFechar}>
             Cancelar
           </Botao>
-          <Botao carregando={m.isPending} disabled={!cnpjOk || !f.razaoSocial || !f.municipio || !prefOk || !numeroOk || !telefoneOk || (mudouPedido && !aplicarAbertas)} onClick={() => m.mutate(undefined)}>
+          <Botao carregando={m.isPending} disabled={!cnpjOk || !f.razaoSocial || !f.municipio || !prefOk || !numeroOk || !telefoneOk || (perguntaAbertas && !aplicarAbertas)} onClick={() => m.mutate(undefined)}>
             Salvar
           </Botao>
         </>
@@ -819,7 +823,12 @@ export function FormEmpresa({ empresa, aoFechar }: { empresa?: EmpresaInterna; a
               ? 'Ligado: na abertura da competência, o cliente recebe os pedidos dos documentos exigidos e envia pelo portal.'
               : 'Desligado: as rotinas não geram pedidos ao cliente. Os documentos exigidos ficam como "recebido fora do portal" e o cliente vê direto "Escritório trabalhando". A equipe ainda pode fazer um pedido avulso.'}
           </p>
-          {mudouPedido && (
+          {mudouPedido && !podeAplicarAbertas && (
+            <p className="mt-2 text-xs text-texto-secundario" data-testid="aplicar-so-administrador">
+              A mudança vale para as próximas competências. Aplicar nas rotinas em aberto é com o Administrador.
+            </p>
+          )}
+          {perguntaAbertas && (
             <div className="mt-3 rounded-lg border border-atencao-borda bg-atencao-fundo p-3" role="group" aria-labelledby="pergunta-rotinas-abertas" data-testid="pergunta-rotinas-abertas">
               <p id="pergunta-rotinas-abertas" className="text-sm font-medium text-texto">
                 A mudança vale para as próximas competências. E nas rotinas desta empresa que ainda não foram concluídas?

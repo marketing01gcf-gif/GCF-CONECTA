@@ -230,13 +230,17 @@ test.describe('Perfil do Gestor', () => {
     await expect(page.getByTestId('menu-lateral').getByRole('link', { name: 'Empresas', exact: true })).toBeVisible();
     await print(page, '370-perfil-gestor-importar-empresas');
 
-    // Ficha › Rotinas: ajustar as rotinas e os documentos desta empresa é cadastro
+    // Ficha › Rotinas: D353 — o Gestor só consulta; criar, remover ou alterar as rotinas da empresa é do Administrador
     const alvo = await rotinas();
     await page.goto(`/interno/empresas/${alvo.empresa.id}`);
     await esperarTela(page);
     await page.getByRole('tab', { name: 'Rotinas' }).click();
-    await expect(page.getByRole('button', { name: 'Adicionar rotina' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Editar', exact: true }).first()).toBeVisible();
+    await expect(page.getByTestId('rotinas-so-consulta')).toContainText('Só consulta');
+    await expect(page.getByRole('button', { name: 'Adicionar rotina' })).toHaveCount(0);
+    const linhaDaRotina = page.locator('table tbody tr').filter({ has: page.getByRole('button', { name: 'Documentos exigidos' }) }).first();
+    await expect(linhaDaRotina).toBeVisible();
+    await expect(linhaDaRotina.getByRole('button', { name: 'Editar', exact: true })).toHaveCount(0);
+    await print(page, '426-perfil-gestor-rotinas-so-consulta');
   });
 
   test('390 px: nenhuma tela do Gestor tem rolagem lateral, com o "Ver mais" fechado e aberto', async ({ page }) => {
