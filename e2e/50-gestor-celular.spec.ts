@@ -5,7 +5,8 @@ import { abrirFiltros, apiComo, entrar, print } from './apoio';
 /**
  * Gestor no celular (D336 a D338, docs/CELULAR_GESTOR.md): as telas da gestora em 360, 390, 414 e 740 px (deitado), como
  * um aplicativo — topo fixo com o título, barra de baixo, tabelas em cartões, filtros numa folha de baixo, toques de 44 px,
- * campos com letra de 16 px e esqueleto ao carregar. O Fiscal e o tablet não mudam. Dados SINTÉTICOS do seed.
+ * campos com letra de 16 px e esqueleto ao carregar. O tablet e o cliente não mudam (o Fiscal ganhou o mesmo na D341:
+ * roteiro 55). Dados SINTÉTICOS do seed.
  * Prints 391 a 400 (e2e/prints/); os antes e depois de cada tela saem do roteiro 49.
  */
 const GESTORA = 'gestor@gcf.local';
@@ -91,7 +92,7 @@ const MEDIR = `(() => {
     camposPequenos: [...new Set(camposPequenos)],
     tituloNoTopo: !!document.querySelector('[data-testid="titulo-do-topo"] h1'),
     barraDeBaixo: !!barra && vis(barra),
-    tabelasForaDosCartoes: [...document.querySelectorAll('table.tabela')].filter((t) => vis(t) && !t.closest('.cartoes-gestao')).length,
+    tabelasForaDosCartoes: [...document.querySelectorAll('table.tabela')].filter((t) => vis(t) && !t.closest('.cartoes-celular')).length,
   };
 })()`;
 const TUDO_CERTO = { rolagemDaPagina: 0, rolagemInterna: [], alvosPequenos: [], camposPequenos: [], tituloNoTopo: true, barraDeBaixo: true, tabelasForaDosCartoes: 0 };
@@ -244,11 +245,11 @@ test.describe('Gestor no celular — como um aplicativo', () => {
     const page = await abrirNoCelular(browser, 390, 844);
     await page.goto('/interno/grupos');
     await esperarCarregar(page);
-    await expect(page.locator('.cartoes-gestao')).toBeVisible();
+    await expect(page.locator('.cartoes-celular')).toBeVisible();
     // O cabeçalho da tabela fica só para o leitor de tela
-    const cabecalho = (await page.locator('.cartoes-gestao thead').boundingBox())!;
+    const cabecalho = (await page.locator('.cartoes-celular thead').boundingBox())!;
     expect([cabecalho.width, cabecalho.height]).toEqual([1, 1]);
-    const cartao = page.locator('.cartoes-gestao tbody tr').first();
+    const cartao = page.locator('.cartoes-celular tbody tr').first();
     await expect(cartao.getByTestId('sigla-grupo')).toHaveText(/^G\d+ · \S/);
     await expect(cartao.locator('td[data-rotulo="Situação"]')).toBeVisible();
     await print(page, '394-gestor-celular-grupos-em-cartoes');
@@ -258,7 +259,7 @@ test.describe('Gestor no celular — como um aplicativo', () => {
     await expect(page).toHaveURL(/\/interno\/grupos\/[^/]+$/);
     await esperarCarregar(page);
     // Na ficha do grupo, cada empresa é um cartão que abre a ficha da empresa
-    const empresa = page.locator('.cartoes-gestao tbody tr:has(.link-do-cartao)').first();
+    const empresa = page.locator('.cartoes-celular tbody tr:has(.link-do-cartao)').first();
     const cnpj = (await empresa.locator('td[data-rotulo="CNPJ"]').boundingBox())!;
     await page.touchscreen.tap(cnpj.x + 8, cnpj.y + cnpj.height / 2);
     await expect(page).toHaveURL(/\/interno\/empresas\/[^/]+$/);
@@ -356,23 +357,27 @@ test.describe('Gestor no celular — como um aplicativo', () => {
 });
 
 test.describe('Gestor no celular — o resto não muda', () => {
-  test('Fiscal no celular e gestora no tablet: sem o topo novo, sem cartões da gestão e sem folha de filtros', async ({ browser }) => {
+  test('Cliente no celular e gestora no tablet: sem o topo novo, sem cartões da equipe e sem folha de filtros', async ({ browser }) => {
+    // D341 — o Fiscal passou a ter o celular da equipe (roteiro 55); os ajustes de tela da gestão (D300) continuam só dela
     const fiscal = await abrirNoCelular(browser, 390, 844, 'fiscal1@gcf.local');
     await fiscal.goto('/interno/painel');
-    await expect(fiscal.getByRole('heading', { level: 1 }).first()).toBeVisible();
+    await expect(fiscal.getByTestId('titulo-do-topo').getByRole('heading', { level: 1 })).toBeVisible();
     await expect(fiscal.locator('[data-area="gestao"]')).toHaveCount(0);
-    await expect(fiscal.getByTestId('titulo-do-topo')).toHaveCount(0);
-    await abrirFiltros(fiscal);
-    await expect(fiscal.locator('[role="dialog"][data-testid="painel-filtros"]')).toHaveCount(0);
-    await print(fiscal, '400-fiscal-celular-painel-sem-mudanca');
     await fiscal.context().close();
+
+    const cliente = await abrirNoCelular(browser, 390, 844, 'responsavel@alfa.local');
+    await expect(cliente.getByRole('heading', { level: 1 }).first()).toBeVisible();
+    await expect(cliente.locator('[data-equipe]')).toHaveCount(0);
+    await expect(cliente.getByTestId('titulo-do-topo')).toHaveCount(0);
+    await print(cliente, '400-cliente-celular-sem-mudanca');
+    await cliente.context().close();
 
     const tablet = await abrirNoCelular(browser, 768, 1024);
     for (const endereco of ['/interno/grupos', '/interno/usuarios', '/interno/painel']) {
       await tablet.goto(endereco);
       await expect(tablet.getByRole('heading', { level: 1 }).first(), endereco).toBeVisible();
       await expect(tablet.getByTestId('titulo-do-topo'), endereco).toHaveCount(0);
-      await expect(tablet.locator('.cartoes-gestao'), endereco).toHaveCount(0);
+      await expect(tablet.locator('.cartoes-celular'), endereco).toHaveCount(0);
       await expect(tablet.getByTestId('abas-no-celular'), endereco).toHaveCount(0);
     }
     await abrirFiltros(tablet);

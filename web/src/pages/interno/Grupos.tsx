@@ -8,14 +8,14 @@ import { Badge, Botao, CabecalhoPagina, Carregando, Checkbox, EstadoErro, Estado
 import { SiglaGrupo } from '../../components/grupo';
 import { useGrupos } from './Empresas';
 import { siglaGrupo } from '@shared/grupo';
-import { useCelularDaGestao } from '../../lib/celularDaGestao';
+import { useCelularDaEquipe } from '../../lib/celularDaEquipe';
 
 /** Lista de grupos empresariais com o resumo de responsabilidade (grupos divididos em destaque). */
 export function Grupos() {
   const { tem } = useAuth();
   const grupos = useGrupos();
   const [somenteDivididos, setSomenteDivididos] = useState(false);
-  const celular = useCelularDaGestao();
+  const celular = useCelularDaEquipe();
   const [novo, setNovo] = useState('');
   const [numero, setNumero] = useState('');
   const qc = useQueryClient();

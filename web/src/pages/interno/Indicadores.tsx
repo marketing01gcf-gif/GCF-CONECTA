@@ -8,7 +8,7 @@ import { api, qs } from '../../lib/api';
 import { rotuloTipoDivergencia } from '../../components/divergencias';
 import { FiltroResponsavel, nomeDoResponsavel, useEmpresasPorResponsavel } from '../../components/filtroResponsavel';
 import { FiltrosEmFolha, FiltrosEmUso, ItemDaFolha } from '../../components/filtros';
-import { useCelularDaGestao } from '../../lib/celularDaGestao';
+import { useCelularDaEquipe } from '../../lib/celularDaEquipe';
 import { CartaoIndicador, EsqueletoIndicadores } from '../../components/indicador';
 import { OpcoesCompetencia } from '../../components/situacaoCompetencia';
 import { useCompetencias } from '../../lib/competencias';
@@ -129,7 +129,7 @@ export function Indicadores() {
   const a = data?.atual;
   const serie = data?.serie ?? [];
   const rotulo = data?.competencia?.rotulo ?? '';
-  const celular = useCelularDaGestao();
+  const celular = useCelularDaEquipe();
   const porResponsavel = useEmpresasPorResponsavel('true', celular && !!f.responsavelId);
   const seletorCompetencia = (
     <select className="campo-input w-full sm:w-52" aria-label="Competência" value={f.competencia || data?.competencia?.chave || ''} onChange={(e) => definir({ competencia: e.target.value })}>
@@ -236,7 +236,7 @@ export function Indicadores() {
 /** Gráfico 1: como UMA medida andou nas últimas competências. A medida é o título (um seletor). */
 function Evolucao({ serie, metrica, aoMudar }: { serie: Resposta['serie']; metrica: Metrica; aoMudar: (id: string) => void }) {
   // D338 — no celular, menos sobra à direita (o valor do último ponto ainda cabe)
-  const celular = useCelularDaGestao();
+  const celular = useCelularDaEquipe();
   const pontos = serie.map((s) => ({ competencia: s.competencia, valor: metrica.valor(s) }));
   const temDados = pontos.some((p) => p.valor !== null);
   const tinta = { fontSize: 12, fill: CORES_GRAFICO.tintaSecundaria };

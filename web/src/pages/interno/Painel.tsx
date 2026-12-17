@@ -16,7 +16,7 @@ import { BotaoVerMais, useGestao, usePerfilGestor, useRecolhida } from '../../co
 import { BuscaEmpresas } from '../../components/busca';
 import { FiltroResponsavel, nomeDoResponsavel, useEmpresasPorResponsavel } from '../../components/filtroResponsavel';
 import { useBuscaNaUrl } from '../../lib/buscaNaUrl';
-import { useCelularDaGestao } from '../../lib/celularDaGestao';
+import { useCelularDaEquipe } from '../../lib/celularDaEquipe';
 import { FiltrosEmFolha, FiltrosEmUso, ItemDaFolha } from '../../components/filtros';
 
 interface RespostaPainel {
@@ -117,7 +117,7 @@ export function Painel() {
     setAgrupar(sim);
     setPagina(1);
   };
-  const celular = useCelularDaGestao();
+  const celular = useCelularDaEquipe();
   const porPagina = agrupar ? 20 : 30;
   // O Fiscal não vê a coluna "Responsável" (a carteira é dele); Gestor e Administrador continuam vendo
   const mostrarResponsavel = sessao?.usuario.perfilInterno !== 'FISCAL';

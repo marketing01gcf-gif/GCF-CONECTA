@@ -19,7 +19,7 @@ import {
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { mensagemErro } from '../lib/api';
-import { TopoDaTela, useCelularDaGestao } from '../lib/celularDaGestao';
+import { TopoDaTela, useCelularDaEquipe } from '../lib/celularDaEquipe';
 import { AlertCircle, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Info, Loader2, MoreHorizontal, SlidersHorizontal, TriangleAlert, X } from 'lucide-react';
 
 export function cx(...c: (string | false | null | undefined)[]) {
@@ -196,7 +196,7 @@ export function CabecalhoPagina({ titulo, subtitulo, acoes, voltar, acoesLargas 
       </div>
     );
   }
-  // D336 — celular da gestão: o "voltar" (só a seta) e o título ficam na barra do topo, que não sai da tela ao rolar
+  // D336 — celular da equipe: o "voltar" (só a seta) e o título ficam na barra do topo, que não sai da tela ao rolar
   if (topo) {
     return (
       <>
@@ -432,8 +432,8 @@ export function Modal({
   const ref = useRef<HTMLDivElement>(null);
   const idTitulo = useId();
   const fechar = fechavel ? aoFechar : nadaAFazer;
-  // D336 — no celular da gestão a tela inteira vale também com o aparelho deitado (de 640 a 767 px)
-  const telaCheia = useCelularDaGestao();
+  // D336 — no celular da equipe a tela inteira vale também com o aparelho deitado (de 640 a 767 px)
+  const telaCheia = useCelularDaEquipe();
   useFocoPreso(ref, aberto, fechar);
   if (!aberto) return null;
   const larg = { sm: 'sm:max-w-sm', md: 'sm:max-w-lg', lg: 'sm:max-w-2xl', xl: 'sm:max-w-5xl' }[largura];
@@ -451,7 +451,7 @@ export function Modal({
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 sm:flex-initial" data-foco-inicial>
           {children}
         </div>
-        {/* No celular da gestão, os botões dividem a largura: o principal fica perto do polegar */}
+        {/* No celular da equipe, os botões dividem a largura: o principal fica perto do polegar */}
         {rodape && <footer className={cx('flex flex-wrap justify-end gap-2 border-t border-borda px-5 py-3', telaCheia && '[&>button]:flex-1')}>{rodape}</footer>}
       </div>
     </div>
@@ -826,8 +826,8 @@ export function Abas<T extends string>({ abas, ativa, aoMudar, rotulo }: { abas:
   // rolagem vertical (a borda da aba ativa passava 1 px da faixa) e aparecia uma barrinha com setas ↑↓ ao lado das abas.
   // A linha de base é uma sombra interna: a borda da aba ativa fica por cima dela sem sair da faixa.
   const ref = useRolagemHorizontalSoSePrecisa<HTMLDivElement>();
-  const celular = useCelularDaGestao();
-  // D338 — celular da gestão, sem rolagem para o lado: com mais de 3 abas, uma lista de escolha "Seção"; até 3, um
+  const celular = useCelularDaEquipe();
+  // D338 — celular da equipe, sem rolagem para o lado: com mais de 3 abas, uma lista de escolha "Seção"; até 3, um
   // seletor que divide a largura (o texto pode quebrar em duas linhas)
   const textos = abas.map((a) => (typeof a.rotulo === 'string' || typeof a.rotulo === 'number' ? String(a.rotulo) : null));
   if (celular && abas.length > 3 && textos.every((t) => t !== null))
@@ -947,8 +947,8 @@ export function ItemDefinicao({ rotulo, children, className }: { rotulo: ReactNo
  */
 export function TabelaResponsiva({ children, cartoes = true, cabecalhoFixo = false }: { children: ReactNode; cartoes?: boolean; /** D270 — lista longa: o cabeçalho fica fixo e a lista rola dentro do quadro (do tablet em diante) */ cabecalhoFixo?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
-  // D338 — celular da gestão (até 767 px, também deitado): cartões próprios, com título, campos que têm valor e ações
-  const cartoesDaGestao = useCelularDaGestao() && cartoes;
+  // D338 — celular da equipe (até 767 px, também deitado): cartões próprios, com título, campos que têm valor e ações
+  const cartoesNoCelular = useCelularDaEquipe() && cartoes;
   useLayoutEffect(() => {
     const raiz = ref.current;
     if (!raiz) return;
@@ -998,7 +998,7 @@ export function TabelaResponsiva({ children, cartoes = true, cabecalhoFixo = fal
     };
   }, []);
   return (
-    <div ref={ref} className={cx('tabela-responsiva', cartoes && 'tabela-cartoes', cartoesDaGestao && 'cartoes-gestao', cabecalhoFixo && 'cabecalho-fixo')}>
+    <div ref={ref} className={cx('tabela-responsiva', cartoes && 'tabela-cartoes', cartoesNoCelular && 'cartoes-celular', cabecalhoFixo && 'cabecalho-fixo')}>
       {children}
     </div>
   );

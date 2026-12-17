@@ -7,7 +7,7 @@ import { ROTULO_ETAPA_DO_CLIENTE, type EtapaDoCliente } from '@shared/etapaClien
 import { siglaGrupo, type GrupoComNumero } from '@shared/grupo';
 import { formatarData, formatarMoeda } from '../lib/formato';
 import { useCelular } from '../lib/useCelular';
-import { useCelularDaGestao } from '../lib/celularDaGestao';
+import { useCelularDaEquipe } from '../lib/celularDaEquipe';
 import { AreaRolagemHorizontal, Badge, Botao, cx, Dica, EstadoVazio, Gaveta } from './ui';
 import { MarcaGrupo } from './grupo';
 import { BadgeAtrasada, BadgeEtapa, BadgeEtapaDoCliente } from './status';
@@ -419,10 +419,10 @@ export function Calendario({
   const eventosDoDia = (diaAberto && porDia.get(diaAberto)) || [];
   const rotuloDoDia = (k: string) => `${Number(k.slice(8, 10))} de ${MESES[Number(k.slice(5, 7)) - 1].toLowerCase()}`;
   const conteudoDoDia = diaAberto && eventosDoDia.length > 0 && <ConteudoDoDia rotulo={rotuloDoDia(diaAberto)} eventos={eventosDoDia} linkDoEvento={linkDoEvento} etapaDoCliente={etapaDoCliente} aoFechar={fecharDia} />;
-  // D338 — celular da gestão (o cliente e o Fiscal não mudam): legenda recolhida e uma linha por evento na lista
-  const celularDaGestao = useCelularDaGestao();
+  // D338 / D341 — celular da equipe (o cliente não muda): legenda recolhida e uma linha por evento na lista
+  const celularDaEquipe = useCelularDaEquipe();
   const legenda = (
-    <ul className={cx('flex flex-wrap gap-x-4 gap-y-1 text-xs text-texto-secundario', celularDaGestao ? 'pb-3' : 'border-b border-borda px-4 py-2')} aria-label="Legenda">
+    <ul className={cx('flex flex-wrap gap-x-4 gap-y-1 text-xs text-texto-secundario', celularDaEquipe ? 'pb-3' : 'border-b border-borda px-4 py-2')} aria-label="Legenda">
       {[...new Set(tiposVisiveis.map((t) => `${TIPOS_EVENTO[t].cor}|${TIPOS_EVENTO[t].losango ? 1 : 0}`))].map((grupo) => {
         const tipos = tiposVisiveis.filter((t) => `${TIPOS_EVENTO[t].cor}|${TIPOS_EVENTO[t].losango ? 1 : 0}` === grupo);
         return (
@@ -471,7 +471,7 @@ export function Calendario({
         </div>
       </div>
 
-      {celularDaGestao ? (
+      {celularDaEquipe ? (
         // D338 — no celular a legenda fica recolhida: na lista, cada evento já diz o tipo por extenso ("Venc.", "Prazo", "Rec.")
         <details className="border-b border-borda px-4 text-xs text-texto-secundario" data-testid="legenda-calendario">
           <summary className="flex cursor-pointer items-center font-medium">Legenda</summary>
@@ -562,11 +562,11 @@ export function Calendario({
         <>
           <ul className="divide-y divide-borda">
             {diasCurtos.map((dia) => (
-              <li key={dia} className={celularDaGestao ? 'px-2.5 py-2' : 'px-4 py-3'}>
-                <p className={cx('mb-1 text-sm font-semibold', dia === hojeIso ? 'text-destaque' : 'text-texto', celularDaGestao && 'px-1.5')}>
+              <li key={dia} className={celularDaEquipe ? 'px-2.5 py-2' : 'px-4 py-3'}>
+                <p className={cx('mb-1 text-sm font-semibold', dia === hojeIso ? 'text-destaque' : 'text-texto', celularDaEquipe && 'px-1.5')}>
                   {formatarData(dia + 'T00:00:00Z')} {dia === hojeIso && '(hoje)'}
                 </p>
-                {celularDaGestao ? (
+                {celularDaEquipe ? (
                   <ul>
                     {porDia.get(dia)!.map((e, i) => (
                       <EventoDoDia key={`${e.rotinaId}-${e.tipo}-${i}`} e={e} linkDoEvento={linkDoEvento} etapaDoCliente={etapaDoCliente} comAlerta={!!e.alerta} testid="evento-calendario" />

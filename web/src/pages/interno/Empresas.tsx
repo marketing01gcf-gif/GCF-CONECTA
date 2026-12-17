@@ -21,7 +21,7 @@ import { SiglaGrupo } from '../../components/grupo';
 import { FiltroResponsavel, nomeDoResponsavel, useEmpresasPorResponsavel } from '../../components/filtroResponsavel';
 import { corpoResolucao, extrairConflito, ModalConflitoResponsabilidade, type DadosConflito, type ResolucaoConflito } from '../../components/responsabilidade';
 import { FiltrosEmFolha, FiltrosEmUso, ItemDaFolha, type FiltroEmUso } from '../../components/filtros';
-import { useCelularDaGestao } from '../../lib/celularDaGestao';
+import { useCelularDaEquipe } from '../../lib/celularDaEquipe';
 
 export interface EmpresaInterna {
   id: string;
@@ -123,7 +123,7 @@ export function Empresas() {
   // A busca filtra a cada tecla; na gestão ela também fica na URL (D302)
   const gestao = useGestao();
   const gestor = usePerfilGestor();
-  const celular = useCelularDaGestao();
+  const celular = useCelularDaEquipe();
   const [busca, setBusca] = useBuscaNaUrl(gestao);
   // "Agrupar por grupo" vem ligado; a escolha fica salva neste navegador
   const [agrupar, setAgrupar] = useState(() => localStorage.getItem(CHAVE_AGRUPAR) !== 'nao');

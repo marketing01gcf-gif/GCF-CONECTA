@@ -5,7 +5,7 @@ import { CabecalhoPagina, Checkbox, EstadoErro } from '../../components/ui';
 import { Calendario, periodoDaGrade, useMesCalendario, type EventoCalendario } from '../../components/Calendario';
 import { FiltroResponsavel, nomeDoResponsavel, useEmpresasPorResponsavel } from '../../components/filtroResponsavel';
 import { FiltrosEmFolha, FiltrosEmUso, ItemDaFolha } from '../../components/filtros';
-import { useCelularDaGestao } from '../../lib/celularDaGestao';
+import { useCelularDaEquipe } from '../../lib/celularDaEquipe';
 import { useAuth } from '../../auth/AuthContext';
 
 export function CalendarioInterno() {
@@ -39,8 +39,8 @@ export function CalendarioInterno() {
     queryFn: () => api.get<EventoCalendario[]>(`/interno/calendario${qs({ de, ate, minhaCarteira, somentePendentes: true, responsavelId })}`),
     placeholderData: (a) => a,
   });
-  // D337 — celular da gestão: Responsável e "Minha carteira" numa folha de filtros; o que estiver em uso aparece em cima
-  const celular = useCelularDaGestao();
+  // D337 — celular da equipe: Responsável e "Minha carteira" numa folha de filtros; o que estiver em uso aparece em cima
+  const celular = useCelularDaEquipe();
   const porResponsavel = useEmpresasPorResponsavel('true', celular && !!responsavelId);
   const filtrosEmUso = [
     ...(responsavelId ? [{ chave: 'responsavelId', rotulo: `Responsável: ${nomeDoResponsavel(porResponsavel.data, responsavelId)}`, limpar: () => definir({ responsavelId: '' }) }] : []),

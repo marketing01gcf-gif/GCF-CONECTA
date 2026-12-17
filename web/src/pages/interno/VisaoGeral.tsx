@@ -21,7 +21,7 @@ import { ehFaixa, EsqueletoGestao, Vencimentos, type Faixa } from '../../compone
 import { CartaoIndicador } from '../../components/indicador';
 import { FiltroResponsavel, nomeDoResponsavel, useEmpresasPorResponsavel } from '../../components/filtroResponsavel';
 import { FiltrosEmFolha, FiltrosEmUso, ItemDaFolha } from '../../components/filtros';
-import { useCelularDaGestao } from '../../lib/celularDaGestao';
+import { useCelularDaEquipe } from '../../lib/celularDaEquipe';
 import { SiglaGrupo } from '../../components/grupo';
 import { OpcoesCompetencia } from '../../components/situacaoCompetencia';
 import { GrupoDeSecoes, SecaoRecolhida, usePerfilGestor } from '../../components/verMais';
@@ -113,7 +113,7 @@ export function VisaoGeral() {
     enabled: !fiscal,
   });
   const competencias = useQuery({ queryKey: ['interno', 'competencias'], queryFn: () => api.get<Competencias>('/interno/competencias'), staleTime: 60_000 });
-  const celular = useCelularDaGestao();
+  const celular = useCelularDaEquipe();
   const porResponsavel = useEmpresasPorResponsavel('true', celular && !!responsavelId);
   const definir = (mudancas: Record<string, string>) => {
     const novo = new URLSearchParams(sp);

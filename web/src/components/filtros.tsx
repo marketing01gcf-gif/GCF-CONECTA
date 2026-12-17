@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { SlidersHorizontal, X } from 'lucide-react';
-import { useCelularDaGestao } from '../lib/celularDaGestao';
+import { useCelularDaEquipe } from '../lib/celularDaEquipe';
 import { Botao, classeBotao, cx, Gaveta } from './ui';
 
 /** Um filtro em uso: o texto da etiqueta e como tirá-lo. */
@@ -11,11 +11,11 @@ export interface FiltroEmUso {
 }
 
 /**
- * "Filtros em uso" (D268): cada filtro com ✕ e, no fim, "Limpar filtros". No celular da gestão (D337), a etiqueta inteira
+ * "Filtros em uso" (D268): cada filtro com ✕ e, no fim, "Limpar filtros". No celular da equipe (D337), a etiqueta inteira
  * é o alvo do toque.
  */
 export function FiltrosEmUso({ filtros, limparTodos }: { filtros: FiltroEmUso[]; limparTodos: () => void }) {
-  const celular = useCelularDaGestao();
+  const celular = useCelularDaEquipe();
   if (filtros.length === 0) return null;
   return (
     <div className="mb-3 flex flex-wrap items-center gap-2" data-testid="filtros-em-uso">
@@ -53,7 +53,7 @@ export function FiltrosEmUso({ filtros, limparTodos }: { filtros: FiltroEmUso[];
 type Valores<F extends string> = Record<F, string>;
 
 /**
- * D337 — filtros no celular da gestão: o botão "Filtros (n)" abre uma folha de baixo com todos os filtros da tela. O que a
+ * D337 — filtros no celular da equipe: o botão "Filtros (n)" abre uma folha de baixo com todos os filtros da tela. O que a
  * pessoa escolhe ali é um rascunho: só vale no "Aplicar"; fechar a folha desiste. "Limpar" volta os campos ao padrão (`vazio`).
  */
 export function FiltrosEmFolha<F extends string>({

@@ -6,7 +6,7 @@ import { formatarCnpj, formatarData, formatarDataHora } from '../../lib/formato'
 import type { Paginado } from '../../lib/tipos';
 import { Botao, CabecalhoPagina, Campo, Carregando, classeBotao, EstadoErro, EstadoVazio, Modal, Paginacao, TabelaResponsiva } from '../../components/ui';
 import { FiltrosEmFolha, FiltrosEmUso } from '../../components/filtros';
-import { useCelularDaGestao } from '../../lib/celularDaGestao';
+import { useCelularDaEquipe } from '../../lib/celularDaEquipe';
 
 interface Registro {
   id: string;
@@ -44,7 +44,7 @@ export function Auditoria({ empresaId }: { empresaId?: string }) {
     queryFn: () => api.get<Paginado<Registro>>(`/interno/auditoria${qs({ ...filtros, pagina, porPagina: 50 })}`),
   });
 
-  const celular = useCelularDaGestao();
+  const celular = useCelularDaEquipe();
   const aplicar = (v: typeof f) => {
     setF(v);
     setAplicado(v);

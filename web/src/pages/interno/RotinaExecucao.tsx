@@ -19,7 +19,7 @@ import { OpcoesEquipe } from '../../components/opcoesEquipe';
 import { useEquipe } from './Empresas';
 import { SolicitacoesRotina } from './documentos/SolicitacoesRotina';
 import { AvisosAoCliente, LeituraClienteItem, type LeituraCliente } from '../../components/leituraCliente';
-import { useCelularDaGestao } from '../../lib/celularDaGestao';
+import { useCelularDaEquipe } from '../../lib/celularDaEquipe';
 
 interface Transicao {
   para: StatusRotina;
@@ -99,7 +99,7 @@ export function RotinaExecucao() {
   // D306 — na gestão: cada informação num lugar só e o secundário em "Ver mais"
   const gestao = useGestao();
   const gestor = usePerfilGestor();
-  const celular = useCelularDaGestao();
+  const celular = useCelularDaEquipe();
   const [maisDados, alternarMaisDados] = useRecolhida('rotina-dados');
   const chaveQuery = ['interno', 'rotina', id];
   const { data: r, isLoading, error, refetch } = useQuery({ queryKey: chaveQuery, queryFn: () => api.get<DetalheInterno>(`/interno/rotinas/${id}`) });

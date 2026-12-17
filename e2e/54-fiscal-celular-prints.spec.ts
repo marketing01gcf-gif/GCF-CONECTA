@@ -106,7 +106,7 @@ const MEDIR = `(() => {
     alturaDoTopo: topo ? Math.round(topo.getBoundingClientRect().height) : 0,
     alturaDaBarra: barra && vis(barra) ? Math.round(barra.getBoundingClientRect().height) : 0,
     tabelas: [...document.querySelectorAll('table')].filter((t) => vis(t)).length,
-    tabelasForaDosCartoes: [...document.querySelectorAll('table.tabela')].filter((t) => vis(t) && !t.closest('.cartoes-gestao')).length,
+    tabelasForaDosCartoes: [...document.querySelectorAll('table.tabela')].filter((t) => vis(t) && !t.closest('.cartoes-celular')).length,
     abas: [...document.querySelectorAll('[role=tablist]')].filter((t) => vis(t)).map((t) => t.querySelectorAll('[role=tab]').length),
   };
 })()`;
