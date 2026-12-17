@@ -4,7 +4,7 @@ Pedido: a área do gestor, e tudo o que ele abre a partir dela, deve funcionar n
 
 O levantamento foi feito **antes** de corrigir, com o usuário `gestor@gcf.local` e os dados sintéticos do seed. Cada tela foi aberta em 360, 390 e 414 px (retrato) e em 740 px (celular deitado, com 360 px de altura). Os dois temas foram vistos a 390 px: a diferença entre eles é só de cor. Prints: `e2e/prints-ui/gestor-celular/antes/` (fora do git).
 
-O Administrador usa estas mesmas telas (D296), então recebe as mesmas melhorias. O Fiscal e o cliente não mudam.
+O Administrador usa estas mesmas telas (D296), então recebe as mesmas melhorias. O cliente não muda. O Fiscal recebeu as mesmas melhorias depois, a partir da D341: veja a seção 4.
 
 ## 1. Como estava
 
@@ -92,3 +92,42 @@ Do tablet (768 px) em diante nada muda, e o Fiscal e o cliente também não: o r
 
 - A Auditoria guarda os filtros na própria tela, e não no endereço, como já era antes: ao sair dela, os filtros se perdem.
 - "Criar grupo" na linha de baixo vale para qualquer tela abaixo de 640 px, mas só quem pode gerenciar grupos (Gestor e Administrador) vê o formulário.
+
+## 4. Fiscal
+
+Pedido (17/12/2026): levar para o Fiscal, no celular, as mesmas melhorias da gestora (D336 a D338), e deixar as ações da rotina fáceis de alcançar com o polegar. No computador e no tablet nada muda, e o cliente também não.
+
+O levantamento foi feito **antes** de corrigir, com o usuário `fiscal1@gcf.local` (Ana Fiscal, que vê só a própria carteira) e os dados sintéticos do seed. Cada tela foi aberta em 360, 390 e 414 px (retrato) e em 740 px (deitado, com 360 px de altura); os dois temas a 390 px. O salto ao carregar (CLS) foi medido a 390 px, com as respostas da API atrasadas em 0,8 s. Prints e medidas: `e2e/prints-ui/fiscal-celular/antes/` (fora do git), tirados pelo roteiro `e2e/54-fiscal-celular-prints.spec.ts` com `PRINTS_UI=antes`.
+
+### 4.1 Como estava
+
+#### Em todas as telas
+
+| Ponto | Medida | Situação |
+|---|---|---|
+| Rolagem lateral da página | 0 px em todas as larguras | Boa |
+| Rolagem lateral **dentro** da página | As abas da Conferência e da ficha da empresa, em 360, 390 e 414 px. Na ficha, os nomes das 5 abas ficam um por cima do outro | Ruim |
+| Campos de texto e listas de escolha | Letra de 14 px no Painel, na Análise, em Por tributação, nas Divergências, em Empresas, na Rotina (observações) e no Meu perfil | Ruim: abaixo de 16 px o iPhone dá zoom ao tocar no campo |
+| Topo | Logo e "Ana · Fiscal"; o título fica na página e some ao rolar | Ruim: gasta o topo sem dizer em que tela a pessoa está |
+| Link "Termo de uso", no rodapé | 31 px de altura (15 px deitado) | Pequeno para o toque |
+| Celular deitado | Topo de 56 px e barra de 64 px, em 360 px de altura | Ruim: sobram 240 px para o conteúdo |
+| Salto ao carregar (CLS; bom é até 0,1) | Empresas 0,80, Painel 0,64, Minhas atividades 0,57, Calendário 0,20 | Ruim: o esqueleto é menor que o conteúdo, e a tela pula |
+| Filtros | Painel, Análise e Empresas já têm um botão "Filtros", mas ele abre um painel no meio da página, que empurra a lista para baixo e vale a cada toque | Ruim |
+| Barra de baixo | Hoje, Carteira, Importar (no centro), Notificações e Menu | Boa |
+
+#### Tela por tela
+
+| Tela | Altura a 390 px | O que está ruim |
+|---|---|---|
+| **Minhas atividades** | 2.163 px | Os três números ocupam a primeira tela inteira, um embaixo do outro. "Abrir todas" fica sozinho numa linha. A tela pula ao carregar (0,57) |
+| **Painel** (Carteira) | 3.235 px | A competência e a busca com letra de 14 px. Os 10 cartões de situação ocupam quase duas telas antes da lista. "Filtros" abre no meio da página. A tela pula ao carregar (0,64) |
+| **Rotina** | 3.779 px | O CNPJ e a competência ficam soltos em linhas diferentes. As ações estão espalhadas pela página: "Publicar entrega" no alto, "Reabrir / retroceder" com três botões, "Pedir documento" e "Pedir complemento" no meio, "Publicar para o cliente" na entrega, "Salvar" das observações longe dos campos. "Ver todas as divergências" tem 15 px de altura. As observações com letra de 14 px |
+| **Análise de documentos** | 941 px | A busca com letra de 14 px; "Filtros" abre no meio da página |
+| **Por tributação** | 1.606 px | A lista de competência com letra de 14 px |
+| **Conferência** | 844 px | As duas abas não cabem e rolam para o lado ("Documentos não identificados" aparece cortado) |
+| **Divergências** | 5.290 px | Cada divergência é uma lista de campos com nome e valor, fora do desenho de cartões. O nome da empresa tem 18 px de altura. Busca, tipo e competência com letra de 14 px e sempre à mostra |
+| **Empresas** | 2.807 px | O nome da empresa tem 18 px de altura. A busca com letra de 14 px. A tela pula ao carregar (0,80) |
+| **Ficha da empresa** | 1.753 px | As 5 abas rolam para o lado e os nomes ficam um por cima do outro |
+| **Calendário** | 5.288 px | Cada evento ocupa 3 ou 4 linhas (tipo, grupo, nome, situação, origem). A legenda ocupa 3 linhas. A tela pula ao carregar (0,20) |
+| **Notificações** | 2.274 px | Só os pontos gerais |
+| **Meu perfil** | 1.345 px | O link "ler" do termo tem 17 x 18 px. Os campos de senha com letra de 14 px |
