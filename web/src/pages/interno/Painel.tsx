@@ -11,7 +11,7 @@ import { Botao, CabecalhoPagina, Carregando, Checkbox, EstadoErro, EstadoVazio, 
 import { OpcoesCompetencia } from '../../components/situacaoCompetencia';
 import { ModalDisponibilizarLote } from '../../components/entregas';
 import { CelulasRotinaSimples, empresasDasRotinas, ListaEmpresas } from '../../components/listaEmpresas';
-import { CartaoIndicador, type CorIndicador } from '../../components/indicador';
+import { CartaoIndicador, EsqueletoIndicadores, type CorIndicador } from '../../components/indicador';
 import { BotaoVerMais, useGestao, usePerfilGestor, useRecolhida } from '../../components/verMais';
 import { BuscaEmpresas } from '../../components/busca';
 import { FiltroResponsavel, nomeDoResponsavel, useEmpresasPorResponsavel } from '../../components/filtroResponsavel';
@@ -241,6 +241,7 @@ export function Painel() {
 
       {/* D267 — 10 cartões = os atalhos de situação (cada status tem o seu; o filtro "Status" saiu por repetir os cartões).
           2 por linha no celular, 3 no tablet/notebook pequeno, 5 do notebook em diante. */}
+      {!r && gestao && isLoading && <EsqueletoIndicadores n={6} className="mb-14 grid grid-cols-2 gap-2 md:grid-cols-3" />}
       {r && gestao && <SituacoesGestao r={r} ativo={ativo} f={f} filtroRapido={filtroRapido} outrasAbertas={outrasSituacoes} alternarOutras={alternarOutras} />}
       {r && !gestao && (
         <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5" data-testid="cartoes-painel">

@@ -14,6 +14,22 @@ const ESTILOS = {
 } as const;
 export type CorIndicador = keyof typeof ESTILOS;
 
+/** D336 — o lugar dos indicadores enquanto carregam, com a altura dos cartões: a tela não pula quando os números chegam. */
+export function EsqueletoIndicadores({ n, className = 'grid grid-cols-2 gap-2 md:grid-cols-3' }: { n: number; className?: string }) {
+  return (
+    <div role="status" aria-busy="true" className={className} data-testid="carregando">
+      <span className="sr-only">Carregando...</span>
+      {Array.from({ length: n }, (_, i) => (
+        <div key={i} className="cartao-indicador faixa-neutra flex h-[5.75rem] flex-col justify-between rounded-lg border border-borda px-3 py-3 sm:px-4" aria-hidden>
+          <div className="esqueleto h-3 w-2/3" />
+          <div className="esqueleto h-6 w-1/4" />
+          <div className="esqueleto h-2.5 w-1/2" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /**
  * D310/D326 — cartão de indicador, o mesmo em todas as áreas: cartão neutro com uma faixa fina de 3 px no topo, rótulo
  * pequeno, número grande em marinho e uma linha curta de apoio.

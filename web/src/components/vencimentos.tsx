@@ -5,7 +5,7 @@ import { api, qs } from '../lib/api';
 import { useAuth } from '../auth/AuthContext';
 import type { LinhaPainel } from '../lib/tiposRotinas';
 import { Botao, Carregando, EstadoErro, Paginacao } from './ui';
-import { CartaoIndicador, type CorIndicador } from './indicador';
+import { CartaoIndicador, EsqueletoIndicadores, type CorIndicador } from './indicador';
 import { empresasDasRotinas, ListaEmpresas } from './listaEmpresas';
 
 /**
@@ -46,6 +46,20 @@ const TITULO_LISTA: Record<Faixa | 'TODAS', string> = {
   HOJE: 'Vencem hoje',
   PROXIMOS_3: 'Vencem nos próximos 3 dias',
 };
+
+const GRADE_GESTAO = 'grid grid-cols-2 gap-2 md:grid-cols-3 2xl:grid-cols-6';
+
+/** D336 — os 6 números e a lista da Gestão enquanto carregam (a própria tela usa o mesmo, antes de chegar aqui). */
+export function EsqueletoGestao() {
+  return (
+    <div className="mb-6">
+      <EsqueletoIndicadores n={6} className={GRADE_GESTAO} />
+      <div className="sombra-suave mt-3 min-h-dvh rounded-2xl border border-borda bg-bloco">
+        <Carregando linhas={8} />
+      </div>
+    </div>
+  );
+}
 
 export function Vencimentos({
   escopo,
@@ -96,7 +110,7 @@ export function Vencimentos({
     setPagina(1);
   };
 
-  if (isLoading) return <Carregando />;
+  if (isLoading) return gestao ? <EsqueletoGestao /> : <Carregando />;
   if (error || !data) return <EstadoErro erro={error} tentarNovamente={refetch} />;
   const c = data.contadores;
   const nada = c.ATRASADAS + c.HOJE + c.PROXIMOS_3 === 0;
@@ -110,7 +124,7 @@ export function Vencimentos({
 
   return (
     <section className="mb-6" aria-label="Aviso de vencimento" data-testid="faixa-vencimentos">
-      <div className={gestao ? 'grid grid-cols-2 gap-2 md:grid-cols-3 2xl:grid-cols-6' : 'grid grid-cols-1 gap-2 sm:grid-cols-3'}>
+      <div className={gestao ? GRADE_GESTAO : 'grid grid-cols-1 gap-2 sm:grid-cols-3'}>
         {CONTADORES.map(({ faixa: f, rotulo, apoio, cor }) => (
           <CartaoIndicador key={f} rotulo={gestao && f === 'PROXIMOS_3' ? 'Próximos 3 dias' : rotulo} valor={c[f]} apoio={apoio} cor={cor} ativo={faixa === f} aoClicar={() => escolher(f)} testid={`contador-${f}`} />
         ))}

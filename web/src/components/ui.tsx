@@ -16,8 +16,10 @@ import {
   type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { mensagemErro } from '../lib/api';
+import { TopoDaTela, useCelularDaGestao } from '../lib/celularDaGestao';
 import { AlertCircle, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Info, Loader2, MoreHorizontal, SlidersHorizontal, TriangleAlert, X } from 'lucide-react';
 
 export function cx(...c: (string | false | null | undefined)[]) {
@@ -184,6 +186,7 @@ export function ConteudoDeAba({ children }: { children: ReactNode }) {
 /** `acoesLargas`: no celular (até 767 px), as ações ocupam a largura toda, abaixo do título (D295 — Documentos do cliente). */
 export function CabecalhoPagina({ titulo, subtitulo, acoes, voltar, acoesLargas }: { titulo: ReactNode; subtitulo?: ReactNode; acoes?: ReactNode; voltar?: ReactNode; acoesLargas?: boolean }) {
   const dentroDeAba = useContext(DentroDeAbaCtx);
+  const topo = useContext(TopoDaTela);
   if (dentroDeAba) {
     return (
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
@@ -191,6 +194,26 @@ export function CabecalhoPagina({ titulo, subtitulo, acoes, voltar, acoesLargas 
         {subtitulo && <div className="max-w-3xl min-w-0 flex-1 text-sm text-texto-secundario">{subtitulo}</div>}
         {acoes && <div className="flex flex-wrap items-center gap-2">{acoes}</div>}
       </div>
+    );
+  }
+  // D336 — celular da gestão: o "voltar" (só a seta) e o título ficam na barra do topo, que não sai da tela ao rolar
+  if (topo) {
+    return (
+      <>
+        {createPortal(
+          <>
+            {voltar && <div className="voltar-no-topo shrink-0">{voltar}</div>}
+            <TituloNoTopo>{titulo}</TituloNoTopo>
+          </>,
+          topo,
+        )}
+        {(subtitulo || acoes) && (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            {subtitulo && <div className="min-w-0 text-sm text-texto-secundario">{subtitulo}</div>}
+            {acoes && <div className="flex w-full flex-wrap items-center gap-2">{acoes}</div>}
+          </div>
+        )}
+      </>
     );
   }
   return (
@@ -204,6 +227,16 @@ export function CabecalhoPagina({ titulo, subtitulo, acoes, voltar, acoesLargas 
         {acoes && <div className={cx('flex flex-wrap items-center gap-2', acoesLargas && 'w-full md:w-auto')}>{acoes}</div>}
       </div>
     </div>
+  );
+}
+
+/** Nome longo (uma empresa, um grupo): até duas linhas no topo; tocar mostra o nome inteiro. */
+function TituloNoTopo({ children }: { children: ReactNode }) {
+  const [inteiro, setInteiro] = useState(false);
+  return (
+    <h1 onClick={() => setInteiro(!inteiro)} className={cx('min-w-0 text-base leading-5 font-semibold text-texto [overflow-wrap:anywhere]', !inteiro && 'line-clamp-2')}>
+      {children}
+    </h1>
   );
 }
 
@@ -399,12 +432,14 @@ export function Modal({
   const ref = useRef<HTMLDivElement>(null);
   const idTitulo = useId();
   const fechar = fechavel ? aoFechar : nadaAFazer;
+  // D336 — no celular da gestão a tela inteira vale também com o aparelho deitado (de 640 a 767 px)
+  const telaCheia = useCelularDaGestao();
   useFocoPreso(ref, aberto, fechar);
   if (!aberto) return null;
   const larg = { sm: 'sm:max-w-sm', md: 'sm:max-w-lg', lg: 'sm:max-w-2xl', xl: 'sm:max-w-5xl' }[largura];
   return (
-    <div className="fixed inset-0 z-50 flex items-stretch justify-center bg-black/60 sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && fechar()} data-testid={testid ? `${testid}-fundo` : undefined}>
-      <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={idTitulo} data-testid={testid} className={cx('surgir flex h-dvh w-full flex-col bg-superficie shadow-xl sm:h-auto sm:max-h-[92vh] sm:rounded-2xl sm:border sm:border-borda', larg)}>
+    <div className={cx('fixed inset-0 z-50 flex items-stretch justify-center bg-black/60', !telaCheia && 'sm:items-center sm:p-4')} onMouseDown={(e) => e.target === e.currentTarget && fechar()} data-testid={testid ? `${testid}-fundo` : undefined}>
+      <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={idTitulo} data-testid={testid} className={cx('janela surgir flex h-dvh w-full flex-col bg-superficie shadow-xl', !telaCheia && ['sm:h-auto sm:max-h-[92vh] sm:rounded-2xl sm:border sm:border-borda', larg].join(' '))}>
         <header className="flex items-center justify-between gap-4 border-b border-borda px-5 py-3">
           <h2 id={idTitulo} className="titulo-secao min-w-0">{titulo}</h2>
           {fechavel && (
@@ -416,7 +451,8 @@ export function Modal({
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 sm:flex-initial" data-foco-inicial>
           {children}
         </div>
-        {rodape && <footer className="flex flex-wrap justify-end gap-2 border-t border-borda px-5 py-3">{rodape}</footer>}
+        {/* No celular da gestão, os botões dividem a largura: o principal fica perto do polegar */}
+        {rodape && <footer className={cx('flex flex-wrap justify-end gap-2 border-t border-borda px-5 py-3', telaCheia && '[&>button]:flex-1')}>{rodape}</footer>}
       </div>
     </div>
   );

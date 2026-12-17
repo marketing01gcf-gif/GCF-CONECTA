@@ -54,3 +54,9 @@ export function hojeIso(): string {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
+
+/** "Ana Maria Souza" → "AS" */
+export function iniciais(nome: string) {
+  const partes = nome.trim().split(/\s+/);
+  return `${partes[0][0] ?? ''}${partes.length > 1 ? partes[partes.length - 1][0] : ''}`.toUpperCase();
+}

@@ -17,7 +17,7 @@ import type { CompetenciaResumo, TipoRotina } from '../../lib/tiposRotinas';
 import { Badge, CabecalhoPagina, Carregando, cx, EstadoErro, TabelaResponsiva, Dica } from '../../components/ui';
 import { BadgeEvidencia, BadgeStatusRotina } from '../../components/status';
 import { rotuloTipoDivergencia } from '../../components/divergencias';
-import { ehFaixa, Vencimentos, type Faixa } from '../../components/vencimentos';
+import { ehFaixa, EsqueletoGestao, Vencimentos, type Faixa } from '../../components/vencimentos';
 import { CartaoIndicador } from '../../components/indicador';
 import { FiltroResponsavel } from '../../components/filtroResponsavel';
 import { SiglaGrupo } from '../../components/grupo';
@@ -117,19 +117,35 @@ export function VisaoGeral() {
 
   // O Fiscal não tem tela do escritório inteiro: a tela inicial dele é "Minhas atividades"
   if (fiscal) return <Navigate to="/interno/minha-carteira" replace />;
-  if (isLoading) return <Carregando />;
-  if (error || !data) return <EstadoErro erro={error} tentarNovamente={refetch} />;
+  const cabecalho = (
+    <CabecalhoPagina
+      titulo="Gestão do escritório"
+      subtitulo={gestor ? 'Como estão a equipe e o escritório hoje, em todas as competências.' : 'O que pede ação hoje, em todas as competências.'}
+      acoes={<FiltroResponsavel valor={responsavelId} aoMudar={(id) => definir({ responsavelId: id })} className="campo-input w-full sm:w-64" />}
+    />
+  );
+  // O título e o filtro já aparecem enquanto os números chegam
+  if (isLoading)
+    return (
+      <>
+        {cabecalho}
+        <EsqueletoGestao />
+      </>
+    );
+  if (error || !data)
+    return (
+      <>
+        {cabecalho}
+        <EstadoErro erro={error} tentarNovamente={refetch} />
+      </>
+    );
   const { operacao: o, gestao: g } = data;
   const c = o.cartoes;
   const comp = o.competencia?.chave ?? '';
 
   return (
     <>
-      <CabecalhoPagina
-        titulo="Gestão do escritório"
-        subtitulo={gestor ? 'Como estão a equipe e o escritório hoje, em todas as competências.' : 'O que pede ação hoje, em todas as competências.'}
-        acoes={<FiltroResponsavel valor={responsavelId} aoMudar={(id) => definir({ responsavelId: id })} className="campo-input w-full sm:w-64" />}
-      />
+      {cabecalho}
 
       <Vencimentos
         escopo="escritorio"

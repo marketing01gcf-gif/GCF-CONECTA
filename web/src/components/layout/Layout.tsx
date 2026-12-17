@@ -34,11 +34,13 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../auth/AuthContext';
 import { api, mensagemErro } from '../../lib/api';
-import { formatarCnpj } from '../../lib/formato';
+import { formatarCnpj, iniciais } from '../../lib/formato';
 import { Alerta, Botao, Carregando, cx, Gaveta } from '../ui';
 import { LogoGCF } from '../LogoGCF';
 import { AvisosAoEntrar } from '../avisosAoEntrar';
 import { AvisosObrigatoriosCliente } from '../avisosCliente';
+import { CelularDaGestao, TopoDaTela } from '../../lib/celularDaGestao';
+import { useCelular } from '../../lib/useCelular';
 import { BarraInferior, TELAS_DA_GESTAO, useNaoLidas } from './barraInferior';
 import { OpcoesTema, SeletorTema } from '../seletorTema';
 import { useGestao } from '../verMais';
@@ -126,6 +128,8 @@ export function Layout() {
 
   const i = 'h-4 w-4';
   const gestao = useGestao();
+  const celularDaGestao = useCelular() && gestao;
+  const [topo, setTopo] = useState<HTMLElement | null>(null);
   const [emBreveAberto, setEmBreveAberto] = useState(false);
   const perfilInterno = sessao?.usuario.perfilInterno ?? null;
   const secoes: SecaoMenu[] = [];
@@ -262,7 +266,7 @@ export function Layout() {
   };
 
   // Rolagem própria do menu (altura da tela): rola até o último item e não "empurra" a página quando chega ao fim
-  const montarMenu = (lista: SecaoMenu[]) => (
+  const montarMenu = (lista: SecaoMenu[], antesDeSair?: ReactNode) => (
     <nav className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain p-3" aria-label="Menu principal" data-testid="menu-principal">
       {lista
         .filter((s) => s.itens.length > 0)
@@ -274,6 +278,7 @@ export function Layout() {
         ))}
       <div className="mt-auto flex flex-col gap-0.5 border-t border-menu-borda pt-3" data-testid="menu-conta">
         {conta.map(link)}
+        {antesDeSair}
         {botaoSair}
       </div>
     </nav>
@@ -281,7 +286,15 @@ export function Layout() {
   const menu = montarMenu(secoes);
   // D299 — folha do "Menu" da gestão no celular: sem o que já está na barra de baixo (D335: a do Gestor tem outros itens)
   const NA_BARRA = perfilInterno === 'GESTOR' ? ['/interno/gestao', '/interno/empresas', '/interno/calendario', '/interno/indicadores'] : ['/interno/gestao', '/interno/painel', '/interno/empresas'];
-  const menuDaFolha = gestao ? montarMenu(secoes.map((s) => ({ ...s, itens: s.itens.filter((x) => !NA_BARRA.includes(x.para)) }))) : menu;
+  const menuDaFolha = gestao
+    ? montarMenu(
+        secoes.map((s) => ({ ...s, itens: s.itens.filter((x) => !NA_BARRA.includes(x.para)) })),
+        // D336 — Administração, Meu perfil, tema e, por último, "Sair"
+        <div className="-mx-3 my-2 border-y border-menu-borda">
+          <OpcoesTema />
+        </div>,
+      )
+    : menu;
 
   // Folha do "Menu" do CLIENTE no celular: só o que não está na barra de baixo (Início, Documentos e Calendário
   // já estão lá; sem empresa aberta, o "Início" da barra já é "Minhas empresas"). A gaveta do tablet e o menu lateral
@@ -337,9 +350,11 @@ export function Layout() {
         {interno ? (
           <>
             {menuDaFolha}
-            <div className="border-t border-menu-borda">
-              <OpcoesTema />
-            </div>
+            {!gestao && (
+              <div className="border-t border-menu-borda">
+                <OpcoesTema />
+              </div>
+            )}
           </>
         ) : (
           folhaCliente
@@ -347,12 +362,14 @@ export function Layout() {
       </Gaveta>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-borda bg-barra px-3 sm:px-5">
+        <header className={cx('sticky top-0 z-30 flex items-center gap-2 border-b border-borda bg-barra px-3 sm:px-5', celularDaGestao ? 'topo-celular' : 'h-14')}>
           <button type="button" onClick={() => setMenuAberto(true)} className="hidden shrink-0 items-center justify-center rounded-md p-2 text-texto-secundario hover:bg-superficie-elevada md:inline-flex lg:hidden" aria-label="Abrir menu" aria-expanded={menuAberto} aria-haspopup="dialog" data-testid="abrir-menu">
             <Menu className="h-5 w-5" />
           </button>
           {/* Logo no cabeçalho quando o menu lateral está recolhido */}
-          <Link to={interno ? '/interno' : '/'} className="inline-flex shrink-0 items-center lg:hidden">
+          {/* D336 — celular da gestão: o CabecalhoPagina põe aqui o "voltar" e o título; a logo só aparece se não houver título */}
+          {celularDaGestao && <div ref={setTopo} className="titulo-do-topo flex min-w-0 flex-1 items-center gap-1" data-testid="titulo-do-topo" />}
+          <Link to={interno ? '/interno' : '/'} className="logo-do-topo inline-flex shrink-0 items-center lg:hidden">
             <LogoGCF tamanho="pequeno" className="p-0.5" />
           </Link>
           {!interno && empresas.length > 0 && <SeletorEmpresa empresas={empresas} atual={empresaAtual} />}
@@ -367,11 +384,19 @@ export function Layout() {
               aria-label={`Meu perfil — ${sessao?.usuario.nome ?? ''}${perfilVisivel ? `, ${perfilVisivel}` : ''}`}
               data-testid="cabecalho-usuario"
             >
-              <UserCircle className="h-5 w-5 shrink-0 text-detalhe" />
-              <span className="min-w-0 truncate">
-                <span className="font-medium">{primeiroNome}</span>
-                {perfilVisivel && <span className="text-texto-secundario"> · {perfilVisivel}</span>}
-              </span>
+              {celularDaGestao ? (
+                <span className="iniciais" aria-hidden>
+                  {iniciais(sessao?.usuario.nome ?? '')}
+                </span>
+              ) : (
+                <>
+                  <UserCircle className="h-5 w-5 shrink-0 text-detalhe" />
+                  <span className="min-w-0 truncate">
+                    <span className="font-medium">{primeiroNome}</span>
+                    {perfilVisivel && <span className="text-texto-secundario"> · {perfilVisivel}</span>}
+                  </span>
+                </>
+              )}
             </Link>
           </div>
         </header>
@@ -380,7 +405,11 @@ export function Layout() {
           {!interno && sessao?.usuario.emailConfirmado === false && <AvisoConfirmarEmail />}
           {interno && tem('sistema.saude') && <AvisoEnvioEmails />}
           <Suspense fallback={<Carregando />}>
-            <Outlet />
+            <CelularDaGestao.Provider value={celularDaGestao}>
+              <TopoDaTela.Provider value={celularDaGestao ? topo : null}>
+                <Outlet />
+              </TopoDaTela.Provider>
+            </CelularDaGestao.Provider>
           </Suspense>
         </main>
         {/* Notificações não lidas ao entrar. Equipe: uma vez por sessão. Cliente (D257): só as da empresa aberta, e a

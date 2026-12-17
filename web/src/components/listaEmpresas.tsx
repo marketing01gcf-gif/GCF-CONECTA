@@ -6,7 +6,7 @@ import { ROTULO_ETAPA, type Etapa } from '@shared/etapa';
 import type { GrupoComNumero } from '@shared/grupo';
 import { resumoEmpresa, statusPrincipal, type ResumoEmpresa } from '@shared/statusPrincipal';
 import { quandoVence } from '@shared/urgencia';
-import { formatarCnpj, formatarData } from '../lib/formato';
+import { formatarCnpj, formatarData, iniciais } from '../lib/formato';
 import type { LinhaPainel } from '../lib/tiposRotinas';
 import { Badge, Botao, classeBotao, cx, Dica } from './ui';
 import { MarcaGrupo } from './grupo';
@@ -128,12 +128,6 @@ export function empresasDasRotinas(itens: LinhaPainel[]): EmpresaDaLista[] {
       semMovimento,
     };
   });
-}
-
-/** "Ana Maria Souza" → "AS" */
-function iniciais(nome: string) {
-  const partes = nome.trim().split(/\s+/);
-  return `${partes[0][0] ?? ''}${partes.length > 1 ? partes[partes.length - 1][0] : ''}`.toUpperCase();
 }
 
 function Responsavel({ nomes, excecao }: { nomes: string[]; excecao?: EmpresaDaLista['excecao'] }) {
