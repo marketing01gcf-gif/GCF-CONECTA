@@ -326,7 +326,8 @@ test.describe('D335 — o menu da gestora sem o Painel, que abre por dentro da G
 
     await page.context().clearCookies();
     await entrar(page, 'admin@gcf.local');
-    await expect(barra.locator('[data-testid^="barra-"]')).toHaveText(['Gestão', 'Painel', 'Empresas', 'Notificações', 'Menu']);
+    // O contador de não lidas fica junto do nome ("1Notificações") quando um roteiro anterior deixou aviso para o administrador
+    await expect(barra.locator('[data-testid^="barra-"]')).toHaveText(['Gestão', 'Painel', 'Empresas', /^(\d+\+?)?Notificações$/, 'Menu']);
     await page.setViewportSize({ width: 1366, height: 900 });
     await page.goto('/interno/gestao');
     await expect(menuDela(page).getByRole('link', { name: 'Painel de apuração' })).toBeVisible();

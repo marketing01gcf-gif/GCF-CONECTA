@@ -298,6 +298,14 @@ Vale para o Gestor e o Administrador, até 767 px de largura (também com o celu
 - **Toques de 44 px, campos com letra de 16 px e esqueleto do tamanho da tela ao carregar.**
 - **No código:** `web/src/lib/celularDaGestao.ts` (quem está no celular da gestão), `web/src/components/filtros.tsx` (a folha e as etiquetas), a `TabelaResponsiva` de `web/src/components/ui.tsx` (marca os cartões) e os blocos D336 e D338 de `web/src/index.css`. Testes: `e2e/50-gestor-celular.spec.ts` (as regras em 14 telas, de 360 a 740 px) e os prints de antes e depois do `e2e/49-gestor-celular-prints.spec.ts`, em `e2e/prints-ui/gestor-celular/`.
 
+## Gestão da gestora: "Divergências críticas" e "Para conferir" abrem o Painel (D339)
+
+Os dois cartões eram só número. Agora abrem o Painel já filtrado, **só para consulta**, como os outros cartões, com o mesmo efeito de passar o mouse, o mesmo foco e o mesmo cursor, também no celular.
+- **O número é o total da lista:** para a Gestora, os dois contam as **rotinas** da competência da Gestão, com o "Responsável" em uso. Os filtros do Painel são novos e ficam na URL: `?divergenciaCritica=true` e `?paraConferir=true`.
+- **Nada some:** o que a lista não mostra fica escrito embaixo do número ("+7 em outras competências", "+5 documentos sem rotina").
+- **A Gestora continua sem as telas Divergências e Conferência.** Para o Fiscal e o Administrador nada muda: os cartões abrem a tela que resolve.
+- **No código:** `filtroDivergenciaCritica` e `filtroParaConferir` em `server/src/modules/rotinas/painel.service.ts` (uma regra para o número e para a lista). Testes: `server/tests/cartoesGestao.test.ts` e `e2e/51-cartoes-gestao.spec.ts`.
+
 ## Interface mais moderna (D270)
 
 Acabamento geral nos componentes compartilhados, sem mudar regras, permissões, fluxos, layout, textos nem as cores dos dois temas:

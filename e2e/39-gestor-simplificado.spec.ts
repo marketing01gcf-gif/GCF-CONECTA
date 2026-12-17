@@ -89,8 +89,9 @@ test.describe('Gestor — telas simplificadas', () => {
     const indicadores = ['contador-ATRASADAS', 'contador-HOJE', 'contador-PROXIMOS_3', 'indicador-divergencias', 'indicador-conferencia', 'indicador-concluidas'];
     for (const id of indicadores) await expect(faixa.getByTestId(id)).toBeInViewport({ ratio: 1 }); // sem rolar a página
     await expect(faixa.getByTestId('valor-contador')).toHaveCount(indicadores.length);
-    // D322: para o gestor os dois são só quantidade; para o Administrador continuam abrindo a tela que resolve (e2e/42)
-    for (const id of ['indicador-divergencias', 'indicador-conferencia']) await expect(faixa.getByTestId(id)).not.toHaveAttribute('href', /.*/);
+    // D339 (muda a D322): para a Gestora os dois abrem o Painel só para consulta; para o Administrador continuam abrindo a
+    // tela que resolve (e2e/42). O clique e o número batendo com a lista estão no roteiro 51.
+    for (const id of ['indicador-divergencias', 'indicador-conferencia']) await expect(faixa.getByTestId(id)).toHaveAttribute('href', /^\/interno\/painel\?/);
 
     await expect(page.getByRole('heading', { name: 'Pendências da equipe' })).toBeVisible();
     const verMais = page.getByTestId('visao-gestao');

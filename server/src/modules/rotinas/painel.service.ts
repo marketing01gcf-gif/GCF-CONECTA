@@ -48,6 +48,10 @@ export interface FiltrosPainel {
   semMovimento?: boolean;
   /** D331 — com aviso ou documento publicado que o cliente ainda não abriu ou não confirmou */
   naoLidasCliente?: boolean;
+  /** D339 — com divergência CRÍTICA aberta (o cartão "Divergências críticas" da Gestora abre o Painel com este filtro) */
+  divergenciaCritica?: boolean;
+  /** D339 — com guia importada ou documento aguardando conferência (o cartão "Para conferir" da Gestora) */
+  paraConferir?: boolean;
   busca?: string;
   ordenar?: OrdemPainel;
   /** Ajustes do supervisor (item 2): uma linha por empresa; a paginação passa a ser por EMPRESA (porPagina = empresas) */
@@ -152,6 +156,8 @@ export async function painel(usuarioId: string, visualizaTudo: boolean, f: Filtr
       f.reconciliacao ? await filtroReconciliacao(competencia.id, f.tipoRotinaId, f.reconciliacao, f.responsavelId) : {},
       f.semMovimento ? filtroSemMovimento : {},
       f.naoLidasCliente ? naoLidas : {},
+      f.divergenciaCritica ? filtroDivergenciaCritica() : {},
+      f.paraConferir ? filtroParaConferir() : {},
     ],
   };
 
@@ -225,6 +231,16 @@ export function filtroProntoParaEnvio(): Prisma.RotinaCompetenciaWhereInput {
 /** 8.8 — rotinas com guia importada aguardando o "Conferir e publicar". */
 export function filtroAguardandoConferencia(): Prisma.RotinaCompetenciaWhereInput {
   return { entregas: { some: { canceladaEm: null, disponibilizadaEm: null, aguardandoConferencia: true } } };
+}
+
+/** D339 — rotinas com divergência crítica aberta (a mesma regra conta o cartão da Gestora e filtra o Painel). */
+export function filtroDivergenciaCritica(): Prisma.RotinaCompetenciaWhereInput {
+  return { divergencias: { some: { status: 'ABERTA', gravidade: 'CRITICA' } } };
+}
+
+/** D339 — rotinas com guia importada aguardando o "Conferir e publicar" ou com documento pendente na Conferência. */
+export function filtroParaConferir(): Prisma.RotinaCompetenciaWhereInput {
+  return { OR: [filtroAguardandoConferencia(), { itensConferencia: { some: { status: 'PENDENTE' } } }] };
 }
 
 /** Rotinas com arquivo novo do cliente aguardando validação da equipe. */

@@ -48,6 +48,11 @@ interface Resposta {
       conferencia: number;
       /** Guias importadas aguardando conferência (a outra aba da Conferência) */
       guiasParaConferir: number;
+      /** D339 — em rotinas da competência, como o Painel lista (só na visão do escritório) */
+      rotinasNoPainel: null | {
+        divergenciaCritica: { naCompetencia: number; outrasCompetencias: number };
+        paraConferir: { naCompetencia: number; outrasCompetencias: number; documentosSemRotina: number };
+      };
     };
     anteriores: { chave: string; rotulo: string; pendentes: number }[];
     proximas: { id: string; empresa: { id: string; razaoSocial: string }; rotina: string; dataRecomendada: string; origem: 'REGRA_GERAL' | 'PREFERENCIA' | null; evidencia: string }[];
@@ -167,6 +172,17 @@ export function VisaoGeral() {
   const { operacao: o, gestao: g } = data;
   const c = o.cartoes;
   const comp = o.competencia?.chave ?? '';
+  // D339 — quem não resolve (a Gestora) abre o Painel só para consulta, com a lista que dá o mesmo número do cartão
+  const criticasNoPainel = !tem('divergencia.resolver') ? c.rotinasNoPainel?.divergenciaCritica : undefined;
+  const conferirNoPainel = !tem('conferencia.operar') ? c.rotinasNoPainel?.paraConferir : undefined;
+  const foraDaLista = (outras: number, semRotina = 0) =>
+    [
+      celular ? 'rotinas' : `rotinas em ${o.competencia?.rotulo ?? '—'}`,
+      outras > 0 && (celular ? `+${outras} em outras` : `+${outras} em outras competências`),
+      semRotina > 0 && (celular ? `+${semRotina} sem rotina` : `+${semRotina} ${semRotina === 1 ? 'documento' : 'documentos'} sem rotina`),
+    ]
+      .filter(Boolean)
+      .join(' · ');
 
   return (
     <>
@@ -182,20 +198,24 @@ export function VisaoGeral() {
         indicadores={
           <>
             <CartaoIndicador
-              para={tem('divergencia.resolver') ? `/interno/divergencias${qs({ gravidade: 'CRITICA', responsavelId })}` : undefined}
-              valor={c.divergencias.CRITICA}
+              para={
+                tem('divergencia.resolver')
+                  ? `/interno/divergencias${qs({ gravidade: 'CRITICA', responsavelId })}`
+                  : criticasNoPainel && `/interno/painel${qs({ competencia: comp, divergenciaCritica: 'true', responsavelId })}`
+              }
+              valor={criticasNoPainel ? criticasNoPainel.naCompetencia : c.divergencias.CRITICA}
               rotulo="Divergências críticas"
-              apoio={gestor ? 'abertas com a equipe' : 'abertas para resolver'}
+              apoio={criticasNoPainel ? foraDaLista(criticasNoPainel.outrasCompetencias) : gestor ? 'abertas com a equipe' : 'abertas para resolver'}
               cor="vermelho"
               testid="indicador-divergencias"
             />
             {/* Soma as duas abas da Conferência: guias para publicar e documentos não identificados */}
             <CartaoIndicador
-              para={tem('conferencia.operar') ? `/interno/conferencia${qs({ responsavelId })}` : undefined}
-              valor={c.conferencia + c.guiasParaConferir}
+              para={tem('conferencia.operar') ? `/interno/conferencia${qs({ responsavelId })}` : conferirNoPainel && `/interno/painel${qs({ competencia: comp, paraConferir: 'true', responsavelId })}`}
+              valor={conferirNoPainel ? conferirNoPainel.naCompetencia : c.conferencia + c.guiasParaConferir}
               rotulo="Para conferir"
               // D338 — no celular cabe numa linha só, como os outros cartões
-              apoio={gestor && !celular ? 'guias e documentos, com a equipe' : 'guias e documentos'}
+              apoio={conferirNoPainel ? foraDaLista(conferirNoPainel.outrasCompetencias, conferirNoPainel.documentosSemRotina) : gestor && !celular ? 'guias e documentos, com a equipe' : 'guias e documentos'}
               cor="ambar"
               testid="indicador-conferencia"
             />

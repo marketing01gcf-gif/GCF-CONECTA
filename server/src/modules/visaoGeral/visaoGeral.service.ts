@@ -5,7 +5,7 @@ import { chaveCompetencia, rotuloCompetencia, STATUS_CONCLUIDOS } from '../../..
 import { etapaReal } from '../../../../shared/etapa';
 import { filtroCarteira, filtroResponsavelRotina } from '../acesso/acesso.service';
 import { obterConfig } from '../config/config.service';
-import { filtroCarteiraRotina, filtroProntoParaEnvio } from '../rotinas/painel.service';
+import { filtroCarteiraRotina, filtroDivergenciaCritica, filtroParaConferir, filtroProntoParaEnvio } from '../rotinas/painel.service';
 import { competenciaMaisRecente } from '../rotinas/competencias.service';
 import { filtroAtrasadas, motivoAtraso } from '../rotinas/atraso';
 import { filtroProximasDaRecomendada } from '../preventivo/preventivo.service';
@@ -126,6 +126,8 @@ export async function visaoGeral(usuarioId: string, caps: { visualizaTudo: boole
     }),
   ]);
 
+  const rotinasNoPainel = caps.gestao && !carteira ? await contarRotinasNoPainel(escopoRotina, competencia?.id ?? null, f.responsavelId) : null;
+
   // Pedidos do cliente: filtrados pela carteira (poucos registros abertos; a rotina diz de quem é)
   const rotinasDosPedidos = await prisma.rotinaCompetencia.findMany({
     where: { AND: [{ id: { in: pedidosAbertos.map((p) => p.rotinaCompetenciaId) } }, escopoRotina] },
@@ -158,6 +160,12 @@ export async function visaoGeral(usuarioId: string, caps: { visualizaTudo: boole
       pagamentos: { aConferir, vencidosSemPagamento: vencidasSemPagamento, pendentesNoPrazo },
       conferencia,
       guiasParaConferir,
+      /**
+       * D339 — os mesmos dois cartões contados em ROTINAS da competência, como o Painel lista com `?divergenciaCritica=true`
+       * e `?paraConferir=true` (o cartão da Gestora abre essa lista; o número bate com o total). O que a lista não mostra
+       * vai à parte: rotinas de outras competências e documentos da Conferência ainda sem rotina. Só na visão do escritório.
+       */
+      rotinasNoPainel,
     },
     /** Apurações ainda pendentes em competências ANTERIORES à selecionada */
     anteriores: competenciasAnteriores.map((c) => ({ chave: chaveCompetencia(c), rotulo: rotuloCompetencia(c), pendentes: pendentesPorCompetencia.get(c.id) ?? 0 })),
@@ -183,6 +191,27 @@ export async function visaoGeral(usuarioId: string, caps: { visualizaTudo: boole
   };
 
   return { operacao, gestao: caps.gestao ? await painelGestao(dataHoje, competencia, f.responsavelId) : null };
+}
+
+/** D339 — rotinas com divergência crítica e para conferir: na competência (o total da lista do Painel) e fora dela. */
+async function contarRotinasNoPainel(escopoRotina: Prisma.RotinaCompetenciaWhereInput, competenciaId: string | null, responsavelId?: string) {
+  const contar = (filtro: Prisma.RotinaCompetenciaWhereInput, naCompetencia: boolean) =>
+    prisma.rotinaCompetencia.count({
+      where: { AND: [escopoRotina, filtro, competenciaId ? { competenciaId: naCompetencia ? competenciaId : { not: competenciaId } } : naCompetencia ? { id: '__nenhuma__' } : {}] },
+    });
+  // Documento da Conferência sem rotina: com um responsável, conta o das empresas dele (a regra da tela, D317)
+  const empresas = responsavelId ? (await prisma.empresa.findMany({ where: { responsavelFiscalId: responsavelId }, select: { id: true } })).map((e) => e.id) : null;
+  const [criticaNa, criticaFora, conferirNa, conferirFora, semRotina] = await Promise.all([
+    contar(filtroDivergenciaCritica(), true),
+    contar(filtroDivergenciaCritica(), false),
+    contar(filtroParaConferir(), true),
+    contar(filtroParaConferir(), false),
+    prisma.itemConferencia.count({ where: { status: 'PENDENTE', rotinaCompetenciaId: null, ...(empresas ? { empresaId: { in: empresas } } : {}) } }),
+  ]);
+  return {
+    divergenciaCritica: { naCompetencia: criticaNa, outrasCompetencias: criticaFora },
+    paraConferir: { naCompetencia: conferirNa, outrasCompetencias: conferirFora, documentosSemRotina: semRotina },
+  };
 }
 
 async function contarConferencia(usuarioId: string, carteira: boolean, visualizaTudo: boolean, responsavelId?: string) {

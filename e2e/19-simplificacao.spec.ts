@@ -124,16 +124,25 @@ test.describe.serial('Simplificação — perfis, menu, telas únicas e redefini
     await entrar(page, 'gestor@gcf.local');
     await page.goto('/interno/vinculos');
     await expect(page.getByRole('heading', { name: 'Acessos de clientes' })).toBeVisible();
-    for (const largura of [390, 768, 1366]) {
-      await page.setViewportSize({ width: largura, height: 900 });
-      const faixas = (await page.evaluate(`[...document.querySelectorAll('[role="tablist"]')].map((n) => {
+    const faixas = async () =>
+      (await page.evaluate(`[...document.querySelectorAll('[role="tablist"]')].map((n) => {
         const c = n.parentElement;
         return { overflowY: getComputedStyle(c).overflowY, sobraVertical: c.scrollHeight - c.clientHeight };
       })`)) as { overflowY: string; sobraVertical: number }[];
-      expect(faixas.length).toBeGreaterThan(0);
-      // No celular da gestão (D338), as três abas são uma grade que divide a largura e não rola: nada a esconder
+    for (const largura of [390, 768, 1366]) {
+      await page.setViewportSize({ width: largura, height: 900 });
+      // No celular da gestão (D338), as três abas são uma grade que divide a largura e não rola: nada a esconder.
+      // A troca de forma vem depois do redimensionamento (a tela reage à largura nova): espera assentar
       const overflowY = largura < 768 ? 'visible' : 'hidden';
-      for (const f of faixas) expect(f, `abas @${largura}px`).toEqual({ overflowY, sobraVertical: 0 });
+      await expect
+        .poll(
+          async () => {
+            const f = await faixas();
+            return f.length > 0 && f.every((x) => x.overflowY === overflowY && x.sobraVertical === 0) ? 'ok' : JSON.stringify(f);
+          },
+          { message: `abas @${largura}px` },
+        )
+        .toBe('ok');
     }
     await page.setViewportSize({ width: 1366, height: 900 });
     await print(page, '249-acessos-de-clientes-abas');

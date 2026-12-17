@@ -6,7 +6,8 @@ import { abrirVerMais, apiComo, entrar, escolherResponsavel, print } from './apo
  * opera é o Fiscal e o Administrador.
  * - menu curto e na ordem de uso, sem os itens que saíram (computador e celular);
  * - endereço direto de uma tela que saiu: "sem acesso" com o caminho para a Gestão, e 403 na API;
- * - a Gestão mantém as quantidades (também por responsável), sem link para as telas de operação;
+ * - a Gestão mantém as quantidades (também por responsável), sem link para as telas de operação: "Divergências críticas" e
+ *   "Para conferir" abrem o Painel só para consulta, com a lista que dá o mesmo número (D339, roteiro 51);
  * - a rotina abre para consulta, e a distribuição das carteiras e o cadastro continuam;
  * - 390 px sem rolagem lateral;
  * - o Administrador continua com tudo.
@@ -145,24 +146,26 @@ test.describe('Perfil do Gestor', () => {
   });
 
   test('Gestão: as quantidades continuam, também por responsável, sem link para as telas de operação', async ({ page }) => {
-    const admin = await apiComo(ADMIN);
-    const total = async (rota: string) => ((await (await admin.get(`/api/interno/${rota}`)).json()) as { total: number }).total;
-    const criticas = await total('divergencias?gravidade=CRITICA');
-    const paraConferir = (await total('conferencia')) + (await total('guias-importadas/contagem'));
-    await admin.dispose();
+    // D339 — para a Gestora, os dois cartões contam as rotinas da competência que o Painel lista com o filtro
+    const api = await apiComo(GESTOR);
+    const comp = ((await (await api.get('/api/interno/visao-geral')).json()) as { operacao: { competencia: { chave: string } } }).operacao.competencia.chave;
+    const total = async (filtro: string) => ((await (await api.get(`/api/interno/painel?competencia=${comp}&${filtro}=true`)).json()) as { total: number }).total;
+    const criticas = await total('divergenciaCritica');
+    const paraConferir = await total('paraConferir');
+    await api.dispose();
 
     await entrar(page, GESTOR);
     await page.goto('/interno/gestao');
     await esperarTela(page);
     const faixa = page.getByTestId('faixa-vencimentos');
     await expect(faixa.getByTestId('valor-contador')).toHaveCount(6);
-    // O mesmo número que a tela de quem resolve mostra, mas só como informação
+    // O número é o total da lista do Painel que o cartão abre, só para consulta (nunca a tela que resolve)
     const divergencias = faixa.getByTestId('indicador-divergencias');
     await expect(divergencias.getByTestId('valor-contador')).toHaveText(String(criticas));
-    await expect(divergencias).not.toHaveAttribute('href', /.*/);
+    await expect(divergencias).toHaveAttribute('href', new RegExp(`^/interno/painel\\?competencia=${comp}&divergenciaCritica=true$`));
     const conferencia = faixa.getByTestId('indicador-conferencia');
     await expect(conferencia.getByTestId('valor-contador')).toHaveText(String(paraConferir));
-    await expect(conferencia).not.toHaveAttribute('href', /.*/);
+    await expect(conferencia).toHaveAttribute('href', new RegExp(`^/interno/painel\\?competencia=${comp}&paraConferir=true$`));
     await expect(faixa.getByTestId('indicador-concluidas')).toHaveAttribute('href', /\/interno\/painel/);
     await expect(page.getByRole('heading', { name: 'Pendências da equipe' })).toBeVisible();
 
@@ -180,7 +183,7 @@ test.describe('Perfil do Gestor', () => {
     // O filtro "Responsável" muda as quantidades
     await escolherResponsavel(page, 'Ana Fiscal');
     await expect(page).toHaveURL(/responsavelId=/);
-    await expect(faixa.getByTestId('indicador-divergencias')).not.toHaveAttribute('href', /.*/);
+    await expect(faixa.getByTestId('indicador-divergencias')).toHaveAttribute('href', /\/interno\/painel\?.*divergenciaCritica=true&responsavelId=/);
     await carteiras.getByRole('link').first().click();
     await expect(page).toHaveURL(/\/interno\/painel\?.*responsavelId=/);
     await expect(page.getByTestId('filtro-responsavel')).not.toHaveValue('');
