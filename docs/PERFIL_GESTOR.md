@@ -2,7 +2,7 @@
 
 O gestor **acompanha a equipe e o escritório e decide**. Quem trabalha nas rotinas é o Fiscal. O que era só do gestor e é operação passou para o Administrador.
 
-O levantamento foi feito no código antes de tirar qualquer coisa: menu lateral, barra e folha do "Menu" no celular, atalhos da Gestão, links de cartões e avisos, notificações e permissões. As decisões estão em [`DECISOES.md`](../DECISOES.md), da D319 à D325, e na D335 (16/12/2026: o Painel saiu do menu).
+O levantamento foi feito no código antes de tirar qualquer coisa: menu lateral, barra e folha do "Menu" no celular, atalhos da Gestão, links de cartões e avisos, notificações e permissões. As decisões estão em [`DECISOES.md`](../DECISOES.md), da D319 à D325, na D335 (16/12/2026: o Painel saiu do menu) e na D353 (17/12/2026: as rotinas da empresa são só do Administrador).
 
 ## 1. Telas
 
@@ -12,7 +12,7 @@ O levantamento foi feito no código antes de tirar qualquer coisa: menu lateral,
 | Painel de apuração | Menu, barra | **SAI do menu e da barra** (D335). A tela **FICA**, para consulta, por dentro da Gestão | Carteira de todos, com o filtro "Responsável". Abre por "Abrir todas no Painel", pelo nome do responsável e pelos números da Gestão, com os filtros em uso |
 | Rotina (detalhe) | Painel, Gestão, Calendário, notificações | **FICA**, para consulta | Sem botões de operação. Trocar o responsável continua |
 | Calendário | Menu | **FICA**, e entrou na barra do celular (D335) | |
-| Empresas e ficha da empresa | Menu, barra | **FICA** | Consulta, cadastro, responsável, rotinas e documentos de cada empresa |
+| Empresas e ficha da empresa | Menu, barra | **FICA** | Consulta, cadastro e responsável. As rotinas e os documentos exigidos de cada empresa, só para consulta (D353) |
 | Grupos e ficha do grupo | Empresas | **FICA** | Grupos e distribuição das carteiras |
 | Indicadores | Menu | **FICA**, e entrou na barra do celular (D335) | |
 | Usuários | Menu | **FICA** | Consulta e "Redefinir senha", como antes |
@@ -38,7 +38,8 @@ O levantamento foi feito no código antes de tirar qualquer coisa: menu lateral,
 |---|---|---|
 | Distribuir carteiras: responsável da empresa, do grupo e da rotina | Empresas, Grupos, Rotina | **FICA** |
 | Cadastrar e editar empresa e grupo, importar planilha de empresas | Empresas, Grupos | **FICA** |
-| Ligar, desligar e ajustar as rotinas e os documentos de uma empresa | Ficha da empresa › Rotinas | **FICA** (é cadastro da empresa) |
+| Criar, remover e ajustar as rotinas e os documentos exigidos de uma empresa | Ficha da empresa › Rotinas | **SAI** (D353): muda a etapa e as datas das rotinas. A aba continua, com o aviso "Só consulta" |
+| "Aplicar nas rotinas abertas", ao mudar "Pedir documentos ao cliente pelo portal" | Ficha da empresa › Editar | **SAI** (D353). O gestor ainda liga e desliga a opção, e ela vale para as próximas competências |
 | Abrir e baixar arquivos | Rotina, ficha da empresa | **FICA**, para consulta |
 | Redefinir senha e revogar acesso de cliente | Usuários, Acessos de clientes | **FICA** |
 | Mudar a etapa e reabrir rotina | Rotina | **SAI** |
@@ -64,6 +65,7 @@ O Administrador já podia fazer tudo isto. Agora é o único, ou o único fora d
 | Abrir competência | Gestor e Administrador | **Administrador** (a abertura automática continua) |
 | Catálogo de rotinas, documentos de cada rotina e atribuição em lote | Gestor e Administrador | **Administrador** |
 | Tipos de documento | Gestor e Administrador | **Administrador** |
+| Rotinas e documentos exigidos de **uma** empresa, e aplicar uma mudança nas rotinas abertas dela (D353) | Gestor e Administrador | **Administrador** |
 | Operar rotina de empresa **sem responsável** ou no lugar de um Fiscal ausente | Gestor e Administrador | **Administrador**; ou o gestor passa a empresa a outro Fiscal |
 | Continuar o lote de documentos que outra pessoa começou | Gestor e Administrador | **Administrador** |
 | Ver "Em breve" (Parcelamentos e Monitor de consistência) | Gestor e Administrador | **Administrador** |
@@ -91,5 +93,5 @@ As permissões ficam no código (`server/src/modules/acesso/capacidades.ts`), n�
 | | Permissões |
 |---|---|
 | Continuam com o gestor | `interno.acessar`, `painel.visualizar`, `empresa.visualizar`, `calendario.visualizar`, `arquivo.baixar`, `carteira.visualizarTudo`, `carteira.redistribuir`, `empresa.gerenciar`, `empresa.importar`, `grupo.gerenciar`, `vinculo.visualizar`, `vinculo.revogar`, `usuario.visualizar`, `usuario.redefinirSenha`, `indicadores.visualizar`, `auditoria.visualizar` |
-| Nova, do gestor e do Administrador | `empresa.configurarRotinas`: rotinas e documentos de **uma** empresa. Antes fazia parte de `rotina.configurar` |
+| Nova, só do Administrador desde a D353 (da D319 até ela, também do gestor) | `empresa.configurarRotinas`: rotinas e documentos exigidos de **uma** empresa, e "Aplicar nas rotinas abertas". Antes fazia parte de `rotina.configurar` |
 | Saíram do gestor | `rotina.alterarStatus`, `rotina.reabrir`, `rotina.observar`, `documento.analisar`, `documento.solicitar`, `entrega.publicar`, `entrega.cancelar`, `divergencia.resolver`, `conferencia.operar`, `lote.importar`, `pagamento.conferir`, `demanda.importar`, `rotina.configurar`, `competencia.abrir` |

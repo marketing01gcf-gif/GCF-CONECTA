@@ -131,7 +131,7 @@ Cliente (usuário externo): todas as rotas aceitam `?empresaId=` — a **empresa
 | GET | `/empresas/sugestoes?busca=` | `empresa.visualizar` (D313). A partir de 2 caracteres: `{ empresas: [{ id, numero, razaoSocial, nomeFantasia, cnpj, ativa, grupo }] (até 8), grupos: [{ id, numero, nome, empresas }] (até 4) }`. O Fiscal só recebe empresas da carteira dele e grupos com empresa dela, com a contagem também só dela |
 | GET | `/empresas/responsaveis?ativa=` | `carteira.visualizarTudo` (D317; Fiscal → 403): `{ responsaveis: [{ id, nome, empresas }], semResponsavel }` |
 | GET | `/empresas/:id` | `empresa.visualizar` (com `emailsContato[]`, `podeOperar` e `preferenciasNaoAtendidas[]` — histórico do calendário preventivo) |
-| POST | `/empresas` | `empresa.gerenciar` (`telefone?` — D316: com DDD, fixo ou celular, gravado só com os dígitos; vazio = sem telefone, ausente = não altera, inválido → 400. `numero?` — D260: número interno, até 20 letras/números com `.`, `/` ou `-`, gravado em maiúsculas, vazio = sem número; já usado por outra empresa → **409** "O número N já é da empresa X"; formato inválido → 400. `emailsContato?: string[]` — 8.4, até 20, inválido → 400; + saída do conflito: `resolucaoConflito?`, `motivoResolucao?`, ou `confirmarDivisao?` + `motivoDivisao?`). O PATCH aceita o mesmo `numero` (ausente = não altera). `pedirDocumentosPortal?: boolean` (D263, padrão `true`): desligado, as rotinas novas não geram pedidos ao cliente (documentos "recebido fora do portal"). No PATCH, `aplicarRotinasAbertas?: boolean` (D265) aplica a mudança também às rotinas ainda não concluídas; a resposta traz `rotinasAjustadas: { rotinas, documentos } \| null` |
+| POST | `/empresas` | `empresa.gerenciar` (`telefone?` — D316: com DDD, fixo ou celular, gravado só com os dígitos; vazio = sem telefone, ausente = não altera, inválido → 400. `numero?` — D260: número interno, até 20 letras/números com `.`, `/` ou `-`, gravado em maiúsculas, vazio = sem número; já usado por outra empresa → **409** "O número N já é da empresa X"; formato inválido → 400. `emailsContato?: string[]` — 8.4, até 20, inválido → 400; + saída do conflito: `resolucaoConflito?`, `motivoResolucao?`, ou `confirmarDivisao?` + `motivoDivisao?`). O PATCH aceita o mesmo `numero` (ausente = não altera). `pedirDocumentosPortal?: boolean` (D263, padrão `true`): desligado, as rotinas novas não geram pedidos ao cliente (documentos "recebido fora do portal"). No PATCH, `aplicarRotinasAbertas?: boolean` (D265) aplica a mudança também às rotinas ainda não concluídas (só com `empresa.configurarRotinas`, do Administrador, D353: `true` vindo do Gestor → **403**, e nada do pedido é gravado); a resposta traz `rotinasAjustadas: { rotinas, documentos } \| null` |
 | PATCH | `/empresas/:id` | `empresa.gerenciar` (+ saída do conflito: `resolucaoConflito?`, `motivoResolucao?`, ou `confirmarDivisao?` + `motivoDivisao?`). Preferência de recebimento (Bloco 6): `preferenciaEntregaTipo` (`ATE_DIA` | `DIAS_ANTES` | `PRIMEIRO_DIA_UTIL` | null), `preferenciaEntregaValor` (dia 1–31 ou dias 1–60; vazio em `PRIMEIRO_DIA_UTIL`), `preferenciaEntregaObservacao`. `emailsContato?: string[]` (8.4) substitui a lista de e-mails de contato (ausente = não altera). Mudar a preferência, a UF ou o município recalcula a data recomendada das rotinas ainda não disponibilizadas. |
 | GET | `/empresas/importacao/modelo?formato=xlsx\|csv` | `empresa.importar` |
 | POST | `/empresas/importacao/previa` | `empresa.importar` (multipart `arquivo`): valida sem gravar |
@@ -168,8 +168,8 @@ As três ficam no histórico de responsabilidade (`GET .../historico-responsabil
 | GET | `/tipos-rotina` | (interno) |
 | POST / PATCH | `/tipos-rotina`, `/tipos-rotina/:id` | `rotina.configurar` |
 | GET | `/empresas/:empresaId/rotinas` | `empresa.visualizar` |
-| POST | `/empresas/:empresaId/rotinas` | `empresa.configurarRotinas` (Gestor e Administrador, D323; copia os documentos padrão) |
-| PATCH | `/rotinas-empresa/:id` | `empresa.configurarRotinas` |
+| POST | `/empresas/:empresaId/rotinas` | `empresa.configurarRotinas` (só Administrador, D353; copia os documentos padrão) |
+| PATCH | `/rotinas-empresa/:id` | `empresa.configurarRotinas` (só Administrador, D353) |
 | POST | `/rotinas-empresa/lote` | `rotina.configurar` (só Administrador, D320): `{ tipoRotinaId, regime? \| empresaIds?, responsavelId?, usarResponsavelDaEmpresa? }` |
 | GET | `/empresas/:empresaId/historico` | `empresa.visualizar` |
 | GET | `/competencias` | (interno) Cada competência traz `total`, `concluidas`, `atrasadas` e `situacao`: `ABERTA`, `EM_ANDAMENTO`, `ATRASADA` ou `FECHADA`, calculada pelas rotinas (D315). Para o Fiscal, só com as rotinas da carteira dele |
@@ -256,8 +256,8 @@ O detalhe da rotina (`GET /rotinas/:id`) traz `movimento` (situação da compet�
 | GET | `/empresas/:empresaId/arquivos` | `empresa.visualizar` |
 | GET / POST / PATCH | `/tipos-documento`, `/tipos-documento/:id` | leitura: interno · escrita: `rotina.configurar` (só Administrador, D320; tela Cadastros › Tipos de documento, D248). Id inexistente → 404; renomear ou inativar "Outro documento" → 422 |
 | GET / PUT | `/tipos-rotina/:id/documentos` | leitura: interno · escrita: `rotina.configurar` (documentos padrão) |
-| GET / POST | `/rotinas-empresa/:id/documentos` | `empresa.visualizar` / `empresa.configurarRotinas` |
-| PATCH | `/documentos-exigidos/:id` | `empresa.configurarRotinas` |
+| GET / POST | `/rotinas-empresa/:id/documentos` | `empresa.visualizar` (o Gestor consulta) / `empresa.configurarRotinas` (só Administrador, D353) |
+| PATCH | `/documentos-exigidos/:id` | `empresa.configurarRotinas` (só Administrador, D353) |
 
 ### Calendário, indicadores, auditoria e configuração
 | Método | Rota | Capability |

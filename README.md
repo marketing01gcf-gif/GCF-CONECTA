@@ -250,6 +250,7 @@ O **Gestor** acompanha a equipe e o escritório e decide. Quem trabalha nas roti
 - **O Painel não está no menu nem na barra do celular (D335).** Abre por dentro da Gestão, para consulta: "Abrir todas no Painel", o nome do responsável e os números, sempre com os filtros em uso.
 - **Pela URL**, uma tela que saiu mostra "Você não tem acesso a esta tela" e o botão "Ir para a Gestão". A API responde 403.
 - **O Gestor não responde por carteira:** não aparece entre os responsáveis. Empresa antiga no nome de um Gestor continua assim até alguém trocar.
+- **As rotinas da empresa são só do Administrador (D353):** na ficha, o Gestor vê a aba Rotinas com "Só consulta". Ao mudar "Pedir documentos ao cliente pelo portal", a mudança dele vale para as próximas competências; aplicar nas rotinas em aberto é com o Administrador (403 na API).
 - **As permissões** ficam em `server/src/modules/acesso/capacidades.ts`, sem migration.
 
 A tabela completa do que fica, do que sai e do que passou para o Administrador: [docs/PERFIL_GESTOR.md](docs/PERFIL_GESTOR.md). Testes: `server/tests/perfilGestor.test.ts` e `e2e/42-perfil-gestor.spec.ts`.

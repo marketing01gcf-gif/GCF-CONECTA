@@ -45,7 +45,7 @@ As decisões do T.I. estão em `DECISOES.md`, a partir da D345. Cada crítico co
 | E-21 | **Corrigido.** O lembrete vai só para guias publicadas e não pagas | D350 | `lembreteVencimento` |
 | A-9 | Em correção | — | — |
 | A-1 / E-27 / D-23 | Em correção | — | — |
-| DN2 | Em correção | — | — |
+| DN2 | **Corrigido.** "Aplicar nas rotinas abertas" e as rotinas da empresa são só do Administrador: 403 para o Gestor, antes de gravar. Ele continua editando o cadastro | D353 | `perfilGestor` e `pedirDocumentosPortal`; roteiros e2e 24 e 42 |
 | D-25 | Em correção | — | — |
 
 Junto com o item 1 do T.I. entrou também a D348: o comprovante é obrigatório para informar o pagamento, e a baixa ("Verificar pagamento") só acontece com o comprovante.
