@@ -88,7 +88,7 @@ test.describe.serial('Bloco 7 — painéis e indicadores', () => {
     await expect(carga.getByRole('link', { name: 'Bruno Fiscal' })).toBeVisible();
     if (api.gestao.inadimplencia.guias > 0) await expect(gestao.getByTestId('inadimplencia-empresa').first()).toBeVisible();
     await expect(gestao.getByTestId('grupo-dividido').first()).toBeVisible();
-    // Os números da apuração não se repetem aqui: ficam no Painel ("Concluídas em ..." leva para lá)
+    // Os números da apuração não se repetem aqui: ficam no Painel ("Guia disponível em ..." leva para lá)
     await expect(page.getByTestId('visao-operacao').getByRole('heading', { name: 'Pendências da equipe' })).toBeVisible();
     await expect(page.getByTestId('indicador-concluidas')).toHaveAttribute('href', /^\/interno\/painel/);
     await expect(cartao(page, 'Apurações pendentes')).toHaveCount(0);

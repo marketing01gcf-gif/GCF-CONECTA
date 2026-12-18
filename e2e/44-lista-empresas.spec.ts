@@ -27,7 +27,7 @@ async function urgencias(linhas: Locator) {
   return textos.map(([situacao, vencimento]) => {
     const m = /(hoje)|(em|há) (\d+) dias?/.exec(vencimento);
     return {
-      faixa: /\d+ atrasadas?/.test(situacao) ? 0 : /conclu|Sem rotinas/.test(situacao) ? 2 : 1,
+      faixa: /\d+ atrasadas?/.test(situacao) ? 0 : /com guia disponível|Sem rotinas/.test(situacao) ? 2 : 1,
       dias: !m ? null : m[1] ? 0 : Number(m[3]) * (m[2] === 'há' ? -1 : 1),
     };
   });
