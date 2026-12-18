@@ -1,0 +1,60 @@
+# Divisão do desenvolvimento
+
+Definido pelo T.I. em 18/12/2026: uma pessoa faz o app da área do cliente e duas fazem a parte interna do sistema.
+
+| Quem | Parte | Nome |
+|---|---|---|
+| Dev 1 | App da área do cliente | a preencher |
+| Dev 2 | Parte interna | a preencher |
+| Dev 3 | Parte interna | a preencher |
+
+Continuam como antes, até o T.I. dizer o contrário: a automação que coloca as guias DAS na pasta padronizada é do T.I., e os e-mails ficam com quem já cuidava deles.
+
+## Dev 1: app da área do cliente
+
+- Telas do cliente: Início, documentos e envios, guias, pagamentos, calendário, notificações e troca de empresa.
+- Instalação como aplicativo (PWA, manifest, `theme-color`).
+- Nova tela Início do cliente (ramo `wip-cliente-10-12`).
+
+## Dev 2 e Dev 3: parte interna
+
+**Sugestão de separação, ainda não confirmada pelo T.I.:**
+
+| | Dev 2: trabalho do fiscal | Dev 3: gestão e administração |
+|---|---|---|
+| Telas | Análise de documentos, Conferência, guias, documentos não identificados, carteira, celular do fiscal | Gestão, Painel, cadastro de empresas e grupos, usuários e acessos, importação, celular da gestora |
+| Fila | Guia paga guardada (D345 a D350), D351, D352, D356, D357 | Rotinas só com o Admin (D353), D354, D355, D358 |
+
+D351, D356 e D357 também aparecem nas telas do cliente: o Dev 2 faz a regra e combina a tela com o Dev 1.
+
+## Parte comum: combinar antes de mudar
+
+- Banco: `prisma/` (tabelas e migrations). Uma pessoa por vez cria migration.
+- Regras usadas pelos dois lados: `shared/`.
+- Rotas `/api/cliente`: o app depende delas. Mudou o formato da resposta, avise o Dev 1.
+- Componentes visuais usados nas duas áreas, cores e fonte.
+- Login, sessão e permissões.
+
+## Como trabalhar no git
+
+1. Antes de começar: `git switch main` e `git pull`.
+2. Um ramo por item, com a área no nome: `cliente/inicio`, `fiscal/d352-analise-dupla`, `gestao/d354-grupo`.
+3. Commit por item; pela metade, `WIP:` no início. Envie o ramo no fim do dia.
+4. Para entrar na `main`: pull request, testes passando e revisão de outra pessoa.
+5. Mudança na parte comum vai em pull request separado e pequeno.
+
+## Número das decisões
+
+Para duas pessoas não usarem o mesmo número em `DECISOES.md` (sugestão):
+
+| Quem | Faixa |
+|---|---|
+| Dev 1 | D400 a D499 |
+| Dev 2 | D500 a D599 |
+| Dev 3 | D600 a D699 |
+
+D351 a D358 já têm assunto definido e continuam valendo.
+
+## Ponto de parada
+
+Em `docs/CONTINUAR.md`, cada pessoa tem a própria seção e mexe só nela.

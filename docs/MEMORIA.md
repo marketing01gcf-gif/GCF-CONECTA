@@ -1,0 +1,193 @@
+# GCF Conecta — Memória do projeto
+
+> Contexto completo para o Claude Code. Atualizado em 18/12/2026.
+> Fonte: conversas de acompanhamento com o T.I. (14 a 18/12/2026) + logs do Claude Code.
+> Em caso de conflito, **o código, o git log, `DECISOES.md` e `docs/CONTINUAR.md` mandam**. Este arquivo explica o "porquê" e as preferências do dono do projeto.
+
+---
+
+## 1. Forma de trabalho
+
+- Quem decide as regras do sistema é o **T.I.** do Grupo Conceito Fiscal (GCF). Na dúvida de regra de negócio, perguntar antes.
+- Idioma: **português do Brasil**, sempre. Textos simples, curtos, sem jargão.
+- Resumo final de cada entrega: **o que mudou para o cliente, para o fiscal e para a gestora**.
+- Commit por item, assim que fica pronto e testado. Pela metade: `WIP:` no início da mensagem.
+- `docs/CONTINUAR.md` sempre com o ponto de parada (pronto, pela metade com arquivo e passo exato, fila, testes que faltam).
+- `npm run dev` usa as portas 5173 e 3000 e não conflita com o e2e (porta 3100).
+- Cada pessoa usa o próprio nome e e-mail no git.
+
+---
+
+## 2. O que é o sistema
+
+**GCF Conecta** (antes chamado Portal de Acompanhamento Fiscal / Gestor Fiscal): portal em que o cliente do GCF acompanha as **rotinas fiscais** de cada empresa, mês a mês, envia os documentos pedidos e recebe as guias. A equipe do GCF usa o mesmo sistema para analisar documentos, publicar guias e conferir pagamentos. A gestão acompanha o escritório todo.
+
+- **Rotina** = uma tarefa fiscal de uma empresa numa competência (ex.: DAS da Alfa em 11/2026).
+  Etapas: `AGUARDANDO_CLIENTE` → `DOCUMENTOS_EM_ANALISE` / `EM_ANDAMENTO` → `DISPONIVEL` → `RECEBIMENTO_CONFIRMADO`.
+- Ainda não publicado.
+- Logo do GCF em todas as áreas; funcionar em qualquer tela (celular, tablet, desktop pequeno).
+- Talvez não haja teste com clientes reais antes de publicar: o foco é **não ter erro**.
+- Divisão do trabalho: ver `docs/DIVISAO.md` (definida em 18/12/2026).
+- App da área do cliente (PWA): com o Dev 1, em paralelo à parte interna.
+- Pedido do supervisor: avisar quando a empresa estiver **3 meses sem movimento** (já existe no sistema).
+
+---
+
+## 3. Regras que nunca podem ser quebradas
+
+### Isolamento (regra inegociável)
+- Documentos e guias da empresa X só vão para a X. Cada empresa só vê, recebe ou altera dados dela mesma.
+- Cliente com duas empresas acessa as duas, uma por vez (seletor), e cada documento pertence a uma empresa específica.
+- Recurso de outra empresa → **404** (como se não existisse).
+- **Toda rota nova de `/api/cliente` entra na varredura de isolamento.**
+- O Fiscal só vê a **própria carteira**; outra carteira → 404.
+- A equipe do GCF (Admin/Gestor) vê todas as empresas.
+
+### Dados
+- **Nenhum dado real de cliente** no código, testes, seed, prints, docs ou git. Só dados sintéticos.
+- `amostras-das/` tem guias reais: nunca versionar, nunca copiar dela, mascarar CNPJ em qualquer saída.
+- Não copiar `db/dados-iniciais` do zip do parceiro (pode ter dados reais). `referencia-layout/` fica fora do git.
+- Nunca commitar: `.env`, `*.db`, `storage*`, `backups-*`, `pacote/`, prints, `.vscode/`, `referencia-layout/`.
+- A automação **nunca grava na pasta de rede do escritório**. Não compartilhar chaves de API.
+
+### Banco
+- Migrations **só aditivas**.
+- Sem `prisma migrate reset` / `db:reset` sem autorização explícita.
+- Backup do `dev.db` antes de mudança arriscada.
+
+### Ambiente
+- Reiniciar só com `npm run dev:reiniciar` — **mas nunca enquanto um teste estiver rodando** (ele mata todos os node do projeto, inclusive o e2e; já aconteceu em 17/12 e o `prisma generate` deu EPERM).
+- Nunca matar todos os `node.exe`. Encerrar só os processos que você abriu, pelo PID.
+- Não procurar arquivos fora da pasta do projeto.
+- Não rodar `npm audit fix --force`. Não atualizar Prisma nem npm.
+
+### Não mexer
+- PWA, manifest e `theme-color #0b1220`: só o Dev 1 mexe.
+- O **texto** dos modelos de e-mail (`templates.ts`). Tipos de aviso novos: reusar os existentes.
+
+### Qualidade
+- Para cada correção: um teste que falhava antes e passa depois.
+- Antes de dar por pronto: `npm run typecheck`, `npm test`, `npm run contraste`, e2e dos roteiros afetados; no fim de um lote, `npm run e2e` completo.
+- Contraste AA nos dois temas. Celular: sem rolagem lateral, toques de 44 px, campos com letra de 16 px.
+- Prints antes/depois em `e2e/prints-ui/<assunto>/antes|depois` (fora do git), em 1366 e 390 px.
+
+---
+
+## 4. Tecnologia e comandos
+
+- Node, Express 5, TypeScript; Prisma 6.19.3 + SQLite; React 19, Vite, Tailwind 4, React Query; Vitest; Playwright.
+- Dev: telas na 5173, API na 3000. e2e: porta 3100, banco próprio `prisma/e2e.db`, recriado a cada rodada.
+- "Hoje" dos testes fixo em **10/12/2026** (D330, `e2e/relogio.cjs`).
+- Comandos: `npm run dev`, `npm run dev:reiniciar`, `npm run typecheck`, `npm test`, `npm run contraste`, `npm run e2e` (~30 min), `npm run pacote`.
+- Usuários de teste: os do seed. Senha e lista de acessos com o T.I.
+
+---
+
+## 5. Perfis
+
+| Perfil | Pode | Não pode |
+|---|---|---|
+| Administrador | Tudo (operar, configurar, importar, usuários, acessos) | — |
+| Gestor (gestora) | Consultar o escritório todo; editar dados cadastrais | Operar rotinas, analisar documentos, conferir guias, mexer nas rotinas da empresa (D353) |
+| Fiscal | Trabalhar as rotinas da própria carteira | Outra carteira (404), administração |
+| Cliente: Admin do grupo | Tudo do cliente em todas as empresas do grupo | Empresa fora do grupo |
+| Cliente: Responsável | Tudo do cliente na empresa | — |
+| Cliente: Financeiro | Guias, confirmar recebimento, informar pagamento | Documentos |
+| Cliente: Administrativo | Ver e enviar documentos, rotinas, calendário | Guias e pagamentos |
+
+Decisões do T.I. sobre a gestora (15/12): ela **não** tem Conferência, Análise de documentos e Divergências como tela de trabalho — "não faz sentido a gestora ter isso". Painel saiu do menu dela (D335), mas os cartões da Gestão abrem o Painel só para consulta (D339).
+
+---
+
+## 6. Documentos e guias
+
+- **O que o fiscal envia** (TIPOS_ENTREGA): GUIA, RECIBO, RELATORIO (+ CALCULO e OUTRO no código).
+- **O que o cliente envia** (tipos padrão): Extratos bancários, NF entrada XML, NF saída XML, NFS-e, Relatório de faturamento, Relatório de operações interestaduais, Comprovantes de pagamento, "Outro documento" (protegido).
+- Documento do cliente → fila "Análise de documentos" do fiscal → aceitar ou pedir complemento (com motivo).
+- Guias da automação → Conferência ("Guias para publicar"); importações não reconhecidas → "Documentos não identificados".
+- Nomes das situações **para o cliente** (D344, iguais em todas as telas dele): Pendente, Em análise, Aceito, Complemento pedido. A equipe mantém os nomes dela ("Recebido", "Complemento solicitado").
+- **Parcelamento** (informado pelo T.I.): modalidades SEFAZ, PGFN, Simplificado, ISS, Simples Nacional e RELP. Sugestão ainda **não confirmada**: uma rotina por modalidade, guias DARE / DARF / DARF / DAM / DAS / DAS. Em aberto: pedir extrato ou termo? acompanhar parcelas?
+
+---
+
+## 7. Visual
+
+- Layout de referência: sistema **GCF Processos** do parceiro (aprovado). Cópia em `referencia-layout/` (fora do git).
+- Paleta: `#0D2A4A`, `#43627F`, `#A4BAD2`, `#DCE3ED`; dourado `#FCA311` só como detalhe. Nada forte.
+- Fonte: Plus Jakarta Sans. Tema claro em **azul bem clarinho com branco** (o T.I. não gostou do branco puro). Tema escuro também existe.
+- Lista de empresas em cartões (`web/src/components/listaEmpresas.tsx`); grupo mostrado como **"G" + número**.
+- Celular "como aplicativo" para gestora (D336–D338) e fiscal (D341–D343); contexto `web/src/lib/celularDaEquipe.ts`; relatório em `docs/CELULAR_GESTOR.md`.
+- Gostos do T.I.: telas enxutas, sem informação repetida, sem "tudo branco"; calendário que **expande ao clicar** no dia (não lista); exclamação do calendário abre ao passar o mouse; indicadores com pouca informação.
+
+---
+
+## 8. Histórico recente (decisões e commits)
+
+| Data | Decisões | O que | Commit |
+|---|---|---|---|
+| 14/12 | D295 | Barra do cliente sem "Enviar" duplicado | 2732890 |
+| 14/12 | D296–D307 | Área do gestor simplificada | 3dcd901 |
+| 15/12 | D308–D318 | Layout GCF Processos + 8 ajustes (busca com sugestões, exclamação no hover, calendário expande, "G"+número, cores das competências, telefone da empresa, filtro por responsável, indicadores enxutos); migration `20261214100000_telefone_empresa_numero_grupo` | 156d276 |
+| 15/12 | D319–D325 | Perfil da gestora só gestão | c41af65 |
+| 15–16/12 | D326–D329 | Visual azul, fonte, lista de empresas | bb77348 |
+| 16/12 | D330 | Relógio fixo dos testes | 3dea66b |
+| 16/12 | D331 | Filtro "Não lidas pelo cliente" | f2b3861 |
+| 16/12 | D332 | Tema claro azul clarinho | 5e6d4c5 |
+| 16/12 | D333–D335 | Login 2 colunas; dia do calendário em cartão; Painel fora do menu da gestora | f259100, e7ba837, ee242e8 |
+| 16–17/12 | D336–D338 | Gestora no celular | f076b45, ad4c9c9, 1f0a8f1, a34137d |
+| 17/12 | — | Auditoria de integração (99 achados, 9 críticos) | dc9c0e8 |
+| 17/12 | D339 | Cartões da gestora abrem o Painel | e76c4a4 |
+| 17/12 | D340 | Análise de documentos redesenhada | — |
+| 17/12 | D341–D343 | Fiscal no celular | — |
+| 17/12 | D344 | "Meus envios" em 3 grupos + nomes iguais | 41706a1 |
+| 17/12 | — (WIP) | Caixa "Marcar" da Conferência 44 px | bbc492d |
+| 17/12 | D345–D350 (WIP) | Guia paga fica guardada | f80b177 |
+| 17/12 | D353 (WIP) | Só o Admin mexe nas rotinas da empresa | 4a2528b |
+| 17/12 | — | Ponto de parada em CONTINUAR | 0aa1274 |
+
+D351 a D358 já têm assunto definido (seção 9). Para assunto novo, ver as faixas em `docs/DIVISAO.md`. Último print: **426**.
+
+---
+
+## 9. Decisões do T.I. para os 9 críticos da auditoria
+
+1. **Guia paga fica guardada (B-1, GN2, GN3)** — *em código, WIP*
+   - Guia com pagamento informado não é substituída nem cancelada (409, botões desabilitados com o motivo).
+   - Precisando cobrar a mais, publica-se uma guia nova **ao lado** (complementar).
+   - Para informar pagamento, o comprovante é **obrigatório**. A baixa só acontece quando o fiscal confere o comprovante.
+   - Cancelar a guia nova nunca reativa a antiga.
+   - GN1: "Guia vence" fica no calendário do cliente até o pagamento ser informado.
+   - E-21: "Vencimento próximo" só para guias recebidas e não pagas.
+2. **Prazo do comprovante (complemento A)** — *na fila, D356*
+   - **5 dias corridos após o vencimento**, numa constante única (`DIAS_PRAZO_COMPROVANTE` em `shared/guias.ts`, já existe).
+   - Cliente vê "Envie o comprovante até DD/MM"; depois do prazo, "Comprovante atrasado" para cliente e fiscal; filtros/contadores do fiscal e da gestora (só consulta); lembrete perto do fim do prazo.
+3. **Prazo do pedido de documento (A-9)** — *na fila, D351*: vale o prazo do pedido; sem prazo, a data da rotina; mesma regra em todas as telas e avisos.
+4. **Só o Administrador mexe nas rotinas da empresa (DN2 + complemento B)** — *em código, WIP, D353*: criar/remover/alterar rotinas, datas e "Aplicar nas rotinas abertas" só o Admin (gestor: 403 e controles escondidos). O T.I. é o administrador.
+5. **Aceitar × pedir complemento ao mesmo tempo (A-1)** — *na fila, D352*: só a primeira vale; a segunda recebe 409 "Este documento já foi analisado por <nome>"; atualização condicional; clique duplo = uma linha na auditoria.
+6. **Empresa e grupo (D-25)** — *na fila, D354*: no cadastro, campo "Grupo" com 3 opções — "Adicionar a um grupo existente" (G + número), "Criar novo grupo", "Empresa solitária". Ao pôr num grupo com usuários do cliente, confirmar "Estas pessoas passarão a ver esta empresa: <lista>". Regra no serviço (a importação futura vai usar). O T.I. vai **importar todas as empresas com o grupo e os tipos de documento de cada uma**.
+7. **Números de atalho** — *na fila, D355*: contam todas as competências; o link abre o Painel com "Todas" (inclui o V2).
+8. **Nomes de "concluída"** — *na fila, D357*: "Guia disponível", "Recebimento confirmado", "Pago".
+
+**Depois dos críticos — D358:** tirar "Por tributação" da Análise de documentos (fica só a fila, sem abas; `?aba=tributacao` abre a fila sem erro). A visão vai para a Gestão da gestora, só consulta, bloco recolhido "Documentos por tributação", mesmos números. Motivo do T.I.: para o fiscal, a Análise serve para responder "qual documento eu analiso agora?".
+
+---
+
+## 10. Dúvidas em aberto (não decidir sozinho — perguntar ao T.I.)
+
+- Aviso aberto pelo sino nunca mais pode ser confirmado (E-18): opção A "Li e estou ciente" na tela Notificações (sugerida) ou B.
+- Construtora Lençóis (documentos pelo portal desligados) pode "Enviar outro documento"?
+- A gestora tem carteira própria?
+- O cliente recebe aviso quando o documento é aceito (A-8)?
+- Ordem da análise: hoje "quem espera há mais tempo primeiro"; alternativa: por empresa.
+- Parcelamento: extrato ou termo? acompanhar parcelas? uma rotina por modalidade?
+- Questionário curto de 10 perguntas foi entregue para a equipe fiscal; respostas pendentes.
+- 43 achados médios e 47 baixos da auditoria: decidir quais entram antes da publicação.
+
+---
+
+## 11. Depois de tudo
+
+- Nova tela Início do cliente (item 3, ramo `wip-cliente-10-12`).
+- Preencher números reais dos grupos e telefones das empresas; importar todas as empresas.
+- Publicar.
+- App da área do cliente: ver `docs/DIVISAO.md`.
