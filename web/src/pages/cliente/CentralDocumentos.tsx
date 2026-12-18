@@ -12,7 +12,7 @@ import type { EntregaCliente } from '../../lib/tiposRotinas';
 import type { EmpresaAcesso } from '../../lib/tipos';
 import { ArquivosEntregaCliente, BadgeGuiaVencida } from '../../components/pagamentos';
 import { Abas, Alerta, Badge, Botao, CabecalhoPagina, Campo, CampoSelect, Cartao, Carregando, cx, EstadoErro, EstadoVazio, Modal, useToast } from '../../components/ui';
-import { BadgeNovo, BadgeSituacaoDocumento } from '../../components/status';
+import { BadgeNovo, BadgeSituacaoDocumento, PrazoDoPedido } from '../../components/status';
 import { AcoesArquivo, AreaUpload, type ArquivoInfo } from '../../components/arquivos';
 import { BotoesPerguntaEnvio, CorpoPerguntaEnvio, EmpresaDoEnvio, ModalPerguntaEnvio, useEnvioParaEmpresa } from '../../components/envioParaEmpresa';
 
@@ -24,8 +24,8 @@ interface Solicitacao {
   avulsa: boolean;
   /** ESCRITORIO (pedido da equipe ou da configuração) | CLIENTE (envio avulso do cliente) */
   origem: string;
-  /** Prazo definido pela equipe (pedidos criados por ela) */
-  prazo: string | null;
+  /** D351 — até quando enviar: o prazo do pedido ou, sem ele, a data da rotina; null se não falta enviar */
+  prazoEnvio: string | null;
   status: string;
   motivoRecusa: string | null;
   /** D344 — quando o escritório aceitou (só nos aceitos) */
@@ -311,7 +311,9 @@ function CentralCompleta({ empresaId, veEntregas }: { empresaId: string; veEntre
   // Meus envios (D344): o que já foi mandado — com complemento pedido, em análise ou aceito —, inclusive o que o cliente
   // enviou por conta própria; com "Todas", de todas as competências
   const enviados = todas ? deTodas.envios : enviosDa(data);
-  const prazo = data.rotinas.filter((r) => r.status === 'AGUARDANDO_CLIENTE').map((r) => r.prazoEnvio).filter(Boolean).sort()[0];
+  // D351 — o prazo mais próximo entre os obrigatórios que faltam (sem obrigatório, entre os opcionais), como no Início
+  const obrigatorios = pendentes.filter((s) => s.obrigatorio);
+  const prazo = (obrigatorios.length > 0 ? obrigatorios : pendentes).map((s) => s.prazoEnvio).filter(Boolean).sort()[0];
   const outrasCompetencias = data.pendentesEmOutrasCompetencias ?? [];
   const abas: { id: AbaDocumentos; rotulo: ReactNode; testid: string }[] = [
     { id: 'pedidos', rotulo: `Pedidos (${pendentes.length})`, testid: 'aba-central-pedidos' },
@@ -578,7 +580,6 @@ function ProgressoEnvio({ progresso }: { progresso: number }) {
 function ItemSolicitacao({ s, empresaId, podeEnviar, destacado = false }: { s: Solicitacao; empresaId: string; podeEnviar: boolean; destacado?: boolean }) {
   const [substituir, setSubstituir] = useState<string | null>(null);
   const { progresso, erro, enviar, envio } = useEnvioDeArquivos(empresaId, s.id);
-  const prazoVencido = !!s.prazo && s.prazo.slice(0, 10) < new Date().toLocaleDateString('sv-SE');
   const atuais = s.arquivos.filter((a) => !a.substituido);
 
   async function selecionar(arquivos: File[]) {
@@ -604,11 +605,7 @@ function ItemSolicitacao({ s, empresaId, podeEnviar, destacado = false }: { s: S
             {s.rotina.nome}
             {s.origem === 'CLIENTE' && ' · enviado por você, sem pedido do escritório'}
           </p>
-          {s.prazo && (
-            <p className={cx('mt-0.5 text-xs font-medium', prazoVencido ? 'text-perigo' : 'text-texto-secundario')} data-testid="prazo-pedido-cliente">
-              {prazoVencido ? `Prazo vencido em ${formatarData(s.prazo)}` : `Enviar até ${formatarData(s.prazo)}`}
-            </p>
-          )}
+          <PrazoDoPedido prazo={s.prazoEnvio} />
           {s.instrucoes && <p className="mt-1 text-sm text-texto-secundario">{s.instrucoes}</p>}
         </div>
         <BadgeSituacaoDocumento status={s.status} />
@@ -760,6 +757,7 @@ function CartaoEnvio({ s, empresaId, podeEnviar, mostrarQuem }: { s: Envio; empr
           <p className="text-sm text-texto-secundario" data-testid="rotina-do-envio">
             {s.rotina.nome} · {s.competencia.rotulo}
           </p>
+          <PrazoDoPedido prazo={s.prazoEnvio} />
         </div>
         <span className="shrink-0" data-testid="situacao-envio">
           <BadgeSituacaoDocumento status={s.status} />

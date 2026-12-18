@@ -14,7 +14,8 @@ import {
 } from '@shared/dominio';
 import { ROTULO_ETAPA, ROTULO_ETAPA_CLIENTE, type Etapa, type EtapaCliente } from '@shared/etapa';
 import { ROTULO_ETAPA_DO_CLIENTE, type EtapaDoCliente } from '@shared/etapaCliente';
-import { Badge, type CorBadge } from './ui';
+import { formatarData } from '../lib/formato';
+import { Badge, cx, type CorBadge } from './ui';
 
 // Cores de status consistentes em todo o sistema (especificação, seção 10).
 export const COR_STATUS_ROTINA: Record<StatusRotina, CorBadge> = {
@@ -118,6 +119,20 @@ export function BadgeStatusSolicitacao({ status }: { status: string }) {
 /** D344 — a mesma situação nas telas do cliente, com os nomes dele: Pendente, Em análise, Aceito e Complemento pedido. */
 export function BadgeSituacaoDocumento({ status }: { status: string }) {
   return <Badge cor={COR_SOLICITACAO[status as StatusSolicitacao] ?? 'cinza'}>{ROTULO_SITUACAO_DOCUMENTO_CLIENTE[status as StatusSolicitacao] ?? status}</Badge>;
+}
+
+/**
+ * D351 — até quando enviar um documento pedido, igual em todas as telas do cliente. A data vem pronta do servidor
+ * (`prazoEnvio`: o prazo do pedido ou, sem ele, a data da rotina); sem data, não mostra nada.
+ */
+export function PrazoDoPedido({ prazo }: { prazo: string | null }) {
+  if (!prazo) return null;
+  const vencido = prazo.slice(0, 10) < new Date().toLocaleDateString('sv-SE');
+  return (
+    <p className={cx('mt-0.5 text-xs font-medium', vencido ? 'text-perigo' : 'text-texto-secundario')} data-testid="prazo-pedido-cliente">
+      {vencido ? `Prazo vencido em ${formatarData(prazo)}` : `Enviar até ${formatarData(prazo)}`}
+    </p>
+  );
 }
 
 const COR_VINCULO: Record<StatusVinculo, CorBadge> = {

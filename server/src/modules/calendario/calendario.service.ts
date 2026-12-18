@@ -9,7 +9,8 @@ import type { CapacidadeExterna } from '../acesso/capacidades';
 import { motivoAtraso } from '../rotinas/atraso';
 import { filtroCarteiraRotina } from '../rotinas/painel.service';
 import { filtroResponsavelRotina } from '../acesso/acesso.service';
-import { etapaClienteDaRotina, FILTRO_PEDIDO_DA_EQUIPE, SOLICITACAO_PENDENTE } from '../rotinas/cliente.service';
+import { etapaClienteDaRotina, FILTRO_PEDIDO_DA_EQUIPE } from '../rotinas/cliente.service';
+import { prazoDoPedido, SOLICITACAO_PENDENTE } from '../rotinas/prazoCliente';
 import { ENTREGA_VISIVEL_AO_CLIENTE } from '../entregas/entregas.service';
 import { paraEtapa } from '../pagamentos/pagamentos.regras';
 import { calendariosPara } from '../preventivo/preventivo.service';
@@ -61,8 +62,8 @@ function nome(r: { tipoRotina: { nome: string }; rotinaEmpresa: { descricao: str
 
 /**
  * Calendário do CLIENTE: SOMENTE o que a equipe adicionou ou publicou para ele (ajustes do supervisor, item 5):
- * pedidos de documento criados pela equipe, no prazo que ela definiu, e guias/documentos publicados
- * (data de publicação e vencimento da guia). Os prazos gerados automaticamente pelas rotinas (vencimento fiscal,
+ * pedidos de documento criados pela equipe, no prazo que ela definiu (sem ele, na data da rotina: D351), e guias/documentos
+ * publicados (data de publicação e vencimento da guia). Os prazos gerados automaticamente pelas rotinas (vencimento fiscal,
  * "enviar documentos" da configuração) continuam só no calendário da equipe. Prazos internos NUNCA aparecem.
  */
 export async function calendarioCliente(empresaId: string, caps: Set<CapacidadeExterna>, de: Date, ate: Date) {
@@ -73,16 +74,20 @@ export async function calendarioCliente(empresaId: string, caps: Set<CapacidadeE
 
   if (caps.has('documento.visualizar')) {
     const pedidos = await prisma.solicitacaoDocumento.findMany({
-      where: { ...FILTRO_PEDIDO_DA_EQUIPE, empresaId, prazo: { gte: de, lt: fimExclusivo } },
+      where: { ...FILTRO_PEDIDO_DA_EQUIPE, empresaId, OR: [{ prazo: { gte: de, lt: fimExclusivo } }, { prazo: null, rotinaCompetencia: { inicioPrevisto: { gte: de, lt: fimExclusivo } } }] },
       select: {
         titulo: true,
         prazo: true,
         status: true,
+        obrigatorio: true,
         rotinaCompetencia: { include: { ...incluir, entregas: { where: ENTREGA_VISIVEL_AO_CLIENTE, select: SELECAO_ETAPA }, solicitacoes: SELECAO_SOLICITACOES } },
       },
     });
     for (const s of pedidos) {
       const r = s.rotinaCompetencia;
+      // Já enviado: só o prazo do próprio pedido (o evento concluído não aparece na tela, D274)
+      const data = prazoDoPedido(s, r) ?? s.prazo;
+      if (!data) continue;
       // O cliente vê o passo dele (Enviar documentos, Escritório trabalhando, Guia disponível, Concluído)
       const etapa = etapaClienteDaRotina(r, caps, dataHoje).etapaCliente.etapa;
       const pendente = SOLICITACAO_PENDENTE.includes(s.status);
@@ -90,9 +95,9 @@ export async function calendarioCliente(empresaId: string, caps: Set<CapacidadeE
         rotinaId: r.id,
         status: r.status,
         concluido: !pendente,
-        atraso: pendente && s.prazo! < dataHoje ? 'CLIENTE' : null,
+        atraso: pendente && data < dataHoje ? 'CLIENTE' : null,
         etapa,
-        data: s.prazo!,
+        data,
         tipo: 'PRAZO_DOCUMENTOS',
         titulo: `Enviar ${s.titulo} — ${nome(r)}`,
       });

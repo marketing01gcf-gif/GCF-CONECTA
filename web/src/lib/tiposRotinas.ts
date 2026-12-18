@@ -53,8 +53,8 @@ export interface SolicitacaoCliente {
   titulo: string;
   instrucoes: string | null;
   obrigatorio: boolean;
-  /** Prazo definido pela equipe (pedidos criados por ela) */
-  prazo?: string | null;
+  /** D351 — até quando enviar: o prazo do pedido ou, sem ele, a data da rotina; null se não falta enviar */
+  prazoEnvio: string | null;
   status: string;
   motivoRecusa: string | null;
   arquivos: ArquivoInfo[];
@@ -73,7 +73,8 @@ export interface RotinaCliente {
   etapaCliente: EtapaDoClienteInfo;
   /** Etapa real na visão do cliente (EM_PREPARACAO, ENVIADO, VISUALIZADO...) */
   etapaReal?: string;
-  inicioPrevisto: string | null;
+  /** D351 — até quando enviar os documentos (regra única no servidor: o prazo do pedido ou, sem ele, a data da rotina) */
+  prazoEnvio: string | null;
   vencimentoFiscal: string | null;
   disponibilizadoEm: string | null;
   confirmadoEm: string | null;

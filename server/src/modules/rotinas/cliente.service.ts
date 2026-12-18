@@ -5,7 +5,8 @@ import { hoje, somarDias } from '../../lib/datas';
 import { documentoNovo, rotuloCompetencia, chaveCompetencia } from '../../../../shared/dominio';
 import type { CapacidadeExterna } from '../acesso/capacidades';
 import { arquivoPublico } from '../arquivos/arquivos.service';
-import { documentosEmAtraso, motivoAtraso } from './atraso';
+import { motivoAtraso } from './atraso';
+import { documentosEmAtraso, prazoDeEnvio, prazoDoPedido, SOLICITACAO_PENDENTE } from './prazoCliente';
 import { solicitacoesParaCliente } from '../documentos/documentos.service';
 import { ENTREGA_NOVA_AO_CLIENTE, ENTREGA_VISIVEL_AO_CLIENTE, guiaAberta, registrarVisualizacao } from '../entregas/entregas.service';
 import { etapaParaCliente, etapaReal } from '../../../../shared/etapa';
@@ -21,8 +22,6 @@ import { bloqueioDownloadCliente, guiaVencida, paraEtapa } from '../pagamentos/p
  *   cliente (shared/etapaCliente.ts) — 4 passos, com o que fazer agora. Sem histórico de status.
  */
 
-/** Pedido de documento ainda sem envio aceito: pendente ou com complemento pedido. */
-export const SOLICITACAO_PENDENTE = ['PENDENTE', 'COMPLEMENTO_SOLICITADO'];
 /** Pedido de documento criado pela equipe (não o da configuração da rotina, nem o envio avulso do cliente) */
 export const FILTRO_PEDIDO_DA_EQUIPE = { avulsa: true, origem: 'ESCRITORIO' } as const;
 
@@ -109,7 +108,7 @@ const incluirCliente = {
     include: incluirEntregaCliente,
     orderBy: { publicadoEm: 'desc' as const },
   },
-  solicitacoes: { select: { status: true, obrigatorio: true, titulo: true }, orderBy: [{ obrigatorio: 'desc' as const }, { criadoEm: 'asc' as const }] },
+  solicitacoes: { select: { status: true, obrigatorio: true, titulo: true, prazo: true }, orderBy: [{ obrigatorio: 'desc' as const }, { criadoEm: 'asc' as const }] },
 } satisfies Prisma.RotinaCompetenciaInclude;
 
 type RotinaCliente = Prisma.RotinaCompetenciaGetPayload<{ include: typeof incluirCliente }>;
@@ -133,7 +132,8 @@ function rotinaParaCliente(r: RotinaCliente, caps: Set<CapacidadeExterna>, dataH
     etapaCliente,
     /** Etapa real na visão do cliente (Bloco 2.5) — a preparação interna aparece como "Em preparação" */
     etapaReal: etapaParaCliente(etapaReal({ status: r.status, entregas: r.entregas.map(paraEtapa) })),
-    inicioPrevisto: r.inicioPrevisto,
+    /** D351 — até quando enviar os documentos: o prazo do pedido ou, sem ele, a data da rotina (prazoCliente.ts) */
+    prazoEnvio: prazoDeEnvio(r),
     prazoInterno: null, // prazo interno é informação da equipe
     vencimentoFiscal: r.vencimentoFiscal,
     disponibilizadoEm: r.disponibilizadoEm,
@@ -237,14 +237,14 @@ export async function dashboard(empresaId: string, caps: Set<CapacidadeExterna>,
 const DIAS_PRAZOS = 30;
 const nomeDaRotina = (r: { tipoRotina: { nome: string }; rotinaEmpresa: { descricao: string | null } }) =>
   r.rotinaEmpresa.descricao ? `${r.tipoRotina.nome} — ${r.rotinaEmpresa.descricao}` : r.tipoRotina.nome;
-const selecaoRotina = { id: true, competencia: true, tipoRotina: { select: { nome: true } }, rotinaEmpresa: { select: { descricao: true } } } as const;
+const selecaoRotina = { id: true, status: true, inicioPrevisto: true, competencia: true, tipoRotina: { select: { nome: true } }, rotinaEmpresa: { select: { descricao: true } } } as const;
 
 /**
  * Bloco 7 — painel do cliente (todas as competências), sempre respeitando o perfil:
  * documentos recentes e pedidos de nova guia (quem vê entregas), próximos prazos, pendências de documentos e envios avulsos.
  * "Próximos prazos" mostra SOMENTE o que a equipe adicionou ou publicou para o cliente (ajustes do supervisor, item 5):
- * pedidos de documento criados pela equipe, com o prazo que ela definiu (quem vê documentos; os já vencidos e ainda
- * pendentes continuam aparecendo), e guias publicadas com o vencimento delas (quem vê entregas). Os prazos gerados
+ * pedidos de documento criados pela equipe, com o prazo que ela definiu ou, sem ele, a data da rotina (D351; quem vê
+ * documentos; os já vencidos e ainda pendentes continuam aparecendo), e guias publicadas com o vencimento delas (quem vê entregas). Os prazos gerados
  * automaticamente pelas rotinas (vencimento fiscal, "enviar documentos" da configuração) ficam só para a equipe.
  * Nada interno (prazo interno, data recomendada, preferência) entra aqui.
  */
@@ -269,10 +269,11 @@ async function painelCliente(empresaId: string, caps: Set<CapacidadeExterna>, da
       : Promise.resolve([]),
     veDocumentos
       ? prisma.solicitacaoDocumento.findMany({
-          where: { ...FILTRO_PEDIDO_DA_EQUIPE, empresaId, status: { in: SOLICITACAO_PENDENTE }, prazo: { not: null, lte: limite } },
-          select: { id: true, titulo: true, prazo: true, rotinaCompetencia: { select: selecaoRotina } },
-          orderBy: { prazo: 'asc' },
-          take: 20,
+          // D351 — sem prazo no pedido, vale a data da rotina
+          where: { ...FILTRO_PEDIDO_DA_EQUIPE, empresaId, status: { in: SOLICITACAO_PENDENTE }, OR: [{ prazo: { lte: limite } }, { prazo: null, rotinaCompetencia: { inicioPrevisto: { lte: limite } } }] },
+          select: { id: true, titulo: true, status: true, obrigatorio: true, prazo: true, rotinaCompetencia: { select: selecaoRotina } },
+          orderBy: { criadoEm: 'desc' },
+          take: 200,
         })
       : Promise.resolve([]),
     veEntregas
@@ -318,15 +319,21 @@ async function painelCliente(empresaId: string, caps: Set<CapacidadeExterna>, da
   const rotinaDoPedido = new Map(rotinasPedidos.map((r) => [r.id, rotulo(r)]));
 
   const prazos = [
-    ...pedidosDaEquipe.map((s) => ({
-      data: s.prazo!,
-      tipo: 'PRAZO_DOCUMENTOS' as const,
-      titulo: `Enviar ${s.titulo} — ${nomeDaRotina(s.rotinaCompetencia)} ${rotuloCompetencia(s.rotinaCompetencia.competencia)}`,
-      rotinaId: s.rotinaCompetencia.id,
-      concluido: false,
-      atrasado: s.prazo! < dataHoje,
-      valorCentavos: null as number | null,
-    })),
+    ...pedidosDaEquipe.flatMap((s) => {
+      const data = prazoDoPedido(s, s.rotinaCompetencia);
+      if (!data) return [];
+      return [
+        {
+          data,
+          tipo: 'PRAZO_DOCUMENTOS' as const,
+          titulo: `Enviar ${s.titulo} — ${nomeDaRotina(s.rotinaCompetencia)} ${rotuloCompetencia(s.rotinaCompetencia.competencia)}`,
+          rotinaId: s.rotinaCompetencia.id,
+          concluido: false,
+          atrasado: data < dataHoje,
+          valorCentavos: null as number | null,
+        },
+      ];
+    }),
     ...guias.map((g) => ({ data: g.vencimento!, tipo: 'GUIA_VENCE' as const, titulo: `Guia vence — ${g.titulo}`, rotinaId: g.rotinaCompetencia.id, concluido: false, atrasado: false, valorCentavos: g.valorCentavos })),
   ]
     .sort((a, b) => a.data.getTime() - b.data.getTime())

@@ -13,6 +13,7 @@ import { notificar, usuariosClienteComCapacidade } from '../notificacoes/notific
 import { transicionar } from '../rotinas/rotinaStatus.service';
 import { exigirOperacao } from '../rotinas/execucao.service';
 import { filtroCarteiraRotina } from '../rotinas/painel.service';
+import { prazoDeEnvio, prazoDoPedido } from '../rotinas/prazoCliente';
 import { competenciaMaisRecente } from '../rotinas/competencias.service';
 import { filtroArquivoDaCarteira, filtroResponsavelRotina } from '../acesso/acesso.service';
 import { filtroBuscaEmpresa } from '../empresas/empresas.service';
@@ -347,14 +348,14 @@ export async function centralDocumentos(empresaId: string, competencia?: { ano: 
       // D264 — pedido dispensado pela empresa (recebido fora do portal pelo sistema) não aparece para o cliente
       where: { empresaId, competenciaId: comp.id, NOT: PEDIDO_DISPENSADO_PELA_EMPRESA },
       include: {
-        rotinaCompetencia: { select: { id: true, tipoRotina: { select: { nome: true } }, rotinaEmpresa: { select: { descricao: true } } } },
+        rotinaCompetencia: { select: { id: true, status: true, inicioPrevisto: true, tipoRotina: { select: { nome: true } }, rotinaEmpresa: { select: { descricao: true } } } },
         arquivos: { where: { removidoEm: null }, include: { enviadoPor: { select: { nome: true } }, substituidoPor: { select: { id: true } } }, orderBy: { criadoEm: 'desc' } },
       },
       orderBy: [{ obrigatorio: 'desc' }, { criadoEm: 'asc' }],
     }),
     prisma.rotinaCompetencia.findMany({
       where: { empresaId, competenciaId: comp.id },
-      select: { id: true, status: true, inicioPrevisto: true, tipoRotina: { select: { nome: true } }, rotinaEmpresa: { select: { descricao: true } } },
+      select: { id: true, status: true, inicioPrevisto: true, tipoRotina: { select: { nome: true } }, rotinaEmpresa: { select: { descricao: true } }, solicitacoes: { select: { status: true, obrigatorio: true, prazo: true } } },
       orderBy: { tipoRotina: { ordem: 'asc' } },
     }),
     prisma.arquivo.findMany({
@@ -382,8 +383,8 @@ export async function centralDocumentos(empresaId: string, competencia?: { ano: 
       avulsa: s.avulsa,
       /** ESCRITORIO (pedido da equipe ou da configuração) | CLIENTE (envio avulso do cliente) */
       origem: s.origem,
-      /** Prazo definido pela equipe (pedidos criados por ela) */
-      prazo: s.prazo,
+      /** D351 — até quando enviar: o prazo do pedido ou, sem ele, a data da rotina; null se não falta enviar */
+      prazoEnvio: prazoDoPedido(s, s.rotinaCompetencia),
       status: s.status,
       motivoRecusa: s.status === 'COMPLEMENTO_SOLICITADO' ? s.motivoRecusa : null,
       /** D344 — data do aceite, para "Meus envios › Aceitos" (só leitura: o campo já existia no banco) */
@@ -392,7 +393,7 @@ export async function centralDocumentos(empresaId: string, competencia?: { ano: 
       podeEnviar: STATUS_QUE_ACEITAM_ENVIO.includes(s.status),
       arquivos: s.arquivos.map((a) => ({ ...arquivoPublico(a), substituido: !!a.substituidoPor })),
     })),
-    rotinas: rotinas.map((r) => ({ id: r.id, nome: nomeRotina(r), status: r.status, prazoEnvio: r.inicioPrevisto })),
+    rotinas: rotinas.map((r) => ({ id: r.id, nome: nomeRotina(r), status: r.status, prazoEnvio: prazoDeEnvio(r) })),
     historico: historico.map((a) => ({ ...arquivoPublico(a), solicitacao: a.solicitacao?.titulo ?? null, status: a.solicitacao?.status ?? null })),
     pendentesEmOutrasCompetencias: pendentesPorCompetencia
       .map((p) => ({ c: porId.get(p.competenciaId), pendentes: p._count._all }))
@@ -409,7 +410,7 @@ export async function solicitacoesParaCliente(empresaId: string, rotinaId: strin
   const sols = await prisma.solicitacaoDocumento.findMany({
     // D264 — pedido dispensado pela empresa não aparece para o cliente
     where: { empresaId, rotinaCompetenciaId: rotinaId, NOT: PEDIDO_DISPENSADO_PELA_EMPRESA },
-    include: { arquivos: { where: { removidoEm: null }, orderBy: { criadoEm: 'desc' } } },
+    include: { rotinaCompetencia: { select: { status: true, inicioPrevisto: true } }, arquivos: { where: { removidoEm: null }, orderBy: { criadoEm: 'desc' } } },
     orderBy: [{ obrigatorio: 'desc' }, { criadoEm: 'asc' }],
   });
   return sols.map((s) => ({
@@ -417,8 +418,8 @@ export async function solicitacoesParaCliente(empresaId: string, rotinaId: strin
     titulo: s.titulo,
     instrucoes: s.instrucoes,
     obrigatorio: s.obrigatorio,
-    /** Prazo definido pela equipe (só nos pedidos criados por ela) */
-    prazo: s.prazo,
+    /** D351 — até quando enviar: o prazo do pedido ou, sem ele, a data da rotina; null se não falta enviar */
+    prazoEnvio: prazoDoPedido(s, s.rotinaCompetencia),
     status: s.status,
     motivoRecusa: s.status === 'COMPLEMENTO_SOLICITADO' ? s.motivoRecusa : null,
     arquivos: s.arquivos.map(arquivoPublico),

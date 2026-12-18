@@ -1,11 +1,12 @@
 import { prisma } from '../lib/prisma';
 import { formatarData, hoje, somarDias } from '../lib/datas';
-import { rotuloCompetencia } from '../../../shared/dominio';
+import { rotuloCompetencia, STATUS_CONCLUIDOS } from '../../../shared/dominio';
 import { obterConfig } from '../modules/config/config.service';
 import { notificar, usuariosClienteComCapacidade, usuariosInternosComCapacidade } from '../modules/notificacoes/notificacoes.service';
 import type { TipoNotificacao } from '../modules/notificacoes/templates';
 import type { CapacidadeExterna } from '../modules/acesso/capacidades';
 import { filtroAtrasadas } from '../modules/rotinas/atraso';
+import { prazoDoPedido, SOLICITACAO_PENDENTE } from '../modules/rotinas/prazoCliente';
 import { sincronizarDivergencias } from '../modules/divergencias/divergencias.service';
 import { alertarGuiasVencidas } from '../modules/pagamentos/pagamentos.service';
 import { alertarDatasRecomendadas } from '../modules/preventivo/preventivo.service';
@@ -92,16 +93,29 @@ export async function executarAlertasDiarios(dataHoje: Date = hoje()) {
   await enviarAgrupado(venc, 'VENCIMENTO_PROXIMO', (n) => (n === 1 ? 'Vencimento próximo' : `${n} vencimentos próximos`), (id) => (id ? `/empresas/${id}` : '/'), 'entrega.visualizar');
 
   // ── Cliente: prazo para envio de documentos ──
+  // D351 — a data é a que o cliente vê: o prazo do pedido ou, sem ele, a data da rotina. Uma rotina com pedidos de prazos
+  // diferentes é lembrada uma vez por prazo; a chave sem data é a da data da rotina (não repete os avisos já enviados).
+  const naJanela = { gte: dataHoje, lte: limite };
   const aguardando = await prisma.rotinaCompetencia.findMany({
-    where: { status: 'AGUARDANDO_CLIENTE', inicioPrevisto: { gte: dataHoje, lte: limite } },
-    include: incluir,
+    where: {
+      OR: [
+        { inicioPrevisto: naJanela, status: { notIn: [...STATUS_CONCLUIDOS] }, OR: [{ status: 'AGUARDANDO_CLIENTE' }, { solicitacoes: { some: { status: { in: SOLICITACAO_PENDENTE }, obrigatorio: true, prazo: null } } }] },
+        { solicitacoes: { some: { status: { in: SOLICITACAO_PENDENTE }, prazo: naJanela } } },
+      ],
+    },
+    include: { ...incluir, solicitacoes: { where: { status: { in: SOLICITACAO_PENDENTE } }, select: { status: true, obrigatorio: true, prazo: true } } },
   });
   const docs: Agrupado = new Map();
   for (const r of aguardando) {
-    if (!(await marcarSeNovo(`prazo-docs:${r.id}`))) continue;
-    resultado.prazosDocumentos++;
-    const dest = await usuariosClienteComCapacidade(r.empresaId, 'documento.enviar');
-    agrupar(docs, dest, `• ${nome(r)} ${rotuloCompetencia(r.competencia)} — ${r.empresa.razaoSocial} — enviar até ${formatarData(r.inicioPrevisto)}`, r.empresaId);
+    const datas = r.solicitacoes.length > 0 ? r.solicitacoes.map((s) => prazoDoPedido(s, r)) : [r.inicioPrevisto];
+    const diasDeEnvio = [...new Set(datas.filter((d): d is Date => !!d && d >= dataHoje && d <= limite).map((d) => d.getTime()))].sort((a, b) => a - b);
+    for (const dia of diasDeEnvio) {
+      const daRotina = r.inicioPrevisto?.getTime() === dia;
+      if (!(await marcarSeNovo(`prazo-docs:${r.id}${daRotina ? '' : `:${new Date(dia).toISOString().slice(0, 10)}`}`))) continue;
+      resultado.prazosDocumentos++;
+      const dest = await usuariosClienteComCapacidade(r.empresaId, 'documento.enviar');
+      agrupar(docs, dest, `• ${nome(r)} ${rotuloCompetencia(r.competencia)} — ${r.empresa.razaoSocial} — enviar até ${formatarData(new Date(dia))}`, r.empresaId);
+    }
   }
   await enviarAgrupado(docs, 'PRAZO_DOCUMENTOS_PROXIMO', (n) => (n === 1 ? 'Prazo para envio de documentos' : `${n} prazos para envio de documentos`), (id) => (id ? `/empresas/${id}/documentos` : '/'), 'documento.enviar');
 

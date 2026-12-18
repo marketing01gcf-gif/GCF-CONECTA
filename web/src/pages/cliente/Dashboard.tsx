@@ -128,7 +128,7 @@ export function Dashboard() {
                         </p>
                         <p className="text-sm text-texto-secundario">
                           {p.proximoPasso}
-                          {enviar && r.inicioPrevisto && ` Envie até ${formatarData(r.inicioPrevisto)}.`}
+                          {enviar && r.prazoEnvio && ` Envie até ${formatarData(r.prazoEnvio)}.`}
                           {r.documentosEmAtraso && <span className="ml-1 font-medium text-perigo">Prazo de envio vencido.</span>}
                         </p>
                       </div>
@@ -443,10 +443,10 @@ function CartaoRotina({ r, empresaId, enviarAgora, confirmando, aoConfirmar }: {
       </p>
 
       <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-4">
-        {p.etapa === 'ENVIAR_DOCUMENTOS' && r.inicioPrevisto && (
+        {p.etapa === 'ENVIAR_DOCUMENTOS' && r.prazoEnvio && (
           <div>
             <dt className="text-xs text-texto-secundario">Enviar documentos até</dt>
-            <dd className={cx('font-medium', r.documentosEmAtraso ? 'text-perigo' : 'text-texto')}>{formatarData(r.inicioPrevisto)}</dd>
+            <dd className={cx('font-medium', r.documentosEmAtraso ? 'text-perigo' : 'text-texto')}>{formatarData(r.prazoEnvio)}</dd>
           </div>
         )}
         <div>

@@ -35,8 +35,3 @@ export function filtroPrazoProximo(dias: number, dataHoje: Date = hoje()): Prism
     OR: [{ prazoInterno: { gte: dataHoje, lte: limite } }, { vencimentoFiscal: { gte: dataHoje, lte: limite } }],
   };
 }
-
-/** Cliente com envio de documentos vencido (início previsto já passou e ainda aguardando). */
-export function documentosEmAtraso(r: { status: string; inicioPrevisto: Date | null }, dataHoje: Date = hoje()) {
-  return r.status === 'AGUARDANDO_CLIENTE' && !!r.inicioPrevisto && r.inicioPrevisto.getTime() < dataHoje.getTime();
-}

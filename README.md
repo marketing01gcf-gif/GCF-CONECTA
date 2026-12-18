@@ -346,6 +346,12 @@ Correção dos críticos B-1, GN2, GN3, GN1 e E-21 da auditoria (`docs/AUDITORIA
 - **Calendário e lembrete (D349, D350):** "Guia vence" fica no calendário do cliente até o pagamento ser informado; o lembrete "Vencimento próximo" vai só para guias publicadas e não pagas.
 - **Testes:** `guiasPagas`, `calendarioGuia`, `lembreteVencimento` e `pagamentos` (vitest); `e2e/58-guias-pagas.spec.ts` (prints 422 a 424).
 
+## Um prazo só para o cliente (D351)
+
+- O prazo de envio que o cliente vê é o do **pedido** ("Prazo para o cliente", em "Pedir documento"); pedido sem prazo segue a data da rotina. Com vários documentos obrigatórios faltando, a rotina mostra o prazo mais próximo.
+- A regra fica só em `server/src/modules/rotinas/prazoCliente.ts` e vale no Início, na rotina, em Documentos, em Meus envios, no calendário e no lembrete diário. Na API do cliente o campo é `prazoEnvio`.
+- **Testes:** `prazoCliente` (vitest); `e2e/59-prazo-cliente.spec.ts` (prints 427 a 429).
+
 ## Interface mais moderna (D270)
 
 Acabamento geral nos componentes compartilhados, sem mudar regras, permissões, fluxos, layout, textos nem as cores dos dois temas:
