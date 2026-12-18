@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Check, ChevronDown, ClipboardCheck, Download, FileQuestion, MessageSquareWarning } from 'lucide-react';
 import { REGIMES, ROTULO_REGIME, type Regime } from '@shared/dominio';
-import { api, mensagemErro, qs } from '../../../lib/api';
+import { api, documentoJaAnalisado, mensagemErro, qs } from '../../../lib/api';
 import { useBuscaNaUrl } from '../../../lib/buscaNaUrl';
 import { useAtraso } from '../../../lib/useAtraso';
 import { BuscaEmpresas } from '../../../components/busca';
@@ -368,7 +368,12 @@ function PainelAnalise({ item, telaCheia, aoFechar }: { item: ItemFila; telaChei
       if (telaCheia) aoFechar();
       qc.invalidateQueries({ queryKey: ['interno'] });
     },
-    onError: (e) => toast('erro', mensagemErro(e)),
+    onError: (e) => {
+      toast('erro', mensagemErro(e));
+      if (!documentoJaAnalisado(e)) return;
+      if (telaCheia) aoFechar();
+      qc.invalidateQueries({ queryKey: ['interno'] });
+    },
   });
   const arquivoPrevia = atuais.find((a) => a.id === previa) ?? null;
   const temPrevia = !!arquivoPrevia && PREVIA.test(arquivoPrevia.nome);
@@ -527,14 +532,22 @@ function PainelAnalise({ item, telaCheia, aoFechar }: { item: ItemFila; telaChei
   );
 }
 
-export function ModalComplemento({ solicitacaoId, titulo, aoFechar }: { solicitacaoId: string; titulo: string; aoFechar: () => void }) {
+/** `documentoAceito`: a tela mostrava o documento já aceito, e o complemento é pedido mesmo assim (D352). */
+export function ModalComplemento({ solicitacaoId, titulo, documentoAceito = false, aoFechar }: { solicitacaoId: string; titulo: string; documentoAceito?: boolean; aoFechar: () => void }) {
   const [motivo, setMotivo] = useState('');
   const qc = useQueryClient();
   const toast = useToast();
   const m = useMutation({
-    mutationFn: () => api.post(`/interno/solicitacoes/${solicitacaoId}/complemento`, { motivo }),
+    mutationFn: () => api.post(`/interno/solicitacoes/${solicitacaoId}/complemento`, { motivo, documentoAceito }),
     onSuccess: () => {
       toast('sucesso', 'Complemento solicitado. O cliente foi avisado.');
+      qc.invalidateQueries({ queryKey: ['interno'] });
+      aoFechar();
+    },
+    // D352 — outra pessoa já analisou: nada foi pedido ao cliente; fecha e mostra a situação atual
+    onError: (e) => {
+      if (!documentoJaAnalisado(e)) return;
+      toast('erro', mensagemErro(e));
       qc.invalidateQueries({ queryKey: ['interno'] });
       aoFechar();
     },

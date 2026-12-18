@@ -62,8 +62,9 @@ export async function aceitar(equipe: APIRequestContext, solicitacaoId: string) 
   expect(r.status(), await r.text()).toBe(200);
 }
 
+/** Pede o complemento. Vale também para um documento já aceito (`documentoAceito`, D352): os roteiros usam os dois casos. */
 export async function pedirComplemento(equipe: APIRequestContext, solicitacaoId: string, motivo: string) {
-  const r = await equipe.post(`/api/interno/solicitacoes/${solicitacaoId}/complemento`, { headers: await cabecalho(equipe), data: { motivo } });
+  const r = await equipe.post(`/api/interno/solicitacoes/${solicitacaoId}/complemento`, { headers: await cabecalho(equipe), data: { motivo, documentoAceito: true } });
   expect(r.status(), await r.text()).toBe(200);
 }
 

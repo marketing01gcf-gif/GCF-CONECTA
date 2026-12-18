@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, FilePlus2, MessageSquareWarning } from 'lucide-react';
-import { api, mensagemErro } from '../../../lib/api';
+import { api, documentoJaAnalisado, mensagemErro } from '../../../lib/api';
 import { useAuth } from '../../../auth/AuthContext';
 import { formatarData, formatarDataHora } from '../../../lib/formato';
 import { Alerta, Badge, Botao, Campo, CampoSelect, CampoTexto, Cartao, Checkbox, cx, EstadoVazio, Modal, useToast } from '../../../components/ui';
@@ -59,7 +59,10 @@ export function SolicitacoesRotina({
       toast('sucesso', 'Documento aceito.');
       qc.invalidateQueries({ queryKey: ['interno'] });
     },
-    onError: (e) => toast('erro', mensagemErro(e)),
+    onError: (e) => {
+      toast('erro', mensagemErro(e));
+      if (documentoJaAnalisado(e)) qc.invalidateQueries({ queryKey: ['interno'] });
+    },
   });
 
   return (
@@ -134,7 +137,7 @@ export function SolicitacoesRotina({
           ))}
         </ul>
       )}
-      {complemento && <ModalComplemento solicitacaoId={complemento.id} titulo={complemento.titulo} aoFechar={() => setComplemento(null)} />}
+      {complemento && <ModalComplemento solicitacaoId={complemento.id} titulo={complemento.titulo} documentoAceito={complemento.status === 'ACEITO'} aoFechar={() => setComplemento(null)} />}
       {nova && <ModalNovaSolicitacao rotinaId={rotina.id} aoFechar={() => setNova(false)} />}
     </Cartao>
   );

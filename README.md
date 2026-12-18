@@ -352,6 +352,12 @@ Correção dos críticos B-1, GN2, GN3, GN1 e E-21 da auditoria (`docs/AUDITORIA
 - A regra fica só em `server/src/modules/rotinas/prazoCliente.ts` e vale no Início, na rotina, em Documentos, em Meus envios, no calendário e no lembrete diário. Na API do cliente o campo é `prazoEnvio`.
 - **Testes:** `prazoCliente` (vitest); `e2e/59-prazo-cliente.spec.ts` (prints 427 a 429).
 
+## Uma análise só por documento (D352)
+
+- Se duas pessoas analisam o mesmo documento, vale a primeira. A segunda lê "Este documento já foi analisado por <nome>", nada é gravado nem avisado ao cliente, e a tela recarrega com a situação atual. Clique duplo não repete nada.
+- Pedir complemento de um documento já aceito continua possível pela tela da rotina (`documentoAceito: true` na API).
+- **Testes:** `analiseConcorrente` (vitest); `e2e/60-analise-concorrente.spec.ts` (prints 430 e 431).
+
 ## Interface mais moderna (D270)
 
 Acabamento geral nos componentes compartilhados, sem mudar regras, permissões, fluxos, layout, textos nem as cores dos dois temas:

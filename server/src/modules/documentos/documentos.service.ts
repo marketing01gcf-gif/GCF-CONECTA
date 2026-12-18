@@ -438,33 +438,69 @@ async function carregarSolicitacaoOperavel(req: Request, id: string) {
   return sol;
 }
 
+/**
+ * D352 — só a primeira análise vale. Chamada quando o documento já não está mais como quem clicou via: a mesma pessoa
+ * repetindo a mesma ação (clique duplo) termina aqui sem erro e sem gravar de novo; qualquer outro caso recebe 409.
+ */
+async function conferirAnaliseRepetida(id: string, usuarioId: string, acao: { status: 'ACEITO' } | { status: 'COMPLEMENTO_SOLICITADO'; motivo: string }) {
+  const atual = await prisma.solicitacaoDocumento.findUnique({
+    where: { id },
+    select: { status: true, motivoRecusa: true, analisadoPorId: true, analisadoPor: { select: { nome: true } } },
+  });
+  if (!atual) throw erro.naoEncontrado('Solicitação não encontrada.');
+  const mesmaAcao = atual.status === acao.status && (acao.status === 'ACEITO' || atual.motivoRecusa === acao.motivo);
+  if (mesmaAcao && atual.analisadoPorId === usuarioId) return;
+  throw erro.conflito(
+    atual.analisadoPor ? `Este documento já foi analisado por ${atual.analisadoPor.nome}.` : 'Este documento mudou desde que você abriu a tela. Confira a situação atual.',
+    'DOCUMENTO_JA_ANALISADO',
+  );
+}
+
 export async function aceitarSolicitacao(req: Request, id: string, recebidoForaPortal: boolean) {
   const sol = await carregarSolicitacaoOperavel(req, id);
-  if (sol.status === 'ACEITO') return;
+  // "Recebido fora do portal" é uma ação explícita e vale também com um complemento pedido
+  if (sol.status === 'ACEITO' || (sol.status === 'COMPLEMENTO_SOLICITADO' && !recebidoForaPortal)) {
+    return conferirAnaliseRepetida(id, req.auth!.usuario.id, { status: 'ACEITO' });
+  }
   if (sol.status !== 'EM_ANALISE' && !recebidoForaPortal) {
     throw erro.regra('Não há arquivo enviado para analisar. Se o documento chegou por outro canal, marque "recebido fora do portal".');
   }
   const usuarioId = req.auth!.usuario.id;
-  await prisma.$transaction(async (tx) => {
-    await tx.solicitacaoDocumento.update({
-      where: { id },
+  const valeu = await prisma.$transaction(async (tx) => {
+    // D352 — só grava se ninguém analisou (nem o cliente enviou) depois da leitura acima
+    const { count } = await tx.solicitacaoDocumento.updateMany({
+      where: { id, status: sol.status },
       data: { status: 'ACEITO', motivoRecusa: null, analisadoPorId: usuarioId, analisadoEm: new Date(), recebidoForaPortal: sol.status !== 'EM_ANALISE' && recebidoForaPortal },
     });
+    if (count === 0) return false;
     await reavaliarRotina(tx, sol.rotinaCompetenciaId, usuarioId, req);
     await auditar({ req, acao: 'documento.aceito', entidade: 'SolicitacaoDocumento', entidadeId: id, empresaId: sol.empresaId, antes: { status: sol.status }, depois: { status: 'ACEITO', recebidoForaPortal } }, tx);
+    return true;
   });
+  if (!valeu) return conferirAnaliseRepetida(id, usuarioId, { status: 'ACEITO' });
   emitir('documento.analisado', { solicitacaoId: id, empresaId: sol.empresaId, rotinaId: sol.rotinaCompetenciaId, resultado: 'ACEITO' });
 }
 
-export async function solicitarComplemento(req: Request, id: string, motivo: string) {
+/** `documentoAceito` (D352): quem pede viu o documento já aceito e quer o complemento mesmo assim; sem isso, aceito é 409. */
+export async function solicitarComplemento(req: Request, id: string, motivo: string, documentoAceito = false) {
   const sol = await carregarSolicitacaoOperavel(req, id);
-  if (!['EM_ANALISE', 'ACEITO'].includes(sol.status)) throw erro.regra('Só é possível pedir complemento de documentos já enviados.');
   const usuarioId = req.auth!.usuario.id;
-  await prisma.$transaction(async (tx) => {
-    await tx.solicitacaoDocumento.update({ where: { id }, data: { status: 'COMPLEMENTO_SOLICITADO', motivoRecusa: motivo, analisadoPorId: usuarioId, analisadoEm: new Date() } });
+  if (sol.status === 'COMPLEMENTO_SOLICITADO' || (sol.status === 'ACEITO' && !documentoAceito)) {
+    return conferirAnaliseRepetida(id, usuarioId, { status: 'COMPLEMENTO_SOLICITADO', motivo });
+  }
+  if (!['EM_ANALISE', 'ACEITO'].includes(sol.status)) throw erro.regra('Só é possível pedir complemento de documentos já enviados.');
+  const valeu = await prisma.$transaction(async (tx) => {
+    // D352 — só grava se ninguém analisou depois da leitura acima
+    const { count } = await tx.solicitacaoDocumento.updateMany({
+      where: { id, status: sol.status },
+      data: { status: 'COMPLEMENTO_SOLICITADO', motivoRecusa: motivo, analisadoPorId: usuarioId, analisadoEm: new Date() },
+    });
+    if (count === 0) return false;
     await reavaliarRotina(tx, sol.rotinaCompetenciaId, usuarioId, req, { reabrirParaCliente: sol.obrigatorio });
     await auditar({ req, acao: 'documento.complemento_solicitado', entidade: 'SolicitacaoDocumento', entidadeId: id, empresaId: sol.empresaId, antes: { status: sol.status }, depois: { status: 'COMPLEMENTO_SOLICITADO', motivo } }, tx);
+    return true;
   });
+  if (!valeu) return conferirAnaliseRepetida(id, usuarioId, { status: 'COMPLEMENTO_SOLICITADO', motivo });
   emitir('documento.analisado', { solicitacaoId: id, empresaId: sol.empresaId, rotinaId: sol.rotinaCompetenciaId, resultado: 'COMPLEMENTO_SOLICITADO' });
   const rc = sol.rotinaCompetencia;
   await notificar(await usuariosClienteComCapacidade(sol.empresaId, 'documento.enviar'), {

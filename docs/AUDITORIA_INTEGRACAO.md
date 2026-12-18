@@ -44,7 +44,7 @@ As decisões do T.I. estão em `DECISOES.md`, a partir da D345. Cada crítico co
 | GN1 | **Corrigido.** "Guia vence" fica no calendário até o pagamento ser informado | D349 | `calendarioGuia` |
 | E-21 | **Corrigido.** O lembrete vai só para guias publicadas e não pagas | D350 | `lembreteVencimento` |
 | A-9 | **Corrigido.** O cliente vê um prazo só: o do pedido e, sem ele, a data da rotina, no Início, na rotina, em Documentos, no calendário e no lembrete | D351 | `prazoCliente` (vitest); roteiro e2e 59 |
-| A-1 / E-27 / D-23 | Em correção | — | — |
+| A-1 / E-27 / D-23 | **Corrigido.** Só a primeira análise vale; a segunda recebe 409 "Este documento já foi analisado por <nome>", e a tela recarrega. Clique duplo não repete auditoria nem aviso | D352 | `analiseConcorrente` (vitest); roteiro e2e 60 |
 | DN2 | **Corrigido.** "Aplicar nas rotinas abertas" e as rotinas da empresa são só do Administrador: 403 para o Gestor, antes de gravar. Ele continua editando o cadastro | D353 | `perfilGestor` e `pedirDocumentosPortal`; roteiros e2e 24 e 42 |
 | D-25 | Em correção | — | — |
 

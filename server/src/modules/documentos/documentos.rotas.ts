@@ -69,8 +69,11 @@ rotasDocumentosInterno.post('/solicitacoes/:id/aceitar', requireCap('documento.a
 });
 
 rotasDocumentosInterno.post('/solicitacoes/:id/complemento', requireCap('documento.analisar'), async (req, res) => {
-  const { motivo } = validar(z.object({ motivo: z.string().trim().min(5, 'Explique ao cliente o que precisa ser enviado').max(1000) }), req.body);
-  await docs.solicitarComplemento(req, String(req.params.id), motivo);
+  const { motivo, documentoAceito } = validar(
+    z.object({ motivo: z.string().trim().min(5, 'Explique ao cliente o que precisa ser enviado').max(1000), documentoAceito: z.boolean().optional().default(false) }),
+    req.body,
+  );
+  await docs.solicitarComplemento(req, String(req.params.id), motivo, documentoAceito);
   res.json({ ok: true });
 });
 

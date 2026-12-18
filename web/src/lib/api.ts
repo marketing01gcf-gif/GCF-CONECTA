@@ -69,6 +69,9 @@ async function executar<T>(caminho: string, op: Opcoes, tentativa = 0): Promise<
 }
 
 /** 401 de sessão expirada fora das telas de login → leva ao login (inclusive no meio de um envio de arquivo). */
+/** D352 — o documento já foi analisado (por outra pessoa ou em outra aba): a tela está desatualizada e precisa recarregar. */
+export const documentoJaAnalisado = (e: unknown) => e instanceof ErroApi && e.codigo === 'DOCUMENTO_JA_ANALISADO';
+
 function avisarSessaoExpirada(status: number, codigo: string | undefined, caminho: string) {
   if (status === 401 && ['SESSAO_EXPIRADA', 'NAO_AUTENTICADO'].includes(codigo ?? '') && !caminho.startsWith('/auth/')) {
     window.dispatchEvent(new CustomEvent(EVENTO_SESSAO_EXPIRADA, { detail: codigo }));
