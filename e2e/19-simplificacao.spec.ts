@@ -5,7 +5,7 @@ import { buscarEmpresa, dispensarAvisosAoEntrar, entrar, print } from './apoio';
 /**
  * Simplificação depois da revisão do sistema (dados SINTÉTICOS do seed):
  *  1. o Fiscal não tem "Acessos de clientes" nem "Usuários" (menu e servidor);
- *  2. "Redefinir senha" (Gestor e Administrador): senha temporária mostrada uma vez, troca obrigatória no próximo acesso;
+ *  2. "Redefinir senha" (só o Administrador, D601): senha temporária mostrada uma vez, troca obrigatória no próximo acesso;
  *  3. cabeçalho com nome · perfil; Gestora entra na "Gestão do escritório", Fiscal na "Minha carteira";
  *  4. menu por seções; telas únicas "Importar" e "Conferência" com abas;
  *  7. rolagem: abas sem barra vertical (a barrinha ↑↓ em "Acessos de clientes").
@@ -148,7 +148,7 @@ test.describe.serial('Simplificação — perfis, menu, telas únicas e redefini
     await print(page, '249-acessos-de-clientes-abas');
   });
 
-  test('Redefinir senha: Gestora gera a senha temporária (uma vez, com Copiar); a pessoa troca no próximo acesso', async ({ page }) => {
+  test('Redefinir senha: o Administrador gera a senha temporária (uma vez, com Copiar); a pessoa troca no próximo acesso', async ({ page }) => {
     test.setTimeout(120_000);
     const email = 'fiscal.temporaria@gcf.local';
     // Pessoa nova (não mexe nos usuários do seed usados pelos outros testes)
@@ -156,17 +156,23 @@ test.describe.serial('Simplificação — perfis, menu, telas únicas e redefini
     const criado = await page.request.post('/api/interno/usuarios', { headers: { 'X-CSRF-Token': await csrf(page) }, data: { nome: 'Fiscal Temporária', email, perfilInterno: 'FISCAL' } });
     expect([201, 409]).toContain(criado.status());
 
+    // D601: a Gestora vê a lista, sem o botão em ninguém
+    await page.context().clearCookies();
+    await entrar(page, 'gestor@gcf.local');
+    await page.goto('/interno/usuarios');
+    const busca = page.getByPlaceholder('Buscar por nome ou e-mail');
+    await busca.fill(email);
+    await expect(page.getByRole('row').filter({ hasText: email })).toBeVisible();
+    await expect(page.getByTestId('redefinir-senha')).toHaveCount(0);
+
     await page.context().clearCookies();
     await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
-    await entrar(page, 'gestor@gcf.local');
+    await entrar(page, 'admin@gcf.local');
     await page.getByTestId('menu-principal').getByRole('link', { name: 'Usuários', exact: true }).click();
-    const busca = page.getByPlaceholder('Buscar por nome ou e-mail');
-    // Gestora não redefine a senha de Administrador, de outro Gestor nem a própria
-    for (const fora of ['admin@gcf.local', 'gestor@gcf.local']) {
-      await busca.fill(fora);
-      await expect(page.getByRole('row').filter({ hasText: fora })).toBeVisible();
-      await expect(page.getByRole('row').filter({ hasText: fora }).getByTestId('redefinir-senha')).toHaveCount(0);
-    }
+    // Ninguém redefine a própria senha por aqui (é em "Meu perfil")
+    await busca.fill('admin@gcf.local');
+    await expect(page.getByRole('row').filter({ hasText: 'admin@gcf.local' })).toBeVisible();
+    await expect(page.getByRole('row').filter({ hasText: 'admin@gcf.local' }).getByTestId('redefinir-senha')).toHaveCount(0);
     await busca.fill(email);
     const linha = page.getByRole('row').filter({ hasText: email });
     await expect(linha).toBeVisible();

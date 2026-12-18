@@ -32,7 +32,7 @@ export function Usuarios() {
     <>
       <CabecalhoPagina
         titulo="Usuários"
-        acoes={tem('usuario.gerenciar') && <Botao icone={<Plus className="h-4 w-4" />} onClick={() => setNovo(true)}>Novo usuário interno</Botao>}
+        acoes={(tem('usuario.gerenciar') || tem('usuario.criarFiscal')) && <Botao icone={<Plus className="h-4 w-4" />} onClick={() => setNovo(true)}>{tem('usuario.gerenciar') ? 'Novo usuário interno' : 'Novo fiscal'}</Botao>}
       />
       <Abas abas={[{ id: 'INTERNO', rotulo: 'Equipe GCF' }, { id: 'EXTERNO', rotulo: 'Clientes' }]} ativa={tipo} aoMudar={(t) => { setTipo(t); setPagina(1); }} />
       <div className="relative mb-3 max-w-md">
@@ -113,6 +113,8 @@ function LinkUnico({ link }: { link: string }) {
 }
 
 function ModalNovoUsuario({ aoFechar }: { aoFechar: () => void }) {
+  // D603 — o Supervisor só adiciona gente do perfil Fiscal: sem a escolha do perfil
+  const escolhePerfil = useAuth().tem('usuario.gerenciar');
   const [f, setF] = useState({ nome: '', email: '', telefone: '', perfilInterno: 'FISCAL' as PerfilInterno });
   const [link, setLink] = useState<string | null | undefined>(undefined);
   const qc = useQueryClient();
@@ -138,13 +140,19 @@ function ModalNovoUsuario({ aoFechar }: { aoFechar: () => void }) {
           <Campo rotulo="Nome" value={f.nome} onChange={(e) => setF({ ...f, nome: e.target.value })} obrigatorio />
           <Campo rotulo="E-mail" type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} obrigatorio />
           <Campo rotulo="Telefone" value={f.telefone} onChange={(e) => setF({ ...f, telefone: e.target.value })} />
-          <CampoSelect rotulo="Perfil" value={f.perfilInterno} onChange={(e) => setF({ ...f, perfilInterno: e.target.value as PerfilInterno })}>
-            {PERFIS_INTERNOS.map((p) => (
-              <option key={p} value={p}>
-                {ROTULO_PERFIL_INTERNO[p]}
-              </option>
-            ))}
-          </CampoSelect>
+          {escolhePerfil ? (
+            <CampoSelect rotulo="Perfil" value={f.perfilInterno} onChange={(e) => setF({ ...f, perfilInterno: e.target.value as PerfilInterno })}>
+              {PERFIS_INTERNOS.map((p) => (
+                <option key={p} value={p}>
+                  {ROTULO_PERFIL_INTERNO[p]}
+                </option>
+              ))}
+            </CampoSelect>
+          ) : (
+            <p className="text-sm text-texto" data-testid="perfil-fixo">
+              Perfil: <strong>Fiscal</strong>. <span className="text-texto-secundario">Os outros perfis são com o Administrador.</span>
+            </p>
+          )}
           <p className="text-xs text-texto-secundario">O usuário receberá um link para definir a própria senha (válido por 72 horas).</p>
         </div>
       )}

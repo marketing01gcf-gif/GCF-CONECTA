@@ -291,7 +291,8 @@ test.describe('Gestor no celular — como um aplicativo', () => {
   });
 
   test('Empresas: as caixas de seleção só aparecem no "Selecionar", e a barra de selecionadas acompanha a rolagem', async ({ browser }) => {
-    const page = await abrirNoCelular(browser, 390, 844);
+    // D605: marcar empresas serve para distribuir a carteira, que é do Administrador (mesmo desenho de celular)
+    const page = await abrirNoCelular(browser, 390, 844, 'admin@gcf.local');
     await page.goto('/interno/empresas');
     await esperarCarregar(page);
     const caixas = page.getByRole('checkbox', { name: /^Selecionar / });
@@ -305,7 +306,7 @@ test.describe('Gestor no celular — como um aplicativo', () => {
     await page.evaluate('window.scrollTo(0, 1500)');
     // Presa logo abaixo do topo (3.5rem + 0.5rem)
     await expect.poll(async () => Math.round((await barra.boundingBox())!.y)).toBe(64);
-    await printDaTela(page, '396-gestor-celular-empresas-selecionando');
+    await printDaTela(page, '396-admin-celular-empresas-selecionando');
     await page.getByTestId('cancelar-selecao').tap();
     await expect(caixas).toHaveCount(0);
     await expect(barra).toHaveCount(0);

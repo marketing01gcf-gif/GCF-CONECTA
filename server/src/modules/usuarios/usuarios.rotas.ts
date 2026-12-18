@@ -30,7 +30,8 @@ rotasUsuarios.get('/usuarios/:id', requireCap('usuario.visualizar'), async (req,
   res.json(await usuarios.detalharUsuario(String(req.params.id)));
 });
 
-rotasUsuarios.post('/usuarios', requireCap('usuario.gerenciar'), async (req, res) => {
+// D603 — o Administrador cria qualquer perfil; o Supervisor, só Fiscal (regra no serviço)
+rotasUsuarios.post('/usuarios', requireCap('usuario.gerenciar', 'usuario.criarFiscal'), async (req, res) => {
   const dados = validar(
     z.object({
       nome: z.string().trim().min(3).max(120),
@@ -58,7 +59,7 @@ rotasUsuarios.patch('/usuarios/:id', requireCap('usuario.gerenciar'), async (req
 });
 
 // Item 2 — "Redefinir senha": senha temporária gerada (volta UMA vez nesta resposta) ou digitada; troca obrigatória no
-// próximo acesso. Gestor: só Fiscais e clientes; ninguém para si mesmo (regras no serviço).
+// próximo acesso. Só o Administrador (D601), e nunca para si mesmo (regra no serviço).
 rotasUsuarios.post('/usuarios/:id/senha-temporaria', requireCap('usuario.redefinirSenha'), async (req, res) => {
   const dados = validar(
     z.discriminatedUnion('modo', [

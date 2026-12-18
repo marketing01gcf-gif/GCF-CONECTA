@@ -22,13 +22,11 @@ export interface AlvoSenha {
 
 /**
  * Espelha as regras do servidor (POST /interno/usuarios/:id/senha-temporaria) só para mostrar ou esconder o botão:
- * Gestor e Administrador; ninguém para si mesmo (usa "Meu perfil"); o Gestor só para Fiscais e clientes.
+ * só o Administrador (D601), e nunca para si mesmo (usa "Meu perfil").
  */
-export function podeRedefinirSenha(sessao: Sessao | null, alvo: Pick<AlvoSenha, 'id' | 'tipo' | 'perfilInterno'>): boolean {
+export function podeRedefinirSenha(sessao: Sessao | null, alvo: Pick<AlvoSenha, 'id'>): boolean {
   if (!sessao || sessao.usuario.tipo !== 'INTERNO' || !sessao.capacidades.includes('usuario.redefinirSenha')) return false;
-  if (sessao.usuario.id === alvo.id) return false;
-  if (sessao.usuario.perfilInterno === 'ADMIN') return true;
-  return alvo.tipo === 'EXTERNO' || alvo.perfilInterno === 'FISCAL';
+  return sessao.usuario.id !== alvo.id;
 }
 
 /** Botão "Redefinir senha" + janela. Some quando quem está logado não pode redefinir a senha desta pessoa. */

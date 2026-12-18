@@ -61,7 +61,7 @@ test.describe('Gestor — telas simplificadas', () => {
         expect.soft(await sobraLateral(page), `${endereco}, com tudo aberto: rolagem lateral`).toBeLessThanOrEqual(0);
       }
     };
-    await varrer(['/interno/gestao', '/interno/painel', '/interno/empresas', '/interno/importar?aba=empresas', '/notificacoes', `/interno/rotinas/${rotinaId}`, `/interno/empresas/${empresaId}`, '/interno/calendario', '/interno/indicadores']);
+    await varrer(['/interno/gestao', '/interno/painel', '/interno/empresas', '/notificacoes', `/interno/rotinas/${rotinaId}`, `/interno/empresas/${empresaId}`, '/interno/calendario', '/interno/indicadores']);
     // A tabela de empresas vira lista de cartões (o cabeçalho da tabela some)
     await page.goto('/interno/empresas');
     await expect(page.getByTestId('numero-empresa').first()).toBeVisible();
@@ -79,6 +79,7 @@ test.describe('Gestor — telas simplificadas', () => {
       '/interno/importar?aba=documentos',
       '/interno/importar?aba=demandas',
       '/interno/importar?aba=sem-movimento',
+      '/interno/importar?aba=empresas',
       '/interno/divergencias',
       '/interno/conferencia?aba=guias',
       '/interno/conferencia?aba=documentos',
@@ -268,7 +269,7 @@ test.describe('Gestor — telas simplificadas', () => {
       await esperarTela(page);
       await expect(page.locator('[data-testid^="ver-mais-"]'), endereco).toHaveCount(0);
     }
-    // A Gestão é só do Gestor e do Administrador
+    // A Gestão é do Gestor, do Supervisor e do Administrador: o Fiscal volta para as atividades dele
     await page.goto('/interno/gestao');
     await expect(page).toHaveURL(/\/interno\/minha-carteira$/);
   });

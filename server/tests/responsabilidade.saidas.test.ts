@@ -32,20 +32,20 @@ describe('Conflito de responsabilidade: manter, reorganizar ou continuar mesmo a
     gestor = await logar('gestor@gcf.test');
   });
 
-  it('o alerta traz os grupos atingidos e o que cada perfil pode escolher', async () => {
-    const r = await gestor.patch(`/api/interno/empresas/${ids.alfa}`, { responsavelFiscalId: ids.bruno });
+  it('o alerta traz os grupos atingidos e o que o Administrador pode escolher; a Gestora recebe 403 (D601)', async () => {
+    // D601 — a Gestora só consulta: nem chega ao alerta
+    expect((await gestor.patch(`/api/interno/empresas/${ids.alfa}`, { responsavelFiscalId: ids.bruno })).status).toBe(403);
+    const r = await admin.patch(`/api/interno/empresas/${ids.alfa}`, { responsavelFiscalId: ids.bruno });
     expect(r.status).toBe(409);
     expect(r.body.codigo).toBe('CONFLITO_RESPONSABILIDADE');
-    expect(r.body.detalhes).toMatchObject({ podeConfirmar: false, podeReorganizar: true });
+    expect(r.body.detalhes).toMatchObject({ podeConfirmar: true, podeReorganizar: true });
     expect(r.body.detalhes.grupos).toEqual([
       { grupo: { id: ids.grupo, nome: 'Grupo Saídas' }, atual: { id: ids.ana, nome: 'Ana' }, proposto: { id: ids.bruno, nome: 'Bruno' }, empresas: 3, excecoes: 1 },
     ]);
-    const a = await admin.patch(`/api/interno/empresas/${ids.alfa}`, { responsavelFiscalId: ids.bruno });
-    expect(a.body.detalhes).toMatchObject({ podeConfirmar: true, podeReorganizar: true });
   });
 
   it('1. manter o grupo com o fiscal atual: a troca é cancelada, o resto da ficha é salvo e tudo fica registrado', async () => {
-    const r = await gestor.patch(`/api/interno/empresas/${ids.alfa}`, { responsavelFiscalId: ids.bruno, nomeFantasia: 'Alfa Nova', resolucaoConflito: 'MANTER' });
+    const r = await admin.patch(`/api/interno/empresas/${ids.alfa}`, { responsavelFiscalId: ids.bruno, nomeFantasia: 'Alfa Nova', resolucaoConflito: 'MANTER' });
     expect(r.status).toBe(200);
     expect(await empresa(ids.alfa)).toMatchObject({ responsavelFiscalId: ids.ana, nomeFantasia: 'Alfa Nova', responsavelExcecao: false });
     expect((await grupo()).responsavelFiscalId).toBe(ids.ana);
@@ -63,18 +63,17 @@ describe('Conflito de responsabilidade: manter, reorganizar ou continuar mesmo a
     expect(JSON.parse(audit.depois!)).toMatchObject({ origem: 'FICHA', responsavelGrupoId: ids.ana, propostoId: ids.bruno });
   });
 
-  it('3. continuar mesmo assim continua exclusivo do Administrador, com motivo; reorganizar exige motivo', async () => {
+  it('3. continuar mesmo assim é exclusivo do Administrador; reorganizar exige motivo', async () => {
     const r = await gestor.patch(`/api/interno/empresas/${ids.alfa}`, { responsavelFiscalId: ids.bruno, resolucaoConflito: 'EXCECAO', motivoResolucao: 'Tentativa da gestora' });
     expect(r.status).toBe(403);
-    expect(r.body.codigo).toBe('DIVISAO_NAO_AUTORIZADA');
-    const semMotivo = await gestor.patch(`/api/interno/empresas/${ids.alfa}`, { responsavelFiscalId: ids.bruno, resolucaoConflito: 'REORGANIZAR' });
+    const semMotivo = await admin.patch(`/api/interno/empresas/${ids.alfa}`, { responsavelFiscalId: ids.bruno, resolucaoConflito: 'REORGANIZAR' });
     expect(semMotivo.status).toBe(400);
     expect(semMotivo.body.erro).toContain('motivo da reorganização');
     expect((await empresa(ids.alfa)).responsavelFiscalId).toBe(ids.ana);
   });
 
   it('redistribuição + manter: só as empresas em conflito ficam como estão', async () => {
-    const r = await gestor.post('/api/interno/carteira/redistribuir', { empresaIds: [ids.beta, ids.fora], responsavelId: ids.bruno, resolucaoConflito: 'MANTER' });
+    const r = await admin.post('/api/interno/carteira/redistribuir', { empresaIds: [ids.beta, ids.fora], responsavelId: ids.bruno, resolucaoConflito: 'MANTER' });
     expect(r.status).toBe(200);
     expect(r.body).toMatchObject({ atualizadas: 1, mantidas: 1, divisoesAutorizadas: 0, gruposReorganizados: 0 });
     expect((await empresa(ids.beta)).responsavelFiscalId).toBe(ids.ana);
@@ -84,7 +83,7 @@ describe('Conflito de responsabilidade: manter, reorganizar ou continuar mesmo a
 
   it('2. reorganizar o grupo: o grupo inteiro passa para o novo fiscal, com motivo, e as exceções deixam de existir', async () => {
     const motivo = 'Bruno assume a carteira do grupo inteiro';
-    const r = await gestor.patch(`/api/interno/empresas/${ids.alfa}`, { responsavelFiscalId: ids.bruno, resolucaoConflito: 'REORGANIZAR', motivoResolucao: motivo });
+    const r = await admin.patch(`/api/interno/empresas/${ids.alfa}`, { responsavelFiscalId: ids.bruno, resolucaoConflito: 'REORGANIZAR', motivoResolucao: motivo });
     expect(r.status).toBe(200);
     expect((await grupo()).responsavelFiscalId).toBe(ids.bruno);
     for (const id of [ids.alfa, ids.beta, ids.gama]) {
@@ -113,18 +112,18 @@ describe('Conflito de responsabilidade: manter, reorganizar ou continuar mesmo a
   });
 
   it('responsável do grupo: manter cancela a troca; reorganizar aplica a todas e desfaz a exceção', async () => {
-    const conflito = await gestor.put(`/api/interno/grupos/${ids.grupo}/responsavel`, { responsavelFiscalId: ids.ana });
+    const conflito = await admin.put(`/api/interno/grupos/${ids.grupo}/responsavel`, { responsavelFiscalId: ids.ana });
     expect(conflito.status).toBe(409);
     expect(conflito.body.detalhes.grupos[0]).toMatchObject({ atual: { nome: 'Bruno' }, proposto: { nome: 'Ana' }, excecoes: 1 });
 
-    const manter = await gestor.put(`/api/interno/grupos/${ids.grupo}/responsavel`, { responsavelFiscalId: ids.ana, resolucaoConflito: 'MANTER' });
+    const manter = await admin.put(`/api/interno/grupos/${ids.grupo}/responsavel`, { responsavelFiscalId: ids.ana, resolucaoConflito: 'MANTER' });
     expect(manter.status).toBe(200);
     expect(manter.body).toMatchObject({ mantido: true, atualizado: false });
     expect((await grupo()).responsavelFiscalId).toBe(ids.bruno);
     const linhaGrupo = await prisma.historicoResponsabilidade.findFirstOrThrow({ where: { grupoId: ids.grupo, alvo: 'GRUPO', decisao: 'MANTIDO' } });
     expect(linhaGrupo).toMatchObject({ anteriorId: ids.bruno, novoId: ids.bruno, motivo: 'Troca do responsável do grupo para Ana cancelada: o Grupo Saídas continua com Bruno.' });
 
-    const reorg = await gestor.put(`/api/interno/grupos/${ids.grupo}/responsavel`, { responsavelFiscalId: ids.ana, resolucaoConflito: 'REORGANIZAR', motivoResolucao: 'Ana volta a cuidar do grupo todo' });
+    const reorg = await admin.put(`/api/interno/grupos/${ids.grupo}/responsavel`, { responsavelFiscalId: ids.ana, resolucaoConflito: 'REORGANIZAR', motivoResolucao: 'Ana volta a cuidar do grupo todo' });
     expect(reorg.status).toBe(200);
     expect(reorg.body).toMatchObject({ reorganizado: true, empresasAtualizadas: 3 });
     expect((await grupo()).responsavelFiscalId).toBe(ids.ana);
@@ -133,18 +132,18 @@ describe('Conflito de responsabilidade: manter, reorganizar ou continuar mesmo a
   });
 
   it('reorganizar fica indisponível quando não há para quem transferir o grupo', async () => {
-    const r = await gestor.post('/api/interno/carteira/redistribuir', { empresaIds: [ids.alfa], responsavelId: null });
+    const r = await admin.post('/api/interno/carteira/redistribuir', { empresaIds: [ids.alfa], responsavelId: null });
     expect(r.status).toBe(409);
     expect(r.body.detalhes.podeReorganizar).toBe(false);
     expect(r.body.detalhes.motivoSemReorganizar).toContain('sem responsável');
-    const tentar = await gestor.post('/api/interno/carteira/redistribuir', { empresaIds: [ids.alfa], responsavelId: null, resolucaoConflito: 'REORGANIZAR', motivoResolucao: 'Sem responsável por enquanto' });
+    const tentar = await admin.post('/api/interno/carteira/redistribuir', { empresaIds: [ids.alfa], responsavelId: null, resolucaoConflito: 'REORGANIZAR', motivoResolucao: 'Sem responsável por enquanto' });
     expect(tentar.status).toBe(422);
     expect(tentar.body.codigo).toBe('REORGANIZACAO_NAO_PERMITIDA');
     expect((await empresa(ids.alfa)).responsavelFiscalId).toBe(ids.ana);
   });
 
   it('cadastro + manter: a empresa nova segue o fiscal atual do grupo', async () => {
-    const r = await gestor.post('/api/interno/empresas', {
+    const r = await admin.post('/api/interno/empresas', {
       razaoSocial: 'Delta Ltda',
       cnpj: cnpjTeste(),
       regime: 'SIMPLES_NACIONAL',
@@ -165,7 +164,7 @@ describe('Conflito de responsabilidade: manter, reorganizar ou continuar mesmo a
   });
 
   it('grupo (API): manter deixa a empresa em conflito fora; reorganizar leva o grupo para o fiscal dela', async () => {
-    const manter = await gestor.patch(`/api/interno/grupos/${ids.grupo}`, {
+    const manter = await admin.patch(`/api/interno/grupos/${ids.grupo}`, {
       nome: 'Grupo Saídas',
       empresaIds: [ids.alfa, ids.beta, ids.gama, ids.fora],
       resolucaoConflito: 'MANTER',
@@ -177,7 +176,7 @@ describe('Conflito de responsabilidade: manter, reorganizar ou continuar mesmo a
     // Épsilon entra junto, já com o fiscal atual do grupo (sem conflito): também acompanha a reorganização
     const epsilon = (await criarEmpresa({ razaoSocial: 'Épsilon Ltda', responsavelFiscalId: ids.ana })).id;
     const delta = (await prisma.empresa.findFirstOrThrow({ where: { razaoSocial: 'Delta Ltda' } })).id;
-    const reorg = await gestor.patch(`/api/interno/grupos/${ids.grupo}`, {
+    const reorg = await admin.patch(`/api/interno/grupos/${ids.grupo}`, {
       nome: 'Grupo Saídas',
       empresaIds: [ids.alfa, ids.beta, ids.gama, delta, ids.fora, epsilon],
       resolucaoConflito: 'REORGANIZAR',

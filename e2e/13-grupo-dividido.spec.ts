@@ -10,8 +10,9 @@ import { abrirFichaEmpresa, abrirVerMais, entrar, print } from './apoio';
 const GRUPO = 'Grupo Exemplo Participações';
 
 test.describe.serial('8.5 — Grupo dividido: manter, reorganizar ou continuar mesmo assim', () => {
-  test('gestor: manter o grupo com o fiscal atual cancela a troca e fica no histórico', async ({ page }) => {
-    await entrar(page, 'gestor@gcf.local');
+  // D605: distribuir as carteiras é do Administrador (antes, a Gestora também distribuía)
+  test('admin: manter o grupo com o fiscal atual cancela a troca e fica no histórico', async ({ page }) => {
+    await entrar(page, 'admin@gcf.local');
     await abrirFichaEmpresa(page, 'Alfa', 'Empresa Alfa Comércio Ltda');
     await page.getByRole('button', { name: 'Editar' }).click();
     await page.getByLabel('Responsável fiscal').selectOption({ label: 'Bruno Fiscal' });
@@ -21,9 +22,9 @@ test.describe.serial('8.5 — Grupo dividido: manter, reorganizar ou continuar m
     await expect(modal.getByText('O que deseja fazer?')).toBeVisible();
     await expect(modal.getByTestId('saida-manter')).toContainText(`O ${GRUPO} continua com Ana Fiscal.`);
     await expect(modal.getByTestId('saida-reorganizar')).toContainText(`Todo o ${GRUPO} passa para Bruno Fiscal`);
-    await expect(modal.getByRole('radio', { name: /Continuar mesmo assim/ })).toBeDisabled();
+    await expect(modal.getByRole('radio', { name: /Continuar mesmo assim/ })).toBeEnabled();
     await expect(modal.getByRole('button', { name: 'Escolha uma opção' })).toBeDisabled();
-    await print(page, '160-grupo-dividido-tres-saidas-gestor');
+    await print(page, '160-grupo-dividido-tres-saidas-na-empresa');
 
     await modal.getByRole('radio', { name: /Manter o grupo com o fiscal atual/ }).check();
     await expect(modal.getByLabel(/Motivo/)).toHaveCount(0);
@@ -34,13 +35,13 @@ test.describe.serial('8.5 — Grupo dividido: manter, reorganizar ou continuar m
     await abrirVerMais(page, 'ficha-responsabilidade'); // D306: histórico recolhido na ficha
     const linha = page.getByRole('row', { name: /Grupo mantido/ });
     await expect(linha).toContainText(`Troca para Bruno Fiscal cancelada: o ${GRUPO} continua com Ana Fiscal.`);
-    await expect(linha).toContainText('Gabriela Gestora');
+    await expect(linha).toContainText('Administrador GCF');
     await print(page, '161-grupo-dividido-manter-historico');
   });
 
-  test('gestor: reorganizar o grupo leva o grupo inteiro para o novo fiscal e desfaz as exceções', async ({ page }) => {
+  test('admin: reorganizar o grupo leva o grupo inteiro para o novo fiscal e desfaz as exceções', async ({ page }) => {
     const motivo = 'Bruno passa a responder por todo o grupo a partir de dezembro (teste)';
-    await entrar(page, 'gestor@gcf.local');
+    await entrar(page, 'admin@gcf.local');
     await abrirFichaEmpresa(page, 'Alfa', 'Empresa Alfa Comércio Ltda');
     await page.getByRole('button', { name: 'Editar' }).click();
     await page.getByLabel('Responsável fiscal').selectOption({ label: 'Bruno Fiscal' });

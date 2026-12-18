@@ -5,17 +5,18 @@ import { cx } from './ui';
 
 /**
  * D296 — área do Gestor mais simples. As telas são as mesmas do Fiscal (Painel, Empresas, Rotina...), então quem decide
- * a versão enxuta é o perfil: Gestor e Administrador, que usam as mesmas telas do escritório. Fiscal e cliente não mudam.
+ * a versão enxuta é o perfil: Gestor, Supervisor (D602) e Administrador, que usam as mesmas telas do escritório. Fiscal e
+ * cliente não mudam.
  */
 export function useGestao() {
   const { sessao } = useAuth();
   const perfil = sessao?.usuario.perfilInterno;
-  return perfil === 'GESTOR' || perfil === 'ADMIN';
+  return perfil === 'GESTOR' || perfil === 'SUPERVISOR' || perfil === 'ADMIN';
 }
 
 /**
- * D319 — só o Gestor (sem o Administrador): acompanha e decide, não opera. Serve para os textos e para as telas que são
- * do Administrador e do Fiscal; botões e links de operação continuam decididos pela permissão (`tem`).
+ * D319 e D601 — só o Gestor (sem o Administrador): acompanha, não opera nem cadastra. Serve para os textos e para as telas
+ * que são do Administrador, do Supervisor e do Fiscal; botões e links de operação continuam decididos pela permissão (`tem`).
  */
 export function usePerfilGestor() {
   return useAuth().sessao?.usuario.perfilInterno === 'GESTOR';

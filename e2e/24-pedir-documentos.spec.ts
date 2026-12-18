@@ -21,19 +21,12 @@ async function etapasDoCliente(page: Page) {
 }
 
 test.describe.serial('Pedir documentos ao cliente pelo portal (liga/desliga)', () => {
-  test('D353 — a Gestora edita o cadastro, mas não vê "Aplicar nas rotinas em aberto"', async ({ page }) => {
+  test('D601 — a Gestora vê a ficha, sem editar o cadastro: quem desliga é o Administrador', async ({ page }) => {
     await entrar(page, 'gestor@gcf.local');
     await abrirFichaEmpresa(page, 'Farmácia', 'Farmácia São Francisco Ltda');
-    await page.getByRole('button', { name: 'Editar' }).first().click();
-    const modal = page.getByRole('dialog');
-    await modal.getByLabel('Pedir documentos ao cliente pelo portal').uncheck();
-    await expect(modal.getByTestId('pergunta-rotinas-abertas')).toHaveCount(0);
-    await expect(modal.getByTestId('aplicar-so-administrador')).toContainText('Aplicar nas rotinas em aberto é com o Administrador');
-    await expect(modal.getByRole('button', { name: 'Salvar' })).toBeEnabled();
-    await print(page, '425-gestora-sem-aplicar-rotinas-abertas');
-    // Fecha sem salvar: quem desliga e aplica, no próximo passo, é o Administrador
-    await modal.getByRole('button', { name: 'Cancelar' }).click();
-    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByTestId('cabecalho-empresa')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Editar' })).toHaveCount(0);
+    await print(page, '425-gestora-ficha-sem-editar');
   });
 
   test('Administrador desliga na edição da empresa: a tela pergunta se aplica às rotinas em aberto', async ({ page }) => {

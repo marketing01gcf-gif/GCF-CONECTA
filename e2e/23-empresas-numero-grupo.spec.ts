@@ -50,7 +50,7 @@ test.describe.serial('Empresas: número da empresa e filtro por grupo', () => {
   });
 
   test('cadastro: "Número da empresa" é único; salvo, aparece na lista e na busca', async ({ page }) => {
-    await entrar(page, 'gestor@gcf.local');
+    await entrar(page, 'admin@gcf.local');
     await page.goto('/interno/empresas');
     await page.getByRole('button', { name: 'Nova empresa' }).click();
     const modal = page.getByRole('dialog');

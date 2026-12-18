@@ -27,7 +27,7 @@ async function urgencias(linhas: Locator) {
   return textos.map(([situacao, vencimento]) => {
     const m = /(hoje)|(em|há) (\d+) dias?/.exec(vencimento);
     return {
-      faixa: /\d+ atrasadas?/.test(situacao) ? 0 : /conclu|Sem rotinas/.test(situacao) ? 2 : 1,
+      faixa: /\d+ atrasadas?/.test(situacao) ? 0 : /com guia disponível|Sem rotinas/.test(situacao) ? 2 : 1,
       dias: !m ? null : m[1] ? 0 : Number(m[3]) * (m[2] === 'há' ? -1 : 1),
     };
   });
@@ -226,11 +226,11 @@ test.describe('Visual azul (D326, D327 e D329)', () => {
 
     await varrer(GESTOR, async (p) => {
       const r = await primeiraRotina(p);
-      return ['/interno/gestao', '/interno/painel', '/interno/empresas', `/interno/empresas/${r.empresa.id}`, `/interno/rotinas/${r.id}`, '/interno/grupos', '/interno/calendario', '/interno/indicadores', '/interno/importar', '/interno/usuarios', '/interno/vinculos', '/interno/auditoria', '/notificacoes', '/perfil'];
+      return ['/interno/gestao', '/interno/painel', '/interno/empresas', `/interno/empresas/${r.empresa.id}`, `/interno/rotinas/${r.id}`, '/interno/grupos', '/interno/calendario', '/interno/indicadores', '/interno/usuarios', '/interno/vinculos', '/interno/auditoria', '/notificacoes', '/perfil'];
     });
     await varrer(ADMIN, async (p) => {
       const r = await primeiraRotina(p);
-      return [`/interno/rotinas/${r.id}`, '/interno/minha-carteira', '/interno/documentos', '/interno/divergencias', '/interno/conferencia', '/interno/rotinas', '/interno/competencias', '/interno/tipos-documento', '/interno/padroes-documento', '/interno/configuracoes', '/interno/feriados', '/saude'];
+      return [`/interno/rotinas/${r.id}`, '/interno/minha-carteira', '/interno/documentos', '/interno/divergencias', '/interno/conferencia', '/interno/importar', '/interno/rotinas', '/interno/competencias', '/interno/tipos-documento', '/interno/padroes-documento', '/interno/configuracoes', '/interno/feriados', '/saude'];
     });
     await varrer(FISCAL, async (p) => {
       const r = await primeiraRotina(p);

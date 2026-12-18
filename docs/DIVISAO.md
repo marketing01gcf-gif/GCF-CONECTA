@@ -39,11 +39,14 @@ Regra que também aparece na tela do cliente: o Dev 2 faz a regra e combina a te
 
 ## Como trabalhar no git
 
-1. Antes de começar: `git switch main` e `git pull`.
-2. Um ramo por item, com a área no nome: `cliente/inicio`, `fiscal/d352-analise-dupla`, `gestao/d354-grupo`.
-3. Commit por item; pela metade, `WIP:` no início. Envie o ramo no fim do dia.
-4. Para entrar na `main`: pull request, testes passando e revisão de outra pessoa.
-5. Mudança na parte comum vai em pull request separado e pequeno.
+Regra do T.I. de 18/12/2026, por extenso na seção "GitHub" do `CLAUDE.md`. Ela substitui a ideia de um ramo e um pull request por item.
+
+1. Antes de começar: `git switch main` e `git pull --rebase origin main`.
+2. Um commit por item, pronto e testado; em seguida, `git push origin main`. Nunca `--force`.
+3. Push recusado: `git pull --rebase origin main`, testes afetados de novo e outra tentativa.
+4. Conflito com o código de outra pessoa: parar e combinar antes de escolher um lado.
+5. Trabalho pela metade que precise ser guardado no GitHub vai num ramo com a área no nome (`cliente/inicio`, `fiscal/linha-do-tempo`), com `WIP:` no início da mensagem.
+6. Mudança na parte comum vai em commit separado e pequeno.
 
 ## Número das decisões
 

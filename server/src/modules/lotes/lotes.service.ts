@@ -574,9 +574,8 @@ export async function criarLote(req: Request | null, dados: { nome?: string | nu
 async function exigirLoteAberto(req: Request, loteId: string) {
   const lote = await prisma.loteDocumentos.findUnique({ where: { id: loteId } });
   if (!lote) throw erro.naoEncontrado('Lote não encontrado.');
-  const perfil = req.auth!.usuario.perfilInterno;
-  // Continuar o lote de outra pessoa: só o Administrador (D320)
-  if (lote.enviadoPorId !== req.auth!.usuario.id && perfil !== 'ADMIN') throw erro.naoEncontrado('Lote não encontrado.');
+  // Continuar o lote de outra pessoa: quem trabalha em todas as carteiras, o Administrador (D320) e o Supervisor (D602)
+  if (lote.enviadoPorId !== req.auth!.usuario.id && !req.auth!.capacidades.has('carteira.visualizarTudo')) throw erro.naoEncontrado('Lote não encontrado.');
   if (lote.status !== 'ABERTO') throw erro.regra('Este lote já foi concluído. Inicie um novo lote.', 'LOTE_CONCLUIDO');
   return lote;
 }

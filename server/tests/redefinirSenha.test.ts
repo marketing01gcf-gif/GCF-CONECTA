@@ -6,7 +6,7 @@ import { criarTokenSenha } from '../src/modules/auth/auth.service';
 import { problemasSenha } from '../../shared/dominio';
 import { ClienteHttp, SENHA_PADRAO, criarEmpresa, criarUsuario, limparBanco, logar, vincular } from './helpers';
 
-/** Item 2 — "Redefinir senha" (senha temporária) por Gestor e Administrador. Só dados sintéticos. */
+/** Item 2 — "Redefinir senha" (senha temporária) só pelo Administrador (D601). Só dados sintéticos. */
 describe('Redefinir senha (senha temporária)', () => {
   const ids: Record<string, string> = {};
   let admin: ClienteHttp;
@@ -105,21 +105,15 @@ describe('Redefinir senha (senha temporária)', () => {
     expect((await prisma.usuario.findUniqueOrThrow({ where: { id: ids.cliente } })).trocarSenhaObrigatoria).toBe(false);
   });
 
-  it('Gestor redefine a senha de Fiscal e de cliente', async () => {
-    const fiscal = await gestor.post(rota(ids.fiscal), { modo: 'GERAR' });
-    expect(fiscal.status).toBe(200);
-    expect(fiscal.body.senhaTemporaria).toBeTruthy();
-    const cliente = await gestor.post(rota(ids.cliente), { modo: 'GERAR' });
-    expect(cliente.status).toBe(200);
-    expect(cliente.body.senhaTemporaria).toBeTruthy();
-  });
-
-  it('Gestor não redefine a senha de Administrador nem de outro Gestor (403)', async () => {
-    const hashAntes = (await prisma.usuario.findUniqueOrThrow({ where: { id: ids.admin2 } })).senhaHash;
-    expect((await gestor.post(rota(ids.admin2), { modo: 'GERAR' })).status).toBe(403);
-    expect((await gestor.post(rota(ids.gestor2), { modo: 'DIGITAR', senha: 'SenhaDoGestor2026' })).status).toBe(403);
-    expect((await prisma.usuario.findUniqueOrThrow({ where: { id: ids.admin2 } })).senhaHash).toBe(hashAntes);
-    expect((await prisma.usuario.findUniqueOrThrow({ where: { id: ids.gestor2 } })).trocarSenhaObrigatoria).toBe(false);
+  it('D601 — a Gestora e o Supervisor não redefinem a senha de ninguém (403, e nada muda)', async () => {
+    await criarUsuario({ email: 'supervisor@gcf.test', tipo: 'INTERNO', perfilInterno: 'SUPERVISOR' });
+    const supervisor = await logar('supervisor@gcf.test');
+    const alvos = [ids.fiscal, ids.cliente, ids.admin2, ids.gestor2];
+    const retrato = async () => (await prisma.usuario.findMany({ where: { id: { in: alvos } }, orderBy: { id: 'asc' } })).map((u) => [u.senhaHash, u.trocarSenhaObrigatoria]);
+    const antes = await retrato();
+    for (const quem of [gestor, supervisor])
+      for (const id of alvos) expect((await quem.post(rota(id), { modo: 'DIGITAR', senha: 'SenhaDoGestor2026' })).status).toBe(403);
+    expect(await retrato()).toEqual(antes);
   });
 
   it('Administrador redefine a senha de outro Administrador e de Gestor', async () => {
@@ -131,7 +125,7 @@ describe('Redefinir senha (senha temporária)', () => {
     const proprioAdmin = await admin.post(rota(ids.admin), { modo: 'GERAR' });
     expect(proprioAdmin.status).toBe(422);
     expect(proprioAdmin.body.erro).toContain('Meu perfil');
-    expect((await gestor.post(rota(ids.gestor), { modo: 'GERAR' })).status).toBe(422);
+    expect((await gestor.post(rota(ids.gestor), { modo: 'GERAR' })).status).toBe(403);
     expect((await prisma.usuario.findUniqueOrThrow({ where: { id: ids.admin } })).trocarSenhaObrigatoria).toBe(false);
   });
 
@@ -155,14 +149,14 @@ describe('Redefinir senha (senha temporária)', () => {
   });
 
   it('auditoria registra quem, de quem e quando — nunca a senha', async () => {
-    const gerada = await gestor.post(rota(ids.cliente), { modo: 'GERAR' });
+    const gerada = await admin.post(rota(ids.cliente), { modo: 'GERAR' });
     const senhaGerada: string = gerada.body.senhaTemporaria;
     const senhaDigitada = 'AuditoriaDigitada2026';
     expect((await admin.post(rota(ids.fiscal), { modo: 'DIGITAR', senha: senhaDigitada })).status).toBe(200);
 
     const log = await prisma.auditLog.findFirstOrThrow({ where: { acao: 'usuario.senha_temporaria', entidadeId: ids.cliente }, orderBy: { criadoEm: 'desc' } });
-    expect(log.usuarioId).toBe(ids.gestor);
-    expect(log.usuarioEmail).toBe('gestor@gcf.test');
+    expect(log.usuarioId).toBe(ids.admin);
+    expect(log.usuarioEmail).toBe('admin@gcf.test');
     expect(log.criadoEm).toBeInstanceOf(Date);
     const depois = JSON.parse(log.depois!);
     expect(depois.alvo).toMatchObject({ id: ids.cliente, email: 'cliente@cliente.test', tipo: 'EXTERNO' });
@@ -185,7 +179,7 @@ describe('Redefinir senha (senha temporária)', () => {
     await prisma.usuario.update({ where: { id: ids.clienteMfa }, data: { mfaAtivo: true, mfaSegredo: cifrar(segredo), mfaConfirmadoEm: new Date() } });
     const antes = await prisma.usuario.findUniqueOrThrow({ where: { id: ids.clienteMfa } });
 
-    const r = await gestor.post(rota(ids.clienteMfa), { modo: 'GERAR' });
+    const r = await admin.post(rota(ids.clienteMfa), { modo: 'GERAR' });
     expect(r.status).toBe(200);
     const senha: string = r.body.senhaTemporaria;
     const u = await prisma.usuario.findUniqueOrThrow({ where: { id: ids.clienteMfa } });

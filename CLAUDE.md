@@ -1,6 +1,6 @@
 # CLAUDE.md — GCF Conecta (Portal de Acompanhamento Fiscal)
 
-Portal do Grupo Conceito Fiscal. O cliente acompanha as rotinas fiscais de cada CNPJ, envia documentos e recebe guias; a equipe controla prazos e publica as entregas. Quem trabalha nas rotinas é o Fiscal (só a própria carteira) e o Administrador; o Gestor acompanha e decide, sem operar (D319, `docs/PERFIL_GESTOR.md`).
+Portal do Grupo Conceito Fiscal. O cliente acompanha as rotinas fiscais de cada CNPJ, envia documentos e recebe guias; a equipe controla prazos e publica as entregas. Quem trabalha nas rotinas é o Fiscal (só a própria carteira), o Supervisor (todas as carteiras) e o Administrador; o Gestor só consulta, e empresas e grupos são só do Administrador (D600–D605, `docs/PERFIL_GESTOR.md`).
 
 Stack: Express 5 + TypeScript, Prisma 6 (SQLite), React 19 + Vite + Tailwind 4, Vitest + Supertest e Playwright.
 
@@ -8,7 +8,7 @@ Antes de começar, leia:
 - @docs/DIVISAO.md: quem faz o quê, o que é parte comum e como usar os ramos;
 - @docs/MEMORIA.md: contexto, perfis e o porquê das decisões;
 - [`docs/CONTINUAR.md`](docs/CONTINUAR.md): estado atual, pendências e comandos;
-- [`DECISOES.md`](DECISOES.md): decisões numeradas, usadas até a **D358**; para número novo, use a faixa da sua área em `docs/DIVISAO.md`;
+- [`DECISOES.md`](DECISOES.md): decisões numeradas: todas até a **D358** e, por área, **D400 a D407** e **D600 a D605**; para número novo, use a faixa da sua área em `docs/DIVISAO.md`;
 - [`README.md`](README.md).
 
 ## Regras invioláveis
@@ -33,7 +33,20 @@ Antes de começar, leia:
 9. **Na dúvida, escolher a opção mais segura** e registrar em `DECISOES.md`.
 10. E-mails e dados pessoais de quem trabalha no projeto são privados: não vão para serviços externos.
 11. **Este repositório é público.** Commit, pull request, issue e print ficam visíveis para qualquer pessoa, e o histórico guarda mesmo depois de apagar. Conferir o `git diff` antes de cada envio e usar no git o e-mail anônimo do GitHub.
-12. **Nunca trabalhar direto na `main`:** um ramo por item, só na sua área, e pull request. Nunca usar `git push --force`.
+12. **Um item por vez, na `main`, sempre com pull antes e push depois** (seção "GitHub"). Nunca usar `git push --force`.
+
+## GitHub (regra do T.I., 18/12/2026; vale para sempre)
+
+O repositório oficial é `https://github.com/marketing01gcf-gif/GCF-CONECTA`, usado pelo T.I. e pela equipe.
+
+- **Conferir o endereço:** `git remote -v` tem de mostrar esse `origin`.
+- **Antes de começar cada tarefa:** `git pull --rebase origin main`.
+- **Depois de cada commit pronto e testado:** `git push origin main`. Se o push for recusado porque alguém subiu antes, `git pull --rebase origin main`, rodar de novo os testes afetados e tentar outra vez.
+- **Nunca** `git push --force`.
+- **Nunca subir** `.env`, `*.db`, `storage*`, `backups-*`, `pacote/`, prints, `.vscode/`, `amostras-das/` nem `referencia-layout/`. Na dúvida, conferir o `.gitignore`.
+- **Conflito com o código de outra pessoa:** não escolher sozinho. Parar e explicar em português simples.
+- **E-mail dos commits:** o anônimo do GitHub ou o `@gcf.local` do histórico, nunca o pessoal. Conferir com `git log --format=%ae origin/main..HEAD` antes do push.
+- **Ramos antigos** (`seguranca-*`) são cópias locais, com o histórico de antes do GitHub: nunca enviar.
 
 ## Pegadinhas deste Windows
 
@@ -49,7 +62,7 @@ Antes de começar, leia:
 - **Por bloco:**
   1. implementar;
   2. vitest do bloco;
-  3. cenários e2e novos em `e2e/NN-*.spec.ts`, com prints numerados (o último usado é o 462);
+  3. cenários e2e novos em `e2e/NN-*.spec.ts`, com prints numerados (o último usado é o 474);
   4. atualizar `DECISOES.md`, `README.md`, `docs/API.md` e `docs/ROTEIRO_VERIFICACAO.md`.
 - **Ao fim:** `npm run typecheck`, `npm test`, `npm run e2e`, `npm run contraste` e `npm run pacote`.
 - **Bancos e logs de teste:**

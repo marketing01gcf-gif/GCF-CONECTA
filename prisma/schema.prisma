@@ -129,7 +129,7 @@ model Usuario {
   senhaHash         String
   /// INTERNO | EXTERNO
   tipo              String
-  /// Perfil interno: ADMIN | FISCAL | GESTOR (nulo para externos)
+  /// Perfil interno: ADMIN | GESTOR | SUPERVISOR | FISCAL (nulo para externos)
   perfilInterno     String?
   /// ATIVO | BLOQUEADO | REVOGADO
   status            String    @default("ATIVO")

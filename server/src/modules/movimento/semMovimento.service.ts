@@ -304,7 +304,7 @@ export async function avaliarAlertasSemMovimento() {
     const e = empresas.get(empresaId)!;
     const destino = new Set<string>();
     if (e.responsavelFiscalId) destino.add(e.responsavelFiscalId);
-    if (notificarGestor || !e.responsavelFiscalId) for (const g of (gestores ??= await usuariosInternosComCapacidade('carteira.redistribuir'))) destino.add(g);
+    if (notificarGestor || !e.responsavelFiscalId) for (const g of (gestores ??= await usuariosInternosComCapacidade('aviso.escritorio'))) destino.add(g);
     // Só equipe interna (nunca cliente)
     const internos = (await prisma.usuario.findMany({ where: { id: { in: [...destino] }, tipo: 'INTERNO' }, select: { id: true } })).map((u) => u.id);
     await notificar(internos, {

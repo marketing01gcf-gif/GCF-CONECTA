@@ -51,12 +51,14 @@ const TITULO_LISTA: Record<Faixa | 'TODAS', string> = {
 const GRADE_GESTAO = 'grid grid-cols-2 gap-2 md:grid-cols-3 2xl:grid-cols-6';
 /** D343 — Minhas atividades no celular: "Atrasadas" na largura toda e os outros dois lado a lado (antes, um embaixo do outro) */
 const GRADE_CARTEIRA_CELULAR = 'grid grid-cols-2 gap-2 [&>:first-child]:col-span-2';
+/** D602 — Minhas atividades do Supervisor (o escritório todo, sem os outros indicadores): só os 3 contadores, na linha toda */
+const GRADE_SO_CONTADORES = 'grid grid-cols-2 gap-2 [&>:first-child]:col-span-2 md:grid-cols-3 md:[&>:first-child]:col-span-1';
 
 /** D336 — os 6 números e a lista da Gestão enquanto carregam (a própria tela usa o mesmo, antes de chegar aqui). */
-export function EsqueletoGestao() {
+export function EsqueletoGestao({ soContadores = false }: { soContadores?: boolean }) {
   return (
     <div className="mb-6">
-      <EsqueletoIndicadores n={6} className={GRADE_GESTAO} />
+      <EsqueletoIndicadores n={soContadores ? 3 : 6} className={soContadores ? GRADE_SO_CONTADORES : GRADE_GESTAO} />
       <div className="sombra-suave mt-3 min-h-dvh rounded-2xl border border-borda bg-bloco">
         <Carregando linhas={8} />
       </div>
@@ -126,7 +128,7 @@ export function Vencimentos({
     setPagina(1);
   };
 
-  if (isLoading) return gestao ? <EsqueletoGestao /> : carteiraNoCelular ? <EsqueletoCarteira /> : <Carregando />;
+  if (isLoading) return gestao ? <EsqueletoGestao soContadores={!indicadores} /> : carteiraNoCelular ? <EsqueletoCarteira /> : <Carregando />;
   if (error || !data) return <EstadoErro erro={error} tentarNovamente={refetch} />;
   const c = data.contadores;
   const nada = c.ATRASADAS + c.HOJE + c.PROXIMOS_3 === 0;
@@ -140,7 +142,7 @@ export function Vencimentos({
 
   return (
     <section className="mb-6" aria-label="Aviso de vencimento" data-testid="faixa-vencimentos">
-      <div className={gestao ? GRADE_GESTAO : carteiraNoCelular ? GRADE_CARTEIRA_CELULAR : 'grid grid-cols-1 gap-2 sm:grid-cols-3'}>
+      <div className={gestao ? (indicadores ? GRADE_GESTAO : GRADE_SO_CONTADORES) : carteiraNoCelular ? GRADE_CARTEIRA_CELULAR : 'grid grid-cols-1 gap-2 sm:grid-cols-3'}>
         {CONTADORES.map(({ faixa: f, rotulo, apoio, cor }) => (
           <CartaoIndicador key={f} rotulo={(gestao || carteiraNoCelular) && f === 'PROXIMOS_3' ? 'Próximos 3 dias' : rotulo} valor={c[f]} apoio={apoio} cor={cor} ativo={faixa === f} aoClicar={() => escolher(f)} testid={`contador-${f}`} />
         ))}

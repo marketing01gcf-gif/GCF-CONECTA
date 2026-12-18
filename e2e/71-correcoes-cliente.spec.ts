@@ -6,7 +6,7 @@ import { empresaDaSessao, pdfSintetico } from './apoioEnvios';
 /**
  * Correções da área do cliente vindas da auditoria: o aviso de documento abre a competência do pedido (D403), a guia
  * cancelada com a tela aberta explica o que houve (D404) e o acesso aprovado aparece sem recarregar a página (D407).
- * Dados SINTÉTICOS. Prints 460 a 462.
+ * Dados SINTÉTICOS. Prints 472 a 474.
  */
 const TITULO = 'Contrato de frete de outubro';
 const NOVO_CLIENTE = 'acesso.novo@exemplo.local';
@@ -29,7 +29,7 @@ test('D403: o aviso de um pedido de outra competência abre Documentos nela, com
   await page.getByText(`Novo documento solicitado — ${TITULO}`).first().click();
   await expect(page).toHaveURL(new RegExp(`/empresas/${alfa}/documentos\\?aba=pedidos&competencia=2026-10$`));
   await expect(page.getByText(TITULO).first()).toBeVisible();
-  await print(page, '460-aviso-abre-a-competencia-do-pedido');
+  await print(page, '472-aviso-abre-a-competencia-do-pedido');
 });
 
 test('D404: guia cancelada com a tela do cliente aberta: a aba diz que foi cancelada, e a guia some da tela', async ({ page }) => {
@@ -48,13 +48,13 @@ test('D404: guia cancelada com a tela do cliente aberta: a aba diz que foi cance
   await page.goto(`/empresas/${rotina.empresa.id}/rotinas/${rotina.id}`);
   const guia = page.getByTestId('entrega-cliente').filter({ hasText: titulo });
   await expect(guia).toBeVisible();
-  const cancelada = await admin.post(`/api/interno/entregas/${id}/cancelar`, { headers: await csrf(admin), data: { motivo: 'Cancelada pelo roteiro 67' } });
+  const cancelada = await admin.post(`/api/interno/entregas/${id}/cancelar`, { headers: await csrf(admin), data: { motivo: 'Cancelada pelo roteiro 71' } });
   expect(cancelada.ok(), await cancelada.text()).toBeTruthy();
 
   const [aba] = await Promise.all([page.waitForEvent('popup'), guia.getByTitle(/^Visualizar /).first().click()]);
   await expect(aba.getByText('Este documento foi cancelado pelo escritório')).toBeVisible();
   await expect(aba.locator('body')).not.toContainText(/perfil|ENTREGA_CANCELADA|[{}]/);
-  await print(aba, '461-guia-cancelada-mensagem');
+  await print(aba, '473-guia-cancelada-mensagem');
   await expect(guia).toHaveCount(0); // a tela da rotina se atualiza sozinha
 });
 
@@ -88,7 +88,7 @@ test('D407: com o portal aberto, o acesso aprovado pelo escritório aparece sem 
   await expect(linha).toContainText(delta.razaoSocial);
   // O aviso também chega sozinho, na janela das notificações não lidas (a primeira desta sessão)
   await expect(page.getByTestId('avisos-obrigatorios')).toContainText('Acesso aprovado');
-  await print(page, '462-acesso-aprovado-sem-recarregar');
+  await print(page, '474-acesso-aprovado-sem-recarregar');
   await page.getByTestId('aviso-abrir').click();
   await page.getByTestId('aviso-confirmar').click();
   await page.getByTestId('aviso-voltar').click();

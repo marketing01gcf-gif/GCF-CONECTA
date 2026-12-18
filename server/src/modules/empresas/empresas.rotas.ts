@@ -119,7 +119,7 @@ rotasEmpresasInterno.get('/empresas/sugestoes', requireCap('empresa.visualizar')
   res.json(await empresas.sugerirEmpresas(busca, req.auth!.usuario.id, !restritoACarteira(req)));
 });
 
-/** D317 — quantas empresas cada responsável acompanha (só Gestor e Administrador; o Fiscal só tem a própria carteira). */
+/** D317 — quantas empresas cada responsável acompanha (quem vê o escritório todo; o Fiscal só tem a própria carteira). */
 rotasEmpresasInterno.get('/empresas/responsaveis', requireCap('carteira.visualizarTudo'), async (req, res) => {
   const { ativa } = validar(z.object({ ativa: z.enum(['true', 'false']).optional().transform((v) => (v === undefined ? undefined : v === 'true')) }), req.query);
   res.json(await empresas.empresasPorResponsavel(ativa));
@@ -191,8 +191,8 @@ rotasEmpresasInterno.patch('/empresas/:id', requireCap('empresa.gerenciar'), asy
   // D265 — mudou "Pedir documentos ao cliente pelo portal": vale para as próximas competências; com
   // `aplicarRotinasAbertas`, também para as rotinas da empresa ainda não concluídas
   const { aplicarRotinasAbertas } = validar(z.object({ aplicarRotinasAbertas: z.boolean().optional() }), req.body ?? {});
-  // D353 (DN2) — aplicar nas rotinas abertas muda a etapa delas e aceita documentos: só o Administrador. O Gestor continua
-  // editando os dados cadastrais (a mudança vale para as próximas competências); recusado ANTES de gravar qualquer coisa.
+  // D353 (DN2) — aplicar nas rotinas abertas muda a etapa delas e aceita documentos: é da permissão das rotinas, não do
+  // cadastro. Hoje quem edita o cadastro (o Administrador, D601) tem as duas; recusado ANTES de gravar qualquer coisa.
   if (aplicarRotinasAbertas && !req.auth!.capacidades.has('empresa.configurarRotinas')) {
     throw erro.proibido('Só o Administrador aplica a mudança nas rotinas em aberto. Salve sem aplicar: ela vale para as próximas competências.');
   }

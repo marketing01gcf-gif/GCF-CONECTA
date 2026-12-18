@@ -29,7 +29,7 @@ export const CAPACIDADES_INTERNAS = [
   'empresa.importar',
   /**
    * Rotinas e documentos exigidos de UMA empresa, na ficha dela (cadastro), e "Aplicar nas rotinas abertas" ao mudar
-   * "Pedir documentos pelo portal": somente Administrador desde a D353 (antes, também o Gestor — D319/D323)
+   * "Pedir documentos pelo portal": Administrador e, desde a D602, o Supervisor (na D353, só o Administrador)
    */
   'empresa.configurarRotinas',
   'grupo.gerenciar',
@@ -61,9 +61,13 @@ export const CAPACIDADES_INTERNAS = [
   'convite.gerar',
   'usuario.visualizar',
   'usuario.gerenciar',
-  /** Redefinir a senha de outra pessoa (senha temporária, troca obrigatória). Gestor: só Fiscais e clientes */
+  /** D603 — adicionar usuário da equipe, só do perfil Fiscal (o Supervisor; o Administrador cria qualquer perfil) */
+  'usuario.criarFiscal',
+  /** Redefinir a senha de outra pessoa (senha temporária, troca obrigatória): só o Administrador desde a D601 */
   'usuario.redefinirSenha',
   'indicadores.visualizar',
+  /** D601 — receber os avisos consolidados do escritório (rotinas atrasadas, empresa sem movimento). Só leitura */
+  'aviso.escritorio',
   'auditoria.visualizar',
   'calendario.visualizar',
   'config.gerenciar',
@@ -106,8 +110,9 @@ const OPERACAO_FISCAL: CapacidadeInterna[] = [
 export const CAPACIDADES_POR_PERFIL_INTERNO: Record<PerfilInterno, readonly CapacidadeInterna[]> = {
   ADMIN: [...CAPACIDADES_INTERNAS],
   /**
-   * D319 — o Gestor acompanha a equipe e o escritório e decide: vê tudo (inclusive os arquivos), cadastra empresas e
-   * grupos e distribui as carteiras. NÃO opera: nada de OPERACAO_FISCAL entra aqui por atacado.
+   * D601 — a Gestora só consulta: vê o escritório todo (inclusive os arquivos) e não grava nada. Cadastro, carteiras,
+   * senhas e acessos de clientes, que eram dela desde a D319, são só do Administrador. Nada aqui pode liberar escrita:
+   * o teste permissoesPerfis varre todas as rotas e exige 403 para ela em cada uma.
    */
   GESTOR: [
     'interno.acessar',
@@ -116,24 +121,31 @@ export const CAPACIDADES_POR_PERFIL_INTERNO: Record<PerfilInterno, readonly Capa
     'calendario.visualizar',
     'arquivo.baixar',
     'carteira.visualizarTudo',
-    'carteira.redistribuir',
-    'empresa.gerenciar',
-    'empresa.importar',
-    // D353 — sem 'empresa.configurarRotinas': o Gestor só consulta as rotinas da empresa (criar, remover, mudar datas e
-    // "Aplicar nas rotinas abertas" mudam a etapa das rotinas e são só do Administrador)
-    'grupo.gerenciar',
-    // Acessos de clientes e Usuários: Gestor e Administrador (o Fiscal vê quem acessa só na ficha da empresa)
+    // Acessos de clientes e Usuários, só para consulta (o Fiscal vê quem acessa só na ficha da empresa)
     'vinculo.visualizar',
-    'vinculo.revogar',
     'usuario.visualizar',
-    'usuario.redefinirSenha',
     'indicadores.visualizar',
+    'aviso.escritorio',
     'auditoria.visualizar',
+  ],
+  /**
+   * D602 — o Supervisor do fiscal faz tudo o que o Fiscal faz, em todas as carteiras; configura as rotinas das empresas;
+   * vê a Gestão do escritório; e adiciona usuários do perfil Fiscal. Não cadastra empresas nem grupos, não distribui
+   * carteiras e não mexe nas configurações do sistema.
+   */
+  SUPERVISOR: [
+    ...OPERACAO_FISCAL,
+    'carteira.visualizarTudo',
+    'empresa.configurarRotinas',
+    'usuario.visualizar',
+    'usuario.criarFiscal',
+    'indicadores.visualizar',
+    'aviso.escritorio',
   ],
   FISCAL: OPERACAO_FISCAL,
 };
 
-/** D319 — quem trabalha nas rotinas e, por isso, pode responder por uma carteira (D324): Fiscal e Administrador. */
+/** D319 — quem trabalha nas rotinas e, por isso, pode responder por uma carteira (D324): Fiscal, Supervisor e Administrador. */
 export const PERFIS_QUE_OPERAM = (Object.keys(CAPACIDADES_POR_PERFIL_INTERNO) as PerfilInterno[]).filter((p) => CAPACIDADES_POR_PERFIL_INTERNO[p].includes('rotina.alterarStatus'));
 
 export function capacidadesDoPerfilExterno(perfil: string): readonly CapacidadeExterna[] {

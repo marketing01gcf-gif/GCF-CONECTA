@@ -125,7 +125,6 @@ for (const tela of TELAS) {
           ['11-grupo', grupoId && `/interno/grupos/${grupoId}`],
           ['12-empresa', `/interno/empresas/${empresaId}`],
           ['13-rotina', `/interno/rotinas/${rotinaId}`],
-          ['14-importar-empresas', '/interno/importar?aba=empresas'],
         ]);
         await printMenu(page, prefixo, '/interno/gestao', tela.largura);
       });
