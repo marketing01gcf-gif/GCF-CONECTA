@@ -86,7 +86,7 @@ describe('Tipos de documento cadastráveis e Central de documentos', () => {
     const c = (await cliAlfa.get(`/api/cliente/empresas/${alfa.id}/documentos?competencia=2026-11`)).body;
     const contrato = c.solicitacoes.find((s: { titulo: string }) => s.titulo === 'Contrato social');
     expect(contrato).toMatchObject({ origem: 'ESCRITORIO', status: 'PENDENTE' });
-    expect(contrato.prazo.slice(0, 10)).toBe(prazo);
+    expect(contrato.prazoEnvio.slice(0, 10)).toBe(prazo);
     expect(c.pendentesEmOutrasCompetencias).toEqual([expect.objectContaining({ chave: '2026-10', pendentes: expect.any(Number) })]);
     expect(JSON.stringify(c)).not.toContain('Pedido da Beta');
 
