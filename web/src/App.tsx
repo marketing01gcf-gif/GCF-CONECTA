@@ -16,7 +16,8 @@ import { Termos } from './pages/auth/Termos';
 import { TrocarSenhaObrigatoria } from './pages/auth/TrocarSenha';
 import { SeletorEmpresas } from './pages/cliente/SeletorEmpresas';
 import { SolicitarAcesso } from './pages/cliente/SolicitarAcesso';
-import { Dashboard } from './pages/cliente/Dashboard';
+import { InicioCliente } from './pages/cliente/InicioCliente';
+import { RotinasCliente } from './pages/cliente/RotinasCliente';
 import { RotinaDetalhe } from './pages/cliente/RotinaDetalhe';
 import { CentralDocumentos } from './pages/cliente/CentralDocumentos';
 import { CalendarioCliente } from './pages/cliente/CalendarioCliente';
@@ -178,7 +179,8 @@ export function App() {
             {/* Cliente */}
             <Route path="/empresas" element={<SomenteCliente><SeletorEmpresas /></SomenteCliente>} />
             <Route path="/solicitar-acesso" element={<SomenteCliente><SolicitarAcesso /></SomenteCliente>} />
-            <Route path="/empresas/:empresaId" element={<SomenteCliente><Dashboard /></SomenteCliente>} />
+            <Route path="/empresas/:empresaId" element={<SomenteCliente><InicioCliente /></SomenteCliente>} />
+            <Route path="/empresas/:empresaId/rotinas" element={<SomenteCliente><RotinasCliente /></SomenteCliente>} />
             <Route path="/empresas/:empresaId/rotinas/:rotinaId" element={<SomenteCliente><RotinaDetalhe /></SomenteCliente>} />
             <Route path="/empresas/:empresaId/documentos" element={<SomenteCliente><CentralDocumentos /></SomenteCliente>} />
             <Route path="/empresas/:empresaId/calendario" element={<SomenteCliente><CalendarioCliente /></SomenteCliente>} />

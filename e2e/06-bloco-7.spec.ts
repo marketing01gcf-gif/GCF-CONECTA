@@ -4,7 +4,8 @@ import { abrirVerMais, entrar, print } from './apoio';
 /**
  * Roteiro de revisão do Bloco 7 — painéis e indicadores:
  * "Minhas atividades" do Fiscal (só a carteira, botão direto em cada item), "Gestão do escritório" do Gestor/Administrador, indicadores do processo
- * e o painel do cliente por perfil (Responsável, Administrativo e Financeiro), mantendo o "Depende de você".
+ * e o Início do cliente por perfil (Responsável, Administrativo e Financeiro): os cartões, o "Depende de você" e onde
+ * ficam prazos, pedidos de nova guia e envios avulsos (D400).
  */
 
 async function visaoApi(page: Page, q = '') {
@@ -120,42 +121,47 @@ test.describe.serial('Bloco 7 — painéis e indicadores', () => {
     expect((await page.request.get('/api/interno/indicadores')).status()).toBe(403);
   });
 
-  test('responsável da Alfa: painel com documentos recentes, prazos, pendências e solicitações, mantendo o "Depende de você"', async ({ page }) => {
+  test('responsável da Alfa: Início com os cartões e o "Depende de você"; prazos, pedidos e envios nas telas próprias', async ({ page }) => {
     await entrar(page, 'responsavel@alfa.local');
     const me = await (await page.request.get('/api/auth/me')).json();
     const alfaId = (me.empresas as { id: string; razaoSocial: string }[]).find((e) => e.razaoSocial.startsWith('Empresa Alfa'))!.id;
     await page.goto(`/empresas/${alfaId}`);
     await expect(page.getByRole('heading', { name: 'Meu Acompanhamento Fiscal' })).toBeVisible();
     const dash = await (await page.request.get(`/api/cliente/empresas/${alfaId}/dashboard`)).json();
-    if (dash.rotinas.some((r: { dependeDoCliente: boolean }) => r.dependeDoCliente)) await expect(page.getByRole('heading', { name: /Depende de você/ })).toBeVisible();
-
-    await expect(page.getByTestId('documentos-recentes')).toBeVisible();
-    if (dash.painel.documentosRecentes.length) await expect(page.getByTestId('documentos-recentes')).toContainText(dash.painel.documentosRecentes[0].titulo);
-    await expect(page.getByTestId('proximos-prazos')).toBeVisible();
-    await expect(page.getByTestId('pendencias-solicitacoes')).toContainText('Pedidos de nova guia');
-    await expect(page.getByTestId('pendencias-solicitacoes')).toContainText('Envios avulsos');
-    await expect(page.getByTestId('envio-avulso').filter({ hasText: 'Extrato da maquininha de cartão' })).toBeVisible();
+    if (dash.rotinas.some((r: { dependeDoCliente: boolean }) => r.dependeDoCliente)) await expect(page.getByTestId('item-depende-de-voce').first()).toBeVisible();
+    for (const cartao of ['depende', 'guias', 'prazos', 'em-dia']) await expect(page.getByTestId(`inicio-cartao-${cartao}`)).toBeVisible();
     expect(JSON.stringify(dash.painel)).not.toMatch(/dataRecomendada|prazoInterno|preferencia/);
     await print(page, '94-cliente-responsavel-painel');
+
+    await page.goto(`/empresas/${alfaId}/calendario`);
+    await expect(page.getByTestId('proximos-prazos')).toBeVisible();
+    await page.goto(`/empresas/${alfaId}/documentos?aba=envios&competencia=todas`);
+    await expect(page.getByTestId('meu-envio').filter({ hasText: 'Extrato da maquininha de cartão' })).toBeVisible();
+    await page.goto(`/empresas/${alfaId}/documentos?aba=guias`);
+    await expect(page.getByTestId('disponibilizados')).toBeVisible();
+    await expect(page.getByTestId('pedido-nova-guia')).toHaveCount(dash.painel.solicitacoes.pedidos.length);
   });
 
-  test('administrativo da Alfa: sem documentos disponibilizados nem pedidos de guia; financeiro: sem pendências de documentos', async ({ page }) => {
+  test('administrativo da Alfa: sem guias nem pedidos de nova guia; financeiro: guias, sem os documentos pedidos', async ({ page }) => {
     await entrar(page, 'administrativo@alfa.local');
     const me = await (await page.request.get('/api/auth/me')).json();
     const alfaId = (me.empresas as { id: string; razaoSocial: string }[]).find((e) => e.razaoSocial.startsWith('Empresa Alfa'))!.id;
     await page.goto(`/empresas/${alfaId}`);
-    await expect(page.getByTestId('proximos-prazos')).toBeVisible();
-    await expect(page.getByTestId('documentos-recentes')).toHaveCount(0);
-    await expect(page.getByTestId('pendencias-solicitacoes')).not.toContainText('Pedidos de nova guia');
-    await expect(page.getByTestId('pendencias-solicitacoes')).toContainText('Envios avulsos');
+    await expect(page.getByTestId('inicio-cartao-prazos')).toBeVisible();
+    await expect(page.getByTestId('inicio-cartao-guias')).toHaveCount(0);
     await print(page, '95-cliente-administrativo-painel');
+    // Link de guias repassado: cai nos pedidos, que é o que ele vê
+    await page.goto(`/empresas/${alfaId}/documentos?aba=guias&filtro=pagar`);
+    await expect(page.getByTestId('secao-pedidos-escritorio')).toBeVisible();
+    await expect(page.getByTestId('guias-para-pagar')).toHaveCount(0);
+    await expect(page.getByTestId('pedidos-nova-guia')).toHaveCount(0);
 
     await page.context().clearCookies();
     await entrar(page, 'financeiro@alfa.local');
     await page.goto(`/empresas/${alfaId}`);
-    await expect(page.getByTestId('documentos-recentes')).toBeVisible();
-    await expect(page.getByTestId('pendencias-solicitacoes')).toContainText('Pedidos de nova guia');
-    await expect(page.getByTestId('pendencias-solicitacoes')).not.toContainText('Envios avulsos');
+    await expect(page.getByTestId('inicio-cartao-guias')).toBeVisible();
+    await expect(page.getByTestId('inicio-outros-documentos')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Enviar agora' })).toHaveCount(0);
     await print(page, '96-cliente-financeiro-painel');
   });
 });

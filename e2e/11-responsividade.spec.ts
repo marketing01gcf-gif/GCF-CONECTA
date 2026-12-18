@@ -409,6 +409,8 @@ test.describe('Antes do 8.5 — Central do Financeiro, logo e responsividade', (
     await entrar(page, 'responsavel@alfa.local');
     const { empresaId, rotinaId } = await empresaDoCliente(page);
     await varrer(page, 'painel do cliente', `/empresas/${empresaId}`, '133-painel-cliente');
+    await varrer(page, 'rotinas (cliente)', `/empresas/${empresaId}/rotinas`);
+    await varrer(page, 'guias para pagar (cliente)', `/empresas/${empresaId}/documentos?aba=guias&filtro=pagar`);
     if (rotinaId) await varrer(page, 'rotina (cliente)', `/empresas/${empresaId}/rotinas/${rotinaId}`);
     await varrer(page, 'Central de documentos', `/empresas/${empresaId}/documentos`, '134-central-documentos');
     await varrer(page, 'calendário (cliente)', `/empresas/${empresaId}/calendario`);

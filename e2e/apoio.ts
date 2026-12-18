@@ -75,6 +75,14 @@ export async function abrirVerMais(page: Page, id: string) {
   await expect(botao).toHaveAttribute('aria-expanded', 'true');
 }
 
+/** D400/D401 — cliente: do Início, pelo cartão "Guias para pagar", até a lista de todas as competências. */
+export async function abrirGuiasParaPagar(page: Page, empresaId: string) {
+  await page.goto(`/empresas/${empresaId}`);
+  await page.getByTestId('inicio-cartao-guias').click();
+  await expect(page).toHaveURL(/aba=guias&filtro=pagar/);
+  await expect(page.getByTestId('guias-para-pagar')).toBeVisible();
+}
+
 /** D313 — caixa de busca de empresas (com sugestões), a mesma em todas as telas da equipe. */
 export const caixaDeBusca = (page: Page) => page.getByRole('combobox', { name: 'Buscar empresa' });
 

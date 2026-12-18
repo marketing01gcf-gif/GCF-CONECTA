@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { abrirFiltros, abrirVerMais, apiComo, entrar, print } from './apoio';
+import { abrirFiltros, abrirGuiasParaPagar, abrirVerMais, apiComo, entrar, print } from './apoio';
 
 /**
  * D356 — prazo do comprovante: até 5 dias corridos depois do vencimento da guia. O cliente lê "Envie o comprovante até
@@ -47,7 +47,7 @@ async function atrasadasDoCliente(page: Page) {
   return lista;
 }
 
-test('D356: o cliente vê até quando enviar o comprovante, no Início e no celular', async ({ page }) => {
+test('D356: o cliente vê até quando enviar o comprovante, em "Guias para pagar" e no celular', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await entrar(page, 'financeiro@alfa.local');
   const me = (await (await page.request.get('/api/auth/me')).json()) as { empresas: { id: string; razaoSocial: string }[] };
@@ -57,8 +57,7 @@ test('D356: o cliente vê até quando enviar o comprovante, no Início e no celu
   expect(guia, 'o seed tem guia da Alfa dentro do prazo do comprovante').toBeTruthy();
   expect(guia.pagamento.prazoComprovante).toBe(prazoDe(guia.vencimento).toISOString());
 
-  await page.goto(`/empresas/${alfa.id}`);
-  await page.getByRole('button', { name: /Pagamentos pendentes de informação/ }).click();
+  await abrirGuiasParaPagar(page, alfa.id);
   const cartao = page.getByTestId('guia-pendente').filter({ hasText: guia.titulo }).first();
   await expect(cartao.getByTestId('prazo-comprovante')).toHaveText(`Envie o comprovante até ${diaMes(prazoDe(guia.vencimento))}`);
   expect(await sobraLateral(page)).toBeLessThanOrEqual(0);

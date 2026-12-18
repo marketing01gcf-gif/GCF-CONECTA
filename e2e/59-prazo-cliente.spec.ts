@@ -60,10 +60,11 @@ test('D351: com a data da rotina vencida, vale o prazo do pedido — sem "vencid
   const prazo = br(dia(10));
   await entrar(page, CLIENTE);
 
-  await page.goto(`/empresas/${empresa.id}`);
+  await page.goto(`/empresas/${empresa.id}/rotinas`);
   const cartao = page.getByTestId('rotina-cliente').filter({ has: page.locator(`a[href$="/rotinas/${rotina.id}"]`) }).first();
   await expect(cartao).toContainText(`Enviar documentos até${prazo}`);
-  const depende = page.locator('li').filter({ hasText: `Envie até ${prazo}.` }).first();
+  await page.goto(`/empresas/${empresa.id}`);
+  const depende = page.getByTestId('item-depende-de-voce').filter({ hasText: `Envie até ${prazo}.` }).first();
   await expect(depende).toBeVisible();
   await expect(depende).not.toContainText('Prazo de envio vencido');
   await print(page, '427-inicio-prazo-do-pedido');
@@ -93,8 +94,7 @@ test('D351: pedido sem prazo segue a data da rotina — vencida, aparece como ve
   await entrar(page, CLIENTE);
 
   await page.goto(`/empresas/${empresa.id}`);
-  const depende = page.locator('li').filter({ hasText: `Envie até ${vencido}.` }).first();
-  await expect(depende).toContainText('Prazo de envio vencido.');
+  await expect(page.getByTestId('item-depende-de-voce').filter({ hasText: `Prazo de envio vencido em ${vencido}.` }).first()).toBeVisible();
 
   await page.goto(`/empresas/${empresa.id}/documentos`);
   await expect(page.getByTestId('pedido-escritorio').filter({ hasText: semPrazo }).getByTestId('prazo-pedido-cliente')).toHaveText(`Prazo vencido em ${vencido}`);

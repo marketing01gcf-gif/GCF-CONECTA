@@ -8,7 +8,7 @@ import { apiComo, entrar } from './apoio';
  *  a) escuro e claro: barra com 4 itens da mesma largura; botão na largura toda, entre o seletor de competência e as
  *     abas; com pedido pendente, ele leva ao primeiro pedido; sem pedido, abre "Enviar outro documento".
  *  b) o envio vai para a competência do seletor (e não para a mais recente).
- *  c) "Enviar agora" (Início e rotina), prazos (Início e Calendário), "Enviar" de Pendências e endereços antigos do
+ *  c) "Enviar agora" (Início, lista de rotinas e rotina), prazos (Calendário), "Ver pedidos" do Início e endereços antigos do
  *     "Enviar" abrem o envio na competência certa, sem "Página não encontrada".
  *  d) empresa com os pedidos pelo portal desligados (Construtora Lençóis): sem o botão; o link antigo abre Documentos.
  *  e) computador: o menu lateral não tem "Enviar"; o botão fica ao lado do seletor.
@@ -172,12 +172,12 @@ test.describe.serial('Cliente: "Enviar documento" em Documentos (D295)', () => {
     const alfaId = await empresaDaSessao(page.request, 'Empresa Alfa');
     const pedido = page.getByTestId('pedido-escritorio').filter({ hasText: TITULO_PEDIDO });
 
-    // Início em outubro: "Enviar agora" de "Depende de você" e o do cartão da rotina
-    for (const n of [0, 1]) {
-      await page.goto(`/empresas/${alfaId}?competencia=${ANTERIOR}`);
+    // Em outubro: "Enviar agora" do "Depende de você" no Início e o do cartão na lista de rotinas
+    for (const tela of ['', '/rotinas']) {
+      await page.goto(`/empresas/${alfaId}${tela}?competencia=${ANTERIOR}`);
       const botoes = page.getByRole('button', { name: 'Enviar agora' });
-      await expect(botoes).toHaveCount(2);
-      await botoes.nth(n).click();
+      await expect(botoes).toHaveCount(1);
+      await botoes.click();
       await naAbaPedidos(page, ANTERIOR);
       await expect(pedido).toBeVisible();
     }
@@ -188,8 +188,9 @@ test.describe.serial('Cliente: "Enviar documento" em Documentos (D295)', () => {
     await naAbaPedidos(page, ANTERIOR);
     await expect(pedido).toBeVisible();
 
-    // Prazo do pedido: em "Próximos prazos" do Início e no Calendário
+    // Prazo do pedido, no Calendário: em "Próximos prazos" (pelo cartão do Início) e no dia
     await page.goto(`/empresas/${alfaId}`);
+    await page.getByTestId('inicio-cartao-prazos').click();
     await page.getByTestId('prazo-cliente').filter({ hasText: TITULO_PEDIDO }).click();
     await naAbaPedidos(page, ANTERIOR);
     await page.getByTestId('barra-calendario').click();
@@ -197,9 +198,10 @@ test.describe.serial('Cliente: "Enviar documento" em Documentos (D295)', () => {
     await naAbaPedidos(page, ANTERIOR);
     await expect(pedido).toBeVisible();
 
-    // "Enviar" de Pendências: a competência mais recente com pedido pendente
+    // Competência sem pedido: o Início avisa do que falta nas outras e abre a mais recente com pedido pendente
     await page.goto(`/empresas/${alfaId}?competencia=${SEM_PEDIDO}`);
-    await page.getByTestId('pendencias-solicitacoes').getByRole('link', { name: 'Enviar', exact: true }).click();
+    await expect(page.getByTestId('inicio-depende-vazio')).toBeVisible();
+    await page.getByTestId('inicio-outros-documentos').getByRole('link', { name: 'Ver pedidos' }).click();
     await naAbaPedidos(page, '2026-11');
 
     // Endereços antigos do "Enviar" (barra de antes), com e sem competência

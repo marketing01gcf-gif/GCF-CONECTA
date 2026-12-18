@@ -175,8 +175,10 @@ test.describe.serial(`Identidade visual — prints (${ETAPA})`, () => {
     await expect(page.getByRole('heading', { name: 'Meu Acompanhamento Fiscal' })).toBeVisible();
     await printVisual(page, '14-cliente-dashboard');
 
+    // D400: a lista com todas as rotinas fica em Rotinas
+    await page.goto(`/empresas/${alfaId}/rotinas`);
     await page.getByRole('link', { name: 'Ver detalhes' }).first().click();
-    await expect(page).toHaveURL(/\/rotinas\//);
+    await expect(page).toHaveURL(/\/rotinas\/[^/?]+$/);
     await expect(page.getByTestId('passo-do-cliente')).toBeVisible();
     await printVisual(page, '15-cliente-rotina');
 

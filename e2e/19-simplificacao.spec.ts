@@ -263,9 +263,12 @@ test.describe.serial('Simplificação — perfis, menu, telas únicas e redefini
     const alfa = (me.empresas as { id: string; razaoSocial: string }[]).find((e) => e.razaoSocial.startsWith('Empresa Alfa'))!.id;
     await page.goto(`/empresas/${alfa}`);
     await expect(page.getByRole('heading', { name: 'Meu Acompanhamento Fiscal' })).toBeVisible();
-    await expect(page.getByTestId('cartoes-etapas')).toBeVisible();
+    await expect(page.getByTestId('inicio-cartoes')).toBeVisible();
     await expect(page.getByTestId('regime-empresa-cliente')).toBeVisible();
     const internos = /Aguardando cliente|Documentos em análise|Em andamento|Programado|Linha do tempo/;
+    await expect(page.locator('main')).not.toContainText(internos);
+    await page.goto(`/empresas/${alfa}/rotinas`);
+    for (const passo of ['Enviar documentos', 'Escritório trabalhando', 'Guia disponível', 'Pago ou confirmado']) await expect(page.getByTestId('filtros-rotinas')).toContainText(passo);
     await expect(page.locator('main')).not.toContainText(internos);
     await print(page, '252-cliente-painel-etapas');
 

@@ -85,10 +85,11 @@ test.describe.serial('Blocos 1 e 2 — responsabilidade por grupo, evidência e 
 
   test('cliente7: antes de disponibilizar, a guia não aparece', async ({ page }) => {
     await entrar(page, 'cliente7@cliente.local');
-    // exact: o painel do cliente (Bloco 7) também lista documentos e prazos com o nome da rotina
-    await expect(page.getByRole('link', { name: 'Simples Nacional / DAS', exact: true })).toBeVisible();
+    // D400: sem guia publicada, nada depende do cliente; a rotina está "Em dia" e aparece na lista de Rotinas
+    await expect(page.getByTestId('inicio-depende-vazio')).toBeVisible();
     await print(page, '06-cliente7-dashboard-antes');
-    await page.getByRole('link', { name: 'Simples Nacional / DAS', exact: true }).click();
+    await page.getByTestId('inicio-ver-todos').click();
+    await page.getByTestId('rotina-cliente').getByRole('link', { name: 'Simples Nacional / DAS', exact: true }).click();
     await expect(page.getByText('Nenhuma entrega publicada ainda')).toBeVisible();
     await expect(page.getByTitle(/^Baixar /)).toHaveCount(0);
     await print(page, '07-cliente7-detalhe-sem-guia');
@@ -137,7 +138,7 @@ test.describe.serial('Blocos 1 e 2 — responsabilidade por grupo, evidência e 
     await print(page, '11-cliente7-notificacao');
 
     await page.goto('/');
-    // Painel carregado antes do clique; depois, a rotina aberta (o painel também lista "Simples Nacional / DAS 11/2026" em documentos recentes)
+    // Painel carregado antes do clique; depois, a rotina aberta (o link é o da rotina em "Depende de você")
     await expect(page.getByRole('heading', { name: 'Meu Acompanhamento Fiscal' })).toBeVisible();
     await page.getByRole('link', { name: 'Simples Nacional / DAS', exact: true }).click();
     await expect(page).toHaveURL(/\/rotinas\//);

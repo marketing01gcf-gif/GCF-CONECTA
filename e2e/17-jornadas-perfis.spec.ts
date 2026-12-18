@@ -71,7 +71,7 @@ test.describe('Bloco 9 — jornadas por perfil', () => {
     const alfa = await empresaDoCliente(page, 'Empresa Alfa');
     await page.goto(`/empresas/${alfa}`);
     await expect(page.getByRole('heading', { name: 'Meu Acompanhamento Fiscal' })).toBeVisible();
-    await expect(page.getByTestId('documentos-recentes')).toBeVisible();
+    await expect(page.getByTestId('inicio-cartao-guias')).toBeVisible();
     await page.goto(`/empresas/${alfa}/documentos`);
     await expect(page.getByTestId('disponibilizados')).toBeVisible();
     await expect(page.getByText('Pedidos do escritório')).toHaveCount(0);

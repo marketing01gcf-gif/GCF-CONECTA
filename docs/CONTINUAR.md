@@ -48,6 +48,38 @@ Os pedidos estão por extenso na conversa de 17/12; o resumo:
 
 ---
 
+## 0A. Dev 1: área do cliente
+
+Cada pessoa mexe só na própria seção. Ordem combinada com o responsável: **(1)** nova tela Início, **(2)** portal instalável como aplicativo (PWA: manifest, ícones e tela sem internet), **(3)** aplicativo nativo na Play Store e na App Store.
+
+O Dev 1 cuida das **funcionalidades** da área do cliente. O acabamento visual (design e layout) fica com outro desenvolvedor, por decisão de 18/12/2026.
+
+| Item | Situação | Ramo |
+|---|---|---|
+| 1. Início novo do cliente (D400 a D402) | Pronto, esperando pull request | `cliente/inicio` |
+| 2. PWA | Não começou | — |
+
+As peças do ramo `wip-cliente-10-12` (seção 2, item 3) já foram aproveitadas aqui, adaptadas ao visual e às regras de hoje. O ramo antigo não precisa mais ser usado.
+
+**Achados da auditoria que o cliente ainda sente** (conferidos no código em 18/12/2026; o responsável escolhe quais entram):
+
+| Achado | O que acontece hoje |
+|---|---|
+| B-17 | Depois de pedir uma nova guia, a rotina continua em "Depende de você" |
+| GN6 | Pagamento recusado com a guia já vencida: a tela pede para informar de novo e também para solicitar outra guia |
+| B-12 | Pedir nova guia para uma guia já substituída responde que ela "ainda pode ser usada" |
+| A-15 | O aviso de documento abre Documentos na competência mais recente, não na do pedido |
+| E-32 | O acesso aprovado só aparece depois de recarregar a página |
+| GN12 | Baixar uma guia cancelada fala em falta de permissão, e não em cancelamento |
+| B-5 | Confirmar o recebimento em dobro responde com uma mensagem técnica |
+| DN3 | A resposta de Documentos ainda traz o nome dos comprovantes de pagamento para o perfil Administrativo (a tela não mostra mais) |
+| E-18 | Aviso aberto pelo sino não pode mais ser confirmado (espera decisão) |
+| B-16 | "Encerrar sem nova guia" não avisa o cliente; a resposta aparece em Documentos › Guias |
+
+B-17, GN6 e B-12 mexem em regra de guia: combinar com o Dev 2.
+
+---
+
 ## 1. Estado atual
 
 - **O sistema está completo até a entrega de 11/12:** Blocos 1 a 9, a Simplificação (D219–D236), os 9 ajustes depois da apresentação (D237–D251), os ajustes de 10/12 (D252–D283) e, em 11/12, o **item 4, tributação (D284–D287)**, e o **item 2, navegação do cliente (D288–D293)**, e o **tema claro em azul (D294)**. Está tudo no git, na branch `main`, com um commit por item. O remoto é o GitHub (desde 18/12/2026).
@@ -167,7 +199,7 @@ O trabalho de 10/12 parou no meio, sem commit. Em 11/12 foi retomado assim:
 |---|---|---|---|
 | 4 | Filtro "Tributação" e documentos por tributação | **Entrou.** "Tributação" no Painel, em Empresas e na Análise de documentos; o parâmetro continua `regime`, e os links antigos valem. Empresas e a fila ganharam "Filtros (N)" e "Filtros em uso", com os filtros na URL. A Análise de documentos ganhou a aba **"Por tributação"**, que mostra o que está configurado nas empresas (o cadastro ainda não liga documento à tributação). Rota nova `GET /api/interno/documentos/por-tributacao`, na varredura de carteira. Prints 330 a 335. | D284–D287 |
 | 2 | Barra do cliente e Documentos em abas | **Entrou.** A barra ficou Início · Documentos · Enviar · Calendário · Menu, um destino por item. Documentos tem as abas Pedidos / Meus envios / Guias (`?aba=`), e as âncoras antigas abrem a aba certa. O menu diz "Início" e "Documentos"; "Solicitar acesso" foi para o bloco da conta; a folha do celular não repete a barra. "Enviar agora" da rotina e o prazo do Calendário abrem na competência certa. O cabeçalho do calendário deixou de criar rolagem lateral enquanto carrega. Prints 324 a 329. | D288–D293 |
-| 3 | Início novo do cliente (4 cartões, `/empresas/:id/rotinas?filtro=`) | **Ficou para depois** (veja abaixo). | — |
+| 3 | Início novo do cliente (4 cartões, `/empresas/:id/rotinas?filtro=`) | **Entrou em 18/12** (seção 0A). O texto abaixo é o histórico. | D400–D402 |
 
 **O item 3 está no branch `wip-cliente-10-12`.** São as peças `web/src/pages/cliente/InicioCliente.tsx`, `RotinasCliente.tsx`, `web/src/components/cliente/*` e `web/src/lib/filtrosInicioCliente.ts`. Para terminar:
 - ligar a rota no `App.tsx` e trocar o `Dashboard.tsx`;
@@ -177,10 +209,10 @@ O trabalho de 10/12 parou no meio, sem commit. Em 11/12 foi retomado assim:
 Para trazer as peças: `git checkout wip-cliente-10-12 -- web/src/pages/cliente/InicioCliente.tsx web/src/pages/cliente/RotinasCliente.tsx web/src/components/cliente web/src/lib/filtrosInicioCliente.ts`.
 
 **Também ficou para depois (do levantamento):**
-- **"Confirmar recebimento" no "Depende de você" do Início** (gravidade alta): aparece antes de a guia ser aberta, porque não olha `r.podeConfirmar` (`Dashboard.tsx`, bloco "Depende de você"). O servidor recusa com uma mensagem clara, então nada errado é gravado. A correção é de uma linha, mas entra junto com o item 3.
+- (Feito na D402.) **"Confirmar recebimento" no "Depende de você" do Início** (gravidade alta): aparece antes de a guia ser aberta, porque não olha `r.podeConfirmar` (`Dashboard.tsx`, bloco "Depende de você"). O servidor recusa com uma mensagem clara, então nada errado é gravado. A correção é de uma linha, mas entra junto com o item 3.
 - ~~Os "Enviar agora" e o "Enviar" de Pendências do Início ainda abrem Documentos sem a competência.~~ Feito em 14/12 (D295).
 - O "Enviar documento" olha só os pedidos da competência do seletor, de propósito (D295): se o único pendente for de outra competência, abre "Enviar outro documento". A aba Pedidos avisa "Também há pedidos pendentes em…".
-- "Envios avulsos" do Início mistura pedidos avulsos da equipe com os envios do cliente (filtrar `origem = CLIENTE` em `cliente.service.ts`).
+- (O bloco saiu do Início na D400; a lista está em Meus envios.) "Envios avulsos" do Início mistura pedidos avulsos da equipe com os envios do cliente (filtrar `origem = CLIENTE` em `cliente.service.ts`).
 - A regra "documentos por tributação" de verdade depende da lista do responsável do fiscal (pendente).
 
 ## 2a. O que foi feito em 10/12: os 7 ajustes do supervisor

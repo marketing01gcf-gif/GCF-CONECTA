@@ -12,7 +12,7 @@ import { Badge, Botao, CabecalhoPagina, Cartao, Carregando, cx, EstadoErro, Esta
 import { BadgeAtrasada, BadgeEtapaDoCliente, BadgeNovo, BadgeSituacaoDocumento, PrazoDoPedido } from '../../components/status';
 import { ArquivosEntregaCliente, BadgeGuiaVencida, PagamentoGuiaCliente } from '../../components/pagamentos';
 import { PassoDoCliente } from '../../components/etapaCliente';
-import { useConfirmarRecebimento } from './Dashboard';
+import { useConfirmarRecebimento } from '../../components/cliente/CartaoRotinaCliente';
 
 /** Botão de download com cara de botão primário (link: o navegador baixa o arquivo). */
 

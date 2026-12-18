@@ -7,10 +7,14 @@ import { useAuth } from '../../auth/AuthContext';
 import { formatarData, formatarDataHora, formatarMoeda, formatarTamanho } from '../../lib/formato';
 import { ROTULO_TIPO_ENTREGA, textoDocumentosNovos } from '@shared/dominio';
 import { listarTitulos } from '@shared/etapaCliente';
+import { guiasParaPagar } from '@shared/inicioCliente';
+import { FILTRO_GUIAS_PARA_PAGAR, useDashboardCliente } from '../../lib/inicioCliente';
 import { SubtituloEmpresaCliente } from '../../components/empresaCliente';
 import type { EntregaCliente } from '../../lib/tiposRotinas';
 import type { EmpresaAcesso } from '../../lib/tipos';
 import { ArquivosEntregaCliente, BadgeGuiaVencida } from '../../components/pagamentos';
+import { GuiasParaPagar } from '../../components/cliente/GuiasParaPagar';
+import { PedidosNovaGuia } from '../../components/cliente/PedidosNovaGuia';
 import { Abas, Alerta, Badge, Botao, CabecalhoPagina, Campo, CampoSelect, Cartao, Carregando, cx, EstadoErro, EstadoVazio, Modal, useToast } from '../../components/ui';
 import { BadgeNovo, BadgeSituacaoDocumento, PrazoDoPedido } from '../../components/status';
 import { AcoesArquivo, AreaUpload, type ArquivoInfo } from '../../components/arquivos';
@@ -108,7 +112,8 @@ function useEnviosDeTodas(empresaId: string, competencias: { chave: string }[]) 
  * - "Pedidos": o que a equipe pediu e falta enviar (`documento.visualizar`) — a aba padrão;
  * - "Meus envios": o que o cliente mandou, em três grupos — Precisa de atenção, Em análise e Aceitos (D344,
  *   `documento.visualizar`);
- * - "Guias do escritório": guias, cálculos e recibos publicados (`entrega.visualizar`, Bloco 8.6).
+ * - "Guias do escritório": guias, cálculos e recibos publicados (`entrega.visualizar`, Bloco 8.6); com ?filtro=pagar, só
+ *   as guias para pagar, de todas as competências (D401).
  * Quem só tem a última (Financeiro) vê a tela apenas com as guias, sem a faixa de abas.
  */
 export function CentralDocumentos() {
@@ -175,10 +180,21 @@ function useAbaDocumentos(disponiveis: AbaDocumentos[], podeEnviar: boolean) {
         (p) => {
           p.set('aba', aba);
           p.delete('enviar');
+          p.delete('filtro');
         },
         { replace: true },
       ),
     mudarCompetencia: (c: string) => trocar((p) => p.set('competencia', c)),
+    // D401 — aba Guias: só as guias para pagar (todas as competências) ou tudo o que saiu na competência
+    soParaPagar: ativa === 'guias' && params.get('filtro') === FILTRO_GUIAS_PARA_PAGAR,
+    mudarFiltroGuias: (soParaPagar: boolean) =>
+      trocar(
+        (p) => {
+          if (soParaPagar) p.set('filtro', FILTRO_GUIAS_PARA_PAGAR);
+          else p.delete('filtro');
+        },
+        { replace: true },
+      ),
   };
 }
 
@@ -225,7 +241,7 @@ function SeletorCompetencia({ competencias, valor, aoMudar, comTodas = false }: 
 /** Financeiro (entrega.visualizar sem documento.visualizar): só as guias do escritório, sem a faixa de abas. */
 function CentralSoDisponibilizados({ empresaId }: { empresaId: string }) {
   // Link antigo ou repassado (#pedidos-escritorio, ?aba=pedidos, ?enviar=1): cai nas guias, que é o que ele vê
-  const { params, mudarCompetencia } = useAbaDocumentos(['guias'], false);
+  const { params, mudarCompetencia, soParaPagar, mudarFiltroGuias } = useAbaDocumentos(['guias'], false);
   const competencia = params.get('competencia') ?? undefined;
   // Mesma chave da seção: a lista e o seletor saem de uma consulta só
   const { data } = useQuery({
@@ -237,11 +253,11 @@ function CentralSoDisponibilizados({ empresaId }: { empresaId: string }) {
       <CabecalhoPagina
         titulo="Central de Documentos"
         subtitulo={<SubtituloEmpresaCliente empresaId={empresaId} />}
-        acoes={data && <SeletorCompetencia competencias={data.competencias} valor={data.competencia?.chave ?? ''} aoMudar={mudarCompetencia} />}
+        acoes={data && !soParaPagar && <SeletorCompetencia competencias={data.competencias} valor={data.competencia?.chave ?? ''} aoMudar={mudarCompetencia} />}
       />
       <div className="space-y-5" data-testid="central-so-disponibilizados">
         <Alerta tipo="info">Aqui ficam as guias, cálculos e recibos que o escritório disponibilizou para a empresa. Os documentos pedidos à empresa ficam com quem cuida do envio.</Alerta>
-        <Disponibilizados empresaId={empresaId} competencia={competencia} aoTrocarCompetencia={mudarCompetencia} />
+        <GuiasDoEscritorio empresaId={empresaId} competencia={competencia} aoTrocarCompetencia={mudarCompetencia} soParaPagar={soParaPagar} aoFiltrar={mudarFiltroGuias} />
       </div>
     </>
   );
@@ -250,7 +266,7 @@ function CentralSoDisponibilizados({ empresaId }: { empresaId: string }) {
 function CentralCompleta({ empresaId, veEntregas }: { empresaId: string; veEntregas: boolean }) {
   const { temNaEmpresa, sessao } = useAuth();
   const podeEnviar = temNaEmpresa(empresaId, 'documento.enviar');
-  const { ativa, corrigindo, params, trocar, mudarAba, mudarCompetencia } = useAbaDocumentos(veEntregas ? ['pedidos', 'envios', 'guias'] : ['pedidos', 'envios'], podeEnviar);
+  const { ativa, corrigindo, params, trocar, mudarAba, mudarCompetencia, soParaPagar, mudarFiltroGuias } = useAbaDocumentos(veEntregas ? ['pedidos', 'envios', 'guias'] : ['pedidos', 'envios'], podeEnviar);
   // D344 — "Todas" vale só para "Meus envios"; as outras abas (e o envio avulso) ficam na competência padrão
   const todas = params.get('competencia') === TODAS_COMPETENCIAS;
   const competencia = todas ? undefined : (params.get('competencia') ?? undefined);
@@ -339,12 +355,14 @@ function CentralCompleta({ empresaId, veEntregas }: { empresaId: string; veEntre
         acoesLargas
         acoes={
           <>
-            <SeletorCompetencia
-              competencias={data.competencias}
-              valor={todas && ativa === 'envios' ? TODAS_COMPETENCIAS : (data.competencia?.chave ?? '')}
-              aoMudar={mudarCompetencia}
-              comTodas={ativa === 'envios'}
-            />
+            {!soParaPagar && (
+              <SeletorCompetencia
+                competencias={data.competencias}
+                valor={todas && ativa === 'envios' ? TODAS_COMPETENCIAS : (data.competencia?.chave ?? '')}
+                aoMudar={mudarCompetencia}
+                comTodas={ativa === 'envios'}
+              />
+            )}
             {/* D295 — no celular, na largura toda, entre o seletor e as abas; do tablet em diante, ao lado do seletor */}
             {mostraEnviar && (
               <Botao className="w-full max-md:py-3 max-md:text-base md:w-auto" icone={<FileUp className="h-4 w-4" />} onClick={pedirEnvio} data-testid="botao-enviar-documento">
@@ -419,7 +437,7 @@ function CentralCompleta({ empresaId, veEntregas }: { empresaId: string; veEntre
             />
           )}
 
-          {ativa === 'guias' && <Disponibilizados empresaId={empresaId} competencia={data.competencia.chave} aoTrocarCompetencia={mudarCompetencia} />}
+          {ativa === 'guias' && <GuiasDoEscritorio empresaId={empresaId} competencia={data.competencia.chave} aoTrocarCompetencia={mudarCompetencia} soParaPagar={soParaPagar} aoFiltrar={mudarFiltroGuias} />}
         </>
       )}
       {avulso && <ModalAvulso empresaId={empresaId} competencia={data.competencia?.rotulo ?? ''} rotinas={data.rotinas} aoFechar={() => setAvulso(false)} />}
@@ -434,6 +452,58 @@ interface RespostaDisponibilizados {
   novos: number;
   entregas: EntregaDisponibilizada[];
   novosEmOutrasCompetencias: { chave: string; rotulo: string; novos: number }[];
+}
+
+/**
+ * D401 — a aba Guias em duas listas: "Para pagar" (todas as competências, a mesma do cartão do Início) e "Da competência"
+ * (tudo o que o escritório publicou). Os pedidos de nova guia, com a resposta do escritório, ficam embaixo das duas.
+ */
+function GuiasDoEscritorio({
+  empresaId,
+  competencia,
+  aoTrocarCompetencia,
+  soParaPagar,
+  aoFiltrar,
+}: {
+  empresaId: string;
+  competencia: string | undefined;
+  aoTrocarCompetencia: (c: string) => void;
+  soParaPagar: boolean;
+  aoFiltrar: (soParaPagar: boolean) => void;
+}) {
+  const { data: painel, isLoading, error, refetch } = useDashboardCliente(empresaId);
+  const opcoes = [
+    { paraPagar: false, rotulo: 'Da competência', testid: 'guias-da-competencia' },
+    { paraPagar: true, rotulo: `Para pagar${painel ? ` (${guiasParaPagar(painel).total})` : ''}`, testid: 'guias-so-para-pagar' },
+  ];
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-1 rounded-lg border border-borda bg-superficie p-1 md:inline-grid" role="group" aria-label="Quais guias mostrar">
+        {opcoes.map((o) => (
+          <button
+            key={o.testid}
+            type="button"
+            aria-pressed={o.paraPagar === soParaPagar}
+            onClick={() => aoFiltrar(o.paraPagar)}
+            data-testid={o.testid}
+            className={cx('min-h-9 rounded-md px-4 py-1 text-sm font-medium', o.paraPagar === soParaPagar ? 'bg-destaque text-sobre-destaque' : 'text-texto-secundario hover:bg-superficie-elevada hover:text-texto')}
+          >
+            {o.rotulo}
+          </button>
+        ))}
+      </div>
+      {!soParaPagar ? (
+        <Disponibilizados empresaId={empresaId} competencia={competencia} aoTrocarCompetencia={aoTrocarCompetencia} />
+      ) : isLoading ? (
+        <Carregando />
+      ) : error || !painel ? (
+        <EstadoErro erro={error} tentarNovamente={refetch} />
+      ) : (
+        <GuiasParaPagar empresaId={empresaId} painel={painel} />
+      )}
+      {painel?.painel && <PedidosNovaGuia pedidos={painel.painel.solicitacoes.pedidos} />}
+    </div>
+  );
 }
 
 /**

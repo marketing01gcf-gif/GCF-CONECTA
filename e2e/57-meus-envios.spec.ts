@@ -188,13 +188,10 @@ test.describe('Cliente — Meus envios por situação', () => {
     await equipe.dispose();
     const NOMES_ANTIGOS = /Recebido|Recusado|Complemento solicitado|complemento\(s\) solicitado/;
 
-    // Início: "Pendências e solicitações"
+    // Início: o complemento pedido num envio avulso (opcional) entra no aviso "Também há ..." (D400)
     await page.goto(`/empresas/${alfa.id}`);
-    const pendencias = page.getByTestId('pendencias-solicitacoes');
-    await expect(pendencias).toContainText('complemento(s) pedido(s)');
-    await expect(pendencias.getByTestId('envio-avulso').filter({ hasText: 'Recibo de aluguel (roteiro 57)' })).toContainText('Complemento pedido');
-    await expect(pendencias.getByTestId('envio-avulso').filter({ hasText: 'Contrato de prestação de serviço (roteiro 57)' })).toContainText('Aceito');
-    expect(await pendencias.innerText()).not.toMatch(NOMES_ANTIGOS);
+    await expect(page.getByTestId('inicio-outros-documentos')).toContainText(/Também há \d+ documentos? para enviar/);
+    expect(await page.locator('main').innerText()).not.toMatch(NOMES_ANTIGOS);
 
     // Documentos: Pedidos e Meus envios
     await page.goto(`/empresas/${alfa.id}/documentos?aba=pedidos`);

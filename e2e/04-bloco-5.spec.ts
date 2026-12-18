@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { pdfDemo } from '../prisma/seed-util';
-import { entrar, print } from './apoio';
+import { abrirGuiasParaPagar, entrar, print } from './apoio';
 
 /**
  * Roteiro de revisão do Bloco 5 — pagamento de guias e guia vencida:
@@ -50,9 +50,9 @@ test.describe.serial('Bloco 5 — pagamento de guias e guia vencida', () => {
     await entrar(page, 'responsavel@alfa.local');
     alfaId = await empresaDoCliente(page, 'Empresa Alfa');
     await page.goto(`/empresas/${alfaId}`);
-    const cartaoVencidas = page.getByRole('button', { name: /Guias vencidas/ });
-    await expect(cartaoVencidas.locator('span.text-2xl')).toHaveText('1');
-    await expect(page.getByRole('button', { name: /Pagamentos pendentes de informação/ })).toBeVisible();
+    await expect(page.getByTestId('inicio-cartao-guias')).toContainText('1 vencida');
+    await abrirGuiasParaPagar(page, alfaId);
+    await expect(page.getByTestId('guias-vencidas')).toHaveText('1 vencida');
 
     vencida = (await guiasPendentes(page, alfaId)).find((g) => g.vencida)!;
     const cartao = page.getByTestId('guia-pendente').filter({ hasText: vencida.titulo });
@@ -71,15 +71,15 @@ test.describe.serial('Bloco 5 — pagamento de guias e guia vencida', () => {
     await modal.getByRole('button', { name: 'Enviar pedido' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(cartao).toContainText('Nova guia solicitada em');
+    await expect(page.getByTestId('pedido-nova-guia').filter({ hasText: vencida.titulo })).toContainText('Aguardando o escritório');
     await print(page, '51-cliente-nova-guia-solicitada');
   });
 
   test('financeiro da Alfa: informa o pagamento de uma guia no prazo, com comprovante', async ({ page }) => {
     await entrar(page, 'financeiro@alfa.local');
-    await page.goto(`/empresas/${alfaId}`);
     informada = (await guiasPendentes(page, alfaId)).find((g) => !g.vencida)!;
     expect(informada, 'o seed deve ter guia da Alfa no prazo, sem pagamento informado').toBeTruthy();
-    await page.getByRole('button', { name: /Pagamentos pendentes de informação/ }).click();
+    await abrirGuiasParaPagar(page, alfaId);
     const cartao = page.getByTestId('guia-pendente').filter({ hasText: informada.titulo }).first();
     await cartao.getByRole('button', { name: 'Informar pagamento' }).click();
     const modal = page.getByRole('dialog');
@@ -144,7 +144,8 @@ test.describe.serial('Bloco 5 — pagamento de guias e guia vencida', () => {
   test('responsável da Alfa: vê a guia atualizada, a anterior como substituída e o aviso de recusa', async ({ page }) => {
     await entrar(page, 'responsavel@alfa.local');
     await page.goto(`/empresas/${alfaId}`);
-    await expect(page.getByRole('button', { name: /Guias vencidas/ }).locator('span.text-2xl')).toHaveText('0');
+    await expect(page.getByTestId('inicio-cartao-guias')).toBeVisible();
+    await expect(page.getByTestId('inicio-cartao-guias')).not.toContainText('vencida');
     await page.goto(`/empresas/${alfaId}/rotinas/${vencida.rotina.id}`);
     const nova = page.getByTestId('entrega-cliente').filter({ hasText: `${vencida.titulo} (atualizada)` });
     await expect(nova.getByTitle(/^Baixar /)).toBeVisible();
@@ -170,7 +171,8 @@ test.describe.serial('Bloco 5 — pagamento de guias e guia vencida', () => {
     await entrar(page, 'administrativo@alfa.local');
     await page.goto(`/empresas/${alfaId}`);
     await expect(page.getByRole('heading', { name: 'Meu Acompanhamento Fiscal' })).toBeVisible();
-    await expect(page.getByRole('button', { name: /Guias vencidas/ })).toHaveCount(0);
+    await expect(page.getByTestId('inicio-cartoes')).toBeVisible();
+    await expect(page.getByTestId('inicio-cartao-guias')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Informar pagamento' })).toHaveCount(0);
   });
 });

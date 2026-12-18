@@ -240,6 +240,8 @@ export async function dashboard(empresaId: string, caps: Set<CapacidadeExterna>,
 }
 
 const DIAS_PRAZOS = 30;
+/** D400 — a lista inteira fica no Calendário, e o cartão do Início conta os itens dela: o corte só protege de um caso fora do comum */
+const MAXIMO_PRAZOS = 100;
 const nomeDaRotina = (r: { tipoRotina: { nome: string }; rotinaEmpresa: { descricao: string | null } }) =>
   r.rotinaEmpresa.descricao ? `${r.tipoRotina.nome} — ${r.rotinaEmpresa.descricao}` : r.tipoRotina.nome;
 const selecaoRotina = { id: true, status: true, inicioPrevisto: true, competencia: true, tipoRotina: { select: { nome: true } }, rotinaEmpresa: { select: { descricao: true } } } as const;
@@ -286,7 +288,7 @@ async function painelCliente(empresaId: string, caps: Set<CapacidadeExterna>, da
           where: { empresaId, tipo: 'GUIA', substituidaEm: null, pagamentoStatus: 'NAO_INFORMADO', vencimento: { gte: dataHoje, lte: limite }, ...ENTREGA_VISIVEL_AO_CLIENTE },
           select: { id: true, titulo: true, vencimento: true, valorCentavos: true, rotinaCompetencia: { select: selecaoRotina } },
           orderBy: { vencimento: 'asc' },
-          take: 20,
+          take: MAXIMO_PRAZOS,
         })
       : Promise.resolve([]),
     veEntregas
@@ -342,7 +344,7 @@ async function painelCliente(empresaId: string, caps: Set<CapacidadeExterna>, da
     ...guias.map((g) => ({ data: g.vencimento!, tipo: 'GUIA_VENCE' as const, titulo: `Guia vence — ${g.titulo}`, rotinaId: g.rotinaCompetencia.id, concluido: false, atrasado: false, valorCentavos: g.valorCentavos })),
   ]
     .sort((a, b) => a.data.getTime() - b.data.getTime())
-    .slice(0, 8);
+    .slice(0, MAXIMO_PRAZOS);
 
   return {
     documentosRecentes: recentes.map((e) => ({

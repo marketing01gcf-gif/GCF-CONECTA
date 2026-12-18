@@ -184,7 +184,7 @@ test.describe.serial('Blocos 8.3 + 8.6 — reconciliação da competência e doc
     await page.getByRole('button', { name: 'Sair' }).click();
     await expect(page).toHaveURL(/\/equipe\/login$/);
 
-    // Cliente: contador no cabeçalho e selo nos documentos recentes e na rotina
+    // Cliente: contador no cabeçalho do Início (abre as guias) e selo na rotina
     await entrar(page, 'responsavel@alfa.local');
     await page.goto(`/empresas/${empresaId}?competencia=2026-11`);
     await expect(page.getByRole('heading', { name: 'Meu Acompanhamento Fiscal' })).toBeVisible();
@@ -193,11 +193,12 @@ test.describe.serial('Blocos 8.3 + 8.6 — reconciliação da competência e doc
     expect(total).toBeGreaterThanOrEqual(3);
     const contador = page.getByTestId('contador-documentos-novos');
     await expect(contador).toHaveText(`${total} documentos novos`);
-    const recentes = page.getByTestId('documentos-recentes');
-    for (const t of novos11) await expect(recentes.getByRole('listitem').filter({ hasText: t }).getByTestId('selo-novo')).toBeVisible();
-    const cartao = page.getByRole('listitem').filter({ has: page.getByRole('link', { name: dash.rotinas.find((r: { id: string }) => r.id === rotina11.id).nome, exact: true }) }).last();
-    for (const t of novos11) await expect(cartao.getByRole('listitem').filter({ hasText: t }).getByTestId('selo-novo')).toBeVisible();
     await print(page, '124-cliente-painel-documentos-novos');
+    await contador.click();
+    await expect(page.getByTestId('disponibilizados')).toBeVisible();
+    await page.goto(`/empresas/${empresaId}/rotinas?competencia=2026-11`);
+    const cartao = page.getByTestId('rotina-cliente').filter({ has: page.getByRole('link', { name: dash.rotinas.find((r: { id: string }) => r.id === rotina11.id).nome, exact: true }) });
+    for (const t of novos11) await expect(cartao.getByRole('listitem').filter({ hasText: t }).getByTestId('selo-novo')).toBeVisible();
 
     // Documentos → aba "Guias do escritório" (os documentos novos aparecem no rótulo da aba)
     await page.getByRole('navigation', { name: 'Menu principal' }).getByRole('link', { name: 'Documentos', exact: true }).click();
@@ -225,15 +226,15 @@ test.describe.serial('Blocos 8.3 + 8.6 — reconciliação da competência e doc
     await expect(entregas.filter({ hasText: novos11[0] })).toBeVisible();
     await expect(entregas.getByTestId('selo-novo')).toHaveCount(0);
 
-    // De volta ao painel: o contador diminuiu e os documentos abertos perderam o selo
+    // De volta ao Início: o contador diminuiu; o documento de outubro, ainda fechado, continua novo
     await page.getByRole('link', { name: 'Meu acompanhamento' }).first().click();
     await expect(page.getByRole('heading', { name: 'Meu Acompanhamento Fiscal' })).toBeVisible();
     const restantes = total - 2;
     if (restantes > 0) await expect(page.getByTestId('contador-documentos-novos')).toHaveText(restantes === 1 ? '1 documento novo' : `${restantes} documentos novos`);
     else await expect(page.getByTestId('contador-documentos-novos')).toHaveCount(0);
-    for (const t of novos11) await expect(page.getByTestId('documentos-recentes').getByRole('listitem').filter({ hasText: t }).getByTestId('selo-novo')).toHaveCount(0);
-    await expect(page.getByTestId('documentos-recentes').getByRole('listitem').filter({ hasText: 'Recibo 10/2026 (teste)' }).getByTestId('selo-novo')).toBeVisible();
     await print(page, '127-cliente-painel-depois-de-abrir');
+    await page.goto(`/empresas/${empresaId}/documentos?aba=guias&competencia=2026-10`);
+    await expect(page.getByTestId('disponibilizado').filter({ hasText: 'Recibo 10/2026 (teste)' }).getByTestId('selo-novo')).toBeVisible();
   });
 
   test('perfil Administrativo da Alfa: sem entregas, sem contador e sem a seção "Disponibilizados pelo escritório"', async ({ page }) => {

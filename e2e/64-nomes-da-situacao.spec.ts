@@ -111,13 +111,13 @@ test('D357: "concluída" não aparece como situação em nenhuma tela da equipe'
   await print(page, '448-indicadores-guia-disponivel');
 });
 
-test('D357: celular — o cliente vê "Pago ou confirmado" no Início, e os cartões cabem de 360 a 414 px', async ({ page }) => {
+test('D357: celular — o cliente vê "Pago ou confirmado" nas Rotinas, e as telas cabem de 360 a 414 px', async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 390, height: 844 });
   await entrar(page, 'responsavel@alfa.local');
   const me = (await (await page.request.get('/api/auth/me')).json()) as { empresas: { id: string; razaoSocial: string }[] };
   const alfa = me.empresas.find((e) => e.razaoSocial.startsWith('Empresa Alfa'))!.id;
-  for (const tela of [`/empresas/${alfa}`, `/empresas/${alfa}?competencia=2026-10`, `/empresas/${alfa}/documentos`, `/empresas/${alfa}/calendario`]) {
+  for (const tela of [`/empresas/${alfa}`, `/empresas/${alfa}?competencia=2026-10`, `/empresas/${alfa}/rotinas`, `/empresas/${alfa}/documentos`, `/empresas/${alfa}/calendario`]) {
     for (const largura of [360, 390, 414]) {
       await page.setViewportSize({ width: largura, height: 844 });
       await page.goto(tela);
@@ -127,8 +127,8 @@ test('D357: celular — o cliente vê "Pago ou confirmado" no Início, e os cart
     }
   }
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto(`/empresas/${alfa}`);
-  await expect(page.getByTestId('cartoes-etapas')).toContainText('Pago ou confirmado');
+  await page.goto(`/empresas/${alfa}/rotinas`);
+  await expect(page.getByTestId('filtro-rotinas-celular')).toContainText('Pago ou confirmado');
   await print(page, '449-cliente-inicio-pago-ou-confirmado-390');
 
   await page.context().clearCookies();

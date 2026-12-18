@@ -6,6 +6,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { CabecalhoPagina, EstadoErro } from '../../components/ui';
 import { Calendario, periodoDaGrade, useMesCalendario, type EventoCalendario } from '../../components/Calendario';
 import { SubtituloEmpresaCliente } from '../../components/empresaCliente';
+import { ProximosPrazosCliente } from '../../components/cliente/ProximosPrazosCliente';
 
 export function CalendarioCliente() {
   const { empresaId = '' } = useParams();
@@ -47,6 +48,7 @@ export function CalendarioCliente() {
           linkDoEvento={(e) => (e.tipo === 'PRAZO_DOCUMENTOS' && !e.concluido ? linkEnviarDocumentos(empresaId, e.titulo) : `/empresas/${empresaId}/rotinas/${e.rotinaId}`)}
         />
       )}
+      <ProximosPrazosCliente empresaId={empresaId} pronto={!!data || !!error} />
     </>
   );
 }

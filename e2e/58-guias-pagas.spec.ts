@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
-import { apiComo, entrar, print } from './apoio';
+import { abrirGuiasParaPagar, apiComo, entrar, print } from './apoio';
 
 /**
  * Correção dos críticos da auditoria — a guia paga fica guardada (D345 em diante).
@@ -67,8 +67,7 @@ test('D348: o cliente só informa o pagamento com o comprovante — sem arquivo,
   const pagamentos = ((await (await page.request.get(`/api/cliente/empresas/${alfa.id}/dashboard`)).json()) as { pagamentos: { titulo: string; vencida: boolean; pagamento: { podeInformar: boolean } }[] }).pagamentos;
   const guia = pagamentos.find((g) => g.pagamento.podeInformar && !g.vencida);
   expect(guia, 'o seed tem guia da Alfa no prazo, sem pagamento informado').toBeTruthy();
-  await page.goto(`/empresas/${alfa.id}`);
-  await page.getByRole('button', { name: /Pagamentos pendentes de informação/ }).click();
+  await abrirGuiasParaPagar(page, alfa.id);
   await page.getByTestId('guia-pendente').filter({ hasText: guia!.titulo }).first().getByRole('button', { name: 'Informar pagamento' }).click();
   const modal = page.getByRole('dialog', { name: 'Informar pagamento' });
   const concluir = modal.locator('footer').getByRole('button', { name: 'Informar pagamento' });

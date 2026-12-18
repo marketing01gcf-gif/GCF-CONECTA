@@ -66,7 +66,10 @@ test.describe.serial('Pedir documentos ao cliente pelo portal (liga/desliga)', (
     expect(pedidosPendentes).toBe(0);
     await page.goto(`/empresas/${empresaId}`);
     await expect(page.getByRole('heading', { name: 'Meu Acompanhamento Fiscal' })).toBeVisible();
-    await expect(page.getByText('Escritório trabalhando').first()).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Enviar agora' })).toHaveCount(0);
+    // D400: o passo de cada rotina fica na lista de Rotinas
+    await page.goto(`/empresas/${empresaId}/rotinas`);
+    await expect(page.getByTestId('rotina-cliente').getByText('Escritório trabalhando').first()).toBeVisible();
     await print(page, '303-cliente-sem-enviar-documentos');
   });
 

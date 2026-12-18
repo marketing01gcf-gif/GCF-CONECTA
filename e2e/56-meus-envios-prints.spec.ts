@@ -59,9 +59,9 @@ test.describe(`Meus envios — prints (${FASE})`, () => {
       await printar('pedidos');
 
       await page.goto(`/empresas/${alfaId}`);
-      await expect(page.getByTestId('pendencias-solicitacoes')).toBeVisible();
-      await page.getByTestId('pendencias-solicitacoes').scrollIntoViewIfNeeded();
-      await page.getByTestId('pendencias-solicitacoes').screenshot({ path: path.join(PASTA, `inicio-pendencias-${largura}.png`), animations: 'disabled' });
+      await expect(page.getByTestId('inicio-depende')).toBeVisible();
+      await page.getByTestId('inicio-depende').scrollIntoViewIfNeeded();
+      await page.getByTestId('inicio-depende').screenshot({ path: path.join(PASTA, `inicio-pendencias-${largura}.png`), animations: 'disabled' });
 
       // A rotina do envio com complemento pedido: a situação do documento na tela da rotina
       const rotina = await page.evaluate(`fetch('/api/cliente/empresas/${alfaId}/documentos').then((r) => r.json()).then((c) => c.solicitacoes.find((s) => s.status === 'COMPLEMENTO_SOLICITADO').rotina.id)`);

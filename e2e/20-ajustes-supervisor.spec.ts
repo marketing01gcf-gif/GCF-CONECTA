@@ -219,7 +219,7 @@ test.describe.serial('Ajustes do supervisor', () => {
     await entrar(page, 'responsavel@alfa.local');
     const me = await (await page.request.get('/api/auth/me')).json();
     const alfaId = (me.empresas as { id: string; razaoSocial: string }[]).find((e) => e.razaoSocial.startsWith('Empresa Alfa'))!.id;
-    await page.goto(`/empresas/${alfaId}`);
+    await page.goto(`/empresas/${alfaId}/calendario`); // D400: o bloco saiu do Início para o Calendário
     const card = page.getByTestId('proximos-prazos');
     await expect(card).toBeVisible();
     // O pedido que a equipe criou (seed), com o prazo dela; nenhum prazo automático das rotinas
@@ -233,7 +233,6 @@ test.describe.serial('Ajustes do supervisor', () => {
     await print(page, '271-cliente-proximos-prazos-so-do-escritorio');
 
     // Calendário do cliente: o mesmo filtro
-    await page.goto(`/empresas/${alfaId}/calendario`);
     await page.getByRole('button', { name: 'Lista' }).click();
     await expect(page.getByTestId('evento-calendario').first()).toBeVisible();
     await expect(page.getByTestId('evento-calendario').filter({ hasText: 'Vencimento fiscal' })).toHaveCount(0);
@@ -250,7 +249,7 @@ test.describe.serial('Ajustes do supervisor', () => {
       const prazos = (await (await page.request.get(`/api/cliente/empresas/${empresa.id}/dashboard`)).json()).painel.prazos as unknown[];
       if (prazos.length > 0) continue;
       achou = true;
-      await page.goto(`/empresas/${empresa.id}`);
+      await page.goto(`/empresas/${empresa.id}/calendario`);
       await expect(page.getByTestId('proximos-prazos').getByTestId('sem-prazos')).toHaveText('Nenhum prazo pendente com o escritório');
       await print(page, '273-cliente-sem-prazos-com-o-escritorio');
     }
@@ -324,7 +323,7 @@ test.describe.serial('Ajustes do supervisor', () => {
     await expect(guias.getByRole('heading', { name: /Guias e documentos do escritório/ })).toBeVisible();
     await expect(envios).toHaveCount(0);
     // E o pedido com prazo entra nos "Próximos prazos"
-    await page.goto(`/empresas/${das.empresa.id}`);
+    await page.goto(`/empresas/${das.empresa.id}/calendario`);
     await expect(page.getByTestId('proximos-prazos').getByTestId('prazo-cliente').filter({ hasText: 'Contrato social atualizado' })).toBeVisible();
   });
 
