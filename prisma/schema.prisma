@@ -1,0 +1,1017 @@
+// GCF Conecta — Grupo Conceito Fiscal
+//
+// Regras de portabilidade (SQLite no piloto → PostgreSQL/MySQL em produção):
+// - Sem enums nativos: valores de domínio são String validados pela aplicação
+//   (ver server/src/lib/dominio.ts).
+// - Sem tipo Json: dados estruturados (auditoria) são serializados em String.
+// - Sem busca case-insensitive do banco: usamos colunas normalizadas (`busca`).
+// - Valores monetários em centavos (Int).
+// - Datas "somente dia" (vencimentos, prazos) gravadas como 00:00:00 UTC.
+
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native"]
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ─────────────────────────── Cadastros ───────────────────────────
+
+model GrupoEmpresarial {
+  id                        String                      @id @default(cuid())
+  nome                      String
+  /// Número do grupo no escritório: aparece como "G54" nas telas da equipe. Opcional; único quando preenchido (D314)
+  numero                    Int?                        @unique
+  /// Responsável fiscal do grupo (as empresas do grupo seguem este responsável, salvo exceção autorizada)
+  responsavelFiscalId       String?
+  responsavelFiscal         Usuario?                    @relation("ResponsavelGrupo", fields: [responsavelFiscalId], references: [id], onDelete: SetNull)
+  empresas                  Empresa[]
+  historicoResponsabilidade HistoricoResponsabilidade[]
+  criadoEm                  DateTime                    @default(now())
+  atualizadoEm              DateTime                    @updatedAt
+
+  @@index([responsavelFiscalId])
+}
+
+/// Histórico de responsabilidade (empresa ou grupo). Registro só por inserção.
+model HistoricoResponsabilidade {
+  id                String            @id @default(cuid())
+  /// EMPRESA | GRUPO
+  alvo              String
+  empresaId         String?
+  empresa           Empresa?          @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  /// Grupo da empresa no momento da alteração (ou o próprio grupo, quando alvo = GRUPO)
+  grupoId           String?
+  grupo             GrupoEmpresarial? @relation(fields: [grupoId], references: [id], onDelete: SetNull)
+  anteriorId        String?
+  anterior          Usuario?          @relation("HistRespAnterior", fields: [anteriorId], references: [id], onDelete: SetNull)
+  novoId            String?
+  novo              Usuario?          @relation("HistRespNovo", fields: [novoId], references: [id], onDelete: SetNull)
+  alteradoPorId     String?
+  alteradoPor       Usuario?          @relation("HistRespAlteradoPor", fields: [alteradoPorId], references: [id], onDelete: SetNull)
+  /// CADASTRO | FICHA | REDISTRIBUICAO | IMPORTACAO | GRUPO
+  origem            String
+  motivo            String?
+  /// A alteração dividiu o grupo entre responsáveis (autorizada pelo Administrador)
+  divisaoAutorizada Boolean           @default(false)
+  /// 8.5 — saída escolhida no alerta de conflito: MANTIDO | REORGANIZADO | EXCECAO (nulo = alteração comum)
+  decisao           String?
+  criadoEm          DateTime          @default(now())
+
+  @@index([empresaId, criadoEm])
+  @@index([grupoId, criadoEm])
+}
+
+model Empresa {
+  id                           String            @id @default(cuid())
+  razaoSocial                  String
+  nomeFantasia                 String?
+  /// 14 caracteres, sem máscara, maiúsculos (suporta CNPJ alfanumérico)
+  cnpj                         String            @unique
+  /// Número interno da empresa no escritório (ex.: 474). Opcional; único quando preenchido (D260)
+  numero                       String?           @unique
+  /// SIMPLES_NACIONAL | LUCRO_PRESUMIDO | LUCRO_REAL | MEI
+  regime                       String
+  uf                           String
+  municipio                    String
+  inscricaoEstadual            String?
+  inscricaoMunicipal           String?
+  /// Telefone da empresa, só os dígitos com DDD (10 = fixo, 11 = celular). Opcional; só a equipe vê (D316)
+  telefone                     String?
+  ativa                        Boolean           @default(true)
+  /// razão social + fantasia + cnpj normalizados (minúsculas, sem acento) para busca
+  busca                        String
+  responsavelFiscalId          String?
+  responsavelFiscal            Usuario?          @relation("ResponsavelFiscal", fields: [responsavelFiscalId], references: [id], onDelete: SetNull)
+  grupoId                      String?
+  grupo                        GrupoEmpresarial? @relation(fields: [grupoId], references: [id], onDelete: SetNull)
+  /// Exceção autorizada pelo Administrador: responsável diferente do responsável do grupo
+  responsavelExcecao           Boolean           @default(false)
+  responsavelExcecaoMotivo     String?
+  responsavelExcecaoPorId      String?
+  responsavelExcecaoEm         DateTime?
+  /// Bloco 6 — preferência de entrega do cliente: ATE_DIA (valor = dia do mês) | DIAS_ANTES (valor = dias antes do vencimento) | PRIMEIRO_DIA_UTIL (após a apuração)
+  preferenciaEntregaTipo       String?
+  preferenciaEntregaValor      Int?
+  preferenciaEntregaObservacao String?
+  preferenciaAtualizadaEm      DateTime?
+  /// D263 — pedir documentos ao cliente pelo portal. Desligado: as rotinas não geram pedidos automáticos
+  /// (os documentos exigidos nascem "recebido fora do portal") e o cliente vai direto para "Escritório trabalhando"
+  pedirDocumentosPortal        Boolean           @default(true)
+  criadoEm                     DateTime          @default(now())
+  atualizadoEm                 DateTime          @updatedAt
+
+  historicoResponsabilidade HistoricoResponsabilidade[]
+  vinculos                  VinculoUsuarioEmpresa[]
+  convites                  Convite[]
+  rotinas                   RotinaEmpresa[]
+  competencias              RotinaCompetencia[]
+  arquivos                  Arquivo[]
+  entregas                  Entrega[]
+  emailsContato             EmailContatoEmpresa[]
+  movimentos                MovimentoCompetencia[]
+
+  @@index([grupoId])
+  @@index([responsavelFiscalId])
+  @@index([regime])
+}
+
+// ─────────────────────────── Usuários e acesso ───────────────────────────
+
+model Usuario {
+  id                String    @id @default(cuid())
+  nome              String
+  email             String    @unique
+  telefone          String?
+  senhaHash         String
+  /// INTERNO | EXTERNO
+  tipo              String
+  /// Perfil interno: ADMIN | FISCAL | GESTOR (nulo para externos)
+  perfilInterno     String?
+  /// ATIVO | BLOQUEADO | REVOGADO
+  status            String    @default("ATIVO")
+  // MFA (TOTP) — segredo cifrado com AES-256-GCM
+  mfaAtivo          Boolean   @default(false)
+  mfaSegredo        String?
+  mfaConfirmadoEm   DateTime?
+  /// Último passo TOTP aceito (impede reutilização do mesmo código)
+  mfaUltimoPasso    Int?
+  // Proteção contra força bruta
+  tentativasFalhas  Int       @default(0)
+  bloqueadoAte      DateTime?
+  ultimoAcesso      DateTime?
+  senhaAlteradaEm   DateTime?
+  /// Senha temporária definida por Gestor/Administrador: a pessoa troca a senha antes de usar o sistema
+  trocarSenhaObrigatoria Boolean @default(false)
+  // LGPD — aceite do termo de uso / política de privacidade
+  termoAceitoEm     DateTime?
+  termoVersao       String?
+  /// 8.4 — e-mail confirmado pelo link enviado ao próprio e-mail (só a partir daí vale a aprovação automática por e-mail de contato)
+  emailConfirmadoEm DateTime?
+  criadoEm          DateTime  @default(now())
+  atualizadoEm      DateTime  @updatedAt
+
+  sessoes                    Sessao[]
+  tokens                     TokenSenha[]
+  tokensConfirmacaoEmail     TokenConfirmacaoEmail[]
+  vinculos                   VinculoUsuarioEmpresa[]     @relation("VinculoUsuario")
+  vinculosAprovados          VinculoUsuarioEmpresa[]     @relation("VinculoAprovador")
+  empresasResponsavel        Empresa[]                   @relation("ResponsavelFiscal")
+  gruposResponsavel          GrupoEmpresarial[]          @relation("ResponsavelGrupo")
+  histRespAnterior           HistoricoResponsabilidade[] @relation("HistRespAnterior")
+  histRespNovo               HistoricoResponsabilidade[] @relation("HistRespNovo")
+  histRespAlteradoPor        HistoricoResponsabilidade[] @relation("HistRespAlteradoPor")
+  divergenciasResolvidas     Divergencia[]               @relation("DivergenciaResolvidaPor")
+  lotesEnviados              LoteDocumentos[]            @relation("LoteEnviadoPor")
+  pagamentosInformados       Entrega[]                   @relation("PagamentoInformadoPor")
+  pagamentosConferidos       Entrega[]                   @relation("PagamentoConferidoPor")
+  pagamentosConfirmados      Entrega[]                   @relation("PagamentoConfirmadoPor")
+  historicoPagamentos        HistoricoPagamento[]
+  pedidosCliente             PedidoCliente[]             @relation("PedidoSolicitadoPor")
+  itensConferenciaResolvidos ItemConferencia[]           @relation("ItemConferenciaResolvidoPor")
+  convitesCriados            Convite[]                   @relation("ConviteCriador")
+  convitesUsados             Convite[]                   @relation("ConviteUsuario")
+  notificacoes               Notificacao[]
+  rotinasResponsavel         RotinaEmpresa[]             @relation("ResponsavelRotina")
+  competenciasResp           RotinaCompetencia[]         @relation("ResponsavelRotinaCompetencia")
+  historicoStatus            HistoricoStatus[]
+  arquivosEnviados           Arquivo[]                   @relation("ArquivoEnviadoPor")
+  entregasPublicadas         Entrega[]                   @relation("EntregaPublicadaPor")
+  entregasDisponibilizadas   Entrega[]                   @relation("EntregaDisponibilizadaPor")
+  entregasVisualizadas       Entrega[]                   @relation("EntregaVisualizadaPor")
+  entregasBaixadas           Entrega[]                   @relation("EntregaBaixadaPor")
+  confirmacoes               ConfirmacaoRecebimento[]
+  solicitacoesAnalisadas     SolicitacaoDocumento[]      @relation("SolicitacaoAnalisadaPor")
+
+  @@index([tipo, status])
+}
+
+// ─────────────────────────── Rotinas fiscais ───────────────────────────
+
+/// Catálogo de tipos de rotina (Simples/DAS, Parcelamento, DIFAL, ICMS, ISS, outras)
+model TipoRotina {
+  id              String   @id @default(cuid())
+  /// Identificador estável (ex.: SIMPLES_DAS). Rotinas criadas pelo admin recebem código próprio.
+  codigo          String   @unique
+  nome            String
+  descricao       String?
+  /// MENSAL | TRIMESTRAL | ANUAL
+  periodicidade   String   @default("MENSAL")
+  /// Meses após a competência em que ficam os prazos (1 = mês seguinte)
+  mesesDefasagem  Int      @default(1)
+  /// Dia previsto para início da apuração (= prazo para o cliente enviar documentos)
+  diaInicio       Int      @default(5)
+  diaPrazoInterno Int      @default(15)
+  diaVencimento   Int      @default(20)
+  /// NENHUM | ANTECIPAR | POSTERGAR (fins de semana)
+  ajusteDiaUtil   String   @default("NENHUM")
+  ativo           Boolean  @default(true)
+  /// Tipos do catálogo padrão (não podem ser excluídos)
+  sistema         Boolean  @default(false)
+  ordem           Int      @default(100)
+  criadoEm        DateTime @default(now())
+  atualizadoEm    DateTime @updatedAt
+
+  rotinasEmpresa   RotinaEmpresa[]
+  competencias     RotinaCompetencia[]
+  documentosPadrao DocumentoPadraoRotina[]
+  padroesNome      PadraoNomeDocumento[]
+}
+
+/**
+ * Padrão de nome de arquivo para a importação em lote (ex.: prefixo SN_DAS → Simples Nacional / Guia). Editável pelo Administrador.
+ */
+model PadraoNomeDocumento {
+  id           String     @id @default(cuid())
+  /// Início do nome do arquivo, em maiúsculas (ex.: SN_DAS). O nome esperado é PREFIXO_CNPJ_AAAA-MM.pdf
+  prefixo      String     @unique
+  tipoRotinaId String
+  tipoRotina   TipoRotina @relation(fields: [tipoRotinaId], references: [id])
+  /// GUIA | CALCULO | RECIBO | RELATORIO | OUTRO
+  tipoEntrega  String
+  /// Título da entrega; aceita {rotina} e {competencia} (ex.: "DAS {competencia}")
+  titulo       String?
+  ativo        Boolean    @default(true)
+  criadoEm     DateTime   @default(now())
+  atualizadoEm DateTime   @updatedAt
+}
+
+/**
+ * Lote de documentos enviado pela equipe (pasta, arquivos ou ZIP) — ou, no futuro, por um agente local/Domínio.
+ */
+model LoteDocumentos {
+  id            String    @id @default(cuid())
+  enviadoPorId  String?
+  enviadoPor    Usuario?  @relation("LoteEnviadoPor", fields: [enviadoPorId], references: [id], onDelete: SetNull)
+  /// WEB (tela "Importar documentos") | API (agente local, integração com o Domínio — futuro)
+  origem        String    @default("WEB")
+  /// Nome da pasta ou do ZIP enviado
+  nome          String?
+  /// ABERTO | CONCLUIDO
+  status        String    @default("ABERTO")
+  totalArquivos Int       @default(0)
+  identificados Int       @default(0)
+  conferencia   Int       @default(0)
+  duplicados    Int       @default(0)
+  invalidos     Int       @default(0)
+  /// Arquivos de sistema (Thumbs.db, .DS_Store...) — contados e listados, não vão para a conferência
+  ignorados     Int       @default(0)
+  /// 8.8 — mesmo arquivo (SHA-256) já importado para a mesma empresa e competência: não duplica
+  jaImportados  Int       @default(0)
+  /// 8.8 — CNPJ do nome sem empresa cadastrada no portal (vai para o relatório; nada é cadastrado)
+  semEmpresa    Int       @default(0)
+  criadoEm      DateTime  @default(now())
+  concluidoEm   DateTime?
+
+  entregas Entrega[]
+  itens    ItemConferencia[]
+
+  @@index([criadoEm])
+}
+
+// ─────────────────────────── Documentos ───────────────────────────
+
+/// Catálogo de tipos de documento (extratos bancários, notas fiscais, relatórios...)
+model TipoDocumento {
+  id           String   @id @default(cuid())
+  nome         String   @unique
+  descricao    String?
+  ativo        Boolean  @default(true)
+  sistema      Boolean  @default(false)
+  criadoEm     DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+
+  padroes      DocumentoPadraoRotina[]
+  exigidos     DocumentoExigido[]
+  solicitacoes SolicitacaoDocumento[]
+  arquivos     Arquivo[]
+}
+
+/// Documentos sugeridos por tipo de rotina (copiados ao atribuir a rotina a uma empresa)
+model DocumentoPadraoRotina {
+  id              String        @id @default(cuid())
+  tipoRotinaId    String
+  tipoRotina      TipoRotina    @relation(fields: [tipoRotinaId], references: [id], onDelete: Cascade)
+  tipoDocumentoId String
+  tipoDocumento   TipoDocumento @relation(fields: [tipoDocumentoId], references: [id], onDelete: Cascade)
+  obrigatorio     Boolean       @default(true)
+  instrucoes      String?
+
+  @@unique([tipoRotinaId, tipoDocumentoId])
+}
+
+/// Configuração: documentos exigidos de uma empresa numa rotina
+model DocumentoExigido {
+  id              String        @id @default(cuid())
+  rotinaEmpresaId String
+  rotinaEmpresa   RotinaEmpresa @relation(fields: [rotinaEmpresaId], references: [id], onDelete: Cascade)
+  tipoDocumentoId String
+  tipoDocumento   TipoDocumento @relation(fields: [tipoDocumentoId], references: [id])
+  obrigatorio     Boolean       @default(true)
+  instrucoes      String?
+  ativo           Boolean       @default(true)
+  criadoEm        DateTime      @default(now())
+  atualizadoEm    DateTime      @updatedAt
+
+  solicitacoes SolicitacaoDocumento[]
+
+  @@unique([rotinaEmpresaId, tipoDocumentoId])
+}
+
+/// Pedido de documento numa competência (gerado da configuração ou avulso)
+model SolicitacaoDocumento {
+  id                  String            @id @default(cuid())
+  rotinaCompetenciaId String
+  rotinaCompetencia   RotinaCompetencia @relation(fields: [rotinaCompetenciaId], references: [id], onDelete: Cascade)
+  // Denormalizados para filtros e isolamento
+  empresaId           String
+  competenciaId       String
+  tipoDocumentoId     String
+  tipoDocumento       TipoDocumento     @relation(fields: [tipoDocumentoId], references: [id])
+  documentoExigidoId  String?
+  documentoExigido    DocumentoExigido? @relation(fields: [documentoExigidoId], references: [id], onDelete: SetNull)
+  titulo              String
+  instrucoes          String?
+  obrigatorio         Boolean           @default(true)
+  avulsa              Boolean           @default(false)
+  /// Prazo definido pela equipe para o cliente enviar (pedidos criados pela equipe). É o que aparece em
+  /// "Próximos prazos" e no calendário do cliente; os prazos automáticos das rotinas não aparecem para ele.
+  prazo               DateTime?
+  /// ESCRITORIO (configuração ou pedido da equipe) | CLIENTE (envio avulso do cliente)
+  origem              String            @default("ESCRITORIO")
+  /// PENDENTE | EM_ANALISE | ACEITO | COMPLEMENTO_SOLICITADO
+  status              String            @default("PENDENTE")
+  motivoRecusa        String?
+  /// Aceito sem arquivo no portal (documento recebido por outro canal)
+  recebidoForaPortal  Boolean           @default(false)
+  primeiroEnvioEm     DateTime?
+  ultimoEnvioEm       DateTime?
+  analisadoPorId      String?
+  analisadoPor        Usuario?          @relation("SolicitacaoAnalisadaPor", fields: [analisadoPorId], references: [id], onDelete: SetNull)
+  analisadoEm         DateTime?
+  criadoPorId         String?
+  criadoEm            DateTime          @default(now())
+  atualizadoEm        DateTime          @updatedAt
+
+  arquivos Arquivo[]
+
+  @@unique([rotinaCompetenciaId, documentoExigidoId])
+  @@index([empresaId, competenciaId])
+  @@index([status, ultimoEnvioEm])
+}
+
+/// Bloco 6 — feriados (nacional, estadual com UF ou municipal com UF + município). Usados no alerta de
+/// conferência do vencimento e no cálculo de dias úteis da data recomendada (sem ajuste automático do vencimento).
+model Feriado {
+  id          String   @id @default(cuid())
+  data        DateTime
+  nome        String
+  /// NACIONAL | ESTADUAL | MUNICIPAL
+  abrangencia String
+  uf          String?
+  municipio   String?
+  /// data|abrangência|UF|município normalizados — evita duplicidade
+  chave       String   @unique
+  criadoPorId String?
+  criadoEm    DateTime @default(now())
+
+  @@index([data])
+}
+
+/// Controle de alertas já enviados (evita notificar duas vezes o mesmo evento)
+model AlertaEnviado {
+  id       String   @id @default(cuid())
+  chave    String   @unique
+  criadoEm DateTime @default(now())
+}
+
+/// Configuração: quais rotinas se aplicam a cada empresa
+model RotinaEmpresa {
+  id              String     @id @default(cuid())
+  empresaId       String
+  empresa         Empresa    @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  tipoRotinaId    String
+  tipoRotina      TipoRotina @relation(fields: [tipoRotinaId], references: [id])
+  /// Complemento do nome (ex.: "PGFN", "Estadual") — permite mais de uma rotina do mesmo tipo
+  descricao       String?
+  responsavelId   String?
+  responsavel     Usuario?   @relation("ResponsavelRotina", fields: [responsavelId], references: [id], onDelete: SetNull)
+  // Sobrescrevem os dias padrão do tipo de rotina
+  diaInicio       Int?
+  diaPrazoInterno Int?
+  diaVencimento   Int?
+  ativa           Boolean    @default(true)
+  criadoEm        DateTime   @default(now())
+  atualizadoEm    DateTime   @updatedAt
+
+  competencias       RotinaCompetencia[]
+  documentosExigidos DocumentoExigido[]
+
+  @@index([empresaId, ativa])
+  @@index([tipoRotinaId])
+  @@index([responsavelId])
+}
+
+model Competencia {
+  id          String   @id @default(cuid())
+  ano         Int
+  mes         Int
+  abertaEm    DateTime @default(now())
+  abertaPorId String?
+
+  rotinas RotinaCompetencia[]
+
+  @@unique([ano, mes])
+}
+
+/// Instância de uma rotina numa competência
+model RotinaCompetencia {
+  id                         String        @id @default(cuid())
+  rotinaEmpresaId            String
+  rotinaEmpresa              RotinaEmpresa @relation(fields: [rotinaEmpresaId], references: [id], onDelete: Cascade)
+  // Denormalizados para filtros e isolamento
+  empresaId                  String
+  empresa                    Empresa       @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  tipoRotinaId               String
+  tipoRotina                 TipoRotina    @relation(fields: [tipoRotinaId], references: [id])
+  competenciaId              String
+  competencia                Competencia   @relation(fields: [competenciaId], references: [id], onDelete: Cascade)
+  /// PROGRAMADO | AGUARDANDO_CLIENTE | DOCUMENTOS_EM_ANALISE | EM_ANDAMENTO | DISPONIVEL | RECEBIMENTO_CONFIRMADO
+  status                     String
+  responsavelId              String?
+  responsavel                Usuario?      @relation("ResponsavelRotinaCompetencia", fields: [responsavelId], references: [id], onDelete: SetNull)
+  inicioPrevisto             DateTime?
+  prazoInterno               DateTime?
+  vencimentoFiscal           DateTime?
+  // Marcos (indicadores)
+  docsRecebidosEm            DateTime?
+  docsAceitosEm              DateTime?
+  emAndamentoEm              DateTime?
+  disponibilizadoEm          DateTime?
+  confirmadoEm               DateTime?
+  /// Nunca visível ao cliente
+  observacoesInternas        String?
+  observacoesCliente         String?
+  // ── Situação informada pelo gestor atual (sistema de tarefas do escritório) ──
+  /// NAO_INFORMADO | PENDENTE | CONCLUIDO_INFORMADO
+  situacaoGestor             String        @default("NAO_INFORMADO")
+  /// Data informada pelo gestor atual (ex.: data de conclusão)
+  situacaoGestorData         DateTime?
+  /// Origem da informação (ex.: "planilha:demandas.xlsx")
+  situacaoGestorOrigem       String?
+  situacaoGestorAtualizadaEm DateTime?
+  /// Identificador da demanda no gestor atual
+  idExternoGestor            String?
+  // ── Evidência (documento correspondente) ──
+  /// NAO_LOCALIZADA | EM_CONFERENCIA | IDENTIFICADA | DIVERGENTE
+  evidencia                  String        @default("NAO_LOCALIZADA")
+  evidenciaAtualizadaEm      DateTime?
+  /// Data recomendada de entrega ao cliente (meta interna) — nunca exibida ao cliente
+  dataRecomendada            DateTime?
+  /// REGRA_GERAL | PREFERENCIA (de onde veio a data recomendada)
+  dataRecomendadaOrigem      String?
+  /// Disponibilizada DEPOIS da data recomendada (preferência não atendida) — registrada na disponibilização
+  recomendadaNaoAtendidaEm   DateTime?
+  /// Prazo interno editado manualmente nesta competência: o recálculo da data recomendada não o altera
+  prazoInternoManual         Boolean       @default(false)
+  criadoEm                   DateTime      @default(now())
+  atualizadoEm               DateTime      @updatedAt
+
+  historico        HistoricoStatus[]
+  entregas         Entrega[]
+  arquivos         Arquivo[]
+  solicitacoes     SolicitacaoDocumento[]
+  divergencias     Divergencia[]
+  itensConferencia ItemConferencia[]
+
+  @@unique([rotinaEmpresaId, competenciaId])
+  @@index([empresaId, competenciaId])
+  @@index([competenciaId, status])
+  @@index([competenciaId, evidencia])
+  @@index([responsavelId])
+  @@index([prazoInterno])
+  @@index([vencimentoFiscal])
+  @@index([dataRecomendada])
+}
+
+/**
+ * Divergência (motor de verificação independente): o que o gestor atual informa × a evidência.
+ * O sistema nunca declara erro sozinho: a divergência é um alerta para o fiscal conferir e resolver.
+ */
+model Divergencia {
+  id                  String            @id @default(cuid())
+  rotinaCompetenciaId String
+  rotinaCompetencia   RotinaCompetencia @relation(fields: [rotinaCompetenciaId], references: [id], onDelete: Cascade)
+  // Denormalizados para filtros e isolamento
+  empresaId           String
+  competenciaId       String
+  /// CONCLUIDO_SEM_EVIDENCIA | EVIDENCIA_SEM_CONCLUSAO | DOCUMENTO_INCOMPATIVEL | ENTREGA_ATRASADA | PAGAMENTO_NAO_INFORMADO
+  tipo                String
+  /// Referência complementar (ex.: id da entrega ou do item de conferência), quando o tipo admite mais de uma por rotina
+  referencia          String?
+  /// CRITICA | ATENCAO | INFORMATIVA
+  gravidade           String
+  mensagem            String
+  /// ABERTA | RESOLVIDA
+  status              String            @default("ABERTA")
+  /// Unicidade enquanto aberta (rotina:tipo:referência). Nula depois de resolvida: impede duplicar divergências abertas.
+  chaveAberta         String?           @unique
+  abertaEm            DateTime          @default(now())
+  atualizadaEm        DateTime          @updatedAt
+  resolvidaEm         DateTime?
+  resolvidaPorId      String?
+  resolvidaPor        Usuario?          @relation("DivergenciaResolvidaPor", fields: [resolvidaPorId], references: [id], onDelete: SetNull)
+  /// MANUAL | AUTOMATICA
+  resolucao           String?
+  /// Conclusão do fiscal (obrigatória na resolução manual)
+  conclusao           String?
+
+  @@index([status, gravidade])
+  @@index([empresaId, competenciaId])
+  @@index([rotinaCompetenciaId, tipo])
+}
+
+/**
+ * Área de conferência: tudo o que não foi identificado automaticamente — linhas da importação
+ * de demandas sem correspondência e (Bloco 4) documentos não identificados, inválidos,
+ * duplicados ou incompatíveis. Nada é ignorado em silêncio.
+ */
+model ItemConferencia {
+  id                  String             @id @default(cuid())
+  /// DEMANDA (importação do gestor atual) | DOCUMENTO (lote de documentos)
+  origem              String
+  /// SEM_CORRESPONDENCIA | NAO_IDENTIFICADO | INVALIDO | DUPLICADO | INCOMPATIVEL
+  motivo              String
+  /// PENDENTE | VINCULADO | DESCARTADO | REPROCESSADO
+  status              String             @default("PENDENTE")
+  /// Idempotência: a mesma linha/arquivo reimportado atualiza o item, não duplica
+  chave               String?            @unique
+  /// Empresa reconhecida pelo CNPJ (quando houver) — filtro de carteira e isolamento
+  empresaId           String?
+  /// Competência informada (AAAA-MM)
+  competencia         String?
+  /// Rotina vinculada (manualmente ou no reprocessamento)
+  rotinaCompetenciaId String?
+  rotinaCompetencia   RotinaCompetencia? @relation(fields: [rotinaCompetenciaId], references: [id], onDelete: SetNull)
+  titulo              String
+  mensagem            String
+  /// Dados originais (JSON)
+  dados               String?
+  // ── Documento (origem DOCUMENTO) ──
+  loteId              String?
+  lote                LoteDocumentos?    @relation(fields: [loteId], references: [id], onDelete: SetNull)
+  /// Caminho relativo dentro da pasta/ZIP enviado
+  caminho             String?
+  nomeArquivo         String?
+  /// Conteúdo guardado no StorageService até o vínculo (vira Arquivo da empresa ao vincular)
+  chaveArmazenamento  String?            @unique
+  mime                String?
+  tamanho             Int?
+  sha256              String?
+  ocorrencias         Int                @default(1)
+  ultimaOcorrenciaEm  DateTime           @default(now())
+  resolvidoEm         DateTime?
+  resolvidoPorId      String?
+  resolvidoPor        Usuario?           @relation("ItemConferenciaResolvidoPor", fields: [resolvidoPorId], references: [id], onDelete: SetNull)
+  /// Descrição da resolução (vínculo, motivo do descarte, reprocessamento)
+  resolucao           String?
+  criadoEm            DateTime           @default(now())
+
+  @@index([status, origem])
+  @@index([empresaId])
+  @@index([sha256])
+}
+
+model HistoricoStatus {
+  id                  String            @id @default(cuid())
+  rotinaCompetenciaId String
+  rotinaCompetencia   RotinaCompetencia @relation(fields: [rotinaCompetenciaId], references: [id], onDelete: Cascade)
+  de                  String?
+  para                String
+  /// SISTEMA | INTERNO | CLIENTE
+  ator                String
+  usuarioId           String?
+  usuario             Usuario?          @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
+  /// Justificativa interna (reabertura/retrocesso) — não exibida ao cliente
+  justificativa       String?
+  criadoEm            DateTime          @default(now())
+
+  @@index([rotinaCompetenciaId, criadoEm])
+}
+
+// ─────────────────────────── Arquivos e entregas ───────────────────────────
+
+model Arquivo {
+  id                   String                @id @default(cuid())
+  empresaId            String
+  empresa              Empresa               @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  competenciaId        String
+  rotinaCompetenciaId  String?
+  rotinaCompetencia    RotinaCompetencia?    @relation(fields: [rotinaCompetenciaId], references: [id], onDelete: SetNull)
+  entregaId            String?
+  entrega              Entrega?              @relation(fields: [entregaId], references: [id], onDelete: SetNull)
+  solicitacaoId        String?
+  solicitacao          SolicitacaoDocumento? @relation(fields: [solicitacaoId], references: [id], onDelete: SetNull)
+  tipoDocumentoId      String?
+  tipoDocumento        TipoDocumento?        @relation(fields: [tipoDocumentoId], references: [id], onDelete: SetNull)
+  /// CLIENTE | ESCRITORIO
+  origem               String
+  enviadoPorId         String?
+  enviadoPor           Usuario?              @relation("ArquivoEnviadoPor", fields: [enviadoPorId], references: [id], onDelete: SetNull)
+  nomeOriginal         String
+  /// Chave no StorageService (nome aleatório; nunca servido como estático)
+  chaveArmazenamento   String                @unique
+  mime                 String
+  tamanho              Int
+  sha256               String
+  /// Versionamento: este arquivo substitui outro
+  substituiId          String?               @unique
+  substitui            Arquivo?              @relation("Versao", fields: [substituiId], references: [id], onDelete: SetNull)
+  substituidoPor       Arquivo?              @relation("Versao")
+  /// Comprovante de pagamento de uma guia (enviado pelo cliente)
+  comprovanteEntregaId String?
+  comprovanteEntrega   Entrega?              @relation("ComprovantesPagamento", fields: [comprovanteEntregaId], references: [id], onDelete: SetNull)
+  /// Retenção: data de exclusão física (registro mantido para histórico)
+  removidoEm           DateTime?
+  criadoEm             DateTime              @default(now())
+
+  @@index([empresaId, competenciaId])
+  @@index([rotinaCompetenciaId])
+  @@index([entregaId])
+  @@index([solicitacaoId])
+  @@index([criadoEm])
+  @@index([sha256])
+}
+
+/// Publicação da equipe: guia, cálculo, recibo ou relatório
+model Entrega {
+  id                       String               @id @default(cuid())
+  rotinaCompetenciaId      String
+  rotinaCompetencia        RotinaCompetencia    @relation(fields: [rotinaCompetenciaId], references: [id], onDelete: Cascade)
+  empresaId                String
+  empresa                  Empresa              @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  competenciaId            String
+  /// GUIA | CALCULO | RECIBO | RELATORIO | OUTRO
+  tipo                     String
+  titulo                   String
+  valorCentavos            Int?
+  vencimento               DateTime?
+  observacao               String?
+  publicadoEm              DateTime             @default(now())
+  publicadoPorId           String?
+  publicadoPor             Usuario?             @relation("EntregaPublicadaPor", fields: [publicadoPorId], references: [id], onDelete: SetNull)
+  canceladaEm              DateTime?
+  canceladaPorId           String?
+  motivoCancelamento       String?
+  /// MANUAL (publicação da equipe) | LOTE (importação de documentos) | CONFERENCIA (vínculo manual)
+  origem                   String               @default("MANUAL")
+  /// Como o documento foi conferido: CONTEUDO | APENAS_NOME | MANUAL
+  conferencia              String?
+  /// Valor/vencimento vieram da leitura do documento e aguardam confirmação do fiscal
+  sugestaoPendente         Boolean              @default(false)
+  /// Lote de documentos de origem (importação em lote)
+  loteId                   String?
+  lote                     LoteDocumentos?      @relation(fields: [loteId], references: [id], onDelete: SetNull)
+  /// Resultado da leitura do documento (JSON: campos encontrados, conferência do CNPJ/período)
+  leituraDocumento         String?
+  /// 8.8 — documento importado (lote/conferência) que só fica visível ao cliente depois do "Conferir e publicar"
+  aguardandoConferencia    Boolean              @default(false)
+  /// 8.8 — quem conferiu e quando (antes de publicar)
+  conferidaEm              DateTime?
+  conferidaPorId           String?
+  // ── Pagamento (somente guias) — separado do status da rotina e do rastreio ──
+  /// NAO_INFORMADO | INFORMADO | COMPROVANTE_ANEXADO | CONFERIDO | CONFIRMADO
+  pagamentoStatus          String               @default("NAO_INFORMADO")
+  /// Falso para guias anteriores ao controle de pagamento (já vencidas na migração): sem bloqueio nem alertas
+  controlePagamento        Boolean              @default(true)
+  /// Data do pagamento informada pelo cliente
+  pagamentoData            DateTime?
+  pagamentoInformadoEm     DateTime?
+  pagamentoInformadoPorId  String?
+  pagamentoInformadoPor    Usuario?             @relation("PagamentoInformadoPor", fields: [pagamentoInformadoPorId], references: [id], onDelete: SetNull)
+  pagamentoConferidoEm     DateTime?
+  pagamentoConferidoPorId  String?
+  pagamentoConferidoPor    Usuario?             @relation("PagamentoConferidoPor", fields: [pagamentoConferidoPorId], references: [id], onDelete: SetNull)
+  pagamentoConfirmadoEm    DateTime?
+  pagamentoConfirmadoPorId String?
+  pagamentoConfirmadoPor   Usuario?             @relation("PagamentoConfirmadoPor", fields: [pagamentoConfirmadoPorId], references: [id], onDelete: SetNull)
+  pagamentoRecusadoEm      DateTime?
+  pagamentoRecusaMotivo    String?
+  // ── Substituição de guia ──
+  /// Guia que esta entrega substitui (aplicado quando esta fica visível ao cliente)
+  substituiEntregaId       String?
+  /// Esta guia foi substituída por outra (fica no histórico, não é mais a guia válida)
+  substituidaEm            DateTime?
+  substituidaPorId         String?
+  comprovantes             Arquivo[]            @relation("ComprovantesPagamento")
+  historicoPagamento       HistoricoPagamento[]
+  pedidos                  PedidoCliente[]
+  // ── Rastreio da entrega (estados distintos; download NÃO é confirmação) ──
+  /// Visível ao cliente a partir desta data. Nulo = "pronta para envio" (identificada, ainda não visível)
+  disponibilizadaEm        DateTime?
+  disponibilizadaPorId     String?
+  disponibilizadaPor       Usuario?             @relation("EntregaDisponibilizadaPor", fields: [disponibilizadaPorId], references: [id], onDelete: SetNull)
+  /// Notificação criada (in-app/e-mail) para ao menos um usuário do cliente
+  notificadaEm             DateTime?
+  /// Primeira vez que o cliente abriu o detalhe da rotina ou pré-visualizou o arquivo
+  visualizadaEm            DateTime?
+  visualizadaPorId         String?
+  visualizadaPor           Usuario?             @relation("EntregaVisualizadaPor", fields: [visualizadaPorId], references: [id], onDelete: SetNull)
+  /// Primeiro download pelo cliente (e total de downloads)
+  baixadaEm                DateTime?
+  baixadaPorId             String?
+  baixadaPor               Usuario?             @relation("EntregaBaixadaPor", fields: [baixadaPorId], references: [id], onDelete: SetNull)
+  downloads                Int                  @default(0)
+  /// Primeira vez que o cliente ABRIU o arquivo (pré-visualizar ou baixar). Só depois disso aparece "Confirmar recebimento".
+  /// (Abrir o detalhe da rotina marca visualizadaEm, mas não abre a guia.)
+  abertaEm                 DateTime?
+
+  arquivos     Arquivo[]
+  confirmacoes ConfirmacaoRecebimento[]
+
+  @@index([rotinaCompetenciaId])
+  @@index([empresaId, competenciaId])
+  @@index([vencimento])
+  @@index([disponibilizadaEm])
+  @@index([tipo, pagamentoStatus])
+}
+
+/**
+ * Histórico do pagamento de uma guia (cliente informa/anexa; equipe confere, confirma ou recusa).
+ */
+model HistoricoPagamento {
+  id            String    @id @default(cuid())
+  entregaId     String
+  entrega       Entrega   @relation(fields: [entregaId], references: [id], onDelete: Cascade)
+  de            String?
+  para          String
+  /// CLIENTE | INTERNO | SISTEMA
+  ator          String
+  usuarioId     String?
+  usuario       Usuario?  @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
+  dataPagamento DateTime?
+  motivo        String?
+  arquivoId     String?
+  criadoEm      DateTime  @default(now())
+
+  @@index([entregaId, criadoEm])
+}
+
+/**
+ * Pedido do cliente ao escritório (hoje: nova guia, quando a guia venceu sem pagamento).
+ */
+model PedidoCliente {
+  id                  String    @id @default(cuid())
+  /// NOVA_GUIA
+  tipo                String
+  empresaId           String
+  rotinaCompetenciaId String
+  entregaId           String?
+  entrega             Entrega?  @relation(fields: [entregaId], references: [id], onDelete: SetNull)
+  solicitadoPorId     String?
+  solicitadoPor       Usuario?  @relation("PedidoSolicitadoPor", fields: [solicitadoPorId], references: [id], onDelete: SetNull)
+  mensagem            String?
+  /// ABERTO | ATENDIDO | ENCERRADO
+  status              String    @default("ABERTO")
+  /// Um pedido aberto por guia (nulo depois de atendido/encerrado)
+  chaveAberta         String?   @unique
+  atendidoEm          DateTime?
+  atendidoPorId       String?
+  resposta            String?
+  criadoEm            DateTime  @default(now())
+
+  @@index([status, criadoEm])
+  @@index([empresaId])
+}
+
+/// Ciência do cliente (distinta da conclusão técnica)
+model ConfirmacaoRecebimento {
+  id        String   @id @default(cuid())
+  entregaId String
+  entrega   Entrega  @relation(fields: [entregaId], references: [id], onDelete: Cascade)
+  usuarioId String
+  usuario   Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  ip        String?
+  userAgent String?
+  criadoEm  DateTime @default(now())
+
+  @@unique([entregaId, usuarioId])
+}
+
+model Sessao {
+  id              String   @id @default(cuid())
+  /// SHA-256 do token enviado no cookie (o token em si nunca é gravado)
+  tokenHash       String   @unique
+  usuarioId       String
+  usuario         Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  mfaVerificado   Boolean  @default(false)
+  criadaEm        DateTime @default(now())
+  ultimaAtividade DateTime @default(now())
+  /// Expiração absoluta (independente de atividade)
+  expiraEm        DateTime
+  ip              String?
+  userAgent       String?
+
+  @@index([usuarioId])
+  @@index([expiraEm])
+}
+
+/// 8.4 — e-mails usados nas comunicações/apurações da empresa (referência para o cadastro do cliente).
+/// Não recebem nada do portal: servem só para marcar "e-mail confere com o cadastro" na solicitação de acesso.
+model EmailContatoEmpresa {
+  id          String   @id @default(cuid())
+  empresaId   String
+  empresa     Empresa  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  /// minúsculo, sem espaços
+  email       String
+  criadoPorId String?
+  criadoEm    DateTime @default(now())
+
+  @@unique([empresaId, email])
+  @@index([email])
+}
+
+/// 8.4 — confirmação do e-mail do usuário por link (tabela própria: não interfere nos links de senha)
+model TokenConfirmacaoEmail {
+  id        String    @id @default(cuid())
+  usuarioId String
+  usuario   Usuario   @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  /// e-mail confirmado por este link (se o e-mail do usuário mudar, o link não vale)
+  email     String
+  tokenHash String    @unique
+  expiraEm  DateTime
+  usadoEm   DateTime?
+  criadoEm  DateTime  @default(now())
+
+  @@index([usuarioId])
+}
+
+model TokenSenha {
+  id         String    @id @default(cuid())
+  usuarioId  String
+  usuario    Usuario   @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  tokenHash  String    @unique
+  /// RECUPERACAO | DEFINICAO (definição de senha inicial / reset pelo admin)
+  finalidade String    @default("RECUPERACAO")
+  expiraEm   DateTime
+  usadoEm    DateTime?
+  criadoEm   DateTime  @default(now())
+
+  @@index([usuarioId])
+}
+
+model VinculoUsuarioEmpresa {
+  id            String    @id @default(cuid())
+  usuarioId     String
+  usuario       Usuario   @relation("VinculoUsuario", fields: [usuarioId], references: [id], onDelete: Cascade)
+  /// Nulo quando o CNPJ solicitado ainda não existe na base (resposta neutra ao cliente)
+  empresaId     String?
+  empresa       Empresa?  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  /// CNPJ solicitado (14 caracteres) — sempre preenchido
+  cnpj          String
+  /// ADMIN_GRUPO | RESPONSAVEL | FINANCEIRO | ADMINISTRATIVO
+  perfil        String
+  /// SOLICITADO | APROVADO | RECUSADO | REVOGADO
+  status        String
+  /// CONVITE | CODIGO | SOLICITACAO | ESCRITORIO
+  origem        String
+  motivo        String?
+  aprovadoPorId String?
+  aprovadoPor   Usuario?  @relation("VinculoAprovador", fields: [aprovadoPorId], references: [id], onDelete: SetNull)
+  aprovadoEm    DateTime?
+  revogadoPorId String?
+  revogadoEm    DateTime?
+  conviteId     String?
+  criadoEm      DateTime  @default(now())
+  atualizadoEm  DateTime  @updatedAt
+
+  @@unique([usuarioId, cnpj])
+  @@index([empresaId, status])
+  @@index([status])
+}
+
+model Convite {
+  id          String    @id @default(cuid())
+  empresaId   String
+  empresa     Empresa   @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  /// Se preenchido, o código só vale para este e-mail
+  email       String?
+  perfil      String
+  /// SHA-256 do código (o código é exibido uma única vez ao gerar)
+  codigoHash  String    @unique
+  /// Últimos caracteres do código, para identificação na tela
+  codigoFinal String
+  validoAte   DateTime
+  usadoEm     DateTime?
+  usadoPorId  String?
+  usadoPor    Usuario?  @relation("ConviteUsuario", fields: [usadoPorId], references: [id], onDelete: SetNull)
+  revogadoEm  DateTime?
+  criadoPorId String?
+  criadoPor   Usuario?  @relation("ConviteCriador", fields: [criadoPorId], references: [id], onDelete: SetNull)
+  criadoEm    DateTime  @default(now())
+
+  @@index([empresaId])
+}
+
+// ─────────────────────────── Notificações, auditoria, configuração ───────────────────────────
+
+model Notificacao {
+  id             String    @id @default(cuid())
+  usuarioId      String
+  usuario        Usuario   @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  tipo           String
+  titulo         String
+  mensagem       String
+  link           String?
+  empresaId      String?
+  lidaEm         DateTime?
+  emailEnviadoEm DateTime?
+  criadoEm       DateTime  @default(now())
+  /// JSON com os ids das RotinaCompetencia ligadas ao aviso (a equipe vê a leitura na rotina).
+  rotinaIds      String?
+  /// JSON com os ids dos itens ligados (Entrega ou SolicitacaoDocumento).
+  itensIds       String?
+  /// Quando o cliente confirmou a leitura ("Li e estou ciente").
+  leituraConfirmadaEm DateTime?
+
+  @@index([usuarioId, lidaEm])
+  @@index([usuarioId, criadoEm])
+}
+
+/// Registro imutável: a aplicação não expõe atualização nem exclusão.
+model AuditLog {
+  id           String   @id @default(cuid())
+  usuarioId    String?
+  usuarioEmail String?
+  acao         String
+  entidade     String?
+  entidadeId   String?
+  empresaId    String?
+  /// JSON resumido (String para portabilidade)
+  antes        String?
+  depois       String?
+  ip           String?
+  userAgent    String?
+  criadoEm     DateTime @default(now())
+
+  @@index([criadoEm])
+  @@index([usuarioId, criadoEm])
+  @@index([empresaId, criadoEm])
+  @@index([acao, criadoEm])
+}
+
+/// Configurações do sistema editáveis pelo administrador (chave → valor JSON)
+model Configuracao {
+  chave         String   @id
+  valor         String
+  atualizadoEm  DateTime @updatedAt
+  atualizadoPor String?
+}
+
+/// 8.11 — Situação de movimento da empresa numa competência (AAAA-MM). Só interno: o cliente nunca vê.
+/// Vem do arquivo sem_movimento.csv da automação (origem IMPORTACAO) ou da marcação manual na rotina (MANUAL).
+/// A marcação manual prevalece: reimportar o arquivo não a sobrescreve.
+model MovimentoCompetencia {
+  id            String   @id @default(cuid())
+  empresaId     String
+  empresa       Empresa  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  competencia   String
+  semMovimento  Boolean
+  /// IMPORTACAO | MANUAL
+  origem        String
+  motivo        String?
+  alteradoPorId String?
+  criadoEm      DateTime @default(now())
+  atualizadoEm  DateTime @updatedAt
+
+  @@unique([empresaId, competencia])
+  @@index([competencia])
+}
+
+/// 8.11 — Competências cobertas por um sem_movimento.csv importado: quem não está no arquivo teve movimento.
+model CompetenciaMovimentoImportada {
+  competencia    String   @id
+  importadaEm    DateTime @default(now())
+  importadaPorId String?
+  arquivo        String?
+}
+
+/// Bloco 9 — Registro de erros (servidor, telas e rotinas automáticas) mostrado na página /saude.
+/// Não guarda corpo de requisição, senhas, tokens nem conteúdo de arquivos. Mantido por 90 dias.
+model RegistroErro {
+  id        String   @id @default(cuid())
+  criadoEm  DateTime @default(now())
+  /// SERVIDOR | TELA | ROTINA
+  origem    String
+  rota      String?
+  metodo    String?
+  status    Int?
+  mensagem  String
+  detalhe   String?
+  usuarioId String?
+
+  @@index([criadoEm])
+}

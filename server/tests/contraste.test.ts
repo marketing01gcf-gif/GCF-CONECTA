@@ -1,0 +1,70 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { lerTemas, lerTokens, lerVeu, misturar, nomesSeries, paresDoTema, paresTelaPublica, razaoContraste, verificarContraste, verificarTemaDoProjeto } from '../../scripts/contraste';
+
+describe('Temas escuro e claro — contraste (Bloco 8.1; ajustes do supervisor, item 9)', () => {
+  it('calcula a razão de contraste WCAG', () => {
+    expect(razaoContraste('#ffffff', '#000000')).toBeCloseTo(21, 5);
+    expect(razaoContraste('#000000', '#ffffff')).toBeCloseTo(21, 5);
+    expect(razaoContraste('#777777', '#777777')).toBe(1);
+    expect(razaoContraste('#767676', '#ffffff')).toBeGreaterThanOrEqual(4.5); // cinza AA clássico
+  });
+
+  it('lê os tokens dos dois temas (o claro sobrepõe o escuro) e as séries', () => {
+    expect(lerTokens('@theme {\n  --color-fundo: #0B1220;\n  --font-sans: x;\n}')).toEqual({ fundo: '#0b1220' });
+    const css =
+      "@theme {\n  --color-fundo: #0b1220;\n  --color-texto: #f1f5fb;\n}\n:root {\n  --color-serie-2: #e76624;\n  --color-serie-1: #338ced;\n}\n" +
+      "html[data-tema='claro'] {\n  color-scheme: light;\n  --color-fundo: #F3F6FA;\n  --color-serie-1: #1f6fd0;\n}\nhtml[data-tema='claro'] .selo-logo {\n  --tw-ring-color: var(--color-borda-forte);\n}";
+    const { escuro, claro } = lerTemas(css);
+    expect(escuro).toEqual({ fundo: '#0b1220', texto: '#f1f5fb', 'serie-2': '#e76624', 'serie-1': '#338ced' });
+    expect(claro).toEqual({ fundo: '#f3f6fa', texto: '#f1f5fb', 'serie-2': '#e76624', 'serie-1': '#1f6fd0' });
+    expect(nomesSeries(claro)).toEqual(['serie-1', 'serie-2']);
+  });
+
+  it('mistura cores e lê o véu das telas públicas', () => {
+    expect(misturar('#ffffff', '#000000', 1)).toBe('#ffffff');
+    expect(misturar('#ffffff', '#000000', 0)).toBe('#000000');
+    expect(misturar('#ffffff', '#000000', 0.5)).toBe('#808080');
+    expect(lerVeu('export const VEU_TELA_PUBLICA = 0.85;')).toBe(0.85);
+    expect(lerVeu('nada')).toBeNull();
+  });
+
+  it('telas públicas: logo e textos do painel marinho passam AA mesmo com a rede opaca, com ou sem o véu (nos dois temas)', () => {
+    const resultado = verificarTemaDoProjeto().filter((r) => r.uso.startsWith('tela pública'));
+    for (const tema of ['escuro', 'claro']) expect(resultado.filter((r) => r.tema === tema).map((r) => r.frente)).toEqual(['sobre-menu-ativo', 'sobre-menu', 'selo-marca']);
+    expect(resultado.every((r) => r.ok && r.minimo === (r.frente === 'selo-marca' ? 3 : 4.5))).toBe(true);
+    // D333: no painel marinho a rede é #43627F, então a leitura não depende do véu (ele só deixa a área da marca mais limpa)
+    for (const tokens of Object.values(lerTemas(readFileSync(path.resolve(process.cwd(), 'web/src/index.css'), 'utf8'))))
+      expect(verificarContraste(tokens, paresTelaPublica(tokens, 0.05)).filter((r) => !r.ok)).toEqual([]);
+  });
+
+  it('aponta par abaixo do mínimo e token inexistente', () => {
+    const [r] = verificarContraste({ a: '#8a8a8a', b: '#ffffff' }, [{ frente: 'a', fundo: 'b', minimo: 4.5, uso: 'teste' }]);
+    expect(r.ok).toBe(false);
+    expect(() => verificarContraste({}, [{ frente: 'x', fundo: 'y', minimo: 3, uso: 'teste' }])).toThrow(/Token não encontrado/);
+  });
+
+  it('todos os pares atendem AA nos DOIS temas (texto 4,5:1; bordas, foco, marcadores e séries 3:1)', () => {
+    const resultado = verificarTemaDoProjeto();
+    const series = ['serie-1', 'serie-2', 'serie-3'];
+    expect(resultado.filter((r) => r.tema === 'escuro').length).toBe(paresDoTema(series, 'escuro').length + 3);
+    expect(resultado.filter((r) => r.tema === 'claro').length).toBe(paresDoTema(series, 'claro').length + 3);
+    expect(resultado.filter((r) => !r.ok)).toEqual([]);
+    // o texto principal, secundário e terciário são lidos em todos os planos, nos dois temas
+    for (const tema of ['escuro', 'claro'])
+      for (const frente of ['texto', 'texto-secundario', 'texto-terciario'])
+        for (const fundo of ['fundo', 'superficie', 'superficie-elevada', 'barra', 'bloco'])
+          expect(resultado.find((r) => r.tema === tema && r.frente === frente && r.fundo === fundo)?.razao).toBeGreaterThanOrEqual(4.5);
+    // os temas são de fato diferentes (o claro não é o escuro repetido)
+    const fundo = (tema: string) => resultado.find((r) => r.tema === tema && r.fundo === 'fundo')?.corFundo;
+    expect(fundo('escuro')).toBe('#0d2a4a');
+    expect(fundo('claro')).not.toBe(fundo('escuro'));
+  });
+
+  it('theme-color do index.html continua #0b1220 (é do PWA: não acompanha a paleta, D326)', () => {
+    const html = readFileSync(path.resolve(process.cwd(), 'web/index.html'), 'utf8');
+    const cor = /<meta name="theme-color" content="(#[0-9a-fA-F]{6})"/.exec(html)?.[1]?.toLowerCase();
+    expect(cor).toBe('#0b1220');
+  });
+});

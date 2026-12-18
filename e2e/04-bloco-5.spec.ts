@@ -1,0 +1,176 @@
+import { expect, test, type Page } from '@playwright/test';
+import { pdfDemo } from '../prisma/seed-util';
+import { entrar, print } from './apoio';
+
+/**
+ * Roteiro de revisão do Bloco 5 — pagamento de guias e guia vencida:
+ * cliente (guia vencida bloqueada no servidor, "Solicitar nova guia", informar pagamento com comprovante),
+ * equipe (conferir, confirmar, recusar, publicar guia atualizada substituindo a anterior).
+ * Comprovantes e guias usados aqui são PDFs SINTÉTICOS.
+ */
+
+interface GuiaCliente {
+  id: string;
+  titulo: string;
+  vencida: boolean;
+  arquivos: { id: string }[];
+  rotina: { id: string; nome: string; competencia: string };
+}
+
+async function empresaDoCliente(page: Page, inicio: string): Promise<string> {
+  const me = await (await page.request.get('/api/auth/me')).json();
+  const e = (me.empresas as { id: string; razaoSocial: string }[]).find((x) => x.razaoSocial.startsWith(inicio));
+  expect(e, `o usuário deve ter acesso à ${inicio}`).toBeTruthy();
+  return e!.id;
+}
+
+async function guiasPendentes(page: Page, empresaId: string): Promise<GuiaCliente[]> {
+  const r = await page.request.get(`/api/cliente/empresas/${empresaId}/dashboard`);
+  expect(r.ok()).toBeTruthy();
+  return (await r.json()).pagamentos as GuiaCliente[];
+}
+
+async function rotinaInterna(page: Page, competencia: string, empresa: string, codigo: string): Promise<string> {
+  const r = await page.request.get(`/api/interno/painel?competencia=${competencia}&porPagina=200`);
+  expect(r.ok()).toBeTruthy();
+  const l = ((await r.json()).itens as { id: string; empresa: { razaoSocial: string }; rotina: { codigo: string } }[]).find((i) => i.empresa.razaoSocial.startsWith(empresa) && i.rotina.codigo === codigo);
+  expect(l, `rotina ${codigo} da ${empresa} em ${competencia}`).toBeTruthy();
+  return l!.id;
+}
+
+const comprovante = () => ({ name: 'comprovante.pdf', mimeType: 'application/pdf', buffer: pdfDemo('Comprovante de pagamento (TESTE)', ['Documento fictício gerado pelo teste de ponta a ponta.']) });
+const isoDaqui = (dias: number) => new Date(Date.now() + dias * 86400e3).toISOString().slice(0, 10);
+
+test.describe.serial('Bloco 5 — pagamento de guias e guia vencida', () => {
+  let alfaId: string;
+  let vencida: GuiaCliente;
+  let informada: GuiaCliente;
+
+  test('responsável da Alfa: guia vencida aparece bloqueada (também no servidor) e pede uma nova guia', async ({ page }) => {
+    await entrar(page, 'responsavel@alfa.local');
+    alfaId = await empresaDoCliente(page, 'Empresa Alfa');
+    await page.goto(`/empresas/${alfaId}`);
+    const cartaoVencidas = page.getByRole('button', { name: /Guias vencidas/ });
+    await expect(cartaoVencidas.locator('span.text-2xl')).toHaveText('1');
+    await expect(page.getByRole('button', { name: /Pagamentos pendentes de informação/ })).toBeVisible();
+
+    vencida = (await guiasPendentes(page, alfaId)).find((g) => g.vencida)!;
+    const cartao = page.getByTestId('guia-pendente').filter({ hasText: vencida.titulo });
+    await expect(cartao).toContainText('Download bloqueado: guia vencida');
+    await expect(cartao).toContainText('Esta guia ultrapassou a data de vencimento e não deve mais ser utilizada. Solicite ao escritório uma nova guia atualizada.');
+    await print(page, '50-cliente-guia-vencida-bloqueada');
+
+    // O bloqueio é do SERVIDOR (não só da tela): 422 GUIA_VENCIDA
+    const r = await page.request.get(`/api/cliente/empresas/${alfaId}/arquivos/${vencida.arquivos[0].id}`);
+    expect(r.status()).toBe(422);
+    expect((await r.json()).codigo).toBe('GUIA_VENCIDA');
+
+    await cartao.getByRole('button', { name: 'Solicitar nova guia' }).click();
+    const modal = page.getByRole('dialog');
+    await modal.getByLabel('Mensagem ao escritório (opcional)').fill('Não pagamos no vencimento. Precisamos da guia atualizada.');
+    await modal.getByRole('button', { name: 'Enviar pedido' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(cartao).toContainText('Nova guia solicitada em');
+    await print(page, '51-cliente-nova-guia-solicitada');
+  });
+
+  test('financeiro da Alfa: informa o pagamento de uma guia no prazo, com comprovante', async ({ page }) => {
+    await entrar(page, 'financeiro@alfa.local');
+    await page.goto(`/empresas/${alfaId}`);
+    informada = (await guiasPendentes(page, alfaId)).find((g) => !g.vencida)!;
+    expect(informada, 'o seed deve ter guia da Alfa no prazo, sem pagamento informado').toBeTruthy();
+    await page.getByRole('button', { name: /Pagamentos pendentes de informação/ }).click();
+    const cartao = page.getByTestId('guia-pendente').filter({ hasText: informada.titulo }).first();
+    await cartao.getByRole('button', { name: 'Informar pagamento' }).click();
+    const modal = page.getByRole('dialog');
+    await expect(modal.getByLabel(/Data do pagamento/)).toHaveValue(/\d{4}-\d{2}-\d{2}/);
+    await modal.locator('input[type=file]').setInputFiles(comprovante());
+    await print(page, '52-financeiro-informar-pagamento');
+    await modal.locator('footer').getByRole('button', { name: 'Informar pagamento' }).click();
+    await expect(page.getByText('Pagamento informado. Obrigado!')).toBeVisible();
+
+    await page.goto(`/empresas/${alfaId}/rotinas/${informada.rotina.id}`);
+    const entrega = page.getByTestId('entrega-cliente').filter({ hasText: informada.titulo }).first();
+    await expect(entrega).toContainText('Comprovante anexado');
+    await expect(entrega).toContainText('Comprovante: comprovante.pdf');
+    await print(page, '53-financeiro-pagamento-informado');
+  });
+
+  test('fiscal1: confere e verifica o pagamento da Beta; recusa a informação da Alfa com motivo', async ({ page }) => {
+    await entrar(page, 'fiscal1@gcf.local');
+    await page.goto(`/interno/rotinas/${await rotinaInterna(page, '2026-10', 'Empresa Beta', 'SIMPLES_DAS')}`);
+    const pagamento = page.getByTestId('pagamento-guia').filter({ hasText: 'Comprovante anexado' }).first();
+    await expect(pagamento).toContainText('comprovante-pagamento.pdf');
+    await print(page, '54-fiscal1-comprovante-anexado');
+    await pagamento.getByRole('button', { name: 'Conferir pagamento' }).click();
+    await expect(page.getByTestId('pagamento-guia').first()).toContainText('Pagamento conferido');
+    await page.getByTestId('pagamento-guia').first().getByRole('button', { name: 'Verificar pagamento' }).click();
+    await expect(page.getByTestId('pagamento-guia').first()).toContainText('Pagamento verificado');
+    await print(page, '55-fiscal1-pagamento-confirmado');
+
+    await page.goto(`/interno/rotinas/${informada.rotina.id}`);
+    const li = page.locator('li').filter({ has: page.getByTestId('pagamento-guia') }).filter({ hasText: informada.titulo }).first();
+    await li.getByRole('button', { name: 'Recusar' }).click();
+    const modal = page.getByRole('dialog');
+    await modal.getByLabel(/Motivo/).fill('O comprovante enviado é de outra guia.');
+    await modal.getByRole('button', { name: 'Recusar e avisar o cliente' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(li).toContainText('Pagamento não informado');
+    await expect(li).toContainText('Última recusa: O comprovante enviado é de outra guia.');
+    await print(page, '56-fiscal1-pagamento-recusado');
+  });
+
+  test('fiscal1: atende o pedido publicando a guia atualizada, que substitui a anterior', async ({ page }) => {
+    await entrar(page, 'fiscal1@gcf.local');
+    await page.goto(`/interno/rotinas/${vencida.rotina.id}`);
+    await expect(page.getByText('Cliente pediu uma nova guia')).toBeVisible();
+    await expect(page.getByText('Não pagamos no vencimento. Precisamos da guia atualizada.')).toBeVisible();
+    await print(page, '57-fiscal1-pedido-de-nova-guia');
+
+    await page.getByRole('button', { name: 'Publicar entrega' }).first().click();
+    const modal = page.getByRole('dialog');
+    await modal.getByLabel('Título').fill(`${vencida.titulo} (atualizada)`);
+    await modal.getByLabel('Vencimento (opcional)').fill(isoDaqui(5));
+    await expect(modal.getByLabel(/Substituir a guia anterior/)).toBeChecked();
+    await modal.locator('input[type=file]').setInputFiles({ ...comprovante(), name: 'guia-atualizada.pdf' });
+    await print(page, '58-fiscal1-publicar-substituindo');
+    await modal.getByRole('button', { name: 'Publicar para o cliente' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByText('Substituída por guia atualizada')).toBeVisible();
+    await expect(page.getByText('Cliente pediu uma nova guia')).toHaveCount(0);
+    await print(page, '59-fiscal1-guia-substituida');
+  });
+
+  test('responsável da Alfa: vê a guia atualizada, a anterior como substituída e o aviso de recusa', async ({ page }) => {
+    await entrar(page, 'responsavel@alfa.local');
+    await page.goto(`/empresas/${alfaId}`);
+    await expect(page.getByRole('button', { name: /Guias vencidas/ }).locator('span.text-2xl')).toHaveText('0');
+    await page.goto(`/empresas/${alfaId}/rotinas/${vencida.rotina.id}`);
+    const nova = page.getByTestId('entrega-cliente').filter({ hasText: `${vencida.titulo} (atualizada)` });
+    await expect(nova.getByTitle(/^Baixar /)).toBeVisible();
+    await expect(page.getByTestId('entrega-cliente').filter({ hasText: 'Substituída' })).toContainText('Guia substituída');
+    await print(page, '60-cliente-guia-atualizada');
+
+    await page.goto('/notificacoes');
+    await expect(page.getByText(/Informação de pagamento não aceita/)).toBeVisible();
+    await print(page, '61-cliente-notificacao-recusa');
+  });
+
+  test('fiscal2: vê o pedido aberto da Gama e a guia substituída da Delta', async ({ page }) => {
+    await entrar(page, 'fiscal2@gcf.local');
+    await page.goto(`/interno/rotinas/${await rotinaInterna(page, '2026-10', 'Empresa Gama', 'ICMS')}`);
+    await expect(page.getByText('Cliente pediu uma nova guia')).toBeVisible();
+    await print(page, '62-fiscal2-pedido-gama');
+    await page.goto(`/interno/rotinas/${await rotinaInterna(page, '2026-10', 'Empresa Delta', 'SIMPLES_DAS')}`);
+    await expect(page.getByText('Substituída por guia atualizada')).toBeVisible();
+    await print(page, '63-fiscal2-delta-substituida');
+  });
+
+  test('administrativo da Alfa: não vê guias nem pagamentos', async ({ page }) => {
+    await entrar(page, 'administrativo@alfa.local');
+    await page.goto(`/empresas/${alfaId}`);
+    await expect(page.getByRole('heading', { name: 'Meu Acompanhamento Fiscal' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Guias vencidas/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Informar pagamento' })).toHaveCount(0);
+  });
+});

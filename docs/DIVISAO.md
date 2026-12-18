@@ -23,9 +23,11 @@ Separação confirmada pelo T.I. em 18/12/2026:
 | | Dev 2: trabalho do fiscal | Dev 3: gestão e administração |
 |---|---|---|
 | Telas | Análise de documentos, Conferência, guias, documentos não identificados, carteira, celular do fiscal | Gestão, Painel, cadastro de empresas e grupos, usuários e acessos, importação, celular da gestora |
-| Fila | Guia paga guardada (D345 a D350), D351, D352, D356, D357 | Rotinas só com o Admin (D353), D354, D355, D358 |
+| Assuntos já feitos | Guia paga guardada (D345 a D350), D351, D352, D356, D357 | Rotinas só com o Admin (D353), D354, D355, D358 |
 
-D351, D356 e D357 também aparecem nas telas do cliente: o Dev 2 faz a regra e combina a tela com o Dev 1.
+Os críticos da auditoria (D345 a D358) já têm commit na `main` desde 18/12/2026. O próximo lote sai de `docs/AUDITORIA_INTEGRACAO.md` (43 médios e 47 baixos), e quem escolhe é o T.I.
+
+Regra que também aparece na tela do cliente: o Dev 2 faz a regra e combina a tela com o Dev 1.
 
 ## Parte comum: combinar antes de mudar
 
@@ -53,7 +55,7 @@ Para duas pessoas não usarem o mesmo número em `DECISOES.md` (sugestão):
 | Dev 2 | D500 a D599 |
 | Dev 3 | D600 a D699 |
 
-D351 a D358 já têm assunto definido e continuam valendo.
+Até a D358, todos os números já foram usados.
 
 ## Ponto de parada
 

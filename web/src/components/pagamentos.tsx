@@ -1,0 +1,479 @@
+import { useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { BadgeCheck, CalendarCheck, FileWarning, Lock, Paperclip, RefreshCw, XCircle } from 'lucide-react';
+import { MENSAGEM_GUIA_VENCIDA, ROTULO_STATUS_PAGAMENTO, rotuloPagamento, type StatusPagamento } from '@shared/dominio';
+import { api, mensagemErro } from '../lib/api';
+import { formatarData, formatarDataHora, hojeIso } from '../lib/formato';
+import type { EntregaCliente } from '../lib/tiposRotinas';
+import { Alerta, Badge, Botao, Campo, CampoTexto, Modal, useToast, type CorBadge, Dica } from './ui';
+import { AcoesArquivo, type ArquivoInfo } from './arquivos';
+
+/** Pagamento de guias (Bloco 5): componentes do cliente e da equipe. */
+
+const COR_PAGAMENTO: Record<StatusPagamento, CorBadge> = {
+  NAO_INFORMADO: 'cinza',
+  INFORMADO: 'azul',
+  COMPROVANTE_ANEXADO: 'indigo',
+  CONFERIDO: 'verde',
+  CONFIRMADO: 'verdeEscuro',
+};
+
+/** Situação do pagamento; guia vencida sem nenhuma informação aparece como "Vencido sem informação" (8.7). */
+export function BadgePagamento({ status, vencida }: { status?: string | null; vencida?: boolean }) {
+  if (!status) return null;
+  const vencidoSemInformacao = status === 'NAO_INFORMADO' && !!vencida;
+  return (
+    <Badge cor={vencidoSemInformacao ? 'vermelho' : (COR_PAGAMENTO[status as StatusPagamento] ?? 'cinza')}>
+      {vencidoSemInformacao && <FileWarning className="h-3 w-3" />}
+      {rotuloPagamento(status, vencida)}
+    </Badge>
+  );
+}
+
+export function BadgeGuiaVencida() {
+  return (
+    <Badge cor="vermelho">
+      <FileWarning className="h-3 w-3" /> Guia vencida
+    </Badge>
+  );
+}
+
+/** D356 — prazo do comprovante (vencimento + 5 dias): o cliente lê até quando enviar; depois do prazo, "Comprovante atrasado". */
+function PrazoComprovante({ prazo, atrasado, daEquipe }: { prazo?: string | null; atrasado?: boolean; daEquipe?: boolean }) {
+  if (!prazo) return null;
+  const dia = formatarData(prazo).slice(0, 5);
+  return (
+    <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-texto-secundario" data-testid="prazo-comprovante">
+      {atrasado && (
+        <Badge cor="vermelho">
+          <FileWarning className="h-3 w-3" /> Comprovante atrasado
+        </Badge>
+      )}
+      <span>{atrasado ? `O prazo era ${dia}` : daEquipe ? `Comprovante até ${dia}` : `Envie o comprovante até ${dia}`}</span>
+    </span>
+  );
+}
+
+const ACEITA_COMPROVANTE = '.pdf,.png,.jpg,.jpeg,.webp,.gif';
+
+function useAcaoCliente(sucesso: string, aoConcluir: () => void) {
+  const qc = useQueryClient();
+  const toast = useToast();
+  return useMutation({
+    mutationFn: (f: () => Promise<unknown>) => f(),
+    onSuccess: () => {
+      toast('sucesso', sucesso);
+      qc.invalidateQueries({ queryKey: ['cliente'] });
+      aoConcluir();
+    },
+    onError: (e) => toast('erro', mensagemErro(e)),
+  });
+}
+
+// ─────────── Cliente ───────────
+
+/** Arquivos da guia: com download, ou bloqueados (guia vencida sem pagamento / substituída). */
+export function ArquivosEntregaCliente({ empresaId, entrega, compacto }: { empresaId: string; entrega: EntregaCliente; compacto?: boolean }) {
+  const qc = useQueryClient();
+  // Ver ou baixar tira o selo "Novo" (8.6) e, na primeira vez, libera o "Confirmar recebimento" (rastreio no servidor):
+  // recarrega as telas do cliente logo depois
+  const aoAbrir = entrega.novo || !entrega.aberta ? () => window.setTimeout(() => void qc.invalidateQueries({ queryKey: ['cliente'] }), 1000) : undefined;
+  if (entrega.bloqueio) {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-lg border border-perigo-borda bg-perigo-fundo px-2 py-1 text-xs text-perigo">
+        <Lock className="h-3.5 w-3.5" /> {entrega.bloqueio.codigo === 'GUIA_VENCIDA' ? 'Download bloqueado: guia vencida' : 'Guia substituída'}
+        <Dica texto={entrega.bloqueio.mensagem} rotulo="Por que o download está bloqueado" />
+      </span>
+    );
+  }
+  return (
+    <>
+      {entrega.arquivos.map((a) =>
+        compacto ? (
+          <span key={a.id} className="inline-flex items-center gap-1 rounded-lg border border-borda bg-superficie pl-2 text-xs text-texto">
+            {a.nome}
+            <AcoesArquivo url={`/api/cliente/empresas/${empresaId}/arquivos/${a.id}`} nome={a.nome} compacto aoAbrir={aoAbrir} />
+          </span>
+        ) : (
+          <AcoesArquivo key={a.id} url={`/api/cliente/empresas/${empresaId}/arquivos/${a.id}`} nome={a.nome} aoAbrir={aoAbrir} />
+        ),
+      )}
+    </>
+  );
+}
+
+/** Situação do pagamento de uma guia + ações do cliente (informar, anexar comprovante, pedir nova guia). */
+export function PagamentoGuiaCliente({ empresaId, entrega }: { empresaId: string; entrega: EntregaCliente }) {
+  const [modal, setModal] = useState<'informar' | 'anexar' | 'novaGuia' | null>(null);
+  const p = entrega.pagamento;
+  if (!p) return null;
+  if (entrega.substituida) {
+    return <p className="mt-1 text-xs text-texto-secundario">Esta guia foi substituída por uma guia atualizada e fica apenas no histórico.</p>;
+  }
+  const vencidaSemPagamento = entrega.bloqueio?.codigo === 'GUIA_VENCIDA';
+  return (
+    <div className="mt-2 space-y-2">
+      {vencidaSemPagamento && (
+        <Alerta tipo="erro" titulo="Guia vencida">
+          {MENSAGEM_GUIA_VENCIDA.replace(/^Guia vencida — /, '')}
+          {p.pedidoNovaGuiaEm ? (
+            <p className="mt-2 text-sm font-medium">Nova guia solicitada em {formatarDataHora(p.pedidoNovaGuiaEm)}. O escritório foi avisado.</p>
+          ) : (
+            p.podePedirNovaGuia && (
+              <div className="mt-2">
+                <Botao tamanho="sm" variante="perigo" icone={<RefreshCw className="h-4 w-4" />} onClick={() => setModal('novaGuia')}>
+                  Solicitar nova guia
+                </Botao>
+              </div>
+            )
+          )}
+        </Alerta>
+      )}
+      {p.controle && (
+        <div className="flex flex-wrap items-center gap-2 text-xs text-texto-secundario">
+          <BadgePagamento status={p.status} vencida={entrega.vencida} />
+          {entrega.vencida && !vencidaSemPagamento && p.status !== 'NAO_INFORMADO' && <BadgeGuiaVencida />}
+          {p.data && <span>Pago em {formatarData(p.data)}</span>}
+          <PrazoComprovante prazo={p.prazoComprovante} atrasado={p.comprovanteAtrasado} />
+          {p.podeInformar && (
+            <Botao tamanho="sm" variante="secundario" icone={<CalendarCheck className="h-4 w-4" />} onClick={() => setModal('informar')}>
+              Informar pagamento
+            </Botao>
+          )}
+          {p.podeAnexar && (
+            <Botao tamanho="sm" variante="secundario" icone={<Paperclip className="h-4 w-4" />} onClick={() => setModal('anexar')}>
+              Anexar comprovante
+            </Botao>
+          )}
+        </div>
+      )}
+      {p.recusaMotivo && (
+        <Alerta tipo="aviso" titulo="O escritório não pôde confirmar o pagamento informado">
+          Motivo: {p.recusaMotivo}. Confira e informe o pagamento novamente.
+        </Alerta>
+      )}
+      {p.comprovantes.length > 0 && <ListaComprovantes arquivos={p.comprovantes} url={(a) => `/api/cliente/empresas/${empresaId}/arquivos/${a.id}`} />}
+      <ModalInformarPagamento aberto={modal === 'informar'} aoFechar={() => setModal(null)} empresaId={empresaId} entrega={entrega} />
+      <ModalAnexarComprovante aberto={modal === 'anexar'} aoFechar={() => setModal(null)} empresaId={empresaId} entrega={entrega} />
+      <ModalSolicitarNovaGuia aberto={modal === 'novaGuia'} aoFechar={() => setModal(null)} empresaId={empresaId} entrega={entrega} />
+    </div>
+  );
+}
+
+function ListaComprovantes({ arquivos, url }: { arquivos: ArquivoInfo[]; url: (a: ArquivoInfo) => string }) {
+  return (
+    <ul className="space-y-0.5 text-xs text-texto-secundario">
+      {arquivos.map((a) => (
+        <li key={a.id} className="flex flex-wrap items-center gap-1">
+          <Paperclip className="h-3.5 w-3.5 text-texto-terciario" /> Comprovante: {a.nome}
+          {a.criadoEm && <span className="text-texto-terciario">· {formatarDataHora(a.criadoEm)}</span>}
+          {a.enviadoPor && <span className="text-texto-terciario">· {a.enviadoPor}</span>}
+          <AcoesArquivo url={url(a)} nome={a.nome} compacto />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function SeletorComprovante({ arquivo, aoMudar, obrigatorio }: { arquivo: File | null; aoMudar: (f: File | null) => void; obrigatorio?: boolean }) {
+  return (
+    <label className="block text-sm">
+      <span className="font-medium text-texto">Comprovante {obrigatorio ? '' : '(opcional)'}</span>
+      <input type="file" accept={ACEITA_COMPROVANTE} className="mt-1 block w-full text-sm" aria-label="Comprovante" onChange={(e) => aoMudar(e.target.files?.[0] ?? null)} />
+      <span className="mt-0.5 block text-xs text-texto-secundario">PDF ou imagem (PNG/JPG).{arquivo ? ` Selecionado: ${arquivo.name}` : ''}</span>
+    </label>
+  );
+}
+
+function ModalInformarPagamento({ aberto, aoFechar, empresaId, entrega }: { aberto: boolean; aoFechar: () => void; empresaId: string; entrega: EntregaCliente }) {
+  const [data, setData] = useState(hojeIso());
+  const [arquivo, setArquivo] = useState<File | null>(null);
+  const acao = useAcaoCliente('Pagamento informado. Obrigado!', aoFechar);
+  const enviar = () =>
+    acao.mutate(() => {
+      const fd = new FormData();
+      fd.append('dataPagamento', data);
+      if (arquivo) fd.append('arquivo', arquivo);
+      return api.form(`/cliente/empresas/${empresaId}/entregas/${entrega.id}/pagamento`, fd);
+    });
+  return (
+    <Modal
+      aberto={aberto}
+      aoFechar={aoFechar}
+      titulo="Informar pagamento"
+      rodape={
+        <>
+          <Botao variante="secundario" onClick={aoFechar}>
+            Cancelar
+          </Botao>
+          {/* D348 — sem comprovante o botão não conclui (o servidor também recusa) */}
+          <Botao carregando={acao.isPending} disabled={!data || !arquivo} onClick={enviar}>
+            Informar pagamento
+          </Botao>
+        </>
+      }
+    >
+      <p className="mb-3 text-sm text-texto-secundario">
+        <strong>{entrega.titulo}</strong>
+        {entrega.vencimento && ` · vencimento ${formatarData(entrega.vencimento)}`}
+      </p>
+      <div className="space-y-3">
+        <Campo rotulo="Data do pagamento" type="date" max={hojeIso()} value={data} onChange={(e) => setData(e.target.value)} obrigatorio />
+        <SeletorComprovante arquivo={arquivo} aoMudar={setArquivo} obrigatorio />
+        <p className="text-xs text-texto-secundario" data-testid="comprovante-obrigatorio">
+          {arquivo ? 'O escritório confere o comprovante e confirma o pagamento.' : 'Anexe o comprovante para informar o pagamento. O escritório confere o comprovante e confirma o pagamento.'}
+        </p>
+      </div>
+    </Modal>
+  );
+}
+
+function ModalAnexarComprovante({ aberto, aoFechar, empresaId, entrega }: { aberto: boolean; aoFechar: () => void; empresaId: string; entrega: EntregaCliente }) {
+  const [arquivo, setArquivo] = useState<File | null>(null);
+  const acao = useAcaoCliente('Comprovante anexado. O escritório foi avisado.', aoFechar);
+  const enviar = () =>
+    acao.mutate(() => {
+      const fd = new FormData();
+      fd.append('arquivo', arquivo!);
+      return api.form(`/cliente/empresas/${empresaId}/entregas/${entrega.id}/comprovante`, fd);
+    });
+  return (
+    <Modal
+      aberto={aberto}
+      aoFechar={aoFechar}
+      titulo="Anexar comprovante de pagamento"
+      rodape={
+        <>
+          <Botao variante="secundario" onClick={aoFechar}>
+            Cancelar
+          </Botao>
+          <Botao carregando={acao.isPending} disabled={!arquivo} onClick={enviar}>
+            Anexar
+          </Botao>
+        </>
+      }
+    >
+      <p className="mb-3 text-sm text-texto-secundario">
+        <strong>{entrega.titulo}</strong>
+      </p>
+      <SeletorComprovante arquivo={arquivo} aoMudar={setArquivo} obrigatorio />
+    </Modal>
+  );
+}
+
+function ModalSolicitarNovaGuia({ aberto, aoFechar, empresaId, entrega }: { aberto: boolean; aoFechar: () => void; empresaId: string; entrega: EntregaCliente }) {
+  const [mensagem, setMensagem] = useState('');
+  const acao = useAcaoCliente('Pedido enviado. O escritório vai preparar uma nova guia.', aoFechar);
+  return (
+    <Modal
+      aberto={aberto}
+      aoFechar={aoFechar}
+      titulo="Solicitar nova guia"
+      rodape={
+        <>
+          <Botao variante="secundario" onClick={aoFechar}>
+            Cancelar
+          </Botao>
+          <Botao carregando={acao.isPending} onClick={() => acao.mutate(() => api.post(`/cliente/empresas/${empresaId}/entregas/${entrega.id}/nova-guia`, { mensagem }))}>
+            Enviar pedido
+          </Botao>
+        </>
+      }
+    >
+      <p className="mb-3 text-sm text-texto-secundario">
+        A guia <strong>{entrega.titulo}</strong> venceu em {formatarData(entrega.vencimento)}. O escritório será avisado para preparar uma guia atualizada.
+      </p>
+      <CampoTexto rotulo="Mensagem ao escritório (opcional)" rows={3} maxLength={1000} value={mensagem} onChange={(e) => setMensagem(e.target.value)} />
+    </Modal>
+  );
+}
+
+// ─────────── Equipe ───────────
+
+export interface PagamentoInterno {
+  id: string;
+  tipo: string;
+  titulo: string;
+  vencimento: string | null;
+  vencida?: boolean;
+  /** D356 — até quando o cliente envia o comprovante; nulo quando não falta */
+  prazoComprovante?: string | null;
+  comprovanteAtrasado?: boolean;
+  disponibilizadaEm: string | null;
+  canceladaEm: string | null;
+  substituidaEm: string | null;
+  substituidaPorId: string | null;
+  controlePagamento: boolean;
+  pagamentoStatus: StatusPagamento;
+  pagamentoData: string | null;
+  pagamentoInformadoEm: string | null;
+  pagamentoInformadoPor?: { nome: string } | null;
+  pagamentoConferidoEm: string | null;
+  pagamentoConferidoPor?: { nome: string } | null;
+  pagamentoConfirmadoEm: string | null;
+  pagamentoConfirmadoPor?: { nome: string } | null;
+  pagamentoRecusadoEm: string | null;
+  pagamentoRecusaMotivo: string | null;
+  comprovantes: ArquivoInfo[];
+  historicoPagamento: { id: string; de: string | null; para: string; ator: string; usuario: { nome: string } | null; dataPagamento: string | null; motivo: string | null; criadoEm: string }[];
+  pedidos: { id: string; status: string; mensagem: string | null; criadoEm: string; solicitadoPor: { nome: string } | null; resposta: string | null; atendidoEm: string | null }[];
+}
+
+/** Painel de pagamento de uma guia na rotina (equipe): conferir, confirmar, recusar; pedidos de nova guia. */
+export function PagamentoGuiaInterno({ entrega, podeOperar, aoAtualizar }: { entrega: PagamentoInterno; podeOperar: boolean; aoAtualizar: () => void }) {
+  const toast = useToast();
+  const [recusar, setRecusar] = useState(false);
+  const [motivo, setMotivo] = useState('');
+  const [encerrar, setEncerrar] = useState<string | null>(null);
+  const [resposta, setResposta] = useState('');
+  const acao = useMutation({
+    mutationFn: ({ caminho, corpo }: { caminho: string; corpo?: unknown }) => api.post(caminho, corpo),
+    onSuccess: (_r, v) => {
+      toast('sucesso', v.caminho.endsWith('conferir') ? 'Pagamento conferido.' : v.caminho.endsWith('confirmar') ? 'Pagamento verificado.' : v.caminho.endsWith('recusar') ? 'Informação recusada. O cliente foi avisado.' : 'Pedido encerrado.');
+      setRecusar(false);
+      setMotivo('');
+      setEncerrar(null);
+      setResposta('');
+      aoAtualizar();
+    },
+    onError: (e) => toast('erro', mensagemErro(e)),
+  });
+  if (entrega.tipo !== 'GUIA' || !entrega.disponibilizadaEm || entrega.canceladaEm) return null;
+  const s = entrega.pagamentoStatus;
+  const base = `/interno/entregas/${entrega.id}/pagamento`;
+  const pedidosAbertos = entrega.pedidos.filter((p) => p.status === 'ABERTO');
+
+  return (
+    <div className="mt-2 rounded-lg border border-borda bg-superficie-elevada/60 p-3 text-sm" data-testid="pagamento-guia">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="rotulo">Pagamento</span>
+        {entrega.substituidaEm ? (
+          <Badge cor="cinza">Substituída em {formatarData(entrega.substituidaEm)}</Badge>
+        ) : !entrega.controlePagamento ? (
+          <span className="text-xs text-texto-secundario">Sem controle de pagamento (guia anterior ao controle).</span>
+        ) : (
+          <>
+            <BadgePagamento status={s} vencida={entrega.vencida} />
+            <PrazoComprovante prazo={entrega.prazoComprovante} atrasado={entrega.comprovanteAtrasado} daEquipe />
+          </>
+        )}
+      </div>
+      {entrega.controlePagamento && (
+        <dl className="mt-2 grid gap-x-4 gap-y-1 text-xs text-texto-secundario sm:grid-cols-2">
+          {entrega.pagamentoData && (
+            <div>
+              Pago em <strong>{formatarData(entrega.pagamentoData)}</strong>
+              {entrega.pagamentoInformadoPor && ` · informado por ${entrega.pagamentoInformadoPor.nome}`}
+            </div>
+          )}
+          {entrega.pagamentoConferidoEm && (
+            <div>
+              Conferido em {formatarDataHora(entrega.pagamentoConferidoEm)}
+              {entrega.pagamentoConferidoPor && ` por ${entrega.pagamentoConferidoPor.nome}`}
+            </div>
+          )}
+          {entrega.pagamentoConfirmadoEm && (
+            <div>
+              Confirmado em {formatarDataHora(entrega.pagamentoConfirmadoEm)}
+              {entrega.pagamentoConfirmadoPor && ` por ${entrega.pagamentoConfirmadoPor.nome}`}
+            </div>
+          )}
+          {s === 'NAO_INFORMADO' && entrega.pagamentoRecusaMotivo && <div className="text-atencao">Última recusa: {entrega.pagamentoRecusaMotivo}</div>}
+        </dl>
+      )}
+      {entrega.comprovantes.length > 0 && (
+        <div className="mt-2">
+          <ListaComprovantes arquivos={entrega.comprovantes} url={(a) => `/api/interno/arquivos/${a.id}`} />
+        </div>
+      )}
+      {podeOperar && entrega.controlePagamento && !entrega.substituidaEm && (
+        <div className="mt-2 flex flex-wrap gap-2">
+          {s === 'COMPROVANTE_ANEXADO' && (
+            <Botao tamanho="sm" variante="secundario" icone={<BadgeCheck className="h-4 w-4" />} carregando={acao.isPending && acao.variables?.caminho === `${base}/conferir`} onClick={() => acao.mutate({ caminho: `${base}/conferir` })}>
+              Conferir pagamento
+            </Botao>
+          )}
+          {/* D348 — a baixa só acontece com o comprovante: informado sem comprovante (dado antigo) espera o cliente anexar */}
+          {s === 'INFORMADO' && (
+            <p className="w-full text-xs text-texto-secundario" data-testid="aguardando-comprovante">
+              Aguardando o comprovante do cliente: a baixa só acontece depois de conferir o comprovante.
+            </p>
+          )}
+          {['INFORMADO', 'COMPROVANTE_ANEXADO', 'CONFERIDO'].includes(s) && (
+            <>
+              {s !== 'INFORMADO' && <Botao tamanho="sm" variante="sucesso" icone={<BadgeCheck className="h-4 w-4" />} carregando={acao.isPending && acao.variables?.caminho === `${base}/confirmar`} onClick={() => acao.mutate({ caminho: `${base}/confirmar` })}>
+                Verificar pagamento
+              </Botao>}
+              <Botao tamanho="sm" variante="secundario" icone={<XCircle className="h-4 w-4" />} onClick={() => setRecusar(true)}>
+                Recusar
+              </Botao>
+            </>
+          )}
+        </div>
+      )}
+      {pedidosAbertos.map((p) => (
+        <Alerta key={p.id} tipo="aviso" className="mt-2" titulo="Cliente pediu uma nova guia">
+          {p.solicitadoPor?.nome ?? 'Cliente'} em {formatarDataHora(p.criadoEm)}
+          {p.mensagem && <span className="block whitespace-pre-line">“{p.mensagem}”</span>}
+          <span className="mt-1 block text-xs">Publique a guia atualizada nesta rotina (marcando “Substituir a guia anterior”): o pedido é atendido automaticamente.</span>
+          {podeOperar && (
+            <Botao tamanho="sm" variante="secundario" className="mt-2" onClick={() => setEncerrar(p.id)}>
+              Encerrar sem nova guia
+            </Botao>
+          )}
+        </Alerta>
+      ))}
+      {entrega.historicoPagamento.length > 0 && (
+        <details className="mt-2 text-xs text-texto-secundario">
+          <summary className="cursor-pointer">Histórico do pagamento ({entrega.historicoPagamento.length})</summary>
+          <ol className="mt-1 space-y-0.5">
+            {entrega.historicoPagamento.map((h) => (
+              <li key={h.id}>
+                {formatarDataHora(h.criadoEm)} — {ROTULO_STATUS_PAGAMENTO[h.para as StatusPagamento] ?? h.para}
+                {h.usuario && ` · ${h.usuario.nome}`}
+                {h.dataPagamento && ` · pago em ${formatarData(h.dataPagamento)}`}
+                {h.motivo && ` · motivo: ${h.motivo}`}
+              </li>
+            ))}
+          </ol>
+        </details>
+      )}
+
+      <Modal
+        aberto={recusar}
+        aoFechar={() => setRecusar(false)}
+        titulo="Recusar informação de pagamento"
+        rodape={
+          <>
+            <Botao variante="secundario" onClick={() => setRecusar(false)}>
+              Cancelar
+            </Botao>
+            <Botao variante="perigo" disabled={motivo.trim().length < 5} carregando={acao.isPending} onClick={() => acao.mutate({ caminho: `${base}/recusar`, corpo: { motivo } })}>
+              Recusar e avisar o cliente
+            </Botao>
+          </>
+        }
+      >
+        <p className="mb-3 text-sm text-texto-secundario">O pagamento volta para “não informado” e o cliente é notificado com o motivo.</p>
+        <CampoTexto rotulo="Motivo" obrigatorio rows={3} value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Ex.: o comprovante enviado é de outra guia." />
+      </Modal>
+      <Modal
+        aberto={!!encerrar}
+        aoFechar={() => setEncerrar(null)}
+        titulo="Encerrar pedido de nova guia"
+        rodape={
+          <>
+            <Botao variante="secundario" onClick={() => setEncerrar(null)}>
+              Cancelar
+            </Botao>
+            <Botao disabled={resposta.trim().length < 5} carregando={acao.isPending} onClick={() => acao.mutate({ caminho: `/interno/pedidos-cliente/${encerrar}/encerrar`, corpo: { resposta } })}>
+              Encerrar pedido
+            </Botao>
+          </>
+        }
+      >
+        <CampoTexto rotulo="Resposta (registrada no pedido)" obrigatorio rows={3} value={resposta} onChange={(e) => setResposta(e.target.value)} placeholder="Ex.: guia paga no prazo; o cliente vai informar o pagamento." />
+      </Modal>
+    </div>
+  );
+}

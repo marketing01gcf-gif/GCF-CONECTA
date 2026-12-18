@@ -125,31 +125,33 @@ Decisões do T.I. sobre a gestora (15/12): ela **não** tem Conferência, Análi
 
 | Data | Decisões | O que | Commit |
 |---|---|---|---|
-| 14/12 | D295 | Barra do cliente sem "Enviar" duplicado | 2732890 |
-| 14/12 | D296–D307 | Área do gestor simplificada | 3dcd901 |
-| 15/12 | D308–D318 | Layout GCF Processos + 8 ajustes (busca com sugestões, exclamação no hover, calendário expande, "G"+número, cores das competências, telefone da empresa, filtro por responsável, indicadores enxutos); migration `20261214100000_telefone_empresa_numero_grupo` | 156d276 |
-| 15/12 | D319–D325 | Perfil da gestora só gestão | c41af65 |
-| 15–16/12 | D326–D329 | Visual azul, fonte, lista de empresas | bb77348 |
-| 16/12 | D330 | Relógio fixo dos testes | 3dea66b |
-| 16/12 | D331 | Filtro "Não lidas pelo cliente" | f2b3861 |
-| 16/12 | D332 | Tema claro azul clarinho | 5e6d4c5 |
-| 16/12 | D333–D335 | Login 2 colunas; dia do calendário em cartão; Painel fora do menu da gestora | f259100, e7ba837, ee242e8 |
-| 16–17/12 | D336–D338 | Gestora no celular | f076b45, ad4c9c9, 1f0a8f1, a34137d |
-| 17/12 | — | Auditoria de integração (99 achados, 9 críticos) | dc9c0e8 |
-| 17/12 | D339 | Cartões da gestora abrem o Painel | e76c4a4 |
+| 14/12 | D295 | Barra do cliente sem "Enviar" duplicado | 97d52be |
+| 14/12 | D296–D307 | Área do gestor simplificada | db63232 |
+| 15/12 | D308–D318 | Layout GCF Processos + 8 ajustes (busca com sugestões, exclamação no hover, calendário expande, "G"+número, cores das competências, telefone da empresa, filtro por responsável, indicadores enxutos); migration `20261214100000_telefone_empresa_numero_grupo` | f1d739b |
+| 15/12 | D319–D325 | Perfil da gestora só gestão | 5f385f6 |
+| 15–16/12 | D326–D329 | Visual azul, fonte, lista de empresas | e6499b7 |
+| 16/12 | D330 | Relógio fixo dos testes | 3c38d95 |
+| 16/12 | D331 | Filtro "Não lidas pelo cliente" | a7aec78 |
+| 16/12 | D332 | Tema claro azul clarinho | 1c43890 |
+| 16/12 | D333–D335 | Login 2 colunas; dia do calendário em cartão; Painel fora do menu da gestora | 0225063, 1d65cc4, 1772e53 |
+| 16–17/12 | D336–D338 | Gestora no celular | e6d75e1, 944f6a6, 88c481c, 9c12f55 |
+| 17/12 | — | Auditoria de integração (99 achados, 9 críticos) | 3a11215 |
+| 17/12 | D339 | Cartões da gestora abrem o Painel | 1928b6b |
 | 17/12 | D340 | Análise de documentos redesenhada | — |
 | 17/12 | D341–D343 | Fiscal no celular | — |
-| 17/12 | D344 | "Meus envios" em 3 grupos + nomes iguais | 41706a1 |
-| 17/12 | — (WIP) | Caixa "Marcar" da Conferência 44 px | bbc492d |
-| 17/12 | D345–D350 (WIP) | Guia paga fica guardada | f80b177 |
-| 17/12 | D353 (WIP) | Só o Admin mexe nas rotinas da empresa | 4a2528b |
-| 17/12 | — | Ponto de parada em CONTINUAR | 0aa1274 |
+| 17/12 | D344 | "Meus envios" em 3 grupos + nomes iguais | 2394880 |
+| 17/12 | — (WIP) | Caixa "Marcar" da Conferência 44 px | d914042 |
+| 17/12 | D345–D350 (WIP) | Guia paga fica guardada | d90f19e |
+| 17/12 | D353 (WIP) | Só o Admin mexe nas rotinas da empresa | 05e79a5 |
+| 17/12 | — | Ponto de parada em CONTINUAR | ad8f6a5 |
 
-D351 a D358 já têm assunto definido (seção 9). Para assunto novo, ver as faixas em `docs/DIVISAO.md`. Último print: **426**.
+Até a D358, todos os números já foram usados. Para assunto novo, ver as faixas em `docs/DIVISAO.md`. Último print: **426**.
 
 ---
 
 ## 9. Decisões do T.I. para os 9 críticos da auditoria
+
+> Situação em 18/12/2026: todos já têm commit na `main` (D345 a D358). Onde abaixo estiver "WIP" ou "na fila", vale esta linha.
 
 1. **Guia paga fica guardada (B-1, GN2, GN3)** — *em código, WIP*
    - Guia com pagamento informado não é substituída nem cancelada (409, botões desabilitados com o motivo).
