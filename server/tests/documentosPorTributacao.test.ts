@@ -70,6 +70,7 @@ describe('Documentos por tributação e filtro "Tributação" da fila', () => {
     await garantirCatalogoPadrao();
     await garantirTiposDocumentoPadrao();
     await criarUsuario({ email: 'admin@gcf.test', tipo: 'INTERNO', perfilInterno: 'ADMIN' });
+    await criarUsuario({ email: 'gestora@gcf.test', tipo: 'INTERNO', perfilInterno: 'GESTOR' });
     const uAna = await criarUsuario({ email: 'ana@gcf.test', nome: 'Ana Fiscal', tipo: 'INTERNO', perfilInterno: 'FISCAL' });
     const uBruno = await criarUsuario({ email: 'bruno@gcf.test', nome: 'Bruno Fiscal', tipo: 'INTERNO', perfilInterno: 'FISCAL' });
 
@@ -266,6 +267,40 @@ describe('Documentos por tributação e filtro "Tributação" da fila', () => {
     const vazia = await admin.get('/api/interno/documentos/por-tributacao?competencia=2027-05');
     expect(vazia.status).toBe(200);
     expect(vazia.body).toEqual({ competencia: null, tributacoes: [] });
+  });
+
+  it('D358: na Gestão, o Gestor e o Administrador veem os mesmos números; com um responsável, só o que é dele; Fiscal e cliente não entram', async () => {
+    const naGestao = '/api/interno/visao-geral/documentos-por-tributacao';
+    const daAnalise = (await admin.get('/api/interno/documentos/por-tributacao?competencia=2026-11')).body;
+    const gestora = await logar('gestora@gcf.test');
+    for (const quem of [admin, gestora]) {
+      const r = await quem.get(`${naGestao}?competencia=2026-11`);
+      expect(r.status).toBe(200);
+      expect(r.body).toEqual(daAnalise);
+      // Sem competência, a mais recente (a mesma da Gestão)
+      expect((await quem.get(naGestao)).body).toEqual(daAnalise);
+    }
+    // O filtro "Responsável" da Gestão (D317): quem responde pela rotina, a mesma regra do Painel que o número abre
+    for (const email of ['ana@gcf.test', 'bruno@gcf.test']) {
+      const { id } = await prisma.usuario.findUniqueOrThrow({ where: { email } });
+      const r = await gestora.get(`${naGestao}?competencia=2026-11&responsavelId=${id}`);
+      expect(r.status).toBe(200);
+      expect(r.body.tributacoes.length).toBeGreaterThan(0);
+      for (const t of r.body.tributacoes as Tributacao[]) {
+        const painel = (await gestora.get(`/api/interno/painel?competencia=2026-11&regime=${t.regime}&responsavelId=${id}&porPagina=1`)).body;
+        expect(t.empresas, `${email} ${t.regime}`).toBe(painel.resumo.empresas);
+      }
+      // Só o que é dela: a Ana não tem empresa de Lucro Real, que é do Bruno
+      if (email === 'ana@gcf.test') expect(r.body).toEqual((await ana.get('/api/interno/documentos/por-tributacao?competencia=2026-11')).body);
+      expect((r.body.tributacoes as Tributacao[]).some((t) => t.regime === 'LUCRO_REAL'), email).toBe(email === 'bruno@gcf.test');
+    }
+    expect((await gestora.get(`${naGestao}?competencia=2026-13`)).status).toBe(400);
+    expect((await gestora.get(`${naGestao}?competencia=2027-05`)).body).toEqual({ competencia: null, tributacoes: [] });
+    // É da Gestão: o Fiscal não vê o escritório, e a Análise de documentos continua fechada para o Gestor (D320)
+    expect((await ana.get(naGestao)).status).toBe(403);
+    expect((await (await logar('cliente@simples-bruno.test')).get(naGestao)).status).toBe(403);
+    expect((await new ClienteHttp().get(naGestao)).status).toBe(401);
+    expect((await gestora.get('/api/interno/documentos/por-tributacao')).status).toBe(403);
   });
 
   it('a rota é só da equipe: cliente recebe 403 e quem não entrou, 401', async () => {

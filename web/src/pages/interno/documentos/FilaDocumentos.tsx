@@ -9,8 +9,8 @@ import { useAtraso } from '../../../lib/useAtraso';
 import { BuscaEmpresas } from '../../../components/busca';
 import { formatarCnpj, formatarData, formatarDataHora, formatarHaQuanto, formatarTamanho } from '../../../lib/formato';
 import type { Paginado } from '../../../lib/tipos';
-import { rotuloDeChave, useCompetencias } from '../../../lib/competencias';
-import { Abas, Alerta, Badge, Botao, CabecalhoPagina, CampoTexto, Carregando, Checkbox, classeBotao, cx, EstadoErro, EstadoVazio, Modal, Paginacao, PainelFiltros, useFocoPreso, useToast } from '../../../components/ui';
+import { competenciaDaUrl, rotuloDeChave, useCompetencias } from '../../../lib/competencias';
+import { Alerta, Badge, Botao, CabecalhoPagina, CampoTexto, Carregando, Checkbox, classeBotao, cx, EstadoErro, EstadoVazio, Modal, Paginacao, PainelFiltros, useFocoPreso, useToast } from '../../../components/ui';
 import { OpcoesCompetencia } from '../../../components/situacaoCompetencia';
 import { AcoesArquivo, type ArquivoInfo } from '../../../components/arquivos';
 import { useGestao } from '../../../components/verMais';
@@ -18,7 +18,6 @@ import { useAuth } from '../../../auth/AuthContext';
 import { regimeDaUrl } from '../Empresas';
 import { FiltrosEmFolha, FiltrosEmUso, ItemDaFolha, type FiltroEmUso } from '../../../components/filtros';
 import { useCelularDaEquipe } from '../../../lib/celularDaEquipe';
-import { competenciaDaUrl, DocumentosPorTributacao } from './DocumentosPorTributacao';
 
 interface ItemFila {
   id: string;
@@ -41,7 +40,6 @@ const PREVIA = /\.(pdf|png|jpe?g|gif|webp)$/i;
 /** Item 4 — painel "Filtros" da fila aberto ou fechado (começa fechado; a escolha fica salva neste navegador) */
 const CHAVE_FILTROS = 'gcf:documentos:filtros';
 const POR_PAGINA = 20;
-type AbaAnalise = 'fila' | 'tributacao';
 
 /** D340 — lista e detalhe lado a lado só do computador em diante; abaixo disso o detalhe abre em tela cheia. */
 const TELA_LARGA = '(min-width: 1024px)';
@@ -92,9 +90,9 @@ function Etiquetas({ item, comNovaVersao }: { item: ItemFila; comNovaVersao?: bo
 }
 
 /**
- * Análise de documentos (equipe: Fiscal e Administrador), em duas abas — sem item novo no menu:
- * - "Aguardando análise (N)": a fila (pedidos com arquivo do cliente esperando a validação da equipe);
- * - "Por tributação" (?aba=tributacao): o que está configurado nas empresas de cada tributação, com as contagens.
+ * Análise de documentos (equipe: Fiscal e Administrador): só a fila "Aguardando análise (N)", os pedidos com arquivo do
+ * cliente esperando a validação da equipe. D358 — a visão "Por tributação" foi para a Gestão do escritório; o link antigo
+ * (?aba=tributacao) abre a fila.
  * Item 4 — os filtros da fila ficam na URL (?regime=, ?competencia=, ?minhaCarteira=) e dentro de "Filtros", como no
  * Painel; a busca fica sempre à mostra. A carteira do Fiscal continua valendo (o servidor garante).
  * D340 — redesenho: cada documento é um cartão compacto (o documento em destaque, a empresa e há quanto tempo espera),
@@ -105,7 +103,19 @@ export function FilaDocumentos() {
   const veTudo = useAuth().tem('carteira.visualizarTudo');
   const [sp, setSp] = useSearchParams();
   const navigate = useNavigate();
-  const aba: AbaAnalise = sp.get('aba') === 'tributacao' ? 'tributacao' : 'fila';
+  // D358 — link antigo da aba "Por tributação": abre a fila, e o parâmetro sai da URL sem criar entrada no histórico
+  const abaAntiga = sp.has('aba');
+  useEffect(() => {
+    if (!abaAntiga) return;
+    setSp(
+      (atual) => {
+        const novo = new URLSearchParams(atual);
+        novo.delete('aba');
+        return novo;
+      },
+      { replace: true },
+    );
+  }, [abaAntiga, setSp]);
   const regime = regimeDaUrl(sp.get('regime'));
   const competencia = competenciaDaUrl(sp.get('competencia'));
   // D252: o Fiscal já vê só a carteira dele; o filtro é de Gestor e Administrador
@@ -122,7 +132,6 @@ export function FilaDocumentos() {
   /** O detalhe foi aberto por um toque nesta tela (entrada nova no histórico): fechar = voltar. */
   const empurrou = useRef(false);
   const competencias = useCompetencias();
-  // A fila carrega também na outra aba: o número dela fica no nome da aba
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['interno', 'fila', buscaFeita, regime, competencia, minha, pagina],
     queryFn: () => api.get<Paginado<ItemFila>>(`/interno/documentos/fila${qs({ busca: buscaFeita, regime, competencia, minhaCarteira: minha, pagina, porPagina: POR_PAGINA })}`),
@@ -205,141 +214,126 @@ export function FilaDocumentos() {
 
   return (
     <>
-      <CabecalhoPagina titulo="Análise de documentos" />
-      <Abas<AbaAnalise>
-        rotulo="Visões da análise de documentos"
-        abas={[
-          { id: 'fila', rotulo: `Aguardando análise${data ? ` (${data.total})` : ''}`, testid: 'aba-documentos-fila' },
-          { id: 'tributacao', rotulo: 'Por tributação', testid: 'aba-documentos-tributacao' },
-        ]}
-        ativa={aba}
-        aoMudar={(nova) => definir({ aba: nova === 'fila' ? '' : nova, doc: '' })}
-      />
-      {aba === 'tributacao' ? (
-        // "Ver na fila" leva a tributação e a competência; a busca digitada antes sai, para a fila mostrar o mesmo N
-        <DocumentosPorTributacao aoAbrirFila={() => mudarBusca('')} />
-      ) : (
-        <>
-          {/* D342 — celular da equipe: a busca e "Filtros (n)" na mesma linha; tributação, competência e "Somente minha
-              carteira" numa folha que só vale no "Aplicar" */}
-          {celular ? (
-            <FiltrosEmFolha
-              valores={{ regime, competencia, minhaCarteira: minha ? 'true' : '' }}
-              vazio={{ regime: '', competencia: '', minhaCarteira: '' }}
-              ativos={filtrosEmUso.filter((x) => x.chave !== 'busca').length}
-              aoAplicar={(v) => definir({ regime: v.regime, competencia: v.competencia, minhaCarteira: veTudo ? v.minhaCarteira : '' })}
-              aoLado={<BuscaEmpresas className="w-full" placeholder="Nome, CNPJ ou nº" valor={busca} aoMudar={mudarBusca} />}
-            >
-              {(v, mudar) => (
-                <>
-                  <ItemDaFolha rotulo="Tributação">
-                    <select className="campo-input" value={v.regime} onChange={(e) => mudar({ regime: e.target.value })}>
-                      <option value="">Todas as tributações</option>
-                      {REGIMES.map((r) => (
-                        <option key={r} value={r}>
-                          {ROTULO_REGIME[r]}
-                        </option>
-                      ))}
-                    </select>
-                  </ItemDaFolha>
-                  <ItemDaFolha rotulo="Competência">
-                    <select className="campo-input" value={v.competencia} onChange={(e) => mudar({ competencia: e.target.value })}>
-                      <option value="">Todas as competências</option>
-                      <OpcoesCompetencia lista={competencias.data} />
-                    </select>
-                  </ItemDaFolha>
-                  {veTudo && (
-                    <div className="border-t border-borda pt-1">
-                      <Checkbox rotulo="Somente minha carteira" checked={v.minhaCarteira === 'true'} onChange={(e) => mudar({ minhaCarteira: e.target.checked ? 'true' : '' })} />
-                    </div>
-                  )}
-                </>
-              )}
-            </FiltrosEmFolha>
-          ) : (
-          <PainelFiltros
-            ativos={(gestao ? filtrosEmUso.filter((x) => x.chave === 'minhaCarteira') : filtrosEmUso).length}
-            className="mb-3"
-            sempreRecolhivel
-            chaveArmazenamento={CHAVE_FILTROS}
-            rotulo={gestao ? 'Mais filtros' : undefined}
-            botaoDepois={gestao}
-            aoLadoDoBotao={
-              <>
-                <BuscaEmpresas className="w-full sm:w-80" placeholder="Nome, CNPJ, número ou grupo (G54)" valor={busca} aoMudar={mudarBusca} />
-                {gestao && <div className="min-w-32 flex-1 sm:max-w-56">{seletorTributacao}</div>}
-                {gestao && <div className="min-w-32 flex-1 sm:max-w-56">{seletorCompetencia}</div>}
-              </>
-            }
-          >
-            {!gestao && (
-              <div className="mb-3 grid gap-2 sm:grid-cols-2 lg:max-w-2xl">
-                {seletorTributacao}
-                {seletorCompetencia}
-              </div>
-            )}
-            {veTudo && (
-              <div className="mb-3">
-                <Checkbox rotulo="Somente minha carteira" checked={minha} onChange={(e) => definir({ minhaCarteira: e.target.checked ? 'true' : '' })} />
-              </div>
-            )}
-          </PainelFiltros>
-          )}
-          <FiltrosEmUso filtros={filtrosEmUso} limparTodos={limparFiltros} />
-          {isLoading ? (
-            <Carregando />
-          ) : error ? (
-            <EstadoErro erro={error} tentarNovamente={refetch} />
-          ) : itens.length === 0 ? (
-            <div className="sombra-suave rounded-2xl border border-borda bg-bloco">
-              {filtrosEmUso.length > 0 ? (
-                <EstadoVazio icone={<ClipboardCheck className="h-10 w-10" />} titulo="Nenhum documento com estes filtros" descricao={'Nada por aqui — tire um filtro em "Filtros em uso" ou mude a busca.'} />
-              ) : (
-                <EstadoVazio icone={<ClipboardCheck className="h-10 w-10" />} titulo="Nenhum documento aguardando análise" descricao="Quando um cliente enviar arquivos, eles aparecerão aqui." />
-              )}
-            </div>
-          ) : (
-            // A coluna do detalhe tem a altura da lista: só assim o painel (sticky) acompanha a rolagem
-            <div className="grid gap-4 lg:grid-cols-5">
-              <div className="min-w-0 lg:col-span-2">
-                <p className="mb-2 text-xs text-texto-secundario" data-testid="ordem-fila">
-                  {data!.total} {data!.total === 1 ? 'documento' : 'documentos'} · quem espera há mais tempo primeiro
-                </p>
-                <ul className="space-y-2" aria-label="Documentos aguardando análise" data-testid="lista-fila">
-                  {itens.map((i) => (
-                    <li key={i.id}>
-                      <button type="button" onClick={() => escolher(i.id)} aria-current={atual?.id === i.id && (telaLarga || aberto) ? 'true' : undefined} className="cartao-fila" data-testid="item-fila" data-id={i.id}>
-                        <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
-                          <span className="font-bold text-texto" data-testid="titulo-item-fila">
-                            {i.titulo}
-                          </span>
-                          <Etiquetas item={i} />
-                        </span>
-                        <span className="mt-0.5 block truncate text-sm text-texto" data-testid="empresa-item-fila">
-                          {empresaComNumero(i.empresa)}
-                        </span>
-                        <span className="mt-0.5 block text-xs text-texto-secundario">
-                          {i.rotina.nome} {i.competencia} ·{' '}
-                          <time dateTime={i.ultimoEnvioEm} title={`Enviado em ${formatarDataHora(i.ultimoEnvioEm)}`} data-testid="envio-item-fila">
-                            enviado {formatarHaQuanto(i.ultimoEnvioEm)}
-                          </time>
-                        </span>
-                      </button>
-                    </li>
+      <CabecalhoPagina titulo="Análise de documentos" subtitulo={<span data-testid="total-fila">Aguardando análise{data ? ` (${data.total})` : ''}</span>} />
+      {/* D342 — celular da equipe: a busca e "Filtros (n)" na mesma linha; tributação, competência e "Somente minha
+          carteira" numa folha que só vale no "Aplicar" */}
+      {celular ? (
+        <FiltrosEmFolha
+          valores={{ regime, competencia, minhaCarteira: minha ? 'true' : '' }}
+          vazio={{ regime: '', competencia: '', minhaCarteira: '' }}
+          ativos={filtrosEmUso.filter((x) => x.chave !== 'busca').length}
+          aoAplicar={(v) => definir({ regime: v.regime, competencia: v.competencia, minhaCarteira: veTudo ? v.minhaCarteira : '' })}
+          aoLado={<BuscaEmpresas className="w-full" placeholder="Nome, CNPJ ou nº" valor={busca} aoMudar={mudarBusca} />}
+        >
+          {(v, mudar) => (
+            <>
+              <ItemDaFolha rotulo="Tributação">
+                <select className="campo-input" value={v.regime} onChange={(e) => mudar({ regime: e.target.value })}>
+                  <option value="">Todas as tributações</option>
+                  {REGIMES.map((r) => (
+                    <option key={r} value={r}>
+                      {ROTULO_REGIME[r]}
+                    </option>
                   ))}
-                </ul>
-                <div className="mt-2">
-                  <Paginacao pagina={pagina} porPagina={POR_PAGINA} total={data!.total} aoMudar={setPagina} />
+                </select>
+              </ItemDaFolha>
+              <ItemDaFolha rotulo="Competência">
+                <select className="campo-input" value={v.competencia} onChange={(e) => mudar({ competencia: e.target.value })}>
+                  <option value="">Todas as competências</option>
+                  <OpcoesCompetencia lista={competencias.data} />
+                </select>
+              </ItemDaFolha>
+              {veTudo && (
+                <div className="border-t border-borda pt-1">
+                  <Checkbox rotulo="Somente minha carteira" checked={v.minhaCarteira === 'true'} onChange={(e) => mudar({ minhaCarteira: e.target.checked ? 'true' : '' })} />
                 </div>
-              </div>
-              {telaLarga ? (
-                <div className="min-w-0 lg:col-span-3">{atual && <PainelAnalise key={atual.id} item={atual} telaCheia={false} aoFechar={fechar} />}</div>
-              ) : (
-                aberto && atual && <PainelAnalise key={atual.id} item={atual} telaCheia aoFechar={fechar} />
               )}
-            </div>
+            </>
           )}
-        </>
+        </FiltrosEmFolha>
+      ) : (
+      <PainelFiltros
+        ativos={(gestao ? filtrosEmUso.filter((x) => x.chave === 'minhaCarteira') : filtrosEmUso).length}
+        className="mb-3"
+        sempreRecolhivel
+        chaveArmazenamento={CHAVE_FILTROS}
+        rotulo={gestao ? 'Mais filtros' : undefined}
+        botaoDepois={gestao}
+        aoLadoDoBotao={
+          <>
+            <BuscaEmpresas className="w-full sm:w-80" placeholder="Nome, CNPJ, número ou grupo (G54)" valor={busca} aoMudar={mudarBusca} />
+            {gestao && <div className="min-w-32 flex-1 sm:max-w-56">{seletorTributacao}</div>}
+            {gestao && <div className="min-w-32 flex-1 sm:max-w-56">{seletorCompetencia}</div>}
+          </>
+        }
+      >
+        {!gestao && (
+          <div className="mb-3 grid gap-2 sm:grid-cols-2 lg:max-w-2xl">
+            {seletorTributacao}
+            {seletorCompetencia}
+          </div>
+        )}
+        {veTudo && (
+          <div className="mb-3">
+            <Checkbox rotulo="Somente minha carteira" checked={minha} onChange={(e) => definir({ minhaCarteira: e.target.checked ? 'true' : '' })} />
+          </div>
+        )}
+      </PainelFiltros>
+      )}
+      <FiltrosEmUso filtros={filtrosEmUso} limparTodos={limparFiltros} />
+      {isLoading ? (
+        <Carregando />
+      ) : error ? (
+        <EstadoErro erro={error} tentarNovamente={refetch} />
+      ) : itens.length === 0 ? (
+        <div className="sombra-suave rounded-2xl border border-borda bg-bloco">
+          {filtrosEmUso.length > 0 ? (
+            <EstadoVazio icone={<ClipboardCheck className="h-10 w-10" />} titulo="Nenhum documento com estes filtros" descricao={'Nada por aqui — tire um filtro em "Filtros em uso" ou mude a busca.'} />
+          ) : (
+            <EstadoVazio icone={<ClipboardCheck className="h-10 w-10" />} titulo="Nenhum documento aguardando análise" descricao="Quando um cliente enviar arquivos, eles aparecerão aqui." />
+          )}
+        </div>
+      ) : (
+        // A coluna do detalhe tem a altura da lista: só assim o painel (sticky) acompanha a rolagem
+        <div className="grid gap-4 lg:grid-cols-5">
+          <div className="min-w-0 lg:col-span-2">
+            {/* O total já está no título da tela (D298: cada número num lugar só) */}
+            <p className="mb-2 text-xs text-texto-secundario" data-testid="ordem-fila">
+              Quem espera há mais tempo primeiro
+            </p>
+            <ul className="space-y-2" aria-label="Documentos aguardando análise" data-testid="lista-fila">
+              {itens.map((i) => (
+                <li key={i.id}>
+                  <button type="button" onClick={() => escolher(i.id)} aria-current={atual?.id === i.id && (telaLarga || aberto) ? 'true' : undefined} className="cartao-fila" data-testid="item-fila" data-id={i.id}>
+                    <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+                      <span className="font-bold text-texto" data-testid="titulo-item-fila">
+                        {i.titulo}
+                      </span>
+                      <Etiquetas item={i} />
+                    </span>
+                    <span className="mt-0.5 block truncate text-sm text-texto" data-testid="empresa-item-fila">
+                      {empresaComNumero(i.empresa)}
+                    </span>
+                    <span className="mt-0.5 block text-xs text-texto-secundario">
+                      {i.rotina.nome} {i.competencia} ·{' '}
+                      <time dateTime={i.ultimoEnvioEm} title={`Enviado em ${formatarDataHora(i.ultimoEnvioEm)}`} data-testid="envio-item-fila">
+                        enviado {formatarHaQuanto(i.ultimoEnvioEm)}
+                      </time>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <div className="mt-2">
+              <Paginacao pagina={pagina} porPagina={POR_PAGINA} total={data!.total} aoMudar={setPagina} />
+            </div>
+          </div>
+          {telaLarga ? (
+            <div className="min-w-0 lg:col-span-3">{atual && <PainelAnalise key={atual.id} item={atual} telaCheia={false} aoFechar={fechar} />}</div>
+          ) : (
+            aberto && atual && <PainelAnalise key={atual.id} item={atual} telaCheia aoFechar={fechar} />
+          )}
+        </div>
       )}
     </>
   );

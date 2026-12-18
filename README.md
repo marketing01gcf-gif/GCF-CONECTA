@@ -231,11 +231,11 @@ No cadastro e na edição da empresa, em "Documentos do cliente", vem **ligado**
 - **"Filtros em uso"** mostra o que está filtrando (cada filtro sai no ✕), inclusive nos links antigos, que continuam funcionando.
 - **"Não lidas pelo cliente"** (D331), em "Filtros" ou "Mais filtros": as rotinas com aviso que ninguém da empresa confirmou ("Li e estou ciente") ou com guia publicada que o cliente ainda não abriu ou não confirmou. O Fiscal vê só a carteira dele. Link direto: `/interno/painel?naoLidasCliente=true`.
 
-## Tributação: filtro e documentos por tributação (D284–D287)
+## Tributação: filtro e documentos por tributação (D284–D287, D358)
 
 - **Filtro "Tributação"** no Painel, em Empresas e na Análise de documentos. Na URL e na API o parâmetro continua `regime`, então os links antigos valem. Na lista de empresas, a tributação fica embaixo do nome, ao lado do CNPJ (D328).
 - **Empresas e Análise de documentos** ganharam o mesmo botão "Filtros (N)" e os "Filtros em uso" do Painel. Os filtros ficam na URL, e um link abre a tela já filtrada. Na fila, cada item mostra "CNPJ · Tributação".
-- **Aba "Por tributação"** na Análise de documentos (`?aba=tributacao`): para cada tributação, as empresas com rotina na competência, as rotinas configuradas e os documentos pedidos (pendentes, em análise e recebidos). O cadastro ainda não liga documentos à tributação, por isso a tela mostra o que está **configurado nas empresas**, e um aviso diz isso. Tem links para o Painel e para a fila com o mesmo recorte. O Fiscal conta só a carteira dele.
+- **"Documentos por tributação"**, bloco recolhido em "Ver mais" da Gestão do escritório (D358; antes, uma aba da Análise de documentos), só para consulta: para cada tributação, as empresas com rotina na competência, as rotinas configuradas e os documentos pedidos (pendentes, em análise e recebidos). O cadastro ainda não liga documentos à tributação, por isso a tela mostra o que está **configurado nas empresas**, e um aviso diz isso. Vale a competência e o responsável escolhidos na Gestão, e "Ver no Painel" abre o mesmo recorte. O link antigo `/interno/documentos?aba=tributacao` abre a fila. Testes: `documentosPorTributacao` (vitest) e `e2e/65-documentos-por-tributacao-na-gestao.spec.ts` (prints 451 a 456).
 
 ## Perfil do Gestor: acompanhar e decidir (D319–D325, D335)
 
@@ -313,7 +313,7 @@ A tela do Fiscal e do Administrador ficou limpa, com a paleta e os cartões da G
 - **Aguardando análise:** um cartão compacto por documento: o nome em negrito (com "avulso", "opcional", "nova versão" ou "complemento" só quando há), "número · empresa" e "rotina · enviado há 2 dias". Quem espera há mais tempo vem primeiro. CNPJ e tributação ficam no detalhe.
 - **Detalhe:** a situação do documento ("Em análise" ou "Nova versão") e as ações sempre à vista: "Aceitar", "Pedir complemento" e "Baixar". Rotina, responsável, prazo e instruções ficam em "Detalhes"; as versões anteriores, em "Versões anteriores (n)". O PDF aparece numa moldura clara, na largura do painel.
 - **Celular e tablet (até 1023 px):** a lista é a tela principal. O documento abre em tela cheia, com as ações embaixo, e o "voltar" do aparelho fecha (`?doc=` na URL).
-- **Por tributação:** uma linha por tributação, com as empresas, uma barra empilhada (recebidos, em análise, pendentes) e os três números. Cada bloco abre e fecha (aberto só o primeiro com pendência). Aberto, mostra as rotinas em etiquetas e os documentos em linhas com "5 de 9 empresas pendentes"; os completos vão para o fim.
+- **Por tributação** (desde a D358, na Gestão do escritório): uma linha por tributação, com as empresas, uma barra empilhada (recebidos, em análise, pendentes) e os três números. Cada bloco abre e fecha (aberto só o primeiro com pendência). Aberto, mostra as rotinas em etiquetas e os documentos em linhas com "5 de 9 empresas pendentes"; os completos vão para o fim.
 - **API:** a fila passa a mandar `empresa.numero` e `motivoComplemento` (só leitura).
 - **Testes:** `server/tests/analiseDocumentos.test.ts`, `e2e/53-analise-documentos.spec.ts` (regras) e `e2e/52-analise-documentos-prints.spec.ts`. O 52 grava os prints antes e depois, a 1366 e 390 px, nos dois temas, em `e2e/prints-ui/analise-documentos/`; `PRINTS_UI=antes` grava em "antes".
 

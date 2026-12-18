@@ -2,7 +2,7 @@
 
 O gestor **acompanha a equipe e o escritório e decide**. Quem trabalha nas rotinas é o Fiscal. O que era só do gestor e é operação passou para o Administrador.
 
-O levantamento foi feito no código antes de tirar qualquer coisa: menu lateral, barra e folha do "Menu" no celular, atalhos da Gestão, links de cartões e avisos, notificações e permissões. As decisões estão em [`DECISOES.md`](../DECISOES.md), da D319 à D325, na D335 (16/12/2026: o Painel saiu do menu) e na D353 (17/12/2026: as rotinas da empresa são só do Administrador).
+O levantamento foi feito no código antes de tirar qualquer coisa: menu lateral, barra e folha do "Menu" no celular, atalhos da Gestão, links de cartões e avisos, notificações e permissões. As decisões estão em [`DECISOES.md`](../DECISOES.md), da D319 à D325, na D335 (16/12/2026: o Painel saiu do menu), na D353 (17/12/2026: as rotinas da empresa são só do Administrador) e na D358 (18/12/2026: "Documentos por tributação" na Gestão).
 
 ## 1. Telas
 
@@ -21,7 +21,8 @@ O levantamento foi feito no código antes de tirar qualquer coisa: menu lateral,
 | Notificações | Sino, barra | **FICA** no sino, só as de gestão. Saiu da barra do celular (D335) | Ver a parte 4 |
 | Conferência (todas as abas) | Menu, cartão "Para conferir" | **SAI** | Operação |
 | Conferir guias importadas | Aba da Conferência | **SAI** | Operação |
-| Análise de documentos e "Por tributação" | Menu, "Envios avulsos" | **SAI** | Operação |
+| Análise de documentos | Menu, "Envios avulsos" | **SAI** | Operação |
+| Documentos por tributação | Aba da Análise de documentos | Saiu com ela em 15/12 e **VOLTOU** em 18/12 (D358) como bloco recolhido da Gestão, em "Ver mais" | Acompanhamento: só consulta, com a competência e o responsável da Gestão |
 | Divergências | Menu, cartão e links da Gestão, rotina, avisos | **SAI** | Operação. O número continua na Gestão |
 | Importar: aba Documentos (lote e ZIP) | Menu | **SAI** | Operação |
 | Importar: aba Demandas | Menu | **SAI** | Operação: muda a etapa das rotinas |

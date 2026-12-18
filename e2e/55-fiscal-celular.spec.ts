@@ -135,7 +135,6 @@ test.describe('Fiscal no celular — as regras em todas as telas', () => {
         ['Painel', '/interno/painel'],
         ['Rotina', `/interno/rotinas/${emAndamento}`],
         ['Análise de documentos', '/interno/documentos'],
-        ['Por tributação', '/interno/documentos?aba=tributacao'],
         ['Conferência', '/interno/conferencia'],
         ['Conferência — documentos', '/interno/conferencia?aba=documentos'],
         ['Divergências', '/interno/divergencias'],

@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { parseCompetencia } from '@shared/dominio';
 import { api } from './api';
 import type { CompetenciaResumo } from './tiposRotinas';
 
@@ -8,6 +9,12 @@ export function useCompetencias() {
 
 export function chave(c: { ano: number; mes: number }) {
   return `${c.ano}-${String(c.mes).padStart(2, '0')}`;
+}
+
+/** Competência vinda da URL, no formato da API (AAAA-MM); valor estranho = sem filtro. */
+export function competenciaDaUrl(valor: string | null): string {
+  const c = valor ? parseCompetencia(valor) : null;
+  return c ? chave(c) : '';
 }
 
 /** Competência "natural" a abrir: o mês anterior ao atual. */

@@ -55,8 +55,9 @@ rotasDocumentosInterno.get('/documentos/fila', requireCap('documento.analisar'),
   res.json(await docs.filaAnalise(req.auth!.usuario, !restritoACarteira(req), f));
 });
 
-// Item 4 (tributação) — "Documentos por tributação" (aba da Análise de documentos): a mesma capacidade e o mesmo
-// recorte de carteira da fila (o Fiscal só a carteira dele; o Administrador, tudo)
+// Item 4 (tributação) — "Documentos por tributação": a mesma capacidade e o mesmo recorte de carteira da fila (o Fiscal
+// só a carteira dele; o Administrador, tudo). D358 — a tela saiu da Análise de documentos e fica na Gestão, que usa o
+// mesmo cálculo em /visao-geral/documentos-por-tributacao
 rotasDocumentosInterno.get('/documentos/por-tributacao', requireCap('documento.analisar'), async (req, res) => {
   const { competencia } = validar(z.object({ competencia: zCompetencia.optional() }), req.query);
   res.json(await docs.documentosPorTributacao(req.auth!.usuario, !restritoACarteira(req), competencia));

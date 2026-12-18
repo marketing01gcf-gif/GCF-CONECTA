@@ -27,6 +27,7 @@ import { useCelularDaEquipe } from '../../lib/celularDaEquipe';
 import { SiglaGrupo } from '../../components/grupo';
 import { OpcoesCompetencia } from '../../components/situacaoCompetencia';
 import { GrupoDeSecoes, SecaoRecolhida, usePerfilGestor } from '../../components/verMais';
+import { DocumentosPorTributacao } from './documentos/DocumentosPorTributacao';
 
 type Gravidades = { CRITICA: number; ATENCAO: number; INFORMATIVA: number };
 interface RotinaRef {
@@ -318,7 +319,7 @@ interface PropsVerMais {
   responsavelId: string;
 }
 
-/** D298 — "Ver mais": os quadros de acompanhamento, recolhidos. Os três primeiros são da competência escolhida aqui. */
+/** D298 — "Ver mais": os quadros de acompanhamento, recolhidos. Os quatro primeiros são da competência escolhida aqui. */
 function VerMais({ g, o, rotinaReconciliacao, definir, competencias, responsavelId }: PropsVerMais) {
   // D322 — sem a tela Divergências, o tipo e a gravidade são só a quantidade
   const abreDivergencias = useAuth().tem('divergencia.resolver');
@@ -398,6 +399,11 @@ function VerMais({ g, o, rotinaReconciliacao, definir, competencias, responsavel
             Cada empresa conta uma vez, pela situação mais grave. {g.visaoGeral.empresasAtivas} empresas ativas · {g.visaoGeral.concluidas} de {g.visaoGeral.rotinas} rotinas com guia disponível.
           </p>
         </div>
+      </SecaoRecolhida>
+
+      {/* D358 — veio da Análise de documentos; só consulta, com a competência e o responsável desta tela */}
+      <SecaoRecolhida id="documentos-tributacao" titulo="Documentos por tributação" resumo={rotulo}>
+        <DocumentosPorTributacao competencia={comp} responsavelId={responsavelId} />
       </SecaoRecolhida>
 
       <SecaoRecolhida id="recomendada" titulo="Perto da data recomendada" total={o.cartoes.proximasDaRecomendada}>

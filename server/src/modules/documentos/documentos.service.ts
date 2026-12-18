@@ -642,7 +642,8 @@ export async function filaAnalise(
 }
 
 /**
- * Item 4 (tributação) — "Documentos por tributação" (equipe; aba da Análise de documentos), numa competência.
+ * Item 4 (tributação) — "Documentos por tributação" (equipe), numa competência. D358 — a tela é um bloco recolhido da
+ * Gestão do escritório (GET /visao-geral/documentos-por-tributacao), com os mesmos números que ficavam na Análise.
  * O catálogo NÃO liga tipo de rotina nem tipo de documento à tributação (nenhum campo de regime): a visão mostra o que
  * está CONFIGURADO nas empresas de cada tributação, sem inventar regra. Para cada tributação com empresas no recorte
  * (na ordem de REGIMES):
@@ -652,15 +653,18 @@ export async function filaAnalise(
  *   em análise (EM_ANALISE — a mesma fila de "Aguardando análise", com os envios avulsos do cliente) e recebidos
  *   (ACEITO, inclusive os recebidos fora do portal).
  * Recorte: o Fiscal só a carteira dele (filtroCarteiraRotina, a regra do Painel e da fila); o Administrador,
- * tudo. Competência padrão: a mais recente com rotinas (a mesma do Painel).
+ * tudo. `responsavelId` (D317, só para quem vê tudo): só as rotinas desse responsável.
+ * Competência padrão: a mais recente com rotinas (a mesma do Painel).
  */
-export async function documentosPorTributacao(usuario: { id: string }, visualizaTudo: boolean, competencia?: { ano: number; mes: number }) {
+export async function documentosPorTributacao(usuario: { id: string }, visualizaTudo: boolean, competencia?: { ano: number; mes: number }, responsavelId?: string) {
   const comp = competencia
     ? await prisma.competencia.findUnique({ where: { ano_mes: { ano: competencia.ano, mes: competencia.mes } } })
     : await competenciaMaisRecente();
   if (!comp) return { competencia: null, tributacoes: [] };
 
-  const recorte: Prisma.RotinaCompetenciaWhereInput = { AND: [{ competenciaId: comp.id }, visualizaTudo ? {} : filtroCarteiraRotina(usuario.id)] };
+  const recorte: Prisma.RotinaCompetenciaWhereInput = {
+    AND: [{ competenciaId: comp.id }, visualizaTudo ? {} : filtroCarteiraRotina(usuario.id), visualizaTudo && responsavelId ? filtroResponsavelRotina(responsavelId) : {}],
+  };
   const [rotinas, pedidos] = await Promise.all([
     prisma.rotinaCompetencia.findMany({
       where: recorte,

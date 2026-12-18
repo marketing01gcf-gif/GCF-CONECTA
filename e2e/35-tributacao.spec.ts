@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { abrirFiltros, apiComo, buscarEmpresa, entrar, print } from './apoio';
+import { abrirFiltros, abrirVerMais, apiComo, buscarEmpresa, entrar, print } from './apoio';
 
 /**
  * Ajustes de 10/12 — item 4: filtro "Tributação" e a visão "Documentos por tributação" (dados SINTÉTICOS do seed).
@@ -8,8 +8,9 @@ import { abrirFiltros, apiComo, buscarEmpresa, entrar, print } from './apoio';
  * - Empresas: Grupo e Tributação (na gestão, à vista: D302) e Situação em "Mais filtros"; ?regime= na URL abre já filtrado e a
  *   escolha vai para a URL; com filtro e sem resultado, "Nenhuma empresa com estes filtros" (e não "cadastre empresas").
  * - Análise de documentos: "Tributação" (?regime=; na gestão, à vista: D303) e o item da fila com "CNPJ · Tributação".
- * - Aba "Por tributação" (?aba=tributacao): o aviso (na gestão, uma frase e o resto no "i"), e por tributação as empresas, as
- *   rotinas e os documentos com as contagens (na gestão, em "Ver detalhes"); os links levam ao Painel e à fila com o mesmo recorte. O Fiscal só vê a carteira dele.
+ * - "Documentos por tributação" (D358: saiu da Análise de documentos e virou um bloco recolhido da Gestão do escritório): o
+ *   aviso (uma frase e o resto no "i"), e por tributação as empresas, as rotinas e os documentos com as contagens; o link leva
+ *   ao Painel com o mesmo recorte. O Fiscal fica só com a fila, e o cálculo do servidor continua preso à carteira dele.
  */
 
 type Tributacao = {
@@ -29,11 +30,12 @@ const REGIMES = Object.keys(ROTULOS) as Regime[];
 const AVISO = 'O cadastro ainda não liga documentos à tributação. Esta visão mostra o que está configurado nas empresas de cada tributação.';
 
 const nEmpresas = (n: number) => `${n} ${n === 1 ? 'empresa' : 'empresas'}`;
-/** Cartão de uma tributação na aba "Por tributação". */
+/** Bloco de uma tributação em "Documentos por tributação" (Gestão do escritório). */
 const cartao = (page: Page, regime: string) => page.locator(`[data-testid="tributacao"][data-regime="${regime}"]`);
 
-async function porTributacao(page: Page) {
-  const r = await page.request.get('/api/interno/documentos/por-tributacao');
+/** Da Gestão (Gestor e Administrador) ou, para quem analisa documentos, o cálculo da carteira. */
+async function porTributacao(page: Page, rota: 'visao-geral/documentos-por-tributacao' | 'documentos/por-tributacao', competencia = '') {
+  const r = await page.request.get(`/api/interno/${rota}${competencia ? `?competencia=${competencia}` : ''}`);
   expect(r.ok()).toBeTruthy();
   return (await r.json()) as PorTributacao;
 }
@@ -118,9 +120,9 @@ test.describe.serial('Tributação: filtro no Painel, em Empresas e na Análise 
 
     await page.goto('/interno/documentos');
     await expect(page.getByRole('heading', { name: 'Análise de documentos' })).toBeVisible();
-    const abaFila = page.getByTestId('aba-documentos-fila');
-    await expect(abaFila).toHaveAttribute('aria-selected', 'true');
-    await expect(abaFila).toHaveText(`Aguardando análise (${total})`);
+    // D358 — sem abas: o total fica no subtítulo da tela
+    const totalFila = page.getByTestId('total-fila');
+    await expect(totalFila).toHaveText(`Aguardando análise (${total})`);
     await expect(page.getByLabel('Buscar empresa')).toBeVisible();
     await expect(page.getByTestId('painel-filtros')).toBeHidden();
 
@@ -129,7 +131,7 @@ test.describe.serial('Tributação: filtro no Painel, em Empresas e na Análise 
     await tributacao.selectOption(escolhida);
     await expect(page).toHaveURL(new RegExp(`regime=${escolhida}`));
     await expect(page.getByTestId('filtros-em-uso').getByTestId('filtro-em-uso')).toHaveText([`Tributação: ${ROTULOS[escolhida]}`]);
-    await expect(abaFila).toHaveText(`Aguardando análise (${maior})`);
+    await expect(totalFila).toHaveText(`Aguardando análise (${maior})`);
     // D340 — CNPJ e tributação saíram da lista: ficam na linha discreta do detalhe ("número · empresa · CNPJ · tributação")
     const dados = page.getByTestId('dado-empresa-detalhe');
     if (maior > 0) {
@@ -151,25 +153,28 @@ test.describe.serial('Tributação: filtro no Painel, em Empresas e na Análise 
     await expect(page.getByText('Nenhum documento aguardando análise')).toHaveCount(0);
     await page.getByTestId('limpar-filtros').click();
     await expect(page.getByTestId('filtros-em-uso')).toHaveCount(0);
-    await expect(abaFila).toHaveText(`Aguardando análise (${total})`);
+    await expect(totalFila).toHaveText(`Aguardando análise (${total})`);
   });
 
-  test('aba "Por tributação": o aviso e, por tributação, empresas, rotinas e documentos com as contagens; links com o mesmo recorte', async ({ page }) => {
-    await entrar(page, 'admin@gcf.local');
-    const api = await porTributacao(page);
+  test('Gestão do escritório, "Documentos por tributação": o aviso e, por tributação, empresas, rotinas e documentos com as contagens; link com o mesmo recorte', async ({ page }) => {
+    await entrar(page, 'gestor@gcf.local');
+    await page.goto('/interno/gestao');
+    await abrirVerMais(page, 'documentos-tributacao');
+    // A competência é a da própria Gestão (o seletor de "Ver mais"): a visão não tem seletor só dela
+    const competencia = page.getByTestId('visao-gestao').getByLabel('Competência');
+    const api = await porTributacao(page, 'visao-geral/documentos-por-tributacao', await competencia.inputValue());
     expect(api.competencia, 'há competência aberta').not.toBeNull();
     expect(api.tributacoes.length).toBeGreaterThan(0);
     expect(api.tributacoes.some((t) => t.documentos.length > 0 && t.totais.pendentes + t.totais.emAnalise + t.totais.recebidos > 0), 'alguma tributação com documentos contados').toBe(true);
 
-    await page.goto('/interno/documentos');
-    await page.getByTestId('aba-documentos-tributacao').click();
-    await expect(page).toHaveURL(/aba=tributacao/);
-    await expect(page.getByTestId('aba-documentos-tributacao')).toHaveAttribute('aria-selected', 'true');
-    // D303 — na gestão: uma frase, com a explicação completa no "i"
+    // Uma frase, com a explicação completa no "i"
     await expect(page.getByTestId('aviso-tributacao')).toContainText('O que está configurado em cada tributação.');
-    // Sem item novo no menu: a visão é uma aba da Análise de documentos
+    await page.getByRole('button', { name: 'Como ler os documentos por tributação' }).click();
+    await expect(page.getByText(AVISO)).toBeVisible();
+    await page.keyboard.press('Escape');
+    // Sem item novo no menu: a visão é um bloco da Gestão do escritório
     await expect(page.getByTestId('menu-principal').getByRole('link', { name: /tributa/i })).toHaveCount(0);
-    await expect(page.getByLabel('Competência')).toHaveValue(api.competencia!.chave);
+    await expect(page.getByTestId('documentos-por-tributacao').getByRole('combobox')).toHaveCount(0);
 
     // Na ordem das tributações, com os números da API
     const cartoes = page.getByTestId('tributacao');
@@ -177,7 +182,7 @@ test.describe.serial('Tributação: filtro no Painel, em Empresas e na Análise 
     for (const [i, t] of api.tributacoes.entries()) {
       const c = cartoes.nth(i);
       await expect(c).toHaveAttribute('data-regime', t.regime);
-      await expect(c.getByRole('heading', { level: 2 })).toHaveText(t.rotulo);
+      await expect(c.getByRole('heading', { level: 4 })).toHaveText(t.rotulo);
       // D340 — "9 empresas" na linha; "com rotina em 11/2026" ao passar o mouse
       await expect(c.getByTestId('empresas-tributacao')).toHaveText(nEmpresas(t.empresas));
       await expect(c.getByTestId('empresas-tributacao')).toHaveAttribute('title', `${nEmpresas(t.empresas)} com rotina em ${api.competencia!.rotulo}`);
@@ -194,34 +199,26 @@ test.describe.serial('Tributação: filtro no Painel, em Empresas e na Análise 
     await expect(cartao(page, comDocumentos.regime).getByTestId('documento-tributacao').filter({ hasText: comDocumentos.documentos[0].nome })).toHaveCount(1);
     await print(page, '333-documentos-por-tributacao');
 
-    // "Ver na fila": a fila com a mesma tributação e competência mostra o mesmo número "em análise"
-    const comFila = api.tributacoes.find((t) => t.totais.emAnalise > 0);
-    if (comFila) {
-      await cartao(page, comFila.regime).getByTestId('ver-na-fila').click();
-      await expect(page).toHaveURL(new RegExp(`regime=${comFila.regime}`));
-      await expect(page.getByTestId('aba-documentos-fila')).toHaveAttribute('aria-selected', 'true');
-      await expect(page.getByTestId('filtros-em-uso').getByTestId('filtro-em-uso')).toHaveText([`Tributação: ${comFila.rotulo}`, `Competência: ${api.competencia!.rotulo}`]);
-      await expect(page.getByTestId('aba-documentos-fila')).toHaveText(`Aguardando análise (${comFila.totais.emAnalise})`);
-    }
+    // D358 — só consulta: nada leva à fila de análise, que o Gestor não tem
+    await expect(page.getByTestId('documentos-por-tributacao').locator('a[href*="/interno/documentos"]')).toHaveCount(0);
 
     // "Ver no Painel": o Painel com a mesma competência e tributação tem o mesmo número de empresas
-    await page.goto('/interno/documentos?aba=tributacao');
     const primeira = api.tributacoes[0];
     await cartao(page, primeira.regime).getByTestId('ver-no-painel').click();
     await expect(page).toHaveURL(new RegExp(`/interno/painel\\?.*regime=${primeira.regime}`));
     await expect(page.getByTestId('filtros-em-uso').getByTestId('filtro-em-uso')).toHaveText([`Tributação: ${primeira.rotulo}`]);
     await expect(page.getByText(new RegExp(`^${primeira.empresas} empresa\\(s\\) · `))).toBeVisible();
 
-    // Outra competência pelo seletor da aba (fica na URL)
-    await page.goto('/interno/documentos?aba=tributacao');
-    await page.getByLabel('Competência').selectOption('2026-10');
+    // Outra competência pelo seletor da Gestão (fica na URL); o bloco continua aberto neste navegador
+    await page.goto('/interno/gestao');
+    await competencia.selectOption('2026-10');
     await expect(page).toHaveURL(/competencia=2026-10/);
     await expect(page.getByTestId('empresas-tributacao').first()).toHaveAttribute('title', /com rotina em 10\/2026$/);
   });
 
-  test('Fiscal: a aba "Por tributação" só conta a carteira dela — empresa de outra carteira não entra', async ({ page }) => {
+  test('Fiscal: o cálculo por tributação só conta a carteira dela — empresa de outra carteira não entra; na tela, só a fila', async ({ page }) => {
     await entrar(page, 'fiscal1@gcf.local');
-    const dela = await porTributacao(page);
+    const dela = await porTributacao(page, 'documentos/por-tributacao');
     const admin = await apiComo('admin@gcf.local');
     const todas = (await (await admin.get('/api/interno/documentos/por-tributacao')).json()) as PorTributacao;
     const linhasDoEscritorio = ((await (await admin.get(`/api/interno/painel?competencia=${todas.competencia!.chave}&porPagina=200`)).json()) as { itens: LinhaPainel[] }).itens;
@@ -245,17 +242,13 @@ test.describe.serial('Tributação: filtro no Painel, em Empresas e na Análise 
       expect(t.empresas, t.regime).toBeLessThanOrEqual(todas.tributacoes.find((x) => x.regime === t.regime)!.empresas);
     }
 
-    // Na tela: as tributações dela com os números dela; a que só existe em outra carteira não aparece
-    await page.goto('/interno/documentos?aba=tributacao');
-    // D340 — o Fiscal também vê a frase curta; o aviso completo abre no "i"
-    await expect(page.getByTestId('aviso-tributacao')).toContainText('O que está configurado em cada tributação.');
-    await page.getByRole('button', { name: 'Como ler estes números' }).click();
-    await expect(page.getByText(AVISO)).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(page.getByTestId('tributacao')).toHaveCount(dela.tributacoes.length);
-    for (const t of dela.tributacoes) await expect(cartao(page, t.regime).getByTestId('empresas-tributacao')).toHaveText(nEmpresas(t.empresas));
-    for (const t of todas.tributacoes.filter((x) => !dela.tributacoes.some((d) => d.regime === x.regime))) await expect(cartao(page, t.regime)).toHaveCount(0);
-    await print(page, '334-fiscal-documentos-por-tributacao-so-carteira');
+    // D358 — a visão do escritório é da Gestão: o Fiscal não entra nela, e a Análise de documentos dele é só a fila
+    expect((await page.request.get('/api/interno/visao-geral/documentos-por-tributacao')).status()).toBe(403);
+    const { total } = (await (await page.request.get('/api/interno/documentos/fila?porPagina=1')).json()) as { total: number };
+    await page.goto('/interno/documentos');
+    await expect(page.getByTestId('total-fila')).toHaveText(`Aguardando análise (${total})`);
+    await expect(page.getByTestId('documentos-por-tributacao')).toHaveCount(0);
+    await print(page, '334-fiscal-analise-documentos-so-a-fila');
   });
 
   test('Fiscal: Empresas com uma tributação sem empresa na carteira mostra "Nenhuma empresa com estes filtros"', async ({ page }) => {

@@ -6,6 +6,7 @@ import { reconciliacao } from './reconciliacao.service';
 import { minhaCarteira } from './minhaCarteira.service';
 import { vencimentos } from './vencimentos.service';
 import { FAIXAS_VENCIMENTO } from '../rotinas/atraso';
+import { documentosPorTributacao } from '../documentos/documentos.service';
 
 /** Bloco 7 — visão geral da equipe (operação na carteira + gestão para Administrador/Gestor). */
 export const rotasVisaoGeral = Router();
@@ -46,4 +47,10 @@ rotasVisaoGeral.get('/vencimentos', requireCap('painel.visualizar'), async (req,
 rotasVisaoGeral.get('/visao-geral/reconciliacao', requireCap('indicadores.visualizar'), async (req, res) => {
   const f = validar(z.object({ competencia: zCompetencia.optional(), tipoRotinaId: zId.optional(), responsavelId: zId.optional() }), req.query);
   res.json(await reconciliacao(f));
+});
+
+/** D358 — "Documentos por tributação" (Gestão do escritório, só consulta): os mesmos números da Análise de documentos. */
+rotasVisaoGeral.get('/visao-geral/documentos-por-tributacao', requireCap('indicadores.visualizar'), async (req, res) => {
+  const f = validar(z.object({ competencia: zCompetencia.optional(), responsavelId: zId.optional() }), req.query);
+  res.json(await documentosPorTributacao(req.auth!.usuario, true, f.competencia, f.responsavelId));
 });

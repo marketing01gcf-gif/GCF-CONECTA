@@ -63,7 +63,11 @@ const sobraLateral = (page: Page) => page.evaluate<number>('document.documentEle
 /** Abre tudo o que está recolhido na tela ("Ver mais" e seções). */
 async function abrirTudo(page: Page) {
   const fechados = page.locator('[data-testid^="ver-mais-"][aria-expanded="false"]:not([aria-disabled="true"])');
-  for (let i = 0; i < 20 && (await fechados.count()) > 0; i++) await fechados.first().click();
+  for (let i = 0; i < 20 && (await fechados.count()) > 0; i++) {
+    await fechados.first().click();
+    // Um bloco que carrega ao abrir pode ter outros recolhidos dentro ("Documentos por tributação", D358)
+    await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+  }
   await expect(fechados).toHaveCount(0);
   await page.waitForLoadState('networkidle').catch(() => undefined);
 }

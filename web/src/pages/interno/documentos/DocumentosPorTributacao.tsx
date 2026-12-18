@@ -1,18 +1,9 @@
 import { useId, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronDown, Layers } from 'lucide-react';
-import { parseCompetencia } from '@shared/dominio';
 import { api, qs } from '../../../lib/api';
-import { chave, rotuloDeChave, useCompetencias } from '../../../lib/competencias';
 import { Badge, Carregando, classeBotao, cx, Dica, EstadoErro, EstadoVazio } from '../../../components/ui';
-import { OpcoesCompetencia } from '../../../components/situacaoCompetencia';
-
-/** Competência vinda da URL, no formato da API (AAAA-MM); valor estranho = sem filtro. */
-export function competenciaDaUrl(valor: string | null): string {
-  const c = valor ? parseCompetencia(valor) : null;
-  return c ? chave(c) : '';
-}
 
 interface DocumentoNaTributacao {
   tipoDocumentoId: string;
@@ -67,82 +58,54 @@ function BarraEmpilhada({ c, mini, className }: { c: Contagem; mini?: boolean; c
 }
 
 /**
- * Item 4 — aba "Por tributação" da Análise de documentos (?aba=tributacao). Para cada tributação com empresas no
- * recorte (o Fiscal, só a carteira dele): quantas empresas, as rotinas configuradas nelas e os documentos pedidos na
- * competência, com pendentes, em análise e recebidos. O cadastro ainda não liga documento nem rotina à tributação:
- * a tela mostra o que está CONFIGURADO nas empresas de cada uma, e diz isso no "i".
- * Competência na URL (?competencia=AAAA-MM); sem ela, a mais recente (a mesma do Painel).
- * `aoAbrirFila`: chamado ao seguir "Ver na fila" (a fila tira a busca digitada, para mostrar o mesmo número).
+ * D358 — "Documentos por tributação", bloco recolhido de "Ver mais" na Gestão do escritório, só para consulta (antes,
+ * uma aba da Análise de documentos). Para cada tributação com empresas no recorte (o escritório, ou só o responsável
+ * escolhido): quantas empresas, as rotinas configuradas nelas e os documentos pedidos na competência, com pendentes, em
+ * análise e recebidos. O cadastro ainda não liga documento nem rotina à tributação: a tela mostra o que está CONFIGURADO
+ * nas empresas de cada uma, e diz isso no "i". A competência e o responsável são os da própria Gestão.
  * D340 — redesenho: uma linha por tributação (nome, empresas, barra empilhada e os três números), que abre o bloco com
  * as rotinas em etiquetas e os documentos em linhas simples. Fechados, menos o primeiro com pendência. Só apresentação:
  * os números são os mesmos da API.
  */
-export function DocumentosPorTributacao({ aoAbrirFila }: { aoAbrirFila?: () => void }) {
-  const [sp, setSp] = useSearchParams();
-  const competencia = competenciaDaUrl(sp.get('competencia'));
-  const competencias = useCompetencias();
-  const { data, isLoading, error, refetch, isFetching } = useQuery({
-    queryKey: ['interno', 'documentos-por-tributacao', competencia],
-    queryFn: () => api.get<RespostaPorTributacao>(`/interno/documentos/por-tributacao${qs({ competencia })}`),
+export function DocumentosPorTributacao({ competencia, responsavelId }: { competencia: string; responsavelId: string }) {
+  const { data, isLoading, error, refetch } = useQuery({
+    queryKey: ['interno', 'documentos-por-tributacao', competencia, responsavelId],
+    queryFn: () => api.get<RespostaPorTributacao>(`/interno/visao-geral/documentos-por-tributacao${qs({ competencia, responsavelId })}`),
     placeholderData: (anterior) => anterior,
   });
   const comp = data?.competencia ?? null;
-  const escolher = (valor: string) => {
-    const novo = new URLSearchParams(sp);
-    if (valor) novo.set('competencia', valor);
-    else novo.delete('competencia');
-    setSp(novo, { replace: true });
-  };
   // Aberto por padrão: só o primeiro bloco com pendência
   const primeiroComPendencia = data?.tributacoes.find((t) => t.totais.pendentes > 0)?.regime ?? null;
 
   return (
-    <div data-testid="documentos-por-tributacao">
-      <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2">
-        <label className="inline-flex items-center gap-2 text-sm text-texto">
-          Competência
-          <select className="campo-input w-52" value={competencia || comp?.chave || ''} onChange={(e) => escolher(e.target.value)}>
-            <OpcoesCompetencia lista={competencias.data} />
-          </select>
-        </label>
-        {isFetching && !isLoading && <span className="text-xs text-texto-terciario">atualizando...</span>}
-        {/* D303/D340 — uma frase curta; a explicação abre no "i" */}
-        <p className="text-sm text-texto-secundario" data-testid="aviso-tributacao">
-          O que está configurado em cada tributação.
-          <Dica
-            className="ml-1"
-            rotulo="Como ler estes números"
-            texto={
-              <span className="block space-y-1.5">
-                <span className="block">{AVISO}</span>
-                <span className="block">{COMO_CONTA}</span>
-              </span>
-            }
-          />
-        </p>
-      </div>
+    <div className="p-3 sm:p-4" data-testid="documentos-por-tributacao">
+      {/* D303/D340 — uma frase curta; a explicação abre no "i" */}
+      <p className="mb-2 text-sm text-texto-secundario" data-testid="aviso-tributacao">
+        O que está configurado em cada tributação.
+        <Dica
+          className="ml-1"
+          rotulo="Como ler os documentos por tributação"
+          texto={
+            <span className="block space-y-1.5">
+              <span className="block">{AVISO}</span>
+              <span className="block">{COMO_CONTA}</span>
+            </span>
+          }
+        />
+      </p>
       {isLoading ? (
         <Carregando />
       ) : error ? (
         <EstadoErro erro={error} tentarNovamente={refetch} />
       ) : !comp ? (
-        <div className="sombra-suave rounded-2xl border border-borda bg-bloco">
-          {/* Link com uma competência que não foi aberta: diz qual é, em vez de "nenhuma competência aberta" */}
-          {competencia ? (
-            <EstadoVazio icone={<Layers className="h-10 w-10" />} titulo={`A competência ${rotuloDeChave(competencia)} não foi aberta`} descricao="Escolha outra competência." />
-          ) : (
-            <EstadoVazio icone={<Layers className="h-10 w-10" />} titulo="Nenhuma competência aberta" descricao="Quando a competência for aberta, os documentos de cada tributação aparecem aqui." />
-          )}
-        </div>
+        <EstadoVazio icone={<Layers className="h-10 w-10" />} titulo="Nenhuma competência aberta" descricao="Quando a competência for aberta, os documentos de cada tributação aparecem aqui." />
       ) : data!.tributacoes.length === 0 ? (
-        <div className="sombra-suave rounded-2xl border border-borda bg-bloco">
-          <EstadoVazio icone={<Layers className="h-10 w-10" />} titulo="Nenhuma empresa com rotina nesta competência" descricao="Nada por aqui — escolha outra competência." />
-        </div>
+        <EstadoVazio icone={<Layers className="h-10 w-10" />} titulo="Nenhuma empresa com rotina nesta competência" descricao="Nada por aqui — escolha outra competência ou outro responsável." />
       ) : (
         <div className="space-y-2">
           {data!.tributacoes.map((t) => (
-            // A chave muda com a competência: cada competência volta ao padrão (aberto só o primeiro com pendência)
-            <BlocoTributacao key={`${comp.chave}-${t.regime}`} t={t} competencia={comp} abertoNoInicio={t.regime === primeiroComPendencia} aoAbrirFila={aoAbrirFila} />
+            // A chave muda com o recorte: cada um volta ao padrão (aberto só o primeiro com pendência)
+            <BlocoTributacao key={`${comp.chave}-${responsavelId}-${t.regime}`} t={t} competencia={comp} responsavelId={responsavelId} abertoNoInicio={t.regime === primeiroComPendencia} />
           ))}
         </div>
       )}
@@ -150,7 +113,7 @@ export function DocumentosPorTributacao({ aoAbrirFila }: { aoAbrirFila?: () => v
   );
 }
 
-function BlocoTributacao({ t, competencia, abertoNoInicio, aoAbrirFila }: { t: Tributacao; competencia: { chave: string; rotulo: string }; abertoNoInicio: boolean; aoAbrirFila?: () => void }) {
+function BlocoTributacao({ t, competencia, responsavelId, abertoNoInicio }: { t: Tributacao; competencia: { chave: string; rotulo: string }; responsavelId: string; abertoNoInicio: boolean }) {
   const [aberto, setAberto] = useState(abertoNoInicio);
   const idTitulo = `tributacao-${t.regime}`;
   const idConteudo = useId();
@@ -162,15 +125,15 @@ function BlocoTributacao({ t, competencia, abertoNoInicio, aoAbrirFila }: { t: T
       {/* A linha de resumo (um div: o <header> do cartão ganha o fundo de cabeçalho e cantos só em cima) */}
       {/* No computador largo, colunas de largura fixa: nome, barra, números e botões alinhados de um bloco para o outro.
           Abaixo disso, em linhas: nome, a barra na largura toda, os números e os botões */}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2 sm:px-4 xl:grid xl:grid-cols-[17rem_minmax(6rem,1fr)_19.5rem_12.5rem]" data-testid="cabecalho-tributacao">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2 sm:px-4 xl:grid xl:grid-cols-[17rem_minmax(6rem,1fr)_19.5rem_auto]" data-testid="cabecalho-tributacao">
         <span className="inline-flex min-w-0 items-center gap-2">
           {/* O título é o botão que abre e fecha o bloco (padrão de sanfona: o botão dentro do título) */}
-          <h2 id={idTitulo} className="titulo-secao whitespace-nowrap">
+          <h4 id={idTitulo} className="subtitulo whitespace-nowrap">
             <button type="button" onClick={() => setAberto(!aberto)} aria-expanded={aberto} aria-controls={aberto ? idConteudo : undefined} className="-ml-1 inline-flex min-h-11 items-center gap-2 rounded-md px-1 text-left" data-testid="ver-mais-tributacao">
               <ChevronDown className={cx('h-4 w-4 shrink-0 text-texto-secundario transition-transform duration-150', !aberto && '-rotate-90')} aria-hidden />
               {t.rotulo}
             </button>
-          </h2>
+          </h4>
           <span className="text-sm whitespace-nowrap text-texto-secundario" data-testid="empresas-tributacao" title={`${nEmpresas(t.empresas)} com rotina em ${competencia.rotulo}`}>
             {nEmpresas(t.empresas)}
           </span>
@@ -187,22 +150,15 @@ function BlocoTributacao({ t, competencia, abertoNoInicio, aoAbrirFila }: { t: T
             {nPendentes(t.totais.pendentes)}
           </Badge>
         </span>
-        {/* O Painel usa o mesmo recorte (competência + carteira + tributação): o número de empresas é o mesmo lá */}
-        <span className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
-          <Link to={`/interno/painel${qs({ competencia: competencia.chave, regime: t.regime })}`} className={classeBotao('secundario', 'sm')} data-testid="ver-no-painel">
-            Ver no Painel
-          </Link>
-          {t.totais.emAnalise > 0 && (
-            <Link to={`/interno/documentos${qs({ regime: t.regime, competencia: competencia.chave })}`} className={classeBotao('secundario', 'sm')} data-testid="ver-na-fila" onClick={aoAbrirFila}>
-              Ver na fila
-            </Link>
-          )}
-        </span>
+        {/* O Painel usa o mesmo recorte (competência + responsável + tributação): o número de empresas é o mesmo lá */}
+        <Link to={`/interno/painel${qs({ competencia: competencia.chave, regime: t.regime, responsavelId })}`} className={cx(classeBotao('secundario', 'sm'), 'ml-auto')} data-testid="ver-no-painel">
+          Ver no Painel
+        </Link>
       </div>
       {aberto && (
         <div id={idConteudo} className="space-y-3 border-t border-borda px-3 py-3 sm:px-4">
           <div>
-            <h3 className="rotulo mb-1.5">Rotinas</h3>
+            <h5 className="rotulo mb-1.5">Rotinas</h5>
             <ul className="flex flex-wrap gap-1.5" data-testid="rotinas-tributacao">
               {t.rotinas.map((r) => (
                 <li key={r.tipoRotinaId}>
@@ -214,7 +170,7 @@ function BlocoTributacao({ t, competencia, abertoNoInicio, aoAbrirFila }: { t: T
             </ul>
           </div>
           <div>
-            <h3 className="rotulo mb-1">Documentos pedidos em {competencia.rotulo}</h3>
+            <h5 className="rotulo mb-1">Documentos pedidos em {competencia.rotulo}</h5>
             {documentos.length === 0 ? (
               <p className="text-sm text-texto-secundario">Nenhum documento pedido nesta competência.</p>
             ) : (

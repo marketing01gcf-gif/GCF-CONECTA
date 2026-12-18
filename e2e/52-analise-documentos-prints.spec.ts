@@ -4,8 +4,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { entrar } from './apoio';
 
 /**
- * D340 — redesenho da Análise de documentos: prints ANTES e DEPOIS das duas abas ("Aguardando análise" e "Por
- * tributação"), a 1366 e 390 px, nos dois temas, do Administrador e do Fiscal. Vão para
+ * D340 — redesenho da Análise de documentos: prints ANTES e DEPOIS da fila "Aguardando análise" (a aba "Por tributação"
+ * saiu na D358: agora é um bloco da Gestão), a 1366 e 390 px, nos dois temas, do Administrador e do Fiscal. Vão para
  * e2e/prints-ui/analise-documentos/<antes|depois>/ (fora do git). PRINTS_UI=antes grava em "antes"; sem a variável,
  * em "depois". As regras da tela são conferidas no roteiro 53. Dados SINTÉTICOS do seed.
  */
@@ -28,7 +28,7 @@ for (const tema of ['claro', 'escuro'] as const)
     ['administrador', 'admin@gcf.local'],
     ['fiscal', 'fiscal1@gcf.local'],
   ] as const)
-    test(`Análise de documentos: as duas abas a 1366 e 390 px (${quem}, tema ${tema})`, async ({ browser }) => {
+    test(`Análise de documentos: a fila a 1366 e 390 px (${quem}, tema ${tema})`, async ({ browser }) => {
       test.setTimeout(180_000);
       for (const { largura, altura, celular } of LARGURAS) {
         const contexto = await browser.newContext({ viewport: { width: largura, height: altura }, isMobile: celular, hasTouch: celular, baseURL: 'http://localhost:3100', locale: 'pt-BR', reducedMotion: 'reduce' });
@@ -36,7 +36,7 @@ for (const tema of ['claro', 'escuro'] as const)
         await page.addInitScript(`try { localStorage.setItem('gcf:tema', '${tema}') } catch (e) {}`);
         await entrar(page, email);
         await page.goto('/interno/documentos');
-        await expect(page.getByTestId('aba-documentos-fila')).toHaveAttribute('aria-selected', 'true');
+        await expect(page.getByTestId('total-fila')).toContainText('Aguardando análise (');
         await expect(page.getByTestId('item-fila').first()).toBeVisible();
         await page.evaluate('window.scrollTo(0, 0)');
         await printTela(page, `01-aguardando-analise-${quem}-${largura}-${tema}`);
@@ -46,10 +46,6 @@ for (const tema of ['claro', 'escuro'] as const)
           await page.waitForTimeout(400);
           await printTela(page, `02-documento-aberto-${quem}-${largura}-${tema}`, false);
         }
-        await page.goto('/interno/documentos?aba=tributacao');
-        await expect(page.getByTestId('tributacao').first()).toBeVisible();
-        await page.evaluate('window.scrollTo(0, 0)');
-        await printTela(page, `03-por-tributacao-${quem}-${largura}-${tema}`);
         await contexto.close();
       }
     });

@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { entrar } from './apoio';
+import { abrirVerMais, entrar } from './apoio';
 
 /**
  * Antes do 8.5 — Central do Financeiro, logo <LogoGCF> e responsividade.
@@ -316,8 +316,10 @@ test.describe('Antes do 8.5 — Central do Financeiro, logo e responsividade', (
     await varrer(page, 'conferência — guias para publicar', '/interno/conferencia?aba=guias');
     await varrer(page, 'conferência — documentos não identificados', '/interno/conferencia?aba=documentos');
     await varrer(page, 'análise de documentos', '/interno/documentos');
-    // Item 4: a aba "Por tributação" da Análise de documentos (cartões por tributação com a tabela de documentos)
-    await varrer(page, 'análise de documentos — por tributação', '/interno/documentos?aba=tributacao');
+    // D358: "Documentos por tributação" é um bloco recolhido da Gestão (aberto aqui, fica aberto neste navegador)
+    await page.goto('/interno/gestao');
+    await abrirVerMais(page, 'documentos-tributacao');
+    await varrer(page, 'gestão do escritório — documentos por tributação', '/interno/gestao');
     await varrer(page, 'ficha da empresa (Administrador)', `/interno/empresas/${empresaId}`);
     await varrer(page, 'rotina (execução, com as ações)', `/interno/rotinas/${rotinaId}`);
     await varrer(page, 'importar — documentos', '/interno/importar?aba=documentos');

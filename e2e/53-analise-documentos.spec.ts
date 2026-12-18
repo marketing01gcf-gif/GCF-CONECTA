@@ -1,13 +1,14 @@
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
-import { apiComo, entrar, print } from './apoio';
+import { abrirVerMais, apiComo, entrar, print } from './apoio';
 
 /**
  * D340 — redesenho da Análise de documentos (Fiscal e Administrador). Só apresentação: rotas, regras e números iguais.
  * - Fila: cartão compacto (documento, "número · empresa", rotina · "enviado há…"), sem CNPJ nem tributação na lista;
  *   quem espera há mais tempo primeiro; o detalhe com a situação do DOCUMENTO e as ações sempre à vista (no computador,
  *   no alto do painel, que acompanha a rolagem; no celular, em tela cheia, embaixo).
- * - Por tributação: uma linha por tributação (empresas, barra empilhada e os três números, iguais aos da API); blocos
- *   fechados, menos o primeiro com pendência; aberto, rotinas em etiquetas e documentos em linhas, os completos no fim.
+ * - Documentos por tributação (D358: agora na Gestão do escritório): uma linha por tributação (empresas, barra empilhada
+ *   e os três números, iguais aos da API); blocos fechados, menos o primeiro com pendência; aberto, rotinas em etiquetas e
+ *   documentos em linhas, os completos no fim.
  * - O Fiscal só a carteira dele; a Gestora sem acesso (D319). Dados SINTÉTICOS do seed.
  */
 
@@ -72,7 +73,8 @@ test.describe.serial('Análise de documentos — redesenho (D340)', () => {
     await page.goto('/interno/documentos');
     const itens = page.getByTestId('item-fila');
     await expect(itens).toHaveCount(api.itens.length);
-    await expect(page.getByTestId('ordem-fila')).toHaveText(`${api.total} ${api.total === 1 ? 'documento' : 'documentos'} · quem espera há mais tempo primeiro`);
+    await expect(page.getByTestId('total-fila')).toHaveText(`Aguardando análise (${api.total})`);
+    await expect(page.getByTestId('ordem-fila')).toHaveText('Quem espera há mais tempo primeiro');
     for (const [n, i] of api.itens.entries()) {
       const cartao = itens.nth(n);
       await expect(cartao).toHaveAttribute('data-id', i.id);
@@ -200,24 +202,28 @@ test.describe.serial('Análise de documentos — redesenho (D340)', () => {
     const { contexto, page } = await celular(browser, 'admin@gcf.local');
     const antes = await fila(page);
     await page.goto('/interno/documentos');
-    await expect(page.getByTestId('aba-documentos-fila')).toHaveText(`Aguardando análise (${antes.total})`);
+    await expect(page.getByTestId('total-fila')).toHaveText(`Aguardando análise (${antes.total})`);
     await page.getByTestId('item-fila').first().tap();
     await page.getByTestId('acoes-documento').getByRole('button', { name: 'Aceitar' }).tap();
     await expect(page.getByText(`"${antes.itens[0].titulo}" aceito.`)).toBeVisible();
     await expect(page.getByTestId('detalhe-documento')).toHaveCount(0);
-    await expect(page.getByTestId('aba-documentos-fila')).toHaveText(`Aguardando análise (${antes.total - 1})`);
+    await expect(page.getByTestId('total-fila')).toHaveText(`Aguardando análise (${antes.total - 1})`);
     await expect(page.locator(`[data-testid="item-fila"][data-id="${antes.itens[0].id}"]`)).toHaveCount(0);
     await contexto.close();
   });
 
-  test('Por tributação: uma linha por tributação com os números da API; só o primeiro bloco com pendência aberto; abrir e fechar', async ({ page }) => {
+  test('Por tributação (na Gestão): uma linha por tributação com os números da API; só o primeiro bloco com pendência aberto; abrir e fechar', async ({ page }) => {
     await page.setViewportSize({ width: 1366, height: 768 });
     await entrar(page, 'admin@gcf.local');
-    const api = (await (await page.request.get('/api/interno/documentos/por-tributacao')).json()) as PorTributacao;
+    await page.goto('/interno/gestao');
+    await abrirVerMais(page, 'documentos-tributacao');
+    const competencia = await page.getByTestId('visao-gestao').getByLabel('Competência').inputValue();
+    const api = (await (await page.request.get(`/api/interno/visao-geral/documentos-por-tributacao?competencia=${competencia}`)).json()) as PorTributacao;
+    // Os mesmos números de antes da mudança de tela (o cálculo do servidor é um só)
+    expect(api).toEqual(await (await page.request.get(`/api/interno/documentos/por-tributacao?competencia=${competencia}`)).json());
     expect(api.tributacoes.length).toBeGreaterThan(1);
     const primeiroComPendencia = api.tributacoes.find((t) => t.totais.pendentes > 0)?.regime;
 
-    await page.goto('/interno/documentos?aba=tributacao');
     const blocos = page.getByTestId('tributacao');
     await expect(blocos).toHaveCount(api.tributacoes.length);
     // Nada de tabela: os documentos são linhas simples
@@ -225,7 +231,7 @@ test.describe.serial('Análise de documentos — redesenho (D340)', () => {
     for (const [n, t] of api.tributacoes.entries()) {
       const b = blocos.nth(n);
       await expect(b).toHaveAttribute('data-regime', t.regime);
-      await expect(b.getByRole('heading', { level: 2 })).toHaveText(t.rotulo);
+      await expect(b.getByRole('heading', { level: 4 })).toHaveText(t.rotulo);
       await expect(b.getByTestId('empresas-tributacao')).toHaveText(nEmpresas(t.empresas));
       // Os três números da API, iguais aos de antes, ao lado da barra empilhada
       const totais = b.getByTestId('totais-tributacao');
@@ -233,9 +239,9 @@ test.describe.serial('Análise de documentos — redesenho (D340)', () => {
       await expect(totais).toContainText(`${t.totais.emAnalise} em análise`);
       await expect(totais).toContainText(`${t.totais.pendentes} ${t.totais.pendentes === 1 ? 'pendente' : 'pendentes'}`);
       await expect(b.getByTestId('barra-empilhada').first()).toHaveAttribute('aria-label', new RegExp(`${t.totais.emAnalise} em análise`));
-      // "Ver no Painel" sempre; "Ver na fila" só com algo em análise
+      // Só consulta: o único link é "Ver no Painel"
       await expect(b.getByTestId('ver-no-painel')).toBeVisible();
-      await expect(b.getByTestId('ver-na-fila')).toHaveCount(t.totais.emAnalise > 0 ? 1 : 0);
+      await expect(b.getByRole('link')).toHaveCount(1);
       // Fechado por padrão, menos o primeiro com pendência
       const aberto = t.regime === primeiroComPendencia;
       await expect(b).toHaveAttribute('data-aberto', aberto ? 'true' : 'false');
@@ -265,16 +271,17 @@ test.describe.serial('Análise de documentos — redesenho (D340)', () => {
     }
     // Por bloco, a soma das linhas dá o total da linha de resumo (os números de hoje)
     expect(fechado.documentos.reduce((s, d) => s + d.pendentes, 0)).toBe(fechado.totais.pendentes);
-    await print(page, '407-analise-documentos-por-tributacao');
+    await print(page, '407-gestao-documentos-por-tributacao');
     // Fechar de novo
     await b.getByTestId('ver-mais-tributacao').click();
     await expect(b).toHaveAttribute('data-aberto', 'false');
     await expect(b.getByTestId('documento-tributacao')).toHaveCount(0);
   });
 
-  test('Por tributação no celular (390 px): blocos empilhados, barra na largura toda, sem tabela e sem rolagem lateral', async ({ browser }) => {
-    const { contexto, page } = await celular(browser, 'fiscal1@gcf.local');
-    await page.goto('/interno/documentos?aba=tributacao');
+  test('Por tributação no celular (Gestão, 390 px): blocos empilhados, barra na largura toda, sem tabela e sem rolagem lateral', async ({ browser }) => {
+    const { contexto, page } = await celular(browser, 'gestor@gcf.local');
+    await page.goto('/interno/gestao');
+    await abrirVerMais(page, 'documentos-tributacao');
     const blocos = page.getByTestId('tributacao');
     await expect(blocos.first()).toBeVisible();
     await semRolagemLateral(page);
@@ -285,7 +292,7 @@ test.describe.serial('Análise de documentos — redesenho (D340)', () => {
       expect(barra.width, 'a barra ocupa a largura do bloco').toBeGreaterThan(bloco.width - 40);
       for (const botao of await b.getByTestId('cabecalho-tributacao').locator('a, button').all()) expect((await botao.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     }
-    await print(page, '408-analise-documentos-por-tributacao-celular');
+    await print(page, '408-gestao-documentos-por-tributacao-celular');
     await contexto.close();
   });
 
@@ -297,7 +304,7 @@ test.describe.serial('Análise de documentos — redesenho (D340)', () => {
     await admin.dispose();
     expect(dela.total).toBeLessThan(todas.total);
     await page.goto('/interno/documentos');
-    await expect(page.getByTestId('aba-documentos-fila')).toHaveText(`Aguardando análise (${dela.total})`);
+    await expect(page.getByTestId('total-fila')).toHaveText(`Aguardando análise (${dela.total})`);
     const ids = new Set(dela.itens.map((i) => i.id));
     const deOutro = todas.itens.find((i) => !ids.has(i.id))!;
     await expect(page.locator(`[data-testid="item-fila"][data-id="${deOutro.id}"]`)).toHaveCount(0);
