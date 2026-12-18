@@ -178,6 +178,7 @@ model Usuario {
   rotinasResponsavel         RotinaEmpresa[]             @relation("ResponsavelRotina")
   competenciasResp           RotinaCompetencia[]         @relation("ResponsavelRotinaCompetencia")
   historicoStatus            HistoricoStatus[]
+  etapasApuracao             EtapaApuracao[]
   arquivosEnviados           Arquivo[]                   @relation("ArquivoEnviadoPor")
   entregasPublicadas         Entrega[]                   @relation("EntregaPublicadaPor")
   entregasDisponibilizadas   Entrega[]                   @relation("EntregaDisponibilizadaPor")
@@ -477,10 +478,13 @@ model RotinaCompetencia {
   recomendadaNaoAtendidaEm   DateTime?
   /// Prazo interno editado manualmente nesta competência: o recálculo da data recomendada não o altera
   prazoInternoManual         Boolean       @default(false)
+  /// D500 — quantas das 5 etapas da apuração a equipe já marcou (0 a 5), na ordem de shared/apuracao.ts. Nunca visível ao cliente
+  etapasApuracao             Int           @default(0)
   criadoEm                   DateTime      @default(now())
   atualizadoEm               DateTime      @updatedAt
 
   historico        HistoricoStatus[]
+  etapasDaApuracao EtapaApuracao[]
   entregas         Entrega[]
   arquivos         Arquivo[]
   solicitacoes     SolicitacaoDocumento[]
@@ -600,6 +604,25 @@ model HistoricoStatus {
   criadoEm            DateTime          @default(now())
 
   @@index([rotinaCompetenciaId, criadoEm])
+}
+
+/// D500 — etapa da apuração marcada pela equipe ("Feito"). Desfazer não apaga: o registro fica, com quem desfez e o motivo.
+model EtapaApuracao {
+  id                  String            @id @default(cuid())
+  rotinaCompetenciaId String
+  rotinaCompetencia   RotinaCompetencia @relation(fields: [rotinaCompetenciaId], references: [id], onDelete: Cascade)
+  /// BAIXAR_NOTAS | IMPORTAR_NOTAS | APURACAO | DIFAL | ARQUIVOS
+  etapa               String
+  concluidaEm         DateTime          @default(now())
+  concluidaPorId      String?
+  concluidaPor        Usuario?          @relation(fields: [concluidaPorId], references: [id], onDelete: SetNull)
+  /// Só em ARQUIVOS: o que foi conferido em cada arquivo (JSON, com o CNPJ mascarado)
+  conferencia         String?
+  desfeitaEm          DateTime?
+  desfeitaPorId       String?
+  motivoDesfazer      String?
+
+  @@index([rotinaCompetenciaId, desfeitaEm])
 }
 
 // ─────────────────────────── Arquivos e entregas ───────────────────────────

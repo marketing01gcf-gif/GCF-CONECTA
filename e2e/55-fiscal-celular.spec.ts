@@ -282,13 +282,14 @@ test.describe('Fiscal no celular — como um aplicativo', () => {
     const { emAndamento, paraAvancar, comDocumento } = await escolher();
     const page = await abrirNoCelular(browser, 390, 844);
 
-    // Em andamento: "Publicar entrega" e "Ações" presos embaixo, logo acima da barra de navegação, mesmo com a página rolada
+    // Em andamento: o "Feito" da etapa atual (D505) e "Ações" presos embaixo, logo acima da barra de navegação, mesmo com a
+    // página rolada. Na verificação dos arquivos, sem arquivo conferido, a ação principal é "Publicar entrega"
     await page.goto(`/interno/rotinas/${emAndamento}`);
     await esperarCarregar(page);
     await expect(page.getByRole('heading', { name: 'Andamento' })).toHaveCount(0);
     const acoes = page.getByTestId('acoes-rotina');
     const principal = page.getByTestId('acao-principal-rotina');
-    await expect(principal).toHaveText('Publicar entrega');
+    await expect(principal).toHaveText(/^(Feito: .+|Publicar entrega)$/);
     for (const y of [0, 600]) {
       await page.evaluate(`window.scrollTo(0, ${y})`);
       const caixaAcoes = (await acoes.boundingBox())!;
@@ -299,7 +300,8 @@ test.describe('Fiscal no celular — como um aplicativo', () => {
     await printDaTela(page, '410-fiscal-celular-rotina-acoes-perto-do-polegar');
 
     // A janela de publicar ocupa a tela inteira
-    await principal.tap();
+    await page.getByTestId('abrir-acoes-rotina').tap();
+    await page.getByTestId('folha-acoes-rotina').getByRole('button', { name: 'Publicar entrega', exact: true }).tap();
     const janela = page.getByRole('dialog', { name: 'Publicar entrega' });
     await expect(janela).toBeVisible();
     const caixaJanela = (await janela.boundingBox())!;

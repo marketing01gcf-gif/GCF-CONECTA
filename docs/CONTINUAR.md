@@ -38,11 +38,15 @@ Em 18/12, depois da última mudança de código: typecheck sem erros; vitest com
 | # | Item | Situação |
 |---|---|---|
 | 0 | GitHub: regras no `CLAUDE.md`, `.gitignore` e primeiro envio | **feito** |
-| 3 | Perfis e permissões, com o perfil novo Supervisor (D600 a D605) | **feito**. Sem migration. Testes: `permissoesPerfis` e roteiros e2e 66 a 69 |
-| 1 | Linha do tempo da apuração, 5 etapas (decisões D500 em diante) | na fila |
-| 2 | Tipos de documento da entrega por tributação (decisões D500 em diante) | na fila |
+| 3 | Perfis e permissões, com o perfil novo Supervisor (D600 a D605) | **feito** (`a3e2143`). Sem migration. Testes: `permissoesPerfis` e roteiros e2e 66 a 69 |
+| 1 | Linha do tempo da apuração, 5 etapas (D500 a D505) | **feito**. Migration só aditiva `20261218160000_linha_do_tempo_apuracao`, já aplicada ao `prisma/dev.db` (backup em `backups-antes-linha-do-tempo-18-12/`). Testes: `linhaDoTempoApuracao` e roteiro e2e 70 |
+| 2 | Tipos de documento da entrega por tributação (D506 em diante) | na fila |
 
-O item 3 vem antes porque os itens 1 e 2 dependem do perfil Supervisor. No fim: `typecheck`, `npm test`, e2e completa, contraste e pacote.
+O item 3 veio antes porque os itens 1 e 2 dependem do perfil Supervisor. No fim: `typecheck`, `npm test`, e2e completa, contraste e pacote.
+
+**Quem baixar a versão com a linha do tempo** precisa rodar `npx prisma migrate deploy` e `npx prisma generate` (com o `npm run dev` fechado) antes de abrir o sistema.
+
+**Perguntas do item 1 para o T.I.** estão no fim da seção "Linha do tempo da apuração" do `DECISOES.md`.
 
 ### 0.3 Fora do lote
 

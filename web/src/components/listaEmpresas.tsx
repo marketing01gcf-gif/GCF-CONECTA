@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { AlarmClock, ChevronDown, CircleCheck, CirclePause, Clock, Info, TriangleAlert, UserRound } from 'lucide-react';
 import { ROTULO_GRAVIDADE, ROTULO_REGIME, ROTULO_STATUS_ROTINA, type Gravidade, type Regime, type StatusRotina } from '@shared/dominio';
 import { ROTULO_ETAPA, type Etapa } from '@shared/etapa';
+import { mostrarProgressoApuracao, rotuloProgressoApuracao } from '@shared/apuracao';
 import type { GrupoComNumero } from '@shared/grupo';
 import { resumoEmpresa, statusPrincipal, type ResumoEmpresa } from '@shared/statusPrincipal';
 import { quandoVence } from '@shared/urgencia';
@@ -10,6 +11,7 @@ import { formatarCnpj, formatarData, iniciais } from '../lib/formato';
 import type { LinhaPainel } from '../lib/tiposRotinas';
 import { Badge, Botao, classeBotao, cx, Dica } from './ui';
 import { MarcaGrupo } from './grupo';
+import { ProgressoApuracao } from './apuracao';
 
 /**
  * Ajustes do supervisor (item 2) — painel por empresa e UM status por rotina.
@@ -38,6 +40,7 @@ export function detalhesDaRotina(l: LinhaPainel): string[] {
   const d: string[] = [`Status: ${ROTULO_STATUS_ROTINA[l.status as StatusRotina] ?? l.status}`];
   if (l.responsavel) d.push(`Responsável pela rotina: ${l.responsavel.nome}`);
   if (l.etapa) d.push(`Etapa: ${ROTULO_ETAPA[l.etapa as Etapa] ?? l.etapa}`);
+  if (mostrarProgressoApuracao({ status: l.status, feitas: l.etapasApuracao })) d.push(`Linha do tempo da apuração: ${rotuloProgressoApuracao(l.etapasApuracao)}`);
   if (l.atraso) d.push(l.atraso === 'CLIENTE' ? 'Atrasada por documentação do cliente' : 'Atrasada internamente');
   if (l.divergenciasAbertas > 0) d.push(`${l.divergenciasAbertas} divergência(s) aberta(s) — a mais grave: ${ROTULO_GRAVIDADE[l.divergenciaMaisGrave as Gravidade] ?? '—'}`);
   if (l.documentosPendentes) d.push(`${l.documentosPendentes} documento(s) pendente(s) do cliente`);
@@ -254,6 +257,9 @@ function RotinasDaEmpresa({ rotinas, selecao, mostrarCompetencia }: { rotinas: L
                 {l.rotina.nome}
               </Link>
               {mostrarCompetencia && <span className="text-xs text-texto-secundario"> · {l.competencia}</span>}
+              <span className="block">
+                <ProgressoApuracao feitas={l.etapasApuracao} status={l.status} />
+              </span>
             </td>
             <td data-rotulo="Prazo interno" className="whitespace-nowrap">
               {formatarData(l.prazoInterno)}
@@ -497,6 +503,9 @@ export function CelulasRotinaSimples({ l, mostrarResponsavel, mostrarCompetencia
       <td>
         {l.rotina.nome}
         {mostrarCompetencia && <span className="text-xs text-texto-secundario"> · {l.competencia}</span>}
+        <span className="block">
+          <ProgressoApuracao feitas={l.etapasApuracao} status={l.status} />
+        </span>
       </td>
       {mostrarResponsavel && <td>{l.responsavel?.nome ?? <span className="text-texto-terciario">—</span>}</td>}
       <td className="whitespace-nowrap">{formatarData(l.prazoInterno)}</td>

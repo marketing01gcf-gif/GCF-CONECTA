@@ -3,6 +3,7 @@ import { validar, z, zBoolQuery, zCompetencia, zCompetenciaOuTodas, zDataDia, zI
 import { requireCap } from '../../middleware/autenticacao';
 import { erro } from '../../lib/erros';
 import { AJUSTES_DIA_UTIL, FILTROS_RECONCILIACAO, PERIODICIDADES, REGIMES, STATUS_ROTINA, TIPOS_ENTREGA } from '../../../../shared/dominio';
+import { ETAPAS_APURACAO, FILTROS_ETAPA_APURACAO } from '../../../../shared/apuracao';
 import { exigirEmpresaVisivel, restritoACarteira } from '../acesso/acesso.service';
 import { prisma } from '../../lib/prisma';
 import { receberVariosArquivos, validarArquivo } from '../arquivos/upload';
@@ -11,6 +12,7 @@ import * as competencias from './competencias.service';
 import { painel } from './painel.service';
 import { FILTROS_FAIXA } from './atraso';
 import * as execucao from './execucao.service';
+import * as apuracao from './apuracao.service';
 import * as entregas from '../entregas/entregas.service';
 
 export const rotasRotinasInterno = Router();
@@ -131,6 +133,8 @@ rotasRotinasInterno.get('/painel', requireCap('painel.visualizar'), async (req, 
       divergenciaCritica: zBoolQuery,
       paraConferir: zBoolQuery,
       comprovanteAtrasado: zBoolQuery,
+      /** D504 — a etapa da apuração em que a rotina está */
+      etapaApuracao: z.enum(FILTROS_ETAPA_APURACAO).optional(),
       busca: z.string().trim().max(120).optional(),
       /** D328 — 'urgencia': atrasadas primeiro, depois o vencimento mais próximo (a ordem padrão das telas) */
       ordenar: z.enum(['urgencia', 'empresa', 'prazo', 'vencimento']).optional(),
@@ -173,6 +177,19 @@ rotasRotinasInterno.patch('/rotinas/:id/responsavel', requireCap('carteira.redis
   const d = validar(z.object({ responsavelId: zId.nullable() }), req.body);
   await execucao.alterarResponsavel(req, String(req.params.id), d.responsavelId);
   res.json({ ok: true });
+});
+
+// ─────────── Linha do tempo da apuração (D500) ───────────
+rotasRotinasInterno.post('/rotinas/:id/apuracao/:etapa/feito', requireCap('apuracao.marcar'), async (req, res) => {
+  const { etapa } = validar(z.object({ etapa: z.enum(ETAPAS_APURACAO) }), { etapa: req.params.etapa });
+  await apuracao.marcarEtapa(req, String(req.params.id), etapa);
+  res.json(await execucao.detalheInterno(req, String(req.params.id)));
+});
+
+rotasRotinasInterno.post('/rotinas/:id/apuracao/desfazer', requireCap('apuracao.desfazer'), async (req, res) => {
+  const d = validar(z.object({ etapa: z.enum(ETAPAS_APURACAO), motivo: z.string().trim().min(5, 'Informe o motivo (mínimo de 5 caracteres).').max(500) }), req.body);
+  await apuracao.desfazerEtapa(req, String(req.params.id), d.etapa, d.motivo);
+  res.json(await execucao.detalheInterno(req, String(req.params.id)));
 });
 
 // ─────────── Entregas ───────────

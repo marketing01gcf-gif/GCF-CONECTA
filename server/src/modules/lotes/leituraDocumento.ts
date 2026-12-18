@@ -18,6 +18,12 @@ export interface CamposLidos {
   /** CNPJs básicos (8 dígitos), quando não há CNPJ completo */
   cnpjsBasicos: string[];
   periodo: { ano: number; mes: number } | null;
+  /**
+   * D503 — o mês quando ele não está no formato do DAS: data inteira no período de apuração (DARF) ou outro nome para o campo
+   * ("Competência", "Referência"). Fica à parte porque a importação em lote decide só por `periodo`; quem usa é a verificação
+   * dos arquivos da apuração.
+   */
+  periodoDaGuia?: { ano: number; mes: number } | null;
   /** AAAA-MM-DD */
   vencimento: string | null;
   valorCentavos: number | null;
@@ -131,7 +137,22 @@ export function lerCampos(texto: string): CamposLidos {
   }
   if (!numeroDocumento) numeroDocumento = RE_NUMERO_DAS.exec(t)?.[0] ?? null;
 
-  return { cnpjs: [...cnpjs], cnpjsBasicos: [...basicos], periodo, vencimento, valorCentavos, numeroDocumento };
+  return { cnpjs: [...cnpjs], cnpjsBasicos: [...basicos], periodo, periodoDaGuia: periodo ?? lerPeriodoDaGuia(t, vencimento), vencimento, valorCentavos, numeroDocumento };
+}
+
+/** O mês de guias que não são o DAS. A data do vencimento, que costuma vir ao lado, nunca é tomada como período. */
+function lerPeriodoDaGuia(t: string, vencimento: string | null): CamposLidos['periodo'] {
+  for (const trecho of aposRotulo(t, /Per[ií]odo\s+de\s+Apura[cç][aã]o\s*:?/i, 120)) {
+    for (const m of trecho.matchAll(new RegExp(RE_DATA.source, 'g'))) {
+      const data = lerData(m[0]);
+      if (data && data !== vencimento) return { ano: Number(data.slice(0, 4)), mes: Number(data.slice(5, 7)) };
+    }
+  }
+  for (const trecho of aposRotulo(t, /(?:Compet[eê]ncia|Refer[eê]ncia|Per[ií]odo)\s*:?/i, 40)) {
+    const periodo = lerPeriodo(trecho);
+    if (periodo) return periodo;
+  }
+  return null;
 }
 
 /** Texto das primeiras páginas do PDF (com limite de tempo: o arquivo vem de fora). */

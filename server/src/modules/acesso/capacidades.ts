@@ -40,6 +40,10 @@ export const CAPACIDADES_INTERNAS = [
   'rotina.alterarStatus',
   'rotina.reabrir',
   'rotina.observar',
+  /** D500 — marcar "Feito" na linha do tempo da apuração (o Fiscal, só na própria carteira) */
+  'apuracao.marcar',
+  /** D502 — desfazer a última etapa marcada, com motivo: Supervisor e Administrador */
+  'apuracao.desfazer',
   'documento.analisar',
   'documento.solicitar',
   'arquivo.baixar',
@@ -95,6 +99,7 @@ const OPERACAO_FISCAL: CapacidadeInterna[] = [
   'rotina.alterarStatus',
   'rotina.reabrir',
   'rotina.observar',
+  'apuracao.marcar',
   'documento.analisar',
   'documento.solicitar',
   'arquivo.baixar',
@@ -135,6 +140,7 @@ export const CAPACIDADES_POR_PERFIL_INTERNO: Record<PerfilInterno, readonly Capa
    */
   SUPERVISOR: [
     ...OPERACAO_FISCAL,
+    'apuracao.desfazer',
     'carteira.visualizarTudo',
     'empresa.configurarRotinas',
     'usuario.visualizar',

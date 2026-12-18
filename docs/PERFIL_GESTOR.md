@@ -41,6 +41,8 @@ Pela URL, uma tela que não é do perfil mostra **"Você não tem acesso a esta 
 |---|---|---|---|---|
 | Mudar a etapa, reabrir, editar datas, observações e recado ao cliente | sim | não | sim | própria carteira |
 | Registrar "com movimento" ou "sem movimento" na rotina | sim | não | sim | própria carteira |
+| Marcar as etapas da linha do tempo da apuração (D501) | sim | não (vê) | sim | própria carteira |
+| Desfazer a última etapa marcada, com motivo (D502) | sim | não | sim | não |
 | Publicar, corrigir, disponibilizar e cancelar entrega | sim | não | sim | própria carteira |
 | Pedir documento, aceitar, pedir complemento | sim | não | sim | própria carteira |
 | Resolver divergência; vincular, descartar e reprocessar na Conferência | sim | não | sim | própria carteira |
@@ -94,8 +96,8 @@ As permissões ficam no código (`server/src/modules/acesso/capacidades.ts`), n�
 |---|---|
 | Administrador | todas |
 | Gestor | `interno.acessar`, `painel.visualizar`, `empresa.visualizar`, `calendario.visualizar`, `arquivo.baixar`, `carteira.visualizarTudo`, `vinculo.visualizar`, `usuario.visualizar`, `indicadores.visualizar`, `aviso.escritorio`, `auditoria.visualizar` |
-| Supervisor | as do Fiscal, mais `carteira.visualizarTudo`, `empresa.configurarRotinas`, `usuario.visualizar`, `usuario.criarFiscal`, `indicadores.visualizar`, `aviso.escritorio` |
-| Fiscal | `interno.acessar`, `painel.visualizar`, `empresa.visualizar`, `calendario.visualizar`, `arquivo.baixar`, `rotina.alterarStatus`, `rotina.reabrir`, `rotina.observar`, `documento.analisar`, `documento.solicitar`, `entrega.publicar`, `entrega.cancelar`, `divergencia.resolver`, `conferencia.operar`, `lote.importar`, `pagamento.conferir` |
+| Supervisor | as do Fiscal, mais `carteira.visualizarTudo`, `empresa.configurarRotinas`, `usuario.visualizar`, `usuario.criarFiscal`, `indicadores.visualizar`, `aviso.escritorio`, `apuracao.desfazer` |
+| Fiscal | `interno.acessar`, `painel.visualizar`, `empresa.visualizar`, `calendario.visualizar`, `arquivo.baixar`, `rotina.alterarStatus`, `rotina.reabrir`, `rotina.observar`, `documento.analisar`, `documento.solicitar`, `entrega.publicar`, `entrega.cancelar`, `divergencia.resolver`, `conferencia.operar`, `lote.importar`, `pagamento.conferir`, `apuracao.marcar` |
 
 Permissões novas: `usuario.criarFiscal` (adicionar usuário, só do perfil Fiscal) e `aviso.escritorio` (receber os avisos consolidados; antes eles seguiam a permissão de distribuir carteiras, que a Gestora perdeu).
 

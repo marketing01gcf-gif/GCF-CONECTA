@@ -8,6 +8,7 @@ import { env } from '../server/src/config/env';
 import { prisma } from '../server/src/lib/prisma';
 import { calcularDigitosCnpj } from '../shared/cnpj';
 import type { Regime, StatusRotina } from '../shared/dominio';
+import { ETAPAS_APURACAO } from '../shared/apuracao';
 import { gerarHashSenha } from '../server/src/modules/auth/senha';
 import { garantirCatalogoPadrao } from '../server/src/modules/rotinas/catalogo';
 import { montarBusca } from '../server/src/modules/empresas/empresas.service';
@@ -917,6 +918,19 @@ async function main() {
     });
   }
   console.log(`Pedir documentos pelo portal (demonstração): desligado na ${semPedidosPeloPortal.razaoSocial}.`);
+
+  // D500 — linha do tempo da apuração: as rotinas em andamento já com algumas etapas marcadas pelo responsável (0 a 4)
+  const comEtapas = await prisma.rotinaCompetencia.findMany({
+    where: { status: 'EM_ANDAMENTO' },
+    select: { id: true, responsavelId: true, empresa: { select: { responsavelFiscalId: true } } },
+    orderBy: [{ empresa: { razaoSocial: 'asc' } }, { tipoRotina: { ordem: 'asc' } }, { competencia: { ano: 'asc' } }, { competencia: { mes: 'asc' } }],
+  });
+  for (const [i, r] of comEtapas.entries()) {
+    const feitas = [2, 3, 1, 4, 0][i % 5];
+    const concluidaPorId = r.responsavelId ?? r.empresa.responsavelFiscalId;
+    await prisma.etapaApuracao.createMany({ data: ETAPAS_APURACAO.slice(0, feitas).map((etapa, n) => ({ rotinaCompetenciaId: r.id, etapa, concluidaPorId, concluidaEm: new Date(somarDias(hoje(), n - feitas).getTime() + (12 + n) * 3_600_000) })) });
+    await prisma.rotinaCompetencia.update({ where: { id: r.id }, data: { etapasApuracao: feitas } });
+  }
 
   await prisma.auditLog.deleteMany(); // a auditoria começa limpa no ambiente de demonstração
 

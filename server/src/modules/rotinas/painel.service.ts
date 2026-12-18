@@ -20,6 +20,8 @@ import { filtroReconciliacao } from '../visaoGeral/reconciliacao.service';
 import { empresasComAlerta, mesesParaAlerta } from '../movimento/semMovimento.service';
 import { rotinasComAvisoNaoLido } from '../notificacoes/notificacoes.service';
 import { ENTREGA_NAO_CONFIRMADA } from '../entregas/entregas.service';
+import type { FiltroEtapaApuracao } from '../../../../shared/apuracao';
+import { contarPorEtapaApuracao, filtroEtapaApuracao } from './apuracao.service';
 
 export { filtroCarteiraRotina };
 
@@ -60,6 +62,8 @@ export interface FiltrosPainel {
   paraConferir?: boolean;
   /** D356 — com guia sem comprovante depois do prazo (vencimento + 5 dias) */
   comprovanteAtrasado?: boolean;
+  /** D504 — a etapa da apuração em que a rotina está (ou as cinco concluídas, ou em andamento) */
+  etapaApuracao?: FiltroEtapaApuracao;
   busca?: string;
   ordenar?: OrdemPainel;
   /** Ajustes do supervisor (item 2): uma linha por empresa; a paginação passa a ser por EMPRESA (porPagina = empresas) */
@@ -172,13 +176,14 @@ export async function painel(usuarioId: string, visualizaTudo: boolean, f: Filtr
       f.divergenciaCritica ? filtroDivergenciaCritica() : {},
       f.paraConferir ? filtroParaConferir() : {},
       f.comprovanteAtrasado ? filtroRotinaComComprovanteAtrasado(dataHoje) : {},
+      f.etapaApuracao ? filtroEtapaApuracao(f.etapaApuracao) : {},
     ],
   };
 
   const porData = f.ordenar === 'prazo' || f.ordenar === 'vencimento';
 
   const agrupado = f.agrupar ? await paginarPorEmpresa(where, f.pagina, f.porPagina, f.ordenar) : null;
-  const [itens, total, porStatus, empresasDistintas, atrasadasCliente, atrasadasInterno, novos, prontos, naoLocalizados, comDivergencia, proximasDaRecomendada, naoLidasCliente, comprovantesAtrasados] = await Promise.all([
+  const [itens, total, porStatus, empresasDistintas, atrasadasCliente, atrasadasInterno, novos, prontos, naoLocalizados, comDivergencia, proximasDaRecomendada, naoLidasCliente, comprovantesAtrasados, porEtapaApuracao] = await Promise.all([
     agrupado
       ? agrupado.itens
       : porData
@@ -202,6 +207,7 @@ export async function painel(usuarioId: string, visualizaTudo: boolean, f: Filtr
     prisma.rotinaCompetencia.count({ where: { AND: [base, proximas] } }),
     prisma.rotinaCompetencia.count({ where: { AND: [base, naoLidas] } }),
     prisma.rotinaCompetencia.count({ where: { AND: [base, filtroRotinaComComprovanteAtrasado(dataHoje)] } }),
+    contarPorEtapaApuracao(base),
   ]);
   const calendario = await calendariosPara(itens.map((r) => r.vencimentoFiscal));
 
@@ -225,6 +231,8 @@ export async function painel(usuarioId: string, visualizaTudo: boolean, f: Filtr
       naoLidasCliente,
       /** D356 — rotinas com guia sem comprovante depois do prazo */
       comprovantesAtrasados,
+      /** D504 — rotinas em cada etapa da apuração (as opções do filtro) */
+      porEtapaApuracao,
       /** 8.11 — empresas (no recorte atual) sem movimento há N+ meses */
       semMovimento: empresasDistintas.filter((e) => semMovimento.has(e.empresaId)).length,
       mesesSemMovimento: await mesesParaAlerta(),
@@ -321,6 +329,8 @@ export function linhaPainel(r: LinhaBruta, dataHoje: Date, calendario?: (local: 
     /** D356 — guias sem comprovante depois do prazo */
     comprovantesAtrasados: r.entregas.filter((e) => comprovanteAtrasado(e, dataHoje)).length,
     etapa: etapaReal({ status: r.status, entregas: r.entregas.map(paraEtapa) }),
+    /** D504 — etapas da apuração já marcadas (0 a 5) */
+    etapasApuracao: r.etapasApuracao,
     evidencia: r.evidencia,
     situacaoGestor: r.situacaoGestor,
     divergenciasAbertas: r.divergencias.length,

@@ -7,6 +7,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { DESCRICAO_RECONCILIACAO, FILTROS_RECONCILIACAO, REGIMES, ROTULO_RECONCILIACAO, ROTULO_REGIME, ROTULO_STATUS_ROTINA, type FiltroReconciliacao, type Regime, type StatusRotina } from '@shared/dominio';
 import { TODAS_COMPETENCIAS } from '@shared/competencia';
 import { DIAS_PRAZO_COMPROVANTE } from '@shared/guias';
+import { ETAPAS_APURACAO, ROTULO_FILTRO_ETAPA_APURACAO, type FiltroEtapaApuracao } from '@shared/apuracao';
 import type { LinhaPainel, TipoRotina } from '../../lib/tiposRotinas';
 import { useCompetencias, chave } from '../../lib/competencias';
 import { Botao, CabecalhoPagina, Carregando, Checkbox, EstadoErro, EstadoVazio, Paginacao, TabelaResponsiva, Dica, PainelFiltros } from '../../components/ui';
@@ -25,7 +26,7 @@ interface RespostaPainel {
   competencia: { id: string; ano: number; mes: number; rotulo: string } | null;
   /** D355 — aberto com `?competencia=todas` (a `competencia` vem nula) */
   todasCompetencias?: boolean;
-  resumo: { empresas: number; rotinas: number; porStatus: Record<string, number>; atrasadasCliente: number; atrasadasInterno: number; novosArquivos: number; prontosParaEnvio: number; documentoNaoLocalizado: number; comDivergencia: number; proximasDaRecomendada: number; naoLidasCliente: number; comprovantesAtrasados: number; semMovimento?: number; mesesSemMovimento?: number } | null;
+  resumo: { empresas: number; rotinas: number; porStatus: Record<string, number>; atrasadasCliente: number; atrasadasInterno: number; novosArquivos: number; prontosParaEnvio: number; documentoNaoLocalizado: number; comDivergencia: number; proximasDaRecomendada: number; naoLidasCliente: number; comprovantesAtrasados: number; porEtapaApuracao?: Partial<Record<FiltroEtapaApuracao, number>>; semMovimento?: number; mesesSemMovimento?: number } | null;
   itens: LinhaPainel[];
   total: number;
   /** Só no painel agrupado */
@@ -37,10 +38,10 @@ const CHAVE_AGRUPAR = 'gcf:painel:agrupar';
 const CHAVE_FILTROS = 'gcf:painel:filtros';
 
 /** D337 / D341 — o que fica na folha de filtros do celular da equipe (a busca e os cartões de situação ficam na tela) */
-const NA_FOLHA = ['responsavelId', 'tipoRotinaId', 'regime', 'atrasadas', 'minhaCarteira', 'documentoNaoLocalizado', 'comDivergencia', 'proximasDaRecomendada', 'naoLidasCliente', 'comprovanteAtrasado', 'semMovimento', 'prazoDias', 'ordenar'] as const;
+const NA_FOLHA = ['responsavelId', 'tipoRotinaId', 'regime', 'etapaApuracao', 'atrasadas', 'minhaCarteira', 'documentoNaoLocalizado', 'comDivergencia', 'proximasDaRecomendada', 'naoLidasCliente', 'comprovanteAtrasado', 'semMovimento', 'prazoDias', 'ordenar'] as const;
 type CampoDaFolha = (typeof NA_FOLHA)[number] | 'agrupar';
 
-const PARAMS = ['competencia', 'tipoRotinaId', 'status', 'responsavelId', 'regime', 'minhaCarteira', 'novosArquivos', 'prazoDias', 'atrasadas', 'aguardandoCliente', 'prontoParaEnvio', 'documentoNaoLocalizado', 'comDivergencia', 'proximasDaRecomendada', 'reconciliacao', 'semMovimento', 'naoLidasCliente', 'divergenciaCritica', 'paraConferir', 'comprovanteAtrasado', 'faixa', 'busca', 'ordenar'] as const;
+const PARAMS = ['competencia', 'tipoRotinaId', 'status', 'responsavelId', 'regime', 'minhaCarteira', 'novosArquivos', 'prazoDias', 'atrasadas', 'aguardandoCliente', 'prontoParaEnvio', 'documentoNaoLocalizado', 'comDivergencia', 'proximasDaRecomendada', 'reconciliacao', 'semMovimento', 'naoLidasCliente', 'divergenciaCritica', 'paraConferir', 'comprovanteAtrasado', 'etapaApuracao', 'faixa', 'busca', 'ordenar'] as const;
 
 /** D355 — a faixa da Gestão aberta no Painel; só na URL, visível e removível em "Filtros em uso" */
 const ROTULO_FAIXA: Record<string, string> = { ATRASADAS: 'Atrasadas', HOJE: 'Vencem hoje', PROXIMOS_3: 'Vencem nos próximos 3 dias', TODAS: 'Atrasadas e vencendo em até 3 dias' };
@@ -171,7 +172,7 @@ export function Painel() {
   };
   /** Cartões funcionam como filtro rápido (limpam os outros filtros de situação). */
   const filtroRapido = (m: Partial<Record<(typeof PARAMS)[number], string>>) =>
-    definir({ status: '', atrasadas: '', aguardandoCliente: '', novosArquivos: '', prazoDias: '', prontoParaEnvio: '', documentoNaoLocalizado: '', comDivergencia: '', proximasDaRecomendada: '', reconciliacao: '', semMovimento: '', naoLidasCliente: '', divergenciaCritica: '', paraConferir: '', comprovanteAtrasado: '', faixa: '', ...m });
+    definir({ status: '', atrasadas: '', aguardandoCliente: '', novosArquivos: '', prazoDias: '', prontoParaEnvio: '', documentoNaoLocalizado: '', comDivergencia: '', proximasDaRecomendada: '', reconciliacao: '', semMovimento: '', naoLidasCliente: '', divergenciaCritica: '', paraConferir: '', comprovanteAtrasado: '', etapaApuracao: '', faixa: '', ...m });
   const ativo = (m: Partial<Record<string, string>>) => Object.entries(m).every(([k, v]) => f[k as (typeof PARAMS)[number]] === v);
 
   // D313 — a busca fica na URL um instante depois de a pessoa parar de digitar (escolher uma sugestão só preenche a caixa)
@@ -217,6 +218,7 @@ export function Painel() {
     // D339 — abertos pelos cartões da Gestão (Gestora); só na URL, visíveis e removíveis aqui
     ...ligado('divergenciaCritica', 'Com divergência crítica'),
     ...ligado('paraConferir', 'Guia ou documento para conferir'),
+    ...comValor('etapaApuracao', f.etapaApuracao in ROTULO_FILTRO_ETAPA_APURACAO ? `Etapa da apuração: ${ROTULO_FILTRO_ETAPA_APURACAO[f.etapaApuracao as FiltroEtapaApuracao]}` : f.etapaApuracao),
     ...comValor('faixa', ROTULO_FAIXA[f.faixa] ?? f.faixa),
     ...comValor('prazoDias', f.prazoDias === '0' ? 'Prazo hoje' : `Prazo nos próximos ${f.prazoDias} dia(s)`),
   ];
@@ -231,6 +233,19 @@ export function Painel() {
         </option>
       ))}
     </select>
+  );
+  // D504 — a etapa em que a rotina está na linha do tempo (a próxima a marcar), com quantas há em cada uma
+  const opcoesEtapa = (
+    <>
+      <option value="">Todas as etapas da apuração</option>
+      {([...ETAPAS_APURACAO, 'CONCLUIDA', 'EM_CURSO'] as const).map((e, i) => (
+        <option key={e} value={e}>
+          {i < ETAPAS_APURACAO.length ? `${i + 1}. ` : ''}
+          {ROTULO_FILTRO_ETAPA_APURACAO[e]}
+          {r?.porEtapaApuracao ? ` (${r.porEtapaApuracao[e] ?? 0})` : ''}
+        </option>
+      ))}
+    </>
   );
   const seletorResponsavel = veTudo && <FiltroResponsavel valor={f.responsavelId} aoMudar={(id) => definir({ responsavelId: id })} />;
 
@@ -281,6 +296,11 @@ export function Painel() {
                   {ROTULO_REGIME[g]}
                 </option>
               ))}
+            </select>
+          </ItemDaFolha>
+          <ItemDaFolha rotulo="Etapa da apuração">
+            <select className="campo-input" value={v.etapaApuracao} onChange={(e) => mudar({ etapaApuracao: e.target.value })}>
+              {opcoesEtapa}
             </select>
           </ItemDaFolha>
           {/* O cartão "Atrasadas" escolhe "todas"; aqui também dá para escolher o motivo */}
@@ -417,6 +437,9 @@ export function Painel() {
                 {ROTULO_REGIME[g]}
               </option>
             ))}
+          </select>
+          <select className="campo-input" aria-label="Etapa da apuração" value={f.etapaApuracao} onChange={(e) => definir({ etapaApuracao: e.target.value })}>
+            {opcoesEtapa}
           </select>
           {/* D267 — "Todas as atrasadas" é o cartão; aqui ficam só os dois recortes */}
           <select className="campo-input" aria-label="Atrasadas por" value={f.atrasadas === 'CLIENTE' || f.atrasadas === 'INTERNO' ? f.atrasadas : ''} onChange={(e) => definir({ atrasadas: e.target.value })}>

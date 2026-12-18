@@ -244,6 +244,8 @@ No cadastro e na edição da empresa, em "Documentos do cliente", vem **ligado**
 |---|---|---|---|---|
 | Ver o escritório todo e a Gestão | sim | sim | sim | só a própria carteira |
 | Trabalhar nas rotinas (documentos, guias, divergências, conferência) | sim | não | sim, em todas as carteiras | sim, na própria carteira |
+| Marcar as etapas da apuração (D501) | sim | não (vê) | sim, em todas as carteiras | sim, na própria carteira |
+| Desfazer a última etapa da apuração, com motivo (D502) | sim | não | sim | não |
 | Configurar as rotinas e os documentos exigidos de uma empresa | sim | não | sim | não |
 | Cadastrar, editar e importar empresas e grupos; distribuir carteiras | **só ele** | não | não | não |
 | Adicionar usuários da equipe | qualquer perfil | não | só Fiscal | não |
@@ -341,7 +343,7 @@ As telas do Fiscal ganharam o que a gestora tem no celular (até 767 px): Minhas
 - **Celular da equipe:** o contexto virou `CelularDaEquipe` (`web/src/lib/celularDaEquipe.ts`) e vale para Gestor, Administrador e Fiscal. O `Layout` marca a equipe com `data-equipe`, e as regras de celular do `index.css` usam esse atributo; as de tela da gestão (D300) continuam com `data-area="gestao"`. A classe dos cartões é `.cartoes-celular`.
 - **Com isso, sem mudar as telas:** topo fixo com voltar, título, sino e iniciais; tabelas em cartões; abas em "Seção" ou botões; janelas em tela cheia; campos de 16 px; toques de 44 px; deitado, topo e barra de 48 px; o "Menu" sem o que está na barra e com o tema antes do "Sair".
 - **Filtros numa folha:** também em Análise de documentos, Divergências e Conferência (documentos não identificados), além de Painel e Empresas.
-- **Rotina:** a ação principal ("Iniciar apuração" ou "Publicar entrega") e "Ações" ficam numa barra presa embaixo, perto do polegar, em botões de 48 px (`.acoes-rotina` e `.botao-grande`). "Ações" abre a folha com avançar, publicar, pedir documento, editar datas e reabrir/retroceder. "Aceitar" e "Pedir complemento" ficam grandes.
+- **Rotina:** a ação principal ("Iniciar apuração", o "Feito" da etapa atual da apuração ou "Publicar entrega"; D505) e "Ações" ficam numa barra presa embaixo, perto do polegar, em botões de 48 px (`.acoes-rotina` e `.botao-grande`). "Ações" abre a folha com avançar, publicar, pedir documento, editar datas e reabrir/retroceder. "Aceitar" e "Pedir complemento" ficam grandes.
 - **Painel e Minhas atividades:** as situações do Painel como na gestão (6 e "Ver mais situações"); em Minhas atividades, os três números em duas linhas e um esqueleto do tamanho do conteúdo.
 - **Testes:** `e2e/55-fiscal-celular.spec.ts` (as regras em 13 telas, de 360 a 740 px, os filtros, as ações da rotina, o esqueleto, a carteira e o tablet e o computador sem mudança) e `e2e/54-fiscal-celular-prints.spec.ts`, que grava os prints e as medidas de antes e depois em `e2e/prints-ui/fiscal-celular/` (`PRINTS_UI=antes` grava em "antes").
 
@@ -403,6 +405,17 @@ Correção dos críticos B-1, GN2, GN3, GN1 e E-21 da auditoria (`docs/AUDITORIA
 - Os nomes ficam em `shared/dominio.ts`, `shared/etapa.ts` e `shared/etapaCliente.ts`; o selo da equipe, em `shared/statusPrincipal.ts`.
 - O cartão "Guia disponível em MM/AAAA" da Gestão soma os cartões "Guia disponível" e "Recebimento confirmado" do Painel, e diz quantas já foram confirmadas.
 - **Testes:** `statusPrincipal`, `etapaCliente` e `visaoGeral` (vitest); `e2e/64-nomes-da-situacao.spec.ts` (prints 444 a 450).
+
+## Linha do tempo da apuração (D500–D505)
+
+Dentro da rotina, a equipe confirma 5 etapas, uma por vez: baixar ou colocar as notas (Dropbox), importar para o Domínio, apuração, verificar DIFAL e verificação dos arquivos. O cliente não vê.
+
+- **"Feito"** marca a etapa atual e libera a seguinte, com a data, a hora e quem fez. Não muda a situação da rotina ("Aguardando cliente", "Em andamento", "Guia disponível"): são informações separadas (D500).
+- **Quem marca:** Fiscal da carteira, Supervisor e Administrador. **Quem desfaz:** Supervisor e Administrador, só a última etapa e com motivo. A Gestora só vê.
+- **Verificação dos arquivos (D503):** o sistema lê os PDFs da entrega e confere o CNPJ e o mês de apuração com os da rotina. Só conclui com pelo menos um arquivo conferido e nenhum de outra empresa ou de outro mês; se não bater, a tela diz o motivo de cada arquivo.
+- **Progresso ("3 de 5")** no Painel, na rotina e em Minhas atividades (gaveta "Apurações em andamento"); no Painel, o filtro "Etapa da apuração" (`?etapaApuracao=`).
+- **No código:** `shared/apuracao.ts` (etapas e nomes), `server/src/modules/rotinas/apuracao.service.ts` (regras e conferência), `server/src/modules/lotes/leituraDocumento.ts` (leitura do PDF) e `web/src/components/apuracao.tsx`.
+- **Testes:** `linhaDoTempoApuracao` (vitest); `e2e/70-linha-do-tempo-apuracao.spec.ts` (prints 469 a 475).
 
 ## Interface mais moderna (D270)
 
