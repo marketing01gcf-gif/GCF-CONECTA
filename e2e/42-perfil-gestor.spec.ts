@@ -146,10 +146,9 @@ test.describe('Perfil do Gestor', () => {
   });
 
   test('Gestão: as quantidades continuam, também por responsável, sem link para as telas de operação', async ({ page }) => {
-    // D339 — para a Gestora, os dois cartões contam as rotinas da competência que o Painel lista com o filtro
+    // D339 / D355 — para a Gestora, os dois cartões contam as rotinas de todas as competências que o Painel lista com o filtro
     const api = await apiComo(GESTOR);
-    const comp = ((await (await api.get('/api/interno/visao-geral')).json()) as { operacao: { competencia: { chave: string } } }).operacao.competencia.chave;
-    const total = async (filtro: string) => ((await (await api.get(`/api/interno/painel?competencia=${comp}&${filtro}=true`)).json()) as { total: number }).total;
+    const total = async (filtro: string) => ((await (await api.get(`/api/interno/painel?competencia=todas&${filtro}=true`)).json()) as { total: number }).total;
     const criticas = await total('divergenciaCritica');
     const paraConferir = await total('paraConferir');
     await api.dispose();
@@ -162,10 +161,10 @@ test.describe('Perfil do Gestor', () => {
     // O número é o total da lista do Painel que o cartão abre, só para consulta (nunca a tela que resolve)
     const divergencias = faixa.getByTestId('indicador-divergencias');
     await expect(divergencias.getByTestId('valor-contador')).toHaveText(String(criticas));
-    await expect(divergencias).toHaveAttribute('href', new RegExp(`^/interno/painel\\?competencia=${comp}&divergenciaCritica=true$`));
+    await expect(divergencias).toHaveAttribute('href', '/interno/painel?competencia=todas&divergenciaCritica=true');
     const conferencia = faixa.getByTestId('indicador-conferencia');
     await expect(conferencia.getByTestId('valor-contador')).toHaveText(String(paraConferir));
-    await expect(conferencia).toHaveAttribute('href', new RegExp(`^/interno/painel\\?competencia=${comp}&paraConferir=true$`));
+    await expect(conferencia).toHaveAttribute('href', '/interno/painel?competencia=todas&paraConferir=true');
     await expect(faixa.getByTestId('indicador-concluidas')).toHaveAttribute('href', /\/interno\/painel/);
     await expect(page.getByRole('heading', { name: 'Pendências da equipe' })).toBeVisible();
 

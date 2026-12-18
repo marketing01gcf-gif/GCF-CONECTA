@@ -10,6 +10,7 @@ import {
   type FiltroReconciliacao,
   type StatusPagamento,
 } from '@shared/dominio';
+import { TODAS_COMPETENCIAS } from '@shared/competencia';
 import { api, qs } from '../../lib/api';
 import { useAuth } from '../../auth/AuthContext';
 import { formatarCnpj, formatarData, formatarMoeda, formatarPercentual } from '../../lib/formato';
@@ -48,11 +49,8 @@ interface Resposta {
       conferencia: number;
       /** Guias importadas aguardando conferência (a outra aba da Conferência) */
       guiasParaConferir: number;
-      /** D339 — em rotinas da competência, como o Painel lista (só na visão do escritório) */
-      rotinasNoPainel: null | {
-        divergenciaCritica: { naCompetencia: number; outrasCompetencias: number };
-        paraConferir: { naCompetencia: number; outrasCompetencias: number; documentosSemRotina: number };
-      };
+      /** D339 / D355 — em rotinas de todas as competências, como o Painel lista (só na visão do escritório) */
+      rotinasNoPainel: null | { divergenciaCritica: number; paraConferir: number; documentosSemRotina: number };
     };
     anteriores: { chave: string; rotulo: string; pendentes: number }[];
     proximas: { id: string; empresa: { id: string; razaoSocial: string }; rotina: string; dataRecomendada: string; origem: 'REGRA_GERAL' | 'PREFERENCIA' | null; evidencia: string }[];
@@ -87,8 +85,14 @@ const SITUACOES = [
 
 type Competencias = CompetenciaResumo[];
 
-/** D335 — a faixa da Gestão no filtro equivalente do Painel, para o "Abrir todas no Painel" continuar com o mesmo recorte. */
-const FAIXA_NO_PAINEL: Record<Faixa, Record<string, string>> = { ATRASADAS: { atrasadas: 'TODAS' }, HOJE: { prazoDias: '0' }, PROXIMOS_3: { prazoDias: '3' } };
+/**
+ * D335 / D355 — a faixa da Gestão no Painel: "Abrir todas no Painel" leva a mesma regra dos contadores e todas as
+ * competências. Sem faixa escolhida, a lista é "Atrasadas e vencendo em até 3 dias" (as três juntas).
+ */
+const FAIXA_NO_PAINEL: Record<Faixa | 'TODAS', Record<string, string>> = { ATRASADAS: { atrasadas: 'TODAS' }, HOJE: { faixa: 'HOJE' }, PROXIMOS_3: { faixa: 'PROXIMOS_3' }, TODAS: { faixa: 'TODAS' } };
+
+/** D355 — os números de atalho contam todas as competências, e o link abre o Painel com "Todas". */
+const noPainel = (filtros: Record<string, string>) => `/interno/painel${qs({ competencia: TODAS_COMPETENCIAS, ...filtros })}`;
 
 /**
  * Gestão do escritório (Administrador e Gestor): sempre o escritório todo; a carteira de cada um fica no Painel.
@@ -175,14 +179,8 @@ export function VisaoGeral() {
   // D339 — quem não resolve (a Gestora) abre o Painel só para consulta, com a lista que dá o mesmo número do cartão
   const criticasNoPainel = !tem('divergencia.resolver') ? c.rotinasNoPainel?.divergenciaCritica : undefined;
   const conferirNoPainel = !tem('conferencia.operar') ? c.rotinasNoPainel?.paraConferir : undefined;
-  const foraDaLista = (outras: number, semRotina = 0) =>
-    [
-      celular ? 'rotinas' : `rotinas em ${o.competencia?.rotulo ?? '—'}`,
-      outras > 0 && (celular ? `+${outras} em outras` : `+${outras} em outras competências`),
-      semRotina > 0 && (celular ? `+${semRotina} sem rotina` : `+${semRotina} ${semRotina === 1 ? 'documento' : 'documentos'} sem rotina`),
-    ]
-      .filter(Boolean)
-      .join(' · ');
+  const semRotina = c.rotinasNoPainel?.documentosSemRotina ?? 0;
+  const emRotinas = celular ? 'rotinas' : 'rotinas em todas as competências';
 
   return (
     <>
@@ -192,7 +190,7 @@ export function VisaoGeral() {
         escopo="escritorio"
         responsavelId={responsavelId}
         faixa={ehFaixa(faixaUrl) ? faixaUrl : null}
-        abrirTodasEm={gestor ? `/interno/painel${qs({ competencia, responsavelId, ...(ehFaixa(faixaUrl) ? FAIXA_NO_PAINEL[faixaUrl] : {}) })}` : undefined}
+        abrirTodasEm={gestor ? noPainel({ responsavelId, ...FAIXA_NO_PAINEL[ehFaixa(faixaUrl) ? faixaUrl : 'TODAS'] }) : undefined}
         aoMudarFaixa={(f: Faixa | null) => definir({ faixa: f ?? '' })}
         resumoAtrasadas={g ? `${g.entregasAtrasadas.cliente} por documentação do cliente · ${g.entregasAtrasadas.interno} internas` : undefined}
         indicadores={
@@ -201,21 +199,23 @@ export function VisaoGeral() {
               para={
                 tem('divergencia.resolver')
                   ? `/interno/divergencias${qs({ gravidade: 'CRITICA', responsavelId })}`
-                  : criticasNoPainel && `/interno/painel${qs({ competencia: comp, divergenciaCritica: 'true', responsavelId })}`
+                  : criticasNoPainel === undefined
+                    ? undefined
+                    : noPainel({ divergenciaCritica: 'true', responsavelId })
               }
-              valor={criticasNoPainel ? criticasNoPainel.naCompetencia : c.divergencias.CRITICA}
+              valor={criticasNoPainel ?? c.divergencias.CRITICA}
               rotulo="Divergências críticas"
-              apoio={criticasNoPainel ? foraDaLista(criticasNoPainel.outrasCompetencias) : gestor ? 'abertas com a equipe' : 'abertas para resolver'}
+              apoio={criticasNoPainel !== undefined ? emRotinas : gestor ? 'abertas com a equipe' : 'abertas para resolver'}
               cor="vermelho"
               testid="indicador-divergencias"
             />
             {/* Soma as duas abas da Conferência: guias para publicar e documentos não identificados */}
             <CartaoIndicador
-              para={tem('conferencia.operar') ? `/interno/conferencia${qs({ responsavelId })}` : conferirNoPainel && `/interno/painel${qs({ competencia: comp, paraConferir: 'true', responsavelId })}`}
-              valor={conferirNoPainel ? conferirNoPainel.naCompetencia : c.conferencia + c.guiasParaConferir}
+              para={tem('conferencia.operar') ? `/interno/conferencia${qs({ responsavelId })}` : conferirNoPainel === undefined ? undefined : noPainel({ paraConferir: 'true', responsavelId })}
+              valor={conferirNoPainel ?? c.conferencia + c.guiasParaConferir}
               rotulo="Para conferir"
-              // D338 — no celular cabe numa linha só, como os outros cartões
-              apoio={conferirNoPainel ? foraDaLista(conferirNoPainel.outrasCompetencias, conferirNoPainel.documentosSemRotina) : gestor && !celular ? 'guias e documentos, com a equipe' : 'guias e documentos'}
+              // D338 — no celular cabe numa linha só, como os outros cartões. O que a lista não mostra fica dito aqui
+              apoio={conferirNoPainel !== undefined ? `${emRotinas}${semRotina === 0 ? '' : celular ? ` · +${semRotina} sem rotina` : ` · +${semRotina} ${semRotina === 1 ? 'documento' : 'documentos'} sem rotina`}` : gestor && !celular ? 'guias e documentos, com a equipe' : 'guias e documentos'}
               cor="ambar"
               testid="indicador-conferencia"
             />
@@ -392,7 +392,7 @@ function VerMais({ g, o, rotinaReconciliacao, definir, competencias, responsavel
             </li>
           ))}
         </ul>
-        <Mostrando n={o.proximas.length} total={o.cartoes.proximasDaRecomendada} para={`/interno/painel${qs({ competencia: comp, proximasDaRecomendada: 'true', responsavelId })}`} />
+        <Mostrando n={o.proximas.length} total={o.cartoes.proximasDaRecomendada} para={noPainel({ proximasDaRecomendada: 'true', responsavelId })} />
       </SecaoRecolhida>
 
       <SecaoRecolhida id="vencidas" titulo="Guias vencidas sem informação de pagamento" total={g.inadimplencia.guias} resumo={g.inadimplencia.guias > 0 ? formatarMoeda(g.inadimplencia.valorCentavos) : undefined}>
@@ -437,7 +437,7 @@ function VerMais({ g, o, rotinaReconciliacao, definir, competencias, responsavel
             ))}
           </ul>
           <p className="border-t border-borda px-4 py-1 text-sm">
-            <Link to={`/interno/painel${qs({ competencia: comp, semMovimento: 'true', responsavelId })}`} className="inline-flex min-h-11 items-center link">
+            <Link to={noPainel({ semMovimento: 'true', responsavelId })} className="inline-flex min-h-11 items-center link">
               Ver no Painel
             </Link>
           </p>

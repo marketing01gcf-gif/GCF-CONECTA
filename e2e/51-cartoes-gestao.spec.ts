@@ -4,6 +4,7 @@ import { apiComo, entrar, escolherResponsavel, print } from './apoio';
 /**
  * D339 — na Gestão do escritório da Gestora, "Divergências críticas" e "Para conferir" abrem o Painel já filtrado, SÓ
  * PARA CONSULTA, como os outros cartões: o número do cartão é o total da lista que abre, respeitando o "Responsável".
+ * D355 — os dois contam todas as competências, e o link abre o Painel com "Todas as competências".
  * Os dois ganham o mesmo efeito de passar o mouse, o foco e o cursor dos outros, também no celular. Para o
  * Administrador (e o Fiscal) nada muda. Dados SINTÉTICOS do seed. Prints 401 a 404.
  */
@@ -15,16 +16,16 @@ const CARTOES = [
   { testid: 'indicador-conferencia', filtro: 'paraConferir', chip: 'Guia ou documento para conferir' },
 ] as const;
 
-type NoPainel = { divergenciaCritica: { naCompetencia: number }; paraConferir: { naCompetencia: number; documentosSemRotina: number } };
+type NoPainel = { divergenciaCritica: number; paraConferir: number; documentosSemRotina: number };
 
-/** O que a API da Gestão devolve para a Gestora (o número dos cartões) e a competência da tela. */
+/** O que a API da Gestão devolve para a Gestora (o número dos cartões). */
 async function daGestao(responsavelId = '') {
   const api = await apiComo(GESTORA);
   const r = (await (await api.get(`/api/interno/visao-geral${responsavelId ? `?responsavelId=${responsavelId}` : ''}`)).json()) as {
-    operacao: { competencia: { chave: string }; cartoes: { rotinasNoPainel: NoPainel } };
+    operacao: { cartoes: { rotinasNoPainel: NoPainel } };
   };
   await api.dispose();
-  return { comp: r.operacao.competencia.chave, n: r.operacao.cartoes.rotinasNoPainel };
+  return r.operacao.cartoes.rotinasNoPainel;
 }
 
 async function abrirGestao(page: Page, url = '/interno/gestao') {
@@ -48,18 +49,19 @@ async function focarPeloTeclado(page: Page, cartao: Locator) {
 
 test.describe('Cartões da Gestão que abrem o Painel (D339)', () => {
   test('o clique abre o Painel filtrado, só para consulta, com o mesmo número do cartão', async ({ page }) => {
-    const { comp, n } = await daGestao();
-    expect(n.divergenciaCritica.naCompetencia, 'o seed tem divergência crítica na competência').toBeGreaterThan(0);
+    const n = await daGestao();
+    expect(n.divergenciaCritica, 'o seed tem divergência crítica').toBeGreaterThan(0);
     await entrar(page, GESTORA);
     for (const c of CARTOES) {
       await abrirGestao(page);
       const cartao = page.getByTestId('faixa-vencimentos').getByTestId(c.testid);
       const numero = Number(await cartao.getByTestId('valor-contador').innerText());
-      expect(numero).toBe(n[c.filtro].naCompetencia);
-      await expect(cartao).toHaveAttribute('href', `/interno/painel?competencia=${comp}&${c.filtro}=true`);
+      expect(numero).toBe(n[c.filtro]);
+      await expect(cartao).toHaveAttribute('href', `/interno/painel?competencia=todas&${c.filtro}=true`);
       if (c.filtro === 'divergenciaCritica') await print(page, '401-gestao-cartoes-com-link');
       await cartao.click();
-      await expect(page).toHaveURL(new RegExp(`/interno/painel\\?competencia=${comp}&${c.filtro}=true`));
+      await expect(page).toHaveURL(new RegExp(`/interno/painel\\?competencia=todas&${c.filtro}=true`));
+      await expect(page.getByLabel('Competência', { exact: true })).toHaveValue('todas');
       // O filtro aparece e pode ser tirado; o total da lista é o número do cartão
       await expect(page.getByTestId('filtro-em-uso').filter({ hasText: c.chip })).toBeVisible();
       await expect(page.getByText(new RegExp(`(^|\\s)${numero} rotina\\(s\\)`)).first()).toBeVisible();
@@ -70,8 +72,8 @@ test.describe('Cartões da Gestão que abrem o Painel (D339)', () => {
     }
     // O que a lista não mostra fica dito no cartão
     await abrirGestao(page);
-    await expect(page.getByTestId('indicador-divergencias')).toContainText(/rotinas em \d{2}\/\d{4}/);
-    if (n.paraConferir.documentosSemRotina > 0) await expect(page.getByTestId('indicador-conferencia')).toContainText(`+${n.paraConferir.documentosSemRotina} documento`);
+    await expect(page.getByTestId('indicador-divergencias')).toContainText('rotinas em todas as competências');
+    if (n.documentosSemRotina > 0) await expect(page.getByTestId('indicador-conferencia')).toContainText(`+${n.documentosSemRotina} documento`);
   });
 
   test('com o filtro "Responsável", o número muda e o Painel abre com o mesmo responsável', async ({ page }) => {
@@ -80,20 +82,20 @@ test.describe('Cartões da Gestão que abrem o Painel (D339)', () => {
     await escolherResponsavel(page, 'Ana Fiscal');
     await expect(page).toHaveURL(/responsavelId=/);
     const responsavelId = new URL(page.url()).searchParams.get('responsavelId')!;
-    const { comp, n } = await daGestao(responsavelId);
+    const n = await daGestao(responsavelId);
     for (const c of CARTOES) {
       const cartao = page.getByTestId('faixa-vencimentos').getByTestId(c.testid);
-      await expect(cartao.getByTestId('valor-contador')).toHaveText(String(n[c.filtro].naCompetencia));
-      await expect(cartao).toHaveAttribute('href', `/interno/painel?competencia=${comp}&${c.filtro}=true&responsavelId=${responsavelId}`);
+      await expect(cartao.getByTestId('valor-contador')).toHaveText(String(n[c.filtro]));
+      await expect(cartao).toHaveAttribute('href', `/interno/painel?competencia=todas&${c.filtro}=true&responsavelId=${responsavelId}`);
     }
     await page.getByTestId('indicador-divergencias').click();
     await expect(page.getByTestId('filtro-responsavel')).toHaveValue(responsavelId);
-    await expect(page.getByText(new RegExp(`(^|\\s)${n.divergenciaCritica.naCompetencia} rotina\\(s\\)`)).first()).toBeVisible();
+    await expect(page.getByText(new RegExp(`(^|\\s)${n.divergenciaCritica} rotina\\(s\\)`)).first()).toBeVisible();
     // A lista é a mesma que a API do Painel devolve para o mesmo filtro
     const api = await apiComo(GESTORA);
-    const total = ((await (await api.get(`/api/interno/painel?competencia=${comp}&divergenciaCritica=true&responsavelId=${responsavelId}`)).json()) as { total: number }).total;
+    const total = ((await (await api.get(`/api/interno/painel?competencia=todas&divergenciaCritica=true&responsavelId=${responsavelId}`)).json()) as { total: number }).total;
     await api.dispose();
-    expect(total).toBe(n.divergenciaCritica.naCompetencia);
+    expect(total).toBe(n.divergenciaCritica);
   });
 
   test('mesmo efeito de passar o mouse, foco e cursor dos outros cartões', async ({ page }) => {
@@ -128,7 +130,7 @@ test.describe('Cartões da Gestão que abrem o Painel (D339)', () => {
     const page = await contexto.newPage();
     await page.addInitScript(`try { localStorage.setItem('gcf:tema', 'claro') } catch (e) {}`);
     await entrar(page, GESTORA);
-    const { comp, n } = await daGestao();
+    const n = await daGestao();
     for (const c of CARTOES) {
       await abrirGestao(page);
       const cartao = page.getByTestId('faixa-vencimentos').getByTestId(c.testid);
@@ -137,8 +139,8 @@ test.describe('Cartões da Gestão que abrem o Painel (D339)', () => {
       expect(caixa.width).toBeGreaterThanOrEqual(44);
       if (c.filtro === 'divergenciaCritica') await print(page, '404-gestao-cartoes-celular');
       await cartao.tap();
-      await expect(page).toHaveURL(new RegExp(`/interno/painel\\?competencia=${comp}&${c.filtro}=true`));
-      await expect(page.getByText(new RegExp(`(^|\\s)${n[c.filtro].naCompetencia} rotina\\(s\\)`)).first()).toBeVisible();
+      await expect(page).toHaveURL(new RegExp(`/interno/painel\\?competencia=todas&${c.filtro}=true`));
+      await expect(page.getByText(new RegExp(`(^|\\s)${n[c.filtro]} rotina\\(s\\)`)).first()).toBeVisible();
     }
     await contexto.close();
   });

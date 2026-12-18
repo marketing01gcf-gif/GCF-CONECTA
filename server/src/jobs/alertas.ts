@@ -1,6 +1,7 @@
 import { prisma } from '../lib/prisma';
 import { formatarData, hoje, somarDias } from '../lib/datas';
 import { rotuloCompetencia, STATUS_CONCLUIDOS } from '../../../shared/dominio';
+import { TODAS_COMPETENCIAS } from '../../../shared/competencia';
 import { obterConfig } from '../modules/config/config.service';
 import { notificar, usuariosClienteComCapacidade, usuariosInternosComCapacidade } from '../modules/notificacoes/notificacoes.service';
 import type { TipoNotificacao } from '../modules/notificacoes/templates';
@@ -131,7 +132,7 @@ export async function executarAlertasDiarios(dataHoje: Date = hoje()) {
     const dest = [r.responsavelId ?? r.empresa.responsavelFiscalId].filter((x): x is string => !!x);
     agrupar(prazos, dest, `• ${r.empresa.razaoSocial} — ${nome(r)} ${rotuloCompetencia(r.competencia)} — prazo ${formatarData(r.prazoInterno)}`);
   }
-  await enviarAgrupado(prazos, 'PRAZO_INTERNO_PROXIMO', (n) => `${n} rotina(s) com prazo interno próximo`, () => `/interno/painel?prazoDias=${dias}&minhaCarteira=true`);
+  await enviarAgrupado(prazos, 'PRAZO_INTERNO_PROXIMO', (n) => `${n} rotina(s) com prazo interno próximo`, () => `/interno/painel?competencia=${TODAS_COMPETENCIAS}&prazoDias=${dias}&minhaCarteira=true`);
 
   // ── Equipe: rotinas atrasadas (avisa uma vez por rotina; gestores recebem o consolidado) ──
   const atrasadas = await prisma.rotinaCompetencia.findMany({ where: filtroAtrasadas(undefined, dataHoje), include: incluir });
@@ -144,7 +145,7 @@ export async function executarAlertasDiarios(dataHoje: Date = hoje()) {
     const dest = [r.responsavelId ?? r.empresa.responsavelFiscalId, ...gestores].filter((x): x is string => !!x);
     agrupar(atr, [...new Set(dest)], `• ${r.empresa.razaoSocial} — ${nome(r)} ${rotuloCompetencia(r.competencia)} (${motivo})`);
   }
-  await enviarAgrupado(atr, 'ROTINA_ATRASADA', (n) => `${n} rotina(s) atrasada(s)`, () => '/interno/painel?atrasadas=TODAS');
+  await enviarAgrupado(atr, 'ROTINA_ATRASADA', (n) => `${n} rotina(s) atrasada(s)`, () => `/interno/painel?competencia=${TODAS_COMPETENCIAS}&atrasadas=TODAS`);
 
   // ── Cliente e equipe: guias vencidas sem pagamento informado (uma vez por guia) ──
   const guiasVencidas = await alertarGuiasVencidas(dataHoje);

@@ -479,7 +479,7 @@ export function NumeroEmpresa({ numero }: { numero?: string | null }) {
 }
 
 /** Linha da lista simples (sem agrupar): também com um status só e "Detalhes". */
-export function CelulasRotinaSimples({ l, mostrarResponsavel }: { l: LinhaPainel; mostrarResponsavel: boolean }) {
+export function CelulasRotinaSimples({ l, mostrarResponsavel, mostrarCompetencia }: { l: LinhaPainel; mostrarResponsavel: boolean; mostrarCompetencia?: boolean }) {
   return (
     <>
       <td>
@@ -493,7 +493,10 @@ export function CelulasRotinaSimples({ l, mostrarResponsavel }: { l: LinhaPainel
           <span className="dado-empresa" data-testid="regime-empresa-painel"> · {ROTULO_REGIME[l.empresa.regime as Regime] ?? l.empresa.regime}</span>
         </p>
       </td>
-      <td>{l.rotina.nome}</td>
+      <td>
+        {l.rotina.nome}
+        {mostrarCompetencia && <span className="text-xs text-texto-secundario"> · {l.competencia}</span>}
+      </td>
       {mostrarResponsavel && <td>{l.responsavel?.nome ?? <span className="text-texto-terciario">—</span>}</td>}
       <td className="whitespace-nowrap">{formatarData(l.prazoInterno)}</td>
       <td className="whitespace-nowrap">

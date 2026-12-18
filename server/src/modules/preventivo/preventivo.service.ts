@@ -3,6 +3,7 @@ import { prisma } from '../../lib/prisma';
 import { erro } from '../../lib/erros';
 import { dataDia, formatarData, hoje, somarDias } from '../../lib/datas';
 import { rotuloCompetencia, textoAlertaPreferencia, type AbrangenciaFeriado } from '../../../../shared/dominio';
+import { TODAS_COMPETENCIAS } from '../../../../shared/competencia';
 import { obterConfig } from '../config/config.service';
 import { auditar } from '../auditoria/auditoria.service';
 import { notificar } from '../notificacoes/notificacoes.service';
@@ -232,7 +233,7 @@ export async function alertarDatasRecomendadas(dataHoje: Date = hoje()) {
       tipo: 'DATA_RECOMENDADA',
       titulo: linhas.length === 1 ? 'Entrega perto da data recomendada' : `${linhas.length} entregas perto da data recomendada`,
       mensagem: linhas.slice(0, 25).join('\n') + (linhas.length > 25 ? `\n… e mais ${linhas.length - 25}.` : ''),
-      link: '/interno/painel?proximasDaRecomendada=true&minhaCarteira=true',
+      link: `/interno/painel?competencia=${TODAS_COMPETENCIAS}&proximasDaRecomendada=true&minhaCarteira=true`,
     });
   }
   return avisadas;

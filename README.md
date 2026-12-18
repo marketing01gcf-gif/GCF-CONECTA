@@ -302,8 +302,8 @@ Vale para o Gestor e o Administrador, até 767 px de largura (também com o celu
 ## Gestão da gestora: "Divergências críticas" e "Para conferir" abrem o Painel (D339)
 
 Os dois cartões eram só número. Agora abrem o Painel já filtrado, **só para consulta**, como os outros cartões, com o mesmo efeito de passar o mouse, o mesmo foco e o mesmo cursor, também no celular.
-- **O número é o total da lista:** para a Gestora, os dois contam as **rotinas** da competência da Gestão, com o "Responsável" em uso. Os filtros do Painel são novos e ficam na URL: `?divergenciaCritica=true` e `?paraConferir=true`.
-- **Nada some:** o que a lista não mostra fica escrito embaixo do número ("+7 em outras competências", "+5 documentos sem rotina").
+- **O número é o total da lista:** para a Gestora, os dois contam as **rotinas** de todas as competências (D355), com o "Responsável" em uso. Os filtros do Painel são novos e ficam na URL: `?divergenciaCritica=true` e `?paraConferir=true`.
+- **Nada some:** o que a lista não mostra fica escrito embaixo do número ("+5 documentos sem rotina").
 - **A Gestora continua sem as telas Divergências e Conferência.** Para o Fiscal e o Administrador nada muda: os cartões abrem a tela que resolve.
 - **No código:** `filtroDivergenciaCritica` e `filtroParaConferir` em `server/src/modules/rotinas/painel.service.ts` (uma regra para o número e para a lista). Testes: `server/tests/cartoesGestao.test.ts` e `e2e/51-cartoes-gestao.spec.ts`.
 
@@ -363,6 +363,13 @@ Correção dos críticos B-1, GN2, GN3, GN1 e E-21 da auditoria (`docs/AUDITORIA
 - O Administrador do grupo (cliente) vê todas as empresas ativas do grupo. Por isso, pôr uma empresa num grupo, ou reativá-la dentro dele, mostra "Estas pessoas passarão a ver esta empresa: <lista>" e só grava com a confirmação. Vale na ficha da empresa, na ficha do grupo e na importação, nos dois sentidos, e fica na auditoria (`grupo.acesso_liberado`).
 - O campo "Grupo" da ficha tem três opções: grupo existente ("G12 · Nome"), novo grupo e empresa solitária.
 - **Testes:** `acessoGrupo` (vitest); `e2e/61-empresa-e-grupo.spec.ts` (prints 432 a 434).
+
+## Números de atalho e o Painel com todas as competências (D355)
+
+- Os números que servem de atalho contam **todas as competências**, e o link abre o Painel com "Todas as competências": o número da tela é o total da lista. Vale para Minhas atividades, para a Gestão e para os avisos diários de atraso, prazo e data recomendada.
+- O seletor "Competência" do Painel ganhou "Todas as competências" (`?competencia=todas`); cada rotina mostra de qual é. Sem escolha, o Painel continua abrindo na competência mais recente.
+- "Abrir todas no Painel" leva também a faixa da Gestão (`?faixa=`), com a regra dos contadores, em `server/src/modules/rotinas/atraso.ts`.
+- **Testes:** `atalhosCompetencias` e `cartoesGestao` (vitest); `e2e/62-atalhos-competencias.spec.ts` (prints 435 a 438) e `e2e/51-cartoes-gestao.spec.ts`.
 
 ## Interface mais moderna (D270)
 

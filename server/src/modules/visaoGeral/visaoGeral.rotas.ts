@@ -4,7 +4,8 @@ import { requireCap } from '../../middleware/autenticacao';
 import { visaoGeral } from './visaoGeral.service';
 import { reconciliacao } from './reconciliacao.service';
 import { minhaCarteira } from './minhaCarteira.service';
-import { FAIXAS_VENCIMENTO, vencimentos } from './vencimentos.service';
+import { vencimentos } from './vencimentos.service';
+import { FAIXAS_VENCIMENTO } from '../rotinas/atraso';
 
 /** Bloco 7 — visão geral da equipe (operação na carteira + gestão para Administrador/Gestor). */
 export const rotasVisaoGeral = Router();

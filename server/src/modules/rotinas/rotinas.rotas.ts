@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { validar, z, zBoolQuery, zCompetencia, zDataDia, zId, zPaginacao, zTextoOpcional } from '../../lib/validacao';
+import { validar, z, zBoolQuery, zCompetencia, zCompetenciaOuTodas, zDataDia, zId, zPaginacao, zTextoOpcional } from '../../lib/validacao';
 import { requireCap } from '../../middleware/autenticacao';
 import { erro } from '../../lib/erros';
 import { AJUSTES_DIA_UTIL, FILTROS_RECONCILIACAO, PERIODICIDADES, REGIMES, STATUS_ROTINA, TIPOS_ENTREGA } from '../../../../shared/dominio';
@@ -9,6 +9,7 @@ import { receberVariosArquivos, validarArquivo } from '../arquivos/upload';
 import * as config from './configuracao.service';
 import * as competencias from './competencias.service';
 import { painel } from './painel.service';
+import { FILTROS_FAIXA } from './atraso';
 import * as execucao from './execucao.service';
 import * as entregas from '../entregas/entregas.service';
 
@@ -108,7 +109,9 @@ rotasRotinasInterno.post('/competencias/abrir', requireCap('competencia.abrir'),
 rotasRotinasInterno.get('/painel', requireCap('painel.visualizar'), async (req, res) => {
   const f = validar(
     zPaginacao.extend({
-      competencia: zCompetencia.optional(),
+      /** D355 — "todas": a lista que os números de atalho abrem */
+      competencia: zCompetenciaOuTodas.optional(),
+      faixa: z.enum(FILTROS_FAIXA).optional(),
       tipoRotinaId: zId.optional(),
       status: z.enum(STATUS_ROTINA).optional(),
       responsavelId: zId.optional(),

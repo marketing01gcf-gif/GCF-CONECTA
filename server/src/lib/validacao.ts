@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { erro } from './erros';
 import { cnpjValido, normalizarCnpj } from '../../../shared/cnpj';
 import { parseCompetencia } from '../../../shared/dominio';
+import { TODAS_COMPETENCIAS } from '../../../shared/competencia';
 import { parseDataDia } from './datas';
 
 // Mensagens de validação do zod em português do Brasil
@@ -49,6 +50,17 @@ export const zCompetencia = z
     }
     return c;
   });
+
+/** D355 — uma competência ("AAAA-MM") ou "todas" (Painel aberto pelos números de atalho). */
+export const zCompetenciaOuTodas = z.string().transform((v, ctx) => {
+  if (v === TODAS_COMPETENCIAS) return TODAS_COMPETENCIAS;
+  const c = parseCompetencia(v);
+  if (!c) {
+    ctx.addIssue({ code: 'custom', message: `Competência inválida (use AAAA-MM ou "${TODAS_COMPETENCIAS}")` });
+    return z.NEVER;
+  }
+  return c;
+});
 
 export const zDataDia = z.string().transform((v, ctx) => {
   const d = parseDataDia(v);

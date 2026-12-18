@@ -20,6 +20,9 @@ export const DESCRICAO_SITUACAO_COMPETENCIA: Record<SituacaoCompetencia, string>
   FECHADA: 'todas as rotinas concluídas',
 };
 
+/** D355 — valor de `?competencia=` para "todas as competências": o Painel que os números de atalho abrem. */
+export const TODAS_COMPETENCIAS = 'todas';
+
 export function situacaoCompetencia(n: { total: number; concluidas: number; atrasadas: number; iniciadas: number }): SituacaoCompetencia {
   if (n.total > 0 && n.concluidas >= n.total) return 'FECHADA';
   if (n.atrasadas > 0) return 'ATRASADA';

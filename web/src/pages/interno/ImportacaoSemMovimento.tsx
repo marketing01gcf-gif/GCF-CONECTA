@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Download, FileSpreadsheet } from 'lucide-react';
+import { TODAS_COMPETENCIAS } from '@shared/competencia';
 import { api, mensagemErro } from '../../lib/api';
 import { Alerta, Badge, Botao, CabecalhoPagina, Cartao, TabelaResponsiva, type CorBadge } from '../../components/ui';
 import { SecaoRecolhida } from '../../components/verMais';
@@ -139,7 +140,7 @@ export function ImportacaoSemMovimento() {
                 Empresas em alerta: {resultado.alertas.emAlerta} ({resultado.alertas.notificadas} aviso(s) novo(s) aos responsáveis).
               </span>
               <span className="mt-1 flex gap-3">
-                <Link to="/interno/painel?semMovimento=true&minhaCarteira=false" className="link">
+                <Link to={`/interno/painel?competencia=${TODAS_COMPETENCIAS}&semMovimento=true&minhaCarteira=false`} className="link">
                   Ver no painel
                 </Link>
                 <Link to="/interno/gestao" className="link">

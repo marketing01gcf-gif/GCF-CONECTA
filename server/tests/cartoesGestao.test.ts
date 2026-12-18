@@ -5,9 +5,9 @@ import { garantirTiposDocumentoPadrao } from '../src/modules/documentos/catalogo
 import { ClienteHttp, criarEmpresa, criarUsuario, limparBanco, logar } from './helpers';
 
 /**
- * D339 — na Gestão, os cartões "Divergências críticas" e "Para conferir" da Gestora contam ROTINAS da competência e abrem
- * o Painel só para consulta, com `?divergenciaCritica=true` ou `?paraConferir=true`: o número do cartão é o total da lista.
- * O que a lista não mostra (outras competências e documentos da Conferência sem rotina) vem à parte.
+ * D339 — na Gestão, os cartões "Divergências críticas" e "Para conferir" da Gestora contam ROTINAS e abrem o Painel só
+ * para consulta, com `?divergenciaCritica=true` ou `?paraConferir=true`: o número do cartão é o total da lista.
+ * D355 — os dois contam todas as competências (`?competencia=todas`); os documentos da Conferência sem rotina vêm à parte.
  */
 describe('D339 — cartões da Gestão que abrem o Painel filtrado', () => {
   let admin: ClienteHttp;
@@ -77,20 +77,18 @@ describe('D339 — cartões da Gestão que abrem o Painel filtrado', () => {
 
   it('o número do cartão é o total da lista do Painel, para o escritório e por responsável', async () => {
     for (const [resp, esperado] of [
-      ['', { criticas: 2, criticasFora: 1, conferir: 2, conferirFora: 1, semRotina: 2 }],
-      [`&responsavelId=${ids.ana}`, { criticas: 1, criticasFora: 1, conferir: 1, conferirFora: 1, semRotina: 1 }],
-      [`&responsavelId=${ids.bruno}`, { criticas: 1, criticasFora: 0, conferir: 1, conferirFora: 0, semRotina: 0 }],
+      ['', { divergenciaCritica: 3, paraConferir: 3, documentosSemRotina: 2 }],
+      [`&responsavelId=${ids.ana}`, { divergenciaCritica: 2, paraConferir: 2, documentosSemRotina: 1 }],
+      [`&responsavelId=${ids.bruno}`, { divergenciaCritica: 1, paraConferir: 1, documentosSemRotina: 0 }],
     ] as const) {
       const n = (await cartoes(gestor, `?competencia=2026-11${resp}`)).rotinasNoPainel;
-      expect(n, resp).toEqual({
-        divergenciaCritica: { naCompetencia: esperado.criticas, outrasCompetencias: esperado.criticasFora },
-        paraConferir: { naCompetencia: esperado.conferir, outrasCompetencias: esperado.conferirFora, documentosSemRotina: esperado.semRotina },
-      });
-      expect(await totalPainel(gestor, `?competencia=2026-11&divergenciaCritica=true${resp}`), resp).toBe(n.divergenciaCritica.naCompetencia);
-      expect(await totalPainel(gestor, `?competencia=2026-11&paraConferir=true${resp}`), resp).toBe(n.paraConferir.naCompetencia);
-      // "Outras competências" é o que o Painel mostra nas outras competências com o mesmo filtro
-      expect(await totalPainel(gestor, `?competencia=2026-10&divergenciaCritica=true${resp}`), resp).toBe(n.divergenciaCritica.outrasCompetencias);
-      expect(await totalPainel(gestor, `?competencia=2026-10&paraConferir=true${resp}`), resp).toBe(n.paraConferir.outrasCompetencias);
+      expect(n, resp).toEqual(esperado);
+      for (const filtro of ['divergenciaCritica', 'paraConferir'] as const) {
+        expect(await totalPainel(gestor, `?competencia=todas&${filtro}=true${resp}`), filtro + resp).toBe(n[filtro]);
+        // É a soma do que o Painel mostra em cada competência com o mesmo filtro
+        const porCompetencia = [await totalPainel(gestor, `?competencia=2026-10&${filtro}=true${resp}`), await totalPainel(gestor, `?competencia=2026-11&${filtro}=true${resp}`)];
+        expect(porCompetencia[0] + porCompetencia[1], filtro + resp).toBe(n[filtro]);
+      }
     }
   });
 

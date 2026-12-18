@@ -5,6 +5,7 @@ import { ArrowLeft, CheckCircle2, FolderInput, Scale, Send } from 'lucide-react'
 import { api, qs } from '../../lib/api';
 import { useAuth } from '../../auth/AuthContext';
 import { DESCRICAO_RECONCILIACAO, FILTROS_RECONCILIACAO, REGIMES, ROTULO_RECONCILIACAO, ROTULO_REGIME, ROTULO_STATUS_ROTINA, type FiltroReconciliacao, type Regime, type StatusRotina } from '@shared/dominio';
+import { TODAS_COMPETENCIAS } from '@shared/competencia';
 import type { LinhaPainel, TipoRotina } from '../../lib/tiposRotinas';
 import { useCompetencias, chave } from '../../lib/competencias';
 import { Botao, CabecalhoPagina, Carregando, Checkbox, EstadoErro, EstadoVazio, Paginacao, TabelaResponsiva, Dica, PainelFiltros } from '../../components/ui';
@@ -21,6 +22,8 @@ import { FiltrosEmFolha, FiltrosEmUso, ItemDaFolha } from '../../components/filt
 
 interface RespostaPainel {
   competencia: { id: string; ano: number; mes: number; rotulo: string } | null;
+  /** D355 — aberto com `?competencia=todas` (a `competencia` vem nula) */
+  todasCompetencias?: boolean;
   resumo: { empresas: number; rotinas: number; porStatus: Record<string, number>; atrasadasCliente: number; atrasadasInterno: number; novosArquivos: number; prontosParaEnvio: number; documentoNaoLocalizado: number; comDivergencia: number; proximasDaRecomendada: number; naoLidasCliente: number; semMovimento?: number; mesesSemMovimento?: number } | null;
   itens: LinhaPainel[];
   total: number;
@@ -36,7 +39,10 @@ const CHAVE_FILTROS = 'gcf:painel:filtros';
 const NA_FOLHA = ['responsavelId', 'tipoRotinaId', 'regime', 'atrasadas', 'minhaCarteira', 'documentoNaoLocalizado', 'comDivergencia', 'proximasDaRecomendada', 'naoLidasCliente', 'semMovimento', 'prazoDias', 'ordenar'] as const;
 type CampoDaFolha = (typeof NA_FOLHA)[number] | 'agrupar';
 
-const PARAMS = ['competencia', 'tipoRotinaId', 'status', 'responsavelId', 'regime', 'minhaCarteira', 'novosArquivos', 'prazoDias', 'atrasadas', 'aguardandoCliente', 'prontoParaEnvio', 'documentoNaoLocalizado', 'comDivergencia', 'proximasDaRecomendada', 'reconciliacao', 'semMovimento', 'naoLidasCliente', 'divergenciaCritica', 'paraConferir', 'busca', 'ordenar'] as const;
+const PARAMS = ['competencia', 'tipoRotinaId', 'status', 'responsavelId', 'regime', 'minhaCarteira', 'novosArquivos', 'prazoDias', 'atrasadas', 'aguardandoCliente', 'prontoParaEnvio', 'documentoNaoLocalizado', 'comDivergencia', 'proximasDaRecomendada', 'reconciliacao', 'semMovimento', 'naoLidasCliente', 'divergenciaCritica', 'paraConferir', 'faixa', 'busca', 'ordenar'] as const;
+
+/** D355 — a faixa da Gestão aberta no Painel; só na URL, visível e removível em "Filtros em uso" */
+const ROTULO_FAIXA: Record<string, string> = { ATRASADAS: 'Atrasadas', HOJE: 'Vencem hoje', PROXIMOS_3: 'Vencem nos próximos 3 dias', TODAS: 'Atrasadas e vencendo em até 3 dias' };
 
 type ParamPainel = (typeof PARAMS)[number];
 type Situacao = { rotulo: string; valor: number; apoio: string; cor: CorIndicador; filtro: Partial<Record<ParamPainel, string>>; ligado: boolean; ajuda?: string };
@@ -118,6 +124,7 @@ export function Painel() {
     setPagina(1);
   };
   const celular = useCelularDaEquipe();
+  const todas = f.competencia === TODAS_COMPETENCIAS;
   const porPagina = agrupar ? 20 : 30;
   // O Fiscal não vê a coluna "Responsável" (a carteira é dele); Gestor e Administrador continuam vendo
   const mostrarResponsavel = sessao?.usuario.perfilInterno !== 'FISCAL';
@@ -163,7 +170,7 @@ export function Painel() {
   };
   /** Cartões funcionam como filtro rápido (limpam os outros filtros de situação). */
   const filtroRapido = (m: Partial<Record<(typeof PARAMS)[number], string>>) =>
-    definir({ status: '', atrasadas: '', aguardandoCliente: '', novosArquivos: '', prazoDias: '', prontoParaEnvio: '', documentoNaoLocalizado: '', comDivergencia: '', proximasDaRecomendada: '', reconciliacao: '', semMovimento: '', naoLidasCliente: '', divergenciaCritica: '', paraConferir: '', ...m });
+    definir({ status: '', atrasadas: '', aguardandoCliente: '', novosArquivos: '', prazoDias: '', prontoParaEnvio: '', documentoNaoLocalizado: '', comDivergencia: '', proximasDaRecomendada: '', reconciliacao: '', semMovimento: '', naoLidasCliente: '', divergenciaCritica: '', paraConferir: '', faixa: '', ...m });
   const ativo = (m: Partial<Record<string, string>>) => Object.entries(m).every(([k, v]) => f[k as (typeof PARAMS)[number]] === v);
 
   // D313 — a busca fica na URL um instante depois de a pessoa parar de digitar (escolher uma sugestão só preenche a caixa)
@@ -208,9 +215,10 @@ export function Painel() {
     // D339 — abertos pelos cartões da Gestão (Gestora); só na URL, visíveis e removíveis aqui
     ...ligado('divergenciaCritica', 'Com divergência crítica'),
     ...ligado('paraConferir', 'Guia ou documento para conferir'),
+    ...comValor('faixa', ROTULO_FAIXA[f.faixa] ?? f.faixa),
     ...comValor('prazoDias', f.prazoDias === '0' ? 'Prazo hoje' : `Prazo nos próximos ${f.prazoDias} dia(s)`),
   ];
-  const aVista = ['busca', 'status', 'aguardandoCliente', 'novosArquivos', 'prontoParaEnvio', 'divergenciaCritica', 'paraConferir', 'tipoRotinaId', 'responsavelId', ...(f.atrasadas === 'TODAS' ? ['atrasadas'] : [])];
+  const aVista = ['busca', 'status', 'aguardandoCliente', 'novosArquivos', 'prontoParaEnvio', 'divergenciaCritica', 'paraConferir', 'faixa', 'tipoRotinaId', 'responsavelId', ...(f.atrasadas === 'TODAS' ? ['atrasadas'] : [])];
 
   const seletorRotina = (
     <select className="campo-input" aria-label="Rotina" value={f.tipoRotinaId} onChange={(e) => definir({ tipoRotinaId: e.target.value })}>
@@ -330,10 +338,17 @@ export function Painel() {
           )
         }
         titulo="Painel de apuração fiscal"
-        subtitulo={data?.competencia && !gestao ? `Competência ${data.competencia.rotulo}` : undefined}
+        subtitulo={gestao ? undefined : data?.todasCompetencias ? 'Todas as competências' : data?.competencia ? `Competência ${data.competencia.rotulo}` : undefined}
         acoes={
           <>
-            <select className="campo-input w-52" aria-label="Competência" value={f.competencia || (data?.competencia ? chave(data.competencia) : '')} onChange={(e) => definir({ competencia: e.target.value })}>
+            {/* D355 — "Todas" é o que os números de atalho abrem. A reconciliação é de uma competência só: sai junto */}
+            <select
+              className="campo-input w-56"
+              aria-label="Competência"
+              value={f.competencia || (data?.competencia ? chave(data.competencia) : '')}
+              onChange={(e) => definir({ competencia: e.target.value, ...(e.target.value === TODAS_COMPETENCIAS ? { reconciliacao: '' } : {}) })}
+            >
+              <option value={TODAS_COMPETENCIAS}>Todas as competências</option>
               <OpcoesCompetencia lista={competencias.data} />
             </select>
             {/* D301 — na gestão, "Competências" já está no menu */}
@@ -356,7 +371,7 @@ export function Painel() {
       {r && (gestao || celular) && <SituacoesGestao r={r} ativo={ativo} f={f} filtroRapido={filtroRapido} outrasAbertas={outrasSituacoes} alternarOutras={alternarOutras} />}
       {r && !gestao && !celular && (
         <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5" data-testid="cartoes-painel">
-          <CartaoIndicador rotulo="Empresas" valor={r.empresas} apoio={`${r.rotinas} rotinas`} cor="cinza" ativo={!f.status && !f.atrasadas && !f.aguardandoCliente && !f.novosArquivos && !f.prontoParaEnvio && !f.reconciliacao} aoClicar={() => filtroRapido({})} ajuda="Total de empresas com rotinas na competência (limpa os filtros de situação)" />
+          <CartaoIndicador rotulo="Empresas" valor={r.empresas} apoio={`${r.rotinas} rotinas`} cor="cinza" ativo={!f.status && !f.atrasadas && !f.aguardandoCliente && !f.novosArquivos && !f.prontoParaEnvio && !f.reconciliacao && !f.faixa} aoClicar={() => filtroRapido({})} ajuda={`Total de empresas com rotinas ${todas ? 'em todas as competências' : 'na competência'} (limpa os filtros de situação)`} />
           <CartaoIndicador rotulo="Docs pendentes" valor={ps.AGUARDANDO_CLIENTE ?? 0} apoio="esperando o cliente" cor="ambar" ativo={ativo({ status: 'AGUARDANDO_CLIENTE' }) || f.aguardandoCliente === 'true'} aoClicar={() => filtroRapido({ status: 'AGUARDANDO_CLIENTE' })} />
           <CartaoIndicador rotulo="Novos arquivos" valor={r.novosArquivos} apoio="para analisar" cor="azul" ativo={ativo({ novosArquivos: 'true' })} aoClicar={() => filtroRapido({ novosArquivos: 'true' })} />
           <CartaoIndicador rotulo="Docs em análise" valor={ps.DOCUMENTOS_EM_ANALISE ?? 0} apoio="com a equipe" cor="azul" ativo={ativo({ status: 'DOCUMENTOS_EM_ANALISE' })} aoClicar={() => filtroRapido({ status: 'DOCUMENTOS_EM_ANALISE' })} />
@@ -512,7 +527,7 @@ export function Painel() {
           <Carregando />
         ) : error ? (
           <EstadoErro erro={error} tentarNovamente={refetch} />
-        ) : !data?.competencia ? (
+        ) : !data?.competencia && !data?.todasCompetencias ? (
           <EstadoVazio
             icone={<FolderInput className="h-10 w-10" />}
             titulo="Nenhuma competência aberta"
@@ -528,6 +543,7 @@ export function Painel() {
                 key={`${sp.toString()}|${pagina}`}
                 empresas={empresasDasRotinas(data.itens)}
                 mostrarResponsavel={mostrarResponsavel}
+                mostrarCompetencia={todas}
                 parcial={!!reconciliacao || filtrosEmUso.some((x) => !['busca', 'regime', 'minhaCarteira', 'semMovimento'].includes(x.chave))}
                 selecaoRotinas={podeDisponibilizar ? { selecionadas, alternar: alternarSelecao } : undefined}
                 acoes={podeDisponibilizar && prontas.length > 0 && <Checkbox rotulo={rotuloSelecionarPagina} {...selecionarPagina} />}
@@ -567,7 +583,7 @@ export function Painel() {
                             )}
                           </td>
                         )}
-                        <CelulasRotinaSimples l={l} mostrarResponsavel={mostrarResponsavel} />
+                        <CelulasRotinaSimples l={l} mostrarResponsavel={mostrarResponsavel} mostrarCompetencia={todas} />
                       </tr>
                     ))}
                   </tbody>

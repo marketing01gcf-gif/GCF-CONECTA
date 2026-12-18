@@ -3,12 +3,16 @@ import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { CheckCircle2, ChevronRight } from 'lucide-react';
 import { ROTULO_STATUS_PAGAMENTO, type StatusPagamento } from '@shared/dominio';
+import { TODAS_COMPETENCIAS } from '@shared/competencia';
 import { api } from '../../lib/api';
 import { formatarData, formatarDataHora, formatarMoeda } from '../../lib/formato';
 import { CabecalhoPagina, Carregando, Cartao, EstadoErro, classeBotao } from '../../components/ui';
 import { BadgeGravidade, rotuloTipoDivergencia } from '../../components/divergencias';
 import { Vencimentos } from '../../components/vencimentos';
 import { useCelularDaEquipe } from '../../lib/celularDaEquipe';
+
+/** D355 — as seções contam todas as competências: o Painel abre com "Todas", na carteira da pessoa. */
+const PAINEL_DA_CARTEIRA = `/interno/painel?competencia=${TODAS_COMPETENCIAS}&minhaCarteira=true`;
 
 /** Os títulos das seções, na ordem da tela (o esqueleto do celular usa os mesmos, para ter a mesma altura) */
 const TITULOS_SECOES = ['Guias para conferir', 'Divergências abertas', 'Documentos para analisar', 'Aguardando o cliente', 'Pagamentos informados para conferir', 'Pedidos de nova guia'];
@@ -128,7 +132,7 @@ export function MinhaCarteira() {
       chave: 'aguardando',
       titulo: 'Aguardando o cliente',
       total: d.aguardandoCliente.total,
-      verTodos: { para: '/interno/painel?aguardandoCliente=true&minhaCarteira=true', rotulo: 'Ver todos no Painel' },
+      verTodos: { para: `${PAINEL_DA_CARTEIRA}&aguardandoCliente=true`, rotulo: 'Ver todos no Painel' },
       conteudo: d.aguardandoCliente.itens.map((r) => (
         <Item
           key={r.id}
@@ -143,7 +147,7 @@ export function MinhaCarteira() {
       chave: 'pagamentos',
       titulo: 'Pagamentos informados para conferir',
       total: d.pagamentosAConferir.total,
-      verTodos: { para: '/interno/painel?minhaCarteira=true', rotulo: 'Ver o Painel' },
+      verTodos: { para: PAINEL_DA_CARTEIRA, rotulo: 'Ver o Painel' },
       conteudo: d.pagamentosAConferir.itens.map((p) => (
         <Item
           key={p.id}
@@ -157,7 +161,7 @@ export function MinhaCarteira() {
       chave: 'pedidos',
       titulo: 'Pedidos de nova guia',
       total: d.pedidosNovaGuia.total,
-      verTodos: { para: '/interno/painel?minhaCarteira=true', rotulo: 'Ver o Painel' },
+      verTodos: { para: PAINEL_DA_CARTEIRA, rotulo: 'Ver o Painel' },
       conteudo: d.pedidosNovaGuia.itens.map((p) => (
         <Item
           key={p.id}

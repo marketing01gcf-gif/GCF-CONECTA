@@ -1,11 +1,13 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
 import { hoje } from '../../lib/datas';
+import { erro } from '../../lib/erros';
 import { rotuloCompetencia, type FiltroReconciliacao, type MotivoAtraso, type StatusRotina } from '../../../../shared/dominio';
 import { filtroBuscaEmpresa } from '../empresas/empresas.service';
 import { filtroCarteiraRotina, filtroResponsavelRotina } from '../acesso/acesso.service';
+import { TODAS_COMPETENCIAS } from '../../../../shared/competencia';
 import { compararUrgencia } from '../../../../shared/urgencia';
-import { filtroAtrasadas, filtroPrazoProximo, motivoAtraso } from './atraso';
+import { filtroAtrasadas, filtroDaFaixa, filtroPrazoProximo, motivoAtraso, type FiltroFaixa } from './atraso';
 import { compararLinhas, compararRotinas, urgenciaPorEmpresa } from './urgencia';
 import { competenciaMaisRecente } from './competencias.service';
 import { etapaReal } from '../../../../shared/etapa';
@@ -24,7 +26,10 @@ export { filtroCarteiraRotina };
 export type OrdemPainel = 'urgencia' | 'empresa' | 'prazo' | 'vencimento';
 
 export interface FiltrosPainel {
-  competencia?: { ano: number; mes: number };
+  /** Uma competência, "todas" (D355) ou, sem escolha, a mais recente */
+  competencia?: { ano: number; mes: number } | typeof TODAS_COMPETENCIAS;
+  /** D355 — as faixas da Gestão ("Vencem hoje", "Próximos 3 dias"...), com a mesma regra dos contadores */
+  faixa?: FiltroFaixa;
   tipoRotinaId?: string;
   status?: StatusRotina;
   responsavelId?: string;
@@ -119,9 +124,13 @@ async function paginarLinhas(where: Prisma.RotinaCompetenciaWhereInput, pagina: 
 }
 
 export async function painel(usuarioId: string, visualizaTudo: boolean, f: FiltrosPainel) {
-  const competencia = f.competencia
-    ? await prisma.competencia.findUnique({ where: { ano_mes: { ano: f.competencia.ano, mes: f.competencia.mes } } })
-    : await competenciaMaisRecente();
+  const todas = f.competencia === TODAS_COMPETENCIAS;
+  if (todas && f.reconciliacao) throw erro.requisicao('A reconciliação é de uma competência por vez. Escolha a competência.');
+  // Com "todas", a mais recente só diz se já existe alguma competência aberta
+  const competencia =
+    typeof f.competencia === 'object'
+      ? await prisma.competencia.findUnique({ where: { ano_mes: { ano: f.competencia.ano, mes: f.competencia.mes } } })
+      : await competenciaMaisRecente();
   if (!competencia) return { competencia: null, resumo: null, itens: [], total: 0, pagina: f.pagina, porPagina: f.porPagina };
 
   const dataHoje = hoje();
@@ -129,11 +138,11 @@ export async function painel(usuarioId: string, visualizaTudo: boolean, f: Filtr
   // 8.11 — empresas em alerta de "sem movimento" (cálculo leve: uma linha por empresa × competência marcada)
   const semMovimento = await empresasComAlerta();
   const filtroSemMovimento: Prisma.RotinaCompetenciaWhereInput = { empresaId: { in: [...semMovimento.keys()] } };
-  const naoLidas = await filtroNaoLidasCliente(competencia.abertaEm);
+  const naoLidas = await filtroNaoLidasCliente(todas ? await primeiraAbertura() : competencia.abertaEm);
   // Filtro "base": competência + carteira + busca + filtros que não são de status (os cartões usam esta base)
   const base: Prisma.RotinaCompetenciaWhereInput = {
     AND: [
-      { competenciaId: competencia.id },
+      todas ? {} : { competenciaId: competencia.id },
       !visualizaTudo || f.minhaCarteira ? filtroCarteiraRotina(usuarioId) : {},
       f.busca ? { empresa: filtroBuscaEmpresa(f.busca) } : {},
       f.regime ? { empresa: { regime: f.regime } } : {},
@@ -147,6 +156,7 @@ export async function painel(usuarioId: string, visualizaTudo: boolean, f: Filtr
       f.status ? { status: f.status } : {},
       f.aguardandoCliente ? { status: 'AGUARDANDO_CLIENTE' } : {},
       f.atrasadas ? filtroAtrasadas(f.atrasadas === 'TODAS' ? undefined : f.atrasadas, dataHoje) : {},
+      f.faixa ? filtroDaFaixa(f.faixa, dataHoje) : {},
       f.prazoDias !== undefined ? filtroPrazoProximo(f.prazoDias, dataHoje) : {},
       f.novosArquivos ? filtroNovosArquivos() : {},
       f.prontoParaEnvio ? filtroProntoParaEnvio() : {},
@@ -194,7 +204,8 @@ export async function painel(usuarioId: string, visualizaTudo: boolean, f: Filtr
   for (const g of porStatus) contagem[g.status] = g._count._all;
 
   return {
-    competencia: { ...competencia, rotulo: rotuloCompetencia(competencia) },
+    competencia: todas ? null : { ...competencia, rotulo: rotuloCompetencia(competencia) },
+    ...(todas ? { todasCompetencias: true } : {}),
     resumo: {
       empresas: empresasDistintas.length,
       rotinas: Object.values(contagem).reduce((a, b) => a + b, 0),
@@ -246,6 +257,11 @@ export function filtroParaConferir(): Prisma.RotinaCompetenciaWhereInput {
 /** Rotinas com arquivo novo do cliente aguardando validação da equipe. */
 export function filtroNovosArquivos(): Prisma.RotinaCompetenciaWhereInput {
   return { solicitacoes: { some: { status: 'EM_ANALISE' } } };
+}
+
+/** D355 — abertura da primeira competência: com "todas", nenhum aviso de rotina é anterior a ela. */
+async function primeiraAbertura(): Promise<Date> {
+  return (await prisma.competencia.aggregate({ _min: { abertaEm: true } }))._min.abertaEm ?? new Date(0);
 }
 
 /** D331 — "Não lidas pelo cliente": aviso sem "Li e estou ciente" ou documento publicado sem confirmação de recebimento. */
