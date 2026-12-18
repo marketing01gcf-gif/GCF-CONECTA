@@ -146,7 +146,7 @@ Decisões do T.I. sobre a gestora (15/12): ela **não** tem Conferência, Análi
 | 17/12 | D353 (WIP) | Só o Admin mexe nas rotinas da empresa | 05e79a5 |
 | 17/12 | — | Ponto de parada em CONTINUAR | ad8f6a5 |
 
-Até a D358, todos os números já foram usados. Para assunto novo, ver as faixas em `docs/DIVISAO.md`. Último print: **426**.
+Até a D358, todos os números já foram usados. Para assunto novo, ver as faixas em `docs/DIVISAO.md`. O último print está no `CLAUDE.md`.
 
 ---
 
@@ -182,6 +182,7 @@ Até a D358, todos os números já foram usados. Para assunto novo, ver as faixa
 - O cliente recebe aviso quando o documento é aceito (A-8)?
 - Ordem da análise: hoje "quem espera há mais tempo primeiro"; alternativa: por empresa.
 - Parcelamento: extrato ou termo? acompanhar parcelas? uma rotina por modalidade?
+- Linha do tempo da apuração (D500 a D505): marcar a primeira etapa inicia a apuração? publicar exige as 5 etapas? valem para todas as rotinas? guia escaneada pode ser concluída com justificativa?
 - Questionário curto de 10 perguntas foi entregue para a equipe fiscal; respostas pendentes.
 - 43 achados médios e 47 baixos da auditoria: decidir quais entram antes da publicação.
 

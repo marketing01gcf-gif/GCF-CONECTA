@@ -74,7 +74,7 @@ test('D400: no celular, o Início mostra até 3 do "Depende de você" na ordem d
   const primeiros = await page.getByTestId('item-depende-de-voce').getByRole('link').first().innerText();
   await expect(page.getByTestId('item-depende-de-voce')).toHaveCount(Math.min(3, total));
   expect(await sobraLateral(page)).toBeLessThanOrEqual(0);
-  await print(page, '469-cliente-inicio-390');
+  await print(page, '476-cliente-inicio-390');
 
   await page.getByTestId('inicio-ver-todos').click();
   await expect(page.getByTestId('rotina-cliente')).toHaveCount(total);
@@ -82,7 +82,7 @@ test('D400: no celular, o Início mostra até 3 do "Depende de você" na ordem d
   await expect(page.getByTestId('filtro-rotinas-celular')).toHaveValue('depende');
   await expect(page.getByTestId('barra-inicio')).toHaveAttribute('aria-current', 'page');
   expect(await sobraLateral(page)).toBeLessThanOrEqual(0);
-  await print(page, '470-cliente-rotinas-depende-390');
+  await print(page, '477-cliente-rotinas-depende-390');
   await page.getByTestId('filtro-rotinas-celular').selectOption('em-dia');
   await expect(page).toHaveURL(/filtro=em-dia/);
 
@@ -118,7 +118,7 @@ test('D402: guia ainda fechada mostra "Ver guia"; depois de aberta, "Confirmar r
   await abrirInicio(page, alvo!.empresa, alvo!.competencia);
   const item = page.getByTestId('item-depende-de-voce').filter({ has: page.locator(`a[href$="/rotinas/${alvo!.rotina.id}"]`) });
   await expect(item.getByRole('button', { name: 'Confirmar recebimento' })).toHaveCount(0);
-  await print(page, '471-cliente-inicio-ver-guia-390');
+  await print(page, '478-cliente-inicio-ver-guia-390');
   await item.getByRole('button', { name: /^Ver (guia|documento)$/ }).click();
   await expect(page).toHaveURL(new RegExp(`/rotinas/${alvo!.rotina.id}$`));
 

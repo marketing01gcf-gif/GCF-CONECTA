@@ -18,6 +18,7 @@ import { divergenciasDaRotina } from '../divergencias/divergencias.consulta';
 import { calendariosPara, recalcularDatasRecomendadas } from '../preventivo/preventivo.service';
 import { movimentoDaCompetencia } from '../movimento/semMovimento.service';
 import { leiturasClienteDaRotina } from '../notificacoes/notificacoes.service';
+import { linhaDoTempoDaRotina } from './apuracao.service';
 
 /**
  * Carrega a rotina para a equipe, aplicando a visibilidade de carteira.
@@ -112,6 +113,8 @@ export async function detalheInterno(req: Request, id: string) {
     })),
     solicitacoes: await solicitacoesInternas(id),
     divergencias: await divergenciasDaRotina(id),
+    // D500 — linha do tempo da apuração (só da equipe; a Gestora vê e não marca)
+    apuracao: await linhaDoTempoDaRotina(r, { podeMarcar: podeOperar && req.auth!.capacidades.has('apuracao.marcar'), podeDesfazer: podeOperar && req.auth!.capacidades.has('apuracao.desfazer') }),
     // 8.11 — sem movimento nesta competência (só interno)
     movimento: await movimentoDaCompetencia(r.empresaId, chaveCompetencia(r.competencia)),
     // Confirmação de leitura dos avisos do cliente ligados a esta rotina ("Li e estou ciente")

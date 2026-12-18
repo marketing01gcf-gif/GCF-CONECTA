@@ -6,6 +6,7 @@ import { obterConfig } from '../config/config.service';
 import { filtroCarteiraRotina } from '../rotinas/painel.service';
 import { filtroCarteira } from '../acesso/acesso.service';
 import { comprovantesAtrasados } from '../pagamentos/comprovantes.service';
+import { filtroEtapaApuracao } from '../rotinas/apuracao.service';
 
 /**
  * "Minha carteira — o que fazer hoje" (tela inicial do Fiscal).
@@ -24,6 +25,7 @@ const ROTINA_SELECT = {
   status: true,
   prazoInterno: true,
   vencimentoFiscal: true,
+  etapasApuracao: true,
   competencia: true,
   empresa: { select: { id: true, razaoSocial: true } },
   tipoRotina: { select: { nome: true } },
@@ -47,6 +49,8 @@ export async function minhaCarteira(usuarioId: string, todas = false) {
   const divergenciaAberta: Prisma.DivergenciaWhereInput = { status: 'ABERTA', rotinaCompetencia: daCarteira };
   const prazoProximo: Prisma.RotinaCompetenciaWhereInput = { AND: [daCarteira, { status: { in: PENDENTES } }, { prazoInterno: { not: null, lte: limitePrazo } }] };
   const aguardandoCliente: Prisma.RotinaCompetenciaWhereInput = { AND: [daCarteira, { status: 'AGUARDANDO_CLIENTE' }] };
+  // D504 — a mesma regra do filtro "Apurações em andamento" do Painel
+  const emApuracao: Prisma.RotinaCompetenciaWhereInput = { AND: [daCarteira, filtroEtapaApuracao('EM_CURSO')] };
   const pagamentoInformado: Prisma.EntregaWhereInput = {
     tipo: 'GUIA',
     controlePagamento: true,
@@ -73,6 +77,8 @@ export async function minhaCarteira(usuarioId: string, todas = false) {
     totalPagamentos,
     pedidosAbertos,
     comprovantes,
+    apuracoes,
+    totalApuracoes,
   ] = await Promise.all([
     prisma.empresa.count({ where: { ativa: true, ...filtroCarteira(usuarioId, todas) } }),
     prisma.entrega.findMany({
@@ -117,6 +123,8 @@ export async function minhaCarteira(usuarioId: string, todas = false) {
       orderBy: { criadoEm: 'asc' },
     }),
     comprovantesAtrasados(daCarteira, dataHoje, LIMITE),
+    prisma.rotinaCompetencia.findMany({ where: emApuracao, select: ROTINA_SELECT, orderBy: [{ prazoInterno: 'asc' }, { empresa: { razaoSocial: 'asc' } }], take: LIMITE }),
+    prisma.rotinaCompetencia.count({ where: emApuracao }),
   ]);
 
   // Pedidos de nova guia: o pedido não tem relação direta com a rotina; filtra pelas rotinas da carteira (poucos abertos)
@@ -148,7 +156,12 @@ export async function minhaCarteira(usuarioId: string, todas = false) {
     },
     aguardandoCliente: {
       total: totalAguardando,
-      itens: aguardando.map((r) => ({ id: r.id, empresa: r.empresa, rotina: nomeRotina(r), prazoInterno: r.prazoInterno, faltam: r.solicitacoes.map((s) => s.tipoDocumento.nome) })),
+      itens: aguardando.map((r) => ({ id: r.id, empresa: r.empresa, rotina: nomeRotina(r), status: r.status, etapasApuracao: r.etapasApuracao, prazoInterno: r.prazoInterno, faltam: r.solicitacoes.map((s) => s.tipoDocumento.nome) })),
+    },
+    /** D504 — apurações começadas e com etapa por marcar, com o progresso */
+    apuracoes: {
+      total: totalApuracoes,
+      itens: apuracoes.map((r) => ({ id: r.id, empresa: r.empresa, rotina: nomeRotina(r), status: r.status, etapasApuracao: r.etapasApuracao, prazoInterno: r.prazoInterno })),
     },
     pagamentosAConferir: {
       total: totalPagamentos,

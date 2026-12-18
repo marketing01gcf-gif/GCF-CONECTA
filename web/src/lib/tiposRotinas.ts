@@ -166,6 +166,8 @@ export interface LinhaPainel {
   /** 8.11 — empresa em alerta de "sem movimento" (só interno) */
   semMovimento?: { meses: number; desde: string; ate: string } | null;
   etapa: string;
+  /** D504 — etapas da apuração já marcadas pela equipe (0 a 5) */
+  etapasApuracao: number;
   evidencia: string;
   situacaoGestor: string;
   divergenciasAbertas: number;

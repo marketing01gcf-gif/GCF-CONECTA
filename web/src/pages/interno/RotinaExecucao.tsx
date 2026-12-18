@@ -1,15 +1,17 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Ban, CalendarClock, FilePlus2, Lock, MoreHorizontal, Play, Send, ShieldCheck, TriangleAlert, Undo2, Upload, X } from 'lucide-react';
+import { ArrowLeft, Ban, CalendarClock, Check, FilePlus2, Lock, MoreHorizontal, Play, Send, ShieldCheck, TriangleAlert, Undo2, Upload, X } from 'lucide-react';
 import { api, mensagemErro } from '../../lib/api';
 import { useAuth } from '../../auth/AuthContext';
 import { formatarCnpj, formatarData, formatarDataHora, formatarMoeda, parseMoeda } from '../../lib/formato';
 import { ROTULO_ORIGEM_DATA_RECOMENDADA, ROTULO_STATUS_ROTINA, ROTULO_TIPO_ENTREGA, TIPOS_ENTREGA, type AlertaVencimento, type StatusRotina, type TipoEntrega } from '@shared/dominio';
 import { ROTULO_ETAPA, type Etapa } from '@shared/etapa';
+import { ROTULO_CURTO_ETAPA_APURACAO, ROTULO_ETAPA_APURACAO, etapaAtualDaApuracao, type EtapaApuracao, type LinhaDoTempoApuracao } from '@shared/apuracao';
 import { Alerta, Badge, Botao, CabecalhoPagina, Campo, CampoSelect, CampoTexto, Cartao, Carregando, Checkbox, cx, EstadoErro, EstadoVazio, Gaveta, ItemDefinicao, Modal, SemMoldura, TabelaResponsiva, useToast } from '../../components/ui';
 import { BadgeAtrasada, BadgeEtapa, BadgeEvidencia, BadgeSituacaoGestor, BadgeStatusRotina } from '../../components/status';
 import { CartaoMovimentoRotina, type MovimentoCompetenciaInfo } from '../../components/movimento';
+import { LinhaDoTempoDaApuracao, ModalDesfazerEtapa, motivoDoBloqueio, useMarcarEtapa } from '../../components/apuracao';
 import { LinhaDoTempoEntrega, ModalDisponibilizarEntrega, OpcaoSubstituirGuia, guiaASubstituirPadrao, type EntregaPronta, type GuiaValida, type RastreioEntrega } from '../../components/entregas';
 import { PagamentoGuiaInterno, type PagamentoInterno } from '../../components/pagamentos';
 import { ListaDivergenciasRotina, type Divergencia } from '../../components/divergencias';
@@ -63,6 +65,8 @@ export interface DetalheInterno {
   alertaVencimento: AlertaVencimento | null;
   preferenciaEntrega: string | null;
   alertaPreferencia: string | null;
+  /** D500 — linha do tempo da apuração (só da equipe) */
+  apuracao: LinhaDoTempoApuracao;
   /** 8.11 — sem movimento nesta competência (só interno) */
   movimento?: MovimentoCompetenciaInfo;
   divergencias: Divergencia[];
@@ -107,6 +111,7 @@ export function RotinaExecucao() {
   // D343 — celular do Fiscal: a folha "Ações da rotina" e o "Pedir documento" aberto por ela
   const [acoesAbertas, setAcoesAbertas] = useState(false);
   const [pedirDocumento, setPedirDocumento] = useState(false);
+  const [desfazerEtapa, setDesfazerEtapa] = useState<EtapaApuracao | null>(null);
   const chaveQuery = ['interno', 'rotina', id];
   const { data: r, isLoading, error, refetch } = useQuery({ queryKey: chaveQuery, queryFn: () => api.get<DetalheInterno>(`/interno/rotinas/${id}`) });
   const equipe = useEquipe();
@@ -115,6 +120,13 @@ export function RotinaExecucao() {
     qc.setQueryData(chaveQuery, d);
     qc.invalidateQueries({ queryKey: ['interno', 'painel'] });
   };
+  const marcarEtapa = useMarcarEtapa<DetalheInterno>(id, {
+    aoConcluir: (d) => {
+      atualizar(d);
+      qc.invalidateQueries({ queryKey: ['interno', 'minha-carteira'] });
+    },
+    aoFalhar: () => refetch(),
+  });
   const responsavel = useMutation({
     mutationFn: (responsavelId: string | null) => api.patch(`/interno/rotinas/${id}/responsavel`, { responsavelId }),
     onSuccess: () => {
@@ -172,6 +184,10 @@ export function RotinaExecucao() {
   const podePedirDocumento = r.podeOperar && tem('documento.solicitar');
   const acoesNoPolegar = celular && !gestao && r.podeOperar;
   const avancoPrincipal = avancos.find((t) => t.para === 'EM_ANDAMENTO') ?? avancos[0];
+  // D505 — com a apuração começada, o "Feito" da etapa atual é a ação principal do celular. Antes dela vem "Iniciar apuração",
+  // e na verificação dos arquivos, enquanto eles não conferem, "Publicar entrega": é o que falta fazer.
+  const etapaAtual = etapaAtualDaApuracao(r.apuracao.feitas);
+  const feitoNoPolegar = acoesNoPolegar && !avancoPrincipal && r.apuracao.podeMarcar && !motivoDoBloqueio(r.apuracao) ? etapaAtual : null;
   const daFolha = (acao: () => void) => () => {
     setAcoesAbertas(false);
     acao();
@@ -260,6 +276,8 @@ export function RotinaExecucao() {
               Publicar entrega
             </Botao>
           )}
+
+          <LinhaDoTempoDaApuracao linha={r.apuracao} botaoNaLista={!feitoNoPolegar} marcando={marcarEtapa.isPending} aoMarcar={(e) => marcarEtapa.mutate(e)} aoDesfazer={setDesfazerEtapa} />
 
           <SolicitacoesRotina rotina={r} pedido={{ aberto: pedirDocumento, mudar: setPedirDocumento }} />
 
@@ -517,6 +535,17 @@ export function RotinaExecucao() {
             <Botao className="botao-grande min-w-0 flex-1 text-base" icone={<Play className="h-4 w-4" />} onClick={() => setTransicao(avancoPrincipal)} data-testid="acao-principal-rotina">
               {rotuloAvanco(avancoPrincipal)}
             </Botao>
+          ) : feitoNoPolegar ? (
+            <Botao
+              className="botao-grande min-w-0 flex-1 text-base"
+              icone={<Check className="h-4 w-4 shrink-0" />}
+              carregando={marcarEtapa.isPending}
+              onClick={() => marcarEtapa.mutate(feitoNoPolegar)}
+              aria-label={`Feito: ${ROTULO_ETAPA_APURACAO[feitoNoPolegar]}`}
+              data-testid="acao-principal-rotina"
+            >
+              <span className="truncate">Feito: {ROTULO_CURTO_ETAPA_APURACAO[feitoNoPolegar]}</span>
+            </Botao>
           ) : (
             podePublicar && (
               <Botao variante="sucesso" className="botao-grande min-w-0 flex-1 text-base" icone={<Upload className="h-4 w-4" />} onClick={() => setPublicar(true)} data-testid="acao-principal-rotina">
@@ -526,7 +555,7 @@ export function RotinaExecucao() {
           )}
           <Botao
             variante="secundario"
-            className={cx('botao-grande text-base', avancoPrincipal || podePublicar ? 'shrink-0' : 'flex-1')}
+            className={cx('botao-grande text-base', avancoPrincipal || feitoNoPolegar || podePublicar ? 'shrink-0' : 'flex-1')}
             icone={<MoreHorizontal className="h-4 w-4" />}
             onClick={() => setAcoesAbertas(true)}
             aria-haspopup="dialog"
@@ -577,6 +606,7 @@ export function RotinaExecucao() {
         </div>
       </Gaveta>
 
+      {desfazerEtapa && <ModalDesfazerEtapa<DetalheInterno> rotinaId={r.id} etapa={desfazerEtapa} aoFechar={() => setDesfazerEtapa(null)} aoConcluir={atualizar} aoFalhar={() => refetch()} />}
       {transicao && <ModalTransicao rotinaId={r.id} transicao={transicao} aoFechar={() => setTransicao(null)} aoConcluir={atualizar} />}
       {publicar && <ModalPublicar rotina={r} guiasValidas={guiasValidas} aoFechar={() => setPublicar(false)} aoConcluir={() => refetch()} />}
       {editarDatas && <ModalDatas r={r} aoFechar={() => setEditarDatas(false)} aoConcluir={atualizar} />}

@@ -248,8 +248,14 @@ describe('D319 e D601 — o Gestor acompanha, não opera nem cadastra', () => {
     const doAdmin = (await admin.get(`/api/interno/rotinas/${ids.rotina}`)).body;
     expect(doAdmin.podeOperar).toBe(true);
     expect((await ana.get(`/api/interno/rotinas/${ids.rotina}`)).body.podeOperar).toBe(true);
+    // D501 e D502 — vê a linha do tempo da apuração, sem marcar nem desfazer
+    expect(doGestor.apuracao).toMatchObject({ podeMarcar: false, podeDesfazer: false });
+    expect(doAdmin.apuracao.podeMarcar).toBe(true);
     // Fora isso, o que ele vê é o mesmo que o Administrador vê
-    const semAcoes = ({ podeOperar: _p, transicoes: _t, ...resto }: Record<string, unknown>) => resto;
+    const semAcoes = ({ podeOperar: _p, transicoes: _t, apuracao, ...resto }: Record<string, unknown>) => {
+      const { podeMarcar: _m, podeDesfazer: _d, ...linhaDoTempo } = apuracao as Record<string, unknown>;
+      return { ...resto, linhaDoTempo };
+    };
     expect(semAcoes(doGestor)).toEqual(semAcoes(doAdmin));
   });
 

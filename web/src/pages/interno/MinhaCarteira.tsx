@@ -9,6 +9,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { formatarData, formatarDataHora, formatarMoeda } from '../../lib/formato';
 import { CabecalhoPagina, Carregando, Cartao, EstadoErro, classeBotao } from '../../components/ui';
 import { BadgeGravidade, rotuloTipoDivergencia } from '../../components/divergencias';
+import { ProgressoApuracao } from '../../components/apuracao';
 import { Vencimentos } from '../../components/vencimentos';
 import { useCelularDaEquipe } from '../../lib/celularDaEquipe';
 
@@ -16,7 +17,7 @@ import { useCelularDaEquipe } from '../../lib/celularDaEquipe';
 const PAINEL_DE_TODAS = `/interno/painel?competencia=${TODAS_COMPETENCIAS}`;
 
 /** Os títulos das seções, na ordem da tela (o esqueleto do celular usa os mesmos, para ter a mesma altura) */
-const TITULOS_SECOES = ['Guias para conferir', 'Divergências abertas', 'Documentos para analisar', 'Aguardando o cliente', 'Pagamentos informados para conferir', 'Comprovantes atrasados', 'Pedidos de nova guia'];
+const TITULOS_SECOES = ['Apurações em andamento', 'Guias para conferir', 'Divergências abertas', 'Documentos para analisar', 'Aguardando o cliente', 'Pagamentos informados para conferir', 'Comprovantes atrasados', 'Pedidos de nova guia'];
 
 interface Ref {
   id: string;
@@ -33,7 +34,9 @@ interface RespostaCarteira {
   documentosParaAnalisar: Lista<{ id: string; documento: string; enviadoEm: string | null; empresa: Ref; rotina: { id: string; nome: string } }>;
   divergencias: Lista<{ id: string; tipo: string; gravidade: string; mensagem: string; empresa: Ref; rotina: { id: string; nome: string } }> & { porGravidade: Record<'CRITICA' | 'ATENCAO' | 'INFORMATIVA', number> };
   prazosProximos: Lista<{ id: string; empresa: Ref; rotina: string; status: string; prazoInterno: string | null; vencimentoFiscal: string | null; atrasada: boolean }>;
-  aguardandoCliente: Lista<{ id: string; empresa: Ref; rotina: string; prazoInterno: string | null; faltam: string[] }>;
+  /** D504 — apurações começadas e com etapa por marcar */
+  apuracoes: Lista<{ id: string; empresa: Ref; rotina: string; status: string; etapasApuracao: number; prazoInterno: string | null }>;
+  aguardandoCliente: Lista<{ id: string; empresa: Ref; rotina: string; status: string; etapasApuracao: number; prazoInterno: string | null; faltam: string[] }>;
   pagamentosAConferir: Lista<{ id: string; titulo: string; valorCentavos: number | null; vencimento: string | null; pagamentoStatus: StatusPagamento; informadoEm: string | null; empresa: Ref; rotina: { id: string; nome: string } }>;
   /** D356 — em rotinas, com as guias sem comprovante depois do prazo */
   comprovantesAtrasados: Lista<{ id: string; empresa: Ref; rotina: string; guias: string[]; prazo: string | null }>;
@@ -109,6 +112,21 @@ export function MinhaCarteira() {
 
   const secoes: { chave: string; titulo: string; total: number; verTodos: { para: string; rotulo: string }; conteudo: ReactNode }[] = [
     {
+      chave: 'apuracoes',
+      titulo: 'Apurações em andamento',
+      total: d.apuracoes.total,
+      verTodos: { para: `${PAINEL_DA_CARTEIRA}&etapaApuracao=EM_CURSO`, rotulo: 'Ver todas no Painel' },
+      conteudo: d.apuracoes.itens.map((r) => (
+        <Item
+          key={r.id}
+          empresa={r.empresa.razaoSocial}
+          detalhe={`${r.rotina}${r.prazoInterno ? ` · prazo interno ${formatarData(r.prazoInterno)}` : ''}`}
+          extra={<ProgressoApuracao feitas={r.etapasApuracao} status={r.status} comEtapa />}
+          acao={{ para: `/interno/rotinas/${r.id}`, rotulo: 'Continuar' }}
+        />
+      )),
+    },
+    {
       chave: 'guias',
       titulo: 'Guias para conferir',
       total: d.guiasParaConferir.total,
@@ -146,7 +164,12 @@ export function MinhaCarteira() {
           key={r.id}
           empresa={r.empresa.razaoSocial}
           detalhe={`${r.rotina}${r.prazoInterno ? ` · prazo interno ${formatarData(r.prazoInterno)}` : ''}`}
-          extra={r.faltam.length > 0 && <span className="text-xs text-atencao">Falta{r.faltam.length > 1 ? 'm' : ''} {r.faltam.length}: {r.faltam.join(', ')}</span>}
+          extra={
+            <>
+              {r.faltam.length > 0 && <span className="text-xs text-atencao">Falta{r.faltam.length > 1 ? 'm' : ''} {r.faltam.length}: {r.faltam.join(', ')}</span>}
+              {r.etapasApuracao > 0 && <ProgressoApuracao feitas={r.etapasApuracao} status={r.status} />}
+            </>
+          }
           acao={{ para: `/interno/rotinas/${r.id}`, rotulo: 'Abrir rotina' }}
         />
       )),

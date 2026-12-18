@@ -792,3 +792,38 @@ Pedido do T.I. no lote de 18/12 (item 3). Cada regra vale na tela (o botão some
 | D605 | **Empresas e grupos são só do Administrador: cadastrar, editar, inativar, importar e distribuir carteiras.** Inclui o campo "Grupo" da D354 e as três saídas do grupo dividido (D171–D176), que eram também do Gestor. Distribuir carteira entrou aqui porque o responsável fica no cadastro da empresa e do grupo. **Excluir:** o sistema não tem exclusão de empresa nem de grupo; a empresa é inativada, para guardar o histórico. Nada foi criado para apagar. | Lote do T.I. de 18/12, item 3 |
 
 **Testes.** `server/tests/permissoesPerfis.test.ts` lê todas as rotas internas do código e chama cada uma com os quatro perfis: rota nova sem permissão, ou com a permissão errada, quebra o teste. Antes da mudança, 10 dos 12 testes falhavam. Roteiros e2e 66 (Administrador), 67 (Gestora), 68 (Fiscal) e 69 (Supervisor), prints 457 a 468.
+
+## Linha do tempo da apuração (18/12/2026)
+
+Pedido do T.I. no lote de 18/12 (item 1): dentro de cada rotina, 5 etapas que a equipe confirma, uma por vez. É só da equipe; o cliente não vê.
+
+1. Baixar ou colocar as notas (Dropbox)
+2. Importar as notas para o Domínio
+3. Apuração
+4. Verificar DIFAL
+5. Verificação dos arquivos (o sistema confere antes)
+
+**Como se encaixa nas etapas que a rotina já tinha:**
+
+| Situação da rotina | O que acontece com a linha do tempo |
+|---|---|
+| Programado, Aguardando cliente, Documentos em análise | Já pode ser marcada: as notas podem chegar pelo Dropbox antes de o cliente responder ao portal. A situação não muda. |
+| Em andamento | É onde as 5 etapas costumam acontecer. O botão "Iniciar apuração" continua o mesmo. |
+| Guia disponível, Recebimento confirmado | Publicar continua sem depender das 5 etapas, e terminar as 5 não publica nada. Numa rotina já entregue, as etapas ainda podem ser marcadas. |
+
+| Nº | Decisão | Origem |
+|---|---|---|
+| D500 | **A linha do tempo é uma informação à parte: marcar uma etapa não muda a situação da rotina.** O pedido dizia para não quebrar o fluxo atual e para perguntar antes de uma etapa nova mudar a etapa da rotina. Por isso as duas coisas andam separadas, como no quadro acima. Vale para todos os tipos de rotina. **Cliente:** nenhuma resposta de `/api/cliente` traz as etapas. **Banco:** migration só aditiva, `20261218160000_linha_do_tempo_apuracao`: a coluna `RotinaCompetencia.etapasApuracao` (0 a 5, quantas já foram marcadas) e a tabela `EtapaApuracao` (quem marcou, quando, o que o sistema conferiu e, se foi desfeita, quem desfez e por quê). As rotinas que já existiam começam em 0. | Lote do T.I. de 18/12, item 1 |
+| D501 | **Uma etapa por vez, e só de quem trabalha na rotina.** Marcam o Fiscal da carteira, o Supervisor e o Administrador (permissão nova `apuracao.marcar`). A Gestora vê a linha do tempo sem botão, e a API responde 403; rotina de outra carteira continua 404 para o Fiscal. Marcar fora da ordem dá 422, com o nome da etapa que falta; marcar o que já foi marcado dá 409, com o nome de quem marcou. Com duas pessoas clicando juntas, só uma marca, e o clique duplo grava uma linha só. | Lote do T.I. de 18/12, item 1 |
+| D502 | **Desfazer: só a última etapa, só pelo Supervisor ou pelo Administrador, com motivo** (permissão nova `apuracao.desfazer`, motivo de 5 letras ou mais). O registro desfeito não é apagado: fica guardado com quem desfez, quando e por quê. Para voltar duas etapas, desfaz-se duas vezes. Tudo vai para a auditoria: `apuracao.etapa_concluida`, `apuracao.etapa_desfeita` e `apuracao.arquivos_nao_conferem`. | Lote do T.I. de 18/12, item 1 |
+| D503 | **A etapa 5 só conclui quando o sistema confere os arquivos da entrega: o CNPJ e o mês de apuração.** A leitura é a mesma que já existia para o DAS e para o aviso de CNPJ divergente; ela passou a achar também o período do DARF (a data inteira) e os campos "Competência" e "Referência". **Conclui** com pelo menos um arquivo conferido e **nenhum** que seja de outra empresa ou de outro mês. Arquivo que não dá para ler (imagem, PDF escaneado, planilha) não confirma nem atrapalha, mas sozinho não conclui. **Não conclui:** a tela mostra o motivo em cada arquivo, como "é de 09/2026, e a rotina é de 11/2026", com o CNPJ mascarado, e o "Feito" fica desabilitado; a API também recusa (422). Contam as entregas publicadas e as "prontas para envio"; canceladas e substituídas ficam de fora. O sistema confere, e a pessoa ainda clica em "Feito". Depois de concluída, se entrar um arquivo que não é da rotina, a tela avisa, sem desfazer sozinha. A importação em lote não mudou. | Lote do T.I. de 18/12, item 1 |
+| D504 | **O progresso ("3 de 5") aparece no Painel, em Minhas atividades e na rotina; o Painel ganhou o filtro "Etapa da apuração".** O filtro mostra a etapa em que a rotina está (a próxima a marcar), com a quantidade, mais "As 5 etapas feitas" (nunca "concluídas", D357) e "Apurações em andamento". **Minhas atividades** tem a gaveta "Apurações em andamento (N)": rotinas em andamento, ou com alguma etapa marcada, e com etapa por marcar; conta todas as competências, e o link abre o Painel com o mesmo número (D355). Rotina já entregue e sem nenhuma etapa marcada não mostra "0 de 5": seria cobrar um trabalho anterior à linha do tempo. Com um filtro de etapa, ela também não conta. | Lote do T.I. de 18/12, item 1 |
+| D505 | **No celular, o "Feito" fica na barra de ações da rotina, perto do polegar (completa a D343).** A lista de etapas é vertical, e o botão principal da barra diz a etapa: "Feito: Verificar DIFAL". Antes de a apuração começar, o principal continua "Iniciar apuração". Na etapa 5, enquanto nenhum arquivo foi conferido, o principal é "Publicar entrega", porque é o que falta fazer. As outras ações continuam na folha "Ações". | Lote do T.I. de 18/12, item 1 |
+
+**Testes.** `server/tests/linhaDoTempoApuracao.test.ts` (15 testes: ordem, perfis, carteira, clique duplo, desfazer, leitura do DAS, do DARF e de outras guias, arquivos de outra empresa e de outro mês, filtro, contagens e o cliente sem nada). Roteiro e2e 70, prints 469 a 475.
+
+**Para o T.I. decidir** (nada foi feito sem a resposta):
+- Marcar a primeira etapa deve iniciar a apuração sozinho (passar a rotina para "Em andamento")?
+- Publicar a entrega deve exigir as 5 etapas?
+- As 5 etapas valem mesmo para todas as rotinas? Em Parcelamento e ISS, "Verificar DIFAL" não se aplica.
+- Guia escaneada, que o sistema não consegue ler: o Supervisor poderá concluir a etapa 5 com uma justificativa?
