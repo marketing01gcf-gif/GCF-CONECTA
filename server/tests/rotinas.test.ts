@@ -165,6 +165,7 @@ describe('Rotinas, competência, publicação e confirmação', () => {
     const d = await resp.get(`/api/cliente/empresas/${alfa.id}/rotinas/${rotinaAlfaId}`);
     expect(d.body.entregas).toHaveLength(1);
     const arqCancelado = await prisma.arquivo.findFirstOrThrow({ where: { entregaId: ent.id } });
-    expect((await resp.get(`/api/cliente/empresas/${alfa.id}/arquivos/${arqCancelado.id}`)).status).toBe(403);
+    const bloqueado = await resp.get(`/api/cliente/empresas/${alfa.id}/arquivos/${arqCancelado.id}`);
+    expect([bloqueado.status, bloqueado.body.codigo]).toEqual([422, 'ENTREGA_CANCELADA']); // D404
   });
 });

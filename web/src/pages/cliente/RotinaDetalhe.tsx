@@ -72,7 +72,8 @@ export function RotinaDetalhe() {
           download
           className={classeBotao()}
           // Baixar tira o selo "Novo" e libera o "Confirmar recebimento" (rastreio no servidor): recarrega as telas do cliente logo depois
-          onClick={principal.novo || !principal.aberta ? () => window.setTimeout(() => void qc.invalidateQueries({ queryKey: ['cliente'] }), 1000) : undefined}
+          // D404: e, se o escritório cancelou a guia com esta tela aberta, ela some daqui
+          onClick={() => window.setTimeout(() => void qc.invalidateQueries({ queryKey: ['cliente'] }), 1000)}
         >
           <Download className="h-4 w-4" aria-hidden /> {principal.tipo === 'GUIA' ? 'Baixar a guia' : 'Baixar o documento'}
         </a>

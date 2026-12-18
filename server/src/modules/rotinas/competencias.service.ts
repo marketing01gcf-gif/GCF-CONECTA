@@ -2,11 +2,12 @@ import type { Request } from 'express';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
 import { formatarData } from '../../lib/datas';
-import { rotuloCompetencia, STATUS_CONCLUIDOS, type Regime } from '../../../../shared/dominio';
+import { rotuloCompetencia, STATUS_CONCLUIDOS, type CompetenciaRef, type Regime } from '../../../../shared/dominio';
 import { situacaoCompetencia } from '../../../../shared/competencia';
 import { filtroAtrasadas } from './atraso';
 import { auditar } from '../auditoria/auditoria.service';
 import { gerarSolicitacoes, reavaliarRotina } from '../documentos/documentos.service';
+import { linkPedidosDoCliente } from '../documentos/linkDocumentos';
 import { emitir } from '../../lib/eventos';
 import { notificar, usuariosClienteComCapacidade } from '../notificacoes/notificacoes.service';
 
@@ -119,13 +120,13 @@ export async function abrirCompetencia(req: Request | null, f: FiltroAbertura, u
     entidadeId: competencia.id,
     depois: { ...resultado, filtro: { regime: f.regime ?? null, empresas: f.empresaIds?.length ?? null } },
   });
-  await notificarNovasSolicitacoes(criadasIds, rotuloCompetencia(f));
+  await notificarNovasSolicitacoes(criadasIds, f);
   emitir('competencia.aberta', { competenciaId: competencia.id, ano: f.ano, mes: f.mes, criadas });
   return { ...resultado, criadasIds };
 }
 
 /** Um aviso por empresa listando os documentos solicitados na abertura da competência. */
-async function notificarNovasSolicitacoes(rotinaIds: string[], rotulo: string) {
+async function notificarNovasSolicitacoes(rotinaIds: string[], competencia: CompetenciaRef) {
   if (rotinaIds.length === 0) return;
   const sols = await prisma.solicitacaoDocumento.findMany({
     // D263: só o que o cliente precisa enviar (os "recebido fora do portal" não geram aviso)
@@ -139,9 +140,9 @@ async function notificarNovasSolicitacoes(rotinaIds: string[], rotulo: string) {
     const titulos = [...new Set(lista.map((s) => `• ${s.titulo}${s.obrigatorio ? '' : ' (opcional)'}`))];
     await notificar(await usuariosClienteComCapacidade(empresaId, 'documento.enviar'), {
       tipo: 'DOCUMENTO_SOLICITADO',
-      titulo: `Documentos da competência ${rotulo}`,
+      titulo: `Documentos da competência ${rotuloCompetencia(competencia)}`,
       mensagem: `Envie pelo portal os documentos abaixo${prazo ? ` até ${formatarData(prazo)}` : ''}:\n${titulos.join('\n')}`,
-      link: `/empresas/${empresaId}/documentos`,
+      link: linkPedidosDoCliente(empresaId, competencia),
       empresaId,
       capacidade: 'documento.enviar',
       rotinaIds: [...new Set(lista.map((s) => s.rotinaCompetenciaId))],

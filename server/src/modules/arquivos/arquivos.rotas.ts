@@ -1,6 +1,6 @@
-import { Router } from 'express';
+import { Router, type NextFunction, type Request, type Response } from 'express';
 import { prisma } from '../../lib/prisma';
-import { erro } from '../../lib/erros';
+import { AppError, erro } from '../../lib/erros';
 import { zBoolQuery, validar, z } from '../../lib/validacao';
 import { requireCap } from '../../middleware/autenticacao';
 import { requireEmpresaAccess } from '../../middleware/empresaAcesso';
@@ -34,11 +34,11 @@ rotasArquivosCliente.get('/empresas/:empresaId/arquivos/:arquivoId', requireEmpr
     throw erro.naoEncontrado('Arquivo não encontrado.');
   }
 
-  // Arquivo de entrega (guia/cálculo) → exige 'entrega.visualizar' e entrega ativa.
+  // Arquivo de entrega (guia/cálculo) → exige 'entrega.visualizar' (e entrega não cancelada, abaixo).
   // Arquivo enviado pelo cliente → exige 'documento.visualizar'.
   const ehEntrega = !!arquivo.entregaId;
   const permitido = ehEntrega
-    ? capacidades.has('entrega.visualizar') && !arquivo.entrega?.canceladaEm
+    ? capacidades.has('entrega.visualizar')
     : arquivo.comprovanteEntregaId
       ? capacidades.has('entrega.visualizar') // comprovante de pagamento: quem vê as guias
       : arquivo.origem === 'CLIENTE' && capacidades.has('documento.visualizar');
@@ -47,6 +47,11 @@ rotasArquivosCliente.get('/empresas/:empresaId/arquivos/:arquivoId', requireEmpr
     throw erro.proibido('Seu perfil nesta empresa não permite acessar este arquivo.');
   }
   const { inline } = validar(zInline, req.query);
+  // D404 (GN12) — guia cancelada com a tela do cliente ainda aberta: diz o que houve, sem falar em permissão (nem no motivo interno)
+  if (arquivo.entrega?.canceladaEm) {
+    await auditar({ req, acao: 'arquivo.bloqueado', entidade: 'Arquivo', entidadeId: arquivo.id, empresaId, depois: { motivo: 'ENTREGA_CANCELADA' } });
+    throw erro.regra('Este documento foi cancelado pelo escritório e não deve mais ser usado. Atualize a página para ver os documentos atuais.', 'ENTREGA_CANCELADA');
+  }
   if (arquivo.removidoEm) throw erro.regra('Este arquivo foi removido pela política de retenção.');
   // Bloco 5.4: guia vencida sem pagamento (ou substituída) — bloqueio NO SERVIDOR, não só na tela
   const bloqueio = ehEntrega && arquivo.entrega ? bloqueioDownloadCliente(arquivo.entrega) : null;
@@ -58,6 +63,16 @@ rotasArquivosCliente.get('/empresas/:empresaId/arquivos/:arquivoId', requireEmpr
   // Registrado antes do envio do conteúdo (permissão já verificada).
   if (ehEntrega) await registrarAcessoArquivoCliente(req.auth!.usuario.id, arquivo, inline).catch((e) => console.error('[rastreio] falha ao registrar acesso', e));
   await enviarArquivo(req, res, arquivo, inline);
+});
+
+/**
+ * D404 (GN12) — "Ver" abre o arquivo numa aba nova: quando ele não pode ser aberto (guia cancelada, vencida, substituída),
+ * a aba mostra a mensagem em texto simples, e não a resposta técnica da API. Só para a aba do navegador: quem pede JSON
+ * (as telas e os testes) continua recebendo JSON, com o mesmo status.
+ */
+rotasArquivosCliente.use('/empresas/:empresaId/arquivos/:arquivoId', (err: unknown, req: Request, res: Response, next: NextFunction) => {
+  if (res.headersSent || !(err instanceof AppError) || req.accepts(['json', 'html']) !== 'html') return next(err);
+  res.status(err.status).type('text/plain').send(`${err.message}\n\nFeche esta aba para voltar ao portal.`);
 });
 
 // ─── Equipe: /api/interno/arquivos/:id ───

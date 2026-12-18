@@ -75,7 +75,7 @@ describe('Confirmação de leitura das notificações do cliente', () => {
     const n = await prisma.notificacao.findUniqueOrThrow({ where: { id: ids.notClara } });
     expect(JSON.parse(n.rotinaIds!)).toEqual([ids.rotinaAlfa]);
     expect(JSON.parse(n.itensIds!)).toEqual([ids.sol]);
-    expect(n.link).toBe(`/empresas/${ids.alfa}/documentos`);
+    expect(n.link).toBe(`/empresas/${ids.alfa}/documentos?aba=pedidos&competencia=2026-11`); // D403: na competência do pedido
     expect(n.leituraConfirmadaEm).toBeNull();
     // O aviso da abertura da competência também fica ligado à rotina
     const abertura = await prisma.notificacao.findFirstOrThrow({ where: { usuarioId: ids.clara, empresaId: ids.alfa, tipo: 'DOCUMENTO_SOLICITADO', titulo: { contains: 'competência' } } });

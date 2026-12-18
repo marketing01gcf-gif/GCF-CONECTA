@@ -18,6 +18,7 @@ import { competenciaMaisRecente } from '../rotinas/competencias.service';
 import { filtroArquivoDaCarteira, filtroResponsavelRotina } from '../acesso/acesso.service';
 import { filtroBuscaEmpresa } from '../empresas/empresas.service';
 import { NOME_OUTRO_DOCUMENTO } from './catalogo';
+import { linkPedidosDoCliente } from './linkDocumentos';
 import { emitir } from '../../lib/eventos';
 import { conferirCnpjDoEnvioCliente, resumoCnpjParaAuditoria } from '../isolamento/cnpjDocumento';
 import { comTrava, JANELA_DUPLICIDADE_MS } from '../../lib/trava';
@@ -135,13 +136,15 @@ export async function aplicarPedirDocumentosNasRotinasAbertas(req: Request, empr
   }
   await auditar({ req, acao: 'empresa.pedir_documentos_aplicado', entidade: 'Empresa', entidadeId: empresaId, empresaId, depois: { pedirDocumentosPortal: pedir, rotinas: afetadas.length, documentos } });
   if (pedir && documentos > 0) {
-    const pendentes = await prisma.solicitacaoDocumento.findMany({ where: { rotinaCompetenciaId: { in: afetadas }, status: 'PENDENTE' }, select: { id: true, rotinaCompetenciaId: true, titulo: true, obrigatorio: true } });
+    const pendentes = await prisma.solicitacaoDocumento.findMany({ where: { rotinaCompetenciaId: { in: afetadas }, status: 'PENDENTE' }, select: { id: true, rotinaCompetenciaId: true, titulo: true, obrigatorio: true, rotinaCompetencia: { select: { competencia: { select: { ano: true, mes: true } } } } } });
+    // Um aviso só para todas as competências abertas: ele leva à mais antiga, que vence primeiro (a tela avisa das outras)
+    const [maisAntiga] = pendentes.map((s) => s.rotinaCompetencia.competencia).sort((a, b) => a.ano - b.ano || a.mes - b.mes);
     const titulos = [...new Set(pendentes.map((s) => `• ${s.titulo}${s.obrigatorio ? '' : ' (opcional)'}`))];
-    await notificar(await usuariosClienteComCapacidade(empresaId, 'documento.enviar'), {
+    if (maisAntiga) await notificar(await usuariosClienteComCapacidade(empresaId, 'documento.enviar'), {
       tipo: 'DOCUMENTO_SOLICITADO',
       titulo: 'Documentos pedidos pelo escritório',
       mensagem: `Envie pelo portal os documentos abaixo:\n${titulos.join('\n')}`,
-      link: `/empresas/${empresaId}/documentos`,
+      link: linkPedidosDoCliente(empresaId, maisAntiga),
       empresaId,
       capacidade: 'documento.enviar',
       rotinaIds: [...new Set(pendentes.map((s) => s.rotinaCompetenciaId))],
@@ -359,7 +362,8 @@ export async function centralDocumentos(empresaId: string, competencia?: { ano: 
       orderBy: { tipoRotina: { ordem: 'asc' } },
     }),
     prisma.arquivo.findMany({
-      where: { empresaId, competenciaId: comp.id, origem: 'CLIENTE' },
+      // D406 (DN3) — comprovante de pagamento é da guia (aba Guias, para quem vê guias), não um documento enviado
+      where: { empresaId, competenciaId: comp.id, origem: 'CLIENTE', comprovanteEntregaId: null },
       include: { enviadoPor: { select: { nome: true } }, solicitacao: { select: { titulo: true, status: true } } },
       orderBy: { criadoEm: 'desc' },
       take: 200,
@@ -507,7 +511,7 @@ export async function solicitarComplemento(req: Request, id: string, motivo: str
     tipo: 'COMPLEMENTO_SOLICITADO',
     titulo: `Complemento solicitado — ${sol.titulo}`,
     mensagem: `A equipe fiscal precisa de um complemento ou substituição em "${sol.titulo}" (${nomeRotina(rc)} ${rotuloCompetencia(rc.competencia)}).\nMotivo: ${motivo}`,
-    link: `/empresas/${sol.empresaId}/documentos`,
+    link: linkPedidosDoCliente(sol.empresaId, rc.competencia),
     empresaId: sol.empresaId,
     capacidade: 'documento.enviar',
     rotinaIds: [sol.rotinaCompetenciaId],
@@ -550,7 +554,7 @@ export async function criarSolicitacaoAvulsa(
     tipo: 'DOCUMENTO_SOLICITADO',
     titulo: `Novo documento solicitado — ${sol.titulo}`,
     mensagem: `A equipe fiscal solicitou "${sol.titulo}" para ${nomeRotina(rc)} ${rotuloCompetencia(rc.competencia)}.${sol.instrucoes ? `\n${sol.instrucoes}` : ''}`,
-    link: `/empresas/${rc.empresaId}/documentos`,
+    link: linkPedidosDoCliente(rc.empresaId, rc.competencia),
     empresaId: rc.empresaId,
     capacidade: 'documento.enviar',
     rotinaIds: [rc.id],

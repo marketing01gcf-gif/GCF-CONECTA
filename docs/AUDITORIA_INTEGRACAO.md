@@ -51,6 +51,16 @@ As decisões do T.I. estão em `DECISOES.md`, a partir da D345. Cada crítico co
 | Complemento A do T.I. (prazo do comprovante; não era achado) | **Feito.** O cliente envia o comprovante até 5 dias depois do vencimento. Depois disso, "Comprovante atrasado" para o cliente, o Fiscal e a Gestora (só consulta), com filtro, contadores e lembrete diário | D356 | `prazoComprovante` (vitest); roteiro e2e 63 |
 | GN7 (baixo, decidido junto) | **Corrigido.** "Concluída" saiu das telas. Cada situação tem um nome só: "Guia disponível", "Recebimento confirmado" e "Pago". O cartão da Gestão diz quantas já foram confirmadas, e o número bate com os dois cartões do Painel | D357 | `statusPrincipal`, `etapaCliente` e `visaoGeral` (vitest); roteiro e2e 64 |
 
+**Achados menores da área do cliente, corrigidos pelo Dev 1 em 18/12/2026:**
+
+| Achado | Situação | Decisão | Teste |
+|---|---|---|---|
+| A-15 | **Corrigido.** O aviso de documento abre Documentos na competência do pedido | D403 | `correcoesCliente` (vitest); roteiro e2e 67 |
+| GN12 | **Corrigido.** Guia cancelada: a mensagem diz que foi cancelada, e a tela do cliente se atualiza | D404 | `correcoesCliente`; roteiro e2e 67 |
+| B-5 / E-31 | **Corrigido.** Confirmar em dobro responde bem nas duas vezes e grava uma | D405 | `correcoesCliente` |
+| DN3 | **Corrigido.** O comprovante de pagamento saiu da resposta de Documentos | D406 | `correcoesCliente` |
+| E-32 | **Corrigido.** O acesso aprovado aparece em até um minuto, sem recarregar | D407 | roteiro e2e 67 |
+
 Junto com o item 1 do T.I. entrou também a D348: o comprovante é obrigatório para informar o pagamento, e a baixa ("Verificar pagamento") só acontece com o comprovante.
 
 ### O que funciona de ponta a ponta (conferido ao vivo)

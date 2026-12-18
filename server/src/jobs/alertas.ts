@@ -1,11 +1,12 @@
 import { prisma } from '../lib/prisma';
 import { formatarData, hoje, somarDias } from '../lib/datas';
-import { rotuloCompetencia, STATUS_CONCLUIDOS } from '../../../shared/dominio';
+import { rotuloCompetencia, STATUS_CONCLUIDOS, type CompetenciaRef } from '../../../shared/dominio';
 import { TODAS_COMPETENCIAS } from '../../../shared/competencia';
 import { obterConfig } from '../modules/config/config.service';
 import { notificar, usuariosClienteComCapacidade, usuariosInternosComCapacidade } from '../modules/notificacoes/notificacoes.service';
 import type { TipoNotificacao } from '../modules/notificacoes/templates';
 import type { CapacidadeExterna } from '../modules/acesso/capacidades';
+import { linkPedidosDoCliente } from '../modules/documentos/linkDocumentos';
 import { filtroAtrasadas } from '../modules/rotinas/atraso';
 import { prazoDoPedido, SOLICITACAO_PENDENTE } from '../modules/rotinas/prazoCliente';
 import { sincronizarDivergencias } from '../modules/divergencias/divergencias.service';
@@ -33,13 +34,17 @@ async function marcarSeNovo(chave: string): Promise<boolean> {
   }
 }
 
-type Agrupado = Map<string, { usuarioId: string; empresaId?: string; linhas: string[] }>;
+type Grupo = { usuarioId: string; empresaId?: string; linhas: string[]; primeiro?: PrazoDoPedido };
+type Agrupado = Map<string, Grupo>;
+/** Prazo e competência de um pedido: o aviso com vários leva à competência do que vence primeiro (D403) */
+type PrazoDoPedido = { dia: number; competencia: CompetenciaRef };
 /** Com empresa (avisos ao cliente): um grupo por destinatário + empresa. Sem empresa (equipe): um por destinatário. */
-function agrupar(mapa: Agrupado, destinatarios: string[], linha: string, empresaId?: string) {
+function agrupar(mapa: Agrupado, destinatarios: string[], linha: string, empresaId?: string, prazo?: PrazoDoPedido) {
   for (const id of destinatarios) {
     const chave = empresaId ? `${id}|${empresaId}` : id;
-    const atual = mapa.get(chave) ?? { usuarioId: id, empresaId, linhas: [] };
+    const atual: Grupo = mapa.get(chave) ?? { usuarioId: id, empresaId, linhas: [] };
     atual.linhas.push(linha);
+    if (prazo && (!atual.primeiro || prazo.dia < atual.primeiro.dia)) atual.primeiro = prazo;
     mapa.set(chave, atual);
   }
 }
@@ -48,15 +53,15 @@ async function enviarAgrupado(
   mapa: Agrupado,
   tipo: TipoNotificacao,
   titulo: (n: number) => string,
-  link: (empresaId?: string) => string,
+  link: (empresaId?: string, primeiro?: PrazoDoPedido) => string,
   capacidade?: CapacidadeExterna,
 ) {
-  for (const { usuarioId, empresaId, linhas } of mapa.values()) {
+  for (const { usuarioId, empresaId, linhas, primeiro } of mapa.values()) {
     await notificar([usuarioId], {
       tipo,
       titulo: titulo(linhas.length),
       mensagem: linhas.slice(0, 20).join('\n') + (linhas.length > 20 ? `\n… e mais ${linhas.length - 20}.` : ''),
-      link: link(empresaId),
+      link: link(empresaId, primeiro),
       empresaId: empresaId ?? null,
       capacidade,
     });
@@ -116,10 +121,10 @@ export async function executarAlertasDiarios(dataHoje: Date = hoje()) {
       if (!(await marcarSeNovo(`prazo-docs:${r.id}${daRotina ? '' : `:${new Date(dia).toISOString().slice(0, 10)}`}`))) continue;
       resultado.prazosDocumentos++;
       const dest = await usuariosClienteComCapacidade(r.empresaId, 'documento.enviar');
-      agrupar(docs, dest, `• ${nome(r)} ${rotuloCompetencia(r.competencia)} — ${r.empresa.razaoSocial} — enviar até ${formatarData(new Date(dia))}`, r.empresaId);
+      agrupar(docs, dest, `• ${nome(r)} ${rotuloCompetencia(r.competencia)} — ${r.empresa.razaoSocial} — enviar até ${formatarData(new Date(dia))}`, r.empresaId, { dia, competencia: r.competencia });
     }
   }
-  await enviarAgrupado(docs, 'PRAZO_DOCUMENTOS_PROXIMO', (n) => (n === 1 ? 'Prazo para envio de documentos' : `${n} prazos para envio de documentos`), (id) => (id ? `/empresas/${id}/documentos` : '/'), 'documento.enviar');
+  await enviarAgrupado(docs, 'PRAZO_DOCUMENTOS_PROXIMO', (n) => (n === 1 ? 'Prazo para envio de documentos' : `${n} prazos para envio de documentos`), (id, primeiro) => (id && primeiro ? linkPedidosDoCliente(id, primeiro.competencia) : '/'), 'documento.enviar');
 
   // ── Equipe: prazo interno próximo ──
   const proximas = await prisma.rotinaCompetencia.findMany({

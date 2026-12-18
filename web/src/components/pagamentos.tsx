@@ -77,7 +77,7 @@ export function ArquivosEntregaCliente({ empresaId, entrega, compacto }: { empre
   const qc = useQueryClient();
   // Ver ou baixar tira o selo "Novo" (8.6) e, na primeira vez, libera o "Confirmar recebimento" (rastreio no servidor):
   // recarrega as telas do cliente logo depois
-  const aoAbrir = entrega.novo || !entrega.aberta ? () => window.setTimeout(() => void qc.invalidateQueries({ queryKey: ['cliente'] }), 1000) : undefined;
+  const aoAbrir = () => window.setTimeout(() => void qc.invalidateQueries({ queryKey: ['cliente'] }), 1000);
   if (entrega.bloqueio) {
     return (
       <span className="inline-flex items-center gap-1 rounded-lg border border-perigo-borda bg-perigo-fundo px-2 py-1 text-xs text-perigo">

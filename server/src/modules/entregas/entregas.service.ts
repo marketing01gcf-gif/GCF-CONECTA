@@ -481,6 +481,7 @@ export function guiaAberta(e: { abertaEm?: Date | null; baixadaEm: Date | null }
  * - só da empresa do acesso (empresaId do middleware): guia de outra empresa → 404, sem revelar que existe;
  * - só depois de a guia ter sido aberta ao menos uma vez (abrir/baixar não confirma sozinho);
  * - registra quem confirmou, data/hora e IP (ConfirmacaoRecebimento) e fica na auditoria;
+ * - clique duplo (D405, B-5): grava uma vez e as duas respostas dizem que está confirmada;
  * - quando todas as entregas válidas da rotina estão confirmadas, a rotina passa a "Recebimento confirmado".
  */
 export async function confirmarRecebimentoEntrega(req: Request, empresaId: string, entregaId: string) {
@@ -493,8 +494,12 @@ export async function confirmarRecebimentoEntrega(req: Request, empresaId: strin
 
   const usuario = req.auth!.usuario;
   const { ip, userAgent } = dadosDaRequisicao(req);
-  const existente = await prisma.confirmacaoRecebimento.findUnique({ where: { entregaId_usuarioId: { entregaId: e.id, usuarioId: usuario.id } } });
-  if (existente) return { jaConfirmada: true, confirmadaEm: existente.criadoEm, confirmadaPor: usuario.nome, rotinaConcluida: false };
+  const jaConfirmada = async () => {
+    const existente = await prisma.confirmacaoRecebimento.findUnique({ where: { entregaId_usuarioId: { entregaId: e.id, usuarioId: usuario.id } } });
+    return existente && { jaConfirmada: true, confirmadaEm: existente.criadoEm, confirmadaPor: usuario.nome, rotinaConcluida: false };
+  };
+  const antes = await jaConfirmada();
+  if (antes) return antes;
 
   const rotinaConcluida = await prisma.$transaction(async (tx) => {
     const c = await tx.confirmacaoRecebimento.create({ data: { entregaId: e.id, usuarioId: usuario.id, ip, userAgent } });
@@ -507,7 +512,15 @@ export async function confirmarRecebimentoEntrega(req: Request, empresaId: strin
     if (rc.status !== 'DISPONIVEL' || rc.entregas.some((x) => x._count.confirmacoes === 0)) return false;
     await transicionar(tx, { rotinaId: rc.id, para: 'RECEBIMENTO_CONFIRMADO', ator: 'CLIENTE', usuarioId: usuario.id, req });
     return true;
+  }).catch((err: unknown) => {
+    if ((err as { code?: string }).code === 'P2002') return null; // outro clique gravou primeiro (chave única)
+    throw err;
   });
+  if (rotinaConcluida === null) {
+    const gravada = await jaConfirmada();
+    if (gravada) return gravada;
+    throw erro.conflito('Não foi possível confirmar o recebimento agora. Atualize a página e tente novamente.');
+  }
   if (rotinaConcluida) await avisarEquipeRecebimento(e.rotinaCompetenciaId, empresaId, usuario);
   return { jaConfirmada: false, confirmadaEm: new Date(), confirmadaPor: usuario.nome, rotinaConcluida };
 }

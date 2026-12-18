@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ErroApi, EVENTO_SESSAO_EXPIRADA } from '../lib/api';
 import type { Sessao } from '../lib/tipos';
@@ -31,16 +31,36 @@ export function ProvedorAuth({ children }: { children: ReactNode }) {
   const { data, isLoading, refetch } = useQuery({
     queryKey: CHAVE_SESSAO,
     queryFn: async () => {
+      // Com a sessão já aberta é só uma conferência: não conta como uso do portal (a sessão parada continua expirando)
+      const passiva = !!qc.getQueryData(CHAVE_SESSAO);
       try {
-        return await api.get<Sessao>('/auth/me');
+        return await api.get<Sessao>('/auth/me', { passiva });
       } catch (e) {
-        if (e instanceof ErroApi && e.status === 401) return null;
+        if (e instanceof ErroApi && e.status === 401) {
+          // Expirou com a tela aberta: vai ao login com o aviso de sessão expirada, como nas outras consultas
+          if (qc.getQueryData(CHAVE_SESSAO)) window.dispatchEvent(new CustomEvent(EVENTO_SESSAO_EXPIRADA, { detail: e.codigo }));
+          return null;
+        }
         throw e;
       }
     },
     staleTime: 60_000,
     retry: false,
+    // D407 (E-32) — cliente: o acesso aprovado (ou retirado) pelo escritório aparece sem recarregar, no ritmo do sino
+    refetchInterval: (q) => (q.state.data?.usuario.tipo === 'EXTERNO' && !q.state.data.mfaPendente ? 60_000 : false),
+    refetchIntervalInBackground: false,
   });
+
+  // Mudaram as empresas do cliente: a lista de pedidos de acesso, o sino e as telas da empresa são buscados de novo
+  const acessos = data?.usuario.tipo === 'EXTERNO' ? `${data.usuario.id}|${data.empresas.map((e) => `${e.id}:${e.perfis.join('+')}`).join(',')}` : null;
+  const acessosAntes = useRef<string | null>(null);
+  useEffect(() => {
+    const antes = acessosAntes.current;
+    acessosAntes.current = acessos;
+    if (!antes || !acessos || antes === acessos || antes.split('|')[0] !== acessos.split('|')[0]) return;
+    void qc.invalidateQueries({ queryKey: ['cliente'] });
+    void qc.invalidateQueries({ queryKey: ['notificacoes'] });
+  }, [acessos, qc]);
 
   const [sessaoExpirada, setSessaoExpirada] = useState(false);
   useEffect(() => {
@@ -58,6 +78,8 @@ export function ProvedorAuth({ children }: { children: ReactNode }) {
   const [destinoSaida, setDestinoSaida] = useState<string | null>(null);
   const sair = useCallback(async (destino?: string) => {
     await api.post('/auth/logout').catch(() => undefined);
+    // Uma conferência da sessão ainda em andamento não pode trazer de volta a sessão encerrada
+    await qc.cancelQueries({ queryKey: CHAVE_SESSAO });
     setDestinoSaida(destino ?? null);
     // A próxima entrada nesta aba volta a mostrar as notificações não lidas
     esquecerAvisosAoEntrar();

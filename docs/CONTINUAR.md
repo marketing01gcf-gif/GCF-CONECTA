@@ -57,22 +57,18 @@ O Dev 1 cuida das **funcionalidades** da área do cliente. O acabamento visual (
 | Item | Situação | Ramo |
 |---|---|---|
 | 1. Início novo do cliente (D400 a D402) | Pronto, esperando pull request | `cliente/inicio` |
-| 2. PWA | Não começou | — |
+| 2. Correções da auditoria: A-15, E-32, GN12, B-5 e DN3 (D403 a D407) | Pronto, esperando pull request | `cliente/inicio` |
+| 3. PWA | Não começou | — |
 
 As peças do ramo `wip-cliente-10-12` (seção 2, item 3) já foram aproveitadas aqui, adaptadas ao visual e às regras de hoje. O ramo antigo não precisa mais ser usado.
 
-**Achados da auditoria que o cliente ainda sente** (conferidos no código em 18/12/2026; o responsável escolhe quais entram):
+**Achados da auditoria que o cliente ainda sente** (conferidos no código em 18/12/2026):
 
 | Achado | O que acontece hoje |
 |---|---|
 | B-17 | Depois de pedir uma nova guia, a rotina continua em "Depende de você" |
 | GN6 | Pagamento recusado com a guia já vencida: a tela pede para informar de novo e também para solicitar outra guia |
 | B-12 | Pedir nova guia para uma guia já substituída responde que ela "ainda pode ser usada" |
-| A-15 | O aviso de documento abre Documentos na competência mais recente, não na do pedido |
-| E-32 | O acesso aprovado só aparece depois de recarregar a página |
-| GN12 | Baixar uma guia cancelada fala em falta de permissão, e não em cancelamento |
-| B-5 | Confirmar o recebimento em dobro responde com uma mensagem técnica |
-| DN3 | A resposta de Documentos ainda traz o nome dos comprovantes de pagamento para o perfil Administrativo (a tela não mostra mais) |
 | E-18 | Aviso aberto pelo sino não pode mais ser confirmado (espera decisão) |
 | B-16 | "Encerrar sem nova guia" não avisa o cliente; a resposta aparece em Documentos › Guias |
 
