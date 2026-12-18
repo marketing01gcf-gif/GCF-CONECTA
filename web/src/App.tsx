@@ -5,7 +5,6 @@ import { EVENTO_SESSAO_EXPIRADA } from './lib/api';
 import { destinoAposLogin, rotaLoginPara } from '@shared/dominio';
 import { PaginaErro, TelaCarregamento } from './components/TelasSistema';
 import { SemAcesso } from './components/SemAcesso';
-import { usePerfilGestor } from './components/verMais';
 import { Layout } from './components/layout/Layout';
 import { Login } from './pages/auth/Login';
 import { Cadastro } from './pages/auth/Cadastro';
@@ -69,16 +68,13 @@ function Privada({ children }: { children: ReactNode }) {
 }
 
 /**
- * Só a equipe; com `cap`, só quem tem a capacidade (o servidor também bloqueia) — sem ela, volta à tela inicial.
- * D321 — o Gestor, em vez de voltar, vê a página "sem acesso". `capGestor` é a mesma trava só para ele: nas telas de
- * operação, o Fiscal continua como antes.
+ * Só a equipe; com `cap`, só quem tem a capacidade (o servidor também bloqueia). Sem ela, a página "sem acesso": nasceu
+ * para o Gestor (D321) e, desde a D604, vale para todos os perfis.
  */
-function SomenteInterno({ children, cap, capGestor }: { children: ReactNode; cap?: string; capGestor?: string }) {
+function SomenteInterno({ children, cap }: { children: ReactNode; cap?: string }) {
   const { sessao, tem } = useAuth();
-  const gestor = usePerfilGestor();
   if (sessao?.usuario.tipo !== 'INTERNO') return <Navigate to="/" replace />;
-  if (gestor && ((cap && !tem(cap)) || (capGestor && !tem(capGestor)))) return <SemAcesso />;
-  if (cap && !tem(cap)) return <Navigate to="/interno" replace />;
+  if (cap && !tem(cap)) return <SemAcesso />;
   return <>{children}</>;
 }
 
@@ -88,7 +84,7 @@ function SomenteCliente({ children }: { children: ReactNode }) {
 }
 
 /**
- * Tela inicial da equipe: o Fiscal começa por "Minha carteira"; Gestor e Administrador, por "Gestão do escritório".
+ * Tela inicial da equipe: o Fiscal começa por "Minhas atividades"; Gestor, Supervisor e Administrador, por "Gestão do escritório".
  * Endereço antigo do painel com filtros (/interno?competencia=…, inclusive em notificações já enviadas) → /interno/painel.
  */
 function InicioInterno() {
@@ -187,36 +183,36 @@ export function App() {
             <Route path="/interno" element={<SomenteInterno><InicioInterno /></SomenteInterno>} />
             <Route path="/interno/painel" element={<SomenteInterno><Painel /></SomenteInterno>} />
             <Route path="/interno/gestao" element={<SomenteInterno><VisaoGeral /></SomenteInterno>} />
-            <Route path="/interno/minha-carteira" element={<SomenteInterno capGestor="rotina.alterarStatus"><MinhaCarteira /></SomenteInterno>} />
+            <Route path="/interno/minha-carteira" element={<SomenteInterno cap="rotina.alterarStatus"><MinhaCarteira /></SomenteInterno>} />
             <Route path="/interno/visao-geral" element={<SomenteInterno><Redirecionar para="/interno/gestao" /></SomenteInterno>} />
             <Route path="/interno/rotinas/:id" element={<SomenteInterno><RotinaExecucao /></SomenteInterno>} />
-            <Route path="/interno/documentos" element={<SomenteInterno capGestor="documento.analisar"><FilaDocumentos /></SomenteInterno>} />
-            <Route path="/interno/divergencias" element={<SomenteInterno capGestor="divergencia.resolver"><Divergencias /></SomenteInterno>} />
-            <Route path="/interno/conferencia" element={<SomenteInterno capGestor="conferencia.operar"><ConferenciaTela /></SomenteInterno>} />
-            <Route path="/interno/conferencia/guias" element={<SomenteInterno capGestor="conferencia.operar"><Redirecionar para="/interno/conferencia" extra={{ aba: 'guias' }} /></SomenteInterno>} />
+            <Route path="/interno/documentos" element={<SomenteInterno cap="documento.analisar"><FilaDocumentos /></SomenteInterno>} />
+            <Route path="/interno/divergencias" element={<SomenteInterno cap="divergencia.resolver"><Divergencias /></SomenteInterno>} />
+            <Route path="/interno/conferencia" element={<SomenteInterno cap="conferencia.operar"><ConferenciaTela /></SomenteInterno>} />
+            <Route path="/interno/conferencia/guias" element={<SomenteInterno cap="conferencia.operar"><Redirecionar para="/interno/conferencia" extra={{ aba: 'guias' }} /></SomenteInterno>} />
             <Route path="/interno/importar" element={<SomenteInterno><Importar /></SomenteInterno>} />
-            <Route path="/interno/documentos/importar" element={<SomenteInterno capGestor="lote.importar"><Redirecionar para="/interno/importar" extra={{ aba: 'documentos' }} /></SomenteInterno>} />
-            <Route path="/interno/demandas/importar" element={<SomenteInterno capGestor="demanda.importar"><Redirecionar para="/interno/importar" extra={{ aba: 'demandas' }} /></SomenteInterno>} />
-            <Route path="/interno/movimento/importar" element={<SomenteInterno capGestor="demanda.importar"><Redirecionar para="/interno/importar" extra={{ aba: 'sem-movimento' }} /></SomenteInterno>} />
-            <Route path="/interno/empresas/importar" element={<SomenteInterno><Redirecionar para="/interno/importar" extra={{ aba: 'empresas' }} /></SomenteInterno>} />
-            <Route path="/interno/padroes-documento" element={<SomenteInterno capGestor="lote.importar"><PadroesDocumento /></SomenteInterno>} />
+            <Route path="/interno/documentos/importar" element={<SomenteInterno cap="lote.importar"><Redirecionar para="/interno/importar" extra={{ aba: 'documentos' }} /></SomenteInterno>} />
+            <Route path="/interno/demandas/importar" element={<SomenteInterno cap="demanda.importar"><Redirecionar para="/interno/importar" extra={{ aba: 'demandas' }} /></SomenteInterno>} />
+            <Route path="/interno/movimento/importar" element={<SomenteInterno cap="demanda.importar"><Redirecionar para="/interno/importar" extra={{ aba: 'sem-movimento' }} /></SomenteInterno>} />
+            <Route path="/interno/empresas/importar" element={<SomenteInterno cap="empresa.importar"><Redirecionar para="/interno/importar" extra={{ aba: 'empresas' }} /></SomenteInterno>} />
+            <Route path="/interno/padroes-documento" element={<SomenteInterno cap="lote.importar"><PadroesDocumento /></SomenteInterno>} />
             <Route path="/interno/calendario" element={<SomenteInterno><CalendarioInterno /></SomenteInterno>} />
-            <Route path="/interno/indicadores" element={<SomenteInterno><Indicadores /></SomenteInterno>} />
-            <Route path="/interno/parcelamentos" element={<SomenteInterno capGestor="config.gerenciar"><ParcelamentosEmBreve /></SomenteInterno>} />
-            <Route path="/interno/monitor-consistencia" element={<SomenteInterno capGestor="config.gerenciar"><MonitorConsistenciaEmBreve /></SomenteInterno>} />
-            <Route path="/interno/rotinas" element={<SomenteInterno capGestor="rotina.configurar"><ConfigRotinas /></SomenteInterno>} />
+            <Route path="/interno/indicadores" element={<SomenteInterno cap="indicadores.visualizar"><Indicadores /></SomenteInterno>} />
+            <Route path="/interno/parcelamentos" element={<SomenteInterno cap="config.gerenciar"><ParcelamentosEmBreve /></SomenteInterno>} />
+            <Route path="/interno/monitor-consistencia" element={<SomenteInterno cap="config.gerenciar"><MonitorConsistenciaEmBreve /></SomenteInterno>} />
+            <Route path="/interno/rotinas" element={<SomenteInterno cap="rotina.configurar"><ConfigRotinas /></SomenteInterno>} />
             <Route path="/interno/tipos-documento" element={<SomenteInterno cap="rotina.configurar"><TiposDocumento /></SomenteInterno>} />
-            <Route path="/interno/competencias" element={<SomenteInterno capGestor="competencia.abrir"><Competencias /></SomenteInterno>} />
+            <Route path="/interno/competencias" element={<SomenteInterno cap="competencia.abrir"><Competencias /></SomenteInterno>} />
             <Route path="/interno/empresas" element={<SomenteInterno><Empresas /></SomenteInterno>} />
             <Route path="/interno/empresas/:id" element={<SomenteInterno><EmpresaFicha /></SomenteInterno>} />
             <Route path="/interno/grupos" element={<SomenteInterno><Grupos /></SomenteInterno>} />
             <Route path="/interno/grupos/:id" element={<SomenteInterno><GrupoFicha /></SomenteInterno>} />
             <Route path="/interno/vinculos" element={<SomenteInterno cap="vinculo.visualizar"><Vinculos /></SomenteInterno>} />
             <Route path="/interno/usuarios" element={<SomenteInterno cap="usuario.visualizar"><Usuarios /></SomenteInterno>} />
-            <Route path="/interno/auditoria" element={<SomenteInterno><Auditoria /></SomenteInterno>} />
-            <Route path="/interno/configuracoes" element={<SomenteInterno capGestor="config.gerenciar"><Configuracoes /></SomenteInterno>} />
-            <Route path="/saude" element={<SomenteInterno capGestor="sistema.saude"><Saude /></SomenteInterno>} />
-            <Route path="/interno/feriados" element={<SomenteInterno capGestor="config.gerenciar"><Feriados /></SomenteInterno>} />
+            <Route path="/interno/auditoria" element={<SomenteInterno cap="auditoria.visualizar"><Auditoria /></SomenteInterno>} />
+            <Route path="/interno/configuracoes" element={<SomenteInterno cap="config.gerenciar"><Configuracoes /></SomenteInterno>} />
+            <Route path="/saude" element={<SomenteInterno cap="sistema.saude"><Saude /></SomenteInterno>} />
+            <Route path="/interno/feriados" element={<SomenteInterno cap="config.gerenciar"><Feriados /></SomenteInterno>} />
             <Route path="*" element={<NaoEncontrada />} />
           </Route>
         </Routes>

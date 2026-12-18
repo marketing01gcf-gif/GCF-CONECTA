@@ -665,6 +665,8 @@ async function main() {
   // ─── Equipe GCF ───
   const admin = await usuario('admin@gcf.local', 'Administrador GCF', 'INTERNO', 'ADMIN', '98999990000');
   const gestor = await usuario('gestor@gcf.local', 'Gabriela Gestora', 'INTERNO', 'GESTOR', '98999990001');
+  // D602 — Supervisor do fiscal: trabalha em todas as carteiras, sem ser responsável por nenhuma
+  const supervisor = await usuario('supervisor@gcf.local', 'Sílvia Supervisora', 'INTERNO', 'SUPERVISOR', '98999990004');
   const ana = await usuario('fiscal1@gcf.local', 'Ana Fiscal', 'INTERNO', 'FISCAL', '98999990002');
   const bruno = await usuario('fiscal2@gcf.local', 'Bruno Fiscal', 'INTERNO', 'FISCAL', '98999990003');
   const fiscais = [ana, bruno];
@@ -924,7 +926,8 @@ async function main() {
   console.log(`\nSenha de TODOS os usuários de demonstração: ${SENHA_DEMO}`);
   console.table([
     { perfil: 'Administrador do sistema', email: admin.email },
-    { perfil: 'Gestor/Supervisor', email: gestor.email },
+    { perfil: 'Gestor (só consulta)', email: gestor.email },
+    { perfil: 'Supervisor do fiscal (todas as carteiras)', email: supervisor.email },
     { perfil: 'Fiscal (carteira: Alfa, Beta...)', email: ana.email },
     { perfil: 'Fiscal (carteira: Gama, Delta...)', email: bruno.email },
     { perfil: 'Cliente — Administrador do grupo', email: carlos.email },

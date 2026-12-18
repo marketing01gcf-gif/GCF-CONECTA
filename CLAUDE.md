@@ -1,6 +1,6 @@
 # CLAUDE.md — GCF Conecta (Portal de Acompanhamento Fiscal)
 
-Portal do Grupo Conceito Fiscal. O cliente acompanha as rotinas fiscais de cada CNPJ, envia documentos e recebe guias; a equipe controla prazos e publica as entregas. Quem trabalha nas rotinas é o Fiscal (só a própria carteira) e o Administrador; o Gestor acompanha e decide, sem operar (D319, `docs/PERFIL_GESTOR.md`).
+Portal do Grupo Conceito Fiscal. O cliente acompanha as rotinas fiscais de cada CNPJ, envia documentos e recebe guias; a equipe controla prazos e publica as entregas. Quem trabalha nas rotinas é o Fiscal (só a própria carteira), o Supervisor (todas as carteiras) e o Administrador; o Gestor só consulta, e empresas e grupos são só do Administrador (D600–D605, `docs/PERFIL_GESTOR.md`).
 
 Stack: Express 5 + TypeScript, Prisma 6 (SQLite), React 19 + Vite + Tailwind 4, Vitest + Supertest e Playwright.
 
@@ -8,7 +8,7 @@ Antes de começar, leia:
 - @docs/DIVISAO.md: quem faz o quê, o que é parte comum e como usar os ramos;
 - @docs/MEMORIA.md: contexto, perfis e o porquê das decisões;
 - [`docs/CONTINUAR.md`](docs/CONTINUAR.md): estado atual, pendências e comandos;
-- [`DECISOES.md`](DECISOES.md): decisões numeradas, usadas até a **D358**; para número novo, use a faixa da sua área em `docs/DIVISAO.md`;
+- [`DECISOES.md`](DECISOES.md): decisões numeradas: todas até a **D358** e, por área, **D600 a D605**; para número novo, use a faixa da sua área em `docs/DIVISAO.md`;
 - [`README.md`](README.md).
 
 ## Regras invioláveis
@@ -62,7 +62,7 @@ O repositório oficial é `https://github.com/marketing01gcf-gif/GCF-CONECTA`, u
 - **Por bloco:**
   1. implementar;
   2. vitest do bloco;
-  3. cenários e2e novos em `e2e/NN-*.spec.ts`, com prints numerados (o último usado é o 456);
+  3. cenários e2e novos em `e2e/NN-*.spec.ts`, com prints numerados (o último usado é o 468);
   4. atualizar `DECISOES.md`, `README.md`, `docs/API.md` e `docs/ROTEIRO_VERIFICACAO.md`.
 - **Ao fim:** `npm run typecheck`, `npm test`, `npm run e2e`, `npm run contraste` e `npm run pacote`.
 - **Bancos e logs de teste:**

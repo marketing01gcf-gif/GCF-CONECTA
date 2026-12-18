@@ -46,7 +46,6 @@ for (const tela of TELAS) {
         ['02-painel', '/interno/painel'],
         ['03-empresas', '/interno/empresas'],
         ['04-sem-acesso', '/interno/conferencia'], // D321: as telas de operação saíram do gestor
-        ['09-importar-empresas', '/interno/importar?aba=empresas'],
         ['10-notificacoes', '/notificacoes'],
         ['11-rotina', `/interno/rotinas/${rotinaId}`],
         ['12-empresa', `/interno/empresas/${empresaId}`],

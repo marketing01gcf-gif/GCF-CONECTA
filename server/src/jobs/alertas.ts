@@ -138,7 +138,7 @@ export async function executarAlertasDiarios(dataHoje: Date = hoje()) {
   // ── Equipe: rotinas atrasadas (avisa uma vez por rotina; gestores recebem o consolidado) ──
   const atrasadas = await prisma.rotinaCompetencia.findMany({ where: filtroAtrasadas(undefined, dataHoje), include: incluir });
   const atr: Agrupado = new Map();
-  const gestores = await usuariosInternosComCapacidade('carteira.redistribuir');
+  const gestores = await usuariosInternosComCapacidade('aviso.escritorio');
   for (const r of atrasadas) {
     if (!(await marcarSeNovo(`atrasada:${r.id}`))) continue;
     resultado.atrasadas++;

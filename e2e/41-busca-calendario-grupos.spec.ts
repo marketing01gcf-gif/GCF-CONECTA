@@ -296,7 +296,7 @@ test.describe.serial('Grupo pelo número, competências, telefone e responsável
   });
 
   test('telefone: máscara, validação e a ficha da empresa', async ({ page }) => {
-    await entrar(page, GESTOR);
+    await entrar(page, 'admin@gcf.local'); // D605: o cadastro é do Administrador
     await page.goto('/interno/empresas?busca=Pet Shop');
     await page.getByRole('link', { name: 'Pet Shop Amigo Fiel' }).first().click();
     await page.getByRole('button', { name: 'Editar' }).first().click();

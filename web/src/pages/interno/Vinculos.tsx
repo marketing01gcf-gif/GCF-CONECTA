@@ -36,6 +36,8 @@ export function Vinculos() {
   const [pagina, setPagina] = useState(1);
   const [acao, setAcao] = useState<{ tipo: 'aprovar' | 'recusar' | 'revogar'; v: VinculoInterno } | null>(null);
   const { tem } = useAuth();
+  // D601 — a Gestora só consulta: sem a coluna de ações, e com o texto do que ela pode fazer
+  const age = tem('vinculo.aprovar') || tem('vinculo.revogar') || tem('usuario.redefinirSenha');
   const qc = useQueryClient();
   const toast = useToast();
   // 8.4 — aprovação em um clique (perfil Responsável) quando o e-mail confere com o cadastro
@@ -55,7 +57,7 @@ export function Vinculos() {
 
   return (
     <>
-      <CabecalhoPagina titulo="Acessos de clientes" subtitulo="Aprove solicitações de acesso, gere convites e revogue acessos." />
+      <CabecalhoPagina titulo="Acessos de clientes" subtitulo={age ? 'Aprove solicitações de acesso, gere convites e revogue acessos.' : 'Quem acessa cada empresa. Aprovar e revogar é com o Administrador.'} />
       <Abas
         abas={[
           { id: 'SOLICITADO', rotulo: 'Solicitações pendentes' },
@@ -97,7 +99,7 @@ export function Vinculos() {
                     <th>Situação</th>
                     <th>Origem</th>
                     <th>Data</th>
-                    <th className="text-right">Ações</th>
+                    {age && <th className="text-right">Ações</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-borda">
@@ -130,53 +132,55 @@ export function Vinculos() {
                       </td>
                       <td className="text-xs">{ROTULO_ORIGEM_VINCULO[v.origem]}</td>
                       <td className="text-xs whitespace-nowrap">{formatarDataHora(v.criadoEm)}</td>
-                      <td>
-                        <div className="flex flex-wrap justify-end gap-1">
-                          {v.status === 'SOLICITADO' && tem('vinculo.aprovar') && (
-                            <>
-                              {v.emailConfere && v.empresa && (
+                      {age && (
+                        <td>
+                          <div className="flex flex-wrap justify-end gap-1">
+                            {v.status === 'SOLICITADO' && tem('vinculo.aprovar') && (
+                              <>
+                                {v.emailConfere && v.empresa && (
+                                  <Botao
+                                    tamanho="sm"
+                                    variante="sucesso"
+                                    icone={<Check className="h-3.5 w-3.5" />}
+                                    carregando={umClique.isPending && umClique.variables?.id === v.id}
+                                    disabled={umClique.isPending}
+                                    onClick={() => umClique.mutate(v)}
+                                    data-testid="aprovar-um-clique"
+                                    className="whitespace-nowrap"
+                                  >
+                                    Aprovar como Responsável
+                                  </Botao>
+                                )}
                                 <Botao
                                   tamanho="sm"
-                                  variante="sucesso"
-                                  icone={<Check className="h-3.5 w-3.5" />}
-                                  carregando={umClique.isPending && umClique.variables?.id === v.id}
-                                  disabled={umClique.isPending}
-                                  onClick={() => umClique.mutate(v)}
-                                  data-testid="aprovar-um-clique"
+                                  variante={v.emailConfere ? 'secundario' : 'sucesso'}
+                                  icone={v.emailConfere ? undefined : <Check className="h-3.5 w-3.5" />}
+                                  onClick={() => setAcao({ tipo: 'aprovar', v })}
                                   className="whitespace-nowrap"
+                                  title={v.emailConfere ? 'Aprovar com outro perfil' : undefined}
                                 >
-                                  Aprovar como Responsável
+                                  {v.emailConfere ? 'Outro perfil' : 'Aprovar'}
                                 </Botao>
-                              )}
-                              <Botao
-                                tamanho="sm"
-                                variante={v.emailConfere ? 'secundario' : 'sucesso'}
-                                icone={v.emailConfere ? undefined : <Check className="h-3.5 w-3.5" />}
-                                onClick={() => setAcao({ tipo: 'aprovar', v })}
-                                className="whitespace-nowrap"
-                                title={v.emailConfere ? 'Aprovar com outro perfil' : undefined}
-                              >
-                                {v.emailConfere ? 'Outro perfil' : 'Aprovar'}
+                                <Botao tamanho="sm" variante="secundario" icone={<X className="h-3.5 w-3.5" />} onClick={() => setAcao({ tipo: 'recusar', v })}>
+                                  Recusar
+                                </Botao>
+                              </>
+                            )}
+                            {v.status === 'APROVADO' && tem('vinculo.aprovar') && (
+                              <Botao tamanho="sm" variante="secundario" onClick={() => setAcao({ tipo: 'aprovar', v })}>
+                                Alterar perfil
                               </Botao>
-                              <Botao tamanho="sm" variante="secundario" icone={<X className="h-3.5 w-3.5" />} onClick={() => setAcao({ tipo: 'recusar', v })}>
-                                Recusar
+                            )}
+                            {v.status === 'APROVADO' && tem('vinculo.revogar') && (
+                              <Botao tamanho="sm" variante="perigo" onClick={() => setAcao({ tipo: 'revogar', v })}>
+                                Revogar
                               </Botao>
-                            </>
-                          )}
-                          {v.status === 'APROVADO' && tem('vinculo.aprovar') && (
-                            <Botao tamanho="sm" variante="secundario" onClick={() => setAcao({ tipo: 'aprovar', v })}>
-                              Alterar perfil
-                            </Botao>
-                          )}
-                          {v.status === 'APROVADO' && tem('vinculo.revogar') && (
-                            <Botao tamanho="sm" variante="perigo" onClick={() => setAcao({ tipo: 'revogar', v })}>
-                              Revogar
-                            </Botao>
-                          )}
-                          {/* Item 2 — o e-mail pode estar desligado: o escritório define uma senha temporária */}
-                          <BotaoRedefinirSenha usuario={{ ...v.usuario, tipo: 'EXTERNO' }} />
-                        </div>
-                      </td>
+                            )}
+                            {/* Item 2 — o e-mail pode estar desligado: o escritório define uma senha temporária */}
+                            <BotaoRedefinirSenha usuario={{ ...v.usuario, tipo: 'EXTERNO' }} />
+                          </div>
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>

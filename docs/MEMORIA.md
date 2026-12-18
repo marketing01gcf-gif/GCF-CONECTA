@@ -88,8 +88,9 @@
 | Perfil | Pode | Não pode |
 |---|---|---|
 | Administrador | Tudo (operar, configurar, importar, usuários, acessos) | — |
-| Gestor (gestora) | Consultar o escritório todo; editar dados cadastrais | Operar rotinas, analisar documentos, conferir guias, mexer nas rotinas da empresa (D353) |
-| Fiscal | Trabalhar as rotinas da própria carteira | Outra carteira (404), administração |
+| Gestor (gestora) | Consultar o escritório todo, **só leitura** (D601) | Gravar qualquer coisa: cadastro, carteiras, senhas, rotinas, documentos, guias |
+| Supervisor do fiscal (novo, 18/12) | O trabalho do Fiscal em todas as carteiras; configurar as rotinas das empresas; ver a Gestão; adicionar usuário do perfil Fiscal (D602, D603) | Cadastrar empresas e grupos, distribuir carteiras, criar outros perfis, configurações |
+| Fiscal | Trabalhar as rotinas da própria carteira | Outra carteira (404), cadastros e configurações |
 | Cliente: Admin do grupo | Tudo do cliente em todas as empresas do grupo | Empresa fora do grupo |
 | Cliente: Responsável | Tudo do cliente na empresa | — |
 | Cliente: Financeiro | Guias, confirmar recebimento, informar pagamento | Documentos |
@@ -164,7 +165,7 @@ Até a D358, todos os números já foram usados. Para assunto novo, ver as faixa
    - **5 dias corridos após o vencimento**, numa constante única (`DIAS_PRAZO_COMPROVANTE` em `shared/guias.ts`, já existe).
    - Cliente vê "Envie o comprovante até DD/MM"; depois do prazo, "Comprovante atrasado" para cliente e fiscal; filtros/contadores do fiscal e da gestora (só consulta); lembrete perto do fim do prazo.
 3. **Prazo do pedido de documento (A-9)** — *na fila, D351*: vale o prazo do pedido; sem prazo, a data da rotina; mesma regra em todas as telas e avisos.
-4. **Só o Administrador mexe nas rotinas da empresa (DN2 + complemento B)** — *em código, WIP, D353*: criar/remover/alterar rotinas, datas e "Aplicar nas rotinas abertas" só o Admin (gestor: 403 e controles escondidos). O T.I. é o administrador.
+4. **Só o Administrador mexe nas rotinas da empresa (DN2 + complemento B)** — *em código, D353; desde 18/12 o Supervisor também pode (D602)*: criar/remover/alterar rotinas, datas e "Aplicar nas rotinas abertas" só o Admin (gestor: 403 e controles escondidos). O T.I. é o administrador.
 5. **Aceitar × pedir complemento ao mesmo tempo (A-1)** — *na fila, D352*: só a primeira vale; a segunda recebe 409 "Este documento já foi analisado por <nome>"; atualização condicional; clique duplo = uma linha na auditoria.
 6. **Empresa e grupo (D-25)** — *na fila, D354*: no cadastro, campo "Grupo" com 3 opções — "Adicionar a um grupo existente" (G + número), "Criar novo grupo", "Empresa solitária". Ao pôr num grupo com usuários do cliente, confirmar "Estas pessoas passarão a ver esta empresa: <lista>". Regra no serviço (a importação futura vai usar). O T.I. vai **importar todas as empresas com o grupo e os tipos de documento de cada uma**.
 7. **Números de atalho** — *na fila, D355*: contam todas as competências; o link abre o Painel com "Todas" (inclui o V2).
@@ -178,7 +179,6 @@ Até a D358, todos os números já foram usados. Para assunto novo, ver as faixa
 
 - Aviso aberto pelo sino nunca mais pode ser confirmado (E-18): opção A "Li e estou ciente" na tela Notificações (sugerida) ou B.
 - Construtora Lençóis (documentos pelo portal desligados) pode "Enviar outro documento"?
-- A gestora tem carteira própria?
 - O cliente recebe aviso quando o documento é aceito (A-8)?
 - Ordem da análise: hoje "quem espera há mais tempo primeiro"; alternativa: por empresa.
 - Parcelamento: extrato ou termo? acompanhar parcelas? uma rotina por modalidade?

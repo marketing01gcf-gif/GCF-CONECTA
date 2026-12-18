@@ -88,9 +88,15 @@ export function BarraInferior({
     itens.push(notificacoes);
   } else if (perfilInterno === 'GESTOR') {
     if (tem('painel.visualizar')) itens.push({ id: 'gestao', para: '/interno/gestao', rotulo: 'Gestão', icone: <LayoutDashboard className={i} />, ativo: em(TELAS_DA_GESTAO) });
-    if (tem('empresa.visualizar')) itens.push({ id: 'empresas', para: '/interno/empresas', rotulo: 'Empresas', icone: <Building2 className={i} />, ativo: em(/^\/interno\/(empresas|grupos|importar)(\/|$)/) });
+    if (tem('empresa.visualizar')) itens.push({ id: 'empresas', para: '/interno/empresas', rotulo: 'Empresas', icone: <Building2 className={i} />, ativo: em(/^\/interno\/(empresas|grupos)(\/|$)/) });
     if (tem('calendario.visualizar')) itens.push({ id: 'calendario', para: '/interno/calendario', rotulo: 'Calendário', icone: <CalendarDays className={i} />, ativo: em(/^\/interno\/calendario/) });
     if (tem('indicadores.visualizar')) itens.push({ id: 'indicadores', para: '/interno/indicadores', rotulo: 'Indicadores', icone: <LineChart className={i} />, ativo: em(/^\/interno\/indicadores/) });
+  } else if (perfilInterno === 'SUPERVISOR') {
+    // D602 — como a do Fiscal, com a Gestão no lugar do Importar (que fica na folha do "Menu")
+    itens.push({ id: 'hoje', para: '/interno/minha-carteira', rotulo: 'Hoje', icone: <CalendarCheck className={i} />, ativo: em(/^\/interno\/minha-carteira/) });
+    if (tem('painel.visualizar')) itens.push({ id: 'painel', para: '/interno/painel', rotulo: 'Painel', icone: <Gauge className={i} />, ativo: em(/^\/interno\/(painel|rotinas\/[^/]+)/) });
+    if (tem('painel.visualizar')) itens.push({ id: 'gestao', para: '/interno/gestao', rotulo: 'Gestão', icone: <LayoutDashboard className={i} />, ativo: em(/^\/interno\/gestao/) });
+    itens.push(notificacoes);
   } else {
     if (tem('painel.visualizar')) itens.push({ id: 'gestao', para: '/interno/gestao', rotulo: 'Gestão', icone: <LayoutDashboard className={i} />, ativo: em(/^\/interno\/gestao/) });
     if (tem('painel.visualizar')) itens.push({ id: 'painel', para: '/interno/painel', rotulo: 'Painel', icone: <Gauge className={i} />, ativo: em(/^\/interno\/(painel|rotinas\/[^/]+)/) });

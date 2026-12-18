@@ -19,9 +19,13 @@ rotasVisaoGeral.get('/visao-geral', requireCap('painel.visualizar'), async (req,
   res.json(await visaoGeral(req.auth!.usuario.id, { visualizaTudo: caps.has('carteira.visualizarTudo'), gestao: caps.has('indicadores.visualizar') }, f));
 });
 
-/** "Minha carteira — o que fazer hoje": sempre só a carteira de quem pede (tela inicial do Fiscal; o Gestor não tem carteira, D324). */
+/**
+ * "Minhas atividades — o que fazer hoje": só a carteira de quem pede (tela inicial do Fiscal; o Gestor não tem carteira, D324).
+ * D602 — `todas=true` junta todas as carteiras, para quem trabalha em todas (Supervisor); do Fiscal, o pedido é ignorado.
+ */
 rotasVisaoGeral.get('/minha-carteira', requireCap('rotina.alterarStatus'), async (req, res) => {
-  res.json(await minhaCarteira(req.auth!.usuario.id));
+  const { todas } = validar(z.object({ todas: zBoolQuery }), req.query);
+  res.json(await minhaCarteira(req.auth!.usuario.id, !!todas && req.auth!.capacidades.has('carteira.visualizarTudo')));
 });
 
 /**

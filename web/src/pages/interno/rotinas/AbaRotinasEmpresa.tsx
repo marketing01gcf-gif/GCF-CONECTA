@@ -28,7 +28,7 @@ export function AbaRotinasEmpresa({ empresaId }: { empresaId: string; regime: st
   const [editando, setEditando] = useState<RotinaEmpresa | 'nova' | null>(null);
   const [docs, setDocs] = useState<RotinaEmpresa | null>(null);
   const { data, isLoading } = useQuery({ queryKey: ['interno', 'empresa', empresaId, 'rotinas'], queryFn: () => api.get<RotinaEmpresa[]>(`/interno/empresas/${empresaId}/rotinas`) });
-  // D353 — só o Administrador cria, remove ou altera as rotinas da empresa; o Gestor (e o Fiscal) só consultam
+  // D353 e D602 — o Administrador e o Supervisor criam, removem ou alteram as rotinas da empresa; o Gestor e o Fiscal só consultam
   const pode = tem('empresa.configurarRotinas');
 
   if (isLoading) return <Carregando />;
@@ -37,7 +37,7 @@ export function AbaRotinasEmpresa({ empresaId }: { empresaId: string; regime: st
       <Cartao titulo="Rotinas aplicáveis a esta empresa" semPadding acoes={pode && <Botao tamanho="sm" icone={<Plus className="h-4 w-4" />} onClick={() => setEditando('nova')}>Adicionar rotina</Botao>}>
         {!pode && (
           <p className="border-b border-borda px-4 py-2 text-xs text-texto-secundario" data-testid="rotinas-so-consulta">
-            Só consulta: quem cria, remove ou altera as rotinas e os documentos exigidos desta empresa é o Administrador.
+            Só consulta: quem cria, remove ou altera as rotinas e os documentos exigidos desta empresa é o Supervisor ou o Administrador.
           </p>
         )}
         {(data ?? []).length === 0 ? (

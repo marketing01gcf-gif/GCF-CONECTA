@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Building2, ChevronDown, FileUp, Plus, Users2 } from 'lucide-react';
+import { Building2, ChevronDown, Plus, Users2 } from 'lucide-react';
 import { api, mensagemErro, qs } from '../../lib/api';
 import { useBuscaNaUrl } from '../../lib/buscaNaUrl';
 import { useAuth } from '../../auth/AuthContext';
@@ -15,7 +15,7 @@ import type { LinhaPainel } from '../../lib/tiposRotinas';
 import { ListaEmpresas, type EmpresaDaLista } from '../../components/listaEmpresas';
 import { Alerta, Badge, Botao, cx, CabecalhoPagina, Campo, CampoSelect, CampoTexto, Carregando, Checkbox, EstadoErro, EstadoVazio, MenuMaisAcoes, Modal, Paginacao, PainelFiltros, TabelaResponsiva, useToast } from '../../components/ui';
 import { OpcoesEquipe } from '../../components/opcoesEquipe';
-import { useGestao, usePerfilGestor } from '../../components/verMais';
+import { useGestao } from '../../components/verMais';
 import { BuscaEmpresas } from '../../components/busca';
 import { SiglaGrupo } from '../../components/grupo';
 import { FiltroResponsavel, nomeDoResponsavel, useEmpresasPorResponsavel } from '../../components/filtroResponsavel';
@@ -123,7 +123,6 @@ export function Empresas() {
   const responsavelId = veTudo ? (sp.get('responsavelId') ?? '') : '';
   // A busca filtra a cada tecla; na gestão ela também fica na URL (D302)
   const gestao = useGestao();
-  const gestor = usePerfilGestor();
   const celular = useCelularDaEquipe();
   const [busca, setBusca] = useBuscaNaUrl(gestao);
   // "Agrupar por grupo" vem ligado; a escolha fica salva neste navegador
@@ -338,8 +337,6 @@ export function Empresas() {
               soNoCelular
               acoes={[
                 { rotulo: 'Grupos empresariais', icone: <Users2 className="h-4 w-4" />, para: '/interno/grupos' },
-                // D302 — para o Administrador, "Importar planilha" já está em Importar › Empresas; o Gestor não tem esse menu (D323)
-                ...((!gestao || gestor) && tem('empresa.gerenciar') && tem('empresa.importar') ? [{ rotulo: 'Importar planilha', icone: <FileUp className="h-4 w-4" />, para: '/interno/importar?aba=empresas' }] : []),
               ]}
             />
             {tem('empresa.gerenciar') && (
@@ -645,8 +642,8 @@ export function FormEmpresa({ empresa, aoFechar }: { empresa?: EmpresaInterna; a
   });
   // D265 — mudou a opção numa empresa já cadastrada: vale para as próximas competências; a pergunta decide as rotinas em aberto
   const mudouPedido = !!empresa && f.pedirDocumentosPortal !== (empresa.pedirDocumentosPortal ?? true);
-  // D353 (DN2) — "Aplicar nas rotinas abertas" muda a etapa das rotinas: só o Administrador vê a pergunta. Para o Gestor, a
-  // mudança vale para as próximas competências (a API recusa a aplicação com 403)
+  // D353 (DN2) — "Aplicar nas rotinas abertas" muda a etapa das rotinas: a pergunta só aparece para quem mexe nelas. Hoje
+  // quem edita o cadastro é só o Administrador (D601), que tem as duas permissões
   const podeAplicarAbertas = useAuth().tem('empresa.configurarRotinas');
   const perguntaAbertas = mudouPedido && podeAplicarAbertas;
   const [aplicarAbertas, setAplicarAbertas] = useState<'nao' | 'sim' | ''>('');

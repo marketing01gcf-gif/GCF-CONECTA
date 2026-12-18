@@ -125,8 +125,8 @@ test.describe('Bloco 9 — falhas', () => {
     }
   });
 
-  test('gestor: duplo clique em "Salvar" cadastra a empresa uma vez só', async ({ page }) => {
-    await entrar(page, 'gestor@gcf.local');
+  test('admin: duplo clique em "Salvar" cadastra a empresa uma vez só', async ({ page }) => {
+    await entrar(page, 'admin@gcf.local');
     const raiz = '556677880001';
     const cnpj = raiz + calcularDigitosCnpj(raiz);
     await page.goto('/interno/empresas');

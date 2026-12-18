@@ -76,7 +76,8 @@ O que cada bloco da atualização deixa pronto para ver nas telas (todos os dado
 | Perfil | E-mail |
 |---|---|
 | Administrador do sistema | `admin@gcf.local` |
-| Gestor/Supervisor | `gestor@gcf.local` |
+| Gestor (só consulta) | `gestor@gcf.local` |
+| Supervisor do fiscal | `supervisor@gcf.local` |
 | Fiscal — Ana (carteira Alfa, Beta...) | `fiscal1@gcf.local` |
 | Fiscal — Bruno (carteira Gama, Delta...) | `fiscal2@gcf.local` |
 | Cliente: Administrador do grupo (Alfa, Beta, Gama, Delta) | `grupo@cliente.local` |
@@ -180,7 +181,7 @@ São 56 arquivos e 450 testes (Vitest + Supertest, banco próprio). Cobrem:
 - Blocos 1–7: responsabilidade por grupo, evidência e rastreio, demandas/divergências/conferência, lote de documentos (DAS sintético), pagamentos e guia vencida, calendário preventivo e feriados, visão geral, indicadores do processo e painel do cliente por perfil;
 - Bloco 8: contraste do tema escuro (todos os pares de cor usados nas telas), a lógica do fundo de partículas das telas públicas, o nome "GCF Conecta", o login separado da equipe e do cliente, os rótulos do documento do projeto, o alerta de preferência da empresa, a regra geral da data recomendada (20/04/2027 → 16/04/2027), a reconciliação da competência (precedência, soma que fecha, "Não classificadas" com a lista e o painel com a mesma regra) e o selo "Novo" dos documentos do cliente (antes/depois de abrir a rotina, ver ou baixar; permissão `entrega.visualizar`; isolamento), a Central de documentos por perfil (Responsável, Financeiro só com "Disponibilizados pelo escritório", Administrativo só com os pedidos), o contraste do selo da logo e as três saídas do grupo dividido (manter, reorganizar, continuar mesmo assim — ver [Grupo dividido](#grupo-dividido-as-três-saídas)), a importação das guias da automação com conferência (8.8), os e-mails de contato (8.4) e o alerta de empresa sem movimento (8.11);
 - Bloco 9: a chave `ENVIO_EMAILS` nos três modos, a Saúde do sistema só para o Administrador, o registro de erros (servidor e tela, sem dados sensíveis), backup e **restauração real** num banco separado (inclusive backup corrompido e `--substituir` sem apagar nada) e os testes de falha — clique duplo e duas pessoas em publicar, disponibilizar, enviar, pagar, mudar status, cadastrar empresa e aprovar acesso; arquivo vazio, inválido, grande demais e com nome estranho; sessão encerrada no meio;
-- Simplificação (D219–D236): o Fiscal sem "Acessos de clientes" e "Usuários" no servidor (403); **Redefinir senha** por perfil (Gestor só Fiscal e cliente, ninguém a própria, Fiscal 403), sessões encerradas, troca obrigatória no próximo acesso e a senha fora da auditoria; a **Minha carteira** só com a carteira de quem pede; as **etapas do cliente** (os 4 passos, por perfil, sem nenhum rótulo de status interno no que o cliente recebe) e IE/IM/regime na lista, na ficha, no painel e no cliente;
+- Simplificação (D219–D236): o Fiscal sem "Acessos de clientes" e "Usuários" no servidor (403); **Redefinir senha** (desde a D601, só o Administrador; ninguém a própria), sessões encerradas, troca obrigatória no próximo acesso e a senha fora da auditoria; a **Minha carteira** só com a carteira de quem pede; as **etapas do cliente** (os 4 passos, por perfil, sem nenhum rótulo de status interno no que o cliente recebe) e IE/IM/regime na lista, na ficha, no painel e no cliente;
 - Ajustes do supervisor (D237–D251): status principal e alerta resumido da empresa (`shared/statusPrincipal.test.ts`), empresas agrupadas por grupo, as três faixas de vencimento (carteira e escritório), **confirmar recebimento só depois de abrir** (422 antes; guia de outra empresa → 404; quem confirmou visível à equipe; a rota nova na varredura de isolamento de `/api/cliente`), "Próximos prazos" e calendário do cliente só com pedidos da equipe e guias publicadas, prazo no pedido de documento, tipos de documento cadastráveis (sem voltar ao padrão ao reiniciar; "Outro documento" protegido) e a Central do cliente sem nada de outra empresa; o contraste dos dois temas;
 - Hospedagem (Hostinger + Cloudflare): IP real atrás do Cloudflare. Os testes cobrem a chave ligada e desligada, o cabeçalho forjado vindo de IP que não é do Cloudflare, e o limite de login, a sessão e a auditoria com o IP certo. O servidor de produção se recusa a iniciar com banco, arquivos ou backups em caminho relativo ou dentro da pasta da aplicação. O `verificar-producao` mostra OK e PROBLEMA sem nunca imprimir segredo.
 
@@ -237,23 +238,40 @@ No cadastro e na edição da empresa, em "Documentos do cliente", vem **ligado**
 - **Empresas e Análise de documentos** ganharam o mesmo botão "Filtros (N)" e os "Filtros em uso" do Painel. Os filtros ficam na URL, e um link abre a tela já filtrada. Na fila, cada item mostra "CNPJ · Tributação".
 - **"Documentos por tributação"**, bloco recolhido em "Ver mais" da Gestão do escritório (D358; antes, uma aba da Análise de documentos), só para consulta: para cada tributação, as empresas com rotina na competência, as rotinas configuradas e os documentos pedidos (pendentes, em análise e recebidos). O cadastro ainda não liga documentos à tributação, por isso a tela mostra o que está **configurado nas empresas**, e um aviso diz isso. Vale a competência e o responsável escolhidos na Gestão, e "Ver no Painel" abre o mesmo recorte. O link antigo `/interno/documentos?aba=tributacao` abre a fila. Testes: `documentosPorTributacao` (vitest) e `e2e/65-documentos-por-tributacao-na-gestao.spec.ts` (prints 451 a 456).
 
-## Perfil do Gestor: acompanhar e decidir (D319–D325, D335)
+## Perfis da equipe: quem pode o quê (D600–D605)
 
-O **Gestor** acompanha a equipe e o escritório e decide. Quem trabalha nas rotinas é o **Fiscal**; o **Administrador** faz tudo, inclusive o que era só do Gestor.
+| | Administrador | Gestor | Supervisor do fiscal | Fiscal |
+|---|---|---|---|---|
+| Ver o escritório todo e a Gestão | sim | sim | sim | só a própria carteira |
+| Trabalhar nas rotinas (documentos, guias, divergências, conferência) | sim | não | sim, em todas as carteiras | sim, na própria carteira |
+| Configurar as rotinas e os documentos exigidos de uma empresa | sim | não | sim | não |
+| Cadastrar, editar e importar empresas e grupos; distribuir carteiras | **só ele** | não | não | não |
+| Adicionar usuários da equipe | qualquer perfil | não | só Fiscal | não |
+| Redefinir senha, aprovar e revogar acesso de cliente | **só ele** | não (vê a lista) | não | não |
+| Catálogos, competências, configurações, importação de planilhas | **só ele** | não | não | não |
+| Auditoria | sim | sim | não | não |
+
+- **A regra vale na tela (o botão some) e na API (403).** O teste `permissoesPerfis` lê todas as rotas do código e chama cada uma com cada perfil: rota nova entra sozinha na conferência.
+- **Pela URL**, uma tela de outro perfil mostra "Você não tem acesso a esta tela", com o caminho de volta.
+- **As permissões** ficam em `server/src/modules/acesso/capacidades.ts`. O perfil novo não precisou de migration: o perfil é um texto validado no código.
+- Testes: `permissoesPerfis` (vitest) e um roteiro e2e por perfil, `66` a `69` (prints 457 a 468).
+
+## Perfil do Gestor: só acompanhar (D319–D325, D335, D601)
+
+O **Gestor** acompanha a equipe e o escritório, **só para leitura**. Quem trabalha nas rotinas é o **Fiscal** e o **Supervisor**; o **Administrador** faz tudo.
 
 | | Gestor |
 |---|---|
-| **Tem** | Gestão do escritório, Painel e rotina para consulta, Calendário, Empresas, Grupos, distribuição das carteiras, Indicadores, Usuários, Acessos de clientes e Auditoria |
-| **Não tem mais** | Conferência, Análise de documentos, Divergências, Importar (menos a planilha de empresas, em Empresas), Rotinas, Tipos de documento, Competências, "Em breve" e os botões de operação da rotina |
+| **Tem, para consulta** | Gestão do escritório, Painel, rotina, Calendário, Empresas, Grupos, Indicadores, Usuários, Acessos de clientes e Auditoria |
+| **Não tem** | Conferência, Análise de documentos, Divergências, Importar, Rotinas, Tipos de documento, Competências, "Em breve" e qualquer botão de adicionar, editar, excluir, importar, distribuir ou configurar |
 
 - **Na Gestão**, divergências e pendências aparecem como quantidade, também por responsável, sem link para a tela de operação. O nome do responsável abre o Painel filtrado.
 - **O Painel não está no menu nem na barra do celular (D335).** Abre por dentro da Gestão, para consulta: "Abrir todas no Painel", o nome do responsável e os números, sempre com os filtros em uso.
 - **Pela URL**, uma tela que saiu mostra "Você não tem acesso a esta tela" e o botão "Ir para a Gestão". A API responde 403.
 - **O Gestor não responde por carteira:** não aparece entre os responsáveis. Empresa antiga no nome de um Gestor continua assim até alguém trocar.
-- **As rotinas da empresa são só do Administrador (D353):** na ficha, o Gestor vê a aba Rotinas com "Só consulta". Ao mudar "Pedir documentos ao cliente pelo portal", a mudança dele vale para as próximas competências; aplicar nas rotinas em aberto é com o Administrador (403 na API).
-- **As permissões** ficam em `server/src/modules/acesso/capacidades.ts`, sem migration.
+- **A própria conta continua com ele:** senha, MFA e marcar avisos como lidos.
 
-A tabela completa do que fica, do que sai e do que passou para o Administrador: [docs/PERFIL_GESTOR.md](docs/PERFIL_GESTOR.md). Testes: `server/tests/perfilGestor.test.ts` e `e2e/42-perfil-gestor.spec.ts`.
+A tabela completa do que fica, do que sai e do que passou para o Administrador: [docs/PERFIL_GESTOR.md](docs/PERFIL_GESTOR.md). Testes: `server/tests/perfilGestor.test.ts`, `e2e/42-perfil-gestor.spec.ts` e `e2e/67-perfil-gestora-so-leitura.spec.ts`.
 
 ## Telas enxutas da gestão (D296–D307)
 
@@ -416,8 +434,8 @@ Quando uma troca de responsável deixaria um grupo empresarial com mais de um fi
 
 | Opção | O que acontece | Quem pode |
 |---|---|---|
-| **1. Manter o grupo com o fiscal atual** | A troca é cancelada; o grupo e a empresa continuam com o fiscal atual. O restante da operação segue (outras alterações da ficha, outras empresas da redistribuição). | Quem pode fazer a operação (Gestor ou Administrador) |
-| **2. Reorganizar o grupo** | O grupo inteiro passa para o novo fiscal — o responsável do grupo e todas as empresas — e as exceções deixam de existir. Exige motivo. | Gestor ou Administrador |
+| **1. Manter o grupo com o fiscal atual** | A troca é cancelada; o grupo e a empresa continuam com o fiscal atual. O restante da operação segue (outras alterações da ficha, outras empresas da redistribuição). | Administrador (D605) |
+| **2. Reorganizar o grupo** | O grupo inteiro passa para o novo fiscal — o responsável do grupo e todas as empresas — e as exceções deixam de existir. Exige motivo. | Administrador |
 | **3. Continuar mesmo assim** | A empresa fica como exceção autorizada e o grupo fica dividido (como no Bloco 1). Exige motivo. | Só o Administrador |
 
 As três ficam no **histórico de responsabilidade** (ficha da empresa e ficha do grupo, com os selos "Grupo mantido", "Grupo reorganizado" e "Divisão autorizada") e na **auditoria** (`responsabilidade.grupo_mantido`, `responsabilidade.grupo_reorganizado`, `responsabilidade.divisao_autorizada`). "Voltar" fecha o alerta sem registrar nada, para corrigir o formulário.

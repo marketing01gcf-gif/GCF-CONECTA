@@ -45,7 +45,8 @@ export const MENSAGEM_CONTEXTO_LOGIN: Record<ContextoLogin, string> = {
   CLIENTE: 'Este acesso é de cliente. Entre pelo login do cliente.',
 };
 
-export const PERFIS_INTERNOS = ['ADMIN', 'GESTOR', 'FISCAL'] as const;
+/** D600 — o perfil é um texto validado aqui (não há lista no banco): SUPERVISOR entrou sem migration. */
+export const PERFIS_INTERNOS = ['ADMIN', 'GESTOR', 'SUPERVISOR', 'FISCAL'] as const;
 export type PerfilInterno = (typeof PERFIS_INTERNOS)[number];
 
 export const PERFIS_EXTERNOS = ['ADMIN_GRUPO', 'RESPONSAVEL', 'FINANCEIRO', 'ADMINISTRATIVO'] as const;
@@ -213,7 +214,8 @@ export const UFS = [
 
 export const ROTULO_PERFIL_INTERNO: Record<PerfilInterno, string> = {
   ADMIN: 'Administrador do sistema',
-  GESTOR: 'Gestor/Supervisor',
+  GESTOR: 'Gestor (só consulta)',
+  SUPERVISOR: 'Supervisor do fiscal',
   FISCAL: 'Fiscal',
 };
 

@@ -12,7 +12,6 @@ describe('D354 — empresa e grupo: acesso só com confirmação', () => {
   const ids: Record<string, string> = {};
   let alfa: { id: string; cnpj: string };
   let gama: { id: string; cnpj: string };
-  let gestor: ClienteHttp;
   let admin: ClienteHttp;
   let carlos: ClienteHttp;
   let dora: ClienteHttp;
@@ -26,14 +25,12 @@ describe('D354 — empresa e grupo: acesso só com confirmação', () => {
     await limparBanco();
     await garantirCatalogoPadrao();
     await criarUsuario({ email: 'admin@gcf.test', tipo: 'INTERNO', perfilInterno: 'ADMIN' });
-    await criarUsuario({ email: 'gestor@gcf.test', tipo: 'INTERNO', perfilInterno: 'GESTOR' });
     ids.ana = (await criarUsuario({ email: 'ana@gcf.test', tipo: 'INTERNO', perfilInterno: 'FISCAL' })).id;
     ids.bia = (await criarUsuario({ email: 'bia@gcf.test', tipo: 'INTERNO', perfilInterno: 'FISCAL' })).id;
     ids.carlos = (await criarUsuario({ email: 'carlos@alfa.test', nome: 'Carlos do Grupo' })).id;
     ids.dora = (await criarUsuario({ email: 'dora@gama.test', nome: 'Dora da Gama' })).id;
     ids.rui = (await criarUsuario({ email: 'rui@alfa.test', nome: 'Rui Responsável' })).id;
     admin = await logar('admin@gcf.test');
-    gestor = await logar('gestor@gcf.test');
     carlos = await logar('carlos@alfa.test');
     dora = await logar('dora@gama.test');
   });
@@ -52,7 +49,7 @@ describe('D354 — empresa e grupo: acesso só com confirmação', () => {
   });
 
   it('ficha da empresa: sem confirmar, 409 com quem passará a ver, e nada muda; confirmando, entra e fica na auditoria', async () => {
-    const r = await gestor.patch(`/api/interno/empresas/${gama.id}`, { grupoId: ids.um });
+    const r = await admin.patch(`/api/interno/empresas/${gama.id}`, { grupoId: ids.um });
     expect(r.status).toBe(409);
     expect(r.body.codigo).toBe('GRUPO_COM_ACESSO');
     expect(r.body.erro).toContain('Estas pessoas passarão a ver esta empresa: Carlos do Grupo');
@@ -61,7 +58,7 @@ describe('D354 — empresa e grupo: acesso só com confirmação', () => {
     expect(await ve(carlos, gama.id)).toBe(false);
     expect(await liberacoes()).toHaveLength(0);
 
-    expect((await gestor.patch(`/api/interno/empresas/${gama.id}`, { grupoId: ids.um, confirmarAcessoGrupo: true })).status).toBe(200);
+    expect((await admin.patch(`/api/interno/empresas/${gama.id}`, { grupoId: ids.um, confirmarAcessoGrupo: true })).status).toBe(200);
     expect(await grupoDe(gama.id)).toBe(ids.um);
     expect(await ve(carlos, gama.id)).toBe(true);
     const [l, ...resto] = await liberacoes();
@@ -73,44 +70,44 @@ describe('D354 — empresa e grupo: acesso só com confirmação', () => {
   it('o outro sentido: quem administra o grupo pela empresa que entra passa a ver as outras do grupo, e isso também é avisado', async () => {
     await prisma.vinculoUsuarioEmpresa.deleteMany({});
     await vincular(ids.dora, gama, 'ADMIN_GRUPO');
-    const r = await gestor.patch(`/api/interno/empresas/${gama.id}`, { grupoId: ids.um });
+    const r = await admin.patch(`/api/interno/empresas/${gama.id}`, { grupoId: ids.um });
     expect(r.status).toBe(409);
     expect(r.body.detalhes.acessos).toEqual([{ empresa: { id: alfa.id, razaoSocial: 'Empresa Alfa' }, pessoas: [{ id: ids.dora, nome: 'Dora da Gama' }] }]);
     expect(r.body.erro).toContain('Empresa Alfa: Dora da Gama');
     expect(await ve(dora, alfa.id)).toBe(false);
-    expect((await gestor.patch(`/api/interno/empresas/${gama.id}`, { grupoId: ids.um, confirmarAcessoGrupo: true })).status).toBe(200);
+    expect((await admin.patch(`/api/interno/empresas/${gama.id}`, { grupoId: ids.um, confirmarAcessoGrupo: true })).status).toBe(200);
     expect(await ve(dora, alfa.id)).toBe(true);
   });
 
   it('não pergunta à toa: quem já tem acesso, outros perfis, usuário bloqueado, grupo sem cliente, sair do grupo e outros campos', async () => {
     // O Carlos já tem vínculo com a Gama
     const direto = await vincular(ids.carlos, gama, 'FINANCEIRO');
-    expect((await gestor.patch(`/api/interno/empresas/${gama.id}`, { grupoId: ids.um })).status).toBe(200);
+    expect((await admin.patch(`/api/interno/empresas/${gama.id}`, { grupoId: ids.um })).status).toBe(200);
     // Já no grupo: mudar outro campo (a ficha manda o formulário inteiro) não pergunta de novo
     await prisma.vinculoUsuarioEmpresa.delete({ where: { id: direto.id } });
-    expect((await gestor.patch(`/api/interno/empresas/${gama.id}`, { grupoId: ids.um, municipio: 'Imperatriz' })).status).toBe(200);
+    expect((await admin.patch(`/api/interno/empresas/${gama.id}`, { grupoId: ids.um, municipio: 'Imperatriz' })).status).toBe(200);
     // Empresa solitária: sair do grupo só tira acesso
-    expect((await gestor.patch(`/api/interno/empresas/${gama.id}`, { grupoId: null })).status).toBe(200);
+    expect((await admin.patch(`/api/interno/empresas/${gama.id}`, { grupoId: null })).status).toBe(200);
     expect(await ve(carlos, gama.id)).toBe(false);
     // Grupo sem Administrador do grupo do lado do cliente
-    expect((await gestor.patch(`/api/interno/empresas/${gama.id}`, { grupoId: ids.dois })).status).toBe(200);
+    expect((await admin.patch(`/api/interno/empresas/${gama.id}`, { grupoId: ids.dois })).status).toBe(200);
     // Só o Administrador do grupo vê as outras empresas; o Responsável e o usuário bloqueado, não
     await prisma.vinculoUsuarioEmpresa.deleteMany({});
     await vincular(ids.rui, alfa, 'RESPONSAVEL');
     const bloqueado = await criarUsuario({ email: `bloqueado-${Date.now()}@alfa.test`, status: 'BLOQUEADO' });
     await vincular(bloqueado.id, alfa, 'ADMIN_GRUPO');
-    expect((await gestor.patch(`/api/interno/empresas/${gama.id}`, { grupoId: ids.um })).status).toBe(200);
+    expect((await admin.patch(`/api/interno/empresas/${gama.id}`, { grupoId: ids.um })).status).toBe(200);
     expect(await liberacoes()).toHaveLength(0);
   });
 
   it('empresa nova: sem confirmar, não é cadastrada; confirmando, entra no grupo', async () => {
     const dados = novaEmpresa({ grupoId: ids.um });
-    const r = await gestor.post('/api/interno/empresas', dados);
+    const r = await admin.post('/api/interno/empresas', dados);
     expect(r.status).toBe(409);
     expect(r.body.codigo).toBe('GRUPO_COM_ACESSO');
     expect(r.body.erro).toContain('Estas pessoas passarão a ver esta empresa: Carlos do Grupo');
     expect(await prisma.empresa.count({ where: { cnpj: dados.cnpj } })).toBe(0);
-    const ok = await gestor.post('/api/interno/empresas', { ...dados, confirmarAcessoGrupo: true });
+    const ok = await admin.post('/api/interno/empresas', { ...dados, confirmarAcessoGrupo: true });
     expect(ok.status, JSON.stringify(ok.body)).toBe(201);
     expect(await ve(carlos, ok.body.id)).toBe(true);
     expect((await liberacoes()).map((l) => l.empresaId)).toEqual([ok.body.id]);
@@ -118,29 +115,29 @@ describe('D354 — empresa e grupo: acesso só com confirmação', () => {
 
   it('empresa inativa num grupo não abre acesso; reativar abre, e por isso pergunta', async () => {
     const parada = await criarEmpresa({ razaoSocial: 'Empresa Parada', ativa: false });
-    expect((await gestor.patch(`/api/interno/empresas/${parada.id}`, { grupoId: ids.um })).status).toBe(200);
+    expect((await admin.patch(`/api/interno/empresas/${parada.id}`, { grupoId: ids.um })).status).toBe(200);
     expect(await ve(carlos, parada.id)).toBe(false);
-    const r = await gestor.patch(`/api/interno/empresas/${parada.id}`, { ativa: true });
+    const r = await admin.patch(`/api/interno/empresas/${parada.id}`, { ativa: true });
     expect(r.status).toBe(409);
     expect(r.body.codigo).toBe('GRUPO_COM_ACESSO');
     expect((await prisma.empresa.findUniqueOrThrow({ where: { id: parada.id } })).ativa).toBe(false);
-    expect((await gestor.patch(`/api/interno/empresas/${parada.id}`, { ativa: true, confirmarAcessoGrupo: true })).status).toBe(200);
+    expect((await admin.patch(`/api/interno/empresas/${parada.id}`, { ativa: true, confirmarAcessoGrupo: true })).status).toBe(200);
   });
 
   it('ficha do grupo e grupo novo com empresas: a mesma confirmação', async () => {
-    const r = await gestor.patch(`/api/interno/grupos/${ids.um}`, { nome: 'Grupo Um', empresaIds: [alfa.id, gama.id] });
+    const r = await admin.patch(`/api/interno/grupos/${ids.um}`, { nome: 'Grupo Um', empresaIds: [alfa.id, gama.id] });
     expect(r.status).toBe(409);
     expect(r.body.codigo).toBe('GRUPO_COM_ACESSO');
     expect(await grupoDe(gama.id)).toBeNull();
-    const novo = await gestor.post('/api/interno/grupos', { nome: 'Grupo Três', empresaIds: [alfa.id, gama.id] });
+    const novo = await admin.post('/api/interno/grupos', { nome: 'Grupo Três', empresaIds: [alfa.id, gama.id] });
     expect(novo.status).toBe(409);
     expect(await prisma.grupoEmpresarial.count({ where: { nome: 'Grupo Três' } })).toBe(0);
-    expect((await gestor.patch(`/api/interno/grupos/${ids.um}`, { nome: 'Grupo Um', empresaIds: [alfa.id, gama.id], confirmarAcessoGrupo: true })).status).toBe(200);
+    expect((await admin.patch(`/api/interno/grupos/${ids.um}`, { nome: 'Grupo Um', empresaIds: [alfa.id, gama.id], confirmarAcessoGrupo: true })).status).toBe(200);
     expect(await grupoDe(gama.id)).toBe(ids.um);
     expect(await liberacoes()).toHaveLength(1);
     // A Alfa sai no mesmo pedido em que a Gama entra: o Carlos (da Alfa) não ganha nada, e não há o que perguntar
     await prisma.empresa.update({ where: { id: gama.id }, data: { grupoId: null } });
-    expect((await gestor.patch(`/api/interno/grupos/${ids.um}`, { nome: 'Grupo Um', empresaIds: [gama.id] })).status).toBe(200);
+    expect((await admin.patch(`/api/interno/grupos/${ids.um}`, { nome: 'Grupo Um', empresaIds: [gama.id] })).status).toBe(200);
     expect(await ve(carlos, gama.id)).toBe(false);
   });
 
@@ -167,40 +164,40 @@ describe('D354 — empresa e grupo: acesso só com confirmação', () => {
     const linha = (cnpj: string, razao: string, grupo: string) => `${formatarCnpj(cnpj)};${razao};Simples Nacional;MA;São Luís;${grupo}`;
     const conteudo = Buffer.from(['cnpj;razao_social;regime;uf;municipio;grupo', linha(gama.cnpj, 'Empresa Gama', 'G1'), linha(outro, 'Empresa Solta Ltda', '')].join('\r\n'), 'utf8');
     const planilha = { nome: 'empresas.csv', conteudo };
-    const previa = await gestor.upload('/api/interno/empresas/importacao/previa', planilha);
+    const previa = await admin.upload('/api/interno/empresas/importacao/previa', planilha);
     expect(previa.body.acessos).toBe(1);
     expect(previa.body.linhas[0].acessoGrupo).toContain('Estas pessoas passarão a ver esta empresa: Carlos do Grupo');
     expect(previa.body.linhas[1].acessoGrupo).toBeNull();
 
-    const sem = await gestor.upload('/api/interno/empresas/importacao/confirmar', planilha);
+    const sem = await admin.upload('/api/interno/empresas/importacao/confirmar', planilha);
     expect(sem.body.resultado).toMatchObject({ criadas: 1, atualizadas: 0, ignoradas: 1 });
     expect(sem.body.erros[0].erros.join(' ')).toContain('não confirmado');
     expect(await grupoDe(gama.id)).toBeNull();
 
-    const com = await gestor.upload('/api/interno/empresas/importacao/confirmar', planilha, { confirmarAcessoGrupo: 'true' });
+    const com = await admin.upload('/api/interno/empresas/importacao/confirmar', planilha, { confirmarAcessoGrupo: 'true' });
     expect(com.body.resultado).toMatchObject({ atualizadas: 2, ignoradas: 0 });
     expect(await grupoDe(gama.id)).toBe(ids.um);
     expect((await liberacoes()).map((l) => l.empresaId)).toEqual([gama.id]);
   });
 
   it('grupo novo direto na ficha: cria com número e nome; recusa repetido e os dois campos juntos', async () => {
-    const r = await gestor.patch(`/api/interno/empresas/${gama.id}`, { novoGrupo: { nome: 'Grupo Gama', numero: 77 } });
+    const r = await admin.patch(`/api/interno/empresas/${gama.id}`, { novoGrupo: { nome: 'Grupo Gama', numero: 77 } });
     expect(r.status, JSON.stringify(r.body)).toBe(200);
     const grupo = await prisma.grupoEmpresarial.findUniqueOrThrow({ where: { numero: 77 } });
     expect(grupo.nome).toBe('Grupo Gama');
     expect(await grupoDe(gama.id)).toBe(grupo.id);
 
-    const criada = await gestor.post('/api/interno/empresas', novaEmpresa({ novoGrupo: { nome: 'Grupo da Nova' } }));
+    const criada = await admin.post('/api/interno/empresas', novaEmpresa({ novoGrupo: { nome: 'Grupo da Nova' } }));
     expect(criada.status, JSON.stringify(criada.body)).toBe(201);
     expect((await prisma.grupoEmpresarial.findFirstOrThrow({ where: { nome: 'Grupo da Nova' } })).id).toBe(await grupoDe(criada.body.id));
 
-    const repetido = await gestor.patch(`/api/interno/empresas/${alfa.id}`, { novoGrupo: { nome: 'Outro Nome', numero: 77 } });
+    const repetido = await admin.patch(`/api/interno/empresas/${alfa.id}`, { novoGrupo: { nome: 'Outro Nome', numero: 77 } });
     expect(repetido.status).toBe(409);
     expect(repetido.body.erro).toContain('O número G77 já é do grupo Grupo Gama');
-    const mesmoNome = await gestor.patch(`/api/interno/empresas/${alfa.id}`, { novoGrupo: { nome: 'grupo  gama' } });
+    const mesmoNome = await admin.patch(`/api/interno/empresas/${alfa.id}`, { novoGrupo: { nome: 'grupo  gama' } });
     expect(mesmoNome.status).toBe(409);
     expect(mesmoNome.body.erro).toContain('G77');
-    expect((await gestor.patch(`/api/interno/empresas/${alfa.id}`, { grupoId: ids.dois, novoGrupo: { nome: 'Grupo Ambíguo' } })).status).toBe(400);
+    expect((await admin.patch(`/api/interno/empresas/${alfa.id}`, { grupoId: ids.dois, novoGrupo: { nome: 'Grupo Ambíguo' } })).status).toBe(400);
     expect(await grupoDe(alfa.id)).toBe(ids.um);
     expect(await prisma.grupoEmpresarial.count({ where: { nome: { in: ['Outro Nome', 'Grupo Ambíguo'] } } })).toBe(0);
   });

@@ -219,11 +219,11 @@ export function RotinaExecucao() {
           </Alerta>
         </div>
       )}
-      {/* D323 — o Gestor consulta e, se for o caso, troca o responsável; quem trabalha na rotina é o responsável */}
+      {/* D323 e D601 — o Gestor só consulta; quem trabalha na rotina é o responsável, e quem troca o responsável é o Administrador */}
       {!r.podeOperar && (
         <div data-testid="rotina-consulta">
           <Alerta tipo={responsavelDaRotina ? 'info' : 'aviso'} className="mb-4" titulo="Para consulta">
-            {responsavelDaRotina ? `Quem trabalha nesta rotina é ${responsavelDaRotina}.` : 'Esta rotina está sem responsável. Escolha quem vai cuidar dela em Dados › Responsável.'}
+            {responsavelDaRotina ? `Quem trabalha nesta rotina é ${responsavelDaRotina}.` : 'Esta rotina está sem responsável. Quem define o responsável é o Administrador.'}
           </Alerta>
         </div>
       )}
@@ -811,8 +811,22 @@ function Observacoes({ r, aoSalvar }: { r: DetalheInterno; aoSalvar: (d: Detalhe
     onError: (e) => toast('erro', mensagemErro(e)),
   });
   const alterado = internas !== (r.observacoesInternas ?? '') || cliente !== (r.observacoesCliente ?? '');
+  // D601 — quem só consulta lê o texto, sem campos de escrever (nem desabilitados)
+  if (!r.podeOperar)
+    return (
+      <Cartao titulo="Observações">
+        <dl className="grid gap-3 sm:grid-cols-2">
+          <ItemDefinicao rotulo="Internas (nunca visíveis ao cliente)">
+            <span className="whitespace-pre-wrap">{r.observacoesInternas || '—'}</span>
+          </ItemDefinicao>
+          <ItemDefinicao rotulo="Recado ao cliente">
+            <span className="whitespace-pre-wrap">{r.observacoesCliente || '—'}</span>
+          </ItemDefinicao>
+        </dl>
+      </Cartao>
+    );
   return (
-    <Cartao titulo="Observações" acoes={r.podeOperar && <Botao tamanho="sm" carregando={m.isPending} disabled={!alterado} onClick={() => m.mutate()}>Salvar</Botao>}>
+    <Cartao titulo="Observações" acoes={<Botao tamanho="sm" carregando={m.isPending} disabled={!alterado} onClick={() => m.mutate()}>Salvar</Botao>}>
       <div className="grid gap-3 sm:grid-cols-2">
         <CampoTexto
           rotulo={
@@ -823,9 +837,8 @@ function Observacoes({ r, aoSalvar }: { r: DetalheInterno; aoSalvar: (d: Detalhe
           rows={4}
           value={internas}
           onChange={(e) => setInternas(e.target.value)}
-          disabled={!r.podeOperar}
         />
-        <CampoTexto rotulo="Recado ao cliente" rows={4} value={cliente} onChange={(e) => setCliente(e.target.value)} disabled={!r.podeOperar} ajuda="Aparece no dashboard e no detalhe da rotina." />
+        <CampoTexto rotulo="Recado ao cliente" rows={4} value={cliente} onChange={(e) => setCliente(e.target.value)} ajuda="Aparece no dashboard e no detalhe da rotina." />
       </div>
     </Cartao>
   );

@@ -1,98 +1,102 @@
-# Perfil do Gestor: o que fica e o que sai (15/12/2026)
+# Perfis da equipe: quem vê, quem faz (18/12/2026)
 
-O gestor **acompanha a equipe e o escritório e decide**. Quem trabalha nas rotinas é o Fiscal. O que era só do gestor e é operação passou para o Administrador.
+Este documento nasceu em 15/12/2026 só com o perfil do Gestor (D319–D325) e, desde 18/12/2026, traz os quatro perfis da equipe (D600–D605, pedido do T.I.). As decisões estão em [`DECISOES.md`](../DECISOES.md).
 
-O levantamento foi feito no código antes de tirar qualquer coisa: menu lateral, barra e folha do "Menu" no celular, atalhos da Gestão, links de cartões e avisos, notificações e permissões. As decisões estão em [`DECISOES.md`](../DECISOES.md), da D319 à D325, na D335 (16/12/2026: o Painel saiu do menu), na D353 (17/12/2026: as rotinas da empresa são só do Administrador) e na D358 (18/12/2026: "Documentos por tributação" na Gestão).
+- **Administrador:** acesso a tudo. Só ele cadastra, edita, importa e distribui empresas e grupos.
+- **Gestor:** **só leitura em tudo.** Acompanha o escritório inteiro e não grava nada.
+- **Supervisor do fiscal** (novo): faz o trabalho do Fiscal em **todas** as carteiras, configura as rotinas das empresas, vê a Gestão do escritório e adiciona usuários do perfil Fiscal.
+- **Fiscal:** o trabalho dele, só na **própria carteira**. Não mexe em cadastros nem em configurações.
+
+A regra vale na tela (o botão some) **e** na API (403). Recurso de outra carteira, para o Fiscal, é 404.
 
 ## 1. Telas
 
-| Tela | Onde o gestor via | Fica ou sai | Motivo |
-|---|---|---|---|
-| Gestão do escritório | Menu, barra do celular, tela inicial | **FICA** | Visão do escritório. Os números operacionais viram só indicador |
-| Painel de apuração | Menu, barra | **SAI do menu e da barra** (D335). A tela **FICA**, para consulta, por dentro da Gestão | Carteira de todos, com o filtro "Responsável". Abre por "Abrir todas no Painel", pelo nome do responsável e pelos números da Gestão, com os filtros em uso |
-| Rotina (detalhe) | Painel, Gestão, Calendário, notificações | **FICA**, para consulta | Sem botões de operação. Trocar o responsável continua |
-| Calendário | Menu | **FICA**, e entrou na barra do celular (D335) | |
-| Empresas e ficha da empresa | Menu, barra | **FICA** | Consulta, cadastro e responsável. As rotinas e os documentos exigidos de cada empresa, só para consulta (D353) |
-| Grupos e ficha do grupo | Empresas | **FICA** | Grupos e distribuição das carteiras |
-| Indicadores | Menu | **FICA**, e entrou na barra do celular (D335) | |
-| Usuários | Menu | **FICA** | Consulta e "Redefinir senha", como antes |
-| Acessos de clientes | Menu | **FICA** | Consulta e revogação, como antes |
-| Auditoria | Menu | **FICA** | Acompanhar quem fez o quê |
-| Notificações | Sino, barra | **FICA** no sino, só as de gestão. Saiu da barra do celular (D335) | Ver a parte 4 |
-| Conferência (todas as abas) | Menu, cartão "Para conferir" | **SAI** | Operação |
-| Conferir guias importadas | Aba da Conferência | **SAI** | Operação |
-| Análise de documentos | Menu, "Envios avulsos" | **SAI** | Operação |
-| Documentos por tributação | Aba da Análise de documentos | Saiu com ela em 15/12 e **VOLTOU** em 18/12 (D358) como bloco recolhido da Gestão, em "Ver mais" | Acompanhamento: só consulta, com a competência e o responsável da Gestão |
-| Divergências | Menu, cartão e links da Gestão, rotina, avisos | **SAI** | Operação. O número continua na Gestão |
-| Importar: aba Documentos (lote e ZIP) | Menu | **SAI** | Operação |
-| Importar: aba Demandas | Menu | **SAI** | Operação: muda a etapa das rotinas |
-| Importar: aba Sem movimento | Menu | **SAI** | Operação: muda o movimento das rotinas |
-| Importar: aba Empresas (planilha) | Menu | **FICA** | Cadastro. Saiu do menu e abre por Empresas › "Importar planilha" |
-| Rotinas (catálogo e atribuição em lote) | Menu | **SAI** | Configuração do sistema |
-| Tipos de documento | Menu | **SAI** | Configuração do sistema |
-| Competências (abrir) | Menu | **SAI** | Operação do mês. A situação da competência continua nos seletores |
-| Parcelamentos e Monitor de consistência | Menu, "Em breve (2)" | **SAI** | Ainda não existem |
+"Consulta" = a tela abre, sem botão que grave.
 
-## 2. Botões e ações
+| Tela | Administrador | Gestor | Supervisor | Fiscal |
+|---|---|---|---|---|
+| Gestão do escritório | sim | consulta | sim | não (volta para Minhas atividades) |
+| Minhas atividades | sim, pelo endereço | não | de todas as carteiras | da própria carteira |
+| Painel de apuração | sim | consulta, por dentro da Gestão (D335) | sim | própria carteira |
+| Rotina | sim | consulta | sim | própria carteira |
+| Conferência, Análise de documentos, Divergências | sim | não | sim | própria carteira |
+| Calendário | sim | consulta | sim | própria carteira |
+| Empresas e ficha | cadastra e edita | consulta | consulta | consulta, própria carteira |
+| Ficha › Rotinas e documentos exigidos | configura | consulta | **configura** (D602) | consulta |
+| Grupos | cadastra e edita | consulta | consulta | consulta, com empresa dele |
+| Importar › Documentos | sim | não | sim | sim |
+| Importar › Demandas, Sem movimento e Empresas | sim | não | não | não |
+| Indicadores | sim | consulta | sim | não |
+| Documentos por tributação (na Gestão, D358) | consulta | consulta | consulta | não |
+| Usuários | qualquer perfil | consulta | vê, e adiciona só Fiscal (D603) | não |
+| Acessos de clientes | aprova e revoga | consulta | não | não (vê quem acessa na ficha) |
+| Auditoria | sim | consulta | não | não |
+| Rotinas (catálogo), Tipos de documento, Competências, Configurações, Feriados, Saúde, "Em breve" | sim | não | não | não |
 
-| Ação | Onde estava | Fica ou sai |
-|---|---|---|
-| Distribuir carteiras: responsável da empresa, do grupo e da rotina | Empresas, Grupos, Rotina | **FICA** |
-| Cadastrar e editar empresa e grupo, importar planilha de empresas | Empresas, Grupos | **FICA** |
-| Criar, remover e ajustar as rotinas e os documentos exigidos de uma empresa | Ficha da empresa › Rotinas | **SAI** (D353): muda a etapa e as datas das rotinas. A aba continua, com o aviso "Só consulta" |
-| "Aplicar nas rotinas abertas", ao mudar "Pedir documentos ao cliente pelo portal" | Ficha da empresa › Editar | **SAI** (D353). O gestor ainda liga e desliga a opção, e ela vale para as próximas competências |
-| Abrir e baixar arquivos | Rotina, ficha da empresa | **FICA**, para consulta |
-| Redefinir senha e revogar acesso de cliente | Usuários, Acessos de clientes | **FICA** |
-| Mudar a etapa e reabrir rotina | Rotina | **SAI** |
-| Editar datas, observações e recado ao cliente | Rotina | **SAI** |
-| Registrar "com movimento" ou "sem movimento" | Rotina | **SAI** |
-| Publicar, corrigir, disponibilizar (também em lote) e cancelar entrega | Rotina, Painel | **SAI** |
-| Pedir documento | Rotina | **SAI** |
-| Aceitar documento ou pedir complemento | Rotina, Análise de documentos | **SAI** |
-| Resolver divergência | Rotina, Divergências | **SAI** |
-| Conferir ou recusar pagamento e encerrar pedido de nova guia | Rotina | **SAI** |
-| Vincular, descartar e reprocessar item | Conferência | **SAI** |
-| Abrir competência | Competências | **SAI** |
-| "Somente minha carteira" | Painel, Empresas, Calendário | **SAI**: o gestor não tem carteira própria (D324) |
+Pela URL, uma tela que não é do perfil mostra **"Você não tem acesso a esta tela"**, com o caminho de volta: a Gestão ou, para o Fiscal, Minhas atividades (D604).
 
-## 3. O que passou para o Administrador
+## 2. Ações
 
-O Administrador já podia fazer tudo isto. Agora é o único, ou o único fora da carteira do Fiscal:
+| Ação | Administrador | Gestor | Supervisor | Fiscal |
+|---|---|---|---|---|
+| Mudar a etapa, reabrir, editar datas, observações e recado ao cliente | sim | não | sim | própria carteira |
+| Registrar "com movimento" ou "sem movimento" na rotina | sim | não | sim | própria carteira |
+| Publicar, corrigir, disponibilizar e cancelar entrega | sim | não | sim | própria carteira |
+| Pedir documento, aceitar, pedir complemento | sim | não | sim | própria carteira |
+| Resolver divergência; vincular, descartar e reprocessar na Conferência | sim | não | sim | própria carteira |
+| Conferir ou recusar pagamento | sim | não | sim | própria carteira |
+| Continuar o lote de documentos de outra pessoa | sim | não | sim | não |
+| Abrir e baixar arquivos | sim | sim | sim | própria carteira |
+| Criar, alterar e desativar as rotinas e os documentos exigidos de uma empresa | sim | não | sim | não |
+| Cadastrar, editar, inativar e importar empresa; "Aplicar nas rotinas abertas" | sim | não | não | não |
+| Cadastrar e editar grupo; campo "Grupo" da empresa (D354) | sim | não | não | não |
+| Distribuir carteiras: responsável da empresa, do grupo e da rotina aberta | sim | não | não | não |
+| Abrir competência; importar demandas e "sem movimento" | sim | não | não | não |
+| Adicionar usuário da equipe | qualquer perfil | não | só Fiscal | não |
+| Mudar perfil, bloquear, revogar, remover MFA e redefinir senha de outra pessoa | sim | não | não | não |
+| Aprovar e revogar acesso de cliente; gerar convite | sim | não | não | não |
+| A própria conta: senha, MFA, avisos lidos | sim | sim | sim | sim |
+
+O sistema não tem um botão de **excluir** empresa ou grupo: a empresa é inativada, para guardar o histórico. Só o Administrador faz isso.
+
+## 3. O que mudou em 18/12/2026
 
 | Tarefa | Antes | Agora |
 |---|---|---|
-| Descartar ou vincular na Conferência o item **sem empresa** de lote de outra pessoa (D254) | Gestor e Administrador | **Administrador** (o Fiscal continua com os itens dos lotes dele) |
-| Importar demandas e "sem movimento" | Gestor e Administrador | **Administrador** |
-| Abrir competência | Gestor e Administrador | **Administrador** (a abertura automática continua) |
-| Catálogo de rotinas, documentos de cada rotina e atribuição em lote | Gestor e Administrador | **Administrador** |
-| Tipos de documento | Gestor e Administrador | **Administrador** |
-| Rotinas e documentos exigidos de **uma** empresa, e aplicar uma mudança nas rotinas abertas dela (D353) | Gestor e Administrador | **Administrador** |
-| Operar rotina de empresa **sem responsável** ou no lugar de um Fiscal ausente | Gestor e Administrador | **Administrador**; ou o gestor passa a empresa a outro Fiscal |
-| Continuar o lote de documentos que outra pessoa começou | Gestor e Administrador | **Administrador** |
-| Ver "Em breve" (Parcelamentos e Monitor de consistência) | Gestor e Administrador | **Administrador** |
+| Editar os dados cadastrais da empresa e do grupo | Administrador e Gestor | **Administrador** |
+| Importar a planilha de empresas | Administrador e Gestor | **Administrador** |
+| Distribuir carteiras e trocar o responsável | Administrador e Gestor | **Administrador** |
+| Redefinir senha de Fiscal e de cliente | Administrador e Gestor | **Administrador** |
+| Revogar acesso de cliente | Administrador e Gestor | **Administrador** |
+| Configurar as rotinas de uma empresa (D353) | só o Administrador | **Administrador e Supervisor** |
+| Trabalhar em qualquer carteira | só o Administrador | **Administrador e Supervisor** |
 
 Nenhuma função deixou de existir.
 
 ## 4. Notificações
 
-| Aviso | Fica ou sai |
+| Aviso | Quem recebe |
 |---|---|
-| Rotinas atrasadas do escritório, num aviso só por dia | **FICA** |
-| Empresa sem movimento há meses e **sem responsável** (ou todas, se o Administrador ligar a configuração `alertas.semMovimento.notificarGestor`) | **FICA** |
-| Da própria conta (senha, acesso) | **FICA** |
-| Divergência crítica, data recomendada, prazo interno, guia vencida | **SAI**: vão a quem responde pela rotina |
-| Arquivo recebido, recebimento confirmado, comprovante, pedido de nova guia | **SAI**: vão a quem responde pela rotina |
+| Rotinas atrasadas do escritório, num aviso só por dia | Administrador, Gestor e Supervisor |
+| Empresa sem movimento há meses e **sem responsável** (ou todas, com a configuração `alertas.semMovimento.notificarGestor` ligada) | Administrador, Gestor e Supervisor |
+| Da própria conta (senha, acesso) | a própria pessoa |
+| Divergência crítica, data recomendada, prazo interno, guia vencida, arquivo recebido, recebimento confirmado, comprovante, pedido de nova guia | quem responde pela rotina |
 
-O gestor não pode mais ser escolhido como responsável (D324), por isso os avisos operacionais deixam de chegar a ele. Se uma empresa antiga ainda estiver no nome de um gestor, ele recebe os avisos dela até alguém trocar o responsável.
+O Gestor não pode ser escolhido como responsável (D324); o Supervisor pode. Se uma empresa antiga ainda estiver no nome de um gestor, ele recebe os avisos dela até o Administrador trocar o responsável.
 
-Não existe no sistema um aviso próprio de "carteira sem responsável". O gestor vê isso na Gestão (Ver mais › Carteiras dos fiscais, linha "Sem responsável") e em Empresas (Responsável › "Sem responsável").
+Não existe no sistema um aviso próprio de "carteira sem responsável". Isso aparece na Gestão (Ver mais › Carteiras dos fiscais, linha "Sem responsável") e em Empresas (Responsável › "Sem responsável").
 
 ## 5. Permissões
 
-As permissões ficam no código (`server/src/modules/acesso/capacidades.ts`), não no banco: **nenhuma migration**.
+As permissões ficam no código (`server/src/modules/acesso/capacidades.ts`), não no banco: **nenhuma migration**. O perfil é um texto validado no código, por isso o Supervisor também não precisou de migration.
 
-| | Permissões |
+| Perfil | Permissões |
 |---|---|
-| Continuam com o gestor | `interno.acessar`, `painel.visualizar`, `empresa.visualizar`, `calendario.visualizar`, `arquivo.baixar`, `carteira.visualizarTudo`, `carteira.redistribuir`, `empresa.gerenciar`, `empresa.importar`, `grupo.gerenciar`, `vinculo.visualizar`, `vinculo.revogar`, `usuario.visualizar`, `usuario.redefinirSenha`, `indicadores.visualizar`, `auditoria.visualizar` |
-| Nova, só do Administrador desde a D353 (da D319 até ela, também do gestor) | `empresa.configurarRotinas`: rotinas e documentos exigidos de **uma** empresa, e "Aplicar nas rotinas abertas". Antes fazia parte de `rotina.configurar` |
-| Saíram do gestor | `rotina.alterarStatus`, `rotina.reabrir`, `rotina.observar`, `documento.analisar`, `documento.solicitar`, `entrega.publicar`, `entrega.cancelar`, `divergencia.resolver`, `conferencia.operar`, `lote.importar`, `pagamento.conferir`, `demanda.importar`, `rotina.configurar`, `competencia.abrir` |
+| Administrador | todas |
+| Gestor | `interno.acessar`, `painel.visualizar`, `empresa.visualizar`, `calendario.visualizar`, `arquivo.baixar`, `carteira.visualizarTudo`, `vinculo.visualizar`, `usuario.visualizar`, `indicadores.visualizar`, `aviso.escritorio`, `auditoria.visualizar` |
+| Supervisor | as do Fiscal, mais `carteira.visualizarTudo`, `empresa.configurarRotinas`, `usuario.visualizar`, `usuario.criarFiscal`, `indicadores.visualizar`, `aviso.escritorio` |
+| Fiscal | `interno.acessar`, `painel.visualizar`, `empresa.visualizar`, `calendario.visualizar`, `arquivo.baixar`, `rotina.alterarStatus`, `rotina.reabrir`, `rotina.observar`, `documento.analisar`, `documento.solicitar`, `entrega.publicar`, `entrega.cancelar`, `divergencia.resolver`, `conferencia.operar`, `lote.importar`, `pagamento.conferir` |
+
+Permissões novas: `usuario.criarFiscal` (adicionar usuário, só do perfil Fiscal) e `aviso.escritorio` (receber os avisos consolidados; antes eles seguiam a permissão de distribuir carteiras, que a Gestora perdeu).
+
+**Testes:** `server/tests/permissoesPerfis.test.ts` lê todas as rotas do código e chama cada uma com cada perfil; `e2e/66` a `e2e/69`, um roteiro por perfil; `e2e/42-perfil-gestor.spec.ts`, o menu e os números do Gestor.

@@ -49,7 +49,7 @@ export async function listarUsuarios(f: {
   };
 }
 
-/** Lista simples de quem pode responder por uma carteira (para selects de responsável): Fiscal e Administrador ativos (D324). */
+/** Lista simples de quem pode responder por uma carteira (para selects de responsável): Fiscal, Supervisor e Administrador ativos (D324). */
 export async function listarEquipe() {
   return prisma.usuario.findMany({
     where: { tipo: 'INTERNO', status: 'ATIVO', perfilInterno: { in: PERFIS_QUE_OPERAM } },
@@ -81,6 +81,8 @@ export async function detalharUsuario(id: string) {
 }
 
 export async function criarUsuarioInterno(req: Request, dados: { nome: string; email: string; telefone?: string | null; perfilInterno: PerfilInterno }) {
+  // D603 — quem não administra usuários (o Supervisor) só adiciona gente do perfil Fiscal
+  if (!req.auth!.capacidades.has('usuario.gerenciar') && dados.perfilInterno !== 'FISCAL') throw erro.proibido('Você só pode adicionar usuários do perfil Fiscal. Os outros perfis são com o Administrador.');
   if (await prisma.usuario.findUnique({ where: { email: dados.email } })) throw erro.conflito('Já existe um usuário com este e-mail.');
   const usuario = await prisma.usuario.create({
     data: {
@@ -177,9 +179,8 @@ export async function resetarMfa(req: Request, id: string) {
 export type DadosSenhaTemporaria = { modo: 'GERAR' } | { modo: 'DIGITAR'; senha: string };
 
 /**
- * Item 2 — "Redefinir senha" por Gestor/Administrador: define uma senha temporária para OUTRA pessoa (equipe ou cliente).
- * Regras: ninguém redefine a própria senha por aqui (usa "Meu perfil"); o Gestor só para Fiscais e clientes (Administrador
- * e Gestor → 403); o Administrador para qualquer outra pessoa. Efeitos, numa transação: novo hash, troca obrigatória no
+ * Item 2 — "Redefinir senha" pelo Administrador (D601; antes, também pelo Gestor): define uma senha temporária para OUTRA
+ * pessoa (equipe ou cliente). Ninguém redefine a própria senha por aqui (usa "Meu perfil"). Efeitos, numa transação: novo hash, troca obrigatória no
  * próximo acesso, bloqueio por tentativas zerado, links de senha pendentes invalidados e TODAS as sessões da pessoa
  * encerradas. O MFA da pessoa continua valendo. A senha nunca é gravada (só o hash) nem vai para a auditoria; a gerada
  * volta UMA vez, nesta resposta.
@@ -189,10 +190,6 @@ export async function definirSenhaTemporaria(req: Request, id: string, dados: Da
   if (ator.id === id) throw erro.regra('Para trocar a sua própria senha, use "Meu perfil".');
   const alvo = await prisma.usuario.findUnique({ where: { id } });
   if (!alvo) throw erro.naoEncontrado('Usuário não encontrado.');
-  if (ator.perfilInterno !== 'ADMIN') {
-    const permitido = alvo.tipo === 'EXTERNO' || (alvo.tipo === 'INTERNO' && alvo.perfilInterno === 'FISCAL');
-    if (!permitido) throw erro.proibido('O Gestor só pode redefinir a senha de Fiscais e de clientes.');
-  }
 
   let senha: string;
   if (dados.modo === 'GERAR') {

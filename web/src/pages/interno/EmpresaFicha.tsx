@@ -302,13 +302,15 @@ function AbaUsuarios({ empresa }: { empresa: Ficha }) {
       qc.invalidateQueries({ queryKey: ['interno', 'convites', empresa.id] });
     },
   });
+  // D601 — quem só consulta não vê a coluna de ações
+  const age = tem('vinculo.aprovar') || tem('vinculo.revogar') || tem('usuario.redefinirSenha');
   const comEmpresa = (v: Ficha['vinculos'][number]): VinculoInterno => ({ ...v, empresa: { id: empresa.id, razaoSocial: empresa.razaoSocial, cnpj: empresa.cnpj }, aprovadoPor: null });
 
   return (
     <div className="space-y-5">
       <Cartao titulo="Usuários vinculados" semPadding>
         {empresa.vinculos.length === 0 ? (
-          <EstadoVazio titulo="Nenhum usuário vinculado" descricao="Gere um código de convite para o cliente acessar o portal." />
+          <EstadoVazio titulo="Nenhum usuário vinculado" descricao={tem('convite.gerar') ? 'Gere um código de convite para o cliente acessar o portal.' : undefined} />
         ) : (
           <TabelaResponsiva>
             <table className="tabela">
@@ -318,7 +320,7 @@ function AbaUsuarios({ empresa }: { empresa: Ficha }) {
                   <th>Perfil</th>
                   <th>Situação</th>
                   <th>Último acesso</th>
-                  <th className="text-right">Ações</th>
+                  {age && <th className="text-right">Ações</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-borda">
@@ -336,22 +338,24 @@ function AbaUsuarios({ empresa }: { empresa: Ficha }) {
                       <BadgeStatusVinculo status={v.status} />
                     </td>
                     <td className="text-xs">{formatarDataHora(v.usuario.ultimoAcesso)}</td>
-                    <td className="text-right">
-                      <div className="flex flex-wrap justify-end gap-1">
-                        {v.status === 'SOLICITADO' && tem('vinculo.aprovar') && (
-                          <Botao tamanho="sm" variante="sucesso" onClick={() => setAcao({ tipo: 'aprovar', v: comEmpresa(v) })}>
-                            Aprovar
-                          </Botao>
-                        )}
-                        {v.status === 'APROVADO' && tem('vinculo.revogar') && (
-                          <Botao tamanho="sm" variante="perigo" onClick={() => setAcao({ tipo: 'revogar', v: comEmpresa(v) })}>
-                            Revogar
-                          </Botao>
-                        )}
-                        {/* Item 2 — senha temporária para o cliente (Gestor e Administrador) */}
-                        <BotaoRedefinirSenha usuario={{ ...v.usuario, tipo: 'EXTERNO' }} />
-                      </div>
-                    </td>
+                    {age && (
+                      <td className="text-right">
+                        <div className="flex flex-wrap justify-end gap-1">
+                          {v.status === 'SOLICITADO' && tem('vinculo.aprovar') && (
+                            <Botao tamanho="sm" variante="sucesso" onClick={() => setAcao({ tipo: 'aprovar', v: comEmpresa(v) })}>
+                              Aprovar
+                            </Botao>
+                          )}
+                          {v.status === 'APROVADO' && tem('vinculo.revogar') && (
+                            <Botao tamanho="sm" variante="perigo" onClick={() => setAcao({ tipo: 'revogar', v: comEmpresa(v) })}>
+                              Revogar
+                            </Botao>
+                          )}
+                          {/* Item 2 — senha temporária para o cliente (só o Administrador, D601) */}
+                          <BotaoRedefinirSenha usuario={{ ...v.usuario, tipo: 'EXTERNO' }} />
+                        </div>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>

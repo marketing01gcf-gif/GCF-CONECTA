@@ -10,8 +10,8 @@ import { comprovantesAtrasados } from '../pagamentos/comprovantes.service';
 /**
  * "Minha carteira — o que fazer hoje" (tela inicial do Fiscal).
  *
- * SEMPRE só a carteira de quem pede (empresas e rotinas pelas quais responde), mesmo que a configuração deixe o
- * Fiscal ver o escritório todo no painel: aqui não entram números do escritório inteiro. Cada lista traz poucos
+ * Só a carteira de quem pede (empresas e rotinas pelas quais responde). `todas` junta todas as carteiras: é do Supervisor,
+ * que trabalha em todas (D602); quem libera é a rota. Cada lista traz poucos
  * itens (os mais urgentes primeiro) e o total, para a tela oferecer "ver todos" na tela principal de cada assunto.
  */
 
@@ -37,11 +37,11 @@ const nomeRotina = (r: { tipoRotina: { nome: string }; rotinaEmpresa: { descrica
 
 const rotinaRef = (r: Pick<RotinaBase, 'id' | 'tipoRotina' | 'rotinaEmpresa' | 'competencia'>) => ({ id: r.id, nome: nomeRotina(r) });
 
-export async function minhaCarteira(usuarioId: string) {
+export async function minhaCarteira(usuarioId: string, todas = false) {
   const dataHoje = hoje();
   const dias = await obterConfig('alertas.diasAntecedencia');
   const limitePrazo = new Date(dataHoje.getTime() + Number(dias) * 86_400_000);
-  const daCarteira = filtroCarteiraRotina(usuarioId);
+  const daCarteira: Prisma.RotinaCompetenciaWhereInput = todas ? {} : filtroCarteiraRotina(usuarioId);
   const guiaAguardando: Prisma.EntregaWhereInput = { aguardandoConferencia: true, canceladaEm: null, substituidaEm: null, rotinaCompetencia: daCarteira };
   const documentoEmAnalise: Prisma.SolicitacaoDocumentoWhereInput = { status: 'EM_ANALISE', rotinaCompetencia: daCarteira };
   const divergenciaAberta: Prisma.DivergenciaWhereInput = { status: 'ABERTA', rotinaCompetencia: daCarteira };
@@ -74,7 +74,7 @@ export async function minhaCarteira(usuarioId: string) {
     pedidosAbertos,
     comprovantes,
   ] = await Promise.all([
-    prisma.empresa.count({ where: { ativa: true, ...filtroCarteira(usuarioId, false) } }),
+    prisma.empresa.count({ where: { ativa: true, ...filtroCarteira(usuarioId, todas) } }),
     prisma.entrega.findMany({
       where: guiaAguardando,
       select: { id: true, titulo: true, vencimento: true, valorCentavos: true, rotinaCompetencia: { select: ROTINA_SELECT } },

@@ -54,9 +54,10 @@ describe('D263–D265 — pedir documentos ao cliente pelo portal', () => {
     }
   });
 
-  it('desligar sem aplicar: só a empresa muda; o Fiscal não altera a opção', async () => {
+  it('desligar sem aplicar: só a empresa muda; o Fiscal e a Gestora não alteram a opção', async () => {
     expect((await ana.patch(`/api/interno/empresas/${ids.y}`, { pedirDocumentosPortal: false })).status).toBe(403);
-    const r = await gestor.patch(`/api/interno/empresas/${ids.y}`, { pedirDocumentosPortal: false });
+    expect((await gestor.patch(`/api/interno/empresas/${ids.y}`, { pedirDocumentosPortal: false })).status).toBe(403); // D601
+    const r = await admin.patch(`/api/interno/empresas/${ids.y}`, { pedirDocumentosPortal: false });
     expect(r.status).toBe(200);
     expect(r.body).toMatchObject({ pedirDocumentosPortal: false, rotinasAjustadas: null });
     expect(await prisma.auditLog.count({ where: { acao: 'empresa.atualizada', entidadeId: ids.y } })).toBe(1);
@@ -104,7 +105,6 @@ describe('D263–D265 — pedir documentos ao cliente pelo portal', () => {
     const rotinaAntes = await rotinaDe(ids.x, 2026, 11);
     const r = await gestor.patch(`/api/interno/empresas/${ids.x}`, { pedirDocumentosPortal: false, aplicarRotinasAbertas: true });
     expect(r.status).toBe(403);
-    expect(r.body.erro).toContain('Só o Administrador aplica');
     expect((await prisma.empresa.findUniqueOrThrow({ where: { id: ids.x } })).pedirDocumentosPortal).toBe(true);
     const rotinaDepois = await rotinaDe(ids.x, 2026, 11);
     expect(rotinaDepois.status).toBe(rotinaAntes.status);
@@ -134,7 +134,7 @@ describe('D263–D265 — pedir documentos ao cliente pelo portal', () => {
   });
 
   it('religar sem aplicar: as rotinas abertas ficam como estão; a próxima competência já pede pelo portal', async () => {
-    const r = await gestor.patch(`/api/interno/empresas/${ids.y}`, { pedirDocumentosPortal: true, aplicarRotinasAbertas: false });
+    const r = await admin.patch(`/api/interno/empresas/${ids.y}`, { pedirDocumentosPortal: true, aplicarRotinasAbertas: false });
     expect(r.body.rotinasAjustadas).toBeNull();
     const ry11 = await rotinaDe(ids.y, 2026, 11);
     expect(ry11.solicitacoes.find((s) => s.documentoExigidoId)).toMatchObject({ status: 'ACEITO', recebidoForaPortal: true });

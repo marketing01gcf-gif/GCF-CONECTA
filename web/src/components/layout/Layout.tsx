@@ -70,6 +70,7 @@ interface SecaoMenu {
 const ROTULO_PERFIL_CURTO: Record<PerfilInterno, string> = {
   ADMIN: 'Administrador(a)',
   GESTOR: 'Gestor(a)',
+  SUPERVISOR: 'Supervisor(a)',
   FISCAL: 'Fiscal',
 };
 
@@ -137,11 +138,11 @@ export function Layout() {
   // Cliente com 2 ou mais empresas: visão do grupo (no menu lateral e na folha do celular)
   const minhasEmpresas: ItemMenu = { para: '/empresas', rotulo: 'Minhas empresas', icone: <Building2 className={i} />, fim: true };
   if (interno && perfilInterno === 'GESTOR') {
-    // D323 — menu do Gestor: curto e na ordem de uso. Acompanhar e decidir; a operação é do Fiscal e do Administrador
+    // D323 e D601 — menu do Gestor: curto e na ordem de uso, só para consulta; a operação é do Fiscal, do Supervisor e do Administrador
     // D335 — sem "Painel de apuração": ele abre por dentro da Gestão, que fica marcada no Painel e na rotina aberta
     const gestor: ItemMenu[] = [{ para: '/interno/gestao', rotulo: 'Gestão do escritório', icone: <LayoutDashboard className={i} />, ativoEm: TELAS_DA_GESTAO }];
-    // A planilha de empresas e os grupos abrem por Empresas
-    if (tem('empresa.visualizar')) gestor.push({ para: '/interno/empresas', rotulo: 'Empresas', icone: <Building2 className={i} />, ativoEm: /^\/interno\/(grupos|importar)(\/|$)/ });
+    // Os grupos abrem por Empresas
+    if (tem('empresa.visualizar')) gestor.push({ para: '/interno/empresas', rotulo: 'Empresas', icone: <Building2 className={i} />, ativoEm: /^\/interno\/grupos(\/|$)/ });
     if (tem('calendario.visualizar')) gestor.push({ para: '/interno/calendario', rotulo: 'Calendário', icone: <CalendarDays className={i} /> });
     if (tem('indicadores.visualizar')) gestor.push({ para: '/interno/indicadores', rotulo: 'Indicadores', icone: <LineChart className={i} /> });
     secoes.push({ itens: gestor });
@@ -155,6 +156,8 @@ export function Layout() {
     const inicio: ItemMenu[] = [];
     if (perfilInterno === 'FISCAL') inicio.push({ para: '/interno/minha-carteira', rotulo: 'Minhas atividades', icone: <Briefcase className={i} /> });
     else if (tem('painel.visualizar')) inicio.push({ para: '/interno/gestao', rotulo: 'Gestão do escritório', icone: <LayoutDashboard className={i} /> });
+    // D602 — o Supervisor trabalha em todas as carteiras: as atividades dele juntam as de todos os fiscais
+    if (perfilInterno === 'SUPERVISOR') inicio.push({ para: '/interno/minha-carteira', rotulo: 'Minhas atividades', icone: <Briefcase className={i} /> });
     secoes.push({ itens: inicio });
 
     const diaADia: ItemMenu[] = [];
@@ -292,7 +295,9 @@ export function Layout() {
       ? ['/interno/gestao', '/interno/empresas', '/interno/calendario', '/interno/indicadores']
       : perfilInterno === 'FISCAL'
         ? ['/interno/minha-carteira', '/interno/painel', '/interno/importar']
-        : ['/interno/gestao', '/interno/painel', '/interno/empresas'];
+        : perfilInterno === 'SUPERVISOR'
+          ? ['/interno/minha-carteira', '/interno/painel', '/interno/gestao']
+          : ['/interno/gestao', '/interno/painel', '/interno/empresas'];
   const menuDaFolha = interno
     ? montarMenu(
         secoes.map((s) => ({ ...s, itens: s.itens.filter((x) => !NA_BARRA.includes(x.para)) })),

@@ -2,13 +2,13 @@ import { expect, test, type Page } from '@playwright/test';
 import { abrirVerMais, apiComo, entrar, escolherResponsavel, print } from './apoio';
 
 /**
- * O perfil do Gestor (D319–D325), com os dados SINTÉTICOS do seed: ele acompanha a equipe e o escritório e decide; quem
- * opera é o Fiscal e o Administrador.
+ * O perfil do Gestor (D319–D325 e D601), com os dados SINTÉTICOS do seed: ele acompanha a equipe e o escritório, SÓ PARA
+ * LEITURA; quem opera é o Fiscal, o Supervisor e o Administrador, e quem cadastra é o Administrador.
  * - menu curto e na ordem de uso, sem os itens que saíram (computador e celular);
  * - endereço direto de uma tela que saiu: "sem acesso" com o caminho para a Gestão, e 403 na API;
  * - a Gestão mantém as quantidades (também por responsável), sem link para as telas de operação: "Divergências críticas" e
  *   "Para conferir" abrem o Painel só para consulta, com a lista que dá o mesmo número (D339, roteiro 51);
- * - a rotina abre para consulta, e a distribuição das carteiras e o cadastro continuam;
+ * - a rotina, as empresas, os grupos, os usuários e os acessos abrem para consulta, sem nenhum botão que grave (D601);
  * - 390 px sem rolagem lateral;
  * - o Administrador continua com tudo.
  */
@@ -16,7 +16,7 @@ import { abrirVerMais, apiComo, entrar, escolherResponsavel, print } from './apo
 const GESTOR = 'gestor@gcf.local';
 const ADMIN = 'admin@gcf.local';
 
-/** Telas que saíram do Gestor (operação do dia a dia e configuração do sistema). */
+/** Telas que saíram do Gestor (operação do dia a dia, importações e configuração do sistema). */
 const SAIRAM = [
   '/interno/conferencia',
   '/interno/conferencia?aba=guias',
@@ -26,9 +26,12 @@ const SAIRAM = [
   '/interno/documentos?aba=tributacao',
   '/interno/divergencias',
   '/interno/divergencias?gravidade=CRITICA',
+  '/interno/importar',
   '/interno/importar?aba=documentos',
   '/interno/importar?aba=demandas',
   '/interno/importar?aba=sem-movimento',
+  '/interno/importar?aba=empresas',
+  '/interno/empresas/importar',
   '/interno/documentos/importar',
   '/interno/demandas/importar',
   '/interno/movimento/importar',
@@ -44,12 +47,15 @@ const SAIRAM = [
   '/saude',
 ];
 
-/** Endereço que leva a uma tela que saiu (a planilha de empresas e a rotina aberta continuam com o Gestor). */
-const levaAOperacao = (href: string) => {
-  const caminho = href.split('?')[0];
-  if (caminho === '/interno/importar') return !href.includes('aba=empresas');
-  return SAIRAM.some((s) => s.split('?')[0] === caminho);
-};
+/** Endereço que leva a uma tela que saiu (a rotina aberta continua, para consulta). */
+const levaAOperacao = (href: string) => SAIRAM.some((s) => s.split('?')[0] === href.split('?')[0]);
+
+/** D601 — botões que gravam alguma coisa: nenhum aparece para a Gestora. */
+const GRAVAM = /^(Nov[ao] |Adicionar|Editar|Salvar|Remover|Excluir|Inativar|Reativar|Importar|Aprovar|Recusar|Revogar|Bloquear|Desbloquear|Convidar|Definir|Trocar o? ?respons|Redistribuir|Redefinir|Publicar|Pedir|Aceitar|Conferir|Resolver|Selecionar)/i;
+async function semBotoesQueGravam(page: Page, endereco: string) {
+  const botoes = await page.getByRole('main').getByRole('button').allInnerTexts();
+  expect.soft(botoes.map((b) => b.trim()).filter((b) => GRAVAM.test(b)), `${endereco}: botões que gravam`).toEqual([]);
+}
 const linksDaPagina = (page: Page) => page.evaluate<string[]>('[...document.querySelectorAll("a[href^=\\"/\\"]")].map((a) => a.getAttribute("href"))');
 
 async function esperarTela(page: Page) {
@@ -192,7 +198,7 @@ test.describe('Perfil do Gestor', () => {
     await expect(page.getByTestId('filtro-responsavel')).not.toHaveValue('');
   });
 
-  test('Painel e rotina para consulta: sem botões de operação; trocar o responsável continua', async ({ page }) => {
+  test('Painel e rotina para consulta: sem botões de operação e sem trocar o responsável', async ({ page }) => {
     const alvo = await rotinas();
     await entrar(page, GESTOR);
     await page.goto('/interno/painel');
@@ -209,34 +215,31 @@ test.describe('Perfil do Gestor', () => {
       await expect(page.getByRole('main').getByRole('button', { name: botao }), String(botao)).toHaveCount(0);
     }
     expect((await linksDaPagina(page)).filter(levaAOperacao)).toEqual([]);
-    // Distribuir é decisão do Gestor; e o próprio Gestor não aparece entre os responsáveis (D324)
-    const seletor = page.locator('select').filter({ has: page.locator('option', { hasText: '— Sem responsável —' }) });
-    await expect(seletor).toBeEnabled();
-    await expect(seletor.locator('option', { hasText: /Gestor/ })).toHaveCount(0);
+    // D605: distribuir as rotinas é do Administrador; aqui aparece só o nome de quem responde
+    await expect(page.locator('select').filter({ has: page.locator('option', { hasText: '— Sem responsável —' }) })).toHaveCount(0);
+    await semBotoesQueGravam(page, 'rotina');
     await print(page, '369-perfil-gestor-rotina-consulta');
   });
 
-  test('Empresas: cadastro, planilha, grupos e distribuição continuam com o Gestor', async ({ page }) => {
+  test('Empresas, ficha e rotinas da empresa: só consulta, sem cadastro, planilha nem distribuição (D601, D605)', async ({ page }) => {
     await entrar(page, GESTOR);
     await page.goto('/interno/empresas');
     await esperarTela(page);
-    await expect(page.getByRole('button', { name: 'Nova empresa' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Nova empresa' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Importar planilha' })).toHaveCount(0);
+    await expect(page.getByRole('checkbox', { name: /^Selecionar / })).toHaveCount(0);
     await expect(page.getByTestId('filtro-responsavel').locator('option', { hasText: 'Sem responsável' })).toHaveCount(1);
     await page.getByTestId('botao-filtros').click();
     await expect(page.getByText('Somente minha carteira')).toHaveCount(0);
     expect((await linksDaPagina(page)).filter(levaAOperacao)).toEqual([]);
 
-    // Importar a planilha de empresas: só ela, sem as abas de operação
-    await page.getByRole('link', { name: 'Importar planilha' }).click();
-    await expect(page.getByRole('heading', { name: 'Importar empresas' })).toBeVisible();
-    await expect(page.getByTestId('aba-importar-documentos')).toHaveCount(0);
-    await expect(page.getByTestId('menu-lateral').getByRole('link', { name: 'Empresas', exact: true })).toBeVisible();
-    await print(page, '370-perfil-gestor-importar-empresas');
+    await print(page, '370-perfil-gestor-empresas-so-consulta');
 
-    // Ficha › Rotinas: D353 — o Gestor só consulta; criar, remover ou alterar as rotinas da empresa é do Administrador
+    // Ficha › Rotinas: o Gestor só consulta; quem configura as rotinas da empresa é o Supervisor ou o Administrador (D602)
     const alvo = await rotinas();
     await page.goto(`/interno/empresas/${alvo.empresa.id}`);
     await esperarTela(page);
+    await expect(page.getByRole('button', { name: 'Editar', exact: true })).toHaveCount(0);
     await page.getByRole('tab', { name: 'Rotinas' }).click();
     await expect(page.getByTestId('rotinas-so-consulta')).toContainText('Só consulta');
     await expect(page.getByRole('button', { name: 'Adicionar rotina' })).toHaveCount(0);
@@ -258,7 +261,6 @@ test.describe('Perfil do Gestor', () => {
       '/interno/calendario',
       '/interno/empresas',
       `/interno/empresas/${alvo.empresa.id}`,
-      '/interno/importar?aba=empresas',
       '/interno/grupos',
       '/interno/indicadores',
       '/interno/usuarios',
@@ -272,6 +274,7 @@ test.describe('Perfil do Gestor', () => {
       await abrirTudo(page);
       expect.soft(await sobraLateral(page), `${endereco}, com tudo aberto: rolagem lateral`).toBeLessThanOrEqual(0);
       expect.soft((await linksDaPagina(page)).filter(levaAOperacao), `${endereco}: links de operação`).toEqual([]);
+      await semBotoesQueGravam(page, endereco);
       if (endereco === '/interno/gestao') await print(page, '371-perfil-gestor-gestao-390');
       if (endereco.includes('/rotinas/')) await print(page, '372-perfil-gestor-rotina-390');
     }

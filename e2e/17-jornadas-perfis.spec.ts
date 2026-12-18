@@ -126,7 +126,7 @@ test.describe('Bloco 9 — jornadas por perfil', () => {
     expect(await api(page, 'GET', '/api/interno/usuarios')).toBe(403);
     for (const tela of ['/interno/vinculos', '/interno/usuarios']) {
       await page.goto(tela);
-      await expect(page).toHaveURL(/\/interno\/minha-carteira$/);
+      await expect(page.getByTestId('sem-acesso'), tela).toBeVisible(); // D604
     }
 
     // D252: uma rotina da carteira da Ana, pela API dela (os roteiros anteriores mudam o seed: o 13 leva a Alfa para o Bruno)
@@ -150,7 +150,8 @@ test.describe('Bloco 9 — jornadas por perfil', () => {
     expect(await api(page, 'GET', '/api/interno/movimento/importacao/modelo')).toBe(403);
     expect(await api(page, 'GET', '/api/interno/sistema/saude')).toBe(403);
     await page.goto('/saude');
-    await expect(page.getByText('Esta página é só para o Administrador.')).toBeVisible();
+    await expect(page.getByTestId('sem-acesso')).toBeVisible(); // D604
+    await expect(page.getByTestId('saude-banco')).toHaveCount(0);
     await sair(page, /\/equipe\/login/);
   });
 
@@ -161,9 +162,10 @@ test.describe('Bloco 9 — jornadas por perfil', () => {
     await page.goto('/interno/empresas');
     await expect(page.getByRole('heading', { name: 'Empresas', exact: true })).toBeVisible();
     const menu = page.getByTestId('menu-principal');
-    // D320: importar documentos, demandas e "sem movimento" é operação (Administrador); fica a planilha de empresas, em Empresas
+    // D601: só leitura. Nada de importar (nem a planilha de empresas) nem de cadastrar
     await expect(menu.getByRole('link', { name: 'Importar', exact: true })).toHaveCount(0);
-    await expect(page.getByRole('link', { name: 'Importar planilha' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Importar planilha' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Nova empresa' })).toHaveCount(0);
     await expect(menu.getByRole('link', { name: 'Usuários', exact: true })).toBeVisible();
     await expect(menu.getByRole('link', { name: 'Acessos de clientes', exact: true })).toBeVisible();
     await expect(menu.getByRole('link', { name: 'Configurações' })).toHaveCount(0);
@@ -177,6 +179,7 @@ test.describe('Bloco 9 — jornadas por perfil', () => {
     expect(await api(page, 'GET', '/api/interno/sistema/envio-emails')).toBe(403);
     expect(await api(page, 'PUT', '/api/interno/configuracoes/alertas.semMovimento.meses', { valor: 2 })).toBe(403);
     expect(await api(page, 'POST', '/api/interno/usuarios', { nome: 'Tentativa', email: 'tentativa@gcf.local', perfilInterno: 'ADMIN' })).toBe(403);
+    expect(await api(page, 'POST', '/api/interno/empresas', { razaoSocial: 'Tentativa Ltda' })).toBe(403);
     expect(await api(page, 'GET', '/api/cliente/empresas')).toBe(403);
     await sair(page, /\/equipe\/login/);
   });

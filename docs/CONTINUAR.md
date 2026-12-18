@@ -38,7 +38,7 @@ Em 18/12, depois da última mudança de código: typecheck sem erros; vitest com
 | # | Item | Situação |
 |---|---|---|
 | 0 | GitHub: regras no `CLAUDE.md`, `.gitignore` e primeiro envio | **feito** |
-| 3 | Perfis e permissões, com o perfil novo Supervisor (decisões D600 em diante) | na fila |
+| 3 | Perfis e permissões, com o perfil novo Supervisor (D600 a D605) | **feito**. Sem migration. Testes: `permissoesPerfis` e roteiros e2e 66 a 69 |
 | 1 | Linha do tempo da apuração, 5 etapas (decisões D500 em diante) | na fila |
 | 2 | Tipos de documento da entrega por tributação (decisões D500 em diante) | na fila |
 
@@ -311,7 +311,7 @@ Repetições retiradas, como pedido na revisão:
 
 ## 4. Decisões que mais pesam no dia a dia
 
-A lista completa, numerada, está em `DECISOES.md`. A próxima decisão é a **D345**, e o último print usado é o **421**.
+A lista completa, numerada, está em `DECISOES.md`. Para número novo, use a faixa da sua área em `docs/DIVISAO.md`. O último print usado é o **468**.
 
 - **Isolamento:** recurso de outra empresa responde **404**, nunca 403, para não revelar que existe. Toda rota nova de `/api/cliente` entra em `server/tests/isolamento.empresas.test.ts`.
 - **Carteira do Fiscal (D252):** o Fiscal vê e opera só a própria carteira, e o que é de outra carteira responde **404**. Rota interna nova precisa usar `restritoACarteira`, `exigirEmpresaVisivel` e `podeOperarRotina` (em `acesso.service.ts`) e entrar na varredura de `server/tests/carteiraFiscal.test.ts`.

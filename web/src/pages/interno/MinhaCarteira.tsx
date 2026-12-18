@@ -5,6 +5,7 @@ import { CheckCircle2, ChevronRight } from 'lucide-react';
 import { ROTULO_STATUS_PAGAMENTO, type StatusPagamento } from '@shared/dominio';
 import { TODAS_COMPETENCIAS } from '@shared/competencia';
 import { api } from '../../lib/api';
+import { useAuth } from '../../auth/AuthContext';
 import { formatarData, formatarDataHora, formatarMoeda } from '../../lib/formato';
 import { CabecalhoPagina, Carregando, Cartao, EstadoErro, classeBotao } from '../../components/ui';
 import { BadgeGravidade, rotuloTipoDivergencia } from '../../components/divergencias';
@@ -12,7 +13,7 @@ import { Vencimentos } from '../../components/vencimentos';
 import { useCelularDaEquipe } from '../../lib/celularDaEquipe';
 
 /** D355 — as seções contam todas as competências: o Painel abre com "Todas", na carteira da pessoa. */
-const PAINEL_DA_CARTEIRA = `/interno/painel?competencia=${TODAS_COMPETENCIAS}&minhaCarteira=true`;
+const PAINEL_DE_TODAS = `/interno/painel?competencia=${TODAS_COMPETENCIAS}`;
 
 /** Os títulos das seções, na ordem da tela (o esqueleto do celular usa os mesmos, para ter a mesma altura) */
 const TITULOS_SECOES = ['Guias para conferir', 'Divergências abertas', 'Documentos para analisar', 'Aguardando o cliente', 'Pagamentos informados para conferir', 'Comprovantes atrasados', 'Pedidos de nova guia'];
@@ -63,10 +64,15 @@ function gravarAbertas(abertas: string[]) {
 
 /**
  * Tela inicial do Fiscal ("Minhas atividades"): só a carteira dele, o que precisa ser feito, e um botão direto em cada item.
- * Sem números do escritório inteiro (esses ficam na "Gestão do escritório", do Gestor e do Administrador).
+ * Sem números do escritório inteiro (esses ficam na "Gestão do escritório").
+ * D602 — o Supervisor trabalha em todas as carteiras: a mesma tela junta o que há para fazer em todas.
  */
 export function MinhaCarteira() {
-  const { data, isLoading, error, refetch } = useQuery({ queryKey: ['interno', 'minha-carteira'], queryFn: () => api.get<RespostaCarteira>('/interno/minha-carteira') });
+  const todas = useAuth().sessao?.usuario.perfilInterno === 'SUPERVISOR';
+  const PAINEL_DA_CARTEIRA = todas ? PAINEL_DE_TODAS : `${PAINEL_DE_TODAS}&minhaCarteira=true`;
+  const escopo = todas ? 'escritorio' : 'carteira';
+  const subtitulo = todas ? 'De todas as carteiras' : undefined;
+  const { data, isLoading, error, refetch } = useQuery({ queryKey: ['interno', 'minha-carteira'], queryFn: () => api.get<RespostaCarteira>(`/interno/minha-carteira${todas ? '?todas=true' : ''}`) });
   const [abertas, setAbertas] = useState<string[]>(lerAbertas);
   const alternar = (chave: string) => {
     setAbertas((atual) => {
@@ -81,8 +87,8 @@ export function MinhaCarteira() {
   if (isLoading && celular)
     return (
       <>
-        <CabecalhoPagina titulo="Minhas atividades" />
-        <Vencimentos escopo="carteira" />
+        <CabecalhoPagina titulo="Minhas atividades" subtitulo={subtitulo} />
+        <Vencimentos escopo={escopo} />
         <div className="flex min-w-0 flex-col gap-3" role="status" aria-busy="true" data-testid="carregando">
           <span className="sr-only">Carregando...</span>
           {TITULOS_SECOES.map((titulo) => (
@@ -194,8 +200,8 @@ export function MinhaCarteira() {
 
   return (
     <>
-      <CabecalhoPagina titulo="Minhas atividades" />
-      <Vencimentos escopo="carteira" />
+      <CabecalhoPagina titulo="Minhas atividades" subtitulo={subtitulo} />
+      <Vencimentos escopo={escopo} />
       {tudoEmDia && (
         <p className="mb-3 flex items-center gap-2 text-sm text-texto-secundario" data-testid="carteira-em-dia">
           <CheckCircle2 className="h-4 w-4 text-sucesso" aria-hidden /> Tudo em dia.

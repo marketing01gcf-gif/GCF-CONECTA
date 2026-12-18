@@ -66,7 +66,7 @@ export async function acessosDaRequisicao(req: Request): Promise<Map<string, Ace
 
 /**
  * Capabilities globais de um usuário interno.
- * D252: o Fiscal vê e opera SOMENTE a própria carteira — 'carteira.visualizarTudo' é só de Gestor e Administrador
+ * D252: o Fiscal vê e opera SOMENTE a própria carteira — 'carteira.visualizarTudo' é de Gestor, Supervisor e Administrador
  * (a antiga configuração "carteira.fiscalVisualizaTodas" deixou de existir).
  */
 export async function capacidadesInternas(usuario: Pick<Usuario, 'tipo' | 'perfilInterno'>): Promise<Set<Capacidade>> {
@@ -83,12 +83,12 @@ type UsuarioInterno = Pick<Usuario, 'id' | 'tipo' | 'perfilInterno'>;
 
 /** O perfil trabalha nas rotinas? O Gestor não: ele acompanha e decide (D319). */
 const perfilOpera = (u: UsuarioInterno) => (PERFIS_QUE_OPERAM as string[]).includes(u.perfilInterno ?? '');
-/** O perfil enxerga o escritório inteiro? (Gestor e Administrador) */
+/** O perfil enxerga o escritório inteiro? (Gestor, Supervisor e Administrador) */
 const perfilVeTudo = (u: UsuarioInterno) => capacidadesDoPerfilInterno(u.perfilInterno).includes('carteira.visualizarTudo');
 
 /**
- * D324 — quem pode responder por empresa, grupo ou rotina: gente ativa da equipe que trabalha nas rotinas (Fiscal ou
- * Administrador). O Gestor não opera, então uma carteira no nome dele ficaria sem ninguém para tocar.
+ * D324 — quem pode responder por empresa, grupo ou rotina: gente ativa da equipe que trabalha nas rotinas (Fiscal,
+ * Supervisor ou Administrador). O Gestor não opera, então uma carteira no nome dele ficaria sem ninguém para tocar.
  */
 export async function exigirResponsavelValido(id: string): Promise<{ id: string; nome: string }> {
   const u = await prisma.usuario.findFirst({ where: { id, tipo: 'INTERNO', status: 'ATIVO' }, select: { id: true, nome: true, perfilInterno: true } });
@@ -105,7 +105,7 @@ export async function exigirEmpresaVisivel(req: Request, empresaId: string): Pro
 /**
  * D252: a rotina está na carteira de quem responde por ela ou pela empresa dela — a mesma regra de
  * `filtroCarteiraRotina` (listas). Responder por OUTRA rotina da mesma empresa não basta.
- * O Administrador opera todas; o Gestor não opera nenhuma (D319), só consulta — quem confere a visibilidade é
+ * O Administrador e o Supervisor operam todas (D602); o Gestor não opera nenhuma (D319), só consulta — quem confere a visibilidade é
  * `restritoACarteira`.
  */
 export async function podeOperarRotina(

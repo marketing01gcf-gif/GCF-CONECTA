@@ -3,7 +3,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { Abas, CabecalhoPagina, ConteudoDeAba } from '../../components/ui';
 import { SemAcesso } from '../../components/SemAcesso';
 import { useGestao, usePerfilGestor } from '../../components/verMais';
-import { ABAS_IMPORTAR, abasImportarPermitidas, ROTULO_ABA_IMPORTAR, type AbaImportar } from './abasImportar';
+import { abasImportarPermitidas, ROTULO_ABA_IMPORTAR, type AbaImportar } from './abasImportar';
 import { ImportacaoDocumentos } from './ImportacaoDocumentos';
 import { ImportacaoDemandas } from './ImportacaoDemandas';
 import { ImportacaoSemMovimento } from './ImportacaoSemMovimento';
@@ -12,7 +12,7 @@ import { ImportacaoEmpresas } from './ImportacaoEmpresas';
 /**
  * Tela única de importação: uma aba por tipo de arquivo. Cada perfil vê só as abas que pode usar
  * (o Fiscal, só "Documentos"). Os endereços antigos (/interno/documentos/importar etc.) levam à aba certa.
- * D323 — o Gestor só cadastra empresas por planilha: a tela abre direto nisso (vem de Empresas), sem as outras abas.
+ * D601 — o Gestor não importa nada: vê a página "sem acesso".
  */
 export function Importar() {
   const { tem } = useAuth();
@@ -22,9 +22,8 @@ export function Importar() {
   const abas = abasImportarPermitidas(tem);
   const pedida = sp.get('aba') as AbaImportar | null;
   const ativa = pedida && abas.includes(pedida) ? pedida : abas[0];
-  if (gestor && pedida && ABAS_IMPORTAR.includes(pedida) && !abas.includes(pedida)) return <SemAcesso />;
+  if (gestor) return <SemAcesso />;
   if (!ativa) return <Navigate to="/interno" replace />;
-  if (gestor) return <ImportacaoEmpresas />;
 
   return (
     <>

@@ -8,11 +8,12 @@ import { CAPACIDADES_INTERNAS, CAPACIDADES_POR_PERFIL_INTERNO, PERFIS_QUE_OPERAM
 import { ClienteHttp, PDF, cnpjTeste, criarEmpresa, criarUsuario, limparBanco, logar } from './helpers';
 
 /**
- * D319 a D324 — o Gestor acompanha a equipe e o escritório e decide; quem opera é o Fiscal (na própria carteira) e o
- * Administrador (em todas). O que sai do Gestor responde 403, e nada do que ele tentou fica gravado.
+ * D319 a D324 e D601 — o Gestor acompanha a equipe e o escritório, só para consulta; quem opera é o Fiscal (na própria
+ * carteira), o Supervisor e o Administrador (em todas). O que ele não pode responde 403, e nada do que tentou fica gravado.
+ * A varredura de todas as rotas, perfil por perfil, está em permissoesPerfis.test.ts.
  */
 
-/** O que saiu do Gestor: operação do dia a dia e configuração do sistema. */
+/** O que saiu do Gestor: operação do dia a dia e configuração do sistema (D319, D320) e os cadastros (D601). */
 const SAIU_DO_GESTOR = [
   'rotina.alterarStatus',
   'rotina.reabrir',
@@ -28,9 +29,16 @@ const SAIU_DO_GESTOR = [
   'demanda.importar',
   'rotina.configurar',
   'competencia.abrir',
+  'empresa.gerenciar',
+  'empresa.importar',
+  'empresa.configurarRotinas',
+  'grupo.gerenciar',
+  'carteira.redistribuir',
+  'vinculo.revogar',
+  'usuario.redefinirSenha',
 ];
-/** Do que saiu, o que o Fiscal faz na própria carteira. O resto é só do Administrador (D320). */
-const DO_FISCAL = SAIU_DO_GESTOR.filter((c) => !['demanda.importar', 'rotina.configurar', 'competencia.abrir'].includes(c));
+/** Do que saiu, o que o Fiscal faz na própria carteira. O resto é do Administrador (D320, D601) ou do Supervisor (D602). */
+const DO_FISCAL = SAIU_DO_GESTOR.slice(0, SAIU_DO_GESTOR.indexOf('demanda.importar'));
 
 type Metodo = 'get' | 'post' | 'patch' | 'put' | 'delete';
 interface RotaInterna {
@@ -61,7 +69,7 @@ function rotasInternas(): RotaInterna[] {
 
 const chamar = (quem: ClienteHttp, r: RotaInterna) => (r.metodo === 'get' ? quem.get(r.caminho) : r.metodo === 'delete' ? quem.delete(r.caminho) : quem[r.metodo](r.caminho, {}));
 
-describe('D319 — o Gestor acompanha e decide, não opera', () => {
+describe('D319 e D601 — o Gestor acompanha, não opera nem cadastra', () => {
   let admin: ClienteHttp;
   let gestor: ClienteHttp;
   let ana: ClienteHttp;
@@ -99,25 +107,20 @@ describe('D319 — o Gestor acompanha e decide, não opera', () => {
     ids.itemSemEmpresa = (await prisma.itemConferencia.create({ data: { origem: 'DEMANDA', motivo: 'EMPRESA_NAO_ENCONTRADA', titulo: 'Linha sem empresa', mensagem: 'Empresa não cadastrada' } })).id;
   });
 
-  it('a lista de permissões do Gestor é só de acompanhamento, cadastro e distribuição', () => {
+  it('a lista de permissões do Gestor é só de consulta', () => {
     const doGestor = CAPACIDADES_POR_PERFIL_INTERNO.GESTOR;
     expect([...doGestor].sort()).toEqual(
       [
         'arquivo.baixar',
         'auditoria.visualizar',
+        'aviso.escritorio',
         'calendario.visualizar',
-        'carteira.redistribuir',
         'carteira.visualizarTudo',
-        'empresa.gerenciar',
-        'empresa.importar',
         'empresa.visualizar',
-        'grupo.gerenciar',
         'indicadores.visualizar',
         'interno.acessar',
         'painel.visualizar',
-        'usuario.redefinirSenha',
         'usuario.visualizar',
-        'vinculo.revogar',
         'vinculo.visualizar',
       ].sort(),
     );
@@ -125,7 +128,7 @@ describe('D319 — o Gestor acompanha e decide, não opera', () => {
     // Nenhuma função ficou sem dono: o Administrador tem todas, e o Fiscal manteve as dele
     expect([...CAPACIDADES_POR_PERFIL_INTERNO.ADMIN].sort()).toEqual([...CAPACIDADES_INTERNAS].sort());
     for (const c of DO_FISCAL) expect(CAPACIDADES_POR_PERFIL_INTERNO.FISCAL, c).toContain(c);
-    expect([...PERFIS_QUE_OPERAM].sort()).toEqual(['ADMIN', 'FISCAL']);
+    expect([...PERFIS_QUE_OPERAM].sort()).toEqual(['ADMIN', 'FISCAL', 'SUPERVISOR']);
   });
 
   it('varredura: toda rota operacional responde 403 ao Gestor; Administrador e Fiscal continuam entrando', async () => {
@@ -263,13 +266,16 @@ describe('D319 — o Gestor acompanha e decide, não opera', () => {
     for (const quem of [admin, ana]) expect((await cartoes(quem)).guiasParaConferir).toBe((await quem.get('/api/interno/guias-importadas/contagem')).body.total);
   });
 
-  it('o Gestor distribui as carteiras e cadastra empresa; as rotinas da empresa ele só consulta (D353)', async () => {
-    const nova = await gestor.post('/api/interno/empresas', { razaoSocial: 'Nova do Gestor', cnpj: cnpjTeste(), regime: 'SIMPLES_NACIONAL', uf: 'MA', municipio: 'São Luís', responsavelFiscalId: ids.ana });
+  it('D601 — o Administrador cadastra empresa e distribui as carteiras; o Gestor consulta, inclusive as rotinas da empresa', async () => {
+    const nova = await admin.post('/api/interno/empresas', { razaoSocial: 'Nova do Administrador', cnpj: cnpjTeste(), regime: 'SIMPLES_NACIONAL', uf: 'MA', municipio: 'São Luís', responsavelFiscalId: ids.ana });
     expect(nova.status, JSON.stringify(nova.body)).toBe(201);
-    expect((await gestor.post('/api/interno/carteira/redistribuir', { empresaIds: [nova.body.id], responsavelId: ids.bruno })).status).toBe(200);
+    expect((await gestor.post('/api/interno/carteira/redistribuir', { empresaIds: [nova.body.id], responsavelId: ids.bruno })).status).toBe(403);
+    expect((await prisma.empresa.findUniqueOrThrow({ where: { id: nova.body.id } })).responsavelFiscalId).toBe(ids.ana);
+    expect((await admin.post('/api/interno/carteira/redistribuir', { empresaIds: [nova.body.id], responsavelId: ids.bruno })).status).toBe(200);
     expect((await prisma.empresa.findUniqueOrThrow({ where: { id: nova.body.id } })).responsavelFiscalId).toBe(ids.bruno);
-    expect((await gestor.patch(`/api/interno/rotinas/${ids.rotinaSolta}/responsavel`, { responsavelId: ids.bruno })).status).toBe(200);
-    // D353 — criar, remover ou alterar as rotinas (e os documentos exigidos) de uma empresa é só do Administrador: 403, nada muda
+    expect((await gestor.patch(`/api/interno/rotinas/${ids.rotinaSolta}/responsavel`, { responsavelId: ids.bruno })).status).toBe(403);
+    expect((await admin.patch(`/api/interno/rotinas/${ids.rotinaSolta}/responsavel`, { responsavelId: ids.bruno })).status).toBe(200);
+    // D353 e D602 — criar, remover ou alterar as rotinas (e os documentos exigidos) de uma empresa é do Administrador e do Supervisor
     const antes = await prisma.rotinaEmpresa.findUniqueOrThrow({ where: { id: ids.rotinaEmpresa } });
     expect((await gestor.patch(`/api/interno/rotinas-empresa/${ids.rotinaEmpresa}`, { diaPrazoInterno: 12 })).status).toBe(403);
     expect((await gestor.patch(`/api/interno/rotinas-empresa/${ids.rotinaEmpresa}`, { ativa: false })).status).toBe(403);
@@ -292,11 +298,11 @@ describe('D319 — o Gestor acompanha e decide, não opera', () => {
   it('D324 — o Gestor não vira responsável por carteira: nem na ficha, no grupo, na rotina ou na planilha', async () => {
     const grupo = await prisma.grupoEmpresarial.create({ data: { nome: 'Grupo Teste' } });
     const tentativas: [string, () => Promise<{ status: number; body: { erro?: string } }>][] = [
-      ['ficha', () => gestor.patch(`/api/interno/empresas/${ids.alfa}`, { responsavelFiscalId: ids.gestor })],
-      ['redistribuir', () => gestor.post('/api/interno/carteira/redistribuir', { empresaIds: [ids.alfa], responsavelId: ids.gestor })],
-      ['grupo', () => gestor.put(`/api/interno/grupos/${grupo.id}/responsavel`, { responsavelFiscalId: ids.gestor })],
-      ['rotina', () => gestor.patch(`/api/interno/rotinas/${ids.rotina}/responsavel`, { responsavelId: ids.gestor })],
-      // D353: a rotina da empresa é do Administrador — é ele quem tenta pôr o Gestor como responsável
+      // D601: quem distribui é o Administrador — é ele quem tenta pôr o Gestor como responsável
+      ['ficha', () => admin.patch(`/api/interno/empresas/${ids.alfa}`, { responsavelFiscalId: ids.gestor })],
+      ['redistribuir', () => admin.post('/api/interno/carteira/redistribuir', { empresaIds: [ids.alfa], responsavelId: ids.gestor })],
+      ['grupo', () => admin.put(`/api/interno/grupos/${grupo.id}/responsavel`, { responsavelFiscalId: ids.gestor })],
+      ['rotina', () => admin.patch(`/api/interno/rotinas/${ids.rotina}/responsavel`, { responsavelId: ids.gestor })],
       ['rotina da empresa', () => admin.patch(`/api/interno/rotinas-empresa/${ids.rotinaEmpresa}`, { responsavelId: ids.gestor })],
       ['atribuição em lote', () => admin.post('/api/interno/rotinas-empresa/lote', { tipoRotinaId: ids.das, empresaIds: [ids.alfa], responsavelId: ids.gestor })],
     ];
@@ -312,19 +318,19 @@ describe('D319 — o Gestor acompanha e decide, não opera', () => {
     // Planilha: a linha entra com um aviso, e o responsável fica como estava
     const alfa = await prisma.empresa.findUniqueOrThrow({ where: { id: ids.alfa } });
     const planilha = Buffer.from(`cnpj;razao_social;regime;uf;municipio;responsavel_email\r\n${alfa.cnpj};Alfa da Ana;Simples Nacional;MA;São Luís;gestor@gcf.test\r\n`, 'utf8');
-    const previa = await gestor.upload('/api/interno/empresas/importacao/previa', { nome: 'empresas.csv', conteudo: planilha });
+    const previa = await admin.upload('/api/interno/empresas/importacao/previa', { nome: 'empresas.csv', conteudo: planilha });
     expect(previa.status).toBe(200);
     expect(previa.body.linhas[0]).toMatchObject({ acao: 'ATUALIZAR', erros: [] });
     expect(previa.body.linhas[0].avisos.join(' ')).toContain('perfil Gestor');
-    expect((await gestor.upload('/api/interno/empresas/importacao/confirmar', { nome: 'empresas.csv', conteudo: planilha })).status).toBe(200);
+    expect((await admin.upload('/api/interno/empresas/importacao/confirmar', { nome: 'empresas.csv', conteudo: planilha })).status).toBe(200);
     expect((await prisma.empresa.findUniqueOrThrow({ where: { id: ids.alfa } })).responsavelFiscalId).toBe(ids.ana);
   });
 
   it('D324 — empresa que já estava no nome de um gestor continua podendo ser editada até trocarem o responsável', async () => {
     const antiga = await criarEmpresa({ razaoSocial: 'Antiga do Gestor', responsavelFiscalId: ids.gestor });
-    const editar = await gestor.patch(`/api/interno/empresas/${antiga.id}`, { municipio: 'Imperatriz', responsavelFiscalId: ids.gestor });
+    const editar = await admin.patch(`/api/interno/empresas/${antiga.id}`, { municipio: 'Imperatriz', responsavelFiscalId: ids.gestor });
     expect(editar.status, JSON.stringify(editar.body)).toBe(200);
-    expect((await gestor.patch(`/api/interno/empresas/${antiga.id}`, { responsavelFiscalId: ids.bruno })).status).toBe(200);
-    expect((await gestor.patch(`/api/interno/empresas/${antiga.id}`, { responsavelFiscalId: ids.gestor })).status).toBe(400);
+    expect((await admin.patch(`/api/interno/empresas/${antiga.id}`, { responsavelFiscalId: ids.bruno })).status).toBe(200);
+    expect((await admin.patch(`/api/interno/empresas/${antiga.id}`, { responsavelFiscalId: ids.gestor })).status).toBe(400);
   });
 });

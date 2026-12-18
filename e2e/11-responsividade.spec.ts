@@ -301,7 +301,6 @@ test.describe('Antes do 8.5 — Central do Financeiro, logo e responsividade', (
     await varrer(page, 'rotina (execução)', `/interno/rotinas/${rotinaId}`);
     await varrer(page, 'calendário (equipe)', '/interno/calendario');
     await varrer(page, 'indicadores', '/interno/indicadores');
-    await varrer(page, 'planilha de empresas (Gestor)', '/interno/importar?aba=empresas');
     await varrer(page, 'notificações (equipe)', '/notificacoes');
     await varrer(page, 'meu perfil (equipe)', '/perfil');
     await varrer(page, 'página não encontrada', '/interno/nao-existe');
