@@ -11,6 +11,7 @@ import {
   type StatusPagamento,
 } from '@shared/dominio';
 import { TODAS_COMPETENCIAS } from '@shared/competencia';
+import { DIAS_PRAZO_COMPROVANTE } from '@shared/guias';
 import { api, qs } from '../../lib/api';
 import { useAuth } from '../../auth/AuthContext';
 import { formatarCnpj, formatarData, formatarMoeda, formatarPercentual } from '../../lib/formato';
@@ -49,12 +50,15 @@ interface Resposta {
       conferencia: number;
       /** Guias importadas aguardando conferência (a outra aba da Conferência) */
       guiasParaConferir: number;
+      /** D356 — rotinas de todas as competências com guia sem comprovante depois do prazo */
+      comprovantesAtrasados: number;
       /** D339 / D355 — em rotinas de todas as competências, como o Painel lista (só na visão do escritório) */
       rotinasNoPainel: null | { divergenciaCritica: number; paraConferir: number; documentosSemRotina: number };
     };
     anteriores: { chave: string; rotulo: string; pendentes: number }[];
     proximas: { id: string; empresa: { id: string; razaoSocial: string }; rotina: string; dataRecomendada: string; origem: 'REGRA_GERAL' | 'PREFERENCIA' | null; evidencia: string }[];
     pedidos: { id: string; tipo: string; mensagem: string | null; criadoEm: string; guia: string | null; solicitadoPor: string | null; empresa: { id: string; razaoSocial: string }; rotina: RotinaRef }[];
+    comprovantesAtrasados: { id: string; empresa: { id: string; razaoSocial: string }; rotina: string; guias: string[]; prazo: string | null }[];
     pagamentosAConferir: { id: string; titulo: string; valorCentavos: number | null; vencimento: string | null; pagamentoStatus: StatusPagamento; informadoEm: string | null; empresa: { id: string; razaoSocial: string }; rotina: RotinaRef }[];
   };
   gestao: null | {
@@ -260,6 +264,27 @@ export function VisaoGeral() {
             ))}
           </ul>
           <Mostrando n={o.pagamentosAConferir.length} total={c.pagamentos.aConferir} />
+        </SecaoRecolhida>
+
+        {/* D356 — só consulta: a lista e o Painel com o mesmo filtro (o número é o total da lista) */}
+        <SecaoRecolhida id="comprovantes" titulo="Comprovantes atrasados" total={c.comprovantesAtrasados}>
+          <p className="px-4 pt-3 text-xs text-texto-secundario">
+            Rotinas com guia vencida há mais de {DIAS_PRAZO_COMPROVANTE} dias e ainda sem o comprovante do cliente.
+          </p>
+          <ul className="divide-y divide-borda">
+            {o.comprovantesAtrasados.map((r) => (
+              <li key={r.id} className="px-4 py-3" data-testid="comprovante-atrasado">
+                <Link to={`/interno/rotinas/${r.id}`} className="font-medium text-texto hover:text-destaque-hover">
+                  {r.empresa.razaoSocial}
+                </Link>
+                <p className="text-xs text-texto-secundario">
+                  {r.rotina} · {r.guias.join(', ')}
+                  {r.prazo && ` · o prazo era ${formatarData(r.prazo)}`}
+                </p>
+              </li>
+            ))}
+          </ul>
+          <Mostrando n={o.comprovantesAtrasados.length} total={c.comprovantesAtrasados} para={noPainel({ comprovanteAtrasado: 'true', responsavelId })} />
         </SecaoRecolhida>
 
         {c.solicitacoesClientes.enviosAvulsos > 0 && !tem('documento.analisar') && (

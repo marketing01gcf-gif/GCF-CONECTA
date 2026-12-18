@@ -130,6 +130,7 @@ rotasRotinasInterno.get('/painel', requireCap('painel.visualizar'), async (req, 
       naoLidasCliente: zBoolQuery,
       divergenciaCritica: zBoolQuery,
       paraConferir: zBoolQuery,
+      comprovanteAtrasado: zBoolQuery,
       busca: z.string().trim().max(120).optional(),
       /** D328 — 'urgencia': atrasadas primeiro, depois o vencimento mais próximo (a ordem padrão das telas) */
       ordenar: z.enum(['urgencia', 'empresa', 'prazo', 'vencimento']).optional(),

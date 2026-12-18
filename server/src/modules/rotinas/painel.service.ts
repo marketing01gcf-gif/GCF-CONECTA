@@ -11,7 +11,8 @@ import { filtroAtrasadas, filtroDaFaixa, filtroPrazoProximo, motivoAtraso, type 
 import { compararLinhas, compararRotinas, urgenciaPorEmpresa } from './urgencia';
 import { competenciaMaisRecente } from './competencias.service';
 import { etapaReal } from '../../../../shared/etapa';
-import { paraEtapa } from '../pagamentos/pagamentos.regras';
+import { filtroComprovanteAtrasado, paraEtapa } from '../pagamentos/pagamentos.regras';
+import { comprovanteAtrasado } from '../../../../shared/guias';
 import { obterConfig } from '../config/config.service';
 import { calendariosPara, filtroProximasDaRecomendada } from '../preventivo/preventivo.service';
 import type { CalendarioUtil, LocalEmpresa } from '../preventivo/regras';
@@ -57,6 +58,8 @@ export interface FiltrosPainel {
   divergenciaCritica?: boolean;
   /** D339 — com guia importada ou documento aguardando conferência (o cartão "Para conferir" da Gestora) */
   paraConferir?: boolean;
+  /** D356 — com guia sem comprovante depois do prazo (vencimento + 5 dias) */
+  comprovanteAtrasado?: boolean;
   busca?: string;
   ordenar?: OrdemPainel;
   /** Ajustes do supervisor (item 2): uma linha por empresa; a paginação passa a ser por EMPRESA (porPagina = empresas) */
@@ -168,13 +171,14 @@ export async function painel(usuarioId: string, visualizaTudo: boolean, f: Filtr
       f.naoLidasCliente ? naoLidas : {},
       f.divergenciaCritica ? filtroDivergenciaCritica() : {},
       f.paraConferir ? filtroParaConferir() : {},
+      f.comprovanteAtrasado ? filtroRotinaComComprovanteAtrasado(dataHoje) : {},
     ],
   };
 
   const porData = f.ordenar === 'prazo' || f.ordenar === 'vencimento';
 
   const agrupado = f.agrupar ? await paginarPorEmpresa(where, f.pagina, f.porPagina, f.ordenar) : null;
-  const [itens, total, porStatus, empresasDistintas, atrasadasCliente, atrasadasInterno, novos, prontos, naoLocalizados, comDivergencia, proximasDaRecomendada, naoLidasCliente] = await Promise.all([
+  const [itens, total, porStatus, empresasDistintas, atrasadasCliente, atrasadasInterno, novos, prontos, naoLocalizados, comDivergencia, proximasDaRecomendada, naoLidasCliente, comprovantesAtrasados] = await Promise.all([
     agrupado
       ? agrupado.itens
       : porData
@@ -197,6 +201,7 @@ export async function painel(usuarioId: string, visualizaTudo: boolean, f: Filtr
     prisma.rotinaCompetencia.count({ where: { AND: [base, { divergencias: { some: { status: 'ABERTA' } } }] } }),
     prisma.rotinaCompetencia.count({ where: { AND: [base, proximas] } }),
     prisma.rotinaCompetencia.count({ where: { AND: [base, naoLidas] } }),
+    prisma.rotinaCompetencia.count({ where: { AND: [base, filtroRotinaComComprovanteAtrasado(dataHoje)] } }),
   ]);
   const calendario = await calendariosPara(itens.map((r) => r.vencimentoFiscal));
 
@@ -218,6 +223,8 @@ export async function painel(usuarioId: string, visualizaTudo: boolean, f: Filtr
       comDivergencia,
       proximasDaRecomendada,
       naoLidasCliente,
+      /** D356 — rotinas com guia sem comprovante depois do prazo */
+      comprovantesAtrasados,
       /** 8.11 — empresas (no recorte atual) sem movimento há N+ meses */
       semMovimento: empresasDistintas.filter((e) => semMovimento.has(e.empresaId)).length,
       mesesSemMovimento: await mesesParaAlerta(),
@@ -254,6 +261,11 @@ export function filtroParaConferir(): Prisma.RotinaCompetenciaWhereInput {
   return { OR: [filtroAguardandoConferencia(), { itensConferencia: { some: { status: 'PENDENTE' } } }] };
 }
 
+/** D356 — rotinas com guia sem comprovante depois do prazo (conta a gaveta do Fiscal, a seção da Gestão e filtra o Painel). */
+export function filtroRotinaComComprovanteAtrasado(dataHoje: Date): Prisma.RotinaCompetenciaWhereInput {
+  return { entregas: { some: filtroComprovanteAtrasado(dataHoje) } };
+}
+
 /** Rotinas com arquivo novo do cliente aguardando validação da equipe. */
 export function filtroNovosArquivos(): Prisma.RotinaCompetenciaWhereInput {
   return { solicitacoes: { some: { status: 'EM_ANALISE' } } };
@@ -276,7 +288,7 @@ export const incluirLinhaPainel = {
   responsavel: { select: { id: true, nome: true } },
   competencia: true,
   solicitacoes: { select: { status: true } },
-  entregas: { where: { canceladaEm: null }, select: { tipo: true, aguardandoConferencia: true, disponibilizadaEm: true, visualizadaEm: true, baixadaEm: true, canceladaEm: true, substituidaEm: true, pagamentoStatus: true, controlePagamento: true } },
+  entregas: { where: { canceladaEm: null }, select: { tipo: true, aguardandoConferencia: true, disponibilizadaEm: true, visualizadaEm: true, baixadaEm: true, canceladaEm: true, substituidaEm: true, vencimento: true, pagamentoStatus: true, controlePagamento: true } },
   divergencias: { where: { status: 'ABERTA' }, select: { gravidade: true } },
 } satisfies Prisma.RotinaCompetenciaInclude;
 
@@ -306,6 +318,8 @@ export function linhaPainel(r: LinhaBruta, dataHoje: Date, calendario?: (local: 
     prontasParaEnvio: r.entregas.filter((e) => !e.disponibilizadaEm && !e.aguardandoConferencia).length,
     /** 8.8 — guias importadas que ainda esperam o "Conferir e publicar" */
     aguardandoConferencia: r.entregas.filter((e) => !e.disponibilizadaEm && e.aguardandoConferencia).length,
+    /** D356 — guias sem comprovante depois do prazo */
+    comprovantesAtrasados: r.entregas.filter((e) => comprovanteAtrasado(e, dataHoje)).length,
     etapa: etapaReal({ status: r.status, entregas: r.entregas.map(paraEtapa) }),
     evidencia: r.evidencia,
     situacaoGestor: r.situacaoGestor,

@@ -14,6 +14,7 @@ const SECOES = {
   documentos: 'documentosParaAnalisar',
   aguardando: 'aguardandoCliente',
   pagamentos: 'pagamentosAConferir',
+  comprovantes: 'comprovantesAtrasados',
   pedidos: 'pedidosNovaGuia',
 } as const;
 

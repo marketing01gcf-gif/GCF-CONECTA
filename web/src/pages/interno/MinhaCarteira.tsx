@@ -15,7 +15,7 @@ import { useCelularDaEquipe } from '../../lib/celularDaEquipe';
 const PAINEL_DA_CARTEIRA = `/interno/painel?competencia=${TODAS_COMPETENCIAS}&minhaCarteira=true`;
 
 /** Os títulos das seções, na ordem da tela (o esqueleto do celular usa os mesmos, para ter a mesma altura) */
-const TITULOS_SECOES = ['Guias para conferir', 'Divergências abertas', 'Documentos para analisar', 'Aguardando o cliente', 'Pagamentos informados para conferir', 'Pedidos de nova guia'];
+const TITULOS_SECOES = ['Guias para conferir', 'Divergências abertas', 'Documentos para analisar', 'Aguardando o cliente', 'Pagamentos informados para conferir', 'Comprovantes atrasados', 'Pedidos de nova guia'];
 
 interface Ref {
   id: string;
@@ -34,6 +34,8 @@ interface RespostaCarteira {
   prazosProximos: Lista<{ id: string; empresa: Ref; rotina: string; status: string; prazoInterno: string | null; vencimentoFiscal: string | null; atrasada: boolean }>;
   aguardandoCliente: Lista<{ id: string; empresa: Ref; rotina: string; prazoInterno: string | null; faltam: string[] }>;
   pagamentosAConferir: Lista<{ id: string; titulo: string; valorCentavos: number | null; vencimento: string | null; pagamentoStatus: StatusPagamento; informadoEm: string | null; empresa: Ref; rotina: { id: string; nome: string } }>;
+  /** D356 — em rotinas, com as guias sem comprovante depois do prazo */
+  comprovantesAtrasados: Lista<{ id: string; empresa: Ref; rotina: string; guias: string[]; prazo: string | null }>;
   pedidosNovaGuia: Lista<{ id: string; mensagem: string | null; criadoEm: string; guia: string | null; solicitadoPor: string | null; empresa: Ref; rotina: { id: string; nome: string } }>;
 }
 
@@ -154,6 +156,21 @@ export function MinhaCarteira() {
           empresa={p.empresa.razaoSocial}
           detalhe={`${p.titulo}${p.valorCentavos !== null ? ` · ${formatarMoeda(p.valorCentavos)}` : ''} · ${ROTULO_STATUS_PAGAMENTO[p.pagamentoStatus] ?? p.pagamentoStatus}${p.informadoEm ? ` em ${formatarData(p.informadoEm)}` : ''}`}
           acao={{ para: `/interno/rotinas/${p.rotina.id}`, rotulo: 'Conferir pagamento' }}
+        />
+      )),
+    },
+    {
+      chave: 'comprovantes',
+      titulo: 'Comprovantes atrasados',
+      total: d.comprovantesAtrasados.total,
+      verTodos: { para: `${PAINEL_DA_CARTEIRA}&comprovanteAtrasado=true`, rotulo: 'Ver todos no Painel' },
+      conteudo: d.comprovantesAtrasados.itens.map((r) => (
+        <Item
+          key={r.id}
+          empresa={r.empresa.razaoSocial}
+          detalhe={`${r.rotina} · ${r.guias.join(', ')}`}
+          extra={r.prazo && <span className="text-xs text-atencao">O cliente tinha até {formatarData(r.prazo)} para enviar o comprovante</span>}
+          acao={{ para: `/interno/rotinas/${r.id}`, rotulo: 'Abrir rotina' }}
         />
       )),
     },

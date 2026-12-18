@@ -10,6 +10,7 @@ import { filtroAtrasadas } from '../modules/rotinas/atraso';
 import { prazoDoPedido, SOLICITACAO_PENDENTE } from '../modules/rotinas/prazoCliente';
 import { sincronizarDivergencias } from '../modules/divergencias/divergencias.service';
 import { alertarGuiasVencidas } from '../modules/pagamentos/pagamentos.service';
+import { lembrarComprovantes } from '../modules/pagamentos/comprovantes.service';
 import { alertarDatasRecomendadas } from '../modules/preventivo/preventivo.service';
 import { avaliarAlertasSemMovimento } from '../modules/movimento/semMovimento.service';
 
@@ -20,7 +21,7 @@ import { avaliarAlertasSemMovimento } from '../modules/movimento/semMovimento.se
  * e, nos avisos ao CLIENTE, por destinatário E empresa: um aviso por empresa, com o nome dela
  * (isolamento entre empresas: um resumo nunca mistura empresas).
  *
- * Cliente: vencimento próximo de guias não confirmadas; prazo de envio de documentos.
+ * Cliente: vencimento próximo de guias não confirmadas; prazo de envio de documentos; fim do prazo do comprovante (D356).
  * Equipe:  prazo interno próximo; rotinas atrasadas (novas no dia).
  */
 async function marcarSeNovo(chave: string): Promise<boolean> {
@@ -150,11 +151,14 @@ export async function executarAlertasDiarios(dataHoje: Date = hoje()) {
   // ── Cliente e equipe: guias vencidas sem pagamento informado (uma vez por guia) ──
   const guiasVencidas = await alertarGuiasVencidas(dataHoje);
 
+  // ── Cliente: fim do prazo do comprovante (D356, uma vez por guia) ──
+  const comprovantes = await lembrarComprovantes(dataHoje);
+
   // ── Equipe: entregas perto da data recomendada (calendário preventivo, uma vez por rotina/data) ──
   const datasRecomendadas = await alertarDatasRecomendadas(dataHoje);
 
   // ── Equipe: empresa sem movimento há N+ competências (8.11; uma vez por sequência) ──
   const semMovimento = await avaliarAlertasSemMovimento();
 
-  return { ...resultado, guiasVencidas, datasRecomendadas, semMovimento };
+  return { ...resultado, guiasVencidas, comprovantes, datasRecomendadas, semMovimento };
 }

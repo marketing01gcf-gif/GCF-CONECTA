@@ -30,7 +30,7 @@ test.describe.serial('Bloco 7 — painéis e indicadores', () => {
     expect(JSON.stringify(api)).not.toContain('Empresa Gama');
     // Os prazos (atrasados, hoje e próximos dias) estão na faixa de vencimento do topo (roteiro 20)
     await expect(page.getByTestId('faixa-vencimentos')).toBeVisible();
-    const secoes = { guias: 'guiasParaConferir', divergencias: 'divergencias', documentos: 'documentosParaAnalisar', aguardando: 'aguardandoCliente', pagamentos: 'pagamentosAConferir', pedidos: 'pedidosNovaGuia' } as const;
+    const secoes = { guias: 'guiasParaConferir', divergencias: 'divergencias', documentos: 'documentosParaAnalisar', aguardando: 'aguardandoCliente', pagamentos: 'pagamentosAConferir', comprovantes: 'comprovantesAtrasados', pedidos: 'pedidosNovaGuia' } as const;
     let comItens = 0;
     // D271: cada seção é uma gaveta fechada; abre-se a gaveta para ver os itens (vazia mostra "(0)" e não abre)
     for (const [chave, campo] of Object.entries(secoes)) {

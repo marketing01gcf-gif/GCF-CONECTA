@@ -5,6 +5,7 @@ import { rotuloCompetencia } from '../../../../shared/dominio';
 import { obterConfig } from '../config/config.service';
 import { filtroCarteiraRotina } from '../rotinas/painel.service';
 import { filtroCarteira } from '../acesso/acesso.service';
+import { comprovantesAtrasados } from '../pagamentos/comprovantes.service';
 
 /**
  * "Minha carteira — o que fazer hoje" (tela inicial do Fiscal).
@@ -71,6 +72,7 @@ export async function minhaCarteira(usuarioId: string) {
     pagamentos,
     totalPagamentos,
     pedidosAbertos,
+    comprovantes,
   ] = await Promise.all([
     prisma.empresa.count({ where: { ativa: true, ...filtroCarteira(usuarioId, false) } }),
     prisma.entrega.findMany({
@@ -114,6 +116,7 @@ export async function minhaCarteira(usuarioId: string) {
       select: { id: true, mensagem: true, criadoEm: true, rotinaCompetenciaId: true, entrega: { select: { titulo: true } }, solicitadoPor: { select: { nome: true } } },
       orderBy: { criadoEm: 'asc' },
     }),
+    comprovantesAtrasados(daCarteira, dataHoje, LIMITE),
   ]);
 
   // Pedidos de nova guia: o pedido não tem relação direta com a rotina; filtra pelas rotinas da carteira (poucos abertos)
@@ -151,6 +154,8 @@ export async function minhaCarteira(usuarioId: string) {
       total: totalPagamentos,
       itens: pagamentos.map((p) => ({ id: p.id, titulo: p.titulo, valorCentavos: p.valorCentavos, vencimento: p.vencimento, pagamentoStatus: p.pagamentoStatus, informadoEm: p.pagamentoInformadoEm, empresa: p.rotinaCompetencia.empresa, rotina: rotinaRef(p.rotinaCompetencia) })),
     },
+    /** D356 — em rotinas, como o Painel lista */
+    comprovantesAtrasados: comprovantes,
     pedidosNovaGuia: {
       total: pedidos.length,
       itens: pedidos.slice(0, LIMITE).map((p) => ({ id: p.id, mensagem: p.mensagem, criadoEm: p.criadoEm, guia: p.entrega?.titulo ?? null, solicitadoPor: p.solicitadoPor?.nome ?? null, empresa: p.rotinaCompetencia.empresa, rotina: rotinaRef(p.rotinaCompetencia) })),

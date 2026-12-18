@@ -43,6 +43,9 @@ export interface PagamentoCliente {
   podePedirNovaGuia: boolean;
   pedidoNovaGuiaEm: string | null;
   comprovantes: ArquivoInfo[];
+  /** D356 — até quando enviar o comprovante (vencimento + 5 dias); nulo quando não falta comprovante */
+  prazoComprovante: string | null;
+  comprovanteAtrasado: boolean;
 }
 
 /** Guia pendente de pagamento (dashboard do cliente, todas as competências) */
@@ -158,6 +161,8 @@ export interface LinhaPainel {
   prontasParaEnvio: number;
   /** 8.8 — guias importadas aguardando o "Conferir e publicar" */
   aguardandoConferencia?: number;
+  /** D356 — guias sem comprovante depois do prazo */
+  comprovantesAtrasados?: number;
   /** 8.11 — empresa em alerta de "sem movimento" (só interno) */
   semMovimento?: { meses: number; desde: string; ate: string } | null;
   etapa: string;

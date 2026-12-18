@@ -44,6 +44,7 @@ export function detalhesDaRotina(l: LinhaPainel): string[] {
   if (l.documentosEmAnalise) d.push(`${l.documentosEmAnalise} documento(s) para analisar`);
   if (l.aguardandoConferencia) d.push('Guia importada aguardando conferência');
   if (l.prontasParaEnvio > 0) d.push(`${l.prontasParaEnvio} documento(s) pronto(s) para publicar`);
+  if (l.comprovantesAtrasados) d.push(`${l.comprovantesAtrasados} comprovante(s) atrasado(s)`);
   if (l.dataRecomendada) d.push(`Data recomendada: ${formatarData(l.dataRecomendada)}${l.dataRecomendadaOrigem === 'PREFERENCIA' ? ' (preferência da empresa)' : ''}`);
   if (l.recomendadaNaoAtendida) d.push('Preferência de entrega não atendida');
   if (l.semMovimento) d.push(`Empresa sem movimento há ${l.semMovimento.meses} meses`);

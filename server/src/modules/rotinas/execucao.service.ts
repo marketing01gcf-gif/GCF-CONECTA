@@ -12,7 +12,7 @@ import { transicionarAgora, transicoesManuais } from './rotinaStatus.service';
 import { solicitacoesInternas } from '../documentos/documentos.service';
 import { emitir } from '../../lib/eventos';
 import { etapaReal } from '../../../../shared/etapa';
-import { guiaVencida, paraEtapa } from '../pagamentos/pagamentos.regras';
+import { guiaVencida, paraEtapa, situacaoDoComprovante } from '../pagamentos/pagamentos.regras';
 import { reavaliarRotinas } from '../divergencias/divergencias.service';
 import { divergenciasDaRotina } from '../divergencias/divergencias.consulta';
 import { calendariosPara, recalcularDatasRecomendadas } from '../preventivo/preventivo.service';
@@ -106,6 +106,7 @@ export async function detalheInterno(req: Request, id: string) {
       aguardandoConferencia: !e.canceladaEm && !e.disponibilizadaEm && e.aguardandoConferencia,
       conferidaPor: e.conferidaPorId ? { nome: conferentes.get(e.conferidaPorId) ?? '—' } : null,
       vencida: guiaVencida(e),
+      ...situacaoDoComprovante(e),
       arquivos: e.arquivos.map(arquivoPublico),
       comprovantes: e.comprovantes.map(arquivoPublico),
     })),

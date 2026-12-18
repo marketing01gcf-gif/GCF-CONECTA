@@ -6,6 +6,7 @@ import { api, qs } from '../../lib/api';
 import { useAuth } from '../../auth/AuthContext';
 import { DESCRICAO_RECONCILIACAO, FILTROS_RECONCILIACAO, REGIMES, ROTULO_RECONCILIACAO, ROTULO_REGIME, ROTULO_STATUS_ROTINA, type FiltroReconciliacao, type Regime, type StatusRotina } from '@shared/dominio';
 import { TODAS_COMPETENCIAS } from '@shared/competencia';
+import { DIAS_PRAZO_COMPROVANTE } from '@shared/guias';
 import type { LinhaPainel, TipoRotina } from '../../lib/tiposRotinas';
 import { useCompetencias, chave } from '../../lib/competencias';
 import { Botao, CabecalhoPagina, Carregando, Checkbox, EstadoErro, EstadoVazio, Paginacao, TabelaResponsiva, Dica, PainelFiltros } from '../../components/ui';
@@ -24,7 +25,7 @@ interface RespostaPainel {
   competencia: { id: string; ano: number; mes: number; rotulo: string } | null;
   /** D355 — aberto com `?competencia=todas` (a `competencia` vem nula) */
   todasCompetencias?: boolean;
-  resumo: { empresas: number; rotinas: number; porStatus: Record<string, number>; atrasadasCliente: number; atrasadasInterno: number; novosArquivos: number; prontosParaEnvio: number; documentoNaoLocalizado: number; comDivergencia: number; proximasDaRecomendada: number; naoLidasCliente: number; semMovimento?: number; mesesSemMovimento?: number } | null;
+  resumo: { empresas: number; rotinas: number; porStatus: Record<string, number>; atrasadasCliente: number; atrasadasInterno: number; novosArquivos: number; prontosParaEnvio: number; documentoNaoLocalizado: number; comDivergencia: number; proximasDaRecomendada: number; naoLidasCliente: number; comprovantesAtrasados: number; semMovimento?: number; mesesSemMovimento?: number } | null;
   itens: LinhaPainel[];
   total: number;
   /** Só no painel agrupado */
@@ -36,10 +37,10 @@ const CHAVE_AGRUPAR = 'gcf:painel:agrupar';
 const CHAVE_FILTROS = 'gcf:painel:filtros';
 
 /** D337 / D341 — o que fica na folha de filtros do celular da equipe (a busca e os cartões de situação ficam na tela) */
-const NA_FOLHA = ['responsavelId', 'tipoRotinaId', 'regime', 'atrasadas', 'minhaCarteira', 'documentoNaoLocalizado', 'comDivergencia', 'proximasDaRecomendada', 'naoLidasCliente', 'semMovimento', 'prazoDias', 'ordenar'] as const;
+const NA_FOLHA = ['responsavelId', 'tipoRotinaId', 'regime', 'atrasadas', 'minhaCarteira', 'documentoNaoLocalizado', 'comDivergencia', 'proximasDaRecomendada', 'naoLidasCliente', 'comprovanteAtrasado', 'semMovimento', 'prazoDias', 'ordenar'] as const;
 type CampoDaFolha = (typeof NA_FOLHA)[number] | 'agrupar';
 
-const PARAMS = ['competencia', 'tipoRotinaId', 'status', 'responsavelId', 'regime', 'minhaCarteira', 'novosArquivos', 'prazoDias', 'atrasadas', 'aguardandoCliente', 'prontoParaEnvio', 'documentoNaoLocalizado', 'comDivergencia', 'proximasDaRecomendada', 'reconciliacao', 'semMovimento', 'naoLidasCliente', 'divergenciaCritica', 'paraConferir', 'faixa', 'busca', 'ordenar'] as const;
+const PARAMS = ['competencia', 'tipoRotinaId', 'status', 'responsavelId', 'regime', 'minhaCarteira', 'novosArquivos', 'prazoDias', 'atrasadas', 'aguardandoCliente', 'prontoParaEnvio', 'documentoNaoLocalizado', 'comDivergencia', 'proximasDaRecomendada', 'reconciliacao', 'semMovimento', 'naoLidasCliente', 'divergenciaCritica', 'paraConferir', 'comprovanteAtrasado', 'faixa', 'busca', 'ordenar'] as const;
 
 /** D355 — a faixa da Gestão aberta no Painel; só na URL, visível e removível em "Filtros em uso" */
 const ROTULO_FAIXA: Record<string, string> = { ATRASADAS: 'Atrasadas', HOJE: 'Vencem hoje', PROXIMOS_3: 'Vencem nos próximos 3 dias', TODAS: 'Atrasadas e vencendo em até 3 dias' };
@@ -170,7 +171,7 @@ export function Painel() {
   };
   /** Cartões funcionam como filtro rápido (limpam os outros filtros de situação). */
   const filtroRapido = (m: Partial<Record<(typeof PARAMS)[number], string>>) =>
-    definir({ status: '', atrasadas: '', aguardandoCliente: '', novosArquivos: '', prazoDias: '', prontoParaEnvio: '', documentoNaoLocalizado: '', comDivergencia: '', proximasDaRecomendada: '', reconciliacao: '', semMovimento: '', naoLidasCliente: '', divergenciaCritica: '', paraConferir: '', faixa: '', ...m });
+    definir({ status: '', atrasadas: '', aguardandoCliente: '', novosArquivos: '', prazoDias: '', prontoParaEnvio: '', documentoNaoLocalizado: '', comDivergencia: '', proximasDaRecomendada: '', reconciliacao: '', semMovimento: '', naoLidasCliente: '', divergenciaCritica: '', paraConferir: '', comprovanteAtrasado: '', faixa: '', ...m });
   const ativo = (m: Partial<Record<string, string>>) => Object.entries(m).every(([k, v]) => f[k as (typeof PARAMS)[number]] === v);
 
   // D313 — a busca fica na URL um instante depois de a pessoa parar de digitar (escolher uma sugestão só preenche a caixa)
@@ -212,6 +213,7 @@ export function Painel() {
     ...ligado('proximasDaRecomendada', 'Perto da data recomendada'),
     ...ligado('semMovimento', 'Sem movimento'),
     ...ligado('naoLidasCliente', 'Não lidas pelo cliente'),
+    ...ligado('comprovanteAtrasado', 'Comprovante atrasado'),
     // D339 — abertos pelos cartões da Gestão (Gestora); só na URL, visíveis e removíveis aqui
     ...ligado('divergenciaCritica', 'Com divergência crítica'),
     ...ligado('paraConferir', 'Guia ou documento para conferir'),
@@ -316,6 +318,7 @@ export function Painel() {
             {marcar(v, mudar, 'comDivergencia', `Com divergência${r ? ` (${r.comDivergencia})` : ''}`)}
             {marcar(v, mudar, 'proximasDaRecomendada', `Perto da data recomendada${r ? ` (${r.proximasDaRecomendada})` : ''}`)}
             <span data-testid="filtro-nao-lidas-cliente">{marcar(v, mudar, 'naoLidasCliente', `Não lidas pelo cliente${r ? ` (${r.naoLidasCliente})` : ''}`)}</span>
+            <span data-testid="filtro-comprovante-atrasado">{marcar(v, mudar, 'comprovanteAtrasado', `Comprovante atrasado${r ? ` (${r.comprovantesAtrasados})` : ''}`)}</span>
             <span data-testid="filtro-sem-movimento">{marcar(v, mudar, 'semMovimento', `Sem movimento há ${r?.mesesSemMovimento ?? 3}+ meses${r ? ` (${r.semMovimento ?? 0})` : ''}`)}</span>
           </fieldset>
           <div className="border-t border-borda pt-1">
@@ -442,6 +445,15 @@ export function Painel() {
               onChange={(e) => definir({ naoLidasCliente: e.target.checked ? 'true' : '' })}
             />
             <Dica texto={'Rotinas com aviso que ninguém da empresa confirmou ("Li e estou ciente") ou com guia publicada que o cliente ainda não abriu ou não confirmou'} rotulo="Sobre o filtro Não lidas pelo cliente" className="text-texto-terciario" />
+          </span>
+          {/* D356 — o cliente envia o comprovante até 5 dias depois do vencimento da guia */}
+          <span className="inline-flex items-center gap-1" data-testid="filtro-comprovante-atrasado">
+            <Checkbox
+              rotulo={`Comprovante atrasado${r ? ` (${r.comprovantesAtrasados})` : ''}`}
+              checked={f.comprovanteAtrasado === 'true'}
+              onChange={(e) => definir({ comprovanteAtrasado: e.target.checked ? 'true' : '' })}
+            />
+            <Dica texto={`Rotinas com guia vencida há mais de ${DIAS_PRAZO_COMPROVANTE} dias e ainda sem o comprovante do cliente`} rotulo="Sobre o filtro Comprovante atrasado" className="text-texto-terciario" />
           </span>
           <span className="inline-flex items-center gap-1" data-testid="filtro-sem-movimento">
             <Checkbox

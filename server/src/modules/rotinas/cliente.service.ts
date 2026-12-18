@@ -11,7 +11,7 @@ import { solicitacoesParaCliente } from '../documentos/documentos.service';
 import { ENTREGA_NOVA_AO_CLIENTE, ENTREGA_VISIVEL_AO_CLIENTE, guiaAberta, registrarVisualizacao } from '../entregas/entregas.service';
 import { etapaParaCliente, etapaReal } from '../../../../shared/etapa';
 import { ETAPAS_DO_CLIENTE, etapaDoCliente, type EtapaDoCliente } from '../../../../shared/etapaCliente';
-import { bloqueioDownloadCliente, guiaVencida, paraEtapa } from '../pagamentos/pagamentos.regras';
+import { bloqueioDownloadCliente, guiaVencida, paraEtapa, situacaoDoComprovante } from '../pagamentos/pagamentos.regras';
 
 /**
  * Visão do CLIENTE. Regras de privacidade:
@@ -189,6 +189,8 @@ function entregaParaCliente(e: EntregaDoCliente, caps: Set<CapacidadeExterna>, d
             podePedirNovaGuia: bloqueio?.codigo === 'GUIA_VENCIDA',
             pedidoNovaGuiaEm: e.pedidos[0]?.criadoEm ?? null,
             comprovantes: e.comprovantes.map(arquivoPublico),
+            // D356 — até quando enviar o comprovante e se o prazo já passou
+            ...situacaoDoComprovante(e, dataHoje),
           }
         : null,
   };

@@ -371,6 +371,14 @@ Correção dos críticos B-1, GN2, GN3, GN1 e E-21 da auditoria (`docs/AUDITORIA
 - "Abrir todas no Painel" leva também a faixa da Gestão (`?faixa=`), com a regra dos contadores, em `server/src/modules/rotinas/atraso.ts`.
 - **Testes:** `atalhosCompetencias` e `cartoesGestao` (vitest); `e2e/62-atalhos-competencias.spec.ts` (prints 435 a 438) e `e2e/51-cartoes-gestao.spec.ts`.
 
+## Prazo do comprovante (D356)
+
+- O cliente envia o comprovante até **5 dias corridos depois do vencimento** da guia. O número fica só em `DIAS_PRAZO_COMPROVANTE` (`shared/guias.ts`): mudar ali muda as telas, os contadores e o lembrete.
+- **Cliente:** "Envie o comprovante até DD/MM" em cada guia; depois do prazo, "Comprovante atrasado". Ele continua podendo enviar.
+- **Fiscal:** gaveta "Comprovantes atrasados" em Minhas atividades e filtro "Comprovante atrasado" no Painel (`?comprovanteAtrasado=true`), só da carteira dele. **Gestora:** a mesma lista na Gestão, só consulta. Os números contam rotinas de todas as competências.
+- **Lembrete diário:** quando faltam até 2 dias, um aviso por empresa a quem informa o pagamento, uma vez por guia.
+- **Testes:** `prazoComprovante` (vitest); `e2e/63-prazo-comprovante.spec.ts` (prints 439 a 443).
+
 ## Interface mais moderna (D270)
 
 Acabamento geral nos componentes compartilhados, sem mudar regras, permissões, fluxos, layout, textos nem as cores dos dois temas:

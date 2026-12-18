@@ -11,6 +11,7 @@ import { filtroAtrasadas, motivoAtraso } from '../rotinas/atraso';
 import { filtroProximasDaRecomendada } from '../preventivo/preventivo.service';
 import { resumoGrupos } from '../empresas/responsabilidade.service';
 import { paraEtapa } from '../pagamentos/pagamentos.regras';
+import { comprovantesAtrasados } from '../pagamentos/comprovantes.service';
 import { empresasComAlerta, mesesParaAlerta } from '../movimento/semMovimento.service';
 import { filtroItensDaCarteira, filtroItensDoResponsavel } from '../conferencia/conferencia.service';
 
@@ -68,6 +69,7 @@ export async function visaoGeral(usuarioId: string, caps: { visualizaTudo: boole
     guiasParaConferir,
     anteriores,
     guiasAConferir,
+    comprovantes,
   ] = await Promise.all([
     prisma.empresa.count({ where: { ativa: true, ...filtroCarteira(usuarioId, !carteira), ...(f.responsavelId ? { responsavelFiscalId: f.responsavelId } : {}) } }),
     prisma.rotinaCompetencia.count({ where: { AND: [daCompetencia, { status: { in: PENDENTES } }] } }),
@@ -124,6 +126,7 @@ export async function visaoGeral(usuarioId: string, caps: { visualizaTudo: boole
       orderBy: { pagamentoInformadoEm: 'asc' },
       take: 8,
     }),
+    comprovantesAtrasados(escopoRotina, dataHoje, 8),
   ]);
 
   const rotinasNoPainel = caps.gestao && !carteira ? await contarRotinasNoPainel(escopoRotina, f.responsavelId) : null;
@@ -160,6 +163,8 @@ export async function visaoGeral(usuarioId: string, caps: { visualizaTudo: boole
       pagamentos: { aConferir, vencidosSemPagamento: vencidasSemPagamento, pendentesNoPrazo },
       conferencia,
       guiasParaConferir,
+      /** D356 — em rotinas de todas as competências, como o Painel lista com `?competencia=todas&comprovanteAtrasado=true` */
+      comprovantesAtrasados: comprovantes.total,
       /**
        * D339 / D355 — os mesmos dois cartões contados em ROTINAS de todas as competências, como o Painel lista com
        * `?competencia=todas&divergenciaCritica=true`
@@ -179,6 +184,7 @@ export async function visaoGeral(usuarioId: string, caps: { visualizaTudo: boole
       evidencia: r.evidencia,
     })),
     pedidos: pedidos.slice(0, 8),
+    comprovantesAtrasados: comprovantes.itens,
     pagamentosAConferir: guiasAConferir.map((g) => ({
       id: g.id,
       titulo: g.titulo,

@@ -38,6 +38,22 @@ export function BadgeGuiaVencida() {
   );
 }
 
+/** D356 — prazo do comprovante (vencimento + 5 dias): o cliente lê até quando enviar; depois do prazo, "Comprovante atrasado". */
+function PrazoComprovante({ prazo, atrasado, daEquipe }: { prazo?: string | null; atrasado?: boolean; daEquipe?: boolean }) {
+  if (!prazo) return null;
+  const dia = formatarData(prazo).slice(0, 5);
+  return (
+    <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-texto-secundario" data-testid="prazo-comprovante">
+      {atrasado && (
+        <Badge cor="vermelho">
+          <FileWarning className="h-3 w-3" /> Comprovante atrasado
+        </Badge>
+      )}
+      <span>{atrasado ? `O prazo era ${dia}` : daEquipe ? `Comprovante até ${dia}` : `Envie o comprovante até ${dia}`}</span>
+    </span>
+  );
+}
+
 const ACEITA_COMPROVANTE = '.pdf,.png,.jpg,.jpeg,.webp,.gif';
 
 function useAcaoCliente(sucesso: string, aoConcluir: () => void) {
@@ -118,6 +134,7 @@ export function PagamentoGuiaCliente({ empresaId, entrega }: { empresaId: string
           <BadgePagamento status={p.status} vencida={entrega.vencida} />
           {entrega.vencida && !vencidaSemPagamento && p.status !== 'NAO_INFORMADO' && <BadgeGuiaVencida />}
           {p.data && <span>Pago em {formatarData(p.data)}</span>}
+          <PrazoComprovante prazo={p.prazoComprovante} atrasado={p.comprovanteAtrasado} />
           {p.podeInformar && (
             <Botao tamanho="sm" variante="secundario" icone={<CalendarCheck className="h-4 w-4" />} onClick={() => setModal('informar')}>
               Informar pagamento
@@ -279,6 +296,9 @@ export interface PagamentoInterno {
   titulo: string;
   vencimento: string | null;
   vencida?: boolean;
+  /** D356 — até quando o cliente envia o comprovante; nulo quando não falta */
+  prazoComprovante?: string | null;
+  comprovanteAtrasado?: boolean;
   disponibilizadaEm: string | null;
   canceladaEm: string | null;
   substituidaEm: string | null;
@@ -334,6 +354,7 @@ export function PagamentoGuiaInterno({ entrega, podeOperar, aoAtualizar }: { ent
         ) : (
           <>
             <BadgePagamento status={s} vencida={entrega.vencida} />
+            <PrazoComprovante prazo={entrega.prazoComprovante} atrasado={entrega.comprovanteAtrasado} daEquipe />
           </>
         )}
       </div>

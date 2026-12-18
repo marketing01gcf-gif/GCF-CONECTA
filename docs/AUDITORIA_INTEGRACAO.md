@@ -48,6 +48,7 @@ As decisões do T.I. estão em `DECISOES.md`, a partir da D345. Cada crítico co
 | DN2 | **Corrigido.** "Aplicar nas rotinas abertas" e as rotinas da empresa são só do Administrador: 403 para o Gestor, antes de gravar. Ele continua editando o cadastro | D353 | `perfilGestor` e `pedirDocumentosPortal`; roteiros e2e 24 e 42 |
 | D-25 | **Corrigido.** Pôr (ou reativar) uma empresa num grupo mostra quem passará a ver os dados e só grava com a confirmação, com auditoria; vale também na ficha do grupo e na importação | D354 | `acessoGrupo` (vitest); roteiro e2e 61 |
 | A-11 / C-9, C-10 / E-24, CN1, V1 e V2 (médios e baixo, decididos junto) | **Corrigido.** Os números de atalho contam todas as competências, e o link abre o Painel com "Todas as competências" e a mesma regra | D355 | `atalhosCompetencias` e `cartoesGestao` (vitest); roteiros e2e 51 e 62 |
+| Complemento A do T.I. (prazo do comprovante; não era achado) | **Feito.** O cliente envia o comprovante até 5 dias depois do vencimento. Depois disso, "Comprovante atrasado" para o cliente, o Fiscal e a Gestora (só consulta), com filtro, contadores e lembrete diário | D356 | `prazoComprovante` (vitest); roteiro e2e 63 |
 
 Junto com o item 1 do T.I. entrou também a D348: o comprovante é obrigatório para informar o pagamento, e a baixa ("Verificar pagamento") só acontece com o comprovante.
 
