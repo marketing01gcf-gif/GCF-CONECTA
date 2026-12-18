@@ -2,49 +2,52 @@
 
 Para: quem for retomar o GCF Conecta em outro computador, sem a conversa anterior com o Claude Code. Leia junto com o [`CLAUDE.md`](../CLAUDE.md) da raiz, que tem as regras.
 
-Atualizado em 17/12/2026, no fim do dia (ponto de parada no meio da correção dos críticos da auditoria: leia a seção 0 primeiro). Antes: "Meus envios" do cliente por situação, D344; celular do Fiscal, D341–D343; Análise de documentos redesenhada, D340; cartões da Gestão que abrem o Painel, D339; auditoria de integração concluída). Antes: celular da gestora (D336–D338); login em duas colunas, dia do calendário num cartão e menu da gestora sem o Painel (D333–D335); tema claro em azul clarinho (D332); filtro "Não lidas pelo cliente" (D331); testes com data fixa (D330); visual azul (D326–D329).
+Atualizado em 18/12/2026 (críticos da auditoria corrigidos, D345–D357; "Documentos por tributação" na Gestão, D358; GitHub; lote novo do T.I. em andamento: leia a seção 0 primeiro). Antes: "Meus envios" do cliente por situação, D344; celular do Fiscal, D341–D343; Análise de documentos redesenhada, D340; cartões da Gestão que abrem o Painel, D339; auditoria de integração concluída). Antes: celular da gestora (D336–D338); login em duas colunas, dia do calendário num cartão e menu da gestora sem o Painel (D333–D335); tema claro em azul clarinho (D332); filtro "Não lidas pelo cliente" (D331); testes com data fixa (D330); visual azul (D326–D329).
 
 ---
 
 ## 0. Ponto de parada (18/12/2026)
 
-> **Atualização de 18/12/2026, no envio para o GitHub**
-> - O projeto agora tem remoto: `marketing01gcf-gif/GCF-CONECTA`, público. Três pessoas trabalham nele: veja `docs/DIVISAO.md`.
-> - Os críticos que a seção 0.3 lista como fila já têm commit: D351 (`37527d6`), D352 (`c41677c`), D354 (`b0991b2`), D355 (`c5da952`), D356 (`8168233`), D357 (`0e26ce5`) e D358 (`7bdfef6`).
-> - Não há registro aqui de que os testes da seção 0.4 tenham rodado depois disso.
+> **GitHub desde 18/12/2026**
+> - O repositório oficial é `marketing01gcf-gif/GCF-CONECTA`, **público**. A equipe trabalha nele: veja `docs/DIVISAO.md` e a seção "GitHub" do `CLAUDE.md`.
 > - Os códigos dos commits mudaram no envio, e os documentos já trazem os novos. Quem tem a cópia antiga deve baixar o projeto de novo do GitHub, sem juntar as duas.
 
-Em andamento: a **correção dos 9 críticos da auditoria** (`docs/AUDITORIA_INTEGRACAO.md`), um commit por item. A fila do que falta está na seção 0.3.
+**Em andamento: o lote do T.I. de 18/12** (linha do tempo da apuração, tipos de entrega por tributação, perfis e permissões). A fila está na seção 0.2.
 
-### 0.1 Concluído
+### 0.1 Concluído: críticos da auditoria
+
+A situação de cada achado está na tabela "Situação da correção dos críticos" de [`AUDITORIA_INTEGRACAO.md`](AUDITORIA_INTEGRACAO.md). Sem migration em toda a lista.
 
 | O quê | Commit | Testes |
 |---|---|---|
-| **D344 — "Meus envios" do cliente** (pedido F) | `2394880` | vitest, contraste e e2e completa em 17/12 (4 falhas do roteiro 55, pelo defeito da linha de baixo) |
-| Conferência: caixa "Marcar" com toque de 44 px no celular | `d914042` | **falta** confirmar no roteiro 55, na e2e completa do fim |
-| **Item 1 do T.I., guia paga fica guardada (D345–D350)** | `d90f19e` | roteiro e2e 58 passou em 18/12 sem ajuste (prints 422 a 424) |
-| **Item 3 e complemento B, rotinas da empresa só do Administrador (D353)** | `05e79a5` e o commit dos docs | roteiros e2e 24 e 42 passaram em 18/12 (prints 425 e 426) |
+| **D344 — "Meus envios" do cliente** e a caixa "Marcar" da Conferência com toque de 44 px | `2394880`, `d914042` | roteiros e2e 56 e 57; a caixa, no roteiro 55 da rodada completa |
+| **D345–D350 — guia paga fica guardada** | `d90f19e`, `7276c40` | `guiasPagas`; roteiro e2e 58 |
+| **D351 — A-9, um prazo só para o cliente** | `37527d6`, `2b99ea9` | `prazoCliente`; roteiro e2e 59 |
+| **D352 — A-1, só a primeira análise do documento vale** | `c41677c` | `analiseConcorrente`; roteiro e2e 60 |
+| **D353 — rotinas da empresa só do Administrador** | `05e79a5`, `0580e78` | roteiros e2e 24 e 42 |
+| **D354 — D-25, empresa em grupo só com a confirmação de quem passa a ver** | `b0991b2` | `acessoGrupo`; roteiro e2e 61 |
+| **D355 — números de atalho contam todas as competências** | `c5da952`, `db2290b` | `atalhosCompetencias`; roteiro e2e 62 |
+| **D356 — prazo do comprovante** (até 5 dias depois do vencimento) | `8168233` | `prazoComprovante`; roteiro e2e 63 |
+| **D357 — GN7, nomes de "concluída"** | `0e26ce5`, `660696b` | `statusPrincipal`, `etapaCliente`, `visaoGeral`; roteiro e2e 64 |
+| **D358 — "Documentos por tributação" na Gestão; a Análise só com a fila** | `7bdfef6` | `documentosPorTributacao`; roteiro e2e 65 |
 
-Em 18/12: typecheck sem erros; vitest completo, 61 arquivos e 470 testes; roteiros 24, 42 e 58, 15 cenários.
+Em 18/12, depois da última mudança de código: typecheck sem erros; vitest com 66 arquivos e 511 testes; contraste com 351 pares, nenhum abaixo do mínimo; e2e completa com 344 de 345 cenários. A falha era do próprio roteiro 44 (texto antigo da D357): corrigido, passou 7 de 7.
 
-### 0.3 Na fila, nesta ordem
+### 0.2 Lote de 18/12, nesta ordem
 
-Os pedidos estão por extenso na conversa de 17/12; o resumo:
+| # | Item | Situação |
+|---|---|---|
+| 0 | GitHub: regras no `CLAUDE.md`, `.gitignore` e primeiro envio | **feito** |
+| 3 | Perfis e permissões, com o perfil novo Supervisor (decisões D600 em diante) | na fila |
+| 1 | Linha do tempo da apuração, 5 etapas (decisões D500 em diante) | na fila |
+| 2 | Tipos de documento da entrega por tributação (decisões D500 em diante) | na fila |
 
-1. **Fim da D344:** só falta confirmar a caixa da Conferência no roteiro 55. Ele só pega o defeito se houver guia **aguardando conferência na carteira da Ana**, o que acontece na e2e completa (algum roteiro anterior importa a guia da Farmácia São Francisco). Rodar a e2e completa no fim resolve.
-2. **Críticos que faltam** (números de decisão já combinados):
-   - **D351 — A-9, prazo do cliente:** vale o prazo do pedido; sem prazo, a data da rotina. A mesma regra no Início, Documentos, Meus envios, rotina, calendário e avisos (`atraso.ts`, `cliente.service.ts`, `documentos.service.ts` `prazoEnvio`, `calendario.service.ts`, `jobs/alertas.ts` "prazo-docs", `Dashboard.tsx`, `RotinaDetalhe.tsx`, `CentralDocumentos.tsx`).
-   - **D352 — A-1, aceitar × pedir complemento:** só a primeira ação vale; a segunda recebe 409 "Este documento já foi analisado por <nome>" e a tela recarrega. Atualização condicional (só muda se ainda estiver EM_ANALISE); clique duplo em "Aceitar" é uma linha só na auditoria. Pedir complemento num documento já aceito precisa de um campo explícito na API (hoje é permitido; `e2e/apoioEnvios.ts` usa isso).
-   - **D354 — D-25, empresa e grupo:** campo "Grupo" com 3 opções (grupo existente "G + número", novo grupo, empresa solitária); ao pôr a empresa num grupo com usuários do cliente com acesso ao grupo, confirmar com "Estas pessoas passarão a ver esta empresa: <lista>"; auditar; a regra fica no serviço, para a importação usar.
-   - **D355 — números de atalho:** contam todas as competências, e o link abre o Painel com "Todas" (o Painel precisa aceitar `competencia=todas`); inclui o V2 de "Divergências críticas".
-   - **D356 — complemento A, prazo do comprovante:** 5 dias corridos depois do vencimento, numa constante única (já existe: `DIAS_PRAZO_COMPROVANTE` em `shared/guias.ts`, com `prazoDoComprovante`, `esperaComprovante` e `comprovanteAtrasado`). Falta: "Envie o comprovante até DD/MM" na guia do cliente; "Comprovante atrasado" para o cliente e o fiscal; filtro e contadores do fiscal e da gestora (só consulta); lembrete diário perto do fim do prazo (reusar o tipo de aviso GUIA_VENCIDA, porque os tipos ficam em `templates.ts`, que não se mexe).
-   - **D357 — GN7, nomes de "concluída":** "Guia disponível", "Recebimento confirmado" e "Pago" em todas as telas.
-   - Para cada um: teste que falha antes e passa depois, commit por item (autor Jhonatta Evaristo), marcar na tabela "Situação da correção dos críticos" da AUDITORIA e no fim um resumo curto em português simples para cliente, fiscal e gestora.
-3. **Depois dos críticos — tirar "Por tributação" da Análise de documentos (D358):** a tela fica só com a fila "Aguardando análise", sem faixa de abas, para o Fiscal e o Administrador; `?aba=tributacao` abre a fila sem erro e sem criar histórico; o cálculo do servidor fica, e a visão vai para a Gestão do escritório, só consulta, num bloco recolhido "Documentos por tributação", com os mesmos números; ajustar os e2e 35, 53, 55 e a varredura do celular e os docs; celular sem rolagem lateral, toques de 44 px, contraste AA.
+O item 3 vem antes porque os itens 1 e 2 dependem do perfil Supervisor. No fim: `typecheck`, `npm test`, e2e completa, contraste e pacote.
 
-### 0.4 Testes que faltam rodar
+### 0.3 Fora do lote
 
-- no fim de tudo: `npm run e2e` completo, `npm run contraste` e `npm run pacote`.
+- **Os 43 achados médios e 47 baixos da auditoria** não entraram, menos os que foram decididos junto com os críticos (estão na tabela da auditoria). Corrigir qualquer outro depende de decisão do T.I.
+- O que já estava pendente de outras pessoas continua na seção 3.
 
 ---
 
@@ -70,7 +73,7 @@ Os pedidos estão por extenso na conversa de 17/12; o resumo:
 - **Celular da gestora (16 e 17/12, D336–D338):** completo. A sessão de 16/12 parou depois da etapa 1 e foi retomada em 17/12 sem refazer nada. Todas as telas do Gestor (e do Administrador, que usa as mesmas) funcionam no celular como um aplicativo, em 360, 390, 414 e 740 px (deitado): topo fixo com o título, barra de baixo, tabelas em cartões, filtros numa folha de baixo, toques de 44 px, campos com letra de 16 px e esqueleto ao carregar. Do tablet em diante, e para o cliente, nada mudou (o Fiscal ganhou o mesmo depois, na D341–D343). Um commit por etapa: levantamento (`e6d75e1`), base (D336), filtros (D337) e cartões com os ajustes de cada tela (D338).
   - Só apresentação: nenhuma migration, rota ou permissão mudou, e o banco não foi tocado.
   - Antes e depois por tela: `docs/CELULAR_GESTOR.md`. Prints: `e2e/prints-ui/gestor-celular/antes/` e `.../depois/` (fora do git), do roteiro 49. O roteiro 50 confere as regras (prints 391 a 400).
-- **Auditoria de integração (17/12):** concluída, só leitura. O relatório está em [`docs/AUDITORIA_INTEGRACAO.md`](AUDITORIA_INTEGRACAO.md): 99 problemas (9 críticos, 43 médios, 47 baixos), com as decisões que ele pede. Nada foi corrigido.
+- **Auditoria de integração (17/12):** concluída, só leitura. O relatório está em [`docs/AUDITORIA_INTEGRACAO.md`](AUDITORIA_INTEGRACAO.md): 99 problemas (9 críticos, 43 médios, 47 baixos), com as decisões que ele pede. Os 9 críticos foram corrigidos em 17 e 18/12 (seção 0).
 - **Cartões da Gestão que abrem o Painel (17/12, D339):** completo. Na Gestão da Gestora, "Divergências críticas" e "Para conferir" abrem o Painel só para consulta (`?divergenciaCritica=true`, `?paraConferir=true`), com o número igual ao total da lista. Sem migration. Testes: `cartoesGestao` (vitest) e o roteiro e2e 51 (prints 401 a 404).
 - **Análise de documentos redesenhada (17/12, D340):** completo. Fiscal e Administrador. A fila virou cartões compactos (documento, "número · empresa", "enviado há N dias"), com quem espera há mais tempo primeiro. As ações ficam sempre à vista, e no celular o documento abre em tela cheia. "Por tributação" tem uma linha por tributação, com barra empilhada e blocos que abrem e fecham. Só apresentação: sem migration, rotas e números iguais; a fila manda dois campos a mais, só de leitura (`empresa.numero`, `motivoComplemento`). Testes: `analiseDocumentos` (vitest) e os roteiros e2e 52 (prints antes e depois em `e2e/prints-ui/analise-documentos/`) e 53 (prints 405 a 408).
 - **Celular do Fiscal (17/12, D341–D343):** completo. As telas do Fiscal (Minhas atividades, Painel, Rotina, Análise de documentos e "Por tributação", Conferência, Divergências, Empresas, ficha da empresa, Calendário, Notificações e Meu perfil) ganharam o que a gestora tem no celular: topo fixo com voltar, título, sino e iniciais; barra de baixo; filtros numa folha que só vale no "Aplicar", com etiquetas removíveis; tabelas em cartões; abas em "Seção" ou botões; toques de 44 px; campos de 16 px; esqueleto do tamanho do conteúdo; deitado, topo e barra de 48 px. Na Rotina, as ações ficam numa barra presa embaixo (a principal e "Ações", em botões de 48 px), e as janelas abrem em tela cheia. O contexto passou a se chamar `CelularDaEquipe` (`web/src/lib/celularDaEquipe.ts`), e as regras de celular do `index.css` usam `[data-equipe]`. Do tablet em diante e para o cliente, nada mudou; a carteira do Fiscal também não. Um commit por etapa: levantamento (`15d4c3f`), base (D341), filtros (D342), Rotina e ajustes tela a tela (D343).

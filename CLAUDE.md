@@ -33,7 +33,20 @@ Antes de começar, leia:
 9. **Na dúvida, escolher a opção mais segura** e registrar em `DECISOES.md`.
 10. E-mails e dados pessoais de quem trabalha no projeto são privados: não vão para serviços externos.
 11. **Este repositório é público.** Commit, pull request, issue e print ficam visíveis para qualquer pessoa, e o histórico guarda mesmo depois de apagar. Conferir o `git diff` antes de cada envio e usar no git o e-mail anônimo do GitHub.
-12. **Nunca trabalhar direto na `main`:** um ramo por item, só na sua área, e pull request. Nunca usar `git push --force`.
+12. **Um item por vez, na `main`, sempre com pull antes e push depois** (seção "GitHub"). Nunca usar `git push --force`.
+
+## GitHub (regra do T.I., 18/12/2026; vale para sempre)
+
+O repositório oficial é `https://github.com/marketing01gcf-gif/GCF-CONECTA`, usado pelo T.I. e pela equipe.
+
+- **Conferir o endereço:** `git remote -v` tem de mostrar esse `origin`.
+- **Antes de começar cada tarefa:** `git pull --rebase origin main`.
+- **Depois de cada commit pronto e testado:** `git push origin main`. Se o push for recusado porque alguém subiu antes, `git pull --rebase origin main`, rodar de novo os testes afetados e tentar outra vez.
+- **Nunca** `git push --force`.
+- **Nunca subir** `.env`, `*.db`, `storage*`, `backups-*`, `pacote/`, prints, `.vscode/`, `amostras-das/` nem `referencia-layout/`. Na dúvida, conferir o `.gitignore`.
+- **Conflito com o código de outra pessoa:** não escolher sozinho. Parar e explicar em português simples.
+- **E-mail dos commits:** o anônimo do GitHub ou o `@gcf.local` do histórico, nunca o pessoal. Conferir com `git log --format=%ae origin/main..HEAD` antes do push.
+- **Ramos antigos** (`seguranca-*`) são cópias locais, com o histórico de antes do GitHub: nunca enviar.
 
 ## Pegadinhas deste Windows
 
