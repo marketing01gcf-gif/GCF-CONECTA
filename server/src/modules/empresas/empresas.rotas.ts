@@ -17,6 +17,10 @@ import { preferenciasNaoAtendidas } from '../preventivo/preventivo.service';
 import { situacaoEmpresa as situacaoEmpresaMovimento } from '../movimento/semMovimento.service';
 import { aplicarPedirDocumentosNasRotinasAbertas } from '../documentos/documentos.service';
 
+const zNomeGrupo = z.string().trim().min(2).max(120);
+// D314 — número do grupo ("G54"): opcional e único; null = sem número; ausente = não altera
+const zNumeroGrupo = z.number({ error: MENSAGEM_NUMERO_GRUPO }).int(MENSAGEM_NUMERO_GRUPO).min(1, MENSAGEM_NUMERO_GRUPO).max(NUMERO_GRUPO_MAXIMO, MENSAGEM_NUMERO_GRUPO).nullable().optional();
+
 export const zEmpresa = z.object({
   // D260 — número interno (opcional; vazio = sem número; ausente = não altera)
   numero: z
@@ -45,6 +49,8 @@ export const zEmpresa = z.object({
   ativa: z.boolean().optional(),
   responsavelFiscalId: zId.nullable().optional(),
   grupoId: zId.nullable().optional(),
+  // D354 — "Novo grupo" na ficha: cria o grupo e põe a empresa nele (no lugar de grupoId)
+  novoGrupo: z.object({ nome: zNomeGrupo, numero: zNumeroGrupo }).optional(),
   // Bloco 6 — preferência de entrega
   preferenciaEntregaTipo: z.enum(PREFERENCIAS_ENTREGA).nullable().optional(),
   preferenciaEntregaValor: z.coerce.number().int().min(1).max(60).nullable().optional(),
@@ -65,6 +71,11 @@ const zDivisao = z.object({
   motivoDivisao: zTextoOpcional(500),
   resolucaoConflito: z.enum(responsabilidade.RESOLUCOES_CONFLITO).optional(),
   motivoResolucao: zTextoOpcional(500),
+});
+
+/** D354 — além da saída do conflito, a confirmação de quem passará a ver a empresa (409 GRUPO_COM_ACESSO sem ela). */
+const zMudancaDeGrupo = zDivisao.extend({
+  confirmarAcessoGrupo: z.union([z.boolean(), z.enum(['true', 'false']).transform((v) => v === 'true')]).optional(),
 });
 
 export const rotasEmpresasInterno = Router();
@@ -138,7 +149,7 @@ rotasEmpresasInterno.post('/empresas/importacao/previa', requireCap('empresa.imp
 
 rotasEmpresasInterno.post('/empresas/importacao/confirmar', requireCap('empresa.importar'), receberArquivo, async (req, res) => {
   const { conteudo, nome } = arquivoPlanilha(req);
-  res.json(await importacao.confirmar(req, conteudo, nome, validar(zDivisao, req.body ?? {})));
+  res.json(await importacao.confirmar(req, conteudo, nome, validar(zMudancaDeGrupo, req.body ?? {})));
 });
 
 rotasEmpresasInterno.get('/empresas/:id', requireCap('empresa.visualizar'), async (req, res) => {
@@ -172,7 +183,7 @@ rotasEmpresasInterno.get('/empresas/:id/historico-responsabilidade', requireCap(
 
 rotasEmpresasInterno.post('/empresas', requireCap('empresa.gerenciar'), async (req, res) => {
   const dados = validar(zEmpresa, req.body);
-  res.status(201).json(await empresas.criarEmpresa(req, dados, validar(zDivisao, req.body)));
+  res.status(201).json(await empresas.criarEmpresa(req, dados, validar(zMudancaDeGrupo, req.body)));
 });
 
 rotasEmpresasInterno.patch('/empresas/:id', requireCap('empresa.gerenciar'), async (req, res) => {
@@ -187,7 +198,7 @@ rotasEmpresasInterno.patch('/empresas/:id', requireCap('empresa.gerenciar'), asy
   }
   const id = String(req.params.id);
   const antes = await prisma.empresa.findUnique({ where: { id }, select: { pedirDocumentosPortal: true } });
-  const empresa = await empresas.atualizarEmpresa(req, id, dados, validar(zDivisao, req.body));
+  const empresa = await empresas.atualizarEmpresa(req, id, dados, validar(zMudancaDeGrupo, req.body));
   const mudouPedido = !!antes && dados.pedirDocumentosPortal !== undefined && dados.pedirDocumentosPortal !== antes.pedirDocumentosPortal;
   const rotinasAjustadas = mudouPedido && aplicarRotinasAbertas ? await aplicarPedirDocumentosNasRotinasAbertas(req, id, dados.pedirDocumentosPortal!) : null;
   res.json({ ...empresa, rotinasAjustadas });
@@ -238,20 +249,19 @@ rotasEmpresasInterno.get('/grupos/:id', requireCap('empresa.visualizar'), async 
 });
 
 const zGrupo = z.object({
-  nome: z.string().trim().min(2).max(120),
-  // D314 — número do grupo ("G54"): opcional e único; null = sem número; ausente = não altera
-  numero: z.number({ error: MENSAGEM_NUMERO_GRUPO }).int(MENSAGEM_NUMERO_GRUPO).min(1, MENSAGEM_NUMERO_GRUPO).max(NUMERO_GRUPO_MAXIMO, MENSAGEM_NUMERO_GRUPO).nullable().optional(),
+  nome: zNomeGrupo,
+  numero: zNumeroGrupo,
   empresaIds: z.array(zId).max(1000).optional(),
 });
 
 rotasEmpresasInterno.post('/grupos', requireCap('grupo.gerenciar'), async (req, res) => {
   const d = validar(zGrupo, req.body);
-  res.status(201).json(await empresas.salvarGrupo(req, null, d));
+  res.status(201).json(await empresas.salvarGrupo(req, null, d, validar(zMudancaDeGrupo, req.body)));
 });
 
 rotasEmpresasInterno.patch('/grupos/:id', requireCap('grupo.gerenciar'), async (req, res) => {
   const d = validar(zGrupo, req.body);
-  res.json(await empresas.salvarGrupo(req, String(req.params.id), d, validar(zDivisao, req.body)));
+  res.json(await empresas.salvarGrupo(req, String(req.params.id), d, validar(zMudancaDeGrupo, req.body)));
 });
 
 /** Define o responsável do grupo; `aplicarEmpresas` aplica a todas as empresas do grupo. */

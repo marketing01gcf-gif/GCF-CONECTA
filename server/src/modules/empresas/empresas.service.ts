@@ -1,11 +1,11 @@
 import type { Request } from 'express';
 import type { Prisma } from '@prisma/client';
-import { prisma } from '../../lib/prisma';
+import { prisma, type Tx } from '../../lib/prisma';
 import { erro } from '../../lib/erros';
 import { normalizarBusca } from '../../lib/texto';
 import { cnpjValido, normalizarCnpj } from '../../../../shared/cnpj';
 import { normalizarNumeroEmpresa, type Regime } from '../../../../shared/dominio';
-import { numeroDoGrupoNaBusca } from '../../../../shared/grupo';
+import { grupoPorExtenso, numeroDoGrupoNaBusca } from '../../../../shared/grupo';
 import { auditar } from '../auditoria/auditoria.service';
 import { exigirResponsavelValido, filtroCarteira } from '../acesso/acesso.service';
 import { vincularSolicitacoesOrfas } from '../vinculos/vinculos.service';
@@ -24,7 +24,13 @@ import {
 } from './responsabilidade.service';
 import { recalcularDatasRecomendadas } from '../preventivo/preventivo.service';
 import { definirEmailsContato, exigirEmailsContatoValidos } from './emailsContato.service';
+import { auditarAcessos, exigirAcessoConfirmado, type ConfirmacaoAcesso } from './acessoGrupo.service';
 import type { PreferenciaEntrega } from '../../../../shared/dominio';
+
+export interface NovoGrupo {
+  nome: string;
+  numero?: number | null;
+}
 
 export interface DadosEmpresa {
   /** D260 — número interno (opcional; único quando preenchido) */
@@ -44,6 +50,8 @@ export interface DadosEmpresa {
   ativa?: boolean;
   responsavelFiscalId?: string | null;
   grupoId?: string | null;
+  /** D354 — cria o grupo e põe a empresa nele (no lugar de `grupoId`) */
+  novoGrupo?: NovoGrupo;
   /** Bloco 6 — preferência de entrega (antecipa a data recomendada) */
   preferenciaEntregaTipo?: PreferenciaEntrega | null;
   preferenciaEntregaValor?: number | null;
@@ -91,6 +99,29 @@ export function filtroBuscaEmpresa(busca?: string): Prisma.EmpresaWhereInput {
       ...(semMascara.length >= 3 && semMascara !== t.toUpperCase() ? [{ cnpj: { contains: semMascara } }] : []),
     ],
   };
+}
+
+/** D314 — o número do grupo é único. */
+async function exigirNumeroDeGrupoLivre(numero: number | null | undefined, grupoId: string | null) {
+  if (!numero) return;
+  const outro = await prisma.grupoEmpresarial.findUnique({ where: { numero }, select: { id: true, nome: true } });
+  if (outro && outro.id !== grupoId) throw erro.conflito(`O número G${numero} já é do grupo ${outro.nome}.`);
+}
+
+/** D354 — "Novo grupo" na ficha da empresa: número livre e nome que ainda não existe (senão é "Grupo existente"). */
+async function exigirGrupoNovoValido(dados: Pick<DadosEmpresa, 'grupoId' | 'novoGrupo'>) {
+  if (!dados.novoGrupo) return;
+  if (dados.grupoId) throw erro.requisicao('Escolha um grupo existente ou crie um novo, não os dois.');
+  await exigirNumeroDeGrupoLivre(dados.novoGrupo.numero, null);
+  const nome = normalizarBusca(dados.novoGrupo.nome);
+  const igual = (await prisma.grupoEmpresarial.findMany({ select: { nome: true, numero: true } })).find((g) => normalizarBusca(g.nome) === nome);
+  if (igual) throw erro.conflito(`O grupo ${grupoPorExtenso(igual)} já existe. Escolha-o em "Grupo existente".`);
+}
+
+async function criarGrupoDaEmpresa(tx: Tx, req: Request | undefined, novo: NovoGrupo) {
+  const g = await tx.grupoEmpresarial.create({ data: { nome: novo.nome, numero: novo.numero ?? null } });
+  await auditar({ req, acao: 'grupo.criado', entidade: 'GrupoEmpresarial', entidadeId: g.id, depois: { nome: g.nome, numero: g.numero } }, tx);
+  return g.id;
 }
 
 /** D324 — `responsavelAtualId`: a ficha envia o formulário inteiro; quem já responde pela empresa não é conferido de novo. */
@@ -255,16 +286,17 @@ export async function obterEmpresa(id: string) {
  * Cadastro manual. Empresa nova num grupo com responsável, sem responsável informado,
  * herda o responsável do grupo. Responsável diferente do grupo exige divisão autorizada.
  */
-export async function criarEmpresa(req: Request | undefined, entrada: DadosEmpresa, divisao: PedidoDivisao = {}) {
+export async function criarEmpresa(req: Request | undefined, entrada: DadosEmpresa, divisao: PedidoDivisao & ConfirmacaoAcesso = {}) {
   // 8.4 — e-mails de contato ficam numa tabela própria (gravados junto, na mesma transação)
-  const { emailsContato, ...semEmails } = entrada;
-  let dados: Omit<DadosEmpresa, 'emailsContato'> = semEmails;
+  const { emailsContato, novoGrupo, ...semEmails } = entrada;
+  let dados: Omit<DadosEmpresa, 'emailsContato' | 'novoGrupo'> = semEmails;
   const emails = emailsContato !== undefined ? exigirEmailsContatoValidos(emailsContato) : [];
   const cnpj = normalizarCnpj(dados.cnpj);
   if (!cnpjValido(cnpj)) throw erro.requisicao('CNPJ inválido.');
   if (await prisma.empresa.findUnique({ where: { cnpj } })) throw erro.conflito('Já existe uma empresa com este CNPJ.');
   await exigirNumeroLivre(dados.numero, null);
   await validarReferencias(dados);
+  await exigirGrupoNovoValido(entrada);
   if (dados.grupoId && !dados.responsavelFiscalId) {
     const g = await prisma.grupoEmpresarial.findUnique({ where: { id: dados.grupoId }, select: { responsavelFiscalId: true } });
     if (g?.responsavelFiscalId) dados = { ...dados, responsavelFiscalId: g.responsavelFiscalId };
@@ -275,11 +307,17 @@ export async function criarEmpresa(req: Request | undefined, entrada: DadosEmpre
   const decisao = await decidirConflito(req, conflitos, divisao);
   // 8.5 — Manter: a empresa nova segue o fiscal atual do grupo
   if (decisao.tipo === 'MANTER') dados = { ...dados, responsavelFiscalId: conflitos[0].responsavelGrupo.id };
+  // D354 — quem administra o grupo do lado do cliente passará a ver a empresa: a equipe confirma antes
+  const acessos = await exigirAcessoConfirmado(
+    [{ empresaId: null, razaoSocial: dados.razaoSocial, grupoAtualId: null, ativaAntes: false, novoGrupoId: dados.grupoId ?? null, ativaDepois: dados.ativa ?? true }],
+    divisao,
+  );
   const motivoDivisao = motivoDaExcecao(decisao);
   const preferencia = normalizarPreferencia(dados.preferenciaEntregaTipo, dados.preferenciaEntregaValor);
   const empresa = await prisma.$transaction(async (tx) => {
     // 8.5 — Reorganizar: o grupo inteiro passa para o fiscal da empresa nova (antes de gravá-la)
     await reorganizarGrupos(tx, req, decisao, 'CADASTRO');
+    if (novoGrupo) dados = { ...dados, grupoId: await criarGrupoDaEmpresa(tx, req, novoGrupo) };
     const e = await tx.empresa.create({
       data: {
         ...dados,
@@ -293,6 +331,7 @@ export async function criarEmpresa(req: Request | undefined, entrada: DadosEmpre
     });
     await registrarMudancaEmpresa(tx, req, { empresaId: e.id, anteriorId: null, origem: 'CADASTRO', motivoDivisao, ...marcaReorganizacao(decisao) });
     await registrarGrupoMantido(tx, req, decisao, 'CADASTRO', e.id);
+    await auditarAcessos(req, acessos, tx, () => e.id);
     if (emails.length) await definirEmailsContato(req, e.id, emails, tx);
     return e;
   });
@@ -301,10 +340,10 @@ export async function criarEmpresa(req: Request | undefined, entrada: DadosEmpre
   return empresa;
 }
 
-export async function atualizarEmpresa(req: Request | undefined, id: string, entrada: Partial<DadosEmpresa>, divisao: PedidoDivisao = {}) {
+export async function atualizarEmpresa(req: Request | undefined, id: string, entrada: Partial<DadosEmpresa>, divisao: PedidoDivisao & ConfirmacaoAcesso = {}) {
   // 8.4 — e-mails de contato: tabela própria, na mesma transação (auditoria própria: empresa.emails_contato)
-  const { emailsContato, ...semEmails } = entrada;
-  let dados: Partial<Omit<DadosEmpresa, 'emailsContato'>> = semEmails;
+  const { emailsContato, novoGrupo, ...semEmails } = entrada;
+  let dados: Partial<Omit<DadosEmpresa, 'emailsContato' | 'novoGrupo'>> = semEmails;
   const emails = emailsContato !== undefined ? exigirEmailsContatoValidos(emailsContato) : undefined;
   const atual = await prisma.empresa.findUnique({ where: { id } });
   if (!atual) throw erro.naoEncontrado('Empresa não encontrada.');
@@ -318,6 +357,7 @@ export async function atualizarEmpresa(req: Request | undefined, id: string, ent
   }
   await exigirNumeroLivre(dados.numero, id);
   await validarReferencias(dados, atual.responsavelFiscalId);
+  await exigirGrupoNovoValido(entrada);
   const conflitos = await avaliarConflitos([
     {
       empresaId: id,
@@ -325,7 +365,7 @@ export async function atualizarEmpresa(req: Request | undefined, id: string, ent
       responsavelAtualId: atual.responsavelFiscalId,
       grupoAtualId: atual.grupoId,
       novoResponsavelId: dados.responsavelFiscalId !== undefined ? dados.responsavelFiscalId : atual.responsavelFiscalId,
-      novoGrupoId: dados.grupoId !== undefined ? dados.grupoId : atual.grupoId,
+      novoGrupoId: novoGrupo ? null : dados.grupoId !== undefined ? dados.grupoId : atual.grupoId,
     },
   ]);
   const decisao = await decidirConflito(req, conflitos, divisao);
@@ -335,6 +375,20 @@ export async function atualizarEmpresa(req: Request | undefined, id: string, ent
     delete dados.responsavelFiscalId;
     delete dados.grupoId;
   }
+  // D354 — entrar num grupo (ou reativar uma empresa que está num) pode abrir os dados de um cliente a outro
+  const acessos = await exigirAcessoConfirmado(
+    [
+      {
+        empresaId: id,
+        razaoSocial: dados.razaoSocial ?? atual.razaoSocial,
+        grupoAtualId: atual.grupoId,
+        ativaAntes: atual.ativa,
+        novoGrupoId: novoGrupo ? null : dados.grupoId !== undefined ? dados.grupoId : atual.grupoId,
+        ativaDepois: dados.ativa ?? atual.ativa,
+      },
+    ],
+    divisao,
+  );
   const motivoDivisao = motivoDaExcecao(decisao);
   const mesclado = { ...atual, ...dados };
   // Preferência de entrega (Bloco 6): tipo e valor validados em conjunto
@@ -351,6 +405,7 @@ export async function atualizarEmpresa(req: Request | undefined, id: string, ent
     : {};
   const empresa = await prisma.$transaction(async (tx) => {
     await reorganizarGrupos(tx, req, decisao, 'FICHA', new Set([id]));
+    if (novoGrupo) dados = { ...dados, grupoId: await criarGrupoDaEmpresa(tx, req, novoGrupo) };
     await tx.empresa.update({
       where: { id },
       data: {
@@ -362,6 +417,7 @@ export async function atualizarEmpresa(req: Request | undefined, id: string, ent
     });
     await registrarMudancaEmpresa(tx, req, { empresaId: id, anteriorId: atual.responsavelFiscalId, origem: 'FICHA', motivoDivisao, ...marcaReorganizacao(decisao) });
     await registrarGrupoMantido(tx, req, decisao, 'FICHA');
+    await auditarAcessos(req, acessos, tx);
     if (emails !== undefined) await definirEmailsContato(req, id, emails, tx);
     return tx.empresa.findUniqueOrThrow({ where: { id } });
   });
@@ -380,13 +436,10 @@ export async function listarGrupos(f: { divididos?: boolean; somenteCarteiraDe?:
 }
 
 /** Cria/renomeia o grupo, define o número dele (D314) e, opcionalmente, as empresas que fazem parte. */
-export async function salvarGrupo(req: Request, id: string | null, dados: { nome: string; numero?: number | null; empresaIds?: string[] }, divisao: PedidoDivisao = {}) {
+export async function salvarGrupo(req: Request, id: string | null, dados: { nome: string; numero?: number | null; empresaIds?: string[] }, divisao: PedidoDivisao & ConfirmacaoAcesso = {}) {
   const { nome, numero } = dados;
   let { empresaIds } = dados;
-  if (numero) {
-    const outro = await prisma.grupoEmpresarial.findUnique({ where: { numero }, select: { id: true, nome: true } });
-    if (outro && outro.id !== id) throw erro.conflito(`O número G${numero} já é do grupo ${outro.nome}.`);
-  }
+  await exigirNumeroDeGrupoLivre(numero, id);
   let decisao: DecisaoConflito = { tipo: 'NENHUM' };
   let anteriores: { id: string; responsavelFiscalId: string | null; grupoId: string | null }[] = [];
   let emConflito = new Set<string>();
@@ -407,6 +460,14 @@ export async function salvarGrupo(req: Request, id: string | null, dados: { nome
     }
     anteriores = entrando;
   }
+  // D354 — as empresas que entram e as que saem contam: só fica na lista quem passa a ver algo que não via
+  const atingidas = empresaIds
+    ? await prisma.empresa.findMany({ where: { OR: [{ id: { in: empresaIds } }, ...(id ? [{ grupoId: id }] : [])] }, select: { id: true, razaoSocial: true, grupoId: true, ativa: true } })
+    : [];
+  const acessos = await exigirAcessoConfirmado(
+    atingidas.map((e) => ({ empresaId: e.id, razaoSocial: e.razaoSocial, grupoAtualId: e.grupoId, ativaAntes: e.ativa, novoGrupoId: empresaIds!.includes(e.id) ? (id ?? 'grupo-novo') : null, ativaDepois: e.ativa })),
+    divisao,
+  );
   const motivoDivisao = motivoDaExcecao(decisao);
   const grupo = await prisma.$transaction(async (tx) => {
     const g = id ? await tx.grupoEmpresarial.update({ where: { id }, data: { nome, numero } }) : await tx.grupoEmpresarial.create({ data: { nome, numero } });
@@ -424,6 +485,7 @@ export async function salvarGrupo(req: Request, id: string | null, dados: { nome
         await registrarMudancaEmpresa(tx, req, { empresaId: e.id, anteriorId: e.responsavelFiscalId, origem: 'GRUPO', motivoDivisao, ...(emConflito.has(e.id) ? marcaReorganizacao(decisao) : {}) });
       }
       await registrarGrupoMantido(tx, req, decisao, 'GRUPO');
+      await auditarAcessos(req, acessos, tx);
     }
     return g;
   });

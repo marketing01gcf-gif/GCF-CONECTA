@@ -16,6 +16,7 @@ import { emitir } from '../../lib/eventos';
 import { avaliarConflitos, mensagemConflito, podeDividir, registrarMudancaEmpresa, type MudancaResponsavel, type PedidoDivisao } from './responsabilidade.service';
 import { recalcularDatasRecomendadas } from '../preventivo/preventivo.service';
 import { definirEmailsContato, emailsContatoDaEmpresa, MAX_EMAILS_CONTATO, normalizarEmailsContato } from './emailsContato.service';
+import { acessosQueSeAbrem, auditarAcessos, mensagemDeAcesso, type AcessoAberto, type ConfirmacaoAcesso } from './acessoGrupo.service';
 import type { PreferenciaEntrega } from '../../../../shared/dominio';
 
 /**
@@ -86,6 +87,8 @@ export interface LinhaValidada {
   avisos: string[];
   /** Conflito de responsabilidade de grupo (exige confirmação do Administrador) */
   conflito: string | null;
+  /** D354 — quem passará a ver a empresa se a linha entrar no grupo (exige confirmação) */
+  acessoGrupo: string | null;
   dados?: {
     /** D260 — número interno: ausente = não altera */
     numero?: string;
@@ -254,6 +257,27 @@ export interface ContextoImportacao {
   podeDividir: boolean;
 }
 
+/** D354 — acessos que as linhas válidas abririam; a `chave` é o número da linha. */
+async function acessosDasLinhas(linhas: LinhaValidada[]): Promise<AcessoAberto[]> {
+  const validas = linhas.filter((l) => l.dados);
+  const atuais = new Map((await prisma.empresa.findMany({ where: { cnpj: { in: validas.map((l) => l.dados!.cnpj) } }, select: { id: true, cnpj: true, grupoId: true, ativa: true } })).map((e) => [e.cnpj, e]));
+  return acessosQueSeAbrem(
+    validas.map((l) => {
+      const atual = atuais.get(l.dados!.cnpj);
+      const grupo = l.dados!.grupo;
+      return {
+        empresaId: atual?.id ?? null,
+        chave: String(l.linha),
+        razaoSocial: l.razaoSocial,
+        grupoAtualId: atual?.grupoId ?? null,
+        ativaAntes: atual?.ativa ?? false,
+        novoGrupoId: grupo ? (grupo.id ?? `novo:${normalizarBusca(grupo.nome)}`) : (atual?.grupoId ?? null),
+        ativaDepois: l.dados!.ativa,
+      };
+    }),
+  );
+}
+
 export async function validarLinhas(linhas: LinhaBruta[], ctx: ContextoImportacao = { podeDividir: false }): Promise<LinhaValidada[]> {
   const equipe = await prisma.usuario.findMany({ where: { tipo: 'INTERNO', status: 'ATIVO' }, select: { id: true, email: true, perfilInterno: true } });
   const porEmail = new Map(equipe.map((u) => [u.email, u]));
@@ -329,6 +353,7 @@ export async function validarLinhas(linhas: LinhaBruta[], ctx: ContextoImportaca
       erros,
       avisos,
       conflito: null,
+      acessoGrupo: null,
       dados:
         acao === 'ERRO'
           ? undefined
@@ -397,6 +422,12 @@ export async function validarLinhas(linhas: LinhaBruta[], ctx: ContextoImportaca
       v.dados = undefined;
     }
   }
+  // ── Acesso de cliente por grupo (D354) ──
+  const acessos = await acessosDasLinhas(validadas);
+  for (const v of validadas) {
+    const daLinha = acessos.filter((a) => a.chave === String(v.linha));
+    if (daLinha.length) v.acessoGrupo = mensagemDeAcesso(daLinha);
+  }
   return validadas;
 }
 
@@ -412,11 +443,11 @@ export function resumir(linhas: LinhaValidada[]) {
 export async function previa(req: Request | undefined, conteudo: Buffer, nome: string) {
   const linhas = await validarLinhas(await lerPlanilha(conteudo, nome), { podeDividir: podeDividir(req) });
   // Conflitos ficam fora do "resumo" (compatibilidade do contrato da prévia)
-  return { resumo: resumir(linhas), conflitos: linhas.filter((l) => l.conflito).length, podeConfirmarDivisao: podeDividir(req), linhas };
+  return { resumo: resumir(linhas), conflitos: linhas.filter((l) => l.conflito).length, podeConfirmarDivisao: podeDividir(req), acessos: linhas.filter((l) => l.acessoGrupo).length, linhas };
 }
 
 /** Grava as linhas válidas da planilha (cria ou atualiza por CNPJ). Linhas com erro são ignoradas. */
-export async function confirmar(req: Request, conteudo: Buffer, nome: string, divisao: PedidoDivisao = {}) {
+export async function confirmar(req: Request, conteudo: Buffer, nome: string, divisao: PedidoDivisao & ConfirmacaoAcesso = {}) {
   return importarDeFonte(req, fontePlanilha(conteudo, nome), divisao);
 }
 
@@ -424,8 +455,9 @@ export async function confirmar(req: Request, conteudo: Buffer, nome: string, di
  * Importa de qualquer fonte (planilha hoje; integrações no futuro).
  * Linhas com conflito de responsabilidade só são gravadas com a divisão confirmada
  * pelo Administrador (com motivo); sem confirmação, são ignoradas e listadas como erro.
+ * D354 — o mesmo para as linhas que dariam a um cliente o acesso a uma empresa pelo grupo (`confirmarAcessoGrupo`).
  */
-export async function importarDeFonte(req: Request | undefined, fonte: FonteEmpresas, divisao: PedidoDivisao = {}) {
+export async function importarDeFonte(req: Request | undefined, fonte: FonteEmpresas, divisao: PedidoDivisao & ConfirmacaoAcesso = {}) {
   const linhas = await validarLinhas(await fonte.ler(), { podeDividir: podeDividir(req) });
   const comConflito = linhas.filter((l) => l.conflito && l.dados);
   let motivoDivisao: string | null = null;
@@ -435,6 +467,16 @@ export async function importarDeFonte(req: Request | undefined, fonte: FonteEmpr
   } else {
     for (const l of comConflito) {
       l.erros.push('Conflito de responsabilidade não confirmado: linha ignorada.');
+      l.acao = 'ERRO';
+      l.dados = undefined;
+    }
+  }
+  // Recalculado sem as linhas ignoradas acima: é o acesso que esta importação abre de fato
+  const acessos = await acessosDasLinhas(linhas);
+  if (!divisao.confirmarAcessoGrupo) {
+    const aIgnorar = new Set(acessos.map((a) => a.chave));
+    for (const l of linhas.filter((x) => x.dados && aIgnorar.has(String(x.linha)))) {
+      l.erros.push(`${mensagemDeAcesso(acessos.filter((a) => a.chave === String(l.linha)))} Acesso não confirmado: linha ignorada.`);
       l.acao = 'ERRO';
       l.dados = undefined;
     }
@@ -490,6 +532,10 @@ export async function importarDeFonte(req: Request | undefined, fonte: FonteEmpr
       await vincularSolicitacoesOrfas(e.id, e.cnpj);
       criadas++;
     }
+  }
+  if (divisao.confirmarAcessoGrupo && acessos.length) {
+    const idPorCnpj = new Map((await prisma.empresa.findMany({ where: { cnpj: { in: validas.map((l) => l.dados!.cnpj) } }, select: { id: true, cnpj: true } })).map((e) => [e.cnpj, e.id]));
+    await auditarAcessos(req, acessos, undefined, (chave) => idPorCnpj.get(validas.find((l) => String(l.linha) === chave)?.dados?.cnpj ?? '') ?? null);
   }
   // Preferência de entrega mudou → recalcula a data recomendada das rotinas ainda não disponibilizadas
   for (const e of await prisma.empresa.findMany({ where: { cnpj: { in: [...comPreferencia] } }, select: { id: true } })) await recalcularDatasRecomendadas({ empresaId: e.id });

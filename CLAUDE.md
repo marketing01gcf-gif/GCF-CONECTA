@@ -6,7 +6,7 @@ Stack: Express 5 + TypeScript, Prisma 6 (SQLite), React 19 + Vite + Tailwind 4, 
 
 Antes de começar, leia:
 - [`docs/CONTINUAR.md`](docs/CONTINUAR.md): estado atual, pendências e comandos;
-- [`DECISOES.md`](DECISOES.md): decisões numeradas; a próxima livre é a **D359** (D354 a D358 estão reservadas para a fila de "Ponto de parada" em `docs/CONTINUAR.md`);
+- [`DECISOES.md`](DECISOES.md): decisões numeradas; a próxima livre é a **D359** (D355 a D358 estão reservadas para a fila de "Ponto de parada" em `docs/CONTINUAR.md`);
 - [`README.md`](README.md).
 
 ## Regras invioláveis
@@ -45,7 +45,7 @@ Antes de começar, leia:
 - **Por bloco:**
   1. implementar;
   2. vitest do bloco;
-  3. cenários e2e novos em `e2e/NN-*.spec.ts`, com prints numerados (o último usado é o 431);
+  3. cenários e2e novos em `e2e/NN-*.spec.ts`, com prints numerados (o último usado é o 434);
   4. atualizar `DECISOES.md`, `README.md`, `docs/API.md` e `docs/ROTEIRO_VERIFICACAO.md`.
 - **Ao fim:** `npm run typecheck`, `npm test`, `npm run e2e`, `npm run contraste` e `npm run pacote`.
 - **Bancos e logs de teste:**

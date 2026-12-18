@@ -358,6 +358,12 @@ Correção dos críticos B-1, GN2, GN3, GN1 e E-21 da auditoria (`docs/AUDITORIA
 - Pedir complemento de um documento já aceito continua possível pela tela da rotina (`documentoAceito: true` na API).
 - **Testes:** `analiseConcorrente` (vitest); `e2e/60-analise-concorrente.spec.ts` (prints 430 e 431).
 
+## Empresa e grupo: quem passa a ver (D354)
+
+- O Administrador do grupo (cliente) vê todas as empresas ativas do grupo. Por isso, pôr uma empresa num grupo, ou reativá-la dentro dele, mostra "Estas pessoas passarão a ver esta empresa: <lista>" e só grava com a confirmação. Vale na ficha da empresa, na ficha do grupo e na importação, nos dois sentidos, e fica na auditoria (`grupo.acesso_liberado`).
+- O campo "Grupo" da ficha tem três opções: grupo existente ("G12 · Nome"), novo grupo e empresa solitária.
+- **Testes:** `acessoGrupo` (vitest); `e2e/61-empresa-e-grupo.spec.ts` (prints 432 a 434).
+
 ## Interface mais moderna (D270)
 
 Acabamento geral nos componentes compartilhados, sem mudar regras, permissões, fluxos, layout, textos nem as cores dos dois temas:

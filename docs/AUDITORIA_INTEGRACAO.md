@@ -46,7 +46,7 @@ As decisões do T.I. estão em `DECISOES.md`, a partir da D345. Cada crítico co
 | A-9 | **Corrigido.** O cliente vê um prazo só: o do pedido e, sem ele, a data da rotina, no Início, na rotina, em Documentos, no calendário e no lembrete | D351 | `prazoCliente` (vitest); roteiro e2e 59 |
 | A-1 / E-27 / D-23 | **Corrigido.** Só a primeira análise vale; a segunda recebe 409 "Este documento já foi analisado por <nome>", e a tela recarrega. Clique duplo não repete auditoria nem aviso | D352 | `analiseConcorrente` (vitest); roteiro e2e 60 |
 | DN2 | **Corrigido.** "Aplicar nas rotinas abertas" e as rotinas da empresa são só do Administrador: 403 para o Gestor, antes de gravar. Ele continua editando o cadastro | D353 | `perfilGestor` e `pedirDocumentosPortal`; roteiros e2e 24 e 42 |
-| D-25 | Em correção | — | — |
+| D-25 | **Corrigido.** Pôr (ou reativar) uma empresa num grupo mostra quem passará a ver os dados e só grava com a confirmação, com auditoria; vale também na ficha do grupo e na importação | D354 | `acessoGrupo` (vitest); roteiro e2e 61 |
 
 Junto com o item 1 do T.I. entrou também a D348: o comprovante é obrigatório para informar o pagamento, e a baixa ("Verificar pagamento") só acontece com o comprovante.
 

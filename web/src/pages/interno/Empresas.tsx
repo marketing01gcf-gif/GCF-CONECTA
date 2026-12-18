@@ -8,7 +8,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { cnpjValido, formatarCnpj, formatarTelefone, mascararCnpj, mascararTelefone } from '../../lib/formato';
 import { useAtraso } from '../../lib/useAtraso';
 import { MENSAGEM_TELEFONE, normalizarTelefone, telefoneValido } from '@shared/telefone';
-import { grupoPorExtenso, siglaGrupo } from '@shared/grupo';
+import { grupoPorExtenso, MENSAGEM_NUMERO_GRUPO, siglaGrupo } from '@shared/grupo';
 import { MENSAGEM_NUMERO_EMPRESA, PREFERENCIAS_ENTREGA, REGEX_NUMERO_EMPRESA, REGIMES, ROTULO_PREFERENCIA_ENTREGA, ROTULO_REGIME, UFS, normalizarNumeroEmpresa, type PreferenciaEntrega, type Regime } from '@shared/dominio';
 import type { Paginado } from '../../lib/tipos';
 import type { LinhaPainel } from '../../lib/tiposRotinas';
@@ -20,6 +20,7 @@ import { BuscaEmpresas } from '../../components/busca';
 import { SiglaGrupo } from '../../components/grupo';
 import { FiltroResponsavel, nomeDoResponsavel, useEmpresasPorResponsavel } from '../../components/filtroResponsavel';
 import { corpoResolucao, extrairConflito, ModalConflitoResponsabilidade, type DadosConflito, type ResolucaoConflito } from '../../components/responsabilidade';
+import { extrairAcessoGrupo, ModalAcessoGrupo, type AcessoPorGrupo } from '../../components/acessoGrupo';
 import { FiltrosEmFolha, FiltrosEmUso, ItemDaFolha, type FiltroEmUso } from '../../components/filtros';
 import { useCelularDaEquipe } from '../../lib/celularDaEquipe';
 
@@ -612,6 +613,14 @@ function ModalRedistribuir({ empresaIds, aoFechar, aoConcluir }: { empresaIds: s
   );
 }
 
+/** D354 — as três opções do campo "Grupo". */
+type OpcaoGrupo = 'EXISTENTE' | 'NOVO' | 'SOLITARIA';
+const OPCOES_GRUPO: { valor: OpcaoGrupo; rotulo: string }[] = [
+  { valor: 'EXISTENTE', rotulo: 'Grupo existente' },
+  { valor: 'NOVO', rotulo: 'Novo grupo' },
+  { valor: 'SOLITARIA', rotulo: 'Empresa solitária (sem grupo)' },
+];
+
 export function FormEmpresa({ empresa, aoFechar }: { empresa?: EmpresaInterna; aoFechar: () => void }) {
   const [f, setF] = useState({
     numero: empresa?.numero ?? '',
@@ -645,11 +654,16 @@ export function FormEmpresa({ empresa, aoFechar }: { empresa?: EmpresaInterna; a
   const editaContatos = !empresa || Array.isArray(empresa.emailsContato);
   const equipe = useEquipe();
   const grupos = useGrupos();
+  const [opcaoGrupo, setOpcaoGrupo] = useState<OpcaoGrupo>(empresa?.grupoId ? 'EXISTENTE' : 'SOLITARIA');
+  const [novoGrupo, setNovoGrupo] = useState({ numero: '', nome: '' });
+  const grupoId = opcaoGrupo === 'EXISTENTE' ? f.grupoId : '';
   const [conflito, setConflito] = useState<DadosConflito | null>(null);
+  // D354 — quem passará a ver a empresa pelo grupo; guarda a saída já escolhida no conflito, para as duas irem juntas
+  const [acesso, setAcesso] = useState<{ lista: AcessoPorGrupo[]; resolucao?: ResolucaoConflito } | null>(null);
   const qc = useQueryClient();
   const toast = useToast();
   const m = useMutation({
-    mutationFn: (resolucao?: ResolucaoConflito) => {
+    mutationFn: ({ resolucao, confirmarAcesso }: { resolucao?: ResolucaoConflito; confirmarAcesso?: boolean }) => {
       const corpo = {
         ...f,
         numero: normalizarNumeroEmpresa(f.numero),
@@ -658,7 +672,10 @@ export function FormEmpresa({ empresa, aoFechar }: { empresa?: EmpresaInterna; a
         inscricaoMunicipal: f.inscricaoMunicipal || null,
         telefone: normalizarTelefone(f.telefone),
         responsavelFiscalId: f.responsavelFiscalId || null,
-        grupoId: f.grupoId || null,
+        // D354 — "Novo grupo" manda o grupo a criar no lugar do id
+        grupoId: opcaoGrupo === 'NOVO' ? undefined : grupoId || null,
+        ...(opcaoGrupo === 'NOVO' ? { novoGrupo: { nome: novoGrupo.nome.trim(), numero: novoGrupo.numero ? Number(novoGrupo.numero) : null } } : {}),
+        ...(confirmarAcesso ? { confirmarAcessoGrupo: true } : {}),
         preferenciaEntregaTipo: f.preferenciaEntregaTipo || null,
         preferenciaEntregaValor: f.preferenciaEntregaTipo && f.preferenciaEntregaTipo !== 'PRIMEIRO_DIA_UTIL' && f.preferenciaEntregaValor ? Number(f.preferenciaEntregaValor) : null,
         preferenciaEntregaObservacao: f.preferenciaEntregaObservacao.trim() || null,
@@ -670,7 +687,7 @@ export function FormEmpresa({ empresa, aoFechar }: { empresa?: EmpresaInterna; a
         ? api.patch<{ rotinasAjustadas?: { rotinas: number; documentos: number } | null }>(`/interno/empresas/${empresa.id}`, corpo)
         : api.post<{ rotinasAjustadas?: { rotinas: number; documentos: number } | null }>('/interno/empresas', corpo);
     },
-    onSuccess: (r, resolucao) => {
+    onSuccess: (r, { resolucao }) => {
       const base = empresa ? 'Empresa atualizada.' : 'Empresa cadastrada.';
       const complemento =
         resolucao?.tipo === 'MANTER'
@@ -692,8 +709,15 @@ export function FormEmpresa({ empresa, aoFechar }: { empresa?: EmpresaInterna; a
       qc.invalidateQueries({ queryKey: ['interno'] });
       aoFechar();
     },
-    onError: (e) => setConflito((atual) => extrairConflito(e) ?? atual),
+    onError: (e, { resolucao }) => {
+      const lista = extrairAcessoGrupo(e);
+      if (lista) {
+        setConflito(null);
+        setAcesso({ lista, resolucao });
+      } else setConflito((atual) => extrairConflito(e) ?? atual);
+    },
   });
+  const erroDoFormulario = m.error && !extrairConflito(m.error) && !extrairAcessoGrupo(m.error) ? mensagemErro(m.error) : null;
   const s = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setF({ ...f, [k]: k === 'cnpj' ? mascararCnpj(e.target.value) : k === 'telefone' ? mascararTelefone(e.target.value) : e.target.value });
   const cnpjOk = cnpjValido(f.cnpj);
   const numeroNormalizado = normalizarNumeroEmpresa(f.numero);
@@ -706,20 +730,36 @@ export function FormEmpresa({ empresa, aoFechar }: { empresa?: EmpresaInterna; a
   const maxPref = f.preferenciaEntregaTipo === 'ATE_DIA' ? 31 : 60;
   const precisaValor = f.preferenciaEntregaTipo === 'ATE_DIA' || f.preferenciaEntregaTipo === 'DIAS_ANTES';
   const prefOk = !precisaValor || (Number.isInteger(valorPref) && valorPref >= 1 && valorPref <= maxPref);
-  const grupoSel = (grupos.data ?? []).find((g) => g.id === f.grupoId);
+  const grupoSel = (grupos.data ?? []).find((g) => g.id === grupoId);
   const respGrupo = grupoSel?.responsavelFiscal ?? null;
-  const jaAutorizada = !!empresa?.responsavelExcecao && f.responsavelFiscalId === (empresa.responsavelFiscalId ?? '') && f.grupoId === (empresa.grupoId ?? '');
+  const numeroGrupoOk = !novoGrupo.numero || Number(novoGrupo.numero) >= 1;
+  const grupoOk = opcaoGrupo === 'SOLITARIA' || (opcaoGrupo === 'EXISTENTE' ? !!f.grupoId : novoGrupo.nome.trim().length >= 2 && numeroGrupoOk);
+  const jaAutorizada = !!empresa?.responsavelExcecao && f.responsavelFiscalId === (empresa.responsavelFiscalId ?? '') && grupoId === (empresa.grupoId ?? '');
   const divergeDoGrupo = !!respGrupo && f.responsavelFiscalId !== respGrupo.id && !jaAutorizada;
 
+  if (acesso) {
+    return (
+      <ModalAcessoGrupo
+        acessos={acesso.lista}
+        carregando={m.isPending}
+        erro={erroDoFormulario}
+        aoVoltar={() => {
+          setAcesso(null);
+          m.reset();
+        }}
+        aoConfirmar={() => m.mutate({ resolucao: acesso.resolucao, confirmarAcesso: true })}
+      />
+    );
+  }
   if (conflito) {
     return (
       <ModalConflitoResponsabilidade
         conflito={conflito}
         carregando={m.isPending}
-        erro={m.error && !extrairConflito(m.error) ? mensagemErro(m.error) : null}
+        erro={erroDoFormulario}
         complementoManter={empresa ? 'As demais alterações da ficha são salvas.' : 'A empresa nova é cadastrada com o fiscal atual do grupo.'}
         aoVoltar={() => setConflito(null)}
-        aoResolver={(r) => m.mutate(r)}
+        aoResolver={(r) => m.mutate({ resolucao: r })}
       />
     );
   }
@@ -735,14 +775,14 @@ export function FormEmpresa({ empresa, aoFechar }: { empresa?: EmpresaInterna; a
           <Botao variante="secundario" onClick={aoFechar}>
             Cancelar
           </Botao>
-          <Botao carregando={m.isPending} disabled={!cnpjOk || !f.razaoSocial || !f.municipio || !prefOk || !numeroOk || !telefoneOk || (perguntaAbertas && !aplicarAbertas)} onClick={() => m.mutate(undefined)}>
+          <Botao carregando={m.isPending} disabled={!cnpjOk || !f.razaoSocial || !f.municipio || !prefOk || !numeroOk || !telefoneOk || !grupoOk || (perguntaAbertas && !aplicarAbertas)} onClick={() => m.mutate({})}>
             Salvar
           </Botao>
         </>
       }
     >
       <div className="grid gap-3 sm:grid-cols-2">
-        {m.error && !extrairConflito(m.error) && <Alerta tipo="erro" className="sm:col-span-2">{mensagemErro(m.error)}</Alerta>}
+        {erroDoFormulario && <Alerta tipo="erro" className="sm:col-span-2">{erroDoFormulario}</Alerta>}
         <Campo
           rotulo="Número da empresa"
           value={f.numero}
@@ -790,24 +830,52 @@ export function FormEmpresa({ empresa, aoFechar }: { empresa?: EmpresaInterna; a
           <option value="">— Sem responsável —</option>
           <OpcoesEquipe equipe={equipe.data} atual={empresa?.responsavelFiscal} />
         </CampoSelect>
-        <CampoSelect
-          rotulo="Grupo empresarial"
-          value={f.grupoId}
-          onChange={(e) => {
-            const g = (grupos.data ?? []).find((x) => x.id === e.target.value);
-            // Empresa sem responsável que entra num grupo com responsável: sugere o responsável do grupo
-            setF({ ...f, grupoId: e.target.value, responsavelFiscalId: !f.responsavelFiscalId && g?.responsavelFiscal ? g.responsavelFiscal.id : f.responsavelFiscalId });
-          }}
-          ajuda={respGrupo ? `Responsável do grupo: ${respGrupo.nome}` : undefined}
-        >
-          <option value="">— Nenhum —</option>
-          {(grupos.data ?? []).map((g) => (
-            <option key={g.id} value={g.id}>
-              {grupoPorExtenso(g)}
-            </option>
-          ))}
-        </CampoSelect>
-        <Checkbox rotulo="Empresa ativa" checked={f.ativa} onChange={(e) => setF({ ...f, ativa: e.target.checked })} />
+        <Checkbox rotulo="Empresa ativa" checked={f.ativa} onChange={(e) => setF({ ...f, ativa: e.target.checked })} className="self-end pb-2" />
+        <fieldset className="rounded-lg border border-borda p-3 sm:col-span-2" data-testid="campo-grupo">
+          <legend className="px-1 text-sm font-medium text-texto">Grupo</legend>
+          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:gap-x-5">
+            {OPCOES_GRUPO.map((o) => (
+              <label key={o.valor} className="inline-flex min-h-11 items-center gap-2 text-sm text-texto">
+                <input type="radio" name="opcao-grupo" checked={opcaoGrupo === o.valor} onChange={() => setOpcaoGrupo(o.valor)} />
+                {o.rotulo}
+              </label>
+            ))}
+          </div>
+          {opcaoGrupo === 'EXISTENTE' && (
+            <CampoSelect
+              rotulo="Grupo empresarial"
+              value={f.grupoId}
+              onChange={(e) => {
+                const g = (grupos.data ?? []).find((x) => x.id === e.target.value);
+                // Empresa sem responsável que entra num grupo com responsável: sugere o responsável do grupo
+                setF({ ...f, grupoId: e.target.value, responsavelFiscalId: !f.responsavelFiscalId && g?.responsavelFiscal ? g.responsavelFiscal.id : f.responsavelFiscalId });
+              }}
+              ajuda={respGrupo ? `Responsável do grupo: ${respGrupo.nome}` : undefined}
+              className="mt-1"
+            >
+              <option value="">Escolha o grupo</option>
+              {(grupos.data ?? []).map((g) => (
+                <option key={g.id} value={g.id}>
+                  {grupoPorExtenso(g)}
+                </option>
+              ))}
+            </CampoSelect>
+          )}
+          {opcaoGrupo === 'NOVO' && (
+            <div className="mt-1 grid gap-3 sm:grid-cols-3">
+              <Campo
+                rotulo="Número do grupo"
+                value={novoGrupo.numero}
+                onChange={(e) => setNovoGrupo({ ...novoGrupo, numero: e.target.value.replace(/\D/g, '') })}
+                inputMode="numeric"
+                maxLength={5}
+                ajuda={novoGrupo.numero && numeroGrupoOk ? `Aparece como G${Number(novoGrupo.numero)}.` : 'Opcional. O 54 aparece como G54.'}
+                erro={numeroGrupoOk ? null : MENSAGEM_NUMERO_GRUPO}
+              />
+              <Campo rotulo="Nome do grupo" value={novoGrupo.nome} onChange={(e) => setNovoGrupo({ ...novoGrupo, nome: e.target.value })} maxLength={120} className="sm:col-span-2" obrigatorio />
+            </div>
+          )}
+        </fieldset>
         <fieldset className="rounded-lg border border-borda p-3 sm:col-span-2" data-testid="pedir-documentos-portal">
           <legend className="px-1 text-sm font-medium text-texto">Documentos do cliente</legend>
           <Checkbox

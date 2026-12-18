@@ -15,11 +15,14 @@ interface Linha {
   erros: string[];
   avisos: string[];
   conflito: string | null;
+  /** D354 — quem passará a ver a empresa se a linha entrar no grupo */
+  acessoGrupo: string | null;
 }
 interface Previa {
   resumo: { total: number; criar: number; atualizar: number; erros: number };
   conflitos: number;
   podeConfirmarDivisao: boolean;
+  acessos: number;
   linhas: Linha[];
 }
 
@@ -42,6 +45,7 @@ export function ImportacaoEmpresas() {
   const [filtro, setFiltro] = useState<'TODAS' | 'ERRO'>('TODAS');
   const [confirmarDivisao, setConfirmarDivisao] = useState(false);
   const [motivoDivisao, setMotivoDivisao] = useState('');
+  const [confirmarAcesso, setConfirmarAcesso] = useState(false);
   const qc = useQueryClient();
 
   async function enviar(etapa: 'previa' | 'confirmar') {
@@ -54,6 +58,7 @@ export function ImportacaoEmpresas() {
         fd.append('confirmarDivisao', 'true');
         fd.append('motivoDivisao', motivoDivisao.trim());
       }
+      if (etapa === 'confirmar' && confirmarAcesso) fd.append('confirmarAcessoGrupo', 'true');
       fd.append('arquivo', arquivo);
       if (etapa === 'previa') {
         setResultado(null);
@@ -111,6 +116,7 @@ export function ImportacaoEmpresas() {
                   setResultado(null);
                   setConfirmarDivisao(false);
                   setMotivoDivisao('');
+                  setConfirmarAcesso(false);
                 }}
               />
             </label>
@@ -146,6 +152,14 @@ export function ImportacaoEmpresas() {
                   ) : (
                     <p>Essas linhas não serão importadas: somente o Administrador pode confirmar a divisão de um grupo entre responsáveis.</p>
                   )}
+                </Alerta>
+              )}
+              {previa.acessos > 0 && (
+                <Alerta tipo="aviso" titulo={`${previa.acessos} linha(s) dão a um cliente o acesso a uma empresa pelo grupo`}>
+                  <div className="mt-1 space-y-2" data-testid="acesso-grupo-importacao">
+                    <p>O Administrador do grupo vê tudo das empresas do grupo. Veja na tabela quem passará a ver cada empresa. Sem confirmação, essas linhas são ignoradas.</p>
+                    <Checkbox rotulo="Confirmo: estas pessoas podem ver estas empresas" checked={confirmarAcesso} onChange={(e) => setConfirmarAcesso(e.target.checked)} />
+                  </div>
                 </Alerta>
               )}
               <Cartao
@@ -190,6 +204,7 @@ export function ImportacaoEmpresas() {
                               <p key={a} className="text-atencao">{a}</p>
                             ))}
                             {l.conflito && l.acao !== 'ERRO' && <p className="font-medium text-atencao">{l.conflito} Requer confirmação do Administrador.</p>}
+                            {l.acessoGrupo && l.acao !== 'ERRO' && <p className="font-medium text-atencao">{l.acessoGrupo} Requer confirmação.</p>}
                           </td>
                         </tr>
                       ))}
