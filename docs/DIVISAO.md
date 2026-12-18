@@ -5,8 +5,8 @@ Definido pelo T.I. em 18/12/2026: uma pessoa faz o app da área do cliente e dua
 | Quem | Parte | Nome |
 |---|---|---|
 | Dev 1 | App da área do cliente | a preencher |
-| Dev 2 | Parte interna | a preencher |
-| Dev 3 | Parte interna | a preencher |
+| Dev 2 | Parte interna: trabalho do fiscal | a preencher |
+| Dev 3 | Parte interna: gestão e administração | a preencher |
 
 Continuam como antes, até o T.I. dizer o contrário: a automação que coloca as guias DAS na pasta padronizada é do T.I., e os e-mails ficam com quem já cuidava deles.
 
@@ -18,7 +18,7 @@ Continuam como antes, até o T.I. dizer o contrário: a automação que coloca a
 
 ## Dev 2 e Dev 3: parte interna
 
-**Sugestão de separação, ainda não confirmada pelo T.I.:**
+Separação confirmada pelo T.I. em 18/12/2026:
 
 | | Dev 2: trabalho do fiscal | Dev 3: gestão e administração |
 |---|---|---|
