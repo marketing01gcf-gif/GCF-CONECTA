@@ -287,9 +287,12 @@ test.describe.serial('Grupo pelo número, competências, telefone e responsável
     expect(n).toBeGreaterThan(0);
     for (let i = 0; i < n; i++) await expect(linhas.nth(i).getByTestId('situacao-competencia')).toHaveText(/^(Aberta|Em andamento|Atrasada|Fechada)$/);
     await print(page, '357-competencias-situacao');
-    // Nos seletores, a situação vai escrita
+    // Nos seletores, a situação vai escrita (no Painel, a primeira opção é "Todas as competências": D355)
     await page.goto('/interno/painel');
-    await expect(page.getByRole('combobox', { name: 'Competência' }).locator('option').first()).toHaveText(/^\d{2}\/\d{4} · (Aberta|Em andamento|Atrasada|Fechada)$/);
+    const opcoes = page.getByRole('combobox', { name: 'Competência' }).locator('option');
+    await expect(opcoes.first()).toHaveText('Todas as competências');
+    await expect(opcoes.nth(1)).toHaveText(/^\d{2}\/\d{4} · (Aberta|Em andamento|Atrasada|Fechada)$/);
+    await expect(opcoes.filter({ hasNotText: /^(Todas as competências|\d{2}\/\d{4} · (Aberta|Em andamento|Atrasada|Fechada))$/ })).toHaveCount(0);
   });
 
   test('telefone: máscara, validação e a ficha da empresa', async ({ page }) => {
