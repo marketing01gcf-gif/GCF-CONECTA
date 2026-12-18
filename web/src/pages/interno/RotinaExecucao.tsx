@@ -459,8 +459,8 @@ export function RotinaExecucao() {
               </ItemDefinicao>
               {(!gestao || maisDados) && (
                 <>
-                  <ItemDefinicao rotulo="Disponibilizado em">{formatarDataHora(r.disponibilizadoEm)}</ItemDefinicao>
-                  <ItemDefinicao rotulo="Confirmado pelo cliente em">{formatarDataHora(r.confirmadoEm)}</ItemDefinicao>
+                  <ItemDefinicao rotulo="Guia disponível em">{formatarDataHora(r.disponibilizadoEm)}</ItemDefinicao>
+                  <ItemDefinicao rotulo="Recebimento confirmado em">{formatarDataHora(r.confirmadoEm)}</ItemDefinicao>
                 </>
               )}
             </dl>

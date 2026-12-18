@@ -80,7 +80,7 @@ test.describe.serial('Ajustes do supervisor', () => {
     await expect(empresas.first()).toBeVisible();
     // Muitas empresas na página: começam fechadas, cada uma com as etiquetas da situação (D328)
     await expect(page.getByTestId('linha-rotina')).toHaveCount(0);
-    await expect(page.getByTestId('resumo-empresa').first()).toContainText(/\d+ (atrasadas?|divergências?|do cliente|no prazo)|Tudo concluído/);
+    await expect(page.getByTestId('resumo-empresa').first()).toContainText(/\d+ (atrasadas?|divergências?|do cliente|no prazo)|Tudo com guia disponível/);
     await expect(page.getByRole('columnheader', { name: 'Responsável' })).toBeVisible();
     await print(page, '261-painel-agrupado-fechado');
 

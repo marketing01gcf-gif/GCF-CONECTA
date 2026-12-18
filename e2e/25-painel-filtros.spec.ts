@@ -43,7 +43,7 @@ test.describe.serial('Painel: filtros escondíveis e sem repetição', () => {
     const cartoes = page.getByTestId('cartoes-painel');
     await expect(cartoes.locator('button[aria-pressed]')).toHaveCount(6);
     await abrirVerMais(page, 'situacoes');
-    for (const rotulo of ['Docs pendentes', 'Novos arquivos', 'Docs em análise', 'Em apuração', 'Programadas', 'Prontos para envio', 'Disponíveis', 'Confirmadas', 'Atrasadas']) await expect(cartoes.getByRole('button', { name: new RegExp(rotulo) }).first()).toBeVisible();
+    for (const rotulo of ['Docs pendentes', 'Novos arquivos', 'Docs em análise', 'Em apuração', 'Programadas', 'Prontos para envio', 'Guia disponível', 'Recebimento confirmado', 'Atrasadas']) await expect(cartoes.getByRole('button', { name: new RegExp(rotulo) }).first()).toBeVisible();
     await print(page, '306-painel-filtros-abertos');
 
     await page.getByTestId('botao-filtros').click();
@@ -86,9 +86,9 @@ test.describe.serial('Painel: filtros escondíveis e sem repetição', () => {
     await page.getByTestId('botao-filtros').click();
     await expect(page.getByTestId('painel-filtros').getByLabel('Atrasadas por')).toHaveValue('CLIENTE');
 
-    // Status sem filtro próprio no painel: o cartão "Confirmadas" fica marcado
+    // Status sem filtro próprio no painel: o cartão "Recebimento confirmado" (D357) fica marcado
     await page.goto('/interno/painel?competencia=2026-11&status=RECEBIMENTO_CONFIRMADO');
-    await expect(page.getByTestId('cartoes-painel').getByRole('button', { name: /Confirmadas/ })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('cartoes-painel').getByRole('button', { name: /^Recebimento confirmado/ })).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByTestId('filtros-em-uso').getByTestId('filtro-em-uso')).toHaveText(['Recebimento confirmado']);
     await page.getByTestId('limpar-filtros').click();
     await expect(page.getByTestId('filtros-em-uso')).toHaveCount(0);

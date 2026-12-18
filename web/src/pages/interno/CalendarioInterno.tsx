@@ -80,7 +80,7 @@ export function CalendarioInterno() {
             ? 'O que ainda está pendente. Toque num evento para abrir a rotina.'
             : veTudo
               ? 'O que ainda está pendente. Clique num dia para ver tudo o que há nele.'
-              : 'Prazos internos, datas recomendadas de entrega e vencimentos fiscais da carteira, com a etapa real de cada item. Clique num dia para ver tudo o que há nele. Os itens concluídos não aparecem.'
+              : 'Prazos internos, datas recomendadas de entrega e vencimentos fiscais da carteira, com a etapa real de cada item. Clique num dia para ver tudo o que há nele. O que já tem guia disponível não aparece.'
         }
       />
       {celular && <FiltrosEmUso filtros={filtrosEmUso} limparTodos={() => definir({ responsavelId: '', minhaCarteira: '' })} />}

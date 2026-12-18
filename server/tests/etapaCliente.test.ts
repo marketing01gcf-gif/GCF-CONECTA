@@ -8,7 +8,7 @@ import { ClienteHttp, PDF, abrirEntregasDaRotina, criarEmpresa, criarUsuario, li
 
 /**
  * Tela do cliente pelos 4 passos dele (shared/etapaCliente.ts): Enviar documentos → Escritório trabalhando →
- * Guia disponível → Concluído. Nenhum texto de status interno chega ao cliente; a equipe continua vendo os status.
+ * Guia disponível → Pago ou Recebimento confirmado (D357). Nenhum texto de status interno chega ao cliente; a equipe continua vendo os status.
  * Também: regime e inscrições (IE/IM) da empresa na lista, na ficha, no painel e no cabeçalho do cliente.
  * Dados sintéticos.
  */
@@ -159,7 +159,7 @@ describe('Etapa do cliente (4 passos) e inscrições da empresa', () => {
     for (const quem of [resp, fin, adm]) await semStatusInterno(quem);
   });
 
-  it('recebimento confirmado: "Concluído", ou ainda "Guia disponível" enquanto falta informar o pagamento', async () => {
+  it('recebimento confirmado: "Recebimento confirmado" (D357), ou ainda "Guia disponível" enquanto falta informar o pagamento', async () => {
     expect((await resp.post(`/api/cliente/empresas/${alfa.id}/rotinas/${rotinaId}/confirmar`)).status).toBe(200);
     const guia = await prisma.entrega.findFirstOrThrow({ where: { rotinaCompetenciaId: rotinaId, tipo: 'GUIA', canceladaEm: null } });
     const r = await etapaNoPainel(resp);
@@ -167,7 +167,7 @@ describe('Etapa do cliente (4 passos) e inscrições da empresa', () => {
       // Informar o pagamento é o que falta (confirmar o recebimento não é pagar)
       expect(r).toMatchObject({ etapa: 'GUIA_DISPONIVEL', situacao: 'Você confirmou o recebimento. Falta informar o pagamento da guia.' });
     } else {
-      expect(r).toMatchObject({ etapa: 'CONCLUIDO', numero: 4, titulo: 'Concluído', acao: null, dependeDeVoce: false });
+      expect(r).toMatchObject({ etapa: 'CONCLUIDO', numero: 4, titulo: 'Recebimento confirmado', acao: null, dependeDeVoce: false });
     }
     expect((await dashboard(resp)).rotinas[0].podeConfirmar).toBe(false);
     for (const quem of [resp, fin, adm]) await semStatusInterno(quem);

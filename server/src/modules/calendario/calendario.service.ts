@@ -88,7 +88,7 @@ export async function calendarioCliente(empresaId: string, caps: Set<CapacidadeE
       // Já enviado: só o prazo do próprio pedido (o evento concluído não aparece na tela, D274)
       const data = prazoDoPedido(s, r) ?? s.prazo;
       if (!data) continue;
-      // O cliente vê o passo dele (Enviar documentos, Escritório trabalhando, Guia disponível, Concluído)
+      // O cliente vê o passo dele (Enviar documentos, Escritório trabalhando, Guia disponível, Pago ou confirmado)
       const etapa = etapaClienteDaRotina(r, caps, dataHoje).etapaCliente.etapa;
       const pendente = SOLICITACAO_PENDENTE.includes(s.status);
       eventos.push({
@@ -120,7 +120,7 @@ export async function calendarioCliente(empresaId: string, caps: Set<CapacidadeE
       const etapa = etapaClienteDaRotina(r, caps, dataHoje).etapaCliente.etapa;
       const base = { rotinaId: r.id, status: r.status, concluido: r.status === 'RECEBIMENTO_CONFIRMADO', atraso: null, valorCentavos: e.valorCentavos, etapa };
       const disp = e.disponibilizadaEm!;
-      if (disp >= de && disp < fimExclusivo) eventos.push({ ...base, data: disp, tipo: 'ENTREGA_DISPONIVEL', titulo: `Disponível — ${e.titulo}` });
+      if (disp >= de && disp < fimExclusivo) eventos.push({ ...base, data: disp, tipo: 'ENTREGA_DISPONIVEL', titulo: `${e.tipo === 'GUIA' ? 'Guia disponível' : 'Documento disponível'} — ${e.titulo}` });
       // D349 (GN1) — o vencimento da guia sob controle de pagamento só sai do calendário com o pagamento informado:
       // "Confirmar recebimento" não esconde um prazo de pagamento ainda em aberto (complementa a D274)
       const guiaPaga = e.tipo === 'GUIA' && e.controlePagamento ? e.pagamentoStatus !== 'NAO_INFORMADO' : base.concluido;

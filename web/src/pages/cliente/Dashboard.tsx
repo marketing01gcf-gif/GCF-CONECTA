@@ -26,7 +26,7 @@ const CARTOES_ETAPA: { etapa: EtapaDoCliente; rotulo: string; cor: CorIndicador;
   { etapa: 'ENVIAR_DOCUMENTOS', rotulo: ROTULO_ETAPA_DO_CLIENTE.ENVIAR_DOCUMENTOS, cor: 'ambar', apoio: 'Esperando seu envio', ajuda: 'Rotinas aguardando seus documentos' },
   { etapa: 'ESCRITORIO_TRABALHANDO', rotulo: ROTULO_ETAPA_DO_CLIENTE.ESCRITORIO_TRABALHANDO, cor: 'indigo', apoio: 'Sem pendência sua', ajuda: 'Nada pendente com você: o escritório está preparando' },
   { etapa: 'GUIA_DISPONIVEL', rotulo: ROTULO_ETAPA_DO_CLIENTE.GUIA_DISPONIVEL, cor: 'azul', apoio: 'Para baixar', ajuda: 'Guia ou documento para baixar; falta confirmar o recebimento ou informar o pagamento' },
-  { etapa: 'CONCLUIDO', rotulo: 'Concluídas', cor: 'concluido', apoio: 'Tudo certo', ajuda: 'Recebimento confirmado ou pagamento informado: nada pendente' },
+  { etapa: 'CONCLUIDO', rotulo: ROTULO_ETAPA_DO_CLIENTE.CONCLUIDO, cor: 'concluido', apoio: 'Guia paga ou recebida', ajuda: 'Pagamento informado, ou recebimento confirmado quando não há guia a pagar' },
 ];
 
 export function useConfirmarRecebimento(empresaId: string) {
@@ -317,7 +317,6 @@ function PainelDoCliente({ empresaId, painel, veEntregas, veDocumentos }: { empr
                     {ROTULO_PRAZO[p.tipo]}
                     {p.atrasado && <span className="font-medium text-perigo"> · prazo vencido</span>}
                     {p.valorCentavos !== null && ` · ${formatarMoeda(p.valorCentavos)}`}
-                    {p.concluido && ' · concluído'}
                   </span>
                 </span>
               </li>
@@ -417,7 +416,7 @@ function BlocoPainel({ titulo, icone, testid, acao, children }: { titulo: string
 }
 
 /**
- * Rotina na visão do cliente: o passo atual (Enviar documentos, Escritório trabalhando, Guia disponível, Concluído),
+ * Rotina na visão do cliente: o passo atual (Enviar documentos, Escritório trabalhando, Guia disponível, Pago ou Recebimento confirmado),
  * a situação em uma frase e o próximo passo — sem status internos nem linha do tempo.
  * `enviarAgora`: endereço do envio na competência da rotina (null para quem não envia documentos).
  */

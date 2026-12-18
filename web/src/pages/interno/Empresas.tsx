@@ -899,7 +899,7 @@ export function FormEmpresa({ empresa, aoFechar }: { empresa?: EmpresaInterna; a
           {perguntaAbertas && (
             <div className="mt-3 rounded-lg border border-atencao-borda bg-atencao-fundo p-3" role="group" aria-labelledby="pergunta-rotinas-abertas" data-testid="pergunta-rotinas-abertas">
               <p id="pergunta-rotinas-abertas" className="text-sm font-medium text-texto">
-                A mudança vale para as próximas competências. E nas rotinas desta empresa que ainda não foram concluídas?
+                A mudança vale para as próximas competências. E nas rotinas desta empresa que ainda não têm guia disponível?
               </p>
               <div className="mt-2 flex flex-col gap-1.5">
                 <label className="inline-flex min-h-11 items-center gap-2 text-sm text-texto">

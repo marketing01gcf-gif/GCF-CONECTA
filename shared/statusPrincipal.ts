@@ -2,13 +2,16 @@
  * Status principal da rotina no painel da equipe (ajustes do supervisor, item 2).
  *
  * Cada linha mostra UM status — o mais importante — nesta prioridade:
- *   Atrasada > Divergência (crítica ou de atenção) > Depende do cliente > Em andamento > Disponível > Concluída.
+ *   Atrasada > Divergência (crítica ou de atenção) > Depende do cliente > Em andamento > Guia disponível >
+ *   Recebimento confirmado > Pago.
+ * D357 — "Concluída" saiu das telas: queria dizer três coisas. Cada situação tem o seu nome, o mesmo em todo lugar.
  * O resto (status interno, etapa, divergência informativa, quantidade de divergências, guia aguardando conferência,
  * documentos pendentes...) continua no sistema: vai para os "detalhes" da linha e para a tela da rotina.
  *
  * A linha da empresa (D328) mostra etiquetas com as contagens ("2 atrasadas", "1 do cliente") e o próximo vencimento.
  */
-import type { Gravidade, MotivoAtraso, StatusRotina } from './dominio';
+import { ROTULO_STATUS_ROTINA, type Gravidade, type MotivoAtraso, type StatusRotina } from './dominio';
+import { ROTULO_ETAPA } from './etapa';
 import { diasAte, rotinaEmAberto, urgenciaDaEmpresa } from './urgencia';
 
 export const STATUS_PRINCIPAIS = ['ATRASADA', 'DIVERGENCIA', 'DEPENDE_CLIENTE', 'EM_ANDAMENTO', 'DISPONIVEL', 'CONCLUIDA'] as const;
@@ -28,6 +31,8 @@ export interface RotinaParaStatus {
   atraso: MotivoAtraso | null;
   divergenciasAbertas: number;
   divergenciaMaisGrave: Gravidade | null;
+  /** Etapa real (shared/etapa.ts): diz se todas as guias da rotina já têm o pagamento informado */
+  etapa?: string | null;
 }
 
 /** O status mais importante da rotina (um só). Divergência só informativa não passa na frente: vai para os detalhes. */
@@ -38,8 +43,10 @@ export function statusPrincipal(r: RotinaParaStatus): StatusPrincipal {
   if (r.status === 'AGUARDANDO_CLIENTE') return { chave: 'DEPENDE_CLIENTE', rotulo: 'Depende do cliente', cor: 'ambar' };
   if (r.status === 'PROGRAMADO') return { chave: 'EM_ANDAMENTO', rotulo: 'Programada', cor: 'cinza' };
   if (r.status === 'DOCUMENTOS_EM_ANALISE' || r.status === 'EM_ANDAMENTO') return { chave: 'EM_ANDAMENTO', rotulo: 'Em andamento', cor: 'indigo' };
-  if (r.status === 'DISPONIVEL') return { chave: 'DISPONIVEL', rotulo: 'Disponível', cor: 'azul' };
-  return { chave: 'CONCLUIDA', rotulo: 'Concluída', cor: 'verde' };
+  // O pagamento informado é o último passo, mesmo que o cliente não tenha confirmado o recebimento (como na tela dele)
+  if (r.etapa === 'PAGO') return { chave: 'CONCLUIDA', rotulo: ROTULO_ETAPA.PAGO, cor: 'verde' };
+  if (r.status === 'DISPONIVEL') return { chave: 'DISPONIVEL', rotulo: ROTULO_STATUS_ROTINA.DISPONIVEL, cor: 'azul' };
+  return { chave: 'CONCLUIDA', rotulo: ROTULO_STATUS_ROTINA.RECEBIMENTO_CONFIRMADO, cor: 'verde' };
 }
 
 export interface RotinaParaResumo extends RotinaParaStatus {

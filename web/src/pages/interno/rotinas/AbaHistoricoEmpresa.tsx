@@ -34,8 +34,8 @@ export function AbaHistoricoEmpresa({ empresaId }: { empresaId: string }) {
               <th>Status</th>
               <th>Responsável</th>
               <th>Vencimento</th>
-              <th>Disponibilizada</th>
-              <th>Confirmada</th>
+              <th>Guia disponível em</th>
+              <th>Recebimento confirmado em</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-borda">

@@ -6,12 +6,12 @@
 //   1. Enviar documentos      — o escritório aguarda documentos obrigatórios da empresa
 //   2. Escritório trabalhando — nada obrigatório pendente com o cliente; o escritório prepara a apuração
 //   3. Guia disponível        — guia (ou documento) disponível; recebimento ou pagamento ainda em aberto
-//   4. Concluído              — recebimento confirmado (e pagamento informado, quando há controle) ou guia paga
+//   4. Pago / Recebimento confirmado (D357) — guia com pagamento informado, ou recebimento confirmado sem nada a pagar
 //
 // Regras, na ordem:
 // - Disponível / Recebimento confirmado:
-//     pago (todas as guias com pagamento informado) → Concluído;
-//     recebimento confirmado sem pagamento pendente → Concluído;
+//     pago (todas as guias com pagamento informado) → "Pago";
+//     recebimento confirmado sem pagamento pendente → "Recebimento confirmado";
 //     senão → Guia disponível (inclui "pagamento pendente": baixar e informar o pagamento continuam ali).
 // - Aguardando cliente, ou algum documento OBRIGATÓRIO ainda pendente (pendente ou complemento pedido)
 //   → Enviar documentos (D37: a rotina só "espera o cliente" por documento obrigatório).
@@ -28,8 +28,11 @@ export const ROTULO_ETAPA_DO_CLIENTE: Record<EtapaDoCliente, string> = {
   ENVIAR_DOCUMENTOS: 'Enviar documentos',
   ESCRITORIO_TRABALHANDO: 'Escritório trabalhando',
   GUIA_DISPONIVEL: 'Guia disponível',
-  CONCLUIDO: 'Concluído',
+  CONCLUIDO: 'Pago ou confirmado',
 };
+
+/** D357 — nome do passo 4 em cada rotina: diz o que aconteceu, no lugar de "Concluído". */
+export const ROTULO_PASSO_FINAL = { PAGO: 'Pago', RECEBIDO: 'Recebimento confirmado' } as const;
 
 /** Passo 3 quando a entrega não é guia (recibo, cálculo, relatório...). */
 export const ROTULO_DOCUMENTO_DISPONIVEL = 'Documento disponível';
@@ -63,6 +66,10 @@ export interface EntradaEtapaDoCliente {
   podeConfirmar?: boolean;
   /** Há guia esperando a informação de pagamento que este perfil pode dar */
   podeInformarPagamento?: boolean;
+  /** D357 — pagamento informado em guia que ainda não tem o comprovante (dados antigos) */
+  faltaComprovante?: boolean;
+  /** Este perfil envia comprovantes (pagamento.informar) */
+  podeEnviarComprovante?: boolean;
 }
 
 export type AcaoEtapaDoCliente = 'ENVIAR_DOCUMENTOS' | 'BAIXAR' | null;
@@ -71,7 +78,7 @@ export interface EtapaDoClienteInfo {
   etapa: EtapaDoCliente;
   /** Posição do passo (1 a 4) */
   numero: number;
-  /** Nome do passo ("Enviar documentos", "Escritório trabalhando", "Guia disponível", "Concluído") */
+  /** Nome do passo ("Enviar documentos", "Escritório trabalhando", "Guia disponível", "Pago" ou "Recebimento confirmado") */
   titulo: string;
   /** Situação em uma frase, na linguagem do cliente */
   situacao: string;
@@ -110,12 +117,20 @@ export function etapaDoCliente(r: EntradaEtapaDoCliente): EtapaDoClienteInfo {
     const pago = r.etapaReal === 'PAGO';
     const pagamentoPendente = r.etapaReal === 'PAGAMENTO_PENDENTE';
     if (pago || (r.status === 'RECEBIMENTO_CONFIRMADO' && !pagamentoPendente)) {
-      const feito = [r.status === 'RECEBIMENTO_CONFIRMADO' ? 'Recebimento confirmado' : '', pago ? 'pagamento informado' : ''].filter(Boolean).join(' e ');
+      // Dados antigos: pagamento informado sem comprovante (hoje ele é obrigatório, D348). Não dá para dizer "tudo certo"
+      const semComprovante = pago && !!r.faltaComprovante;
+      const fim = semComprovante ? 'Falta enviar o comprovante.' : 'Tudo certo nesta competência.';
       return passo({
         etapa: 'CONCLUIDO',
-        titulo: ROTULO_ETAPA_DO_CLIENTE.CONCLUIDO,
-        situacao: `${feito.charAt(0).toUpperCase()}${feito.slice(1)}. Tudo certo nesta competência.`,
-        proximoPasso: r.podeConfirmar ? 'Nada pendente. Se quiser, confirme também o recebimento.' : 'Nada pendente com você.',
+        titulo: pago ? ROTULO_PASSO_FINAL.PAGO : ROTULO_PASSO_FINAL.RECEBIDO,
+        situacao: !pago ? fim : r.status === 'RECEBIMENTO_CONFIRMADO' ? `Recebimento confirmado e pagamento informado. ${fim}` : `Pagamento informado. ${fim}`,
+        proximoPasso: semComprovante
+          ? r.podeEnviarComprovante
+            ? 'Envie o comprovante do pagamento aqui no portal.'
+            : 'Quem cuida dos pagamentos na empresa pode enviar o comprovante pelo portal.'
+          : r.podeConfirmar
+            ? 'Nada pendente. Se quiser, confirme também o recebimento.'
+            : 'Nada pendente com você.',
         faltam: [],
         acao: null,
         dependeDeVoce: false,

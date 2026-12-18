@@ -258,13 +258,13 @@ export const ROTULO_STATUS_ROTINA: Record<StatusRotina, string> = {
   AGUARDANDO_CLIENTE: 'Aguardando cliente',
   DOCUMENTOS_EM_ANALISE: 'Documentos em análise',
   EM_ANDAMENTO: 'Em andamento',
-  DISPONIVEL: 'Disponível',
+  DISPONIVEL: 'Guia disponível',
   RECEBIMENTO_CONFIRMADO: 'Recebimento confirmado',
 };
 
 /**
  * Descrição longa de cada status (vocabulário da equipe). O cliente NÃO vê status internos nem estes textos:
- * vê os 4 passos de shared/etapaCliente.ts (Enviar documentos, Escritório trabalhando, Guia disponível, Concluído).
+ * vê os 4 passos de shared/etapaCliente.ts (Enviar documentos, Escritório trabalhando, Guia disponível, Pago ou confirmado).
  */
 export const DESCRICAO_STATUS_ROTINA: Record<StatusRotina, string> = {
   PROGRAMADO: 'Rotina programada para esta competência.',

@@ -163,7 +163,7 @@ test.describe.serial('Bloco 6 — calendário preventivo, preferências e feriad
     await expect(page.getByTestId('evento-calendario').filter({ hasText: 'Vencimento fiscal' })).toHaveCount(0);
     const guiaPendente = lista.some((e) => e.tipo === 'GUIA_VENCE' && !e.concluido && e.data.startsWith('2026-12'));
     const evento = guiaPendente ? page.getByTestId('evento-calendario').filter({ hasText: 'Vencimento da guia' }).first() : page.getByTestId('evento-calendario').first();
-    await expect(evento.locator('span').filter({ hasText: /Enviar documentos|Escritório trabalhando|Guia disponível|Documento disponível|Concluído/ }).first()).toBeVisible();
+    await expect(evento.locator('span').filter({ hasText: /Enviar documentos|Escritório trabalhando|Guia disponível|Documento disponível|Pago ou confirmado/ }).first()).toBeVisible();
     await expect(page.getByText('Data recomendada')).toHaveCount(0);
     await expect(page.getByTestId('alerta-vencimento')).toHaveCount(0);
     await print(page, '82-cliente-calendario-etapa');

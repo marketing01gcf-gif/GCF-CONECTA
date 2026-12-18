@@ -84,7 +84,7 @@ export function Competencias() {
                     <tr>
                       <th>Competência</th>
                       <th>Situação</th>
-                      <th>Rotinas concluídas</th>
+                      <th>Guia disponível</th>
                       <th>Aberta em</th>
                     </tr>
                   </thead>

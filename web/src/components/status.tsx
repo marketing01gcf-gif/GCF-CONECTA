@@ -70,7 +70,7 @@ export const COR_ETAPA_DO_CLIENTE: Record<EtapaDoCliente, CorBadge> = {
   CONCLUIDO: 'verde',
 };
 
-/** Passo do cliente ("Enviar documentos", "Escritório trabalhando", "Guia disponível", "Concluído"). `titulo` troca o texto (ex.: "Documento disponível"). */
+/** Passo do cliente ("Enviar documentos", "Escritório trabalhando", "Guia disponível", "Pago"). `titulo` troca o texto (ex.: "Documento disponível"). */
 export function BadgeEtapaDoCliente({ etapa, titulo }: { etapa?: string | null; titulo?: string }) {
   if (!etapa) return null;
   return (

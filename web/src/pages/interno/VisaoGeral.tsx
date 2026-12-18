@@ -62,7 +62,7 @@ interface Resposta {
     pagamentosAConferir: { id: string; titulo: string; valorCentavos: number | null; vencimento: string | null; pagamentoStatus: StatusPagamento; informadoEm: string | null; empresa: { id: string; razaoSocial: string }; rotina: RotinaRef }[];
   };
   gestao: null | {
-    visaoGeral: { empresasAtivas: number; rotinas: number; concluidas: number; percentualConcluidas: number | null; aguardandoCliente: number };
+    visaoGeral: { empresasAtivas: number; rotinas: number; concluidas: number; confirmadas: number; percentualConcluidas: number | null; aguardandoCliente: number };
     empresasPorSituacao: Record<'ATRASADA' | 'DIVERGENCIA_CRITICA' | 'AGUARDANDO_CLIENTE' | 'EM_ANDAMENTO' | 'CONCLUIDA', number>;
     divergencias: { porGravidade: Gravidades; porTipo: Record<string, number> };
     entregasAtrasadas: {
@@ -84,7 +84,7 @@ const SITUACOES = [
   { chave: 'DIVERGENCIA_CRITICA', rotulo: 'Com divergência crítica', cor: 'vermelho' },
   { chave: 'AGUARDANDO_CLIENTE', rotulo: 'Aguardando cliente', cor: 'ambar' },
   { chave: 'EM_ANDAMENTO', rotulo: 'Em andamento', cor: 'indigo' },
-  { chave: 'CONCLUIDA', rotulo: 'Concluídas', cor: 'verde' },
+  { chave: 'CONCLUIDA', rotulo: 'Com guia disponível', cor: 'verde' },
 ] as const;
 
 type Competencias = CompetenciaResumo[];
@@ -223,7 +223,7 @@ export function VisaoGeral() {
               cor="ambar"
               testid="indicador-conferencia"
             />
-            {g && <CartaoIndicador para={`/interno/painel${qs({ competencia: comp, responsavelId })}`} valor={formatarPercentual(g.visaoGeral.percentualConcluidas)} rotulo={`Concluídas em ${o.competencia?.rotulo ?? '—'}`} apoio={`${g.visaoGeral.concluidas} de ${g.visaoGeral.rotinas} rotinas`} cor="concluido" testid="indicador-concluidas" />}
+            {g && <CartaoIndicador para={`/interno/painel${qs({ competencia: comp, responsavelId })}`} valor={formatarPercentual(g.visaoGeral.percentualConcluidas)} rotulo={`Guia disponível em ${o.competencia?.rotulo ?? '—'}`} apoio={`${g.visaoGeral.concluidas} de ${g.visaoGeral.rotinas}${celular ? '' : ' rotinas'}${g.visaoGeral.confirmadas ? ` · ${g.visaoGeral.confirmadas} ${g.visaoGeral.confirmadas === 1 ? 'confirmada' : 'confirmadas'}` : ''}`} cor="concluido" testid="indicador-concluidas" />}
           </>
         }
       />
@@ -395,7 +395,7 @@ function VerMais({ g, o, rotinaReconciliacao, definir, competencias, responsavel
             ))}
           </div>
           <p className="mt-3 text-xs text-texto-secundario">
-            Cada empresa conta uma vez, pela situação mais grave. {g.visaoGeral.empresasAtivas} empresas ativas · {g.visaoGeral.concluidas} de {g.visaoGeral.rotinas} rotinas concluídas.
+            Cada empresa conta uma vez, pela situação mais grave. {g.visaoGeral.empresasAtivas} empresas ativas · {g.visaoGeral.concluidas} de {g.visaoGeral.rotinas} rotinas com guia disponível.
           </p>
         </div>
       </SecaoRecolhida>

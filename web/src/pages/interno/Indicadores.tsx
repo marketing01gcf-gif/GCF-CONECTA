@@ -20,6 +20,7 @@ import { CORES_GRAFICO, DICA_GRAFICO, SERIE } from '../../lib/tema';
 
 interface Resumo {
   rotinas: number;
+  porStatus: Record<string, number>;
   concluidas: number;
   percentualViaPortal: number | null;
   documentosViaPortal: number;
@@ -77,7 +78,7 @@ const dias = (v: number | null) => (v === null ? null : Math.round(v * 10) / 10)
 
 /** D318 — o que pode ser visto no gráfico de evolução, uma medida por vez (e todas, lado a lado, na tabela de "Ver mais"). */
 const METRICAS: Metrica[] = [
-  { id: 'concluidas', rotulo: 'Rotinas concluídas', unidade: '%', valor: (r) => pct(r.rotinas ? r.concluidas / r.rotinas : null) },
+  { id: 'concluidas', rotulo: 'Rotinas com guia disponível', unidade: '%', valor: (r) => pct(r.rotinas ? r.concluidas / r.rotinas : null) },
   { id: 'portal', rotulo: 'Documentos pelo portal', unidade: '%', valor: (r) => pct(r.percentualViaPortal) },
   { id: 'confirmacao', rotulo: 'Confirmação do cliente', unidade: '%', valor: (r) => pct(r.taxaConfirmacao) },
   { id: 'resolvidas', rotulo: 'Solicitações resolvidas', unidade: '%', valor: (r) => pct(r.percentualResolvidas) },
@@ -198,7 +199,7 @@ export function Indicadores() {
       ) : (
         <>
           <div className="grid grid-cols-2 gap-2 lg:grid-cols-4" data-testid="indicadores-principais">
-            <CartaoIndicador rotulo="Rotinas concluídas" valor={formatarPercentual(a.rotinas ? a.concluidas / a.rotinas : null)} apoio={`${a.concluidas} de ${a.rotinas}`} cor="concluido" />
+            <CartaoIndicador rotulo="Guia disponível" valor={formatarPercentual(a.rotinas ? a.concluidas / a.rotinas : null)} apoio={`${a.concluidas} de ${a.rotinas}${a.porStatus.RECEBIMENTO_CONFIRMADO ? ` · ${a.porStatus.RECEBIMENTO_CONFIRMADO} ${a.porStatus.RECEBIMENTO_CONFIRMADO === 1 ? 'confirmada' : 'confirmadas'}` : ''}`} cor="concluido" />
             <CartaoIndicador rotulo="Atrasadas" valor={a.atrasadasCliente + a.atrasadasInterno} apoio={`${a.atrasadasCliente} pelo cliente · ${a.atrasadasInterno} internas`} cor="vermelho" />
             <CartaoIndicador rotulo="Documentos pelo portal" valor={formatarPercentual(a.percentualViaPortal)} apoio={`${a.documentosViaPortal} pelo portal · ${a.documentosForaPortal} por fora`} cor="azul" />
             <CartaoIndicador rotulo={celular ? 'Docs até a publicação' : 'Documentos até a publicação'} valor={formatarDias(a.tempoMedioDocumentacaoAtePublicacaoDias)} apoio={`${a.publicadasAposVencimento} depois do vencimento`} cor="azul" />
@@ -207,7 +208,7 @@ export function Indicadores() {
           <div className="mt-4 grid gap-4 xl:grid-cols-2" data-testid="indicadores-graficos">
             <Evolucao serie={serie} metrica={metrica} aoMudar={(id) => definir({ evolucao: id === METRICAS[0].id ? '' : id })} />
             {/* Com um responsável escolhido, comparar pessoas não diz nada: compara as rotinas dele */}
-            {f.responsavelId ? <Concluidas titulo="Concluídas por rotina" linhas={data!.porRotina} /> : <Concluidas titulo="Concluídas por responsável" linhas={data!.porResponsavel} />}
+            {f.responsavelId ? <Concluidas titulo="Guia disponível por rotina" linhas={data!.porRotina} /> : <Concluidas titulo="Guia disponível por responsável" linhas={data!.porResponsavel} />}
           </div>
 
           <GrupoDeSecoes id="indicadores-ver-mais" titulo="Ver mais">
@@ -287,7 +288,7 @@ function Evolucao({ serie, metrica, aoMudar }: { serie: Resposta['serie']; metri
 
 const NO_GRAFICO = 8;
 
-/** Gráfico 2: barras de "quanto já foi concluído", com o valor escrito ao lado (quem está mais longe de terminar vem primeiro). */
+/** Gráfico 2: barras de "quanto já tem guia disponível" (D357: inclui as já confirmadas), com o valor escrito ao lado (quem está mais longe de terminar vem primeiro). */
 function Concluidas({ titulo, linhas }: { titulo: string; linhas: Quebra[] }) {
   const parte = (l: Quebra) => (l.total ? l.concluidas / l.total : 0);
   const ordenadas = [...linhas].sort((x, y) => parte(x) - parte(y) || y.total - x.total);
@@ -317,7 +318,7 @@ function Concluidas({ titulo, linhas }: { titulo: string; linhas: Quebra[] }) {
       )}
       {linhas.length > NO_GRAFICO && (
         <p className="mt-3 text-xs text-texto-secundario">
-          Os {NO_GRAFICO} com menos rotinas concluídas, de {linhas.length}. Todos em "Ver mais".
+          Os {NO_GRAFICO} com menos guias disponíveis, de {linhas.length}. Todos em "Ver mais".
         </p>
       )}
     </Cartao>
@@ -436,7 +437,7 @@ function TabelaQuebra({ linhas }: { linhas: Quebra[] }) {
           <tr>
             <th>Nome</th>
             <th className="text-right">Rotinas</th>
-            <th className="text-right">Concluídas</th>
+            <th className="text-right">Guia disponível</th>
             <th className="text-right">Aguardando cliente</th>
             <th className="text-right">Atrasadas</th>
           </tr>

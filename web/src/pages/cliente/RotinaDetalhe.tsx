@@ -122,7 +122,7 @@ export function RotinaDetalhe() {
               <span className={cx(r.documentosEmAtraso && 'font-medium text-perigo')}>{formatarData(r.prazoEnvio)}</span>
             </ItemDefinicao>
             <ItemDefinicao rotulo="Vencimento fiscal">{formatarData(r.vencimentoFiscal)}</ItemDefinicao>
-            <ItemDefinicao rotulo="Disponibilizado em">{formatarData(r.disponibilizadoEm)}</ItemDefinicao>
+            <ItemDefinicao rotulo="Disponível em">{formatarData(r.disponibilizadoEm)}</ItemDefinicao>
             <ItemDefinicao rotulo="Recebimento confirmado em">{formatarData(r.confirmadoEm)}</ItemDefinicao>
           </dl>
         </PassoDoCliente>

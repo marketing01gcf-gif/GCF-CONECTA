@@ -118,7 +118,7 @@ test.describe('Gestor — telas simplificadas', () => {
     await page.goto('/interno/painel?competencia=2026-11');
     const cartoes = page.getByTestId('cartoes-painel').locator('button[aria-pressed]'); // sem os "i" de ajuda
     await expect(cartoes).toHaveCount(6);
-    for (const nome of ['Atrasadas', 'Docs pendentes', 'Novos arquivos', 'Em apuração', 'Prontos para envio', 'Disponíveis']) await expect(cartoes.filter({ hasText: nome })).toHaveCount(1);
+    for (const nome of ['Atrasadas', 'Docs pendentes', 'Novos arquivos', 'Em apuração', 'Prontos para envio', 'Guia disponível']) await expect(cartoes.filter({ hasText: nome })).toHaveCount(1);
     const mais = page.getByTestId('ver-mais-situacoes');
     await expect(mais).toHaveText('Ver mais situações (3)');
     await mais.click();

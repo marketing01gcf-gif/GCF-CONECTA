@@ -122,7 +122,7 @@ test.describe.serial('Painel: filtro "Não lidas pelo cliente" (D331)', () => {
     await print(page, '381-gestor-nao-lidas-pelo-cliente');
 
     // Um cartão de situação troca o filtro, como já acontece com os outros
-    await page.getByTestId('cartoes-painel').getByRole('button', { name: /Disponíveis/ }).click();
+    await page.getByTestId('cartoes-painel').getByRole('button', { name: /^Guia disponível/ }).click();
     await expect(page).toHaveURL(/status=DISPONIVEL/);
     await expect(page).not.toHaveURL(/naoLidasCliente/);
   });

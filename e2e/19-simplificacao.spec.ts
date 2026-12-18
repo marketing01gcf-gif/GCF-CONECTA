@@ -256,7 +256,7 @@ test.describe.serial('Simplificação — perfis, menu, telas únicas e redefini
     await expect(page.getByTestId('im-empresa').first()).toBeVisible();
   });
 
-  test('Cliente: etapas na linguagem dele (Enviar documentos → Escritório trabalhando → Guia disponível → Concluído), sem status internos', async ({ page }) => {
+  test('Cliente: etapas na linguagem dele (Enviar documentos → Escritório trabalhando → Guia disponível → Pago ou Recebimento confirmado), sem status internos', async ({ page }) => {
     test.setTimeout(120_000);
     await entrar(page, 'responsavel@alfa.local');
     const me = await (await page.request.get('/api/auth/me')).json();

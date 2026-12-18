@@ -75,12 +75,12 @@ function SituacoesGestao({
     { rotulo: 'Novos arquivos', valor: r.novosArquivos, apoio: 'para analisar', cor: 'azul', filtro: { novosArquivos: 'true' }, ligado: ativo({ novosArquivos: 'true' }) },
     porStatus('EM_ANDAMENTO', 'Em apuração', 'com a equipe', 'indigo'),
     { rotulo: 'Prontos para envio', valor: r.prontosParaEnvio, apoio: 'falta publicar', cor: 'azul', filtro: { prontoParaEnvio: 'true' }, ligado: ativo({ prontoParaEnvio: 'true' }), ajuda: 'Documento preparado pela equipe, ainda não visível ao cliente' },
-    porStatus('DISPONIVEL', 'Disponíveis', 'já com o cliente', 'concluido'),
+    porStatus('DISPONIVEL', ROTULO_STATUS_ROTINA.DISPONIVEL, 'falta o cliente confirmar', 'concluido'),
   ];
   const outras: Situacao[] = [
     porStatus('DOCUMENTOS_EM_ANALISE', 'Docs em análise', 'com a equipe', 'azul'),
     porStatus('PROGRAMADO', 'Programadas', 'ainda não começaram', 'cinza'),
-    porStatus('RECEBIMENTO_CONFIRMADO', 'Confirmadas', 'recebidas pelo cliente', 'concluido'),
+    porStatus('RECEBIMENTO_CONFIRMADO', ROTULO_STATUS_ROTINA.RECEBIMENTO_CONFIRMADO, 'pelo cliente', 'concluido'),
   ];
   const escondidaEmUso = outras.some((s) => s.ligado);
   const abertas = outrasAbertas || escondidaEmUso;
@@ -381,8 +381,8 @@ export function Painel() {
           <CartaoIndicador rotulo="Em apuração" valor={ps.EM_ANDAMENTO ?? 0} apoio="com a equipe" cor="indigo" ativo={ativo({ status: 'EM_ANDAMENTO' })} aoClicar={() => filtroRapido({ status: 'EM_ANDAMENTO' })} />
           <CartaoIndicador rotulo="Programadas" valor={ps.PROGRAMADO ?? 0} apoio="ainda não começaram" cor="cinza" ativo={ativo({ status: 'PROGRAMADO' })} aoClicar={() => filtroRapido({ status: 'PROGRAMADO' })} />
           <CartaoIndicador rotulo="Prontos para envio" valor={r.prontosParaEnvio} apoio="falta publicar" cor="azul" ativo={ativo({ prontoParaEnvio: 'true' })} aoClicar={() => filtroRapido({ prontoParaEnvio: 'true' })} ajuda="Documento preparado pela equipe, ainda não visível ao cliente (as guias importadas aguardando conferência ficam em Conferência)" />
-          <CartaoIndicador rotulo="Disponíveis" valor={ps.DISPONIVEL ?? 0} apoio="já com o cliente" cor="concluido" ativo={ativo({ status: 'DISPONIVEL' })} aoClicar={() => filtroRapido({ status: 'DISPONIVEL' })} />
-          <CartaoIndicador rotulo="Confirmadas" valor={ps.RECEBIMENTO_CONFIRMADO ?? 0} apoio="recebidas pelo cliente" cor="concluido" ativo={ativo({ status: 'RECEBIMENTO_CONFIRMADO' })} aoClicar={() => filtroRapido({ status: 'RECEBIMENTO_CONFIRMADO' })} />
+          <CartaoIndicador rotulo={ROTULO_STATUS_ROTINA.DISPONIVEL} valor={ps.DISPONIVEL ?? 0} apoio="falta o cliente confirmar" cor="concluido" ativo={ativo({ status: 'DISPONIVEL' })} aoClicar={() => filtroRapido({ status: 'DISPONIVEL' })} />
+          <CartaoIndicador rotulo={ROTULO_STATUS_ROTINA.RECEBIMENTO_CONFIRMADO} valor={ps.RECEBIMENTO_CONFIRMADO ?? 0} apoio="pelo cliente" cor="concluido" ativo={ativo({ status: 'RECEBIMENTO_CONFIRMADO' })} aoClicar={() => filtroRapido({ status: 'RECEBIMENTO_CONFIRMADO' })} />
           <CartaoIndicador rotulo="Atrasadas" valor={r.atrasadasCliente + r.atrasadasInterno} apoio={`${r.atrasadasCliente} do cliente · ${r.atrasadasInterno} internas`} cor="vermelho" ativo={!!f.atrasadas} aoClicar={() => filtroRapido({ atrasadas: 'TODAS' })} />
         </div>
       )}

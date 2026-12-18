@@ -332,6 +332,8 @@ async function painelGestao(dataHoje: Date, competencia: { id: string; ano: numb
       empresasAtivas,
       rotinas: rotinasComp.length,
       concluidas,
+      // D357 — quantas delas o cliente já confirmou: no Painel, são o cartão "Recebimento confirmado"
+      confirmadas: rotinasComp.filter((r) => r.status === 'RECEBIMENTO_CONFIRMADO').length,
       percentualConcluidas: rotinasComp.length ? concluidas / rotinasComp.length : null,
       aguardandoCliente: rotinasComp.filter((r) => r.status === 'AGUARDANDO_CLIENTE').length,
     },

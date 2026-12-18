@@ -29,7 +29,7 @@ export const ROTULO_ETAPA: Record<Etapa, string> = {
   DOCUMENTO_PRONTO: 'Documento pronto (aguardando envio)',
   ENVIADO: 'Enviado',
   VISUALIZADO: 'Visualizado',
-  RECEBIDO: 'Recebido',
+  RECEBIDO: 'Recebimento confirmado',
   PAGAMENTO_PENDENTE: 'Pagamento pendente',
   PAGO: 'Pago',
 };
@@ -41,7 +41,7 @@ export const ROTULO_ETAPA_CLIENTE: Record<EtapaCliente, string> = {
   EM_PREPARACAO: 'Em preparação',
   ENVIADO: 'Disponível para você',
   VISUALIZADO: 'Visualizado',
-  RECEBIDO: 'Recebido',
+  RECEBIDO: 'Recebimento confirmado',
   PAGAMENTO_PENDENTE: 'Pagamento pendente',
   PAGO: 'Pago',
 };

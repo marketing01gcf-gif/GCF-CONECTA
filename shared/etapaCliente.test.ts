@@ -96,21 +96,32 @@ describe('etapaDoCliente — os 4 passos na linguagem do cliente', () => {
     expect(e.dependeDeVoce).toBe(false);
   });
 
-  it('recebimento confirmado ou guia paga → "Concluído"', () => {
+  it('D357: guia paga → "Pago"; recebimento confirmado sem nada a pagar → "Recebimento confirmado"', () => {
     expect(etapaDoCliente(base({ status: 'RECEBIMENTO_CONFIRMADO', etapaReal: 'RECEBIDO' }))).toMatchObject({
       etapa: 'CONCLUIDO',
       numero: 4,
-      titulo: 'Concluído',
-      situacao: 'Recebimento confirmado. Tudo certo nesta competência.',
+      titulo: 'Recebimento confirmado',
+      situacao: 'Tudo certo nesta competência.',
       proximoPasso: 'Nada pendente com você.',
       acao: null,
       dependeDeVoce: false,
     });
-    expect(etapaDoCliente(base({ status: 'RECEBIMENTO_CONFIRMADO', etapaReal: 'PAGO' })).situacao).toBe('Recebimento confirmado e pagamento informado. Tudo certo nesta competência.');
-    // Pagou sem confirmar o recebimento: concluído (a confirmação continua possível)
+    expect(etapaDoCliente(base({ status: 'RECEBIMENTO_CONFIRMADO', etapaReal: 'PAGO' }))).toMatchObject({
+      etapa: 'CONCLUIDO',
+      titulo: 'Pago',
+      situacao: 'Recebimento confirmado e pagamento informado. Tudo certo nesta competência.',
+    });
+    // Pagou sem confirmar o recebimento: "Pago" (a confirmação continua possível)
     const pago = etapaDoCliente(base({ status: 'DISPONIVEL', etapaReal: 'PAGO', podeConfirmar: true }));
-    expect(pago.etapa).toBe('CONCLUIDO');
+    expect(pago).toMatchObject({ etapa: 'CONCLUIDO', titulo: 'Pago', situacao: 'Pagamento informado. Tudo certo nesta competência.' });
     expect(pago.dependeDeVoce).toBe(false);
+  });
+
+  it('D357: "Pago" sem o comprovante (dados antigos) não diz "Tudo certo": diz o que falta', () => {
+    const e = etapaDoCliente(base({ status: 'RECEBIMENTO_CONFIRMADO', etapaReal: 'PAGO', faltaComprovante: true, podeEnviarComprovante: true }));
+    expect(e).toMatchObject({ etapa: 'CONCLUIDO', titulo: 'Pago', situacao: 'Recebimento confirmado e pagamento informado. Falta enviar o comprovante.', proximoPasso: 'Envie o comprovante do pagamento aqui no portal.' });
+    // Quem não cuida do pagamento não recebe a ordem
+    expect(etapaDoCliente(base({ status: 'DISPONIVEL', etapaReal: 'PAGO', faltaComprovante: true, ...administrativo })).proximoPasso).toBe('Quem cuida dos pagamentos na empresa pode enviar o comprovante pelo portal.');
   });
 
   it('nenhum texto de status interno aparece para o cliente, em nenhuma combinação', () => {

@@ -11,6 +11,7 @@ import { solicitacoesParaCliente } from '../documentos/documentos.service';
 import { ENTREGA_NOVA_AO_CLIENTE, ENTREGA_VISIVEL_AO_CLIENTE, guiaAberta, registrarVisualizacao } from '../entregas/entregas.service';
 import { etapaParaCliente, etapaReal } from '../../../../shared/etapa';
 import { ETAPAS_DO_CLIENTE, etapaDoCliente, type EtapaDoCliente } from '../../../../shared/etapaCliente';
+import { esperaComprovante } from '../../../../shared/guias';
 import { bloqueioDownloadCliente, guiaVencida, paraEtapa, situacaoDoComprovante } from '../pagamentos/pagamentos.regras';
 
 /**
@@ -70,6 +71,8 @@ export function etapaClienteDaRotina(
       veEntregas: caps.has('entrega.visualizar'),
       podeConfirmar: confirmacaoPendente,
       podeInformarPagamento: caps.has('pagamento.informar') && guias.some((g) => g.controlePagamento && g.pagamentoStatus === 'NAO_INFORMADO'),
+      faltaComprovante: guias.some(esperaComprovante),
+      podeEnviarComprovante: caps.has('pagamento.informar'),
     }),
   };
 }

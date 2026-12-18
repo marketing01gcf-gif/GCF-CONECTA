@@ -13,8 +13,8 @@ import { MarcaGrupo } from './grupo';
 
 /**
  * Ajustes do supervisor (item 2) — painel por empresa e UM status por rotina.
- * Cada rotina mostra só o status principal (Atrasada > Divergência > Depende do cliente > Em andamento > Disponível >
- * Concluída); o resto (status interno, etapa, divergências, atraso, guia aguardando conferência, documentos...) fica
+ * Cada rotina mostra só o status principal (Atrasada > Divergência > Depende do cliente > Em andamento > Guia disponível >
+ * Recebimento confirmado > Pago; D357); o resto (status interno, etapa, divergências, atraso, guia aguardando conferência, documentos...) fica
  * em "Detalhes", na própria linha, e na tela da rotina.
  */
 
@@ -187,7 +187,7 @@ function Situacao({ empresa, resumo, parcial }: { empresa: EmpresaDaLista; resum
       {resumo.abertas === 0 && total > 0 && (
         <Badge cor="verde" redondo>
           {/* Lista filtrada: pode haver rotina em aberto fora do filtro, então não dá para dizer "tudo" */}
-          <CircleCheck aria-hidden /> {parcial ? plural(total, 'concluída', 'concluídas') : 'Tudo concluído'}
+          <CircleCheck aria-hidden /> {parcial ? `${total} com guia disponível` : 'Tudo com guia disponível'}
         </Badge>
       )}
       {empresa.semMovimento && (

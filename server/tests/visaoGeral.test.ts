@@ -262,6 +262,10 @@ describe('Bloco 7 — visão geral (operação e gestão) e painel do cliente', 
 
     const g = (await visao(gestor)).gestao;
     expect(g.visaoGeral).toMatchObject({ empresasAtivas: 3, rotinas: 3 });
+    // D357 — "Guia disponível" da Gestão é a soma dos dois cartões do Painel: "Guia disponível" e "Recebimento confirmado"
+    const { porStatus } = (await gestor.get(`/api/interno/painel?competencia=${competencia}`)).body.resumo;
+    expect(g.visaoGeral.confirmadas).toBe(porStatus.RECEBIMENTO_CONFIRMADO ?? 0);
+    expect(g.visaoGeral.concluidas).toBe((porStatus.DISPONIVEL ?? 0) + (porStatus.RECEBIMENTO_CONFIRMADO ?? 0));
     // Cada empresa entra uma vez, pela situação mais grave
     expect(Object.values(g.empresasPorSituacao).reduce((s: number, n) => s + (n as number), 0)).toBe(3);
     expect(g.empresasPorSituacao.DIVERGENCIA_CRITICA).toBe(1);

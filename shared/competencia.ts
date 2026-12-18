@@ -17,7 +17,7 @@ export const DESCRICAO_SITUACAO_COMPETENCIA: Record<SituacaoCompetencia, string>
   ABERTA: 'nenhuma rotina começou',
   EM_ANDAMENTO: 'há rotinas em execução, todas no prazo',
   ATRASADA: 'há rotina fora do prazo',
-  FECHADA: 'todas as rotinas concluídas',
+  FECHADA: 'todas as rotinas com guia disponível',
 };
 
 /** D355 — valor de `?competencia=` para "todas as competências": o Painel que os números de atalho abrem. */
