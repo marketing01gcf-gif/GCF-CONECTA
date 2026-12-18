@@ -36,6 +36,7 @@ Antes de começar, leia:
 - **PowerShell 5.1 corrompe UTF-8.** `Get-Content`/`Set-Content` trocam "ã/ç/—" por "Ã£/Ã§/â€”".
   - Editar arquivos só com as ferramentas Edit/Write (ou um script Node em arquivo).
 - **Barra invertida some em heredoc / `node -e` no Git Bash.** Texto com `\` (regex, `\|` em Markdown) só via Edit.
+- **Vitest só pelo PowerShell** (ou `cmd`). No Git Bash a pasta vira `c:` minúsculo, o vitest se carrega duas vezes e todas as suítes caem com `Cannot read properties of undefined (reading 'config')`, sem rodar nenhum teste.
 - **No e2e,** o `tsconfig` da raiz não tem a lib DOM: em `page.evaluate`, usar expressão em string.
 
 ## Como trabalhar

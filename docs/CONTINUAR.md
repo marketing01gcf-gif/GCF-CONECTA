@@ -6,25 +6,20 @@ Atualizado em 17/12/2026, no fim do dia (ponto de parada no meio da correção d
 
 ---
 
-## 0. Ponto de parada (17/12/2026, fim do dia)
+## 0. Ponto de parada (18/12/2026)
 
-O computador foi desligado no meio da **correção dos 9 críticos da auditoria** (`docs/AUDITORIA_INTEGRACAO.md`). Nada ficou sem commit (só `.vscode/`, que não vai para o git). Os commits com "WIP:" estão completos no código, mas faltam testes ou docs, como está abaixo. Nenhum processo ficou aberto: a e2e parcial foi interrompida e o servidor dela (porta 3100) encerrado pelo PID.
+Em andamento: a **correção dos 9 críticos da auditoria** (`docs/AUDITORIA_INTEGRACAO.md`), um commit por item. A fila do que falta está na seção 0.3.
 
 ### 0.1 Concluído
 
 | O quê | Commit | Testes |
 |---|---|---|
-| **D344 — "Meus envios" do cliente** (pedido F) | `41706a1` | typecheck OK; vitest 58 arquivos / 457 testes; contraste 351 pares, 0 abaixo; e2e completa 312 passam e 4 falham, todas do roteiro 55, pelo defeito da linha de baixo (não da D344) |
-| Conferência: caixa "Marcar" com toque de 44 px no celular (defeito da D343 achado pela e2e) | `bbc492d` (WIP) | **falta** confirmar no roteiro 55 (veja 0.3) |
+| **D344 — "Meus envios" do cliente** (pedido F) | `41706a1` | vitest, contraste e e2e completa em 17/12 (4 falhas do roteiro 55, pelo defeito da linha de baixo) |
+| Conferência: caixa "Marcar" com toque de 44 px no celular | `bbc492d` | **falta** confirmar no roteiro 55, na e2e completa do fim |
+| **Item 1 do T.I., guia paga fica guardada (D345–D350)** | `f80b177` | roteiro e2e 58 passou em 18/12 sem ajuste (prints 422 a 424) |
+| **Item 3 e complemento B, rotinas da empresa só do Administrador (D353)** | `4a2528b` e o commit dos docs | roteiros e2e 24 e 42 passaram em 18/12 (prints 425 e 426) |
 
-### 0.2 Pela metade (código pronto e commitado como WIP)
-
-1. **Item 1 do T.I., "guia paga fica guardada" (D345–D350)**, commit `f80b177`. Código, testes vitest e docs (DECISOES, AUDITORIA, README, API e ROTEIRO) prontos. Os testes `guiasPagas`, `pagamentos`, `calendarioGuia`, `lembreteVencimento`, `falhas` e `isolamento.empresas` passam (49), e cada crítico falhava antes da correção. **Passo exato que falta:** `npm run build` e `npx playwright test e2e/58-guias-pagas.spec.ts` (3 cenários: D345, D346, D348; prints 422 a 424). O roteiro 58 ainda **nunca rodou**; se falhar, ajuste o roteiro ou a tela e faça um commit sem WIP.
-2. **Item 3 e complemento B do T.I., "só o Administrador mexe nas rotinas da empresa" (D353)**, commit `4a2528b`. O Gestor perdeu `empresa.configurarRotinas` (`server/src/modules/acesso/capacidades.ts`); "Aplicar nas rotinas abertas" responde 403 para ele (`server/src/modules/empresas/empresas.rotas.ts`); as telas escondem os controles (`AbaRotinasEmpresa.tsx`: "Só consulta"; `Empresas.tsx`: "Aplicar nas rotinas em aberto é com o Administrador"). Vitest `perfilGestor` e `pedirDocumentosPortal`: 17 passam (4 falhavam antes). **Passos que faltam:**
-   - rodar os roteiros e2e 24 e 42, já ajustados (o 24 ganhou o cenário da Gestora sem a opção, print 425, e o "desliga e aplica" passou ao Administrador; o 42 confere "Só consulta", print 426);
-   - escrever a linha **D353** em `DECISOES.md` (o Gestor só consulta as rotinas da empresa; o recálculo da data recomendada ao editar a preferência de entrega continua, porque não muda a etapa);
-   - atualizar `docs/PERFIL_GESTOR.md`, `docs/API.md` (linhas das rotas `/empresas/:empresaId/rotinas`, `/rotinas-empresa/:id`, `/rotinas-empresa/:id/documentos` e `PATCH /empresas/:id` com `aplicarRotinasAbertas`), `docs/ROTEIRO_VERIFICACAO.md` (seção 5, Gestor) e a tabela da AUDITORIA (DN2 corrigido);
-   - fazer o commit sem WIP.
+Em 18/12: typecheck sem erros; vitest completo, 61 arquivos e 470 testes; roteiros 24, 42 e 58, 15 cenários.
 
 ### 0.3 Na fila, nesta ordem
 
@@ -43,9 +38,6 @@ Os pedidos estão por extenso na conversa de 17/12; o resumo:
 
 ### 0.4 Testes que faltam rodar
 
-- `npm run typecheck` (a última passada foi antes dos ajustes nos roteiros 24, 42 e 58);
-- `npm test` completo (o vitest só rodou por arquivo depois da D345);
-- `npx playwright test e2e/58-guias-pagas.spec.ts e2e/24-pedir-documentos.spec.ts e2e/42-perfil-gestor.spec.ts` (depois de `npm run build`);
 - no fim de tudo: `npm run e2e` completo, `npm run contraste` e `npm run pacote`.
 
 ---
