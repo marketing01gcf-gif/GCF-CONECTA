@@ -6,7 +6,7 @@ import { api, mensagemErro, qs } from '../../lib/api';
 import { linkEnviarDocumentos } from '../../lib/linkDocumentos';
 import { useAuth } from '../../auth/AuthContext';
 import { formatarData, formatarMoeda } from '../../lib/formato';
-import { ROTULO_TIPO_ENTREGA, textoDocumentosNovos } from '@shared/dominio';
+import { textoDocumentosNovos } from '@shared/dominio';
 import { ROTULO_ETAPA_DO_CLIENTE, type EtapaDoCliente } from '@shared/etapaCliente';
 import type { Dashboard as DadosDashboard, PainelCliente, RotinaCliente } from '../../lib/tiposRotinas';
 import { Badge, Botao, CabecalhoPagina, Carregando, cx, EstadoErro, EstadoVazio, useToast } from '../../components/ui';
@@ -280,7 +280,7 @@ function PainelDoCliente({ empresaId, painel, veEntregas, veDocumentos }: { empr
                     {d.substituida && <span className="text-xs text-texto-secundario">(substituído)</span>}
                   </div>
                   <p className="text-xs text-texto-secundario">
-                    {ROTULO_TIPO_ENTREGA[d.tipo]} · {d.rotina.nome} {d.rotina.competencia}
+                    {d.tipoNome} · {d.rotina.nome} {d.rotina.competencia}
                     {d.disponibilizadaEm && ` · disponível em ${formatarData(d.disponibilizadaEm)}`}
                   </p>
                 </li>
@@ -476,7 +476,7 @@ function CartaoRotina({ r, empresaId, enviarAgora, confirmando, aoConfirmar }: {
                 {e.substituida && <span className="ml-2 text-xs text-texto-secundario">(substituída)</span>}
                 {e.bloqueio?.codigo === 'GUIA_VENCIDA' && <BadgeGuiaVencida />}
                 <span className="ml-2 text-xs text-texto-secundario">
-                  {ROTULO_TIPO_ENTREGA[e.tipo]}
+                  {e.tipoNome}
                   {e.valorCentavos !== null && ` · ${formatarMoeda(e.valorCentavos)}`}
                   {e.vencimento && ` · vence ${formatarData(e.vencimento)}`}
                 </span>

@@ -5,7 +5,7 @@ import { CheckCircle2, ChevronRight, Clock, FileStack, FileText, FileUp, Inbox, 
 import { enviarArquivo, mensagemErro, qs, api } from '../../lib/api';
 import { useAuth } from '../../auth/AuthContext';
 import { formatarData, formatarDataHora, formatarMoeda, formatarTamanho } from '../../lib/formato';
-import { ROTULO_TIPO_ENTREGA, textoDocumentosNovos } from '@shared/dominio';
+import { textoDocumentosNovos } from '@shared/dominio';
 import { listarTitulos } from '@shared/etapaCliente';
 import { SubtituloEmpresaCliente } from '../../components/empresaCliente';
 import type { EntregaCliente } from '../../lib/tiposRotinas';
@@ -488,7 +488,7 @@ function Disponibilizados({ empresaId, competencia, aoTrocarCompetencia }: { emp
                           {e.bloqueio?.codigo === 'GUIA_VENCIDA' && <BadgeGuiaVencida />}
                         </p>
                         <p className="text-xs text-texto-secundario">
-                          {ROTULO_TIPO_ENTREGA[e.tipo]} · {e.rotina.nome} {e.rotina.competencia}
+                          {e.tipoNome} · {e.rotina.nome} {e.rotina.competencia}
                           {e.disponibilizadaEm && ` · disponível em ${formatarData(e.disponibilizadaEm)}`}
                           {e.valorCentavos !== null && ` · ${formatarMoeda(e.valorCentavos)}`}
                           {e.vencimento && ` · vence ${formatarData(e.vencimento)}`}

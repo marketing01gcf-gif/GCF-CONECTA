@@ -6,7 +6,6 @@ import { api, mensagemErro } from '../../lib/api';
 import { useAuth } from '../../auth/AuthContext';
 import { formatarData, formatarDataHora, formatarMoeda } from '../../lib/formato';
 import { linkEnviarDocumentos } from '../../lib/linkDocumentos';
-import { ROTULO_TIPO_ENTREGA } from '@shared/dominio';
 import type { RotinaCliente } from '../../lib/tiposRotinas';
 import { Badge, Botao, CabecalhoPagina, Cartao, Carregando, cx, EstadoErro, EstadoVazio, ItemDefinicao, useToast, classeBotao } from '../../components/ui';
 import { BadgeAtrasada, BadgeEtapaDoCliente, BadgeNovo, BadgeSituacaoDocumento, PrazoDoPedido } from '../../components/status';
@@ -178,7 +177,7 @@ export function RotinaDetalhe() {
                             {e.bloqueio?.codigo === 'GUIA_VENCIDA' && <BadgeGuiaVencida />}
                           </p>
                           <p className="text-xs text-texto-secundario">
-                            {ROTULO_TIPO_ENTREGA[e.tipo]} · publicado em {formatarDataHora(e.publicadoEm)}
+                            {e.tipoNome} · publicado em {formatarDataHora(e.publicadoEm)}
                           </p>
                           {e.confirmadaEm && (
                             <p className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-sucesso" data-testid="recebimento-confirmado">

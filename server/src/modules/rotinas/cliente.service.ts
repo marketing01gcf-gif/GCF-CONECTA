@@ -12,6 +12,7 @@ import { ENTREGA_NOVA_AO_CLIENTE, ENTREGA_VISIVEL_AO_CLIENTE, guiaAberta, regist
 import { etapaParaCliente, etapaReal } from '../../../../shared/etapa';
 import { ETAPAS_DO_CLIENTE, etapaDoCliente, type EtapaDoCliente } from '../../../../shared/etapaCliente';
 import { esperaComprovante } from '../../../../shared/guias';
+import { nomeTipoEntrega } from '../../../../shared/tiposEntrega';
 import { bloqueioDownloadCliente, guiaVencida, paraEtapa, situacaoDoComprovante } from '../pagamentos/pagamentos.regras';
 
 /**
@@ -158,6 +159,8 @@ function entregaParaCliente(e: EntregaDoCliente, caps: Set<CapacidadeExterna>, d
   return {
     id: e.id,
     tipo: e.tipo,
+    /** D508 — o nome do tipo, do jeito que o cliente lê ("Guia DAS"); nas entregas antigas, o tipo antigo ("Guia") */
+    tipoNome: nomeTipoEntrega(e),
     titulo: e.titulo,
     valorCentavos: e.valorCentavos,
     vencimento: e.vencimento,
@@ -267,7 +270,7 @@ async function painelCliente(empresaId: string, caps: Set<CapacidadeExterna>, da
     veEntregas
       ? prisma.entrega.findMany({
           where: { empresaId, ...ENTREGA_VISIVEL_AO_CLIENTE },
-          select: { id: true, titulo: true, tipo: true, disponibilizadaEm: true, vencimento: true, valorCentavos: true, visualizadaEm: true, baixadaEm: true, substituidaEm: true, rotinaCompetencia: { select: selecaoRotina } },
+          select: { id: true, titulo: true, tipo: true, tipoNome: true, disponibilizadaEm: true, vencimento: true, valorCentavos: true, visualizadaEm: true, baixadaEm: true, substituidaEm: true, rotinaCompetencia: { select: selecaoRotina } },
           orderBy: { disponibilizadaEm: 'desc' },
           take: 6,
         })
@@ -349,6 +352,7 @@ async function painelCliente(empresaId: string, caps: Set<CapacidadeExterna>, da
       id: e.id,
       titulo: e.titulo,
       tipo: e.tipo,
+      tipoNome: nomeTipoEntrega(e),
       disponibilizadaEm: e.disponibilizadaEm,
       vencimento: e.vencimento,
       valorCentavos: e.valorCentavos,

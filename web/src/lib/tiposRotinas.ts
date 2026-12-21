@@ -9,6 +9,8 @@ export type MotivoAtraso = 'CLIENTE' | 'INTERNO' | null;
 export interface EntregaCliente {
   id: string;
   tipo: TipoEntrega;
+  /** D508 — nome do tipo, do jeito que o cliente lê ("Guia DAS") */
+  tipoNome: string;
   titulo: string;
   valorCentavos: number | null;
   vencimento: string | null;
@@ -120,6 +122,7 @@ export interface PainelCliente {
     id: string;
     titulo: string;
     tipo: TipoEntrega;
+    tipoNome: string;
     disponibilizadaEm: string | null;
     vencimento: string | null;
     valorCentavos: number | null;

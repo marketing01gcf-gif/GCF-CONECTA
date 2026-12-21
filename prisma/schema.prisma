@@ -233,6 +233,9 @@ model PadraoNomeDocumento {
   tipoRotina   TipoRotina @relation(fields: [tipoRotinaId], references: [id])
   /// GUIA | CALCULO | RECIBO | RELATORIO | OUTRO
   tipoEntrega  String
+  /// D509 — tipo do cadastro "Tipos de entrega"; vazio = só a natureza acima (padrões antigos)
+  tipoEntregaId  String?
+  tipoCadastrado TipoDocumentoEntrega? @relation(fields: [tipoEntregaId], references: [id], onDelete: SetNull)
   /// Título da entrega; aceita {rotina} e {competencia} (ex.: "DAS {competencia}")
   titulo       String?
   ativo        Boolean    @default(true)
@@ -289,6 +292,23 @@ model TipoDocumento {
   exigidos     DocumentoExigido[]
   solicitacoes SolicitacaoDocumento[]
   arquivos     Arquivo[]
+}
+
+/// D506 — o que a equipe envia ao cliente, por tributação (cadastro do Administrador e do Supervisor)
+model TipoDocumentoEntrega {
+  id           String   @id @default(cuid())
+  nome         String   @unique
+  /// GUIA | CALCULO | RECIBO | RELATORIO | OUTRO (só GUIA tem pagamento, comprovante e substituição)
+  natureza     String
+  /// JSON: para quem o tipo aparece (SIMPLES_NACIONAL, LUCRO_PRESUMIDO, LUCRO_REAL, MEI, PARCELAMENTO)
+  tributacoes  String
+  ordem        Int      @default(0)
+  ativo        Boolean  @default(true)
+  criadoEm     DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+
+  entregas Entrega[]
+  padroes  PadraoNomeDocumento[]
 }
 
 /// Documentos sugeridos por tipo de rotina (copiados ao atribuir a rotina a uma empresa)
@@ -677,8 +697,13 @@ model Entrega {
   empresaId                String
   empresa                  Empresa              @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   competenciaId            String
-  /// GUIA | CALCULO | RECIBO | RELATORIO | OUTRO
+  /// GUIA | CALCULO | RECIBO | RELATORIO | OUTRO — o que o documento é para o sistema (só GUIA tem pagamento)
   tipo                     String
+  /// D508 — tipo escolhido no cadastro "Tipos de entrega" e o nome dele no dia: renomear ou inativar o tipo não muda o
+  /// que já foi enviado. Vazios nas entregas antigas, que continuam com o nome de `tipo`
+  tipoEntregaId            String?
+  tipoCadastrado           TipoDocumentoEntrega? @relation(fields: [tipoEntregaId], references: [id], onDelete: SetNull)
+  tipoNome                 String?
   titulo                   String
   valorCentavos            Int?
   vencimento               DateTime?
