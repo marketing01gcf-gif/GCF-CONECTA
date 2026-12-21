@@ -5,7 +5,8 @@ import { ArrowLeft, Ban, CalendarClock, Check, FilePlus2, Lock, MoreHorizontal, 
 import { api, mensagemErro } from '../../lib/api';
 import { useAuth } from '../../auth/AuthContext';
 import { formatarCnpj, formatarData, formatarDataHora, formatarMoeda, parseMoeda } from '../../lib/formato';
-import { ROTULO_ORIGEM_DATA_RECOMENDADA, ROTULO_STATUS_ROTINA, ROTULO_TIPO_ENTREGA, TIPOS_ENTREGA, type AlertaVencimento, type StatusRotina, type TipoEntrega } from '@shared/dominio';
+import { ROTULO_ORIGEM_DATA_RECOMENDADA, ROTULO_STATUS_ROTINA, type AlertaVencimento, type StatusRotina } from '@shared/dominio';
+import { ROTULO_TRIBUTACAO_ENTREGA, nomeTipoEntrega, sugerirTipoEntrega, tiposOferecidos, tributacaoDaRotina } from '@shared/tiposEntrega';
 import { ROTULO_ETAPA, type Etapa } from '@shared/etapa';
 import { ROTULO_CURTO_ETAPA_APURACAO, ROTULO_ETAPA_APURACAO, etapaAtualDaApuracao, type EtapaApuracao, type LinhaDoTempoApuracao } from '@shared/apuracao';
 import { Alerta, Badge, Botao, CabecalhoPagina, Campo, CampoSelect, CampoTexto, Cartao, Carregando, Checkbox, cx, EstadoErro, EstadoVazio, Gaveta, ItemDefinicao, Modal, SemMoldura, TabelaResponsiva, useToast } from '../../components/ui';
@@ -13,6 +14,7 @@ import { BadgeAtrasada, BadgeEtapa, BadgeEvidencia, BadgeSituacaoGestor, BadgeSt
 import { CartaoMovimentoRotina, type MovimentoCompetenciaInfo } from '../../components/movimento';
 import { LinhaDoTempoDaApuracao, ModalDesfazerEtapa, motivoDoBloqueio, useMarcarEtapa } from '../../components/apuracao';
 import { LinhaDoTempoEntrega, ModalDisponibilizarEntrega, OpcaoSubstituirGuia, guiaASubstituirPadrao, type EntregaPronta, type GuiaValida, type RastreioEntrega } from '../../components/entregas';
+import { OpcoesTipoEntrega, useTiposEntrega } from '../../components/tiposEntrega';
 import { PagamentoGuiaInterno, type PagamentoInterno } from '../../components/pagamentos';
 import { ListaDivergenciasRotina, type Divergencia } from '../../components/divergencias';
 import { AcoesArquivo, AreaUpload, ListaArquivosSelecionados, type ArquivoInfo } from '../../components/arquivos';
@@ -318,7 +320,7 @@ export function RotinaExecucao() {
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div>
                         <p className="font-medium text-texto">
-                          {e.titulo} <span className="text-xs font-normal text-texto-secundario">({ROTULO_TIPO_ENTREGA[e.tipo]})</span>
+                          {e.titulo} <span className="text-xs font-normal text-texto-secundario">({nomeTipoEntrega(e)})</span>
                         </p>
                         <p className="text-xs text-texto-secundario">
                           {e.valorCentavos !== null && formatarMoeda(e.valorCentavos)}
@@ -621,6 +623,7 @@ export function RotinaExecucao() {
       {disponibilizar && (
         <ModalDisponibilizarEntrega
           entrega={disponibilizar}
+          tributacao={tributacaoDaRotina({ codigoRotina: r.tipoRotina.codigo, regime: r.empresa.regime })}
           guiasValidas={guiasValidas}
           aoFechar={() => setDisponibilizar(null)}
           aoConcluir={() => {
@@ -697,7 +700,15 @@ function ModalTransicao({ rotinaId, transicao, aoFechar, aoConcluir }: { rotinaI
 function ModalPublicar({ rotina, guiasValidas, aoFechar, aoConcluir }: { rotina: DetalheInterno; guiasValidas: GuiaValida[]; aoFechar: () => void; aoConcluir: () => void }) {
   // Bloco 5.4: nova guia na mesma rotina substitui a anterior (marcado por padrão); D345: nunca uma guia paga
   const [substitui, setSubstitui] = useState<string | null>(guiaASubstituirPadrao(guiasValidas));
-  const [f, setF] = useState({ tipo: 'GUIA' as TipoEntrega, titulo: `${rotina.tipoRotina.nome} ${rotina.competenciaRotulo}`, valor: '', vencimento: rotina.vencimentoFiscal?.slice(0, 10) ?? '', observacao: '' });
+  // D507 — os tipos seguem a tributação da empresa (ou a lista do parcelamento); a guia parecida com a rotina já vem escolhida
+  const tributacao = tributacaoDaRotina({ codigoRotina: rotina.tipoRotina.codigo, regime: rotina.empresa.regime });
+  const cadastro = useTiposEntrega();
+  const tipos = tiposOferecidos(cadastro.data ?? [], tributacao);
+  const [tipoId, setTipoId] = useState<string | null>(null);
+  const tipo = tipoId ? (tipos.find((t) => t.id === tipoId) ?? null) : sugerirTipoEntrega(tipos, `${rotina.tipoRotina.nome} ${rotina.rotinaEmpresa.descricao ?? ''}`);
+  const [f, setF] = useState({ titulo: `${rotina.tipoRotina.nome} ${rotina.competenciaRotulo}`, valor: '', vencimento: null as string | null, observacao: '' });
+  // A data da rotina só vem preenchida para guia: extrato e recibo não vencem. O que a pessoa digitar vale para qualquer tipo
+  const vencimento = f.vencimento ?? (tipo?.natureza === 'GUIA' ? (rotina.vencimentoFiscal?.slice(0, 10) ?? '') : '');
   const [arquivos, setArquivos] = useState<File[]>([]);
   const statusPermitePublicar = ['EM_ANDAMENTO', 'DISPONIVEL', 'RECEBIMENTO_CONFIRMADO'].includes(rotina.status);
   const [pronta, setPronta] = useState(!statusPermitePublicar);
@@ -706,18 +717,19 @@ function ModalPublicar({ rotina, guiasValidas, aoFechar, aoConcluir }: { rotina:
   const toast = useToast();
 
   async function enviar() {
+    if (!tipo) return;
     setErro(null);
     setEnviando(true);
     try {
       const dados = new FormData();
-      dados.append('tipo', f.tipo);
+      dados.append('tipoEntregaId', tipo.id);
       dados.append('titulo', f.titulo);
       const centavos = parseMoeda(f.valor);
       if (centavos !== null) dados.append('valorCentavos', String(centavos));
-      if (f.vencimento) dados.append('vencimento', f.vencimento);
+      if (vencimento) dados.append('vencimento', vencimento);
       if (f.observacao) dados.append('observacao', f.observacao);
       if (pronta) dados.append('prontaParaEnvio', 'true');
-      if (f.tipo === 'GUIA' && substitui) dados.append('substituiEntregaId', substitui);
+      if (tipo.natureza === 'GUIA' && substitui) dados.append('substituiEntregaId', substitui);
       for (const a of arquivos) dados.append('arquivo', a);
       await api.form(`/interno/rotinas/${rotina.id}/entregas`, dados);
       toast('sucesso', pronta ? 'Entrega salva como pronta para envio (ainda não visível ao cliente).' : 'Entrega publicada. O cliente foi notificado.');
@@ -741,7 +753,7 @@ function ModalPublicar({ rotina, guiasValidas, aoFechar, aoConcluir }: { rotina:
           <Botao variante="secundario" onClick={aoFechar}>
             Cancelar
           </Botao>
-          <Botao variante="sucesso" icone={<Send className="h-4 w-4" />} carregando={enviando} disabled={!arquivos.length || f.titulo.trim().length < 2} onClick={enviar}>
+          <Botao variante="sucesso" icone={<Send className="h-4 w-4" />} carregando={enviando} disabled={!tipo || !arquivos.length || f.titulo.trim().length < 2} onClick={enviar}>
             {pronta ? 'Salvar como pronta para envio' : 'Publicar para o cliente'}
           </Botao>
         </>
@@ -749,18 +761,16 @@ function ModalPublicar({ rotina, guiasValidas, aoFechar, aoConcluir }: { rotina:
     >
       <div className="grid gap-3 sm:grid-cols-2">
         {erro && <Alerta tipo="erro" className="sm:col-span-2">{erro}</Alerta>}
-        <CampoSelect rotulo="Tipo" value={f.tipo} onChange={(e) => setF({ ...f, tipo: e.target.value as TipoEntrega })}>
-          {TIPOS_ENTREGA.map((t) => (
-            <option key={t} value={t}>
-              {ROTULO_TIPO_ENTREGA[t]}
-            </option>
-          ))}
+        {cadastro.error && <Alerta tipo="erro" className="sm:col-span-2">{mensagemErro(cadastro.error)}</Alerta>}
+        <CampoSelect rotulo="Tipo" value={tipo?.id ?? ''} onChange={(e) => setTipoId(e.target.value)} disabled={cadastro.isLoading}>
+          {!tipo && <option value="">{cadastro.isLoading ? 'Carregando…' : '— Escolha o tipo —'}</option>}
+          <OpcoesTipoEntrega tipos={tipos} grupo={ROTULO_TRIBUTACAO_ENTREGA[tributacao]} />
         </CampoSelect>
         <Campo rotulo="Título" value={f.titulo} onChange={(e) => setF({ ...f, titulo: e.target.value })} obrigatorio />
         <Campo rotulo="Valor (opcional)" inputMode="decimal" placeholder="0,00" value={f.valor} onChange={(e) => setF({ ...f, valor: e.target.value })} ajuda={parseMoeda(f.valor) !== null ? formatarMoeda(parseMoeda(f.valor)) : undefined} />
-        <Campo rotulo="Vencimento (opcional)" type="date" value={f.vencimento} onChange={(e) => setF({ ...f, vencimento: e.target.value })} />
+        <Campo rotulo="Vencimento (opcional)" type="date" value={vencimento} onChange={(e) => setF({ ...f, vencimento: e.target.value })} />
         <CampoTexto rotulo="Observação ao cliente (opcional)" className="sm:col-span-2" value={f.observacao} onChange={(e) => setF({ ...f, observacao: e.target.value })} />
-        {f.tipo === 'GUIA' && <OpcaoSubstituirGuia guias={guiasValidas} valor={substitui} aoMudar={setSubstitui} />}
+        {tipo?.natureza === 'GUIA' && <OpcaoSubstituirGuia guias={guiasValidas} valor={substitui} aoMudar={setSubstitui} />}
         <div className="sm:col-span-2">
           <Checkbox
             rotulo="Salvar como pronta para envio (o cliente só vê depois que você disponibilizar)"

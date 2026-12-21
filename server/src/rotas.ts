@@ -21,6 +21,7 @@ import { rotasPagamentosCliente, rotasPagamentosInterno } from './modules/pagame
 import { rotasPreventivo } from './modules/preventivo/preventivo.rotas';
 import { rotasVisaoGeral } from './modules/visaoGeral/visaoGeral.rotas';
 import { rotasErrosTela, rotasSistemaInterno } from './modules/sistema/sistema.rotas';
+import { rotasTiposEntrega } from './modules/entregas/tiposEntrega.rotas';
 
 /**
  * Mapa da API:
@@ -58,6 +59,7 @@ export function montarRotas() {
   interno.use(rotasVinculosInterno);
   interno.use(rotasEmpresasInterno);
   interno.use(rotasRotinasInterno);
+  interno.use(rotasTiposEntrega);
   interno.use(rotasArquivosInterno);
   interno.use(rotasDocumentosInterno);
   interno.use(rotasCalendarioInterno);

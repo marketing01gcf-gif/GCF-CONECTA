@@ -809,3 +809,28 @@ Pedido do T.I. no lote de 18/12 (item 1): dentro de cada rotina, 5 etapas que a 
 - Publicar a entrega deve exigir as 5 etapas?
 - As 5 etapas valem mesmo para todas as rotinas? Em Parcelamento e ISS, "Verificar DIFAL" não se aplica.
 - Guia escaneada, que o sistema não consegue ler: o Supervisor poderá concluir a etapa 5 com uma justificativa?
+
+
+## Documentos que o fiscal envia, por tributação (18/12/2026)
+
+Item 2 do lote do T.I. de 18/12. Ao publicar uma entrega, a lista de tipos agora depende da tributação da empresa, e o cliente lê o nome do tipo ("Guia DAS", "Extrato") no lugar do genérico "Guia".
+
+| Tributação | O que aparece ao publicar |
+|---|---|
+| Lucro Real e Lucro Presumido | Guia ICMS, Guia PIS, Guia COFINS, Guia IRPJ, Guia CSLL |
+| Simples Nacional | Guia DAS, Recibo, Comprovante de declaração, Extrato |
+| Rotina de Parcelamento, em qualquer tributação | Parcelamento SEFAZ, PGFN, Simplificado, Simples Nacional, ISS e RELP |
+| As quatro tributações, no fim da lista ("Outros") | Guia, Outro documento |
+
+| Nº | Decisão | Origem |
+|---|---|---|
+| D506 | **A lista fica num cadastro só: Cadastros › Tipos de entrega, do Administrador e do Supervisor** (permissão nova `entrega.configurarTipos`; a equipe toda lê, para publicar). Cada tipo tem o nome, se é guia de pagamento (só guia tem vencimento, comprovante e substituição), as tributações em que aparece e se está ativo. Nada é apagado: o que não se usa é inativado. Nome repetido é recusado (409), e nenhuma tributação pode ficar sem tipo para publicar (422). Toda mudança vai para a auditoria: `tipo_entrega.criado` e `tipo_entrega.atualizado`. A lista do pedido entra sozinha na primeira vez que o servidor abre, inteira ou nada (uma queda no meio não deixa a lista pela metade); depois disso, quem manda é o cadastro. **"Guia" e "Outro documento" foram acrescentados**, porque a lista do pedido não tem tipo para as rotinas de ISS e DIFAL nem para o MEI, e sem eles o fiscal teria de escolher um nome errado. **Banco:** migration só aditiva, `20261218190000_tipos_entrega_por_tributacao`: a tabela `TipoDocumentoEntrega` e colunas opcionais em `Entrega` e `PadraoNomeDocumento` | Lote do T.I. de 18/12, item 2 |
+| D507 | **A tela oferece só os tipos da tributação, e a API recusa os outros** (422 `TIPO_NAO_OFERECIDO`). Vale ao publicar, ao revisar uma entrega pronta e ao vincular um documento não identificado; neste último, a lista segue a rotina escolhida. **O tipo já vem marcado** pela palavra em comum com a rotina: "ICMS" marca "Guia ICMS", e "Simples Nacional / DAS" marca "Guia DAS". Sem uma parecida, fica "Guia". No parcelamento, sem saber qual é, nada vem marcado e o botão espera a escolha: melhor perguntar do que mandar ao cliente o nome errado. A data de vencimento da rotina só vem preenchida quando o tipo é guia, porque extrato e recibo não vencem. O formato antigo da API, só com `tipo`, continua aceito | Lote do T.I. de 18/12, item 2 |
+| D508 | **A entrega guarda o nome que o tipo tinha no dia.** Renomear ou inativar um tipo não muda o que o cliente já recebeu. **As entregas anteriores continuam válidas e com o tipo antigo** ("Guia", "Recibo", "Relatório"): nada foi convertido. Para o sistema, a entrega continua sendo guia, recibo, relatório ou outro, então pagamento, comprovante, calendário e contagens não mudaram. O cliente lê o nome no Início, na rotina e em Documentos; as respostas de `/api/cliente` ganharam o campo `tipoNome`, e nada saiu. **O título do aviso e do e-mail ao cliente não mudou** ("Guia disponível — …"): o texto dos e-mails é de outra pessoa | Lote do T.I. de 18/12, item 2 |
+| D509 | **A guia importada já entra com o tipo certo.** Cada padrão de nome de arquivo pode apontar para um tipo do cadastro: `SN_DAS` é "Guia DAS", `SN_EXTRATO` é "Extrato", `SN_RECIBO` é "Recibo" e `ICMS_GUIA` é "Guia ICMS". `PARC_GUIA`, `ISS_GUIA` e `DIFAL_GUIA` continuam como "Guia", porque o nome do arquivo não diz qual é o parcelamento e a lista não tem ISS nem DIFAL; o Administrador escolhe outro em Configurações › Padrões de nome. Se o tipo do padrão for inativado, a guia entra como "Guia" | Lote do T.I. de 18/12, item 2 |
+
+**Testes.** `server/tests/tiposEntrega.test.ts` (19 testes: lista por tributação, sugestão, quem edita, nome repetido, tributação sem tipo, publicar, recusar, entrega antiga, renomear e inativar, revisar, importar, vincular e queda no primeiro início). Roteiro e2e 71, prints 476 a 482.
+
+**Para o T.I. decidir** (nada foi feito sem a resposta):
+- "Guia" e "Outro documento" ficam na lista de todas as tributações, ou ISS, DIFAL e MEI terão tipos próprios? Basta cadastrar na tela nova.
+- O aviso e o e-mail ao cliente devem dizer o tipo ("Guia DAS disponível")? Muda um texto que é de outra pessoa.

@@ -196,7 +196,8 @@ rotasRotinasInterno.post('/rotinas/:id/apuracao/desfazer', requireCap('apuracao.
 rotasRotinasInterno.post('/rotinas/:id/entregas', requireCap('entrega.publicar'), receberVariosArquivos, async (req, res) => {
   const d = validar(
     z.object({
-      tipo: z.enum(TIPOS_ENTREGA),
+      tipoEntregaId: zId.optional(),
+      tipo: z.enum(TIPOS_ENTREGA).optional(),
       titulo: z.string().trim().min(2).max(150),
       valorCentavos: z.coerce.number().int().min(0).max(1e12).optional().nullable(),
       vencimento: zDataDia.optional().nullable(),
@@ -216,6 +217,7 @@ rotasRotinasInterno.post('/rotinas/:id/entregas', requireCap('entrega.publicar')
 rotasRotinasInterno.patch('/entregas/:id', requireCap('entrega.publicar'), async (req, res) => {
   const d = validar(
     z.object({
+      tipoEntregaId: zId.optional(),
       tipo: z.enum(TIPOS_ENTREGA).optional(),
       titulo: z.string().trim().min(2).max(150).optional(),
       valorCentavos: z.coerce.number().int().min(0).max(1e12).nullable().optional(),

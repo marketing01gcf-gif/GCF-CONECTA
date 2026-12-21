@@ -49,6 +49,8 @@ export const CAPACIDADES_INTERNAS = [
   'arquivo.baixar',
   'entrega.publicar',
   'entrega.cancelar',
+  /** D506 — cadastro "Tipos de entrega" (o que a equipe envia, por tributação): Administrador e Supervisor */
+  'entrega.configurarTipos',
   /** Importar a situação das demandas do gestor atual e o "sem movimento" (planilhas): somente Administrador desde a D320 */
   'demanda.importar',
   /** Resolver divergências (o Fiscal, só na própria carteira) */
@@ -141,6 +143,7 @@ export const CAPACIDADES_POR_PERFIL_INTERNO: Record<PerfilInterno, readonly Capa
   SUPERVISOR: [
     ...OPERACAO_FISCAL,
     'apuracao.desfazer',
+    'entrega.configurarTipos',
     'carteira.visualizarTudo',
     'empresa.configurarRotinas',
     'usuario.visualizar',

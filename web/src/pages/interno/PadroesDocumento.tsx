@@ -3,7 +3,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
 import { api, mensagemErro } from '../../lib/api';
 import { useAuth } from '../../auth/AuthContext';
-import { ROTULO_TIPO_ENTREGA, TIPOS_ENTREGA, type TipoEntrega } from '@shared/dominio';
+import type { TipoEntrega } from '@shared/dominio';
+import { nomeTipoEntrega } from '@shared/tiposEntrega';
+import { useTiposEntrega } from '../../components/tiposEntrega';
 import type { TipoRotina } from '../../lib/tiposRotinas';
 import { Alerta, Badge, Botao, CabecalhoPagina, Campo, CampoSelect, Carregando, Checkbox, EstadoErro, Modal, TabelaResponsiva, useToast } from '../../components/ui';
 
@@ -12,10 +14,15 @@ interface Padrao {
   prefixo: string;
   tipoRotinaId: string;
   tipoEntrega: TipoEntrega;
+  /** D509 — tipo do cadastro "Tipos de entrega"; vazio nos padrões antigos */
+  tipoEntregaId: string | null;
+  tipoCadastrado: { id: string; nome: string; ativo: boolean } | null;
   titulo: string | null;
   ativo: boolean;
   tipoRotina: { id: string; nome: string; codigo: string };
 }
+
+const tipoDoPadrao = (p: Padrao) => nomeTipoEntrega({ tipo: p.tipoEntrega, tipoNome: p.tipoCadastrado?.ativo ? p.tipoCadastrado.nome : null });
 
 /** Padrões de nome da importação em lote (prefixo → rotina + tipo de documento). Editável pelo Administrador. */
 export function PadroesDocumento() {
@@ -59,7 +66,7 @@ export function PadroesDocumento() {
                   <tr key={p.id}>
                     <td className="font-mono text-sm">{p.prefixo}_…</td>
                     <td>{p.tipoRotina.nome}</td>
-                    <td>{ROTULO_TIPO_ENTREGA[p.tipoEntrega] ?? p.tipoEntrega}</td>
+                    <td>{tipoDoPadrao(p)}</td>
                     <td className="text-sm">{p.titulo ?? '—'}</td>
                     <td>{p.ativo ? <Badge cor="verde">Ativo</Badge> : <Badge>Inativo</Badge>}</td>
                     {podeEditar && (
@@ -83,12 +90,15 @@ export function PadroesDocumento() {
 
 function FormPadrao({ padrao, aoFechar }: { padrao: Padrao | null; aoFechar: () => void }) {
   const tipos = useQuery({ queryKey: ['interno', 'tipos-rotina'], queryFn: () => api.get<TipoRotina[]>('/interno/tipos-rotina'), staleTime: 300_000 });
-  const [f, setF] = useState({ prefixo: padrao?.prefixo ?? '', tipoRotinaId: padrao?.tipoRotinaId ?? '', tipoEntrega: padrao?.tipoEntrega ?? ('GUIA' as TipoEntrega), titulo: padrao?.titulo ?? '', ativo: padrao?.ativo ?? true });
+  const [f, setF] = useState({ prefixo: padrao?.prefixo ?? '', tipoRotinaId: padrao?.tipoRotinaId ?? '', tipoEntregaId: padrao?.tipoCadastrado?.ativo ? padrao.tipoCadastrado.id : '', titulo: padrao?.titulo ?? '', ativo: padrao?.ativo ?? true });
+  const ativos = (useTiposEntrega().data ?? []).filter((t) => t.ativo);
   const qc = useQueryClient();
   const toast = useToast();
   const m = useMutation({
     mutationFn: () => {
-      const corpo = { ...f, titulo: f.titulo || null };
+      // Sem tipo escolhido (padrão antigo), a edição não mexe no tipo
+      const { tipoEntregaId, ...resto } = f;
+      const corpo = { ...resto, titulo: f.titulo || null, ...(tipoEntregaId ? { tipoEntregaId } : {}) };
       return padrao ? api.patch(`/interno/padroes-documento/${padrao.id}`, corpo) : api.post('/interno/padroes-documento', corpo);
     },
     onSuccess: () => {
@@ -107,7 +117,7 @@ function FormPadrao({ padrao, aoFechar }: { padrao: Padrao | null; aoFechar: () 
           <Botao variante="secundario" onClick={aoFechar}>
             Cancelar
           </Botao>
-          <Botao carregando={m.isPending} disabled={f.prefixo.trim().length < 2 || !f.tipoRotinaId} onClick={() => m.mutate()}>
+          <Botao carregando={m.isPending} disabled={f.prefixo.trim().length < 2 || !f.tipoRotinaId || (!padrao && !f.tipoEntregaId)} onClick={() => m.mutate()}>
             Salvar
           </Botao>
         </>
@@ -124,10 +134,11 @@ function FormPadrao({ padrao, aoFechar }: { padrao: Padrao | null; aoFechar: () 
             </option>
           ))}
         </CampoSelect>
-        <CampoSelect rotulo="Tipo de documento" value={f.tipoEntrega} onChange={(e) => setF({ ...f, tipoEntrega: e.target.value as TipoEntrega })}>
-          {TIPOS_ENTREGA.map((t) => (
-            <option key={t} value={t}>
-              {ROTULO_TIPO_ENTREGA[t]}
+        <CampoSelect rotulo="Tipo de documento" value={f.tipoEntregaId} onChange={(e) => setF({ ...f, tipoEntregaId: e.target.value })} obrigatorio>
+          {!f.tipoEntregaId && <option value="">{padrao ? tipoDoPadrao(padrao) : '— Selecione —'}</option>}
+          {ativos.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.nome}
             </option>
           ))}
         </CampoSelect>

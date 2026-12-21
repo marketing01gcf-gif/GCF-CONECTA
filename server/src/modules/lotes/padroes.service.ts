@@ -9,12 +9,19 @@ import { auditar } from '../auditoria/auditoria.service';
  * Nome esperado: PREFIXO_CNPJ_AAAA-MM.pdf (ex.: SN_DAS_12345678000199_2026-10.pdf).
  * O caminho (ex.: /Fiscal/Simples Nacional/2026/10/12345678000199/) também é usado para conferir.
  */
-export const PADROES_INICIAIS: { prefixo: string; codigoRotina: string; tipoEntrega: TipoEntrega; titulo: string }[] = [
-  { prefixo: 'SN_DAS', codigoRotina: 'SIMPLES_DAS', tipoEntrega: 'GUIA', titulo: 'DAS {competencia}' },
-  { prefixo: 'SN_EXTRATO', codigoRotina: 'SIMPLES_DAS', tipoEntrega: 'RELATORIO', titulo: 'Extrato do Simples Nacional {competencia}' },
-  { prefixo: 'SN_RECIBO', codigoRotina: 'SIMPLES_DAS', tipoEntrega: 'RECIBO', titulo: 'Recibo do PGDAS-D {competencia}' },
+export const PADROES_INICIAIS: {
+  prefixo: string;
+  codigoRotina: string;
+  tipoEntrega: TipoEntrega;
+  /** D509 — nome do tipo em "Tipos de entrega", quando o prefixo diz qual é (a parcela não diz de que parcelamento é) */
+  tipoCadastrado?: string;
+  titulo: string;
+}[] = [
+  { prefixo: 'SN_DAS', codigoRotina: 'SIMPLES_DAS', tipoEntrega: 'GUIA', tipoCadastrado: 'Guia DAS', titulo: 'DAS {competencia}' },
+  { prefixo: 'SN_EXTRATO', codigoRotina: 'SIMPLES_DAS', tipoEntrega: 'RELATORIO', tipoCadastrado: 'Extrato', titulo: 'Extrato do Simples Nacional {competencia}' },
+  { prefixo: 'SN_RECIBO', codigoRotina: 'SIMPLES_DAS', tipoEntrega: 'RECIBO', tipoCadastrado: 'Recibo', titulo: 'Recibo do PGDAS-D {competencia}' },
   { prefixo: 'PARC_GUIA', codigoRotina: 'PARCELAMENTO', tipoEntrega: 'GUIA', titulo: 'Parcela {competencia}' },
-  { prefixo: 'ICMS_GUIA', codigoRotina: 'ICMS', tipoEntrega: 'GUIA', titulo: 'Guia de ICMS {competencia}' },
+  { prefixo: 'ICMS_GUIA', codigoRotina: 'ICMS', tipoEntrega: 'GUIA', tipoCadastrado: 'Guia ICMS', titulo: 'Guia de ICMS {competencia}' },
   { prefixo: 'ISS_GUIA', codigoRotina: 'ISS', tipoEntrega: 'GUIA', titulo: 'Guia de ISS {competencia}' },
   { prefixo: 'DIFAL_GUIA', codigoRotina: 'DIFAL', tipoEntrega: 'GUIA', titulo: 'Guia de DIFAL {competencia}' },
 ];
@@ -26,18 +33,25 @@ export async function garantirPadroesIniciais() {
   for (const p of PADROES_INICIAIS) {
     const tipoRotinaId = tipos.get(p.codigoRotina);
     if (!tipoRotinaId) continue;
-    await prisma.padraoNomeDocumento.create({ data: { prefixo: p.prefixo, tipoRotinaId, tipoEntrega: p.tipoEntrega, titulo: p.titulo } });
+    const tipo = p.tipoCadastrado ? await prisma.tipoDocumentoEntrega.findUnique({ where: { nome: p.tipoCadastrado }, select: { id: true } }) : null;
+    await prisma.padraoNomeDocumento.create({ data: { prefixo: p.prefixo, tipoRotinaId, tipoEntrega: p.tipoEntrega, tipoEntregaId: tipo?.id ?? null, titulo: p.titulo } });
   }
 }
 
 export function listarPadroes() {
-  return prisma.padraoNomeDocumento.findMany({ include: { tipoRotina: { select: { id: true, nome: true, codigo: true } } }, orderBy: { prefixo: 'asc' } });
+  return prisma.padraoNomeDocumento.findMany({
+    include: { tipoRotina: { select: { id: true, nome: true, codigo: true } }, tipoCadastrado: { select: { id: true, nome: true, ativo: true } } },
+    orderBy: { prefixo: 'asc' },
+  });
 }
 
 export interface DadosPadrao {
   prefixo: string;
   tipoRotinaId: string;
-  tipoEntrega: TipoEntrega;
+  /** Natureza, no formato antigo; com `tipoEntregaId`, vem do tipo escolhido */
+  tipoEntrega?: TipoEntrega;
+  /** D509 — tipo do cadastro "Tipos de entrega": a guia importada já entra com o nome dele */
+  tipoEntregaId?: string | null;
   titulo?: string | null;
   ativo?: boolean;
 }
@@ -50,6 +64,13 @@ function normalizarPrefixo(p: string) {
 
 export async function salvarPadrao(req: Request, id: string | null, d: Partial<DadosPadrao>) {
   const dados = { ...d, ...(d.prefixo !== undefined ? { prefixo: normalizarPrefixo(d.prefixo) } : {}) };
+  if (dados.tipoEntregaId) {
+    const tipo = await prisma.tipoDocumentoEntrega.findUnique({ where: { id: dados.tipoEntregaId }, select: { natureza: true } });
+    if (!tipo) throw erro.requisicao('Tipo de entrega inválido.');
+    dados.tipoEntrega = tipo.natureza as TipoEntrega;
+  } else if (dados.tipoEntrega) {
+    dados.tipoEntregaId = null; // formato antigo: só a natureza, sem tipo do cadastro
+  } else if (!id) throw erro.requisicao('Escolha o tipo de documento.');
   if (dados.tipoRotinaId && !(await prisma.tipoRotina.findUnique({ where: { id: dados.tipoRotinaId } }))) throw erro.requisicao('Tipo de rotina inválido.');
   if (dados.prefixo) {
     const existente = await prisma.padraoNomeDocumento.findUnique({ where: { prefixo: dados.prefixo } });
@@ -59,7 +80,7 @@ export async function salvarPadrao(req: Request, id: string | null, d: Partial<D
   if (id && !antes) throw erro.naoEncontrado('Padrão não encontrado.');
   const p = id
     ? await prisma.padraoNomeDocumento.update({ where: { id }, data: dados })
-    : await prisma.padraoNomeDocumento.create({ data: dados as DadosPadrao });
+    : await prisma.padraoNomeDocumento.create({ data: dados as DadosPadrao & { tipoEntrega: TipoEntrega } });
   await auditar({ req, acao: id ? 'padrao_documento.atualizado' : 'padrao_documento.criado', entidade: 'PadraoNomeDocumento', entidadeId: p.id, antes, depois: dados });
   return p;
 }

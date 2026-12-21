@@ -18,9 +18,13 @@ import { substituirGuia, validarGuiaSubstituivel } from '../pagamentos/pagamento
 import { exigirCnpjDaEmpresa } from '../isolamento/cnpjDocumento';
 import { MENSAGEM_GUIA_COM_PAGAMENTO, guiaComPagamento } from '../../../../shared/guias';
 import { comTrava, JANELA_DUPLICIDADE_MS } from '../../lib/trava';
+import { tipoOferecidoNaRotina, type TipoDaEntrega } from './tiposEntrega.service';
 
 export interface DadosEntrega {
-  tipo: TipoEntrega;
+  /** D507 — tipo do cadastro "Tipos de entrega", da lista da tributação: define a natureza e o nome que o cliente vê */
+  tipoEntregaId?: string | null;
+  /** Só a natureza (formato antigo da API, sem o cadastro de tipos) */
+  tipo?: TipoEntrega;
   titulo: string;
   valorCentavos?: number | null;
   vencimento?: Date | null;
@@ -71,23 +75,31 @@ export async function publicarEntrega(req: Request, rotinaId: string, dados: Dad
  * mensagem delas. Republicar o mesmo arquivo com outro título, para substituir uma guia ou depois de qualquer mudança
  * na entrega anterior continua permitido (D199).
  */
-async function exigirPublicacaoNaoRepetida(rotinaId: string, dados: DadosEntrega, arquivos: ArquivoValidado[]) {
+async function exigirPublicacaoNaoRepetida(rotinaId: string, dados: DadosEntrega & TipoDaEntrega, arquivos: ArquivoValidado[]) {
   if (dados.substituiEntregaId) return;
   const repetida = await prisma.arquivo.findFirst({
     where: {
       rotinaCompetenciaId: rotinaId,
       sha256: { in: arquivos.map((a) => a.sha256) },
       criadoEm: { gte: new Date(Date.now() - JANELA_DUPLICIDADE_MS) },
-      entrega: { canceladaEm: null, substituidaEm: null, pagamentoInformadoEm: null, tipo: dados.tipo, titulo: dados.titulo },
+      entrega: { canceladaEm: null, substituidaEm: null, pagamentoInformadoEm: null, tipo: dados.tipo, tipoEntregaId: dados.tipoEntregaId, titulo: dados.titulo },
     },
     select: { id: true },
   });
   if (repetida) throw erro.conflito('Esta entrega já foi publicada agora há pouco com o mesmo arquivo. Confira a lista de entregas da rotina antes de publicar de novo.');
 }
 
-async function publicarEntregaSemTrava(req: Request, rotinaId: string, dados: DadosEntrega, arquivos: ArquivoValidado[], opcoes: { prontaParaEnvio?: boolean } = {}) {
+/** A natureza e o nome que ficam na entrega: do tipo escolhido no cadastro ou, no formato antigo, só a natureza. */
+async function resolverTipo(rotinaId: string, d: Pick<DadosEntrega, 'tipo' | 'tipoEntregaId'>): Promise<TipoDaEntrega> {
+  if (d.tipoEntregaId) return tipoOferecidoNaRotina(d.tipoEntregaId, rotinaId);
+  if (!d.tipo) throw erro.requisicao('Escolha o tipo da entrega.');
+  return { tipo: d.tipo, tipoEntregaId: null, tipoNome: null };
+}
+
+async function publicarEntregaSemTrava(req: Request, rotinaId: string, pedido: DadosEntrega, arquivos: ArquivoValidado[], opcoes: { prontaParaEnvio?: boolean } = {}) {
   await exigirOperacao(req, rotinaId);
   if (arquivos.length === 0) throw erro.requisicao('Anexe pelo menos um arquivo à entrega.');
+  const dados = { ...pedido, ...(await resolverTipo(rotinaId, pedido)) };
   const rc = await prisma.rotinaCompetencia.findUniqueOrThrow({ where: { id: rotinaId }, include: incluirRotinaNotificacao });
   const pronta = !!opcoes.prontaParaEnvio;
   if (!pronta && !STATUS_QUE_PERMITEM_PUBLICAR.includes(rc.status)) {
@@ -339,13 +351,15 @@ export async function atualizarEntregaPronta(
   await exigirOperacao(req, e.rotinaCompetenciaId);
   if (e.canceladaEm) throw erro.regra('A entrega foi cancelada.');
   if (e.disponibilizadaEm) throw erro.regra('A entrega já está disponível ao cliente e não pode ser alterada. Cancele e publique uma nova.');
-  const { confirmarSugestao, ...campos } = dados;
+  const { confirmarSugestao, tipo, tipoEntregaId, ...campos } = dados;
+  // D508 — o nome do tipo acompanha a natureza; sem mudança de tipo, a entrega guarda o que já tinha
+  const novoTipo = tipoEntregaId || (tipo && tipo !== e.tipo) ? await resolverTipo(e.rotinaCompetenciaId, { tipo, tipoEntregaId }) : {};
   if (campos.substituiEntregaId) await validarGuiaSubstituivel(prisma, e.rotinaCompetenciaId, campos.substituiEntregaId);
   const atualizada = await prisma.entrega.update({
     where: { id: entregaId },
-    data: { ...campos, ...(confirmarSugestao || campos.valorCentavos !== undefined || campos.vencimento !== undefined ? { sugestaoPendente: false } : {}) },
+    data: { ...campos, ...novoTipo, ...(confirmarSugestao || campos.valorCentavos !== undefined || campos.vencimento !== undefined ? { sugestaoPendente: false } : {}) },
   });
-  await auditar({ req, acao: 'entrega.ajustada', entidade: 'Entrega', entidadeId: entregaId, empresaId: e.empresaId, antes: { titulo: e.titulo, valorCentavos: e.valorCentavos, vencimento: e.vencimento }, depois: dados });
+  await auditar({ req, acao: 'entrega.ajustada', entidade: 'Entrega', entidadeId: entregaId, empresaId: e.empresaId, antes: { tipo: e.tipo, tipoNome: e.tipoNome, titulo: e.titulo, valorCentavos: e.valorCentavos, vencimento: e.vencimento }, depois: { ...dados, ...novoTipo } });
   return atualizada;
 }
 

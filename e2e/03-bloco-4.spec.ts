@@ -143,8 +143,10 @@ test.describe.serial('Bloco 4 — importação de documentos em lote e conferên
     await itemSemPadrao.getByRole('button', { name: 'Vincular' }).click();
     const modal = page.getByRole('dialog');
     await expect(modal).toContainText(semPadrao.empresa.razaoSocial);
+    // D507: os tipos seguem a rotina escolhida, e a guia dela já vem marcada
+    await expect(modal.getByLabel('Tipo do documento')).toBeDisabled();
     await modal.getByLabel('Rotina').selectOption({ label: 'Simples Nacional / DAS · 11/2026' });
-    await modal.getByLabel('Tipo do documento').selectOption({ label: 'Guia' });
+    await expect(modal.getByLabel('Tipo do documento').locator('option:checked')).toHaveText('Guia DAS');
     await modal.getByLabel('Título da entrega (opcional)').fill('DAS 11/2026 (recebido por e-mail)');
     await print(page, '47-fiscal1-vincular-documento');
     await modal.getByRole('button', { name: 'Vincular' }).click();
@@ -188,12 +190,12 @@ test.describe.serial('Bloco 4 — importação de documentos em lote e conferên
     await entrar(page, 'admin@gcf.local');
     await page.goto('/interno/configuracoes');
     await page.getByRole('link', { name: 'Padrões de nome de documentos' }).click();
-    await expect(page.getByRole('row').filter({ hasText: 'SN_DAS_' }).first()).toContainText('Guia');
+    await expect(page.getByRole('row').filter({ hasText: 'SN_DAS_' }).first()).toContainText('Guia DAS'); // D509
     await page.getByRole('button', { name: 'Novo padrão' }).click();
     const modal = page.getByRole('dialog');
     await modal.getByLabel('Prefixo').fill('sn_defis');
     await modal.getByLabel('Rotina').selectOption({ label: 'Simples Nacional / DAS' });
-    await modal.getByLabel('Tipo de documento').selectOption({ label: 'Relatório' });
+    await modal.getByLabel('Tipo de documento').selectOption({ label: 'Extrato' });
     await modal.getByLabel('Título da entrega').fill('DEFIS {competencia}');
     await modal.getByRole('button', { name: 'Salvar' }).click();
     await expect(page.getByRole('row').filter({ hasText: 'SN_DEFIS_' })).toContainText('DEFIS {competencia}');

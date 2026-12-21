@@ -3,8 +3,10 @@ import { useMutation } from '@tanstack/react-query';
 import { CheckCircle2, Circle, Lock, Send } from 'lucide-react';
 import { api, mensagemErro } from '../lib/api';
 import { formatarData, formatarDataHora, formatarMoeda, parseMoeda } from '../lib/formato';
-import { ROTULO_TIPO_ENTREGA, TIPOS_ENTREGA, type TipoEntrega } from '@shared/dominio';
+import type { TipoEntrega } from '@shared/dominio';
 import { MENSAGEM_GUIA_COM_PAGAMENTO, guiaComPagamento } from '@shared/guias';
+import { ROTULO_TRIBUTACAO_ENTREGA, nomeTipoEntrega, tiposOferecidos, type TributacaoEntrega } from '@shared/tiposEntrega';
+import { OpcoesTipoEntrega, useTiposEntrega } from './tiposEntrega';
 import { Alerta, Botao, Campo, CampoSelect, Checkbox, Modal, cx, useToast } from './ui';
 
 export interface ResultadoDisponibilizacao {
@@ -88,6 +90,9 @@ export function ModalDisponibilizarLote({ rotinaIds, aoFechar, aoConcluir }: { r
 export interface EntregaPronta {
   id: string;
   tipo: TipoEntrega;
+  /** D508 — tipo do cadastro e o nome dele no dia; vazios nas entregas antigas */
+  tipoEntregaId?: string | null;
+  tipoNome?: string | null;
   titulo: string;
   valorCentavos: number | null;
   vencimento: string | null;
@@ -159,9 +164,13 @@ export function OpcaoSubstituirGuia({ guias, valor, aoMudar }: { guias: GuiaVali
 }
 
 /** Revisão e disponibilização de UMA entrega pronta (confirma a sugestão de valor/vencimento). */
-export function ModalDisponibilizarEntrega({ entrega, guiasValidas = [], aoFechar, aoConcluir }: { entrega: EntregaPronta; guiasValidas?: GuiaValida[]; aoFechar: () => void; aoConcluir: () => void }) {
+export function ModalDisponibilizarEntrega({ entrega, tributacao, guiasValidas = [], aoFechar, aoConcluir }: { entrega: EntregaPronta; tributacao: TributacaoEntrega; guiasValidas?: GuiaValida[]; aoFechar: () => void; aoConcluir: () => void }) {
+  // D507 — os tipos da tributação. O tipo atual que não está na lista (antigo ou inativado) continua como opção
+  const tipos = tiposOferecidos(useTiposEntrega().data ?? [], tributacao);
+  const [tipoId, setTipoId] = useState(entrega.tipoEntregaId ?? '');
+  const escolhido = tipos.find((t) => t.id === tipoId) ?? null;
+  const ehGuia = (escolhido?.natureza ?? entrega.tipo) === 'GUIA';
   const [f, setF] = useState({
-    tipo: entrega.tipo,
     titulo: entrega.titulo,
     valor: entrega.valorCentavos !== null ? (entrega.valorCentavos / 100).toFixed(2).replace('.', ',') : '',
     vencimento: entrega.vencimento?.slice(0, 10) ?? '',
@@ -172,12 +181,12 @@ export function ModalDisponibilizarEntrega({ entrega, guiasValidas = [], aoFecha
   const m = useMutation({
     mutationFn: async () => {
       await api.patch(`/interno/entregas/${entrega.id}`, {
-        tipo: f.tipo,
+        ...(escolhido && escolhido.id !== entrega.tipoEntregaId ? { tipoEntregaId: escolhido.id } : {}),
         titulo: f.titulo.trim(),
         valorCentavos: parseMoeda(f.valor),
         vencimento: f.vencimento || null,
         confirmarSugestao: true,
-        substituiEntregaId: f.tipo === 'GUIA' ? substitui : null,
+        substituiEntregaId: ehGuia ? substitui : null,
       });
       return api.post<ResultadoDisponibilizacao>(`/interno/entregas/${entrega.id}/disponibilizar`, { confirmarSugestao: true });
     },
@@ -215,17 +224,14 @@ export function ModalDisponibilizarEntrega({ entrega, guiasValidas = [], aoFecha
             Documento conferido apenas pelo nome do arquivo (sem texto legível no PDF). Abra o arquivo e confira a empresa e o período.
           </Alerta>
         )}
-        <CampoSelect rotulo="Tipo" value={f.tipo} onChange={(e) => setF({ ...f, tipo: e.target.value as TipoEntrega })}>
-          {TIPOS_ENTREGA.map((t) => (
-            <option key={t} value={t}>
-              {ROTULO_TIPO_ENTREGA[t]}
-            </option>
-          ))}
+        <CampoSelect rotulo="Tipo" value={escolhido?.id ?? ''} onChange={(e) => setTipoId(e.target.value)}>
+          {!tipos.some((t) => t.id === entrega.tipoEntregaId) && <option value="">{nomeTipoEntrega(entrega)}</option>}
+          <OpcoesTipoEntrega tipos={tipos} grupo={ROTULO_TRIBUTACAO_ENTREGA[tributacao]} />
         </CampoSelect>
         <Campo rotulo="Título" value={f.titulo} onChange={(e) => setF({ ...f, titulo: e.target.value })} obrigatorio />
         <Campo rotulo="Valor" inputMode="decimal" placeholder="0,00" value={f.valor} onChange={(e) => setF({ ...f, valor: e.target.value })} ajuda={parseMoeda(f.valor) !== null ? formatarMoeda(parseMoeda(f.valor)) : undefined} />
         <Campo rotulo="Vencimento" type="date" value={f.vencimento} onChange={(e) => setF({ ...f, vencimento: e.target.value })} />
-        {f.tipo === 'GUIA' && <OpcaoSubstituirGuia guias={guiasValidas} valor={substitui} aoMudar={setSubstitui} />}
+        {ehGuia && <OpcaoSubstituirGuia guias={guiasValidas} valor={substitui} aoMudar={setSubstitui} />}
       </div>
     </Modal>
   );

@@ -24,6 +24,7 @@ import {
   LogOut,
   Mail,
   Menu,
+  Send,
   Settings,
   ShieldCheck,
   Stethoscope,
@@ -173,6 +174,8 @@ export function Layout() {
     if (tem('empresa.visualizar')) cadastros.push({ para: '/interno/empresas', rotulo: 'Empresas', icone: <Building2 className={i} />, ativoEm: /^\/interno\/grupos(\/|$)/ });
     if (tem('rotina.configurar')) cadastros.push({ para: '/interno/rotinas', rotulo: 'Rotinas', icone: <ListChecks className={i} />, fim: true });
     if (tem('rotina.configurar')) cadastros.push({ para: '/interno/tipos-documento', rotulo: 'Tipos de documento', icone: <FileText className={i} /> });
+    // D506 — o que a equipe envia ao cliente, por tributação (Administrador e Supervisor)
+    if (tem('entrega.configurarTipos')) cadastros.push({ para: '/interno/tipos-entrega', rotulo: 'Tipos de entrega', icone: <Send className={i} /> });
     if (tem('competencia.abrir')) cadastros.push({ para: '/interno/competencias', rotulo: 'Competências', icone: <FolderInput className={i} /> });
     secoes.push({ titulo: 'Cadastros', itens: cadastros });
 

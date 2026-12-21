@@ -5,7 +5,8 @@ import { ExternalLink, FileCheck2, ShieldAlert, ShieldCheck } from 'lucide-react
 import { api, mensagemErro, qs } from '../../lib/api';
 import { useAuth } from '../../auth/AuthContext';
 import { formatarData, formatarDataHora, formatarMoeda } from '../../lib/formato';
-import { ROTULO_TIPO_ENTREGA, type TipoEntrega } from '@shared/dominio';
+import type { TipoEntrega } from '@shared/dominio';
+import { nomeTipoEntrega } from '@shared/tiposEntrega';
 import { MENSAGEM_GUIA_COM_PAGAMENTO } from '@shared/guias';
 import { Alerta, Badge, Botao, CabecalhoPagina, Carregando, EstadoErro, EstadoVazio, Modal, cx, useToast } from '../../components/ui';
 import { useGestao } from '../../components/verMais';
@@ -15,6 +16,7 @@ export interface GuiaAguardando {
   id: string;
   titulo: string;
   tipo: TipoEntrega;
+  tipoNome?: string | null;
   empresa: { id: string; razaoSocial: string; cnpj: string };
   cnpjGuia: string | null;
   situacaoCnpj: 'CONFERE' | 'OUTRO_CNPJ' | 'SEM_CNPJ';
@@ -275,7 +277,7 @@ export function ConferirGuias() {
                   </div>
                   <div>
                     <dt className="text-xs text-texto-secundario">Documento</dt>
-                    <dd className="text-texto">{ROTULO_TIPO_ENTREGA[atual.tipo] ?? atual.tipo}</dd>
+                    <dd className="text-texto">{nomeTipoEntrega(atual)}</dd>
                   </div>
                 </dl>
                 <div className="mt-2 flex flex-wrap items-center gap-1">

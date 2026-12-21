@@ -1,0 +1,195 @@
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { pdfDemo } from '../prisma/seed-util';
+import { apiComo, entrar, print } from './apoio';
+import { MEDIR } from './apoioCelular';
+import { ADMIN, ANA, GESTORA, SUPERVISORA, api, conferirSemAcesso, esperarTela } from './apoioPerfis';
+
+/**
+ * Documentos que a equipe envia, por tributação (D506 a D509): o cadastro "Tipos de entrega" (Administrador e Supervisor), a
+ * lista oferecida ao publicar e o nome que o cliente lê. Dados SINTÉTICOS do seed e PDFs criados aqui. Prints 476 a 482.
+ */
+interface Linha {
+  id: string;
+  status: string;
+  competencia: string;
+  empresa: { id: string; razaoSocial: string; regime: string };
+  rotina: { nome: string; codigo: string };
+}
+
+const GERAIS = ['Guia', 'Outro documento'];
+const LUCRO = ['Guia ICMS', 'Guia PIS', 'Guia COFINS', 'Guia IRPJ', 'Guia CSLL', ...GERAIS];
+const PARCELAMENTOS = ['SEFAZ', 'PGFN', 'Simplificado', 'Simples Nacional', 'ISS', 'RELP'].map((x) => `Parcelamento ${x}`);
+const SEM_ESCOLHA = '— Escolha o tipo —';
+
+test.describe.serial('Documentos que a equipe envia, por tributação', () => {
+  const rotinas: Record<'das' | 'dasJaEntregue' | 'icms' | 'iss' | 'pgfn' | 'receita', Linha> = {} as never;
+
+  test.beforeAll(async () => {
+    const ana = await apiComo(ANA);
+    const { itens } = (await (await ana.get('/api/interno/painel?competencia=todas&porPagina=100')).json()) as { itens: Linha[] };
+    const achar = (empresa: string, codigo: string, competencia = '11/2026') => itens.find((l) => l.empresa.razaoSocial.startsWith(empresa) && l.rotina.codigo === codigo && l.competencia === competencia)!;
+    rotinas.das = achar('Empresa Alfa', 'SIMPLES_DAS');
+    rotinas.dasJaEntregue = achar('Empresa Alfa', 'SIMPLES_DAS', '10/2026');
+    rotinas.icms = achar('Clínica Bem Viver', 'ICMS');
+    rotinas.iss = achar('Clínica Bem Viver', 'ISS');
+    rotinas.pgfn = achar('Empresa Alfa', 'PARCELAMENTO');
+    rotinas.receita = achar('Padaria Pão da Ilha', 'PARCELAMENTO');
+    for (const [nome, r] of Object.entries(rotinas)) expect(r, `rotina ${nome} do seed`).toBeTruthy();
+    await ana.dispose();
+  });
+
+  const tipo = (janela: Locator) => janela.getByLabel('Tipo', { exact: true });
+  const opcoes = async (janela: Locator) => (await tipo(janela).locator('option').allInnerTexts()).map((t) => t.trim());
+  const abrirPublicar = async (page: Page, r: Linha) => {
+    await page.goto(`/interno/rotinas/${r.id}`);
+    await esperarTela(page);
+    await page.getByRole('button', { name: 'Publicar entrega' }).first().click();
+    const janela = page.getByRole('dialog', { name: 'Publicar entrega' });
+    await expect(tipo(janela)).toBeEnabled(); // a lista carregou
+    return janela;
+  };
+
+  test('Administrador: a lista por tributação, um tipo novo e o nome repetido recusado', async ({ page }) => {
+    await entrar(page, ADMIN);
+    await page.getByTestId('menu-principal').getByRole('link', { name: 'Tipos de entrega' }).click();
+    await esperarTela(page);
+    const linhas = page.getByTestId('tipo-entrega');
+    await expect(linhas).toHaveCount(17);
+    await print(page, '476-tipos-de-entrega');
+    const filtro = page.getByLabel('Tributação', { exact: true });
+    await filtro.selectOption('PARCELAMENTO');
+    await expect(linhas).toHaveCount(PARCELAMENTOS.length);
+    await filtro.selectOption('LUCRO_PRESUMIDO');
+    await expect(linhas).toHaveCount(LUCRO.length);
+
+    await page.getByTestId('novo-tipo-entrega').click();
+    const janela = page.getByRole('dialog', { name: 'Novo tipo de entrega' });
+    await expect(janela.getByLabel('Lucro Presumido')).toBeChecked(); // vem do filtro da tela
+    await janela.getByLabel('Nome').fill('guia icms');
+    await janela.getByRole('button', { name: 'Salvar' }).click();
+    await expect(janela.getByRole('alert')).toContainText('Já existe um tipo de entrega com este nome.');
+    await janela.getByLabel('Nome').fill('Guia INSS');
+    await print(page, '477-tipo-de-entrega-novo');
+    await janela.getByRole('button', { name: 'Salvar' }).click();
+    await expect(janela).toBeHidden();
+    await expect(linhas.filter({ hasText: 'Guia INSS' })).toContainText('Lucro Presumido');
+    await expect(linhas).toHaveCount(LUCRO.length + 1);
+  });
+
+  test('Supervisora: também edita; o Fiscal e a Gestora não têm a tela, e a API recusa', async ({ page, browser }) => {
+    await entrar(page, SUPERVISORA);
+    await page.getByTestId('menu-lateral').getByRole('link', { name: 'Tipos de entrega' }).click();
+    await esperarTela(page);
+    const linha = page.getByTestId('tipo-entrega').filter({ hasText: 'Guia INSS' });
+    await linha.getByRole('button', { name: 'Editar Guia INSS' }).click();
+    const janela = page.getByRole('dialog', { name: 'Editar tipo de entrega' });
+    await janela.getByLabel(/^Ativo/).uncheck();
+    await janela.getByRole('button', { name: 'Salvar' }).click();
+    await expect(linha).toContainText('Inativo');
+
+    const { id } = ((await (await page.request.get('/api/interno/tipos-entrega')).json()) as { id: string; nome: string }[]).find((t) => t.nome === 'Guia INSS')!;
+    for (const [email, volta] of [[ANA, 'Ir para Minhas atividades'], [GESTORA, 'Ir para a Gestão']]) {
+      const outra = await (await browser.newContext()).newPage();
+      await entrar(outra, email);
+      await expect(outra.getByTestId('menu-principal')).toBeVisible();
+      await expect(outra.getByTestId('menu-principal').getByRole('link', { name: 'Tipos de entrega' })).toHaveCount(0);
+      await conferirSemAcesso(outra, ['/interno/tipos-entrega'], volta);
+      expect(await api(outra, 'POST', '/api/interno/tipos-entrega', { nome: 'Guia indevida', natureza: 'GUIA', tributacoes: ['MEI'] }), email).toBe(403);
+      expect(await api(outra, 'PATCH', `/api/interno/tipos-entrega/${id}`, { ativo: true }), email).toBe(403);
+      await outra.context().close();
+    }
+  });
+
+  test('Fiscal: ao publicar, só os tipos da tributação, com o da rotina já escolhido', async ({ page }) => {
+    test.setTimeout(90_000);
+    await entrar(page, ANA);
+    const casos = [
+      { rotina: rotinas.das, escolhido: 'Guia DAS', lista: ['Guia DAS', 'Recibo', 'Comprovante de declaração', 'Extrato', ...GERAIS], imagem: '478-publicar-simples-nacional' },
+      { rotina: rotinas.icms, escolhido: 'Guia ICMS', lista: LUCRO, imagem: '479-publicar-lucro-presumido' },
+      { rotina: rotinas.iss, escolhido: 'Guia', lista: LUCRO },
+      { rotina: rotinas.pgfn, escolhido: 'Parcelamento PGFN', lista: PARCELAMENTOS },
+      { rotina: rotinas.receita, escolhido: SEM_ESCOLHA, lista: [SEM_ESCOLHA, ...PARCELAMENTOS] },
+    ];
+    for (const { rotina, escolhido, lista, imagem } of casos) {
+      const janela = await abrirPublicar(page, rotina);
+      expect(await opcoes(janela), rotina.rotina.nome).toEqual(lista); // "Guia INSS", inativado, não aparece
+      await expect(tipo(janela).locator('option:checked'), rotina.rotina.nome).toHaveText(escolhido);
+      if (imagem) await print(page, imagem);
+    }
+    // Parcelamento sem pista de qual é: com o arquivo anexado, ainda falta escolher o tipo
+    const janela = page.getByRole('dialog', { name: 'Publicar entrega' });
+    await janela.locator('input[type=file]').setInputFiles({ name: 'parcela.pdf', mimeType: 'application/pdf', buffer: pdfDemo('Parcela sintética', ['Roteiro 71']) });
+    const enviar = janela.getByRole('button', { name: /Publicar para o cliente|Salvar como pronta para envio/ });
+    await expect(enviar).toBeDisabled();
+    await print(page, '480-publicar-parcelamento-escolher');
+    await tipo(janela).selectOption({ label: 'Parcelamento Simplificado' });
+    await expect(enviar).toBeEnabled();
+  });
+
+  test('o cliente lê o nome do tipo; a entrega antiga continua com o dela', async ({ page, browser }) => {
+    const { id, empresa } = rotinas.dasJaEntregue;
+    await entrar(page, ANA);
+    const janela = await abrirPublicar(page, rotinas.dasJaEntregue);
+    const vencimento = janela.getByLabel('Vencimento (opcional)');
+    await expect(vencimento).toHaveValue(/^2026-/); // "Guia DAS": a data da rotina
+    await tipo(janela).selectOption({ label: 'Extrato' });
+    await expect(vencimento).toHaveValue(''); // extrato não vence
+    await expect(janela.getByText(/Substituir a guia anterior/)).toHaveCount(0); // só uma guia substitui outra
+    await janela.getByLabel('Título').fill('Extrato do Simples (roteiro 71)');
+    await janela.locator('input[type=file]').setInputFiles({ name: 'extrato.pdf', mimeType: 'application/pdf', buffer: pdfDemo('Extrato sintético', ['Roteiro 71']) });
+    await janela.getByRole('button', { name: 'Publicar para o cliente' }).click();
+    await expect(janela).toBeHidden();
+    await expect(page.getByRole('listitem').filter({ hasText: 'Extrato do Simples (roteiro 71)' }).first()).toContainText('(Extrato)');
+
+    const cliente = await (await browser.newContext()).newPage();
+    await entrar(cliente, 'responsavel@alfa.local');
+    await cliente.goto(`/empresas/${empresa.id}/rotinas/${id}`);
+    const entregas = cliente.getByTestId('entrega-cliente');
+    await expect(entregas.filter({ hasText: 'Extrato do Simples (roteiro 71)' })).toContainText('Extrato · publicado em');
+    await expect(entregas.filter({ hasText: 'Extrato do Simples (roteiro 71)' })).not.toContainText('Vencimento');
+    await expect(entregas.filter({ hasNotText: 'roteiro 71' }).first()).toContainText(/Guia · publicado em/);
+    await print(cliente, '481-cliente-ve-o-tipo');
+    // A lista de documentos do cliente usa o mesmo nome
+    await cliente.goto(`/empresas/${empresa.id}/documentos?competencia=2026-10`);
+    await cliente.getByRole('tab', { name: /^Guias do escritório/ }).click();
+    await expect(cliente.locator('main')).toContainText('Extrato · Simples Nacional / DAS 10/2026');
+    await cliente.context().close();
+  });
+
+  for (const [quem, email, abrir] of [
+    ['Supervisora: cadastro e janela de edição', SUPERVISORA, 'cadastro'],
+    ['Fiscal: janela de publicar', ANA, 'publicar'],
+  ] as const) {
+    test(`celular, ${quem}: sem rolagem lateral, toques de 44 px e campos de 16 px`, async ({ browser }) => {
+      test.setTimeout(120_000);
+      const contexto = await browser.newContext({ viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true, baseURL: 'http://localhost:3100', locale: 'pt-BR', timezoneId: 'America/Fortaleza', reducedMotion: 'reduce' });
+      const page = await contexto.newPage();
+      await page.addInitScript(`try { localStorage.setItem('gcf:tema', 'claro') } catch (e) {}`);
+      await entrar(page, email);
+      await page.goto(abrir === 'cadastro' ? '/interno/tipos-entrega' : `/interno/rotinas/${rotinas.das.id}`);
+      await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+      for (const largura of [360, 390, 414]) {
+        await page.setViewportSize({ width: largura, height: 780 });
+        const janela = page.getByRole('dialog').filter({ has: page.getByRole('button', { name: 'Cancelar' }) });
+        const medidas = async (onde: string) => {
+          await page.waitForLoadState('networkidle').catch(() => undefined);
+          const m = (await page.evaluate(MEDIR)) as Record<string, unknown>;
+          expect.soft({ rolagem: m.rolagemDaPagina, interna: m.rolagemInterna, alvos: m.alvosPequenos, campos: m.camposPequenos, tabelas: m.tabelasForaDosCartoes }, `${onde} a ${largura} px`).toEqual({ rolagem: 0, interna: [], alvos: [], campos: [], tabelas: 0 });
+        };
+        if (abrir === 'cadastro') {
+          await medidas('lista');
+          if (largura === 360) await print(page, '482-tipos-de-entrega-360');
+          await page.getByTestId('tipo-entrega').first().getByRole('button', { name: /^Editar/ }).click();
+        } else {
+          await page.getByTestId('abrir-acoes-rotina').click();
+          await page.getByTestId('folha-acoes-rotina').getByRole('button', { name: 'Publicar entrega' }).click();
+        }
+        await expect(janela).toBeVisible();
+        await medidas('janela');
+        await janela.getByRole('button', { name: 'Cancelar' }).click();
+        await expect(janela).toBeHidden();
+      }
+      await contexto.close();
+    });
+  }
+});

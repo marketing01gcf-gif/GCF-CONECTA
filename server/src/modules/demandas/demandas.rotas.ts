@@ -104,8 +104,8 @@ rotasGestorFiscal.post('/conferencia/:id/descartar', requireCap('conferencia.ope
 });
 
 rotasGestorFiscal.post('/conferencia/:id/vincular', requireCap('conferencia.operar'), async (req, res) => {
-  const d = validar(z.object({ rotinaCompetenciaId: zId, tipo: z.enum(TIPOS_ENTREGA).optional(), titulo: z.string().trim().min(2).max(150).optional() }), req.body);
-  res.json(await conferencia.vincularItem(req, String(req.params.id), d.rotinaCompetenciaId, { tipo: d.tipo, titulo: d.titulo }));
+  const d = validar(z.object({ rotinaCompetenciaId: zId, tipo: z.enum(TIPOS_ENTREGA).optional(), tipoEntregaId: zId.optional(), titulo: z.string().trim().min(2).max(150).optional() }), req.body);
+  res.json(await conferencia.vincularItem(req, String(req.params.id), d.rotinaCompetenciaId, { tipo: d.tipo, tipoEntregaId: d.tipoEntregaId, titulo: d.titulo }));
 });
 
 rotasGestorFiscal.post('/conferencia/:id/reprocessar', requireCap('conferencia.operar'), async (req, res) => {

@@ -4,7 +4,7 @@ Este documento nasceu em 15/12/2026 só com o perfil do Gestor (D319–D325) e, 
 
 - **Administrador:** acesso a tudo. Só ele cadastra, edita, importa e distribui empresas e grupos.
 - **Gestor:** **só leitura em tudo.** Acompanha o escritório inteiro e não grava nada.
-- **Supervisor do fiscal** (novo): faz o trabalho do Fiscal em **todas** as carteiras, configura as rotinas das empresas, vê a Gestão do escritório e adiciona usuários do perfil Fiscal.
+- **Supervisor do fiscal** (novo): faz o trabalho do Fiscal em **todas** as carteiras, configura as rotinas das empresas, cadastra os tipos de entrega, vê a Gestão do escritório e adiciona usuários do perfil Fiscal.
 - **Fiscal:** o trabalho dele, só na **própria carteira**. Não mexe em cadastros nem em configurações.
 
 A regra vale na tela (o botão some) **e** na API (403). Recurso de outra carteira, para o Fiscal, é 404.
@@ -31,6 +31,7 @@ A regra vale na tela (o botão some) **e** na API (403). Recurso de outra cartei
 | Usuários | qualquer perfil | consulta | vê, e adiciona só Fiscal (D603) | não |
 | Acessos de clientes | aprova e revoga | consulta | não | não (vê quem acessa na ficha) |
 | Auditoria | sim | consulta | não | não |
+| Tipos de entrega, por tributação (D506) | cadastra | não | cadastra | não |
 | Rotinas (catálogo), Tipos de documento, Competências, Configurações, Feriados, Saúde, "Em breve" | sim | não | não | não |
 
 Pela URL, uma tela que não é do perfil mostra **"Você não tem acesso a esta tela"**, com o caminho de volta: a Gestão ou, para o Fiscal, Minhas atividades (D604).
@@ -50,6 +51,7 @@ Pela URL, uma tela que não é do perfil mostra **"Você não tem acesso a esta 
 | Continuar o lote de documentos de outra pessoa | sim | não | sim | não |
 | Abrir e baixar arquivos | sim | sim | sim | própria carteira |
 | Criar, alterar e desativar as rotinas e os documentos exigidos de uma empresa | sim | não | sim | não |
+| Criar, renomear e inativar os tipos de entrega (D506) | sim | não | sim | não |
 | Cadastrar, editar, inativar e importar empresa; "Aplicar nas rotinas abertas" | sim | não | não | não |
 | Cadastrar e editar grupo; campo "Grupo" da empresa (D354) | sim | não | não | não |
 | Distribuir carteiras: responsável da empresa, do grupo e da rotina aberta | sim | não | não | não |

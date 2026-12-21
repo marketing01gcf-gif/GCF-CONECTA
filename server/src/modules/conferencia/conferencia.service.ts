@@ -4,6 +4,7 @@ import { prisma, type Tx } from '../../lib/prisma';
 import { erro } from '../../lib/erros';
 import { normalizarBusca } from '../../lib/texto';
 import { rotuloCompetencia, type MotivoConferencia, type OrigemConferencia } from '../../../../shared/dominio';
+import { tributacaoDaRotina } from '../../../../shared/tiposEntrega';
 import { auditar } from '../auditoria/auditoria.service';
 import { filtroCarteira, filtroResponsavelRotina, podeOperarEmpresa, podeOperarRotina, restritoACarteira } from '../acesso/acesso.service';
 import { recalcularEvidencia } from '../evidencia/evidencia.service';
@@ -80,8 +81,9 @@ export async function registrarItemConferencia(d: DadosItemConferencia, tx: Tx =
 export type ItemConferenciaDb = Prisma.ItemConferenciaGetPayload<object>;
 
 export interface ExtrasVinculo {
-  /** Documento: tipo e título da entrega criada pelo vínculo */
+  /** Documento: tipo (do cadastro, D507, ou só a natureza) e título da entrega criada pelo vínculo */
   tipo?: string | null;
+  tipoEntregaId?: string | null;
   titulo?: string | null;
 }
 
@@ -220,11 +222,18 @@ export async function opcoesVinculo(empresaId: string, competencia?: { ano: numb
         somenteCarteiraDe ? filtroCarteiraRotina(somenteCarteiraDe) : {},
       ],
     },
-    select: { id: true, status: true, competencia: true, tipoRotina: { select: { nome: true, ordem: true } }, rotinaEmpresa: { select: { descricao: true } } },
+    select: { id: true, status: true, competencia: true, empresa: { select: { regime: true } }, tipoRotina: { select: { codigo: true, nome: true, ordem: true } }, rotinaEmpresa: { select: { descricao: true } } },
     orderBy: [{ competencia: { ano: 'desc' } }, { competencia: { mes: 'desc' } }, { tipoRotina: { ordem: 'asc' } }],
     take: 100,
   });
-  return rotinas.map((r) => ({ id: r.id, status: r.status, competencia: rotuloCompetencia(r.competencia), nome: r.rotinaEmpresa.descricao ? `${r.tipoRotina.nome} — ${r.rotinaEmpresa.descricao}` : r.tipoRotina.nome }));
+  return rotinas.map((r) => ({
+    id: r.id,
+    status: r.status,
+    competencia: rotuloCompetencia(r.competencia),
+    nome: r.rotinaEmpresa.descricao ? `${r.tipoRotina.nome} — ${r.rotinaEmpresa.descricao}` : r.tipoRotina.nome,
+    /** D507 — qual lista de "Tipos de entrega" vale para a rotina */
+    tributacao: tributacaoDaRotina({ codigoRotina: r.tipoRotina.codigo, regime: r.empresa.regime }),
+  }));
 }
 
 // ─────────── Ações ───────────

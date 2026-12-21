@@ -247,6 +247,7 @@ No cadastro e na edição da empresa, em "Documentos do cliente", vem **ligado**
 | Marcar as etapas da apuração (D501) | sim | não (vê) | sim, em todas as carteiras | sim, na própria carteira |
 | Desfazer a última etapa da apuração, com motivo (D502) | sim | não | sim | não |
 | Configurar as rotinas e os documentos exigidos de uma empresa | sim | não | sim | não |
+| Cadastrar os tipos de entrega, por tributação (D506) | sim | não | sim | não |
 | Cadastrar, editar e importar empresas e grupos; distribuir carteiras | **só ele** | não | não | não |
 | Adicionar usuários da equipe | qualquer perfil | não | só Fiscal | não |
 | Redefinir senha, aprovar e revogar acesso de cliente | **só ele** | não (vê a lista) | não | não |
@@ -416,6 +417,18 @@ Dentro da rotina, a equipe confirma 5 etapas, uma por vez: baixar ou colocar as 
 - **Progresso ("3 de 5")** no Painel, na rotina e em Minhas atividades (gaveta "Apurações em andamento"); no Painel, o filtro "Etapa da apuração" (`?etapaApuracao=`).
 - **No código:** `shared/apuracao.ts` (etapas e nomes), `server/src/modules/rotinas/apuracao.service.ts` (regras e conferência), `server/src/modules/lotes/leituraDocumento.ts` (leitura do PDF) e `web/src/components/apuracao.tsx`.
 - **Testes:** `linhaDoTempoApuracao` (vitest); `e2e/70-linha-do-tempo-apuracao.spec.ts` (prints 469 a 475).
+
+## Documentos que a equipe envia, por tributação (D506–D509)
+
+Ao publicar uma entrega, o campo "Tipo" oferece só o que vale para a tributação da empresa, e o cliente lê esse nome ("Guia DAS", "Extrato") na guia.
+
+- **Cadastro:** Cadastros › Tipos de entrega, do Administrador e do Supervisor. Cada tipo diz em quais tributações aparece e se é guia de pagamento. Nada é apagado, só inativado.
+- **Rotina de Parcelamento:** usa a lista própria (SEFAZ, PGFN, Simplificado, Simples Nacional, ISS e RELP), em qualquer tributação.
+- **O tipo já vem marcado** quando o nome da rotina diz qual é. No parcelamento sem essa pista, o fiscal escolhe antes de enviar.
+- **Entregas já feitas não mudam:** cada uma guarda o nome que o tipo tinha no dia, e as anteriores continuam com o tipo antigo ("Guia", "Recibo").
+- **Importação:** o padrão de nome do arquivo aponta para o tipo (`SN_DAS` é "Guia DAS").
+- **No código:** `shared/tiposEntrega.ts` (regras), `server/src/modules/entregas/tiposEntrega.service.ts` (cadastro e lista de partida) e `web/src/components/tiposEntrega.tsx`.
+- **Testes:** `tiposEntrega` (vitest); `e2e/71-tipos-de-entrega.spec.ts` (prints 476 a 482).
 
 ## Interface mais moderna (D270)
 

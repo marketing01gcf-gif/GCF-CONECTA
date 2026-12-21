@@ -22,6 +22,8 @@ import { codigoLegivel, normalizarCodigo, sha256 } from '../server/src/lib/cript
 import { formatarData, hoje, somarDias } from '../server/src/lib/datas';
 import { pdfDemo, pdfDasSintetico, pdfSemTexto, aleatorio } from './seed-util';
 import { garantirPadroesIniciais } from '../server/src/modules/lotes/padroes.service';
+import { garantirTiposEntregaIniciais, listarTiposEntrega } from '../server/src/modules/entregas/tiposEntrega.service';
+import { sugerirTipoEntrega, tiposOferecidos, tributacaoDaRotina } from '../shared/tiposEntrega';
 import { importarDeFonteDocumentos, type ArquivoDoLote } from '../server/src/modules/lotes/lotes.service';
 import { importarDemandasDeFonte, type LinhaDemandaBruta } from '../server/src/modules/demandas/demandas.service';
 import { sincronizarDivergencias } from '../server/src/modules/divergencias/divergencias.service';
@@ -59,6 +61,7 @@ async function limpar() {
   await prisma.competencia.deleteMany();
   await prisma.rotinaEmpresa.deleteMany();
   await prisma.padraoNomeDocumento.deleteMany();
+  await prisma.tipoDocumentoEntrega.deleteMany();
   await prisma.tipoRotina.deleteMany();
   await prisma.notificacao.deleteMany();
   await prisma.auditLog.deleteMany();
@@ -126,7 +129,12 @@ async function mover(rotinaId: string, para: StatusRotina, ator: 'SISTEMA' | 'IN
 const empresasComCliente = new Set<string>();
 
 async function publicar(rotinaId: string, fiscalId: string, opcoes: { pronta?: boolean } = {}) {
-  const rc = await prisma.rotinaCompetencia.findUniqueOrThrow({ where: { id: rotinaId }, include: { tipoRotina: true, competencia: true, empresa: true } });
+  const rc = await prisma.rotinaCompetencia.findUniqueOrThrow({ where: { id: rotinaId }, include: { tipoRotina: true, rotinaEmpresa: true, competencia: true, empresa: true } });
+  // D508 — de 11/2026 em diante, com o tipo da tributação ("Guia DAS"); as anteriores ficam com o tipo antigo ("Guia")
+  const tipo =
+    rc.competencia.ano * 12 + rc.competencia.mes >= 2026 * 12 + 11
+      ? sugerirTipoEntrega(tiposOferecidos(await listarTiposEntrega(), tributacaoDaRotina({ codigoRotina: rc.tipoRotina.codigo, regime: rc.empresa.regime })), `${rc.tipoRotina.nome} ${rc.rotinaEmpresa.descricao ?? ''}`)
+      : null;
   const comp = `${String(rc.competencia.mes).padStart(2, '0')}/${rc.competencia.ano}`;
   const valor = Math.round((150 + rnd() * 4800) * 100);
   const conteudo = pdfDemo(`${rc.tipoRotina.nome} — competência ${comp}`, [
@@ -142,6 +150,8 @@ async function publicar(rotinaId: string, fiscalId: string, opcoes: { pronta?: b
         empresaId: rc.empresaId,
         competenciaId: rc.competenciaId,
         tipo: 'GUIA',
+        tipoEntregaId: tipo?.id ?? null,
+        tipoNome: tipo?.nome ?? null,
         titulo: `${rc.tipoRotina.nome} ${comp}`,
         valorCentavos: valor,
         vencimento: rc.vencimentoFiscal,
@@ -661,6 +671,7 @@ async function main() {
   await limpar();
   await garantirCatalogoPadrao();
   await garantirTiposDocumentoPadrao();
+  await garantirTiposEntregaIniciais();
   hashSenha = await gerarHashSenha(SENHA_DEMO);
 
   // ─── Equipe GCF ───

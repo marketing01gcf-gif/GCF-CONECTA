@@ -89,7 +89,7 @@
 |---|---|---|
 | Administrador | Tudo (operar, configurar, importar, usuários, acessos) | — |
 | Gestor (gestora) | Consultar o escritório todo, **só leitura** (D601) | Gravar qualquer coisa: cadastro, carteiras, senhas, rotinas, documentos, guias |
-| Supervisor do fiscal (novo, 18/12) | O trabalho do Fiscal em todas as carteiras; configurar as rotinas das empresas; ver a Gestão; adicionar usuário do perfil Fiscal (D602, D603) | Cadastrar empresas e grupos, distribuir carteiras, criar outros perfis, configurações |
+| Supervisor do fiscal (novo, 18/12) | O trabalho do Fiscal em todas as carteiras; configurar as rotinas das empresas; cadastrar os tipos de entrega (D506); ver a Gestão; adicionar usuário do perfil Fiscal (D602, D603) | Cadastrar empresas e grupos, distribuir carteiras, criar outros perfis, configurações |
 | Fiscal | Trabalhar as rotinas da própria carteira | Outra carteira (404), cadastros e configurações |
 | Cliente: Admin do grupo | Tudo do cliente em todas as empresas do grupo | Empresa fora do grupo |
 | Cliente: Responsável | Tudo do cliente na empresa | — |
@@ -102,7 +102,7 @@ Decisões do T.I. sobre a gestora (15/12): ela **não** tem Conferência, Análi
 
 ## 6. Documentos e guias
 
-- **O que o fiscal envia** (TIPOS_ENTREGA): GUIA, RECIBO, RELATORIO (+ CALCULO e OUTRO no código).
+- **O que o fiscal envia** depende da tributação (D506 a D509), no cadastro "Tipos de entrega" (Administrador e Supervisor). Lucro Real e Presumido: Guia ICMS, PIS, COFINS, IRPJ e CSLL. Simples: Guia DAS, Recibo, Comprovante de declaração e Extrato. Parcelamento: SEFAZ, PGFN, Simplificado, Simples Nacional, ISS e RELP. Para o sistema, cada tipo continua sendo GUIA, RECIBO, RELATORIO, CALCULO ou OUTRO, e só GUIA tem pagamento.
 - **O que o cliente envia** (tipos padrão): Extratos bancários, NF entrada XML, NF saída XML, NFS-e, Relatório de faturamento, Relatório de operações interestaduais, Comprovantes de pagamento, "Outro documento" (protegido).
 - Documento do cliente → fila "Análise de documentos" do fiscal → aceitar ou pedir complemento (com motivo).
 - Guias da automação → Conferência ("Guias para publicar"); importações não reconhecidas → "Documentos não identificados".
@@ -183,6 +183,7 @@ Até a D358, todos os números já foram usados. Para assunto novo, ver as faixa
 - Ordem da análise: hoje "quem espera há mais tempo primeiro"; alternativa: por empresa.
 - Parcelamento: extrato ou termo? acompanhar parcelas? uma rotina por modalidade?
 - Linha do tempo da apuração (D500 a D505): marcar a primeira etapa inicia a apuração? publicar exige as 5 etapas? valem para todas as rotinas? guia escaneada pode ser concluída com justificativa?
+- Tipos de entrega (D506 a D509): "Guia" e "Outro documento" ficam em todas as tributações, ou ISS, DIFAL e MEI terão tipos próprios? O aviso e o e-mail ao cliente devem dizer o tipo ("Guia DAS disponível")?
 - Questionário curto de 10 perguntas foi entregue para a equipe fiscal; respostas pendentes.
 - 43 achados médios e 47 baixos da auditoria: decidir quais entram antes da publicação.
 

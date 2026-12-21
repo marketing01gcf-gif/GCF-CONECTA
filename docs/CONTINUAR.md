@@ -2,17 +2,17 @@
 
 Para: quem for retomar o GCF Conecta em outro computador, sem a conversa anterior com o Claude Code. Leia junto com o [`CLAUDE.md`](../CLAUDE.md) da raiz, que tem as regras.
 
-Atualizado em 18/12/2026 (críticos da auditoria corrigidos, D345–D357; "Documentos por tributação" na Gestão, D358; GitHub; lote novo do T.I. em andamento: leia a seção 0 primeiro). Antes: "Meus envios" do cliente por situação, D344; celular do Fiscal, D341–D343; Análise de documentos redesenhada, D340; cartões da Gestão que abrem o Painel, D339; auditoria de integração concluída). Antes: celular da gestora (D336–D338); login em duas colunas, dia do calendário num cartão e menu da gestora sem o Painel (D333–D335); tema claro em azul clarinho (D332); filtro "Não lidas pelo cliente" (D331); testes com data fixa (D330); visual azul (D326–D329).
+Atualizado em 21/12/2026 (críticos da auditoria corrigidos, D345–D357; "Documentos por tributação" na Gestão, D358; GitHub; lote do T.I. de 18/12 concluído: leia a seção 0 primeiro). Antes: "Meus envios" do cliente por situação, D344; celular do Fiscal, D341–D343; Análise de documentos redesenhada, D340; cartões da Gestão que abrem o Painel, D339; auditoria de integração concluída). Antes: celular da gestora (D336–D338); login em duas colunas, dia do calendário num cartão e menu da gestora sem o Painel (D333–D335); tema claro em azul clarinho (D332); filtro "Não lidas pelo cliente" (D331); testes com data fixa (D330); visual azul (D326–D329).
 
 ---
 
-## 0. Ponto de parada (18/12/2026)
+## 0. Ponto de parada (21/12/2026)
 
 > **GitHub desde 18/12/2026**
 > - O repositório oficial é `marketing01gcf-gif/GCF-CONECTA`, **público**. A equipe trabalha nele: veja `docs/DIVISAO.md` e a seção "GitHub" do `CLAUDE.md`.
 > - Os códigos dos commits mudaram no envio, e os documentos já trazem os novos. Quem tem a cópia antiga deve baixar o projeto de novo do GitHub, sem juntar as duas.
 
-**Em andamento: o lote do T.I. de 18/12** (linha do tempo da apuração, tipos de entrega por tributação, perfis e permissões). A fila está na seção 0.2.
+**Concluído em 21/12/2026: o lote do T.I. de 18/12** (linha do tempo da apuração, tipos de entrega por tributação, perfis e permissões), todo na `main`. Nada ficou pela metade. O próximo passo é do T.I.: responder às perguntas da seção 0.2b e escolher o próximo lote.
 
 ### 0.1 Concluído: críticos da auditoria
 
@@ -33,24 +33,54 @@ A situação de cada achado está na tabela "Situação da correção dos críti
 
 Em 18/12, depois da última mudança de código: typecheck sem erros; vitest com 66 arquivos e 511 testes; contraste com 351 pares, nenhum abaixo do mínimo; e2e completa com 344 de 345 cenários. A falha era do próprio roteiro 44 (texto antigo da D357): corrigido, passou 7 de 7.
 
-### 0.2 Lote de 18/12, nesta ordem
+### 0.2 Concluído: lote de 18/12
 
 | # | Item | Situação |
 |---|---|---|
 | 0 | GitHub: regras no `CLAUDE.md`, `.gitignore` e primeiro envio | **feito** |
 | 3 | Perfis e permissões, com o perfil novo Supervisor (D600 a D605) | **feito** (`a3e2143`). Sem migration. Testes: `permissoesPerfis` e roteiros e2e 66 a 69 |
-| 1 | Linha do tempo da apuração, 5 etapas (D500 a D505) | **feito**. Migration só aditiva `20261218160000_linha_do_tempo_apuracao`, já aplicada ao `prisma/dev.db` (backup em `backups-antes-linha-do-tempo-18-12/`). Testes: `linhaDoTempoApuracao` e roteiro e2e 70 |
-| 2 | Tipos de documento da entrega por tributação (D506 em diante) | na fila |
+| 1 | Linha do tempo da apuração, 5 etapas (D500 a D505) | **feito** (`12184b5`). Migration só aditiva `20261218160000_linha_do_tempo_apuracao`, já aplicada ao `prisma/dev.db` (backup em `backups-antes-linha-do-tempo-18-12/`). Testes: `linhaDoTempoApuracao` e roteiro e2e 70 |
+| 2 | Documentos que o fiscal envia, por tributação (D506 a D509) | **feito**, em dois commits: a parte comum (banco, `shared/` e `/api/cliente`) e o cadastro com as telas da equipe. Migration só aditiva `20261218190000_tipos_entrega_por_tributacao`, já aplicada ao `prisma/dev.db` (backup em `backups-antes-tipos-entrega-18-12/`). Testes: `tiposEntrega` e roteiro e2e 71 |
 
-O item 3 veio antes porque os itens 1 e 2 dependem do perfil Supervisor. No fim: `typecheck`, `npm test`, e2e completa, contraste e pacote.
+O item 3 veio antes porque os itens 1 e 2 dependem do perfil Supervisor.
 
-**Quem baixar a versão com a linha do tempo** precisa rodar `npx prisma migrate deploy` e `npx prisma generate` (com o `npm run dev` fechado) antes de abrir o sistema.
+### 0.2a Verificação final (21/12/2026)
 
-**Perguntas do item 1 para o T.I.** estão no fim da seção "Linha do tempo da apuração" do `DECISOES.md`.
+| Verificação | Resultado |
+|---|---|
+| Typecheck | 0 erros |
+| Vitest completo | 69 arquivos e 556 testes, todos passaram |
+| Contraste | 351 pares, nenhum abaixo do mínimo |
+| E2e completa | 373 de 373 cenários |
+| Pacote | gerado do mesmo build dos testes |
+
+A e2e rodou em partes, ao mesmo tempo, em cópias do commit, cada uma com o próprio banco e a própria porta. Três roteiros falharam na primeira passada, nenhum por causa do item 2, e passaram depois:
+
+- **41 (busca):** o cenário só valia se o clique viesse até 300 ms depois de digitar, e num computador ocupado não vinha. O roteiro foi corrigido: agora digita e clica no mesmo instante. Ele falha se a proteção do sistema for retirada.
+- **26 (calendário):** depende do que os roteiros 01 a 21 criam no banco. Passou nessa ordem e também com o banco novo.
+- **14 (importação de guias):** a cópia ficava numa pasta com caminho longo demais para o Windows (260 caracteres). Passou na pasta do projeto.
+
+O ramo `fiscal/tipos-por-tributacao` já cumpriu o papel dele e pode ser apagado.
+
+### 0.2b Avisos e perguntas do lote
+
+**Quem baixar esta versão** precisa rodar `npx prisma migrate deploy` e `npx prisma generate` (com o `npm run dev` fechado) antes de abrir o sistema: são duas migrations novas.
+
+**Para o Dev 1 (app do cliente):** as entregas em `/api/cliente` ganharam o campo `tipoNome`, o nome que o cliente lê ("Guia DAS"). Nada saiu das respostas. Ao juntar a `main` no ramo `cliente/inicio`, o git vai acusar conflito em `CLAUDE.md`, em `docs/API.md` e em `web/src/pages/cliente/Dashboard.tsx` (apagado lá, alterado aqui). Nesse último, basta manter apagado e trocar `ROTULO_TIPO_ENTREGA[e.tipo]` por `e.tipoNome` em `web/src/components/cliente/CartaoRotinaCliente.tsx`. Os roteiros e2e 70 e 71 existem nos dois lados com nomes diferentes: não quebra nada.
+
+**Perguntas para o T.I.** (nada foi feito sem a resposta):
+
+1. Marcar a primeira etapa da linha do tempo deve iniciar a apuração sozinho (passar a rotina para "Em andamento")?
+2. Publicar a entrega deve exigir as 5 etapas?
+3. As 5 etapas valem para todas as rotinas? Em Parcelamento e ISS, "Verificar DIFAL" não se aplica.
+4. Guia escaneada, que o sistema não consegue ler: o Supervisor poderá concluir a etapa 5 com uma justificativa?
+5. "Guia" e "Outro documento" ficam na lista de todas as tributações, ou ISS, DIFAL e MEI terão tipos próprios?
+6. O aviso e o e-mail ao cliente devem dizer o tipo ("Guia DAS disponível")? Muda um texto que é de outra pessoa.
 
 ### 0.3 Fora do lote
 
 - **Os 43 achados médios e 47 baixos da auditoria** não entraram, menos os que foram decididos junto com os críticos (estão na tabela da auditoria). Corrigir qualquer outro depende de decisão do T.I.
+- **Barra de baixo do celular, em 360 px:** "Notificações" aparece cortado ("Notificaçõ…") na barra do Supervisor. O Fiscal e o Administrador usam a mesma barra de 5 itens, de antes deste lote. Ela também é do app do cliente: combinar com o Dev 1 antes de mexer.
 - O que já estava pendente de outras pessoas continua na seção 3.
 
 ---

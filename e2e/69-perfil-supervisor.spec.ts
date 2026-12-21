@@ -7,12 +7,12 @@ import { SUPERVISORA, api, conferirSemAcesso, esperarTela, rotinasDoPainel, semR
  * a Gestão do escritório e usuários novos só do perfil Fiscal. Não cadastra empresas nem grupos. Prints 463 a 468.
  */
 test.describe.serial('Perfil do Supervisor do fiscal', () => {
-  test('entra na Gestão; o menu tem o trabalho do Fiscal e a Gestão, sem cadastros nem configurações', async ({ page }) => {
+  test('entra na Gestão; o menu tem o trabalho do Fiscal e a Gestão; dos cadastros, só os tipos de entrega', async ({ page }) => {
     await entrar(page, SUPERVISORA);
     await expect(page).toHaveURL(/\/interno\/gestao/);
     await expect(page.getByTestId('cabecalho-usuario')).toHaveText('Sílvia · Supervisor(a)');
     const menu = page.getByTestId('menu-lateral').getByTestId('menu-principal');
-    for (const item of ['Gestão do escritório', 'Minhas atividades', 'Painel de apuração', 'Conferência', 'Análise de documentos', 'Divergências', 'Calendário', 'Empresas', 'Importar', 'Indicadores', 'Usuários'])
+    for (const item of ['Gestão do escritório', 'Minhas atividades', 'Painel de apuração', 'Conferência', 'Análise de documentos', 'Divergências', 'Calendário', 'Empresas', 'Tipos de entrega', 'Importar', 'Indicadores', 'Usuários'])
       await expect(menu.getByRole('link', { name: item, exact: true }), item).toBeVisible();
     for (const item of ['Acessos de clientes', 'Auditoria', 'Configurações', 'Saúde do sistema', 'Rotinas', 'Competências', 'Tipos de documento'])
       await expect(menu.getByRole('link', { name: item, exact: true }), item).toHaveCount(0);
@@ -113,7 +113,7 @@ test.describe.serial('Perfil do Supervisor do fiscal', () => {
       const caixa = (await barra.getByTestId(`barra-${item}`).boundingBox())!;
       expect(Math.min(caixa.width, caixa.height), `toque de ${item}`).toBeGreaterThanOrEqual(44);
     }
-    for (const tela of ['/interno/gestao', '/interno/minha-carteira', '/interno/painel', `/interno/rotinas/${id}`, '/interno/empresas', `/interno/empresas/${empresa.id}`, '/interno/grupos', '/interno/documentos', '/interno/divergencias', '/interno/conferencia', '/interno/importar', '/interno/calendario', '/interno/indicadores', '/interno/usuarios', '/notificacoes', '/perfil']) {
+    for (const tela of ['/interno/gestao', '/interno/minha-carteira', '/interno/painel', `/interno/rotinas/${id}`, '/interno/empresas', `/interno/empresas/${empresa.id}`, '/interno/grupos', '/interno/tipos-entrega', '/interno/documentos', '/interno/divergencias', '/interno/conferencia', '/interno/importar', '/interno/calendario', '/interno/indicadores', '/interno/usuarios', '/notificacoes', '/perfil']) {
       await page.goto(tela);
       await esperarTela(page);
       await semRolagemLateral(page, tela);
