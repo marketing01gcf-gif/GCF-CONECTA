@@ -69,9 +69,16 @@ test.describe.serial('Busca com sugestões', () => {
       await new Promise((r) => setTimeout(r, 1000));
       await rota.continue();
     });
-    await caixaDeBusca(page).fill('Alfa');
-    await page.keyboard.press('Enter');
-    await page.getByRole('link', { name: /^Empresa Alfa/ }).first().click();
+    await expect(page.getByRole('link', { name: /^Empresa Alfa/ }).first()).toBeVisible();
+    // Digita e clica no mesmo instante, dentro da página: num computador lento, os comandos separados passavam dos 300 ms,
+    // a busca chegava à URL antes do clique (o que está certo, D302) e o "Voltar" caía em ?busca=Alfa
+    await page.evaluate(`(() => {
+      const caixa = document.querySelector('input[role="combobox"][aria-label="Buscar empresa"]');
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(caixa, 'Alfa');
+      caixa.dispatchEvent(new Event('input', { bubbles: true }));
+      [...document.querySelectorAll('main a')].find((a) => a.textContent.trim().startsWith('Empresa Alfa')).click();
+    })()`);
+    await expect(caixaDeBusca(page)).toHaveValue('Alfa');
     await expect(page.getByTestId('cabecalho-empresa')).toContainText('CNPJ');
     await expect(page).toHaveURL(/\/interno\/empresas\/[^/?]+$/);
     // "Voltar" continua na lista, e a busca que fica parada ainda vai para a URL
