@@ -9,7 +9,6 @@ import type { CapacidadeExterna } from '../modules/acesso/capacidades';
 import { linkPedidosDoCliente } from '../modules/documentos/linkDocumentos';
 import { filtroAtrasadas } from '../modules/rotinas/atraso';
 import { prazoDoPedido, SOLICITACAO_PENDENTE } from '../modules/rotinas/prazoCliente';
-import { sincronizarDivergencias } from '../modules/divergencias/divergencias.service';
 import { alertarGuiasVencidas } from '../modules/pagamentos/pagamentos.service';
 import { lembrarComprovantes } from '../modules/pagamentos/comprovantes.service';
 import { alertarDatasRecomendadas } from '../modules/preventivo/preventivo.service';
@@ -71,7 +70,7 @@ async function enviarAgrupado(
 export async function executarAlertasDiarios(dataHoje: Date = hoje()) {
   const dias = await obterConfig('alertas.diasAntecedencia');
   const limite = somarDias(dataHoje, dias);
-  const resultado = { vencimentos: 0, prazosDocumentos: 0, prazosInternos: 0, atrasadas: 0, divergencias: await sincronizarDivergencias() };
+  const resultado = { vencimentos: 0, prazosDocumentos: 0, prazosInternos: 0, atrasadas: 0 };
   const nome = (r: { tipoRotina: { nome: string }; rotinaEmpresa: { descricao: string | null } }) => (r.rotinaEmpresa.descricao ? `${r.tipoRotina.nome} — ${r.rotinaEmpresa.descricao}` : r.tipoRotina.nome);
   const incluir = { tipoRotina: { select: { nome: true } }, rotinaEmpresa: { select: { descricao: true } }, competencia: true, empresa: { select: { razaoSocial: true, responsavelFiscalId: true } } } as const;
 

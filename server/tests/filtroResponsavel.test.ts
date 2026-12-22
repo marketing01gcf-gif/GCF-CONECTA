@@ -43,7 +43,6 @@ describe('D317 — filtro por responsável', () => {
     const rotina = async (chave: string, empresaId: string, tipoRotinaId: string, responsavelId: string | null) => {
       const re = await prisma.rotinaEmpresa.create({ data: { empresaId, tipoRotinaId, responsavelId } });
       const r = await prisma.rotinaCompetencia.create({ data: { competenciaId: comp.id, empresaId, tipoRotinaId, rotinaEmpresaId: re.id, responsavelId, status: 'EM_ANDAMENTO', prazoInterno: ontem, vencimentoFiscal: ontem } });
-      await prisma.divergencia.create({ data: { rotinaCompetenciaId: r.id, empresaId, competenciaId: comp.id, tipo: 'ENTREGA_ATRASADA', gravidade: 'CRITICA', mensagem: `Divergência ${chave}` } });
       await prisma.itemConferencia.create({ data: { origem: 'DEMANDA', motivo: 'NAO_IDENTIFICADO', titulo: `Item ${chave}`, mensagem: 'Teste', empresaId, rotinaCompetenciaId: r.id } });
       ids[chave] = r.id;
     };
@@ -65,21 +64,20 @@ describe('D317 — filtro por responsável', () => {
     expect((await total('/api/interno/empresas?ativa=true&responsavelId=sem')).itens.map((e: { razaoSocial: string }) => e.razaoSocial)).toEqual(['De Ninguém Ltda']);
   });
 
-  it('Painel, vencimentos, divergências, conferência, calendário e indicadores usam a mesma regra, e os números somam sem repetir', async () => {
+  it('Painel, vencimentos, conferência, calendário e indicadores usam a mesma regra, e os números somam sem repetir', async () => {
     const esperado: Record<string, string[]> = { [ids.ana]: [ids.rAna, ids.rAnaNoBruno].sort(), [ids.bruno]: [ids.rBruno] };
     for (const [quem, rotinas] of Object.entries(esperado)) {
       const painel = await total(`/api/interno/painel?competencia=2026-11&responsavelId=${quem}`);
       expect(painel.itens.map((i: { id: string }) => i.id).sort()).toEqual(rotinas);
       expect((await total(`/api/interno/vencimentos?escopo=escritorio&responsavelId=${quem}`)).contadores.ATRASADAS).toBe(rotinas.length);
       // D319 — as listas da operação são do Administrador (e do Fiscal, na carteira dele)
-      expect((await total(`/api/interno/divergencias?responsavelId=${quem}`, admin)).total).toBe(rotinas.length);
       expect((await total(`/api/interno/conferencia?responsavelId=${quem}`, admin)).total).toBe(rotinas.length);
       const eventos = await total(`/api/interno/calendario?de=${dia(-30)}&ate=${dia(30)}&responsavelId=${quem}`);
       expect([...new Set(eventos.map((e: { rotinaId: string }) => e.rotinaId))].sort()).toEqual(rotinas);
       const ind = await total(`/api/interno/indicadores?competencia=2026-11&responsavelId=${quem}`);
       expect(ind.atual.rotinas).toBe(rotinas.length);
       const gestao = await total(`/api/interno/visao-geral?competencia=2026-11&responsavelId=${quem}`);
-      expect(gestao.operacao.cartoes.divergencias.CRITICA).toBe(rotinas.length);
+      expect(gestao.operacao.cartoes.conferencia).toBe(rotinas.length);
     }
     // Ana (2) + Bruno (1) + sem responsável (1) = as 4 do escritório
     expect((await total('/api/interno/painel?competencia=2026-11')).total).toBe(4);

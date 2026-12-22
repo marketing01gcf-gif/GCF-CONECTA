@@ -1,5 +1,6 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
 import { abrirGuiasParaPagar, apiComo, entrar, print } from './apoio';
+import { pdfDemo } from '../prisma/seed-util';
 
 /**
  * Correção dos críticos da auditoria — a guia paga fica guardada (D345 em diante).
@@ -10,31 +11,35 @@ test.describe.configure({ mode: 'serial' });
 
 const FISCAL = 'fiscal1@gcf.local';
 
-interface PagamentoAConferir {
+interface GuiaPaga {
   id: string;
   titulo: string;
-  pagamentoStatus: string;
-  rotina: { id: string; nome: string };
+  rotina: { id: string };
 }
 
 async function csrf(api: APIRequestContext) {
   return { 'x-csrf-token': ((await (await api.get('/api/auth/csrf')).json()) as { csrfToken: string }).csrfToken };
 }
 
-async function pagamentosAConferir(api: APIRequestContext): Promise<PagamentoAConferir[]> {
-  const r = await api.get('/api/interno/minha-carteira');
-  expect(r.status()).toBe(200);
-  return ((await r.json()) as { pagamentosAConferir: { itens: PagamentoAConferir[] } }).pagamentosAConferir.itens;
+/** Uma guia com pagamento informado, na carteira da Ana. Procura nas rotinas: os roteiros anteriores já deram baixa em algumas. */
+async function guiaPaga(api: APIRequestContext): Promise<GuiaPaga | undefined> {
+  const { itens } = (await (await api.get('/api/interno/painel?competencia=todas&porPagina=200')).json()) as { itens: { id: string; status: string }[] };
+  for (const { id } of itens.filter((i) => ['DISPONIVEL', 'RECEBIMENTO_CONFIRMADO'].includes(i.status))) {
+    const { entregas } = (await (await api.get(`/api/interno/rotinas/${id}`)).json()) as { entregas: { id: string; titulo: string; tipo: string; controlePagamento: boolean; pagamentoStatus: string; canceladaEm: string | null; substituidaEm: string | null }[] };
+    const g = entregas.find((e) => e.tipo === 'GUIA' && e.controlePagamento && e.pagamentoStatus !== 'NAO_INFORMADO' && !e.canceladaEm && !e.substituidaEm);
+    if (g) return { id: g.id, titulo: g.titulo, rotina: { id } };
+  }
 }
 
 test('D345 (B-1): em "Publicar entrega", a guia paga não é oferecida para substituir, e o motivo fica à vista', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 900 });
-  const paga = (await pagamentosAConferir(await apiComo(FISCAL)))[0];
+  const paga = (await guiaPaga(await apiComo(FISCAL)))!;
   expect(paga, 'o seed tem guia com pagamento informado na carteira da Ana').toBeTruthy();
   await entrar(page, FISCAL);
   await page.goto(`/interno/rotinas/${paga.rotina.id}`);
   await page.getByRole('button', { name: 'Publicar entrega' }).first().click();
   const dialogo = page.getByRole('dialog', { name: 'Publicar entrega' });
+  await dialogo.locator('input[type=file]').setInputFiles({ name: 'guia.pdf', mimeType: 'application/pdf', buffer: pdfDemo('Guia', ['Roteiro 58']) });
   const opcao = dialogo.getByTestId('opcao-substituir-guia');
   await expect(opcao.getByTestId('guias-pagas-nao-substituiveis')).toContainText(`Esta guia já tem pagamento informado: “${paga.titulo}`);
   await expect(opcao.getByTestId('guias-pagas-nao-substituiveis')).toContainText('como guia complementar');
@@ -46,7 +51,7 @@ test('D345 (B-1): em "Publicar entrega", a guia paga não é oferecida para subs
 test('D346 (GN2): a guia paga não se cancela — botão desabilitado com o motivo, e a API responde 409', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 900 });
   const api = await apiComo(FISCAL);
-  const paga = (await pagamentosAConferir(api))[0];
+  const paga = (await guiaPaga(api))!;
   await entrar(page, FISCAL);
   await page.goto(`/interno/rotinas/${paga.rotina.id}`);
   const item = page.locator('li').filter({ has: page.getByTestId('guia-paga-nao-cancela') }).filter({ hasText: paga.titulo }).first();

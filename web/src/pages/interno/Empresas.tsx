@@ -23,6 +23,8 @@ import { corpoResolucao, extrairConflito, ModalConflitoResponsabilidade, type Da
 import { extrairAcessoGrupo, ModalAcessoGrupo, type AcessoPorGrupo } from '../../components/acessoGrupo';
 import { FiltrosEmFolha, FiltrosEmUso, ItemDaFolha, type FiltroEmUso } from '../../components/filtros';
 import { useCelularDaEquipe } from '../../lib/celularDaEquipe';
+import { EscolhaDaTributacao } from '../../components/rotinasDaTributacao';
+import type { OpcoesDaTributacao } from '@shared/documentosApuracao';
 
 export interface EmpresaInterna {
   id: string;
@@ -463,11 +465,15 @@ export function Empresas() {
                 ))
               }
               selecaoEmpresas={podeRedistribuir && (!celular || selecionando) ? { selecionadas, alternar } : null}
-              cabecalhoAntes={(i) => {
-                if (!agrupada || (i > 0 && data!.itens[i - 1].grupoId === data!.itens[i].grupoId)) return null;
-                const doGrupo = data!.grupos!.find((g) => g.id === data!.itens[i].grupoId);
-                return doGrupo && <CabecalhoGrupo grupo={doGrupo} continuacao={i === 0 && pagina > 1} />;
-              }}
+              cabecalhoAntes={
+                agrupada
+                  ? (i) => {
+                      if (i > 0 && data!.itens[i - 1].grupoId === data!.itens[i].grupoId) return null;
+                      const doGrupo = data!.grupos!.find((g) => g.id === data!.itens[i].grupoId);
+                      return doGrupo && <CabecalhoGrupo grupo={doGrupo} continuacao={i === 0 && pagina > 1} />;
+                    }
+                  : undefined
+              }
             />
             <Paginacao pagina={pagina} porPagina={25} total={data!.total} aoMudar={setPagina} />
           </>
@@ -618,6 +624,12 @@ const OPCOES_GRUPO: { valor: OpcaoGrupo; rotulo: string }[] = [
   { valor: 'SOLITARIA', rotulo: 'Empresa solitária (sem grupo)' },
 ];
 
+interface RespostaDoCadastro {
+  rotinasAjustadas?: { rotinas: number; documentos: number } | null;
+  /** D409 — só no cadastro de empresa nova */
+  rotinasCriadas?: string[];
+}
+
 export function FormEmpresa({ empresa, aoFechar }: { empresa?: EmpresaInterna; aoFechar: () => void }) {
   const [f, setF] = useState({
     numero: empresa?.numero ?? '',
@@ -653,6 +665,8 @@ export function FormEmpresa({ empresa, aoFechar }: { empresa?: EmpresaInterna; a
   const grupos = useGrupos();
   const [opcaoGrupo, setOpcaoGrupo] = useState<OpcaoGrupo>(empresa?.grupoId ? 'EXISTENTE' : 'SOLITARIA');
   const [novoGrupo, setNovoGrupo] = useState({ numero: '', nome: '' });
+  // D409 — empresa nova já nasce com as rotinas da tributação; aqui se marca o que só quem cadastra sabe
+  const [tributacao, setTributacao] = useState<OpcoesDaTributacao>({});
   const grupoId = opcaoGrupo === 'EXISTENTE' ? f.grupoId : '';
   const [conflito, setConflito] = useState<DadosConflito | null>(null);
   // D354 — quem passará a ver a empresa pelo grupo; guarda a saída já escolhida no conflito, para as duas irem juntas
@@ -678,11 +692,12 @@ export function FormEmpresa({ empresa, aoFechar }: { empresa?: EmpresaInterna; a
         preferenciaEntregaObservacao: f.preferenciaEntregaObservacao.trim() || null,
         emailsContato: editaContatos ? f.emailsContato.split(/[;,\s]+/).filter(Boolean) : undefined,
         ...(perguntaAbertas ? { aplicarRotinasAbertas: aplicarAbertas === 'sim' } : {}),
+        ...(empresa ? {} : { rotinasDaTributacao: tributacao }),
         ...corpoResolucao(resolucao),
       };
       return empresa
-        ? api.patch<{ rotinasAjustadas?: { rotinas: number; documentos: number } | null }>(`/interno/empresas/${empresa.id}`, corpo)
-        : api.post<{ rotinasAjustadas?: { rotinas: number; documentos: number } | null }>('/interno/empresas', corpo);
+        ? api.patch<RespostaDoCadastro>(`/interno/empresas/${empresa.id}`, corpo)
+        : api.post<RespostaDoCadastro>('/interno/empresas', corpo);
     },
     onSuccess: (r, { resolucao }) => {
       const base = empresa ? 'Empresa atualizada.' : 'Empresa cadastrada.';
@@ -702,7 +717,8 @@ export function FormEmpresa({ empresa, aoFechar }: { empresa?: EmpresaInterna; a
           ? ` ${ajuste.documentos} documento(s) em ${ajuste.rotinas} rotina(s) em aberto ${f.pedirDocumentosPortal ? 'voltaram a ser pedidos ao cliente' : 'ficaram como "recebido fora do portal"'}.`
           : ' Nenhuma rotina em aberto precisou de ajuste.'
         : '';
-      toast('sucesso', base + complemento + documentos);
+      const rotinas = r?.rotinasCriadas?.length ? ` Rotinas criadas: ${r.rotinasCriadas.join(', ')}.` : empresa && empresa.regime !== f.regime ? ' A tributação mudou: confira as rotinas na aba "Rotinas e documentos".' : '';
+      toast('sucesso', base + complemento + documentos + rotinas);
       qc.invalidateQueries({ queryKey: ['interno'] });
       aoFechar();
     },
@@ -793,7 +809,14 @@ export function FormEmpresa({ empresa, aoFechar }: { empresa?: EmpresaInterna; a
         <Campo rotulo="Razão social" value={f.razaoSocial} onChange={s('razaoSocial')} obrigatorio />
         <Campo rotulo="Nome fantasia" value={f.nomeFantasia} onChange={s('nomeFantasia')} />
         <Campo rotulo="CNPJ" value={f.cnpj} onChange={s('cnpj')} erro={f.cnpj.length >= 18 && !cnpjOk ? 'CNPJ inválido' : null} obrigatorio />
-        <CampoSelect rotulo="Regime tributário" value={f.regime} onChange={s('regime')}>
+        <CampoSelect
+          rotulo="Regime tributário"
+          value={f.regime}
+          onChange={(e) => {
+            s('regime')(e);
+            setTributacao({});
+          }}
+        >
           {REGIMES.map((r) => (
             <option key={r} value={r}>
               {ROTULO_REGIME[r]}
@@ -873,6 +896,12 @@ export function FormEmpresa({ empresa, aoFechar }: { empresa?: EmpresaInterna; a
             </div>
           )}
         </fieldset>
+        {!empresa && (
+          <fieldset className="rounded-lg border border-borda p-3 sm:col-span-2">
+            <legend className="px-1 text-sm font-medium text-texto">Rotinas da tributação</legend>
+            <EscolhaDaTributacao regime={f.regime} valor={tributacao} aoMudar={setTributacao} />
+          </fieldset>
+        )}
         <fieldset className="rounded-lg border border-borda p-3 sm:col-span-2" data-testid="pedir-documentos-portal">
           <legend className="px-1 text-sm font-medium text-texto">Documentos do cliente</legend>
           <Checkbox

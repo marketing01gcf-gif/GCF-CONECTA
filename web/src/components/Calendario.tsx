@@ -3,14 +3,13 @@ import { Link } from 'react-router-dom';
 import { CalendarDays, ChevronLeft, ChevronRight, List, TriangleAlert, X } from 'lucide-react';
 import { ROTULO_ORIGEM_DATA_RECOMENDADA, type AlertaVencimento } from '@shared/dominio';
 import { ROTULO_ETAPA, type Etapa } from '@shared/etapa';
-import { ROTULO_ETAPA_DO_CLIENTE, type EtapaDoCliente } from '@shared/etapaCliente';
 import { siglaGrupo, type GrupoComNumero } from '@shared/grupo';
 import { formatarData, formatarMoeda } from '../lib/formato';
 import { useCelular } from '../lib/useCelular';
 import { useCelularDaEquipe } from '../lib/celularDaEquipe';
 import { AreaRolagemHorizontal, Badge, Botao, cx, Dica, EstadoVazio, Gaveta } from './ui';
 import { MarcaGrupo } from './grupo';
-import { BadgeAtrasada, BadgeEtapa, BadgeEtapaDoCliente } from './status';
+import { BadgeAtrasada, BadgeEtapa } from './status';
 import { BotaoVerMais } from './verMais';
 import { SERIE } from '../lib/tema';
 
@@ -113,7 +112,7 @@ function SinalAlertaDoDia({ eventos }: { eventos: EventoCalendario[] }) {
 
 const DIAS_NA_LISTA_CURTA = 5;
 const DIAS_SEMANA = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
-const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+export const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 
 const iso = (d: Date) => `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
 
@@ -122,7 +121,7 @@ const textoCurto = (e: EventoCalendario) =>
   e.empresa ? `${TIPOS_EVENTO[e.tipo].curto}: ${e.empresa.grupo?.numero ? `${siglaGrupo(e.empresa.grupo)} · ` : ''}${e.empresa.razaoSocial}` : e.titulo;
 
 /** Uma linha da visão "Lista" do mês: tipo, empresa e rotina, valor, etapa e alertas. */
-function LinhaEvento({ e, linkDoEvento, etapaDoCliente }: { e: EventoCalendario; linkDoEvento: (e: EventoCalendario) => string; etapaDoCliente?: boolean }) {
+function LinhaEvento({ e, linkDoEvento }: { e: EventoCalendario; linkDoEvento: (e: EventoCalendario) => string }) {
   return (
     <>
       <Marcador tipo={e.tipo} tamanho="md" atraso={!!e.atraso} />
@@ -133,7 +132,7 @@ function LinhaEvento({ e, linkDoEvento, etapaDoCliente }: { e: EventoCalendario;
         {e.titulo}
       </Link>
       {e.valorCentavos != null && <span className="text-xs text-texto-secundario">{formatarMoeda(e.valorCentavos)}</span>}
-      {etapaDoCliente ? <BadgeEtapaDoCliente etapa={e.etapa} /> : <BadgeEtapa etapa={e.etapa} />}
+      <BadgeEtapa etapa={e.etapa} />
       {e.tipo === 'DATA_RECOMENDADA' && e.origem && <span className="text-xs text-texto-secundario">({ROTULO_ORIGEM_DATA_RECOMENDADA[e.origem]})</span>}
       {e.naoAtendida && <Badge cor="ambar">Preferência não atendida</Badge>}
       <BadgeAtrasada motivo={e.atraso} />
@@ -155,18 +154,18 @@ const GRUPOS_DO_DIA: { tipo: EventoCalendario['tipo']; titulo: string }[] = [
 ];
 
 /** A situação num texto só, o que mais importa primeiro: atraso, preferência não atendida ou a etapa. */
-function situacaoCurta(e: EventoCalendario, etapaDoCliente?: boolean): { texto: string; atrasada?: boolean } | null {
+function situacaoCurta(e: EventoCalendario): { texto: string; atrasada?: boolean } | null {
   if (e.atraso) return { texto: e.atraso === 'CLIENTE' ? 'Atrasada (documentação)' : 'Atrasada', atrasada: true };
   if (e.naoAtendida) return { texto: 'Preferência não atendida' };
   // No prazo de documentos do cliente, o próprio título já diz "Enviar…"
   if (!e.etapa || e.tipo === 'PRAZO_DOCUMENTOS') return null;
   // "Documento pronto (aguardando envio)" → "Documento pronto": na linha compacta vai só o essencial
-  return { texto: ((etapaDoCliente ? ROTULO_ETAPA_DO_CLIENTE[e.etapa as EtapaDoCliente] : ROTULO_ETAPA[e.etapa as Etapa]) ?? e.etapa).replace(/ \(.+\)$/, '') };
+  return { texto: (ROTULO_ETAPA[e.etapa as Etapa] ?? e.etapa).replace(/ \(.+\)$/, '') };
 }
 
 /** Uma linha por evento, no estilo das linhas do próprio dia: marcador, tipo curto, empresa e rotina (sem cortar) e a situação discreta. */
-function EventoDoDia({ e, linkDoEvento, etapaDoCliente, comAlerta, testid = 'evento-do-dia' }: { e: EventoCalendario; linkDoEvento: (e: EventoCalendario) => string; etapaDoCliente?: boolean; comAlerta: boolean; testid?: string }) {
-  const situacao = situacaoCurta(e, etapaDoCliente);
+function EventoDoDia({ e, linkDoEvento, comAlerta, testid = 'evento-do-dia' }: { e: EventoCalendario; linkDoEvento: (e: EventoCalendario) => string; comAlerta: boolean; testid?: string }) {
+  const situacao = situacaoCurta(e);
   const complemento = [e.valorCentavos != null && formatarMoeda(e.valorCentavos), e.tipo === 'DATA_RECOMENDADA' && e.origem && ROTULO_ORIGEM_DATA_RECOMENDADA[e.origem]].filter(Boolean);
   return (
     // A linha inteira abre a rotina (o link se estende até as bordas dela); só o ⚠ fica por cima
@@ -204,7 +203,7 @@ function EventoDoDia({ e, linkDoEvento, etapaDoCliente, comAlerta, testid = 'eve
 }
 
 /** Conteúdo do dia aberto, igual no cartão (computador e tablet) e na folha (celular): data, "Fechar" e os eventos por tipo. */
-function ConteudoDoDia({ rotulo, eventos, linkDoEvento, etapaDoCliente, aoFechar }: { rotulo: string; eventos: EventoCalendario[]; linkDoEvento: (e: EventoCalendario) => string; etapaDoCliente?: boolean; aoFechar: () => void }) {
+function ConteudoDoDia({ rotulo, eventos, linkDoEvento, aoFechar }: { rotulo: string; eventos: EventoCalendario[]; linkDoEvento: (e: EventoCalendario) => string; aoFechar: () => void }) {
   return (
     <>
       <div className="flex shrink-0 items-center justify-between gap-2 border-b border-borda py-1 pr-1.5 pl-3">
@@ -232,7 +231,7 @@ function ConteudoDoDia({ rotulo, eventos, linkDoEvento, etapaDoCliente, aoFechar
               </div>
               <ul className="mt-0.5">
                 {doGrupo.map((e, i) => (
-                  <EventoDoDia key={`${e.rotinaId}-${e.tipo}-${i}`} e={e} linkDoEvento={linkDoEvento} etapaDoCliente={etapaDoCliente} comAlerta={!alertaDoGrupo && !!e.alerta} />
+                  <EventoDoDia key={`${e.rotinaId}-${e.tipo}-${i}`} e={e} linkDoEvento={linkDoEvento} comAlerta={!alertaDoGrupo && !!e.alerta} />
                 ))}
               </ul>
             </section>
@@ -351,7 +350,6 @@ export function Calendario({
   carregando,
   tiposVisiveis,
   extraCabecalho,
-  etapaDoCliente,
   listaCurta = false,
 }: {
   ano: number;
@@ -363,8 +361,6 @@ export function Calendario({
   carregando?: boolean;
   tiposVisiveis: EventoCalendario['tipo'][];
   extraCabecalho?: ReactNode;
-  /** Mostra o passo do cliente ("Enviar documentos", "Escritório trabalhando"...) em vez da etapa real interna */
-  etapaDoCliente?: boolean;
   /** D305 — lista da gestão: só os próximos dias com eventos; o mês inteiro abre no botão */
   listaCurta?: boolean;
 }) {
@@ -418,7 +414,7 @@ export function Calendario({
   useEffect(() => setDiaAberto(null), [ano, mes, visao]);
   const eventosDoDia = (diaAberto && porDia.get(diaAberto)) || [];
   const rotuloDoDia = (k: string) => `${Number(k.slice(8, 10))} de ${MESES[Number(k.slice(5, 7)) - 1].toLowerCase()}`;
-  const conteudoDoDia = diaAberto && eventosDoDia.length > 0 && <ConteudoDoDia rotulo={rotuloDoDia(diaAberto)} eventos={eventosDoDia} linkDoEvento={linkDoEvento} etapaDoCliente={etapaDoCliente} aoFechar={fecharDia} />;
+  const conteudoDoDia = diaAberto && eventosDoDia.length > 0 && <ConteudoDoDia rotulo={rotuloDoDia(diaAberto)} eventos={eventosDoDia} linkDoEvento={linkDoEvento} aoFechar={fecharDia} />;
   // D338 / D341 — celular da equipe (o cliente não muda): legenda recolhida e uma linha por evento na lista
   const celularDaEquipe = useCelularDaEquipe();
   const legenda = (
@@ -460,11 +456,11 @@ export function Calendario({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {extraCabecalho}
-          <div className="inline-flex rounded-lg border border-borda p-0.5" role="group" aria-label="Visualização">
-            <button type="button" aria-pressed={visao === 'mes'} onClick={() => setVisao('mes')} className={cx('inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium', visao === 'mes' ? 'bg-destaque text-sobre-destaque' : 'text-texto-secundario')}>
+          <div className="abas-segmentadas inline-flex gap-0.5 p-1" role="group" aria-label="Visualização">
+            <button type="button" aria-pressed={visao === 'mes'} onClick={() => setVisao('mes')} className="aba-segmentada inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium">
               <CalendarDays className="h-3.5 w-3.5" /> Mês
             </button>
-            <button type="button" aria-pressed={visao === 'lista'} onClick={() => setVisao('lista')} className={cx('inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium', visao === 'lista' ? 'bg-destaque text-sobre-destaque' : 'text-texto-secundario')}>
+            <button type="button" aria-pressed={visao === 'lista'} onClick={() => setVisao('lista')} className="aba-segmentada inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium">
               <List className="h-3.5 w-3.5" /> Lista
             </button>
           </div>
@@ -569,14 +565,14 @@ export function Calendario({
                 {celularDaEquipe ? (
                   <ul>
                     {porDia.get(dia)!.map((e, i) => (
-                      <EventoDoDia key={`${e.rotinaId}-${e.tipo}-${i}`} e={e} linkDoEvento={linkDoEvento} etapaDoCliente={etapaDoCliente} comAlerta={!!e.alerta} testid="evento-calendario" />
+                      <EventoDoDia key={`${e.rotinaId}-${e.tipo}-${i}`} e={e} linkDoEvento={linkDoEvento} comAlerta={!!e.alerta} testid="evento-calendario" />
                     ))}
                   </ul>
                 ) : (
                   <ul className="space-y-1">
                     {porDia.get(dia)!.map((e, i) => (
                       <li key={`${e.rotinaId}-${e.tipo}-${i}`} className="flex flex-wrap items-center gap-2 text-sm" data-testid="evento-calendario">
-                        <LinhaEvento e={e} linkDoEvento={linkDoEvento} etapaDoCliente={etapaDoCliente} />
+                        <LinhaEvento e={e} linkDoEvento={linkDoEvento} />
                       </li>
                     ))}
                   </ul>

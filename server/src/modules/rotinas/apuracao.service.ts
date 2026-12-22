@@ -5,6 +5,7 @@ import { erro } from '../../lib/erros';
 import { comTrava } from '../../lib/trava';
 import { ocultarCnpj } from '../../../../shared/cnpj';
 import { rotuloCompetencia } from '../../../../shared/dominio';
+import { CODIGO_PARCELAMENTO, ehDoTipo } from '../../../../shared/documentosApuracao';
 import {
   ETAPAS_APURACAO,
   ROTULO_ETAPA_APURACAO,
@@ -17,6 +18,7 @@ import {
   type FiltroEtapaApuracao,
   type LinhaDoTempoApuracao,
 } from '../../../../shared/apuracao';
+import { ETAPAS_CHECKLIST, ETAPA_NA_ROTINA } from '../../../../shared/checklistEmpresa';
 import { auditar } from '../auditoria/auditoria.service';
 import { lerDocumento, type LeituraDocumento } from '../lotes/leituraDocumento';
 import { lerConteudoGuardado } from '../lotes/lotes.service';
@@ -53,8 +55,11 @@ async function leituraDoArquivo(a: { id: string; nomeOriginal: string; chaveArma
   return leitura;
 }
 
-/** Confere um arquivo com a rotina: o CNPJ da empresa e o mês de apuração. Função pura (os motivos saem sem CNPJ inteiro). */
-export function conferirComRotina(leitura: LeituraDocumento | null, rotina: { cnpj: string; ano: number; mes: number }): Pick<ArquivoConferido, 'situacao' | 'motivos'> {
+/**
+ * Confere um arquivo com a rotina: o CNPJ da empresa e o mês de apuração. Função pura (os motivos saem sem CNPJ inteiro).
+ * `semMes` (D411): o termo e o extrato do parcelamento falam do parcelamento inteiro. Só o CNPJ é conferido, e eles sozinhos não concluem.
+ */
+export function conferirComRotina(leitura: LeituraDocumento | null, rotina: { cnpj: string; ano: number; mes: number }, { semMes = false } = {}): Pick<ArquivoConferido, 'situacao' | 'motivos'> {
   if (!leitura) return { situacao: 'NAO_LIDO', motivos: ['o arquivo não pôde ser aberto'] };
   if (!leitura.textoDisponivel) return { situacao: 'NAO_LIDO', motivos: ['não dá para ler o conteúdo: só PDF com texto é conferido (imagem, PDF escaneado e planilha não)'] };
   const contradicoes: string[] = [];
@@ -65,11 +70,24 @@ export function conferirComRotina(leitura: LeituraDocumento | null, rotina: { cn
   } else if (!leitura.cnpjsBasicos.includes(rotina.cnpj.slice(0, 8))) faltas.push('não encontramos o CNPJ no documento');
 
   const periodo = leitura.periodo ?? leitura.periodoDaGuia ?? null;
-  if (!periodo) faltas.push('não encontramos o mês de apuração no documento');
+  if (semMes) faltas.push('vale para o parcelamento inteiro: só o CNPJ é conferido');
+  else if (!periodo) faltas.push('não encontramos o mês de apuração no documento');
   else if (periodo.ano !== rotina.ano || periodo.mes !== rotina.mes) contradicoes.push(`é de ${rotuloCompetencia(periodo)}, e a rotina é de ${rotuloCompetencia(rotina)}`);
 
   if (contradicoes.length) return { situacao: 'NAO_CONFERE', motivos: contradicoes };
   return faltas.length ? { situacao: 'INCOMPLETO', motivos: faltas } : { situacao: 'CONFERE', motivos: [] };
+}
+
+/**
+ * D521 — lê o documento que a pessoa acabou de escolher, para preencher a janela. Nada é gravado. O CNPJ de outra empresa só
+ * avisa aqui: quem bloqueia é a publicação.
+ */
+export async function lerParaAnexar(req: Request, rotinaId: string, arquivo: { conteudo: Buffer; extensao: string }) {
+  await exigirOperacao(req, rotinaId);
+  const r = await prisma.rotinaCompetencia.findUniqueOrThrow({ where: { id: rotinaId }, select: { empresa: { select: { cnpj: true } }, competencia: { select: { ano: true, mes: true } } } });
+  const leitura = await lerDocumento(arquivo.conteudo, arquivo.extensao);
+  const { situacao, motivos } = conferirComRotina(leitura, { cnpj: r.empresa.cnpj, ...r.competencia }, { semMes: leitura.documento !== 'GUIA' });
+  return { vencimento: leitura.vencimento, valorCentavos: leitura.valorCentavos, documento: leitura.documento ?? null, avisos: situacao === 'NAO_CONFERE' ? motivos : [] };
 }
 
 /** D503 — conclui com pelo menos um arquivo conferido (CNPJ e mês) e nenhum que contradiga a rotina. */
@@ -84,14 +102,17 @@ export function resultadoDaConferencia(arquivos: ArquivoConferido[]): Conferenci
 
 /** Lê os arquivos das entregas que valem (canceladas e substituídas ficam de fora) e confere com a rotina. */
 async function conferirArquivosDaRotina(rotinaId: string): Promise<ConferenciaArquivos> {
-  const rotina = await prisma.rotinaCompetencia.findUniqueOrThrow({ where: { id: rotinaId }, select: { empresa: { select: { cnpj: true } }, competencia: { select: { ano: true, mes: true } } } });
+  const rotina = await prisma.rotinaCompetencia.findUniqueOrThrow({ where: { id: rotinaId }, select: { empresa: { select: { cnpj: true } }, competencia: { select: { ano: true, mes: true } }, tipoRotina: { select: { codigo: true } } } });
   const arquivos = await prisma.arquivo.findMany({
     where: { removidoEm: null, entrega: { rotinaCompetenciaId: rotinaId, canceladaEm: null, substituidaEm: null } },
-    select: { id: true, nomeOriginal: true, chaveArmazenamento: true },
+    select: { id: true, nomeOriginal: true, chaveArmazenamento: true, entrega: { select: { tipo: true, tipoNome: true, titulo: true } } },
     orderBy: { criadoEm: 'asc' },
   });
   const conferidos: ArquivoConferido[] = [];
-  for (const a of arquivos) conferidos.push({ id: a.id, nome: a.nomeOriginal, ...conferirComRotina(await leituraDoArquivo(a), { cnpj: rotina.empresa.cnpj, ...rotina.competencia }) });
+  for (const a of arquivos) {
+    const semMes = rotina.tipoRotina.codigo === CODIGO_PARCELAMENTO && !!a.entrega && (ehDoTipo('TERMO', a.entrega) || ehDoTipo('EXTRATO', a.entrega));
+    conferidos.push({ id: a.id, nome: a.nomeOriginal, ...conferirComRotina(await leituraDoArquivo(a), { cnpj: rotina.empresa.cnpj, ...rotina.competencia }, { semMes }) });
+  }
   return resultadoDaConferencia(conferidos);
 }
 
@@ -180,6 +201,8 @@ export async function desfazerEtapa(req: Request, rotinaId: string, etapa: Etapa
     await prisma.$transaction(async (tx) => {
       const r = await tx.rotinaCompetencia.updateMany({ where: { id: rotinaId, etapasApuracao: feitas }, data: { etapasApuracao: feitas - 1 } });
       if (r.count === 0) throw erro.conflito('A linha do tempo mudou agora há pouco. Atualize a página e tente de novo.');
+      // D512 — a empresa deixa de ter o passo feito enquanto esta rotina não o fizer de novo
+      await tx.checklistEmpresa.deleteMany({ where: { empresaId: rc.empresaId, competenciaId: rc.competenciaId, etapa: { in: ETAPAS_CHECKLIST.filter((p) => ETAPA_NA_ROTINA[p] === etapa) } } });
       await tx.etapaApuracao.updateMany({ where: { rotinaCompetenciaId: rotinaId, etapa, desfeitaEm: null }, data: { desfeitaEm: new Date(), desfeitaPorId: req.auth!.usuario.id, motivoDesfazer: motivo } });
       await auditar(
         {

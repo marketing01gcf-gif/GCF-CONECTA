@@ -80,28 +80,27 @@ test.describe('Gestor — telas simplificadas', () => {
       '/interno/importar?aba=demandas',
       '/interno/importar?aba=sem-movimento',
       '/interno/importar?aba=empresas',
-      '/interno/divergencias',
       '/interno/conferencia?aba=guias',
       '/interno/conferencia?aba=documentos',
     ]);
   });
 
-  test('Gestão: 6 indicadores no topo, "Pendências da equipe" e o resto em "Ver mais", que abre, fecha e fica guardado', async ({ page }) => {
+  test('Gestão: 5 indicadores no topo, "Pendências da equipe" e o resto em "Ver mais", que abre, fecha e fica guardado', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await entrar(page, GESTOR);
     await page.goto('/interno/gestao');
     const faixa = page.getByTestId('faixa-vencimentos');
-    const indicadores = ['contador-ATRASADAS', 'contador-HOJE', 'contador-PROXIMOS_3', 'indicador-divergencias', 'indicador-conferencia', 'indicador-concluidas'];
+    const indicadores = ['contador-ATRASADAS', 'contador-HOJE', 'contador-PROXIMOS_3', 'indicador-conferencia', 'indicador-concluidas'];
     for (const id of indicadores) await expect(faixa.getByTestId(id)).toBeInViewport({ ratio: 1 }); // sem rolar a página
     await expect(faixa.getByTestId('valor-contador')).toHaveCount(indicadores.length);
-    // D339 (muda a D322): para a Gestora os dois abrem o Painel só para consulta; para o Administrador continuam abrindo a
+    // D339 (muda a D322): para a Gestora ele abre o Painel só para consulta; para o Administrador continua abrindo a
     // tela que resolve (e2e/42). O clique e o número batendo com a lista estão no roteiro 51.
-    for (const id of ['indicador-divergencias', 'indicador-conferencia']) await expect(faixa.getByTestId(id)).toHaveAttribute('href', /^\/interno\/painel\?/);
+    for (const id of ['indicador-conferencia']) await expect(faixa.getByTestId(id)).toHaveAttribute('href', /^\/interno\/painel\?/);
 
     await expect(page.getByRole('heading', { name: 'Pendências da equipe' })).toBeVisible();
     const verMais = page.getByTestId('visao-gestao');
     await expect(verMais.getByRole('heading', { name: 'Ver mais', exact: true })).toBeVisible();
-    for (const secao of ['Reconciliação da competência', 'Carteiras dos fiscais', 'Empresas por situação', 'Perto da data recomendada', 'Guias vencidas sem informação de pagamento', 'Divergências por tipo', 'Grupos com responsabilidade dividida']) {
+    for (const secao of ['Reconciliação da competência', 'Carteiras dos fiscais', 'Empresas por situação', 'Perto da data recomendada', 'Guias vencidas sem informação de pagamento', 'Grupos com responsabilidade dividida']) {
       await expect(verMais.getByRole('button', { name: new RegExp(`^${secao}`) })).toHaveAttribute('aria-expanded', 'false');
     }
     await print(page, '342-gestor-gestao-390');
@@ -215,7 +214,7 @@ test.describe('Gestor — telas simplificadas', () => {
     await page.reload();
     await expect(page.getByLabel('Rotina', { exact: true }).locator('option:checked')).toHaveText('Simples Nacional / DAS');
 
-    // Análise de documentos e Divergências: Administrador (D320)
+    // Análise de documentos e Conferência: Administrador (D320)
     await page.context().clearCookies();
     await entrar(page, ADMIN);
     await page.goto('/interno/documentos');
@@ -223,7 +222,7 @@ test.describe('Gestor — telas simplificadas', () => {
     await expect(page).toHaveURL(/competencia=2026-11/);
     await buscarEmpresa(page, 'Beta');
     await expect(page).toHaveURL(/busca=Beta/);
-    await page.goto('/interno/divergencias');
+    await page.goto('/interno/conferencia?aba=documentos');
     await escolherResponsavel(page, 'Bruno Fiscal');
     await expect(page).toHaveURL(/responsavelId=/);
   });
@@ -235,26 +234,27 @@ test.describe('Gestor — telas simplificadas', () => {
       for (const endereco of telas) {
         await page.goto(endereco);
         await esperarTela(page);
-        expect(await page.evaluate<string>('getComputedStyle(document.body).backgroundColor'), endereco).toBe('rgb(230, 237, 245)'); // D332: #e6edf5
+        expect(await page.evaluate<string>('getComputedStyle(document.body).backgroundColor'), endereco).toBe('rgb(245, 246, 248)'); // D523: #f5f6f8
       }
     };
     await entrar(page, ADMIN);
-    await fundoTingido(['/interno/documentos', '/interno/importar?aba=documentos', '/interno/divergencias']);
+    await fundoTingido(['/interno/documentos', '/interno/importar?aba=documentos']);
     await page.context().clearCookies();
     await entrar(page, GESTOR);
     await fundoTingido(['/interno/gestao', '/interno/painel', '/interno/empresas', '/notificacoes', '/interno/indicadores', `/interno/rotinas/${rotinaId}`, `/interno/empresas/${empresaId}`]);
     await page.goto('/interno/empresas');
     const cabecalho = page.getByTestId('lista-empresas').locator('thead th').first();
-    await expect(cabecalho).toHaveCSS('background-color', 'rgb(220, 227, 237)'); // D326: #dce3ed
+    await expect(cabecalho).toHaveCSS('background-color', 'rgb(247, 248, 250)'); // D523: #f7f8fa
     await print(page, '348-gestor-empresas-tema-claro');
   });
 
-  test('Fiscal: as telas continuam as de antes (sem "Ver mais", com os 10 cartões)', async ({ page }) => {
+  test('Fiscal: sem "Ver mais"; os filtros numa linha só, sem os cartões de situação (D515)', async ({ page }) => {
     await entrar(page, 'fiscal1@gcf.local');
     await page.goto('/interno/painel?competencia=2026-11');
     await expect(page.locator('[data-area="gestao"]')).toHaveCount(0);
-    await expect(page.getByTestId('cartoes-painel').locator('button[aria-pressed]')).toHaveCount(10);
-    await expect(page.getByTestId('botao-filtros')).toHaveText(/^Filtros/);
+    await expect(page.getByTestId('filtros-atividades').getByRole('combobox', { name: 'Situação' })).toBeVisible();
+    await expect(page.getByTestId('cartoes-painel')).toHaveCount(0);
+    await expect(page.getByTestId('botao-filtros')).toHaveCount(0);
     await page.goto('/interno/empresas');
     // D328: a lista de empresas é a mesma para todos os perfis; as inscrições aparecem ao abrir a linha
     for (const coluna of ['Empresa', 'Situação', 'Responsável', 'Próximo vencimento']) await expect(page.getByRole('columnheader', { name: coluna, exact: true })).toBeVisible();
@@ -264,7 +264,7 @@ test.describe('Gestor — telas simplificadas', () => {
       const r = await page.request.get('/api/interno/painel?competencia=2026-11&porPagina=1');
       return { rotinaId: ((await r.json()) as { itens: { id: string }[] }).itens[0].id };
     })();
-    for (const endereco of [`/interno/rotinas/${rotinaId}`, '/interno/divergencias', '/interno/conferencia', '/interno/documentos', '/interno/calendario', '/notificacoes']) {
+    for (const endereco of [`/interno/rotinas/${rotinaId}`, '/interno/conferencia', '/interno/documentos', '/interno/calendario', '/notificacoes']) {
       await page.goto(endereco);
       await esperarTela(page);
       await expect(page.locator('[data-testid^="ver-mais-"]'), endereco).toHaveCount(0);

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { entrar } from './apoio';
+import { apiComo, entrar } from './apoio';
 
 /**
  * Ajustes visuais de 10/12 (D279–D281): prints ANTES e DEPOIS de
@@ -28,8 +28,25 @@ async function comTema(page: Page, tema: 'escuro' | 'claro') {
   await page.addInitScript(`try { localStorage.setItem('gcf:tema', '${tema}') } catch (e) {}`);
 }
 
+/** O cliente manda um documento: a fiscal da carteira tem ao menos um aviso não lido, seja qual for a ordem dos roteiros. */
+async function garantirAvisoNaoLido() {
+  const cliente = await apiComo('responsavel@alfa.local');
+  const me = (await (await cliente.get('/api/auth/me')).json()) as { empresas: { id: string; razaoSocial: string }[] };
+  const alfa = me.empresas.find((e) => e.razaoSocial.startsWith('Empresa Alfa'))!;
+  const central = (await (await cliente.get(`/api/cliente/empresas/${alfa.id}/documentos`)).json()) as { rotinas: { id: string }[] };
+  const { csrfToken } = (await (await cliente.get('/api/auth/csrf')).json()) as { csrfToken: string };
+  const pdf = Buffer.from(`%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n%roteiro-32-${Date.now()}`);
+  const r = await cliente.post(`/api/cliente/empresas/${alfa.id}/documentos/avulso`, {
+    headers: { 'X-CSRF-Token': csrfToken },
+    multipart: { rotinaCompetenciaId: central.rotinas[0].id, descricao: 'Documento do roteiro 32', arquivo: { name: 'documento-32.pdf', mimeType: 'application/pdf', buffer: pdf } },
+  });
+  expect(r.status(), await r.text()).toBe(201);
+  await cliente.dispose();
+}
+
 test.describe('Ajustes visuais: prints antes e depois', () => {
   test('janela de notificações da equipe e página "Ver todas"', async ({ page }) => {
+    await garantirAvisoNaoLido();
     await comTema(page, 'escuro');
     await entrar(page, 'fiscal1@gcf.local', { avisosAoEntrar: true });
     const janela = page.getByRole('dialog').filter({ has: page.getByTestId('avisos-ao-entrar') });
@@ -51,7 +68,7 @@ test.describe('Ajustes visuais: prints antes e depois', () => {
       const abrir = page.getByTestId('abrir-empresa').first();
       await expect(abrir).toBeVisible();
       await abrir.click();
-      await expect(abrir).toHaveAttribute('aria-expanded', 'true');
+      await expect(page.getByTestId('janela-empresa').getByTestId('checklist-empresa')).toBeVisible(); // D519
       await printTela(page, `3-minhas-atividades-empresa-aberta-${tema}`);
     });
   }

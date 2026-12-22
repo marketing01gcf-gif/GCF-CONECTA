@@ -8,7 +8,6 @@ import { auditar } from '../auditoria/auditoria.service';
 import { gravarArquivo } from '../arquivos/arquivos.service';
 import type { ArquivoValidado } from '../arquivos/upload';
 import { notificar, usuariosClienteComCapacidade } from '../notificacoes/notificacoes.service';
-import { reavaliarRotinas } from '../divergencias/divergencias.service';
 import { exigirOperacao, carregarRotinaInterna } from '../rotinas/execucao.service';
 import { filtroCarteiraRotina } from '../rotinas/painel.service';
 import { emitir } from '../../lib/eventos';
@@ -21,11 +20,12 @@ import { MENSAGEM_COMPROVANTE_OBRIGATORIO, MENSAGEM_GUIA_COM_PAGAMENTO, guiaComP
  *
  * Cliente (capability 'pagamento.informar'): informa a data COM o comprovante (D348: obrigatório) e pode trocar o comprovante depois.
  * Equipe ('pagamento.conferir', Fiscal só na carteira): confere o comprovante, confirma (só com comprovante, D348) ou recusa (com motivo).
- * Guia vencida sem pagamento informado: download BLOQUEADO para o cliente (422 GUIA_VENCIDA) e "Solicitar nova guia".
+ * Guia vencida sem pagamento informado (D520): sai da página do cliente (422 GUIA_VENCIDA no arquivo) e volta para o fiscal
+ * reenviar com juros e novo vencimento. O ciclo se repete até o pagamento.
  */
 
 export { guiaVencida, bloqueioDownloadCliente, paraEtapa, type GuiaParaRegras } from './pagamentos.regras';
-import { bloqueioDownloadCliente } from './pagamentos.regras';
+import { bloqueioDownloadCliente, filtroGuiaParaReenviar, guiaRecolhida } from './pagamentos.regras';
 
 const nomeRotina = (r: { tipoRotina: { nome: string }; rotinaEmpresa: { descricao: string | null }; competencia: { ano: number; mes: number } }) =>
   `${r.rotinaEmpresa.descricao ? `${r.tipoRotina.nome} — ${r.rotinaEmpresa.descricao}` : r.tipoRotina.nome} ${rotuloCompetencia(r.competencia)}`;
@@ -75,7 +75,6 @@ export async function informarPagamento(req: Request, empresaId: string, entrega
     await auditar({ req, acao: 'pagamento.informado', entidade: 'Entrega', entidadeId: e.id, empresaId, depois: { dataPagamento, comprovante: comprovante?.nomeOriginal ?? null } }, tx);
   });
   emitir('pagamento.informado', { entregaId: e.id, rotinaId: e.rotinaCompetenciaId, empresaId, comprovante: !!comprovante });
-  await reavaliarRotinas([e.rotinaCompetenciaId]);
   if (comprovante) await avisarComprovante(e, usuario.nome);
   return { status: para };
 }
@@ -166,7 +165,6 @@ export async function acaoEquipe(req: Request, entregaId: string, acao: AcaoEqui
     await auditar({ req, acao: `pagamento.${acao.toLowerCase()}`, entidade: 'Entrega', entidadeId: e.id, empresaId: e.empresaId, antes: { pagamentoStatus: e.pagamentoStatus }, depois: { pagamentoStatus: regra.para, motivo: texto || null } }, tx);
   });
   emitir('pagamento.atualizado', { entregaId: e.id, rotinaId: e.rotinaCompetenciaId, empresaId: e.empresaId, de: e.pagamentoStatus, para: regra.para });
-  await reavaliarRotinas([e.rotinaCompetenciaId]);
   if (acao === 'RECUSAR') {
     await notificar(await usuariosClienteComCapacidade(e.empresaId, 'pagamento.informar'), {
       tipo: 'PAGAMENTO_RECUSADO',
@@ -203,8 +201,12 @@ export async function validarGuiaSubstituivel(tx: Tx, rotinaId: string, entregaI
  * A guia antiga deixa de ser a válida (fica no histórico, nunca é apagada); pedidos de nova guia são atendidos.
  * D345 — gravação condicional: se o cliente informou o pagamento da antiga nesse meio-tempo, nada muda e a publicação
  * da nova é recusada (409), com o motivo.
+ * D520 — no lugar de uma guia vencida, a nova precisa de um vencimento que ainda não passou: sem ele, sumiria na hora.
  */
 export async function substituirGuia(tx: Tx, antigaId: string, novaId: string, usuarioId: string | null, req?: Request) {
+  const [vencida, nova] = await Promise.all([antigaId, novaId].map((id) => tx.entrega.findUniqueOrThrow({ where: { id }, select: { tipo: true, vencimento: true, pagamentoStatus: true, controlePagamento: true } })));
+  if (guiaRecolhida(vencida) && (!nova.vencimento || nova.vencimento.getTime() < hoje().getTime()))
+    throw erro.regra(`A guia anterior venceu em ${formatarData(vencida.vencimento)}. Informe o novo vencimento da guia, de hoje em diante.`, 'NOVO_VENCIMENTO');
   const r = await tx.entrega.updateMany({ where: { id: antigaId, substituidaEm: null, canceladaEm: null, pagamentoStatus: 'NAO_INFORMADO' }, data: { substituidaEm: new Date(), substituidaPorId: novaId } });
   if (r.count === 0) {
     const atual = await tx.entrega.findUnique({ where: { id: antigaId }, select: { tipo: true, titulo: true, pagamentoStatus: true, substituidaEm: true, canceladaEm: true } });
@@ -265,7 +267,7 @@ export async function encerrarPedido(req: Request, id: string, resposta: string)
  */
 export async function alertarGuiasVencidas(dataHoje: Date = hoje()) {
   const guias = await prisma.entrega.findMany({
-    where: { tipo: 'GUIA', controlePagamento: true, canceladaEm: null, substituidaEm: null, disponibilizadaEm: { not: null }, pagamentoStatus: 'NAO_INFORMADO', vencimento: { lt: dataHoje } },
+    where: filtroGuiaParaReenviar(dataHoje),
     include: incluirGuia,
   });
   const porUsuario = new Map<string, { usuarioId: string; linhas: string[]; cliente: boolean; empresaId?: string }>();
@@ -297,8 +299,8 @@ export async function alertarGuiasVencidas(dataHoje: Date = hoje()) {
       mensagem:
         linhas.slice(0, 20).join('\n') +
         (linhas.length > 20 ? `\n… e mais ${linhas.length - 20}.` : '') +
-        (cliente ? '\nSe já pagou, informe o pagamento no portal; se não, solicite uma nova guia ao escritório.' : '\nO cliente ainda não informou o pagamento.'),
-      link: cliente ? `/empresas/${empresaId}` : '/interno/divergencias?tipo=PAGAMENTO_NAO_INFORMADO',
+        (cliente ? '\nO escritório vai enviar outra guia, com juros e novo vencimento. Se já pagou, envie o comprovante no portal.' : '\nO cliente não informou o pagamento. Reenvie a guia com juros e o novo vencimento.'),
+      link: cliente ? `/empresas/${empresaId}` : '/interno/minha-carteira',
       empresaId: cliente ? (empresaId ?? null) : null,
       ...(cliente ? { capacidade: 'entrega.visualizar' as const } : {}),
     });

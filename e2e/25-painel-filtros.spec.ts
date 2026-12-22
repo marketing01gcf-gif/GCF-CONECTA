@@ -60,9 +60,9 @@ test.describe.serial('Painel: filtros escondíveis e sem repetição', () => {
     await expect(emUso.getByTestId('filtro-em-uso')).toHaveText(['Aguardando cliente']);
     // O cartão está à vista: não entra na contagem do botão; um filtro de dentro dele entra
     await expect(page.getByTestId('filtros-em-uso-contagem')).toHaveCount(0);
-    await page.goto('/interno/painel?competencia=2026-11&status=AGUARDANDO_CLIENTE&comDivergencia=true');
+    await page.goto('/interno/painel?competencia=2026-11&status=AGUARDANDO_CLIENTE&documentoNaoLocalizado=true');
     await expect(page.getByTestId('filtros-em-uso-contagem')).toHaveText('1');
-    await emUso.getByRole('button', { name: 'Remover filtro: Com divergência' }).click();
+    await emUso.getByRole('button', { name: 'Remover filtro: Documento não localizado' }).click();
     await expect(page.getByTestId('filtros-em-uso-contagem')).toHaveCount(0);
     await emUso.getByRole('button', { name: 'Remover filtro: Aguardando cliente' }).click();
     await expect(page).not.toHaveURL(/status=/);

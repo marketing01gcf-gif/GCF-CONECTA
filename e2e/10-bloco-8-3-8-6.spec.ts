@@ -15,7 +15,7 @@ import { abrirVerMais, entrar, print } from './apoio';
 interface Reconciliacao {
   tipoRotina: { id: string; nome: string; codigo: string };
   esperadas: number;
-  contagens: Record<'DIVERGENCIA' | 'AGUARDANDO_DOCUMENTO' | 'IDENTIFICADO' | 'SEM_EVIDENCIA' | 'NAO_CLASSIFICADA', number>;
+  contagens: Record<'AGUARDANDO_DOCUMENTO' | 'IDENTIFICADO' | 'SEM_EVIDENCIA' | 'NAO_CLASSIFICADA', number>;
   classificadas: number;
   fecha: boolean;
   naoClassificadas: { empresa: { id: string; razaoSocial: string } }[];
@@ -43,7 +43,7 @@ const csrf = async (page: Page) => ({ 'x-csrf-token': ((await (await page.reques
 /** Print só do bloco (para a revisão de perto). */
 const printBloco = (alvo: Locator, nome: string) => alvo.screenshot({ path: path.resolve(process.cwd(), 'e2e', 'prints', `${nome}.png`) });
 const blocoReconciliacao = (page: Page) => page.locator('section').filter({ has: page.getByTestId('reconciliacao') }).last();
-const CATEGORIAS = ['IDENTIFICADO', 'AGUARDANDO_DOCUMENTO', 'SEM_EVIDENCIA', 'DIVERGENCIA'] as const;
+const CATEGORIAS = ['IDENTIFICADO', 'AGUARDANDO_DOCUMENTO', 'SEM_EVIDENCIA'] as const;
 
 test.describe.serial('Blocos 8.3 + 8.6 — reconciliação da competência e documentos novos', () => {
   let tipoDas = '';
@@ -77,15 +77,15 @@ test.describe.serial('Blocos 8.3 + 8.6 — reconciliação da competência e doc
     await blocoReconciliacao(page).scrollIntoViewIfNeeded();
     await printBloco(blocoReconciliacao(page), '120b-gestor-reconciliacao-detalhe');
 
-    // Divergências → painel com o mesmo filtro (mesmas empresas)
-    await bloco.getByTestId('reconciliacao-DIVERGENCIA').click();
+    // Sem evidência → painel com o mesmo filtro (mesmas empresas)
+    await bloco.getByTestId('reconciliacao-SEM_EVIDENCIA').click();
     await expect(page).toHaveURL(/\/interno\/painel\?/);
-    await expect(page).toHaveURL(/reconciliacao=DIVERGENCIA/);
+    await expect(page).toHaveURL(/reconciliacao=SEM_EVIDENCIA/);
     await expect(page).toHaveURL(new RegExp(`tipoRotinaId=${tipoDas}`));
     const chip = page.getByTestId('filtro-reconciliacao');
-    await expect(chip).toContainText('Reconciliação da competência: Divergências · Simples Nacional / DAS');
-    const filtrado = await painelApi(page, `tipoRotinaId=${tipoDas}&reconciliacao=DIVERGENCIA&minhaCarteira=false`);
-    expect(new Set(filtrado.itens.map((i) => i.empresa.id)).size).toBe(r.contagens.DIVERGENCIA);
+    await expect(chip).toContainText('Reconciliação da competência: Sem evidência de apuração · Simples Nacional / DAS');
+    const filtrado = await painelApi(page, `tipoRotinaId=${tipoDas}&reconciliacao=SEM_EVIDENCIA&minhaCarteira=false`);
+    expect(new Set(filtrado.itens.map((i) => i.empresa.id)).size).toBe(r.contagens.SEM_EVIDENCIA);
     await expect(chip).toContainText(`${filtrado.total} rotina(s)`);
     // Painel agrupado: uma linha por empresa (o nome abre as rotinas dela)
     for (const i of filtrado.itens.slice(0, 5)) await expect(page.getByTestId('abrir-empresa').filter({ hasText: i.empresa.razaoSocial }).first()).toBeVisible();
@@ -104,14 +104,14 @@ test.describe.serial('Blocos 8.3 + 8.6 — reconciliação da competência e doc
   });
 
   test('administrador: o que não fecha aparece como "Não classificadas", com a lista das empresas', async ({ page }) => {
-    // D320: subir o lote e resolver a divergência são operação — o Gestor só vê a reconciliação (teste anterior)
+    // D320: subir o lote é operação — o Gestor só vê a reconciliação (teste anterior)
     await entrar(page, 'admin@gcf.local');
     const cabecalho = await csrf(page);
     const semEvidencia = await painelApi(page, `tipoRotinaId=${tipoDas}&reconciliacao=SEM_EVIDENCIA&minhaCarteira=false`);
     expect(semEvidencia.itens.length, 'o seed deve ter ao menos uma empresa sem evidência no Simples 11/2026').toBeGreaterThan(0);
     const alvo = semEvidencia.itens[0];
 
-    // Chega pelo lote um DAS de OUTRO período com o nome de 11/2026: documento incompatível, divergência aberta
+    // Chega pelo lote um DAS de OUTRO período com o nome de 11/2026: documento incompatível, que vai para a conferência
     const lote = await page.request.post('/api/interno/lotes', { headers: cabecalho, data: { nome: 'Reconciliação — teste e2e' } });
     expect(lote.ok()).toBeTruthy();
     const loteId = ((await lote.json()) as { id: string }).id;
@@ -123,16 +123,6 @@ test.describe.serial('Blocos 8.3 + 8.6 — reconciliação da competência e doc
     });
     expect(envio.ok()).toBeTruthy();
     expect((await page.request.post(`/api/interno/lotes/${loteId}/concluir`, { headers: cabecalho })).ok()).toBeTruthy();
-    const comDivergencia = await reconciliacao(page);
-    expect(comDivergencia.fecha).toBe(true); // ainda fecha: a empresa passou para "Divergências"
-
-    // A divergência é encerrada manualmente, mas o documento incompatível continua na conferência
-    const divs = await page.request.get(`/api/interno/divergencias?empresaId=${alvo.empresa.id}&tipo=DOCUMENTO_INCOMPATIVEL&minhaCarteira=false`);
-    const div = ((await divs.json()) as { itens: { id: string }[] }).itens[0];
-    expect(div, 'divergência de documento incompatível aberta').toBeTruthy();
-    const resolver = await page.request.post(`/api/interno/divergencias/${div.id}/resolver`, { headers: cabecalho, data: { conclusao: 'Conferido com o cliente; o documento segue na área de conferência.' } });
-    expect(resolver.ok()).toBeTruthy();
-
     const r = await reconciliacao(page);
     expect(r.fecha).toBe(false);
     expect(r.contagens.NAO_CLASSIFICADA).toBe(1);
@@ -147,7 +137,7 @@ test.describe.serial('Blocos 8.3 + 8.6 — reconciliação da competência e doc
     const item = page.getByTestId('nao-classificada');
     await expect(item).toHaveCount(1);
     await expect(item).toContainText(alvo.empresa.razaoSocial);
-    await expect(item).toContainText('Documento divergente sem divergência aberta: confira a área de conferência.');
+    await expect(item).toContainText('Documento que não confere com a rotina: veja a área de conferência.');
     await blocoReconciliacao(page).scrollIntoViewIfNeeded();
     await printBloco(blocoReconciliacao(page), '122-admin-reconciliacao-nao-classificadas');
 
@@ -200,13 +190,12 @@ test.describe.serial('Blocos 8.3 + 8.6 — reconciliação da competência e doc
     const cartao = page.getByTestId('rotina-cliente').filter({ has: page.getByRole('link', { name: dash.rotinas.find((r: { id: string }) => r.id === rotina11.id).nome, exact: true }) });
     for (const t of novos11) await expect(cartao.getByRole('listitem').filter({ hasText: t }).getByTestId('selo-novo')).toBeVisible();
 
-    // Documentos → aba "Guias do escritório" (os documentos novos aparecem no rótulo da aba)
+    // Documentos → "Enviados pela equipe" (os documentos novos aparecem no rótulo)
     await page.getByRole('navigation', { name: 'Menu principal' }).getByRole('link', { name: 'Documentos', exact: true }).click();
-    // A tela anterior (que também tem "Competência") fica à mostra enquanto a Central carrega: espera a Central
-    await expect(page.getByRole('heading', { name: 'Central de Documentos' })).toBeVisible();
+    await expect(page.getByTestId('guias-da-competencia')).toContainText(/\(\d+ novos?\)/);
+    await page.getByTestId('guias-da-competencia').click();
+    await expect(page.getByTestId('disponibilizados')).toBeVisible();
     await page.getByLabel('Competência').selectOption('2026-11');
-    await expect(page.getByTestId('aba-central-guias')).toContainText(/\(\d+ novos?\)/);
-    await page.getByTestId('aba-central-guias').click();
     await expect(page).toHaveURL(/aba=guias/);
     await expect(page).toHaveURL(/competencia=2026-11/);
     const secao = page.getByTestId('disponibilizados');
@@ -220,6 +209,7 @@ test.describe.serial('Blocos 8.3 + 8.6 — reconciliação da competência e doc
     await secao.getByTestId('disponibilizado').filter({ hasText: novos11[0] }).getByRole('link', { name: 'Ver rotina' }).click();
     const entregas = page.getByTestId('entrega-cliente');
     for (const t of novos11) await expect(entregas.filter({ hasText: t }).getByTestId('selo-novo')).toBeVisible();
+    const abertos = await entregas.getByTestId('selo-novo').count(); // a rotina pode ter outro documento novo além dos dois
     await print(page, '126-cliente-rotina-selo-nesta-visita');
     // ... e some na próxima
     await page.reload();
@@ -229,7 +219,7 @@ test.describe.serial('Blocos 8.3 + 8.6 — reconciliação da competência e doc
     // De volta ao Início: o contador diminuiu; o documento de outubro, ainda fechado, continua novo
     await page.getByRole('link', { name: 'Meu acompanhamento' }).first().click();
     await expect(page.getByRole('heading', { name: 'Meu Acompanhamento Fiscal' })).toBeVisible();
-    const restantes = total - 2;
+    const restantes = total - abertos;
     if (restantes > 0) await expect(page.getByTestId('contador-documentos-novos')).toHaveText(restantes === 1 ? '1 documento novo' : `${restantes} documentos novos`);
     else await expect(page.getByTestId('contador-documentos-novos')).toHaveCount(0);
     await print(page, '127-cliente-painel-depois-de-abrir');
@@ -245,7 +235,7 @@ test.describe.serial('Blocos 8.3 + 8.6 — reconciliação da competência e doc
     await expect(page.getByRole('heading', { name: 'Meu Acompanhamento Fiscal' })).toBeVisible();
     await expect(page.getByTestId('contador-documentos-novos')).toHaveCount(0);
     await page.goto(`/empresas/${empresaId}/documentos`);
-    await expect(page.getByRole('heading', { name: 'Central de Documentos' })).toBeVisible();
+    await expect(page.getByTestId('documentos-pedidos')).toBeVisible(); // D524: o Administrativo faz tudo pelo Início
     await expect(page.getByTestId('disponibilizados')).toHaveCount(0);
     expect((await page.request.get(`/api/cliente/empresas/${empresaId}/documentos/disponibilizados`)).status()).toBe(403);
   });

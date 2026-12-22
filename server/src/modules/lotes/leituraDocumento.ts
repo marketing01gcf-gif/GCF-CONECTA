@@ -31,6 +31,8 @@ export interface CamposLidos {
 }
 
 export interface LeituraDocumento extends CamposLidos {
+  /** D521 — que documento é, pelo título dele; null quando não dá para dizer */
+  documento?: 'GUIA' | 'RECIBO' | 'EXTRATO' | 'DECLARACAO' | null;
   textoDisponivel: boolean;
   paginas: number;
   erro?: string;
@@ -127,6 +129,13 @@ export function lerCampos(texto: string): CamposLidos {
     if (valorCentavos !== null) break;
   }
 
+  // Guias que não são o DAS usam outros nomes; em último caso, o valor que está no código de barras
+  if (valorCentavos === null) for (const trecho of [...aposRotulo(t, /Total\s+a\s+Recolher\s*:?/i, 80), ...aposRotulo(t, /Valor\s+a\s+(?:Pagar|Recolher)\s*:?/i, 80)]) {
+    valorCentavos = lerMoeda(trecho);
+    if (valorCentavos !== null) break;
+  }
+  valorCentavos ??= valorDoCodigoDeBarras(t);
+
   let numeroDocumento: string | null = null;
   for (const trecho of aposRotulo(t, /N[uú]mero\s+do\s+Documento\s*:?/i)) {
     const m = RE_NUMERO_DAS.exec(trecho) ?? RE_NUMERO_GENERICO.exec(trecho);
@@ -138,6 +147,49 @@ export function lerCampos(texto: string): CamposLidos {
   if (!numeroDocumento) numeroDocumento = RE_NUMERO_DAS.exec(t)?.[0] ?? null;
 
   return { cnpjs: [...cnpjs], cnpjsBasicos: [...basicos], periodo, periodoDaGuia: periodo ?? lerPeriodoDaGuia(t, vencimento), vencimento, valorCentavos, numeroDocumento };
+}
+
+/**
+ * D521 — valor no código de barras das guias de arrecadação (DAS, DARF, DAE, ISS): 48 números em 4 blocos de 11 mais o
+ * dígito de cada bloco. Só vale com os 4 dígitos certos e quando o código diz que traz o valor em reais (3º número 6 ou 8).
+ */
+export function valorDoCodigoDeBarras(t: string): number | null {
+  for (const m of t.matchAll(/(?<!\d)8(?:[ .-]*\d){47}(?!\d)/g)) {
+    const n = m[0].replace(/\D/g, '');
+    if (n[2] !== '6' && n[2] !== '8') continue;
+    const blocos = [0, 12, 24, 36].map((i) => n.slice(i, i + 12));
+    const digito = n[2] === '6' ? digitoModulo10 : digitoModulo11;
+    if (!blocos.every((b) => digito(b.slice(0, 11)) === Number(b[11]))) continue;
+    const valor = Number(blocos.map((b) => b.slice(0, 11)).join('').slice(4, 15));
+    if (valor > 0) return valor;
+  }
+  return null;
+}
+
+function digitoModulo10(bloco: string) {
+  const soma = [...bloco].reverse().reduce((s, c, i) => {
+    const v = Number(c) * (i % 2 === 0 ? 2 : 1);
+    return s + (v > 9 ? v - 9 : v);
+  }, 0);
+  return (10 - (soma % 10)) % 10;
+}
+
+function digitoModulo11(bloco: string) {
+  const resto = [...bloco].reverse().reduce((s, c, i) => s + Number(c) * (2 + (i % 8)), 0) % 11;
+  return resto < 2 ? 0 : 11 - resto;
+}
+
+/** D521 — que documento é, pelo começo do texto: o título vem no alto, e o corpo cita os outros (o recibo fala da declaração). */
+export function documentoPeloTexto(texto: string): LeituraDocumento['documento'] {
+  const t = semAcento(texto.normalize('NFC')).slice(0, 600);
+  const nomes = [
+    ['RECIBO', /\brecibo\b/i],
+    ['EXTRATO', /\bextrato\b/i],
+    ['GUIA', /documento\s+(?:unico\s+)?de\s+arrecadacao|guia\s+(?:de|nacional|para)\b|\b(?:DARF|GNRE|DARE|GARE)\b/i],
+    ['DECLARACAO', /\bdeclaracao\b/i],
+  ] as const;
+  const achados = nomes.map(([nome, re]) => ({ nome, i: t.search(re) })).filter((x) => x.i >= 0);
+  return achados.sort((a, b) => a.i - b.i)[0]?.nome ?? null;
 }
 
 /** O mês de guias que não são o DAS. A data do vencimento, que costuma vir ao lado, nunca é tomada como período. */
@@ -189,7 +241,7 @@ export async function lerDocumento(conteudo: Buffer, extensao: string): Promise<
   if ('erro' in r) return { ...vazio, erro: r.erro };
   const texto = r.texto.replace(/\s+/g, (s) => (s.includes('\n') ? '\n' : ' ')).trim();
   if (texto.replace(/\s/g, '').length < 20) return { ...vazio, paginas: r.paginas };
-  return { ...lerCampos(texto), textoDisponivel: true, paginas: r.paginas };
+  return { ...lerCampos(texto), documento: documentoPeloTexto(texto), textoDisponivel: true, paginas: r.paginas };
 }
 
 export type ResultadoConferencia = 'CONTEUDO' | 'PARCIAL' | 'APENAS_NOME';

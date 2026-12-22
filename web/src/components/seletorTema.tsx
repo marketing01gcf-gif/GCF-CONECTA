@@ -41,7 +41,7 @@ export function SeletorTema({ className }: { className?: string }) {
       <button
         type="button"
         onClick={() => setAberto((a) => !a)}
-        className="relative inline-flex items-center justify-center rounded-lg p-2 text-texto-secundario hover:bg-superficie-elevada"
+        className="botao-topo relative inline-flex items-center justify-center rounded-md p-2 text-texto-secundario hover:bg-superficie-elevada"
         aria-label={`Tema: ${rotuloDe(escolha)}. Mudar tema`}
         title="Tema claro ou escuro"
         aria-haspopup="menu"
@@ -86,7 +86,7 @@ export function OpcoesTema() {
   const { escolha, escolher } = useTema();
   return (
     <div className="px-5 py-3" data-testid="opcoes-tema">
-      <p className="mb-2 text-xs font-semibold text-menu-marca" id="rotulo-opcoes-tema">
+      <p className="titulo-secao-menu px-0" id="rotulo-opcoes-tema">
         Tema
       </p>
       <div role="radiogroup" aria-labelledby="rotulo-opcoes-tema" className="grid grid-cols-3 gap-1 rounded-md bg-superficie p-1">

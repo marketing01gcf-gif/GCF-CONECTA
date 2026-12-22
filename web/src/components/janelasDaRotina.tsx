@@ -1,0 +1,260 @@
+import { useState } from 'react';
+import { useMutation } from '@tanstack/react-query';
+import { Send } from 'lucide-react';
+import { ROTULO_MODALIDADE, documentoDoTipo, guiasQuePodemSerTrocadas } from '@shared/documentosApuracao';
+import { ROTULO_TRIBUTACAO_ENTREGA, sugerirTipoEntrega, tiposOferecidos, tributacaoDaRotina } from '@shared/tiposEntrega';
+import { api, mensagemErro } from '../lib/api';
+import { formatarData, formatarMoeda, hojeIso, parseMoeda } from '../lib/formato';
+import type { DocumentoDaApuracao } from '../lib/tiposRotinas';
+import type { DetalheInterno, Transicao } from '../pages/interno/RotinaExecucao';
+import { AreaUpload, ListaArquivosSelecionados } from './arquivos';
+import { guiaASubstituirPadrao, OpcaoSubstituirGuia, type GuiaValida } from './entregas';
+import { OpcoesTipoEntrega, useTiposEntrega } from './tiposEntrega';
+import { Alerta, Botao, Campo, CampoSelect, CampoTexto, Carregando, Checkbox, Modal, useToast } from './ui';
+
+/** Janelas usadas na tela da rotina e na janela da empresa em Minhas atividades (D519). */
+
+export function ModalTransicao({ rotinaId, transicao, aoFechar, aoConcluir }: { rotinaId: string; transicao: Transicao; aoFechar: () => void; aoConcluir: (d: DetalheInterno) => void }) {
+  const [justificativa, setJustificativa] = useState('');
+  const toast = useToast();
+  const m = useMutation({
+    mutationFn: () => api.post<DetalheInterno>(`/interno/rotinas/${rotinaId}/status`, { para: transicao.para, justificativa: justificativa || null }),
+    onSuccess: (d) => {
+      toast('sucesso', `Status alterado para "${transicao.rotulo}".`);
+      aoConcluir(d);
+      aoFechar();
+    },
+  });
+  return (
+    <Modal
+      aberto
+      aoFechar={aoFechar}
+      titulo={`Mover para "${transicao.rotulo}"`}
+      rodape={
+        <>
+          <Botao variante="secundario" onClick={aoFechar}>
+            Cancelar
+          </Botao>
+          <Botao carregando={m.isPending} disabled={transicao.exigeJustificativa && justificativa.trim().length < 5} onClick={() => m.mutate()}>
+            Confirmar
+          </Botao>
+        </>
+      }
+    >
+      <div className="space-y-3">
+        {m.error && <Alerta tipo="erro">{mensagemErro(m.error)}</Alerta>}
+        {transicao.retrocesso && <Alerta tipo="aviso">Esta ação reabre/retrocede a rotina e ficará registrada na auditoria.</Alerta>}
+        {transicao.exigeJustificativa ? (
+          <CampoTexto rotulo="Justificativa (interna)" value={justificativa} onChange={(e) => setJustificativa(e.target.value)} obrigatorio ajuda="Mínimo de 5 caracteres. Não é exibida ao cliente." />
+        ) : (
+          <p className="text-sm text-texto-secundario">Confirma a mudança de status?</p>
+        )}
+      </div>
+    </Modal>
+  );
+}
+
+type DocumentoLido = { vencimento: string | null; valorCentavos: number | null; documento: string | null; avisos: string[] };
+const semLeitura: DocumentoLido = { vencimento: null, valorCentavos: null, documento: null, avisos: [] };
+
+/**
+ * Publicar um documento (D521): a pessoa só escolhe o arquivo. O tipo, o nome, o valor e o vencimento saem dele; aparece um campo
+ * só para o que não deu para ler, e "Alterar" abre todos.
+ */
+export function ModalPublicar({
+  rotina,
+  documento,
+  guiasValidas,
+  reenviar,
+  titulo = 'Publicar entrega',
+  aoFechar,
+  aoConcluir,
+}: {
+  rotina: DetalheInterno;
+  documento: DocumentoDaApuracao | null;
+  guiasValidas: GuiaValida[];
+  /** D520 — a guia que venceu sem pagamento: a nova entra no lugar dela */
+  reenviar?: GuiaValida;
+  titulo?: string;
+  aoFechar: () => void;
+  aoConcluir: () => void;
+}) {
+  const [arquivos, setArquivos] = useState<File[]>([]);
+  const [alterar, setAlterar] = useState(false);
+  const leitura = useMutation({
+    mutationFn: (arquivo: File) => {
+      const dados = new FormData();
+      dados.append('arquivo', arquivo);
+      return api.form<DocumentoLido>(`/interno/rotinas/${rotina.id}/ler-documento`, dados);
+    },
+  });
+  const lido = leitura.data ?? semLeitura;
+  // O primeiro arquivo é o que diz o valor e o vencimento
+  const escolher = (lista: File[]) => {
+    if (lista[0] !== arquivos[0]) {
+      if (lista[0]) leitura.mutate(lista[0]);
+      else leitura.reset();
+    }
+    setArquivos(lista);
+  };
+
+  // D507 — os tipos seguem a tributação da empresa (ou a lista do parcelamento); a guia parecida com a rotina já vem escolhida
+  const tributacao = tributacaoDaRotina({ codigoRotina: rotina.tipoRotina.codigo, regime: rotina.empresa.regime });
+  const cadastro = useTiposEntrega();
+  const tipos = tiposOferecidos(cadastro.data ?? [], tributacao);
+  const modalidade = rotina.rotinaEmpresa.modalidade ? ROTULO_MODALIDADE[rotina.rotinaEmpresa.modalidade] : '';
+  // Aberta pela lista da apuração, vale o documento daquela linha (D412); senão, o que o arquivo diz que é
+  const procurado = documento?.tipo ?? (reenviar ? 'GUIA' : lido.documento);
+  const sugerido =
+    tipos.find((t) => reenviar?.tipoNome === t.nome) ??
+    (procurado && procurado !== 'GUIA'
+      ? (tipos.find((t) => documentoDoTipo({ tipo: t.natureza, nome: t.nome }) === procurado) ?? null)
+      : sugerirTipoEntrega(tipos, `${rotina.tipoRotina.nome} ${rotina.rotinaEmpresa.descricao ?? ''} ${modalidade}`));
+  const [f, setF] = useState<{ tipoId?: string; titulo?: string; valor?: string; vencimento?: string }>({});
+  const tipo = f.tipoId ? (tipos.find((t) => t.id === f.tipoId) ?? null) : sugerido;
+  const ehGuia = tipo?.natureza === 'GUIA';
+  const entregando = tipo ? documentoDoTipo({ tipo: tipo.natureza, nome: tipo.nome }) : (documento?.tipo ?? 'GUIA');
+  // O termo é um só para o parcelamento inteiro: sem o mês no nome
+  const nomePadrao = documento?.nome ?? (ehGuia ? rotina.tipoRotina.nome : (tipo?.nome ?? rotina.tipoRotina.nome));
+  const nome = f.titulo ?? reenviar?.titulo ?? (entregando === 'TERMO' ? nomePadrao : `${nomePadrao} ${rotina.competenciaRotulo}`);
+  // Bloco 5.4: nova guia na mesma rotina substitui a anterior (marcado por padrão); D345: nunca uma guia paga.
+  // Guias de nomes diferentes convivem (a de PIS e a de COFINS, na mesma rotina): aí a substituição não vem marcada
+  const [escolhaSubstituir, setEscolhaSubstituir] = useState<string | null | undefined>(reenviar?.id);
+  const substitui = escolhaSubstituir !== undefined ? escolhaSubstituir : guiaASubstituirPadrao(guiasQuePodemSerTrocadas(guiasValidas, tipo?.nome));
+  const vencida = ehGuia ? guiasValidas.find((g) => g.id === substitui && g.vencida) : undefined;
+  // Só a guia tem valor e vencimento. Sem ler a data, vale a da rotina, à vista para conferir; a guia reenviada tem a data dela (D520)
+  const valor = f.valor ?? (ehGuia && lido.valorCentavos !== null ? (lido.valorCentavos / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : '');
+  const vencimento = f.vencimento ?? (ehGuia ? (lido.vencimento ?? (vencida ? '' : (rotina.vencimentoFiscal?.slice(0, 10) ?? ''))) : '');
+  const vencimentoPassado = ehGuia && !!vencimento && vencimento < hojeIso();
+  const faltaVencimentoNovo = !!vencida && (!vencimento || vencimentoPassado);
+  const pronto = arquivos.length > 0 && !leitura.isPending && !cadastro.isLoading;
+  const pedir = {
+    tipo: alterar || !sugerido,
+    valor: alterar || (ehGuia && lido.valorCentavos === null),
+    vencimento: alterar || (ehGuia && (!lido.vencimento || lido.vencimento < hojeIso())),
+  };
+  const naoLidos = ehGuia ? [lido.valorCentavos === null && 'o valor', !lido.vencimento && 'o vencimento'].filter(Boolean) : [];
+  const trocado = documento && lido.documento && lido.documento !== documento.tipo ? ROTULO_LIDO[lido.documento] : null;
+  // D412 — o extrato, o recibo e a declaração esperam a guia: publicados antes, a rotina já passaria para "Guia disponível"
+  const faltaGuia = rotina.documentosDaApuracao.some((d) => d.tipo === 'GUIA' && (d.situacao === 'A_ENVIAR' || d.situacao === 'PREPARADO'));
+  const antesDaGuia = faltaGuia && entregando !== 'GUIA';
+  const [guardarEscolhido, setGuardar] = useState<boolean | null>(null);
+  const guardar = guardarEscolhido ?? antesDaGuia;
+  const [erro, setErro] = useState<string | null>(null);
+  const [enviando, setEnviando] = useState(false);
+  const toast = useToast();
+
+  async function enviar() {
+    if (!tipo) return;
+    setErro(null);
+    setEnviando(true);
+    try {
+      const dados = new FormData();
+      dados.append('tipoEntregaId', tipo.id);
+      dados.append('titulo', nome);
+      const centavos = parseMoeda(valor);
+      if (centavos !== null) dados.append('valorCentavos', String(centavos));
+      if (vencimento) dados.append('vencimento', vencimento);
+      if (guardar) dados.append('prontaParaEnvio', 'true');
+      if (ehGuia && substitui) dados.append('substituiEntregaId', substitui);
+      for (const a of arquivos) dados.append('arquivo', a);
+      await api.form(`/interno/rotinas/${rotina.id}/entregas`, dados);
+      toast('sucesso', guardar ? 'Documento guardado. O cliente ainda não vê.' : 'Entrega publicada. O cliente foi notificado.');
+      aoConcluir();
+      aoFechar();
+    } catch (e) {
+      setErro(mensagemErro(e));
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  return (
+    <Modal
+      aberto
+      aoFechar={aoFechar}
+      titulo={titulo}
+      largura="lg"
+      rodape={
+        <>
+          <Botao variante="secundario" onClick={aoFechar}>
+            Cancelar
+          </Botao>
+          <Botao variante="sucesso" icone={<Send className="h-4 w-4" />} carregando={enviando} disabled={!pronto || !tipo || faltaVencimentoNovo || nome.trim().length < 2} onClick={enviar}>
+            {guardar ? 'Guardar para publicar depois' : 'Publicar para o cliente'}
+          </Botao>
+        </>
+      }
+    >
+      <div className="space-y-3">
+        {erro && <Alerta tipo="erro">{erro}</Alerta>}
+        {cadastro.error && <Alerta tipo="erro">{mensagemErro(cadastro.error)}</Alerta>}
+        {vencida && (
+          <p className="text-sm text-texto-secundario">
+            Venceu em {formatarData(vencida.vencimento)}
+            {vencida.valorCentavos ? `, no valor de ${formatarMoeda(vencida.valorCentavos)}` : ''}. Anexe a guia nova, já com juros.
+          </p>
+        )}
+        <AreaUpload multiplo compacto aoSelecionar={(l) => escolher([...arquivos, ...l].slice(0, 10))} texto={arquivos.length > 0 ? 'Anexar mais um arquivo' : 'Arraste o documento'} />
+        <ListaArquivosSelecionados arquivos={arquivos} aoRemover={(i) => escolher(arquivos.filter((_, j) => j !== i))} />
+        {leitura.isPending && <Carregando linhas={2} />}
+        {pronto && (
+          <>
+            <div className="flex items-start justify-between gap-3 rounded-lg border border-borda bg-superficie-elevada px-4 py-2" data-testid="dados-do-documento">
+              <div className="min-w-0 py-1">
+                <p className="font-medium break-words text-texto">{nome}</p>
+                {ehGuia && (
+                  <p className="text-sm text-texto-secundario">
+                    {[parseMoeda(valor) !== null && formatarMoeda(parseMoeda(valor)), vencimento && `vence ${formatarData(vencimento)}`].filter(Boolean).join(' · ')}
+                  </p>
+                )}
+              </div>
+              {!alterar && (
+                <Botao tamanho="sm" variante="fantasma" className="min-h-11 shrink-0 sm:min-h-8" onClick={() => setAlterar(true)}>
+                  Alterar
+                </Botao>
+              )}
+            </div>
+            {trocado && <Alerta tipo="aviso">Este arquivo parece ser {trocado}. Confira antes de publicar.</Alerta>}
+            {lido.avisos.length > 0 && <Alerta tipo="aviso">Confira o arquivo: {lido.avisos.join('; ')}.</Alerta>}
+            {naoLidos.length > 0 && <p className="text-sm text-atencao">Não deu para ler {naoLidos.join(' e ')} no arquivo. Confira abaixo.</p>}
+            <div className="grid gap-3 empty:hidden sm:grid-cols-2">
+              {pedir.tipo && (
+                <CampoSelect rotulo="Tipo" value={tipo?.id ?? ''} onChange={(e) => setF({ ...f, tipoId: e.target.value })}>
+                  {!tipo && <option value="">— Escolha o tipo —</option>}
+                  <OpcoesTipoEntrega tipos={tipos} grupo={ROTULO_TRIBUTACAO_ENTREGA[tributacao]} />
+                </CampoSelect>
+              )}
+              {alterar && <Campo rotulo="Título" value={nome} onChange={(e) => setF({ ...f, titulo: e.target.value })} obrigatorio />}
+              {pedir.valor && <Campo rotulo="Valor" inputMode="decimal" placeholder="0,00" value={valor} onChange={(e) => setF({ ...f, valor: e.target.value })} />}
+              {pedir.vencimento && (
+                <Campo
+                  rotulo={vencida ? 'Novo vencimento' : 'Vencimento'}
+                  type="date"
+                  min={vencida ? hojeIso() : undefined}
+                  obrigatorio={!!vencida}
+                  value={vencimento}
+                  onChange={(e) => setF({ ...f, vencimento: e.target.value })}
+                  ajuda={vencimentoPassado ? 'Esta data já passou: o cliente não veria a guia.' : undefined}
+                />
+              )}
+            </div>
+            {ehGuia && !reenviar && <OpcaoSubstituirGuia guias={guiasValidas} valor={substitui} aoMudar={setEscolhaSubstituir} />}
+            {(alterar || antesDaGuia) && (
+              <div>
+                <Checkbox rotulo="Guardar para publicar depois" checked={guardar} onChange={(e) => setGuardar(e.target.checked)} />
+                {antesDaGuia && (
+                  <p className="mt-1 text-xs text-texto-secundario" data-testid="antes-da-guia">
+                    {guardar ? 'A guia ainda não foi publicada. Quando ela estiver pronta, publique tudo junto: o cliente recebe um aviso só.' : 'Mesmo sem a guia, a rotina passa para "Guia disponível" e sai dos atrasos.'}
+                  </p>
+                )}
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </Modal>
+  );
+}
+
+const ROTULO_LIDO: Record<string, string> = { GUIA: 'uma guia', RECIBO: 'um recibo', EXTRATO: 'um extrato', DECLARACAO: 'uma declaração' };

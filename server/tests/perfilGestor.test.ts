@@ -22,10 +22,9 @@ const SAIU_DO_GESTOR = [
   'documento.solicitar',
   'entrega.publicar',
   'entrega.cancelar',
-  'divergencia.resolver',
   'conferencia.operar',
-  'lote.importar',
   'pagamento.conferir',
+  'lote.importar',
   'demanda.importar',
   'rotina.configurar',
   'competencia.abrir',
@@ -37,8 +36,8 @@ const SAIU_DO_GESTOR = [
   'vinculo.revogar',
   'usuario.redefinirSenha',
 ];
-/** Do que saiu, o que o Fiscal faz na própria carteira. O resto é do Administrador (D320, D601) ou do Supervisor (D602). */
-const DO_FISCAL = SAIU_DO_GESTOR.slice(0, SAIU_DO_GESTOR.indexOf('demanda.importar'));
+/** Do que saiu, o que o Fiscal faz na própria carteira. O resto é do Administrador (D320, D601) ou do Supervisor (D522, D602). */
+const DO_FISCAL = SAIU_DO_GESTOR.slice(0, SAIU_DO_GESTOR.indexOf('lote.importar'));
 
 type Metodo = 'get' | 'post' | 'patch' | 'put' | 'delete';
 interface RotaInterna {
@@ -101,9 +100,6 @@ describe('D319 e D601 — o Gestor acompanha, não opera nem cadastra', () => {
     ids.rotinaSolta = (await prisma.rotinaCompetencia.findFirstOrThrow({ where: { empresaId: solta.id } })).id;
     ids.rotinaEmpresa = rotina.rotinaEmpresaId;
     ids.tipoDoc = (await prisma.tipoDocumento.findFirstOrThrow({ where: { ativo: true } })).id;
-    ids.divergencia = (
-      await prisma.divergencia.create({ data: { rotinaCompetenciaId: rotina.id, empresaId: alfa.id, competenciaId: rotina.competenciaId, tipo: 'ENTREGA_ATRASADA', gravidade: 'CRITICA', mensagem: 'Teste' } })
-    ).id;
     ids.itemSemEmpresa = (await prisma.itemConferencia.create({ data: { origem: 'DEMANDA', motivo: 'EMPRESA_NAO_ENCONTRADA', titulo: 'Linha sem empresa', mensagem: 'Empresa não cadastrada' } })).id;
   });
 
@@ -142,7 +138,6 @@ describe('D319 e D601 — o Gestor acompanha, não opera nem cadastra', () => {
       'post /api/interno/guias-importadas/conferir',
       'get /api/interno/documentos/fila',
       'get /api/interno/documentos/por-tributacao',
-      'get /api/interno/divergencias',
       'post /api/interno/lotes',
       'post /api/interno/demandas/importacao/confirmar',
       'post /api/interno/movimento/importacao/confirmar',
@@ -186,7 +181,6 @@ describe('D319 e D601 — o Gestor acompanha, não opera nem cadastra', () => {
       JSON.stringify([
         await prisma.rotinaCompetencia.findMany({ orderBy: { id: 'asc' } }),
         await prisma.entrega.findMany({ orderBy: { id: 'asc' } }),
-        await prisma.divergencia.findMany({ orderBy: { id: 'asc' } }),
         await prisma.itemConferencia.findMany({ orderBy: { id: 'asc' } }),
         await prisma.solicitacaoDocumento.count(),
       ]);
@@ -200,7 +194,6 @@ describe('D319 e D601 — o Gestor acompanha, não opera nem cadastra', () => {
       ['disponibilizar em lote', () => gestor.post('/api/interno/entregas/disponibilizar', { entregaIds: [ids.entrega] })],
       ['cancelar entrega', () => gestor.post(`/api/interno/entregas/${ids.entrega}/cancelar`, { motivo: 'Tentativa do gestor' })],
       ['pedir documento', () => gestor.post(`/api/interno/rotinas/${ids.rotina}/solicitacoes`, { tipoDocumentoId: ids.tipoDoc })],
-      ['resolver divergência', () => gestor.post(`/api/interno/divergencias/${ids.divergencia}/resolver`, { conclusao: 'Tentativa do gestor de resolver' })],
       ['descartar item sem empresa (D254)', () => gestor.post(`/api/interno/conferencia/${ids.itemSemEmpresa}/descartar`, { motivo: 'Tentativa do gestor' })],
     ];
     for (const [nome, acao] of acoes) expect((await acao()).status, nome).toBe(403);
@@ -208,9 +201,6 @@ describe('D319 e D601 — o Gestor acompanha, não opera nem cadastra', () => {
 
     // Quem opera: o Fiscal na carteira dele e o Administrador em qualquer uma, inclusive nas que não têm responsável
     expect((await ana.post(`/api/interno/rotinas/${ids.rotina}/solicitacoes`, { tipoDocumentoId: ids.tipoDoc })).status).toBe(201);
-    // (o sistema fecha sozinho a divergência que deixou de valer quando a rotina anda: aqui ela precisa estar aberta)
-    await prisma.divergencia.update({ where: { id: ids.divergencia }, data: { status: 'ABERTA', resolvidaEm: null, resolucao: null } });
-    expect((await ana.post(`/api/interno/divergencias/${ids.divergencia}/resolver`, { conclusao: 'Conferido com o documento do cliente' })).status).toBe(200);
     // Pedir documento deixa a rotina esperando o cliente: para disponibilizar, ela volta à apuração
     expect((await ana.post(`/api/interno/rotinas/${ids.rotina}/status`, { para: 'EM_ANDAMENTO', justificativa: 'Documentos recebidos fora do portal' })).status).toBe(200);
     expect((await ana.post(`/api/interno/entregas/${ids.entrega}/disponibilizar`)).status).toBe(200);

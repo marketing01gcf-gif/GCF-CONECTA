@@ -1,12 +1,8 @@
-import { chaveCompetencia, parseCompetencia } from '@shared/dominio';
+/** id do bloco "Documentos pedidos pela equipe", no Início. */
+export const ID_DOCUMENTOS_PEDIDOS = 'documentos-pedidos';
 
 /**
- * D295 — destino único dos "Enviar" do cliente (Início, rotina e calendário): Documentos, aba Pedidos, na competência
- * certa. `competencia` aceita a chave ("2026-11"), o rótulo ("11/2026") ou um texto que termina no rótulo, como o título
- * de um prazo ("Enviar … — Simples Nacional / DAS 11/2026"). Sem competência reconhecida, abre na mais recente.
+ * D295, D524 — destino único dos "Enviar" do cliente (rotina, calendário e avisos): o bloco "Documentos pedidos pela
+ * equipe" do Início, que mostra os pedidos de todas as competências.
  */
-export function linkEnviarDocumentos(empresaId: string, competencia?: string | null) {
-  const achada = /(\d{4}-\d{2}|\d{2}\/\d{4})$/.exec(competencia?.trim() ?? '')?.[1];
-  const ref = achada ? parseCompetencia(achada) : null;
-  return `/empresas/${empresaId}/documentos?aba=pedidos${ref ? `&competencia=${chaveCompetencia(ref)}` : ''}`;
-}
+export const linkEnviarDocumentos = (empresaId: string) => `/empresas/${empresaId}#${ID_DOCUMENTOS_PEDIDOS}`;

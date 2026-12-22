@@ -4,9 +4,10 @@ import { requireCap } from '../../middleware/autenticacao';
 import { erro } from '../../lib/erros';
 import { AJUSTES_DIA_UTIL, FILTROS_RECONCILIACAO, PERIODICIDADES, REGIMES, STATUS_ROTINA, TIPOS_ENTREGA } from '../../../../shared/dominio';
 import { ETAPAS_APURACAO, FILTROS_ETAPA_APURACAO } from '../../../../shared/apuracao';
+import { MODALIDADES_PARCELAMENTO } from '../../../../shared/documentosApuracao';
 import { exigirEmpresaVisivel, restritoACarteira } from '../acesso/acesso.service';
 import { prisma } from '../../lib/prisma';
-import { receberVariosArquivos, validarArquivo } from '../arquivos/upload';
+import { receberArquivo, receberVariosArquivos, validarArquivo } from '../arquivos/upload';
 import * as config from './configuracao.service';
 import * as competencias from './competencias.service';
 import { painel } from './painel.service';
@@ -14,6 +15,8 @@ import { FILTROS_FAIXA } from './atraso';
 import * as execucao from './execucao.service';
 import * as apuracao from './apuracao.service';
 import * as entregas from '../entregas/entregas.service';
+import { trazerRotinasDaTributacao, zOpcoesDaTributacao } from './tributacao.service';
+import { dispensarDocumento } from './documentosPrevistos.service';
 
 export const rotasRotinasInterno = Router();
 
@@ -47,6 +50,7 @@ rotasRotinasInterno.patch('/tipos-rotina/:id', requireCap('rotina.configurar'), 
 const zRotinaEmpresa = z.object({
   tipoRotinaId: zId,
   descricao: zTextoOpcional(80),
+  modalidade: z.enum(MODALIDADES_PARCELAMENTO).nullable().optional(),
   responsavelId: zId.nullable().optional(),
   diaInicio: zDia.nullable().optional(),
   diaPrazoInterno: zDia.nullable().optional(),
@@ -66,6 +70,11 @@ rotasRotinasInterno.get('/empresas/:empresaId/rotinas', requireCap('empresa.visu
 });
 rotasRotinasInterno.post('/empresas/:empresaId/rotinas', requireCap('empresa.configurarRotinas'), async (req, res) => {
   res.status(201).json(await config.adicionarRotina(req, String(req.params.empresaId), validar(zRotinaEmpresa, req.body)));
+});
+/** D409 — traz as rotinas que a tributação da empresa pede (e, se pedido, desativa as de outra tributação). */
+rotasRotinasInterno.post('/empresas/:empresaId/rotinas/tributacao', requireCap('empresa.configurarRotinas'), async (req, res) => {
+  const dados = validar(zOpcoesDaTributacao.extend({ desativarOutras: z.boolean().optional() }), req.body ?? {});
+  res.json(await trazerRotinasDaTributacao(req, String(req.params.empresaId), dados));
 });
 rotasRotinasInterno.patch('/rotinas-empresa/:id', requireCap('empresa.configurarRotinas'), async (req, res) => {
   res.json(await config.atualizarRotinaEmpresa(req, String(req.params.id), validar(zRotinaEmpresa.partial(), req.body)));
@@ -113,6 +122,8 @@ rotasRotinasInterno.get('/painel', requireCap('painel.visualizar'), async (req, 
     zPaginacao.extend({
       /** D355 — "todas": a lista que os números de atalho abrem */
       competencia: zCompetenciaOuTodas.optional(),
+      /** D515 — Minhas atividades: a competência e mais o que está atrasado ou vencendo nas outras */
+      comUrgentes: zBoolQuery,
       faixa: z.enum(FILTROS_FAIXA).optional(),
       tipoRotinaId: zId.optional(),
       status: z.enum(STATUS_ROTINA).optional(),
@@ -125,12 +136,10 @@ rotasRotinasInterno.get('/painel', requireCap('painel.visualizar'), async (req, 
       aguardandoCliente: zBoolQuery,
       prontoParaEnvio: zBoolQuery,
       documentoNaoLocalizado: zBoolQuery,
-      comDivergencia: zBoolQuery,
       proximasDaRecomendada: zBoolQuery,
       reconciliacao: z.enum(FILTROS_RECONCILIACAO).optional(),
       semMovimento: zBoolQuery,
       naoLidasCliente: zBoolQuery,
-      divergenciaCritica: zBoolQuery,
       paraConferir: zBoolQuery,
       comprovanteAtrasado: zBoolQuery,
       /** D504 — a etapa da apuração em que a rotina está */
@@ -192,11 +201,21 @@ rotasRotinasInterno.post('/rotinas/:id/apuracao/desfazer', requireCap('apuracao.
   res.json(await execucao.detalheInterno(req, String(req.params.id)));
 });
 
+/** D412 — "Não há neste mês" num documento da lista da apuração (e o desfazer). */
+rotasRotinasInterno.patch('/rotinas/:id/documentos-previstos', requireCap('entrega.publicar'), async (req, res) => {
+  const id = String(req.params.id);
+  const d = validar(z.object({ tipo: z.enum(TIPOS_ENTREGA), dispensado: z.boolean() }), req.body);
+  await execucao.exigirOperacao(req, id);
+  await dispensarDocumento(req, id, d.tipo, d.dispensado);
+  res.json(await execucao.detalheInterno(req, id));
+});
+
 // ─────────── Entregas ───────────
 rotasRotinasInterno.post('/rotinas/:id/entregas', requireCap('entrega.publicar'), receberVariosArquivos, async (req, res) => {
   const d = validar(
     z.object({
-      tipo: z.enum(TIPOS_ENTREGA),
+      tipoEntregaId: zId.optional(),
+      tipo: z.enum(TIPOS_ENTREGA).optional(),
       titulo: z.string().trim().min(2).max(150),
       valorCentavos: z.coerce.number().int().min(0).max(1e12).optional().nullable(),
       vencimento: zDataDia.optional().nullable(),
@@ -212,10 +231,17 @@ rotasRotinasInterno.post('/rotinas/:id/entregas', requireCap('entrega.publicar')
   res.status(201).json(e);
 });
 
+/** D521 — lê o documento escolhido (tipo, valor e vencimento) para preencher a janela de anexar. Não grava nada. */
+rotasRotinasInterno.post('/rotinas/:id/ler-documento', requireCap('entrega.publicar'), receberArquivo, async (req, res) => {
+  if (!req.file) throw erro.requisicao('Escolha o arquivo.');
+  res.json(await apuracao.lerParaAnexar(req, String(req.params.id), validarArquivo(req.file)));
+});
+
 /** Ajusta uma entrega ainda pronta para envio (ex.: confirmar valor/vencimento sugeridos). */
 rotasRotinasInterno.patch('/entregas/:id', requireCap('entrega.publicar'), async (req, res) => {
   const d = validar(
     z.object({
+      tipoEntregaId: zId.optional(),
       tipo: z.enum(TIPOS_ENTREGA).optional(),
       titulo: z.string().trim().min(2).max(150).optional(),
       valorCentavos: z.coerce.number().int().min(0).max(1e12).nullable().optional(),

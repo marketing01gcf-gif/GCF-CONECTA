@@ -1,8 +1,8 @@
-import { Navigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
 import { Abas, CabecalhoPagina, ConteudoDeAba } from '../../components/ui';
 import { SemAcesso } from '../../components/SemAcesso';
-import { useGestao, usePerfilGestor } from '../../components/verMais';
+import { useGestao } from '../../components/verMais';
 import { abasImportarPermitidas, ROTULO_ABA_IMPORTAR, type AbaImportar } from './abasImportar';
 import { ImportacaoDocumentos } from './ImportacaoDocumentos';
 import { ImportacaoDemandas } from './ImportacaoDemandas';
@@ -11,19 +11,17 @@ import { ImportacaoEmpresas } from './ImportacaoEmpresas';
 
 /**
  * Tela única de importação: uma aba por tipo de arquivo. Cada perfil vê só as abas que pode usar
- * (o Fiscal, só "Documentos"). Os endereços antigos (/interno/documentos/importar etc.) levam à aba certa.
- * D601 — o Gestor não importa nada: vê a página "sem acesso".
+ * (o Supervisor, só "Documentos"). Os endereços antigos (/interno/documentos/importar etc.) levam à aba certa.
+ * D522, D601 — o Fiscal e o Gestor não importam nada: veem a página "sem acesso".
  */
 export function Importar() {
   const { tem } = useAuth();
   const gestao = useGestao();
-  const gestor = usePerfilGestor();
   const [sp, setSp] = useSearchParams();
   const abas = abasImportarPermitidas(tem);
   const pedida = sp.get('aba') as AbaImportar | null;
   const ativa = pedida && abas.includes(pedida) ? pedida : abas[0];
-  if (gestor) return <SemAcesso />;
-  if (!ativa) return <Navigate to="/interno" replace />;
+  if (!ativa) return <SemAcesso />;
 
   return (
     <>

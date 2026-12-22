@@ -164,7 +164,6 @@ describe('Bloco 6 — calendário preventivo, preferências e feriados', () => {
     const depois = await rotina(ids.dasAlfa);
     expect(depois.prazoInterno).toEqual(manual);
     expect(depois.dataRecomendada).toEqual(calendarioDe('São Luís').diaUtilAteh(somarDias(depois.vencimentoFiscal!, -8)));
-    // A divergência usa a MAIS CEDO entre prazo interno e data recomendada (não fica "adiada" pelo prazo manual)
 
     const delta = await rotina(ids.dasDelta);
     await ana.patch(`/api/interno/rotinas/${ids.dasDelta}`, { inicioPrevisto: iso(delta.inicioPrevisto!), prazoInterno: iso(delta.prazoInterno!), vencimentoFiscal: iso(delta.vencimentoFiscal!) });

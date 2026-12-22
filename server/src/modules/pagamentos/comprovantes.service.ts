@@ -11,8 +11,18 @@ import { filtroComprovanteAtrasado, GUIA_SEM_COMPROVANTE } from './pagamentos.re
  * O número de dias e a regra ficam em shared/guias.ts; aqui, a lista da equipe e o lembrete diário do cliente.
  */
 
+/** D520 — comprovantes que o cliente enviou e que esperam a baixa do fiscal. */
+export const filtroComprovanteParaBaixa = {
+  tipo: 'GUIA',
+  controlePagamento: true,
+  canceladaEm: null,
+  substituidaEm: null,
+  disponibilizadaEm: { not: null },
+  pagamentoStatus: { in: ['COMPROVANTE_ANEXADO', 'CONFERIDO'] },
+} satisfies Prisma.EntregaWhereInput;
+
 /**
- * "Comprovantes atrasados" de Minhas atividades e da Gestão, contados em ROTINAS de todas as competências:
+ * "Comprovantes atrasados" da Gestão, contados em ROTINAS de todas as competências:
  * o total é o da lista que o Painel abre com `?competencia=todas&comprovanteAtrasado=true` (D355).
  */
 export async function comprovantesAtrasados(escopo: Prisma.RotinaCompetenciaWhereInput, dataHoje: Date, limite: number) {

@@ -15,6 +15,9 @@ const ESTILO: Record<EtapaDoCliente, { icone: ReactNode; circulo: string; borda:
  * Etapa atual da rotina em destaque + o próximo passo, na linguagem do cliente (sem linha do tempo).
  * `acoes`: botões do passo (Enviar agora, Baixar a guia, Confirmar recebimento); `children`: recado e datas.
  */
+/** D521 — nestes dois passos a frase só repete o nome ("Enviar documentos" e "Aguardando seus documentos") */
+export const situacaoRepeteTitulo = (passo: Pick<EtapaDoClienteInfo, 'etapa' | 'situacao'>) => passo.etapa === 'ENVIAR_DOCUMENTOS' || passo.situacao.endsWith('está disponível para você.');
+
 export function PassoDoCliente({ passo, acoes, children, className }: { passo: EtapaDoClienteInfo; acoes?: ReactNode; children?: ReactNode; className?: string }) {
   const estilo = ESTILO[passo.etapa] ?? ESTILO.ESCRITORIO_TRABALHANDO;
   return (
@@ -28,7 +31,7 @@ export function PassoDoCliente({ passo, acoes, children, className }: { passo: E
             Etapa {passo.numero} de {ETAPAS_DO_CLIENTE.length}
           </p>
           <h2 className="titulo-secao">{passo.titulo}</h2>
-          <p className="mt-0.5 text-sm text-texto">{passo.situacao}</p>
+          {!situacaoRepeteTitulo(passo) && <p className="mt-0.5 text-sm text-texto">{passo.situacao}</p>}
         </div>
       </div>
       <div className="mt-3 rounded-lg bg-superficie-elevada px-3 py-3">

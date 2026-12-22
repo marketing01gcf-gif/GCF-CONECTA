@@ -129,9 +129,9 @@ export function PrazoDoPedido({ prazo }: { prazo: string | null }) {
   if (!prazo) return null;
   const vencido = prazo.slice(0, 10) < new Date().toLocaleDateString('sv-SE');
   return (
-    <p className={cx('mt-0.5 text-xs font-medium', vencido ? 'text-perigo' : 'text-texto-secundario')} data-testid="prazo-pedido-cliente">
+    <span className={cx('mt-0.5 block text-xs font-medium', vencido ? 'text-perigo' : 'text-texto-secundario')} data-testid="prazo-pedido-cliente">
       {vencido ? `Prazo vencido em ${formatarData(prazo)}` : `Enviar até ${formatarData(prazo)}`}
-    </p>
+    </span>
   );
 }
 

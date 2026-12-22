@@ -44,7 +44,7 @@ test.describe(`Meus envios — prints (${FASE})`, () => {
         await page.screenshot({ path: path.join(PASTA, `${nome}-${largura}.png`), fullPage: true, animations: 'disabled' });
       };
 
-      await page.goto(`/empresas/${alfaId}/documentos?aba=envios`);
+      await page.goto(`/empresas/${alfaId}/envios`);
       await expect(page.getByTestId('secao-meus-envios')).toBeVisible();
       await printar('meus-envios');
       // "Todas" só existe depois (D344)
@@ -54,14 +54,10 @@ test.describe(`Meus envios — prints (${FASE})`, () => {
         await printar('meus-envios-todas');
       }
 
-      await page.goto(`/empresas/${alfaId}/documentos?aba=pedidos`);
-      await expect(page.getByTestId('secao-pedidos-escritorio')).toBeVisible();
-      await printar('pedidos');
-
       await page.goto(`/empresas/${alfaId}`);
-      await expect(page.getByTestId('inicio-depende')).toBeVisible();
-      await page.getByTestId('inicio-depende').scrollIntoViewIfNeeded();
-      await page.getByTestId('inicio-depende').screenshot({ path: path.join(PASTA, `inicio-pendencias-${largura}.png`), animations: 'disabled' });
+      await expect(page.getByTestId('documentos-pedidos')).toBeVisible();
+      await page.getByTestId('documentos-pedidos').scrollIntoViewIfNeeded();
+      await page.getByTestId('documentos-pedidos').screenshot({ path: path.join(PASTA, `inicio-pendencias-${largura}.png`), animations: 'disabled' });
 
       // A rotina do envio com complemento pedido: a situação do documento na tela da rotina
       const rotina = await page.evaluate(`fetch('/api/cliente/empresas/${alfaId}/documentos').then((r) => r.json()).then((c) => c.solicitacoes.find((s) => s.status === 'COMPLEMENTO_SOLICITADO').rotina.id)`);

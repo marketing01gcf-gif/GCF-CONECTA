@@ -76,10 +76,6 @@ describe('D252 — o Fiscal vê e opera só a própria carteira', () => {
     const sol = await admin.post(`/api/interno/rotinas/${ids.rotinaBeta}/solicitacoes`, { tipoDocumentoId: tipoDoc.id, titulo: 'Extrato do Bruno' });
     expect(sol.status).toBe(201);
     ids.solBeta = sol.body.id;
-    const div = await prisma.divergencia.create({
-      data: { rotinaCompetenciaId: ids.rotinaBeta, empresaId: beta.id, competenciaId: (await rotina(beta.id, das.id)).competenciaId, tipo: 'ENTREGA_ATRASADA', gravidade: 'CRITICA', mensagem: 'Divergência do Bruno' },
-    });
-    ids.divBeta = div.id;
 
     // Conferência: itens sem empresa reconhecida vindos de lotes de cada Fiscal
     const loteAna = await prisma.loteDocumentos.create({ data: { enviadoPorId: uAna.id, nome: 'lote da Ana' } });
@@ -99,7 +95,7 @@ describe('D252 — o Fiscal vê e opera só a própria carteira', () => {
     expect(JSON.stringify(me.body)).not.toContain('carteira.visualizarTudo');
   });
 
-  it('rotina, empresa, guia, documento, divergência e grupo de outra carteira: 404 em todas as rotas', async () => {
+  it('rotina, empresa, guia, documento e grupo de outra carteira: 404 em todas as rotas', async () => {
     const statusAntes = (await prisma.rotinaCompetencia.findUniqueOrThrow({ where: { id: ids.rotinaBeta } })).status;
     const tentativas: [string, () => Promise<{ status: number }>][] = [
       ['GET rotina', () => ana.get(`/api/interno/rotinas/${ids.rotinaBeta}`)],
@@ -124,7 +120,6 @@ describe('D252 — o Fiscal vê e opera só a própria carteira', () => {
       ['POST recusar pagamento da guia', () => ana.post(`/api/interno/entregas/${ids.entregaBeta}/pagamento/recusar`, { motivo: 'tentativa indevida' })],
       ['POST aceitar documento', () => ana.post(`/api/interno/solicitacoes/${ids.solBeta}/aceitar`)],
       ['POST pedir complemento', () => ana.post(`/api/interno/solicitacoes/${ids.solBeta}/complemento`, { motivo: 'tentativa indevida' })],
-      ['POST resolver divergência', () => ana.post(`/api/interno/divergencias/${ids.divBeta}/resolver`, { conclusao: 'tentativa indevida de resolver' })],
       ['GET opções de vínculo (conferência)', () => ana.get(`/api/interno/conferencia/opcoes-vinculo?empresaId=${ids.beta}`)],
       ['GET arquivo de item da conferência de outro Fiscal', () => ana.get(`/api/interno/conferencia/${ids.itemSemEmpresaBruno}/arquivo`)],
       ['POST descartar item de outro Fiscal', () => ana.post(`/api/interno/conferencia/${ids.itemSemEmpresaBruno}/descartar`, { motivo: 'tentativa indevida' })],
@@ -139,7 +134,6 @@ describe('D252 — o Fiscal vê e opera só a própria carteira', () => {
     // Nada mudou no banco
     expect((await prisma.rotinaCompetencia.findUniqueOrThrow({ where: { id: ids.rotinaBeta } })).status).toBe(statusAntes);
     expect((await prisma.entrega.findUniqueOrThrow({ where: { id: ids.entregaBeta } })).canceladaEm).toBeNull();
-    expect((await prisma.divergencia.findUniqueOrThrow({ where: { id: ids.divBeta } })).status).toBe('ABERTA');
     expect((await prisma.itemConferencia.findUniqueOrThrow({ where: { id: ids.itemSemEmpresaBruno } })).status).toBe('PENDENTE');
   });
 
@@ -161,8 +155,6 @@ describe('D252 — o Fiscal vê e opera só a própria carteira', () => {
       '/api/interno/painel?competencia=2026-11&busca=Beta',
       '/api/interno/calendario?de=2026-11-01&ate=2027-01-31&somentePendentes=false',
       `/api/interno/calendario?de=2026-11-01&ate=2027-01-31&responsavelId=${ids.bruno}`,
-      '/api/interno/divergencias',
-      `/api/interno/divergencias?responsavelId=${ids.bruno}&minhaCarteira=false`,
       '/api/interno/documentos/fila',
       '/api/interno/documentos/por-tributacao',
       '/api/interno/documentos/por-tributacao?competencia=2026-11',

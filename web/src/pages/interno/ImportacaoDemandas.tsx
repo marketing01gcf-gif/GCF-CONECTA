@@ -32,7 +32,6 @@ interface Resumo {
 }
 interface Resultado {
   resultado: Resumo & { atualizadas: number; novasNaConferencia: number };
-  divergencias: { abertas: number; resolvidas: number; atualizadas: number; criticasNotificadas: number };
 }
 
 const ROTULO_ACAO: Record<Acao, [string, CorBadge]> = {
@@ -139,12 +138,7 @@ export function ImportacaoDemandas() {
           {resultado && (
             <Alerta tipo="sucesso" titulo="Importação concluída">
               {resultado.resultado.atualizadas} rotina(s) atualizada(s), {resultado.resultado.semMudanca} sem mudança, {resultado.resultado.conferencia} linha(s) na conferência ({resultado.resultado.novasNaConferencia} nova(s)), {resultado.resultado.erros} com erro.
-              <br />
-              Divergências: {resultado.divergencias.abertas} aberta(s), {resultado.divergencias.resolvidas} resolvida(s) automaticamente{resultado.divergencias.criticasNotificadas ? `, ${resultado.divergencias.criticasNotificadas} crítica(s) avisada(s) aos fiscais` : ''}.
               <span className="mt-1 flex gap-3">
-                <Link to="/interno/divergencias" className="link">
-                  Ver divergências
-                </Link>
                 <Link to="/interno/conferencia?aba=documentos&origem=DEMANDA" className="link">
                   Ver conferência
                 </Link>
@@ -225,7 +219,7 @@ export function ImportacaoDemandas() {
             <div className="space-y-1.5 p-4 text-sm text-texto-secundario">
               <p>Obrigatórias: cnpj, competencia (AAAA-MM), rotina (código ou nome) e status_gestor (pendente ou concluído).</p>
               <p>Opcionais: responsavel_email, data_conclusao e id_externo.</p>
-              <p>As diferenças viram divergências; linhas sem correspondência vão para a Conferência. Reimportar o mesmo arquivo não duplica nada.</p>
+              <p>Linhas sem correspondência vão para a Conferência. Reimportar o mesmo arquivo não duplica nada.</p>
             </div>
           </SecaoRecolhida>
         </div>

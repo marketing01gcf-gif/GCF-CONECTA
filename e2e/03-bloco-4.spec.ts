@@ -14,14 +14,15 @@ interface LinhaPainel {
   id: string;
   empresa: { razaoSocial: string; cnpj: string };
   rotina: { codigo: string };
+  responsavel: { nome: string } | null;
   evidencia: string;
   vencimentoFiscal: string | null;
 }
 
 async function rotinasSemDocumentoDaAna(page: Page) {
-  const r = await page.request.get('/api/interno/painel?competencia=2026-11&documentoNaoLocalizado=true&minhaCarteira=true&porPagina=200');
+  const r = await page.request.get('/api/interno/painel?competencia=2026-11&documentoNaoLocalizado=true&porPagina=200');
   expect(r.ok()).toBeTruthy();
-  const itens = ((await r.json()).itens as LinhaPainel[]).filter((l) => l.rotina.codigo === 'SIMPLES_DAS' && !l.empresa.razaoSocial.startsWith('Empresa Alfa'));
+  const itens = ((await r.json()).itens as LinhaPainel[]).filter((l) => l.responsavel?.nome === 'Ana Fiscal' && l.rotina.codigo === 'SIMPLES_DAS' && !l.empresa.razaoSocial.startsWith('Empresa Alfa'));
   expect(itens.length, 'o seed deve ter ao menos 3 DAS da Ana sem documento').toBeGreaterThanOrEqual(3);
   return itens;
 }
@@ -42,8 +43,8 @@ test.describe.serial('Bloco 4 — importação de documentos em lote e conferên
   let incompativel: LinhaPainel;
   let semPadrao: LinhaPainel;
 
-  test('fiscal1: envia a pasta; o portal identifica, confere o conteúdo e separa o que precisa de conferência', async ({ page }, info) => {
-    await entrar(page, 'fiscal1@gcf.local');
+  test('administrador: envia a pasta; o portal identifica, confere o conteúdo e separa o que precisa de conferência', async ({ page }, info) => {
+    await entrar(page, 'admin@gcf.local');
     [identificada, incompativel, semPadrao] = await rotinasSemDocumentoDaAna(page);
 
     // Estrutura de pastas do escritório (DAS SINTÉTICOS, sem valor fiscal)
@@ -60,7 +61,7 @@ test.describe.serial('Bloco 4 — importação de documentos em lote e conferên
     await expect(page.getByRole('heading', { name: 'Importar documentos' })).toBeVisible();
     await page.getByLabel('Pasta de documentos').setInputFiles(raiz);
     await expect(page.getByText(/4 arquivo\(s\) da pasta "Fiscal"/)).toBeVisible();
-    await print(page, '40-fiscal1-pasta-selecionada');
+    await print(page, '40-admin-pasta-selecionada');
     await page.getByRole('button', { name: '2. Enviar e identificar' }).click();
     await expect(page.getByText('Lote concluído')).toBeVisible({ timeout: 30_000 });
 
@@ -73,7 +74,7 @@ test.describe.serial('Bloco 4 — importação de documentos em lote e conferên
     await expect(linha('guia recebida por email.pdf')).toContainText('Conferência');
     await expect(linha('Thumbs.db')).toContainText('Ignorado (sistema/relatório)');
     await expect(linha(`SN_DAS_${identificada.empresa.cnpj}_2026-11.pdf`)).toContainText('aguardando conferência');
-    await print(page, '41-fiscal1-resultado-do-lote');
+    await print(page, '41-admin-resultado-do-lote');
   });
 
   test('fiscal1: a guia identificada fica aguardando conferência; "Conferir guia" leva à Conferência, mostra os valores lidos do PDF e publica', async ({ page }) => {
@@ -123,11 +124,6 @@ test.describe.serial('Bloco 4 — importação de documentos em lote e conferên
 
   test('fiscal1: na conferência de documentos, vê o arquivo, vincula o sem padrão e descarta o incompatível', async ({ page }) => {
     await entrar(page, 'fiscal1@gcf.local');
-    await page.goto('/interno/divergencias');
-    const divergencia = page.getByRole('row').filter({ hasText: incompativel.empresa.razaoSocial }).filter({ hasText: 'Documento incompatível' });
-    await expect(divergencia).toContainText('Atenção');
-    await print(page, '45-fiscal1-divergencia-documento-incompativel');
-
     await page.goto('/interno/conferencia?aba=documentos&origem=DOCUMENTO');
     const itemIncompativel = page.getByRole('row').filter({ hasText: `SN_DAS_${incompativel.empresa.cnpj}_2026-11.pdf` });
     await expect(itemIncompativel).toContainText('Incompatível');
@@ -143,8 +139,10 @@ test.describe.serial('Bloco 4 — importação de documentos em lote e conferên
     await itemSemPadrao.getByRole('button', { name: 'Vincular' }).click();
     const modal = page.getByRole('dialog');
     await expect(modal).toContainText(semPadrao.empresa.razaoSocial);
+    // D507: os tipos seguem a rotina escolhida, e a guia dela já vem marcada
+    await expect(modal.getByLabel('Tipo do documento')).toBeDisabled();
     await modal.getByLabel('Rotina').selectOption({ label: 'Simples Nacional / DAS · 11/2026' });
-    await modal.getByLabel('Tipo do documento').selectOption({ label: 'Guia' });
+    await expect(modal.getByLabel('Tipo do documento').locator('option:checked')).toHaveText('Guia DAS');
     await modal.getByLabel('Título da entrega (opcional)').fill('DAS 11/2026 (recebido por e-mail)');
     await print(page, '47-fiscal1-vincular-documento');
     await modal.getByRole('button', { name: 'Vincular' }).click();
@@ -159,16 +157,11 @@ test.describe.serial('Bloco 4 — importação de documentos em lote e conferên
     await page.getByRole('tab', { name: 'Resolvidos' }).click();
     await expect(page.getByRole('row').filter({ hasText: 'guia recebida por email.pdf' })).toContainText('criada como aguardando conferência');
     await print(page, '48-fiscal1-conferencia-documentos-resolvidos');
-
-    await page.goto('/interno/divergencias?status=RESOLVIDA');
-    const resolvidaAuto = page.getByRole('row').filter({ hasText: incompativel.empresa.razaoSocial }).filter({ hasText: 'Documento incompatível' });
-    await resolvidaAuto.getByTestId('divergencia-expandir').click(); // a linha vem resumida
-    await expect(resolvidaAuto).toContainText('Resolvida automaticamente');
   });
 
-  test('fiscal1: o painel filtra "documento não localizado" e "com divergência"', async ({ page }) => {
-    await entrar(page, 'fiscal1@gcf.local');
-    await page.goto('/interno/painel'); // o Fiscal entra em "Minha carteira"
+  test('admin: o painel filtra "documento não localizado"', async ({ page }) => {
+    await entrar(page, 'admin@gcf.local');
+    await page.goto('/interno/painel'); // D515: estes filtros ficam no Painel da gestora e do administrador
     await abrirFiltros(page); // D266: o painel de filtros começa escondido
     await expect(page.getByRole('checkbox', { name: /Documento não localizado \(\d+\)/ })).toBeVisible(); // painel carregado
     await page.getByRole('checkbox', { name: /Documento não localizado/ }).click();
@@ -178,22 +171,18 @@ test.describe.serial('Bloco 4 — importação de documentos em lote e conferên
     await print(page, '49-fiscal1-painel-documento-nao-localizado');
     await page.getByRole('checkbox', { name: /Documento não localizado/ }).click();
     await expect(page.getByRole('checkbox', { name: /Documento não localizado/ })).not.toBeChecked();
-    await page.getByRole('checkbox', { name: /Com divergência/ }).click();
-    await expect(page.getByRole('checkbox', { name: /Com divergência/ })).toBeChecked();
-    await expect(page.getByTestId('linha-empresa').first()).toBeVisible();
-    await print(page, '50-fiscal1-painel-com-divergencia');
   });
 
   test('admin: padrões de nome editáveis; o lote de demonstração aparece no histórico', async ({ page }) => {
     await entrar(page, 'admin@gcf.local');
     await page.goto('/interno/configuracoes');
     await page.getByRole('link', { name: 'Padrões de nome de documentos' }).click();
-    await expect(page.getByRole('row').filter({ hasText: 'SN_DAS_' }).first()).toContainText('Guia');
+    await expect(page.getByRole('row').filter({ hasText: 'SN_DAS_' }).first()).toContainText('Guia DAS'); // D509
     await page.getByRole('button', { name: 'Novo padrão' }).click();
     const modal = page.getByRole('dialog');
     await modal.getByLabel('Prefixo').fill('sn_defis');
     await modal.getByLabel('Rotina').selectOption({ label: 'Simples Nacional / DAS' });
-    await modal.getByLabel('Tipo de documento').selectOption({ label: 'Relatório' });
+    await modal.getByLabel('Tipo de documento').selectOption({ label: 'Extrato' });
     await modal.getByLabel('Título da entrega').fill('DEFIS {competencia}');
     await modal.getByRole('button', { name: 'Salvar' }).click();
     await expect(page.getByRole('row').filter({ hasText: 'SN_DEFIS_' })).toContainText('DEFIS {competencia}');

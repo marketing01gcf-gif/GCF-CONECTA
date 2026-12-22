@@ -17,7 +17,7 @@ import {
   type TextareaHTMLAttributes,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { mensagemErro } from '../lib/api';
 import { TopoDaTela, useCelularDaEquipe } from '../lib/celularDaEquipe';
 import { AlertCircle, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Info, Loader2, MoreHorizontal, SlidersHorizontal, TriangleAlert, X } from 'lucide-react';
@@ -28,23 +28,23 @@ export function cx(...c: (string | false | null | undefined)[]) {
 
 // ─────────── Botão ───────────
 type Variante = 'primario' | 'secundario' | 'perigo' | 'fantasma' | 'sucesso';
-// D270 — mesmos estados em todos os botões: hover, foco (contorno do tema), clique (afunda 1 px) e desabilitado
+// D270 — mesmos estados em todos os botões: hover, foco (contorno do tema), clique (encolhe de leve) e desabilitado
 const VARIANTES: Record<Variante, string> = {
-  primario: 'bg-destaque text-sobre-destaque shadow-xs hover:bg-destaque-hover',
-  secundario: 'bg-superficie text-texto border border-borda-forte hover:bg-superficie-elevada',
+  primario: 'bg-destaque text-sobre-destaque shadow-[var(--shadow-xs),inset_0_1px_0_rgb(255_255_255_/_0.16)] hover:bg-destaque-hover',
+  secundario: 'bg-superficie text-texto border border-borda-forte shadow-xs hover:bg-superficie-elevada',
   // D326 — nenhum bloco de cor forte: excluir/recusar é vermelho suave; publicar/confirmar é a ação principal (azul-aço)
   perigo: 'border border-perigo-borda bg-perigo-fundo text-perigo hover:border-perigo-faixa',
-  sucesso: 'bg-destaque text-sobre-destaque shadow-xs hover:bg-destaque-hover',
+  sucesso: 'bg-destaque text-sobre-destaque shadow-[var(--shadow-xs),inset_0_1px_0_rgb(255_255_255_/_0.16)] hover:bg-destaque-hover',
   fantasma: 'text-texto-secundario hover:bg-superficie-elevada hover:text-texto',
 };
 
-// D329 — uma altura por tamanho: 32, 36 (a mesma dos campos) e 44 px; no toque, o index.css garante 44 px em todos
-const TAMANHOS = { sm: 'min-h-8 px-3 py-1 text-xs leading-5', md: 'min-h-9 px-4 py-1.5 text-sm', lg: 'min-h-11 px-5 py-2 text-sm' } as const;
+// D523 — uma altura por tamanho: 34, 40 (a mesma dos campos) e 50 px; no toque, o index.css garante 44 px em todos
+const TAMANHOS = { sm: 'min-h-[2.125rem] rounded-[10px] px-3 py-1 text-[0.8125rem] leading-5', md: 'min-h-10 rounded-md px-4 py-2 text-sm', lg: 'min-h-[3.125rem] rounded-xl px-5 py-2.5 text-[0.9375rem]' } as const;
 
 /** Aparência do botão, para links que fazem o papel de um (`<Link className={classeBotao()}>`). */
 export function classeBotao(variante: Variante = 'primario', tamanho: keyof typeof TAMANHOS = 'md', className?: string) {
   return cx(
-    'inline-flex items-center justify-center gap-2 rounded-md font-medium transition-[background-color,color,border-color,box-shadow,transform] duration-150 enabled:active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:shrink-0',
+    'inline-flex items-center justify-center gap-2 font-medium transition-[background-color,color,border-color,box-shadow,transform] duration-150 enabled:active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:shrink-0',
     TAMANHOS[tamanho],
     VARIANTES[variante],
     className,
@@ -164,12 +164,12 @@ export function Cartao({ titulo, acoes, children, className, semPadding }: { tit
   return (
     <section className={cx('sombra-suave rounded-2xl border border-borda bg-bloco', className)}>
       {(titulo || acoes) && (
-        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-borda px-4 py-3">
+        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-borda px-4 py-3.5 sm:px-5">
           {typeof titulo === 'string' ? <h2 className="titulo-secao">{titulo}</h2> : titulo}
           {acoes && <div className="flex flex-wrap items-center gap-2">{acoes}</div>}
         </header>
       )}
-      <div className={semPadding ? '' : 'p-4'}>{children}</div>
+      <div className={semPadding ? '' : 'p-4 sm:p-5'}>{children}</div>
     </section>
   );
 }
@@ -183,10 +183,23 @@ export function ConteudoDeAba({ children }: { children: ReactNode }) {
   return <DentroDeAbaCtx.Provider value={true}>{children}</DentroDeAbaCtx.Provider>;
 }
 
+/** D523 — nome curto da área, acima do título (só visual: o leitor de tela já tem o menu e o título). */
+const AREAS: [RegExp, string][] = [
+  [/^\/interno\/minha-carteira/, 'Trabalho do dia'],
+  [/^\/interno\/(gestao|indicadores)/, 'Visão do escritório'],
+  [/^\/interno\/(conferencia|documentos|painel|calendario|parcelamentos|monitor)/, 'Rotinas fiscais'],
+  [/^\/interno\/(empresas|grupos|rotinas|tipos|competencias|importar)/, 'Organização'],
+  [/^\/interno\/|^\/saude/, 'Administração'],
+  [/^\/empresas\/[^/]+/, 'Área do cliente'],
+  [/^\/(empresas|perfil|solicitar|notificacoes)/, 'Sua conta'],
+];
+const nomeDaArea = (caminho: string) => AREAS.find(([re]) => re.test(caminho))?.[1];
+
 /** `acoesLargas`: no celular (até 767 px), as ações ocupam a largura toda, abaixo do título (D295 — Documentos do cliente). */
 export function CabecalhoPagina({ titulo, subtitulo, acoes, voltar, acoesLargas }: { titulo: ReactNode; subtitulo?: ReactNode; acoes?: ReactNode; voltar?: ReactNode; acoesLargas?: boolean }) {
   const dentroDeAba = useContext(DentroDeAbaCtx);
   const topo = useContext(TopoDaTela);
+  const area = nomeDaArea(useLocation().pathname);
   if (dentroDeAba) {
     return (
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
@@ -196,13 +209,14 @@ export function CabecalhoPagina({ titulo, subtitulo, acoes, voltar, acoesLargas 
       </div>
     );
   }
-  // D336 — celular da equipe: o "voltar" (só a seta) e o título ficam na barra do topo, que não sai da tela ao rolar
-  if (topo) {
+  // D336 — celular da equipe: nas telas que se abrem a partir de outra, o "voltar" (só a seta) e o título ficam na barra do
+  // topo, que não sai da tela ao rolar. D523: nas telas do menu, o topo fica com a marca e o título vai para a página
+  if (topo && voltar) {
     return (
       <>
         {createPortal(
           <>
-            {voltar && <div className="voltar-no-topo shrink-0">{voltar}</div>}
+            <div className="voltar-no-topo shrink-0">{voltar}</div>
             <TituloNoTopo>{titulo}</TituloNoTopo>
           </>,
           topo,
@@ -217,12 +231,12 @@ export function CabecalhoPagina({ titulo, subtitulo, acoes, voltar, acoesLargas 
     );
   }
   return (
-    <div className="mb-5">
-      {voltar && <div className="mb-2">{voltar}</div>}
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <div className="mb-6">
+      {voltar ? <div className="mb-2">{voltar}</div> : area && <p className="sobretitulo" data-texto={area} aria-hidden />}
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div className="min-w-0">
           <h1 className="titulo-pagina">{titulo}</h1>
-          {subtitulo && <div className="mt-0.5 text-sm text-texto-secundario">{subtitulo}</div>}
+          {subtitulo && <div className="mt-1.5 max-w-3xl text-sm leading-6 text-texto-secundario">{subtitulo}</div>}
         </div>
         {acoes && <div className={cx('flex flex-wrap items-center gap-2', acoesLargas && 'w-full md:w-auto')}>{acoes}</div>}
       </div>
@@ -254,10 +268,10 @@ const CORES_BADGE = {
 } as const;
 export type CorBadge = keyof typeof CORES_BADGE;
 
-export function Badge({ cor = 'cinza', children, className, titulo, redondo }: { cor?: CorBadge; children: ReactNode; className?: string; titulo?: string; /** D328 — etiqueta arredondada (lista de empresas) */ redondo?: boolean }) {
+export function Badge({ cor = 'cinza', children, className, titulo }: { cor?: CorBadge; children: ReactNode; className?: string; titulo?: string }) {
   return (
     // D270 — selos menores e mais discretos (mesmas cores validadas no contraste)
-    <span title={titulo} className={cx('inline-flex items-center gap-1 py-0.5 text-xs leading-4 font-medium whitespace-nowrap ring-1 ring-inset [&_svg]:h-3 [&_svg]:w-3', redondo ? 'rounded-full px-2' : 'rounded-sm px-1.5', CORES_BADGE[cor], className)}>
+    <span title={titulo} className={cx('inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs leading-4 font-medium whitespace-nowrap ring-1 ring-inset [&_svg]:h-3 [&_svg]:w-3', CORES_BADGE[cor], className)}>
       {children}
     </span>
   );
@@ -336,7 +350,8 @@ export function Alerta({ tipo = 'info', titulo, children, className }: { tipo?: 
 // ─────────── Paginação ───────────
 export function Paginacao({ pagina, porPagina, total, aoMudar }: { pagina: number; porPagina: number; total: number; aoMudar: (p: number) => void }) {
   const paginas = Math.max(1, Math.ceil(total / porPagina));
-  if (total === 0) return null;
+  // Uma página só: não há para onde ir, e o total a tela já diz (D521)
+  if (paginas === 1) return null;
   const inicio = (pagina - 1) * porPagina + 1;
   const fim = Math.min(total, pagina * porPagina);
   return (
@@ -363,14 +378,19 @@ const FOCAVEIS = 'a[href],button:not([disabled]),input:not([disabled]):not([type
  * e o foco vai para o primeiro campo de `[data-foco-inicial]` (ou o primeiro elemento focável). Ao fechar, o foco
  * volta para quem abriu.
  */
+/** As janelas abertas, da primeira à de cima: só a de cima responde ao Esc e ao Tab (D519, uma janela aberta por outra) */
+const janelasAbertas: RefObject<HTMLElement | null>[] = [];
+
 export function useFocoPreso(ref: RefObject<HTMLElement | null>, ativo: boolean, aoFechar: () => void) {
   const fechar = useRef(aoFechar);
   fechar.current = aoFechar;
   useEffect(() => {
     if (!ativo) return;
+    janelasAbertas.push(ref);
     const anterior = document.activeElement as HTMLElement | null;
     const focaveis = () => [...(ref.current?.querySelectorAll<HTMLElement>(FOCAVEIS) ?? [])].filter((el) => el.getClientRects().length > 0);
     const tecla = (e: KeyboardEvent) => {
+      if (janelasAbertas.at(-1) !== ref) return;
       if (e.key === 'Escape') {
         fechar.current();
         return;
@@ -396,6 +416,7 @@ export function useFocoPreso(ref: RefObject<HTMLElement | null>, ativo: boolean,
       (inicial ?? focaveis()[0])?.focus();
     }, 0);
     return () => {
+      janelasAbertas.splice(janelasAbertas.indexOf(ref), 1);
       clearTimeout(t);
       document.removeEventListener('keydown', tecla);
       document.body.style.overflow = overflowAnterior;
@@ -417,6 +438,7 @@ export function Modal({
   rodape,
   largura = 'md',
   fechavel = true,
+  centralizada = false,
   testid,
 }: {
   aberto: boolean;
@@ -427,32 +449,35 @@ export function Modal({
   largura?: 'sm' | 'md' | 'lg' | 'xl';
   /** `false`: sem X, sem Esc e sem clique fora (a saída fica por conta dos botões da própria janela) */
   fechavel?: boolean;
+  /** D525 — no centro da tela também no celular, em vez de subir de baixo */
+  centralizada?: boolean;
   testid?: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const idTitulo = useId();
   const fechar = fechavel ? aoFechar : nadaAFazer;
-  // D336 — no celular da equipe a tela inteira vale também com o aparelho deitado (de 640 a 767 px)
+  // D523 — no celular a janela sobe de baixo, com os cantos de cima redondos; na equipe, também com o aparelho deitado
+  // (de 640 a 767 px, D336)
   const telaCheia = useCelularDaEquipe();
   useFocoPreso(ref, aberto, fechar);
   if (!aberto) return null;
   const larg = { sm: 'sm:max-w-sm', md: 'sm:max-w-lg', lg: 'sm:max-w-2xl', xl: 'sm:max-w-5xl' }[largura];
   return (
-    <div className={cx('fixed inset-0 z-50 flex items-stretch justify-center bg-black/60', !telaCheia && 'sm:items-center sm:p-4')} onMouseDown={(e) => e.target === e.currentTarget && fechar()} data-testid={testid ? `${testid}-fundo` : undefined}>
-      <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={idTitulo} data-testid={testid} className={cx('janela surgir flex h-dvh w-full flex-col bg-superficie shadow-xl', !telaCheia && ['sm:h-auto sm:max-h-[92vh] sm:rounded-2xl sm:border sm:border-borda', larg].join(' '))}>
-        <header className="flex items-center justify-between gap-4 border-b border-borda px-5 py-3">
-          <h2 id={idTitulo} className="titulo-secao min-w-0">{titulo}</h2>
+    <div className={cx('fixed inset-0 z-50 flex justify-center bg-menu/50 backdrop-blur-[6px]', centralizada ? 'items-center p-4' : 'items-end', !telaCheia && 'sm:items-center sm:p-4')} onMouseDown={(e) => e.target === e.currentTarget && fechar()} data-testid={testid ? `${testid}-fundo` : undefined}>
+      <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={idTitulo} data-testid={testid} className={cx('janela surgir flex max-h-[94dvh] w-full flex-col overflow-hidden border border-borda bg-superficie shadow-xl', centralizada ? 'rounded-3xl' : 'rounded-t-3xl', !telaCheia && ['sm:max-h-[92vh] sm:rounded-3xl', larg].join(' '))}>
+        <header className="flex items-center justify-between gap-4 border-b border-borda px-5 py-4 sm:px-6">
+          <h2 id={idTitulo} className="titulo-secao min-w-0 text-xl">{titulo}</h2>
           {fechavel && (
-            <button type="button" onClick={aoFechar} className="inline-flex shrink-0 items-center justify-center rounded-md p-1 text-texto-terciario hover:bg-superficie-elevada hover:text-texto" aria-label="Fechar">
+            <button type="button" onClick={aoFechar} className="inline-flex shrink-0 items-center justify-center rounded-[10px] border border-borda p-1.5 text-texto-terciario hover:bg-superficie-elevada hover:text-texto" aria-label="Fechar">
               <X className="h-5 w-5" />
             </button>
           )}
         </header>
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 sm:flex-initial" data-foco-inicial>
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-6" data-foco-inicial>
           {children}
         </div>
         {/* No celular da equipe, os botões dividem a largura: o principal fica perto do polegar */}
-        {rodape && <footer className={cx('flex flex-wrap justify-end gap-2 border-t border-borda px-5 py-3', telaCheia && '[&>button]:flex-1')}>{rodape}</footer>}
+        {rodape && <footer className={cx('flex flex-wrap justify-end gap-2 border-t border-borda bg-subnivel px-5 py-4 max-sm:[&>button]:flex-1 sm:px-6', telaCheia && '[&>button]:flex-1')}>{rodape}</footer>}
       </div>
     </div>
   );
@@ -483,7 +508,7 @@ export function Gaveta({
   if (!aberto) return null;
   return (
     <div className={cx('fixed inset-0 z-40', className)}>
-      <div className="absolute inset-0 bg-black/60" onClick={aoFechar} aria-hidden data-testid="gaveta-fundo" />
+      <div className="absolute inset-0 bg-menu/50 backdrop-blur-[6px]" onClick={aoFechar} aria-hidden data-testid="gaveta-fundo" />
       <div
         ref={ref}
         role="dialog"
@@ -491,7 +516,7 @@ export function Gaveta({
         aria-label={rotulo}
         className={cx(
           'absolute flex flex-col overflow-y-auto overscroll-contain bg-superficie shadow-xl',
-          lado === 'baixo' ? 'folha-inferior inset-x-0 bottom-0 max-h-[85dvh] rounded-t-2xl border-t border-borda' : 'inset-y-0 left-0 w-72 max-w-[85%]',
+          lado === 'baixo' ? 'folha-inferior inset-x-0 bottom-0 max-h-[85dvh] rounded-t-3xl border-t border-borda' : 'inset-y-0 left-0 w-72 max-w-[85%]',
         )}
         data-testid={testid ?? (lado === 'baixo' ? 'folha-inferior' : 'gaveta')}
       >
@@ -845,7 +870,7 @@ export function Abas<T extends string>({ abas, ativa, aoMudar, rotulo }: { abas:
     );
   if (celular)
     return (
-      <nav className={cx('mb-4 grid gap-1 rounded-lg border border-borda bg-superficie p-1', abas.length === 2 ? 'grid-cols-2' : 'grid-cols-3')} role="tablist" aria-label={rotulo}>
+      <nav className={cx('abas-segmentadas mb-4 grid gap-1 p-1', abas.length === 2 ? 'grid-cols-2' : 'grid-cols-3')} role="tablist" aria-label={rotulo}>
         {abas.map((a) => (
           <button
             key={a.id}
@@ -854,7 +879,7 @@ export function Abas<T extends string>({ abas, ativa, aoMudar, rotulo }: { abas:
             aria-selected={a.id === ativa}
             data-testid={a.testid}
             onClick={() => aoMudar(a.id)}
-            className={cx('rounded-md px-2 py-1 text-center text-sm leading-tight font-medium', a.id === ativa ? 'bg-destaque text-sobre-destaque' : 'text-texto-secundario hover:bg-superficie-elevada hover:text-texto')}
+            className="aba-segmentada px-2 py-1 text-center text-sm leading-tight font-medium"
           >
             {a.rotulo}
           </button>
@@ -862,8 +887,8 @@ export function Abas<T extends string>({ abas, ativa, aoMudar, rotulo }: { abas:
       </nav>
     );
   return (
-    <div ref={ref} className="mb-4 overflow-x-auto overflow-y-hidden shadow-[inset_0_-1px_0_var(--color-borda)]">
-      <nav className="flex gap-1" role="tablist" aria-label={rotulo}>
+    <div ref={ref} className="mb-5 overflow-x-auto overflow-y-hidden">
+      <nav className="abas-segmentadas inline-flex gap-1 p-1" role="tablist" aria-label={rotulo}>
         {abas.map((a) => (
           <button
             key={a.id}
@@ -872,10 +897,7 @@ export function Abas<T extends string>({ abas, ativa, aoMudar, rotulo }: { abas:
             aria-selected={a.id === ativa}
             data-testid={a.testid}
             onClick={() => aoMudar(a.id)}
-            className={cx(
-              'border-b-2 px-3 py-2 text-sm font-medium whitespace-nowrap',
-              a.id === ativa ? 'border-destaque-texto text-destaque' : 'border-transparent text-texto-secundario hover:border-borda-forte hover:text-texto',
-            )}
+            className="aba-segmentada min-h-8 px-2 py-1.5 sm:px-3.5 text-sm font-medium whitespace-nowrap"
           >
             {a.rotulo}
           </button>
@@ -903,14 +925,13 @@ export function ProvedorToast({ children }: { children: ReactNode }) {
   return (
     <ToastCtx.Provider value={mostrar}>
       {children}
-      <div aria-live="polite" className="area-toasts pointer-events-none fixed inset-x-0 bottom-4 z-[60] flex flex-col items-center gap-2 px-4 sm:items-end">
+      <div aria-live="polite" className="area-toasts pointer-events-none fixed inset-x-0 bottom-4 z-[60] flex flex-col items-center gap-2 px-4">
         {toasts.map((t) => (
           <div
             key={t.id}
             className={cx(
-              'pointer-events-auto flex max-w-md items-start gap-2 rounded-lg px-4 py-3 text-sm font-medium shadow-lg',
-              'border text-texto [&>svg]:mt-0.5',
-              t.tipo === 'sucesso' ? 'border-sucesso-borda bg-sucesso-fundo [&>svg]:text-sucesso' : t.tipo === 'erro' ? 'border-perigo-borda bg-perigo-fundo [&>svg]:text-perigo' : 'border-borda-forte bg-superficie [&>svg]:text-info',
+              'pointer-events-auto flex max-w-md items-start gap-2.5 rounded-xl border border-menu-borda bg-menu px-4 py-3 text-sm font-medium text-sobre-menu-ativo shadow-lg [&>svg]:mt-0.5',
+              t.tipo === 'sucesso' ? '[&>svg]:text-sucesso-faixa' : t.tipo === 'erro' ? '[&>svg]:text-perigo-faixa' : '[&>svg]:text-menu-marca',
             )}
           >
             {t.tipo === 'sucesso' ? <CheckCircle2 className="h-4 w-4 shrink-0" /> : t.tipo === 'erro' ? <AlertCircle className="h-4 w-4 shrink-0" /> : <Info className="h-4 w-4 shrink-0" />}

@@ -2,7 +2,7 @@ import { CabecalhoPagina } from '../../components/ui';
 import { CatalogoTiposDocumento } from './documentos/DocumentosPadrao';
 
 /**
- * Cadastros → Tipos de documento (Gestora e Admin): a lista do que a equipe pode pedir ao cliente.
+ * Tipos de documento (Gestora e Admin): a lista do que a equipe pode pedir ao cliente.
  * Não é fixa no código — o sistema só cria alguns tipos genéricos na primeira instalação.
  */
 export function TiposDocumento() {

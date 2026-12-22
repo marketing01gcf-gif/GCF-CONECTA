@@ -15,7 +15,8 @@ const MAXIMO = 5;
 /** Rótulo do botão "Ir para …" pelo link do aviso. */
 function rotuloIrPara(link: string) {
   if (link.includes('/rotinas/')) return 'Ir para a rotina';
-  if (link.includes('/documentos')) return 'Ir para a Central de documentos';
+  if (/aba=pedidos/.test(link)) return 'Ver o que foi pedido';
+  if (link.includes('/documentos')) return 'Ir para Documentos';
   return 'Ir para a página do aviso';
 }
 

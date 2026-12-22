@@ -223,7 +223,7 @@ describe('Perfis e permissões da equipe (D600 a D605)', () => {
     const s = quem.SUPERVISOR;
     for (const url of ['/api/interno/visao-geral', '/api/interno/visao-geral/reconciliacao', '/api/interno/visao-geral/documentos-por-tributacao', '/api/interno/vencimentos?escopo=escritorio'])
       expect((await s.get(url)).status, url).toBe(200);
-    const lote = await quem.FISCAL.post('/api/interno/lotes', { nome: 'Lote da Ana' });
+    const lote = await quem.ADMIN.post('/api/interno/lotes', { nome: 'Lote do Administrador' });
     expect(lote.status).toBe(201);
     expect((await s.post(`/api/interno/lotes/${lote.body.id}/concluir`)).status).toBe(200);
   });

@@ -38,7 +38,7 @@ const ids = (r: Resposta) => r.itens.map((l) => l.id);
 test.describe.serial('Painel: filtro "Não lidas pelo cliente" (D331)', () => {
   let rotinaId = '';
 
-  test('fiscal: a caixa filtra só a carteira dele, o número confere com a lista e o filtro fica na URL', async ({ page }) => {
+  test('fiscal: a situação "Não lida pelo cliente" filtra só a carteira dele, o número confere com a lista e o filtro fica na URL', async ({ page }) => {
     // Quem diz o que é da carteira é a visão do Gestor (D252: responde pela rotina ou pela empresa)
     const api = await apiComo(GESTOR);
     const escritorio = await painelApi(api, '&naoLidasCliente=true');
@@ -48,23 +48,21 @@ test.describe.serial('Painel: filtro "Não lidas pelo cliente" (D331)', () => {
     expect(daCarteira.length).toBeLessThan(escritorio.total);
 
     await entrar(page, FISCAL);
-    await page.goto(PAINEL);
-    await abrirFiltros(page);
-    await expect(page.getByTestId('filtro-nao-lidas-cliente')).toContainText(`Não lidas pelo cliente (${daCarteira.length})`);
-    await caixa(page).click(); // a caixa marca quando o endereço muda
+    await page.goto(PAINEL); // D515: abre em Minhas atividades
+    const situacao = page.getByLabel('Situação', { exact: true });
+    await expect(situacao.locator('option[value="naoLidasCliente"]')).toHaveText(`Não lida pelo cliente (${daCarteira.length})`);
+    await situacao.selectOption('naoLidasCliente');
     await expect(page).toHaveURL(/naoLidasCliente=true/);
-    await expect(page.getByTestId('filtros-em-uso').getByTestId('filtro-em-uso')).toHaveText(['Não lidas pelo cliente']);
-    await expect(page.getByText(`${daCarteira.length} rotina(s)`)).toBeVisible();
+    await expect(page.getByTestId('total-painel')).toContainText(`· ${daCarteira.length} rotina(s)`);
     const empresas = new Set(daCarteira.map((l) => l.empresa.razaoSocial));
     for (const nome of await page.getByTestId('nome-empresa').allInnerTexts()) expect(empresas.has(nome), `${nome} é da carteira`).toBe(true);
     expect((await painelApi(page.request, '&naoLidasCliente=true')).itens.map((l) => l.id).sort()).toEqual(daCarteira.map((l) => l.id).sort());
     await print(page, '380-fiscal-nao-lidas-pelo-cliente');
 
-    // Na URL: recarregar mantém; o ✕ tira
+    // Na URL: recarregar mantém; "Todas as situações" tira
     await page.reload();
-    await expect(page.getByTestId('filtros-em-uso').getByTestId('filtro-em-uso')).toHaveText(['Não lidas pelo cliente']);
-    await expect(caixa(page)).toBeChecked();
-    await page.getByRole('button', { name: 'Remover filtro: Não lidas pelo cliente' }).click();
+    await expect(situacao).toHaveValue('naoLidasCliente');
+    await situacao.selectOption('');
     await expect(page).not.toHaveURL(/naoLidasCliente/);
     await expect(page.getByTestId('filtros-em-uso')).toHaveCount(0);
   });
@@ -129,7 +127,7 @@ test.describe.serial('Painel: filtro "Não lidas pelo cliente" (D331)', () => {
 
   test('celular (390 px): a caixa tem 44 px de toque e a tela não rola para o lado, nos dois temas', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await entrar(page, FISCAL);
+    await entrar(page, GESTOR); // D515: a caixa fica no Painel
     for (const tema of ['claro', 'escuro']) {
       await page.evaluate(`localStorage.setItem('gcf:tema', '${tema}')`);
       await page.goto(`${PAINEL}&naoLidasCliente=true`);

@@ -456,9 +456,9 @@ describe('Isolamento entre empresas', () => {
   });
 
   it('equipe: o vínculo manual na conferência também bloqueia PDF com CNPJ de outra empresa', async () => {
-    const lote = await fiscal.post('/api/interno/lotes', { nome: 'Isolamento' });
-    const t = await fiscal.garantirCsrf();
-    const envio = await fiscal.agente
+    const lote = await admin.post('/api/interno/lotes', { nome: 'Isolamento' });
+    const t = await admin.garantirCsrf();
+    const envio = await admin.agente
       .post(`/api/interno/lotes/${lote.body.id}/arquivos`)
       .set('X-CSRF-Token', t)
       .field('caminhos', JSON.stringify(['Fiscal/documento sem padrao.pdf']))

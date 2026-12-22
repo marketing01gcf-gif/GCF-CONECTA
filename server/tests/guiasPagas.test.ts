@@ -152,11 +152,12 @@ describe('Guia paga fica guardada', () => {
     const baixa = await ana.post(`/api/interno/entregas/${guia}/pagamento/confirmar`);
     expect(baixa.status).toBe(422);
     expect(baixa.body.codigo).toBe('TRANSICAO_PAGAMENTO_INVALIDA');
-    // Continua em "Pagamentos a conferir" para o fiscal
-    const carteira = await ana.get('/api/interno/minha-carteira');
-    expect(carteira.body.pagamentosAConferir.itens.map((i: { id: string }) => i.id)).toContain(guia);
+    // D520 — só entra em "Comprovantes para dar baixa" quando há comprovante
+    const paraBaixa = async () => (await ana.get('/api/interno/minha-carteira')).body.comprovantesParaBaixa.itens.map((i: { id: string }) => i.id);
+    expect(await paraBaixa()).not.toContain(guia);
     // O cliente anexa o comprovante: aí sim a baixa acontece
     expect((await resp.upload(`/api/cliente/empresas/${alfa.id}/entregas/${guia}/comprovante`, { nome: 'comprovante-fgts.pdf', conteudo: Buffer.concat([PDF, Buffer.from('fgts')]) })).status).toBe(200);
+    expect(await paraBaixa()).toContain(guia);
     expect((await ana.post(`/api/interno/entregas/${guia}/pagamento/confirmar`)).body.status).toBe('CONFIRMADO');
   });
 });

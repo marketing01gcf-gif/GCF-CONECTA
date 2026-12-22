@@ -47,9 +47,7 @@ test.describe('Bloco 9 — jornadas por perfil', () => {
     await expect(page.getByRole('heading', { name: 'Meu Acompanhamento Fiscal' })).toBeVisible();
     await print(page, '210-jornada-responsavel-painel');
     await page.getByTestId('menu-principal').getByRole('link', { name: 'Documentos', exact: true }).click();
-    await expect(page.getByRole('heading', { name: 'Central de Documentos' })).toBeVisible();
-    await expect(page.getByText('Pedidos do escritório').first()).toBeVisible();
-    await page.getByTestId('aba-central-guias').click();
+    await page.getByTestId('guias-da-competencia').click();
     await expect(page.getByTestId('disponibilizados')).toBeVisible();
     await print(page, '211-jornada-responsavel-documentos');
     await page.goto(`/empresas/${alfa}/calendario`);
@@ -73,8 +71,8 @@ test.describe('Bloco 9 — jornadas por perfil', () => {
     await expect(page.getByRole('heading', { name: 'Meu Acompanhamento Fiscal' })).toBeVisible();
     await expect(page.getByTestId('inicio-cartao-guias')).toBeVisible();
     await page.goto(`/empresas/${alfa}/documentos`);
-    await expect(page.getByTestId('disponibilizados')).toBeVisible();
-    await expect(page.getByText('Pedidos do escritório')).toHaveCount(0);
+    await expect(page.getByTestId('guias-para-pagar')).toBeVisible();
+    await expect(page.getByTestId('documentos-pedidos')).toHaveCount(0);
     await print(page, '212-jornada-financeiro-documentos');
 
     // Bloqueado no servidor: ver/enviar documentos pedidos e qualquer rota da equipe
@@ -93,8 +91,7 @@ test.describe('Bloco 9 — jornadas por perfil', () => {
     await entrar(page, 'administrativo@alfa.local');
     const alfa = await empresaDoCliente(page, 'Empresa Alfa');
     await page.goto(`/empresas/${alfa}/documentos`);
-    await expect(page.getByRole('heading', { name: 'Central de Documentos' })).toBeVisible();
-    await expect(page.getByText('Pedidos do escritório').first()).toBeVisible();
+    await expect(page.getByTestId('documentos-pedidos')).toBeVisible();
     await expect(page.getByTestId('disponibilizados')).toHaveCount(0);
     await page.goto(`/empresas/${alfa}`);
     await expect(page.getByRole('button', { name: 'Informar pagamento' })).toHaveCount(0);
@@ -111,16 +108,16 @@ test.describe('Bloco 9 — jornadas por perfil', () => {
     await expect(page.getByRole('heading', { name: 'Minhas atividades' })).toBeVisible();
     const menu = page.getByTestId('menu-principal');
     // Menu do Fiscal: sem Administração (Usuários, Acessos de clientes, Configurações, Saúde) e sem a Gestão do escritório
-    for (const item of ['Gestão do escritório', 'Usuários', 'Acessos de clientes', 'Auditoria', 'Configurações', 'Saúde do sistema', 'Rotinas', 'Competências'])
+    for (const item of ['Painel de apuração', 'Gestão do escritório', 'Usuários', 'Acessos de clientes', 'Auditoria', 'Configurações', 'Saúde do sistema', 'Rotinas', 'Competências', 'Divergências', 'Importar'])
       await expect(menu.getByRole('link', { name: item, exact: true })).toHaveCount(0);
-    for (const item of ['Minhas atividades', 'Painel de apuração', 'Conferência', 'Análise de documentos', 'Divergências', 'Calendário', 'Empresas', 'Importar'])
+    for (const item of ['Minhas atividades', 'Conferência', 'Análise de documentos', 'Calendário', 'Empresas'])
       await expect(menu.getByRole('link', { name: item, exact: true })).toBeVisible();
     await expect(menu.getByText('Administração', { exact: true })).toHaveCount(0);
     await print(page, '214-jornada-fiscal-minha-carteira');
-    // Importar: só a aba de documentos (planilhas de demandas, sem movimento e empresas são da gestão)
-    await menu.getByRole('link', { name: 'Importar', exact: true }).click();
-    await expect(page.getByTestId('aba-importar-documentos')).toBeVisible();
-    for (const aba of ['demandas', 'sem-movimento', 'empresas']) await expect(page.getByTestId(`aba-importar-${aba}`)).toHaveCount(0);
+    // D522: importar é do Administrador e do Supervisor
+    await page.goto('/interno/importar');
+    await expect(page.getByTestId('sem-acesso')).toBeVisible();
+    expect(await api(page, 'GET', '/api/interno/lotes')).toBe(403);
     // Acessos de clientes e Usuários: bloqueados também no servidor (o Fiscal vê quem acessa só na ficha da empresa)
     expect(await api(page, 'GET', '/api/interno/vinculos')).toBe(403);
     expect(await api(page, 'GET', '/api/interno/usuarios')).toBe(403);
@@ -174,7 +171,7 @@ test.describe('Bloco 9 — jornadas por perfil', () => {
 
     expect(await api(page, 'GET', '/api/interno/movimento/importacao/modelo')).toBe(403);
     expect(await api(page, 'GET', '/api/interno/conferencia')).toBe(403);
-    expect(await api(page, 'GET', '/api/interno/divergencias')).toBe(403);
+    expect(await api(page, 'GET', '/api/interno/divergencias')).toBe(404);
     expect(await api(page, 'GET', '/api/interno/sistema/saude')).toBe(403);
     expect(await api(page, 'GET', '/api/interno/sistema/envio-emails')).toBe(403);
     expect(await api(page, 'PUT', '/api/interno/configuracoes/alertas.semMovimento.meses', { valor: 2 })).toBe(403);

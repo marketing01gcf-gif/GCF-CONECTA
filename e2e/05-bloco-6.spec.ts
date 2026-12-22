@@ -66,11 +66,10 @@ test.describe.serial('Bloco 6 — calendário preventivo, preferências e feriad
     expect(dia(das.dataRecomendada)).toBe('2026-12-10');
 
     await page.goto('/interno/painel?competencia=2026-11&busca=Alfa');
-    const linha = page.getByTestId('linha-rotina').filter({ hasText: 'Simples Nacional / DAS' }).first();
-    await expect(linha.getByTestId('alerta-vencimento')).toBeVisible();
-    // A data recomendada saiu da linha: fica nos detalhes (e na tela da rotina)
-    await linha.getByRole('button', { name: /^Detalhes de/ }).click();
-    await expect(page.getByTestId('detalhes-rotina')).toContainText('Data recomendada: 10/12/2026 (preferência da empresa)');
+    // Na janela da empresa (D519), o alerta fica ao lado do vencimento; a data recomendada, na tela da rotina
+    await page.getByTestId('linha-empresa').filter({ hasText: 'Empresa Alfa' }).click();
+    await page.getByTestId('aba-documentos').click();
+    await expect(page.getByTestId('rotina-da-empresa').filter({ hasText: 'Simples Nacional / DAS' }).getByTestId('alerta-vencimento')).toBeVisible();
     await print(page, '73-fiscal1-painel-alerta-e-recomendada');
 
     await page.goto(`/interno/rotinas/${das.id}`);
@@ -157,13 +156,12 @@ test.describe.serial('Bloco 6 — calendário preventivo, preferências e feriad
     const corpo = JSON.stringify(lista);
     expect(corpo).not.toMatch(/DATA_RECOMENDADA|dataRecomendada|preferencia|alerta/);
     await page.goto(`/empresas/${alfaId}/calendario`);
-    await page.getByRole('button', { name: 'Lista' }).click();
     // O cliente vê só o que a equipe pediu ou publicou (ajustes do supervisor, item 5): aqui, o vencimento da guia publicada.
-    // Ajustes de 10/12, item 4: os concluídos não aparecem; sem guia pendente no mês, confere a etapa no primeiro evento.
-    await expect(page.getByTestId('evento-calendario').filter({ hasText: 'Vencimento fiscal' })).toHaveCount(0);
-    const guiaPendente = lista.some((e) => e.tipo === 'GUIA_VENCE' && !e.concluido && e.data.startsWith('2026-12'));
-    const evento = guiaPendente ? page.getByTestId('evento-calendario').filter({ hasText: 'Vencimento da guia' }).first() : page.getByTestId('evento-calendario').first();
-    await expect(evento.locator('span').filter({ hasText: /Enviar documentos|Escritório trabalhando|Guia disponível|Documento disponível|Pago ou confirmado/ }).first()).toBeVisible();
+    // D525: só o mês; cada dia abre uma janela com o tipo de cada item
+    expect(lista.some((e) => e.tipo === 'VENCIMENTO')).toBe(false);
+    const pendente = lista.find((e) => e.tipo === 'GUIA_VENCE' && !e.concluido) ?? lista.find((e) => !e.concluido)!;
+    await page.locator(`[data-testid="dia-calendario"][data-dia="${pendente.data.slice(0, 10)}"]`).click();
+    await expect(page.getByTestId('painel-dia')).toContainText(/Guia vence|Enviar|Guia disponível/);
     await expect(page.getByText('Data recomendada')).toHaveCount(0);
     await expect(page.getByTestId('alerta-vencimento')).toHaveCount(0);
     await print(page, '82-cliente-calendario-etapa');

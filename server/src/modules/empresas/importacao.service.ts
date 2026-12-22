@@ -18,6 +18,7 @@ import { recalcularDatasRecomendadas } from '../preventivo/preventivo.service';
 import { definirEmailsContato, emailsContatoDaEmpresa, MAX_EMAILS_CONTATO, normalizarEmailsContato } from './emailsContato.service';
 import { acessosQueSeAbrem, auditarAcessos, mensagemDeAcesso, type AcessoAberto, type ConfirmacaoAcesso } from './acessoGrupo.service';
 import type { PreferenciaEntrega } from '../../../../shared/dominio';
+import { aplicarRotinasDaTributacao } from '../rotinas/tributacao.service';
 
 /**
  * Importação em massa de empresas (CSV ou XLSX).
@@ -527,6 +528,8 @@ export async function importarDeFonte(req: Request | undefined, fonte: FonteEmpr
         const nova = await tx.empresa.create({ data: dados });
         await registrarMudancaEmpresa(tx, req, { empresaId: nova.id, anteriorId: null, origem: 'IMPORTACAO', motivoDivisao: motivoLinha });
         if (emailsContato?.length) await definirEmailsContato(req, nova.id, emailsContato, tx);
+        // D409 — a empresa nova já chega com as rotinas da tributação; ICMS, ISS e parcelamentos são marcados na ficha
+        await aplicarRotinasDaTributacao(tx, nova, {});
         return nova;
       });
       await vincularSolicitacoesOrfas(e.id, e.cnpj);
@@ -562,7 +565,7 @@ export async function gerarModelo(formato: 'xlsx' | 'csv'): Promise<Buffer> {
     ['Instruções de preenchimento'],
     [''],
     ['• Colunas obrigatórias: cnpj, razao_social, regime, uf, municipio.'],
-    ['• regime: Simples Nacional, Lucro Presumido, Lucro Real ou MEI.'],
+    ['• regime: Simples Nacional, Lucro Presumido, Lucro Real ou MEI. A empresa nova já recebe as rotinas dessa tributação; ICMS, ISS e parcelamentos são marcados depois, na ficha.'],
     ['• responsavel_email: e-mail de um usuário da equipe GCF (opcional).'],
     ['• telefone: telefone da empresa com DDD, fixo ou celular (opcional). Em branco = não altera; fora do padrão, a linha entra sem o telefone e a prévia avisa.'],
     ['• grupo: número ou nome do grupo empresarial. "G54" usa o grupo já cadastrado com esse número; um nome novo ("Grupo Exemplo") ou "G54 - Grupo Exemplo" cria o grupo, se ele não existir.'],

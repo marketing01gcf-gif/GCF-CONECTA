@@ -1,7 +1,7 @@
 import { Fragment, useState, type MouseEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { AlarmClock, ChevronDown, CircleCheck, CirclePause, Clock, Info, TriangleAlert, UserRound } from 'lucide-react';
-import { ROTULO_GRAVIDADE, ROTULO_REGIME, ROTULO_STATUS_ROTINA, type Gravidade, type Regime, type StatusRotina } from '@shared/dominio';
+import { AlarmClock, ChevronDown, ChevronRight, CircleCheck, CirclePause, Clock, Info, TriangleAlert, UserRound } from 'lucide-react';
+import { ROTULO_REGIME, ROTULO_STATUS_ROTINA, type Regime, type StatusRotina } from '@shared/dominio';
 import { ROTULO_ETAPA, type Etapa } from '@shared/etapa';
 import { mostrarProgressoApuracao, rotuloProgressoApuracao } from '@shared/apuracao';
 import type { GrupoComNumero } from '@shared/grupo';
@@ -15,8 +15,8 @@ import { ProgressoApuracao } from './apuracao';
 
 /**
  * Ajustes do supervisor (item 2) — painel por empresa e UM status por rotina.
- * Cada rotina mostra só o status principal (Atrasada > Divergência > Depende do cliente > Em andamento > Guia disponível >
- * Recebimento confirmado > Pago; D357); o resto (status interno, etapa, divergências, atraso, guia aguardando conferência, documentos...) fica
+ * Cada rotina mostra só o status principal (Atrasada > Depende do cliente > Em andamento > Guia disponível >
+ * Recebimento confirmado > Pago; D357); o resto (status interno, etapa, atraso, guia aguardando conferência, documentos...) fica
  * em "Detalhes", na própria linha, e na tela da rotina.
  */
 
@@ -42,7 +42,6 @@ export function detalhesDaRotina(l: LinhaPainel): string[] {
   if (l.etapa) d.push(`Etapa: ${ROTULO_ETAPA[l.etapa as Etapa] ?? l.etapa}`);
   if (mostrarProgressoApuracao({ status: l.status, feitas: l.etapasApuracao })) d.push(`Linha do tempo da apuração: ${rotuloProgressoApuracao(l.etapasApuracao)}`);
   if (l.atraso) d.push(l.atraso === 'CLIENTE' ? 'Atrasada por documentação do cliente' : 'Atrasada internamente');
-  if (l.divergenciasAbertas > 0) d.push(`${l.divergenciasAbertas} divergência(s) aberta(s) — a mais grave: ${ROTULO_GRAVIDADE[l.divergenciaMaisGrave as Gravidade] ?? '—'}`);
   if (l.documentosPendentes) d.push(`${l.documentosPendentes} documento(s) pendente(s) do cliente`);
   if (l.documentosEmAnalise) d.push(`${l.documentosEmAnalise} documento(s) para analisar`);
   if (l.aguardandoConferencia) d.push('Guia importada aguardando conferência');
@@ -108,6 +107,8 @@ export interface EmpresaDaLista {
   /** Quantas rotinas a empresa tem ao todo, abertas ou não (padrão: as de `rotinas`) */
   totalRotinas?: number;
   semMovimento?: { meses: number } | null;
+  /** Etiqueta própria da tela, antes das outras da coluna "Situação" (checklist, em Minhas atividades) */
+  selo?: ReactNode;
   /** Outros dados da empresa, acima das rotinas ao abrir a linha (Empresas) */
   dados?: ReactNode;
 }
@@ -149,7 +150,7 @@ function Responsavel({ nomes, excecao }: { nomes: string[]; excecao?: EmpresaDaL
           {outros.length > 0 && <span className="text-texto-secundario"> +{outros.length}</span>}
         </span>
         {excecao && (
-          <Badge cor="ambar" redondo titulo={excecao.motivo ?? undefined}>
+          <Badge cor="ambar" titulo={excecao.motivo ?? undefined}>
             Exceção
           </Badge>
         )}
@@ -163,38 +164,34 @@ const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um :
 /** Etiquetas da coluna "Situação": só o que existe, cada uma com ícone e número. */
 function Situacao({ empresa, resumo, parcial }: { empresa: EmpresaDaLista; resumo: ResumoEmpresa; parcial?: boolean }) {
   const total = empresa.totalRotinas ?? empresa.rotinas.length;
-  const pendente = resumo.atrasadas + resumo.comDivergencia + resumo.doCliente > 0;
+  const pendente = resumo.atrasadas + resumo.doCliente > 0;
   return (
     <span className="flex flex-wrap gap-1" data-testid="resumo-empresa">
+      {empresa.selo}
       {resumo.atrasadas > 0 && (
-        <Badge cor="vermelho" redondo>
+        <Badge cor="vermelho">
           <AlarmClock aria-hidden /> {plural(resumo.atrasadas, 'atrasada', 'atrasadas')}
         </Badge>
       )}
-      {resumo.comDivergencia > 0 && (
-        <Badge cor="ambar" redondo>
-          <TriangleAlert aria-hidden /> {plural(resumo.comDivergencia, 'divergência', 'divergências')}
-        </Badge>
-      )}
       {resumo.doCliente > 0 && (
-        <Badge cor="azul" redondo titulo="Esperando documentos ou informações do cliente">
+        <Badge cor="azul" titulo="Esperando documentos ou informações do cliente">
           <UserRound aria-hidden /> {resumo.doCliente} do cliente
         </Badge>
       )}
       {resumo.abertas > 0 && !pendente && (
-        <Badge cor="contorno" redondo>
+        <Badge cor="contorno">
           <Clock aria-hidden /> {resumo.abertas} no prazo
         </Badge>
       )}
-      {resumo.abertas === 0 && total === 0 && <Badge cor="contorno" redondo>Sem rotinas</Badge>}
+      {resumo.abertas === 0 && total === 0 && <Badge cor="contorno">Sem rotinas</Badge>}
       {resumo.abertas === 0 && total > 0 && (
-        <Badge cor="verde" redondo>
+        <Badge cor="verde">
           {/* Lista filtrada: pode haver rotina em aberto fora do filtro, então não dá para dizer "tudo" */}
           <CircleCheck aria-hidden /> {parcial ? `${total} com guia disponível` : 'Tudo com guia disponível'}
         </Badge>
       )}
       {empresa.semMovimento && (
-        <Badge cor="contorno" redondo>
+        <Badge cor="contorno">
           <CirclePause aria-hidden /> sem movimento há {empresa.semMovimento.meses} meses
         </Badge>
       )}
@@ -292,6 +289,7 @@ export function ListaEmpresas({
   titulo,
   acoes,
   abrirTodasEm,
+  aoAbrir,
   linkFicha,
   parcial,
   mostrarCompetencia,
@@ -307,6 +305,8 @@ export function ListaEmpresas({
   acoes?: ReactNode;
   /** D335 — "Abrir todas no Painel", com os filtros da tela (Gestão do Gestor); o botão de abrir aqui mesmo vira "Expandir todas" */
   abrirTodasEm?: string;
+  /** D519 — clicar na empresa abre a janela dela, em vez das rotinas embaixo da linha (Minhas atividades) */
+  aoAbrir?: (empresa: EmpresaDaLista) => void;
   /** O nome da empresa leva à ficha dela (Empresas) */
   linkFicha?: boolean;
   /** A lista traz só parte das rotinas de cada empresa (há filtro de situação ou de rotina em uso) */
@@ -340,9 +340,10 @@ export function ListaEmpresas({
       return n;
     });
   // A linha inteira abre; links, botões e caixas dentro dela continuam com a própria função (e dá para copiar o CNPJ)
-  const tocarNaLinha = (ev: MouseEvent<HTMLElement>, id: string) => {
+  const tocarNaLinha = (ev: MouseEvent<HTMLElement>, e: EmpresaDaLista) => {
     if ((ev.target as HTMLElement).closest('a, button, input, label') || window.getSelection()?.toString()) return;
-    alternar(id);
+    if (aoAbrir) aoAbrir(e);
+    else alternar(e.id);
   };
 
   return (
@@ -356,9 +357,11 @@ export function ListaEmpresas({
               Abrir todas no Painel
             </Link>
           )}
-          <Botao tamanho="sm" variante="fantasma" onClick={() => setAbertas(todasAbertas ? new Set() : new Set(empresas.map((e) => e.id)))} data-testid="abrir-todas-empresas">
-            {abrirTodasEm ? (todasAbertas ? 'Recolher todas' : 'Expandir todas') : todasAbertas ? 'Fechar todas' : 'Abrir todas'}
-          </Botao>
+          {!aoAbrir && (
+            <Botao tamanho="sm" variante="fantasma" onClick={() => setAbertas(todasAbertas ? new Set() : new Set(empresas.map((e) => e.id)))} data-testid="abrir-todas-empresas">
+              {abrirTodasEm ? (todasAbertas ? 'Recolher todas' : 'Expandir todas') : todasAbertas ? 'Fechar todas' : 'Abrir todas'}
+            </Botao>
+          )}
         </div>
       </div>
       <div className="px-2 pb-2 sm:px-3 sm:pb-3">
@@ -380,7 +383,7 @@ export function ListaEmpresas({
             </tr>
           </thead>
           {empresas.map((e, i) => {
-            const aberta = abertas.has(e.id);
+            const aberta = !aoAbrir && abertas.has(e.id);
             const resumo = resumoEmpresa(
               e.rotinas.map((l) => ({ ...l, atraso: l.atraso ?? null })),
               hoje,
@@ -396,7 +399,7 @@ export function ListaEmpresas({
                   </tbody>
                 )}
                 <tbody className="cartao-empresa">
-                  <tr className={cx('linha-empresa', aberta && 'aberta')} onClick={(ev) => tocarNaLinha(ev, e.id)} data-testid="linha-empresa">
+                  <tr className={cx('linha-empresa', aberta && 'aberta')} onClick={(ev) => tocarNaLinha(ev, e)} data-testid="linha-empresa">
                     {selecaoEmpresas && (
                       <td className="celula-selecao">
                         <input type="checkbox" aria-label={`Selecionar ${e.razaoSocial}`} checked={selecaoEmpresas.selecionadas.has(e.id)} onChange={() => selecaoEmpresas.alternar(e.id)} />
@@ -418,7 +421,7 @@ export function ListaEmpresas({
                             </span>
                           )}
                           {e.inativa && (
-                            <Badge redondo className="ml-2 align-middle">
+                            <Badge className="ml-2 align-middle">
                               Inativa
                             </Badge>
                           )}
@@ -429,7 +432,8 @@ export function ListaEmpresas({
                               </span>
                               <span data-testid="regime-empresa-painel"> · {ROTULO_REGIME[e.regime as Regime] ?? e.regime}</span>
                             </span>
-                            <MarcaGrupo grupo={e.grupo} />
+                            {/* Na lista agrupada, o grupo já é o título (D521) */}
+                            {!cabecalhoAntes && <MarcaGrupo grupo={e.grupo} />}
                           </span>
                         </span>
                       </span>
@@ -447,10 +451,17 @@ export function ListaEmpresas({
                       <ProximoVencimento resumo={resumo} />
                     </td>
                     <td className="celula-seta">
-                      <button type="button" className="abrir-empresa" aria-expanded={aberta} onClick={() => alternar(e.id)} data-testid="abrir-empresa">
-                        <span className="sr-only">Rotinas de {e.razaoSocial}</span>
-                        <ChevronDown className={cx('h-5 w-5 transition-transform duration-150', aberta && 'rotate-180')} aria-hidden />
-                      </button>
+                      {aoAbrir ? (
+                        <button type="button" className="abrir-empresa" aria-haspopup="dialog" onClick={() => aoAbrir(e)} data-testid="abrir-empresa">
+                          <span className="sr-only">Abrir {e.razaoSocial}</span>
+                          <ChevronRight className="h-5 w-5" aria-hidden />
+                        </button>
+                      ) : (
+                        <button type="button" className="abrir-empresa" aria-expanded={aberta} onClick={() => alternar(e.id)} data-testid="abrir-empresa">
+                          <span className="sr-only">Rotinas de {e.razaoSocial}</span>
+                          <ChevronDown className={cx('h-5 w-5 transition-transform duration-150', aberta && 'rotate-180')} aria-hidden />
+                        </button>
+                      )}
                     </td>
                   </tr>
                   {aberta && (

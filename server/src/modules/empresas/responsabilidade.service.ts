@@ -395,6 +395,17 @@ export async function registrarMudancaEmpresa(
     await tx.empresa.update({ where: { id: e.id }, data: { responsavelExcecao: false, responsavelExcecaoMotivo: null, responsavelExcecaoPorId: null, responsavelExcecaoEm: null } });
   }
   const divisao = divergente && !!p.motivoDivisao;
+  // D606 — as rotinas que estavam com o fiscal anterior e ainda não terminaram vão junto com a empresa (a guia disponível ainda
+  // tem pagamento e comprovante para conferir). Ao abrir a competência, a rotina recebe o responsável da empresa; sem isto, ela
+  // ficava com o anterior e a empresa aparecia para os dois. Não mudam: a terminada (recebimento confirmado), a delegada de
+  // propósito no cadastro (D64) e a que está com outra pessoa.
+  // Sem fiscal novo, as rotinas ficam com quem estava, para não ficarem sem ninguém.
+  if (e.responsavelFiscalId && p.anteriorId !== e.responsavelFiscalId) {
+    await tx.rotinaCompetencia.updateMany({
+      where: { empresaId: e.id, OR: [{ responsavelId: null }, ...(p.anteriorId ? [{ responsavelId: p.anteriorId }] : [])], status: { not: 'RECEBIMENTO_CONFIRMADO' }, rotinaEmpresa: { responsavelId: null } },
+      data: { responsavelId: e.responsavelFiscalId },
+    });
+  }
   if (p.anteriorId !== e.responsavelFiscalId || divisao || p.decisao) {
     await tx.historicoResponsabilidade.create({
       data: {

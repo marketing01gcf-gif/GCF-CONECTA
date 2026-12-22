@@ -16,6 +16,7 @@ import { sanitizarNome } from '../arquivos/upload';
 import { preferenciasNaoAtendidas } from '../preventivo/preventivo.service';
 import { situacaoEmpresa as situacaoEmpresaMovimento } from '../movimento/semMovimento.service';
 import { aplicarPedirDocumentosNasRotinasAbertas } from '../documentos/documentos.service';
+import { zOpcoesDaTributacao } from '../rotinas/tributacao.service';
 
 const zNomeGrupo = z.string().trim().min(2).max(120);
 // D314 — número do grupo ("G54"): opcional e único; null = sem número; ausente = não altera
@@ -183,7 +184,9 @@ rotasEmpresasInterno.get('/empresas/:id/historico-responsabilidade', requireCap(
 
 rotasEmpresasInterno.post('/empresas', requireCap('empresa.gerenciar'), async (req, res) => {
   const dados = validar(zEmpresa, req.body);
-  res.status(201).json(await empresas.criarEmpresa(req, dados, validar(zMudancaDeGrupo, req.body)));
+  // D409 — as rotinas da tributação, com o que só quem cadastra sabe (ICMS, ISS, parcelamentos). Sem o campo, nada é criado
+  const { rotinasDaTributacao } = validar(z.object({ rotinasDaTributacao: zOpcoesDaTributacao.optional() }), req.body ?? {});
+  res.status(201).json(await empresas.criarEmpresa(req, dados, validar(zMudancaDeGrupo, req.body), rotinasDaTributacao));
 });
 
 rotasEmpresasInterno.patch('/empresas/:id', requireCap('empresa.gerenciar'), async (req, res) => {

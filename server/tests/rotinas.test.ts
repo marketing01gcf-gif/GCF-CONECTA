@@ -72,11 +72,6 @@ describe('Rotinas, competência, publicação e confirmação', () => {
     expect((await fiscalB.post(`/api/interno/rotinas/${rotinaAlfaId}/status`, { para: 'EM_ANDAMENTO' })).status).toBe(404);
   });
 
-  it('publicar exige rotina em andamento', async () => {
-    const r = await fiscalA.upload(`/api/interno/rotinas/${rotinaAlfaId}/entregas`, { nome: 'das.pdf', conteudo: PDF }, { tipo: 'GUIA', titulo: 'DAS 11/2026' });
-    expect(r.status).toBe(422);
-  });
-
   it('fiscal responsável inicia a apuração e registra observações', async () => {
     const r = await fiscalA.post(`/api/interno/rotinas/${rotinaAlfaId}/status`, { para: 'EM_ANDAMENTO' });
     expect(r.status).toBe(200);

@@ -5,9 +5,9 @@ import { garantirTiposDocumentoPadrao } from '../src/modules/documentos/catalogo
 import { ClienteHttp, criarEmpresa, criarUsuario, limparBanco, logar } from './helpers';
 
 /**
- * D339 — na Gestão, os cartões "Divergências críticas" e "Para conferir" da Gestora contam ROTINAS e abrem o Painel só
- * para consulta, com `?divergenciaCritica=true` ou `?paraConferir=true`: o número do cartão é o total da lista.
- * D355 — os dois contam todas as competências (`?competencia=todas`); os documentos da Conferência sem rotina vêm à parte.
+ * D339 — na Gestão, o cartão "Para conferir" da Gestora conta ROTINAS e abre o Painel só para consulta, com
+ * `?paraConferir=true`: o número do cartão é o total da lista. (D522: "Divergências críticas" saiu do sistema.)
+ * D355 — conta todas as competências (`?competencia=todas`); os documentos da Conferência sem rotina vêm à parte.
  */
 describe('D339 — cartões da Gestão que abrem o Painel filtrado', () => {
   let admin: ClienteHttp;
@@ -18,10 +18,6 @@ describe('D339 — cartões da Gestão que abrem o Painel filtrado', () => {
 
   const rotinaDe = (empresaId: string, competencia: string) =>
     prisma.rotinaCompetencia.findFirstOrThrow({ where: { empresaId, competencia: { ano: Number(competencia.slice(0, 4)), mes: Number(competencia.slice(5)) } } });
-  const divergencia = async (rotinaId: string, gravidade: 'CRITICA' | 'ATENCAO', status = 'ABERTA') => {
-    const r = await prisma.rotinaCompetencia.findUniqueOrThrow({ where: { id: rotinaId } });
-    await prisma.divergencia.create({ data: { rotinaCompetenciaId: r.id, empresaId: r.empresaId, competenciaId: r.competenciaId, tipo: 'ENTREGA_ATRASADA', gravidade, status, mensagem: 'Teste' } });
-  };
 
   beforeAll(async () => {
     await limparBanco();
@@ -43,17 +39,7 @@ describe('D339 — cartões da Gestão que abrem o Painel filtrado', () => {
     const das = await prisma.tipoRotina.findUniqueOrThrow({ where: { codigo: 'SIMPLES_DAS' } });
     expect((await admin.post('/api/interno/rotinas-empresa/lote', { tipoRotinaId: das.id, empresaIds: [alfa.id, gama.id, beta.id] })).status).toBe(200);
     for (const c of ['2026-10', '2026-11']) expect((await admin.post('/api/interno/competencias/abrir', { competencia: c })).status).toBe(200);
-    // A abertura já reavalia as rotinas (prazos de outubro vencidos geram divergência): o teste parte só das que cria
-    await prisma.divergencia.deleteMany();
-
-    // Divergências: duas críticas na mesma rotina contam uma rotina; Atenção e resolvida não contam
     const alfa11 = await rotinaDe(alfa.id, '2026-11');
-    await divergencia(alfa11.id, 'CRITICA');
-    await divergencia(alfa11.id, 'CRITICA');
-    await divergencia((await rotinaDe(gama.id, '2026-11')).id, 'ATENCAO');
-    await divergencia((await rotinaDe(gama.id, '2026-10')).id, 'CRITICA');
-    await divergencia((await rotinaDe(beta.id, '2026-11')).id, 'CRITICA');
-    await divergencia((await rotinaDe(beta.id, '2026-11')).id, 'CRITICA', 'RESOLVIDA');
 
     // Para conferir: guia importada (Alfa 11), documento ligado à rotina (Beta 11), guia em outra competência (Gama 10)
     const guia = (r: { id: string; empresaId: string; competenciaId: string }) =>
@@ -77,13 +63,13 @@ describe('D339 — cartões da Gestão que abrem o Painel filtrado', () => {
 
   it('o número do cartão é o total da lista do Painel, para o escritório e por responsável', async () => {
     for (const [resp, esperado] of [
-      ['', { divergenciaCritica: 3, paraConferir: 3, documentosSemRotina: 2 }],
-      [`&responsavelId=${ids.ana}`, { divergenciaCritica: 2, paraConferir: 2, documentosSemRotina: 1 }],
-      [`&responsavelId=${ids.bruno}`, { divergenciaCritica: 1, paraConferir: 1, documentosSemRotina: 0 }],
+      ['', { paraConferir: 3, documentosSemRotina: 2 }],
+      [`&responsavelId=${ids.ana}`, { paraConferir: 2, documentosSemRotina: 1 }],
+      [`&responsavelId=${ids.bruno}`, { paraConferir: 1, documentosSemRotina: 0 }],
     ] as const) {
       const n = (await cartoes(gestor, `?competencia=2026-11${resp}`)).rotinasNoPainel;
       expect(n, resp).toEqual(esperado);
-      for (const filtro of ['divergenciaCritica', 'paraConferir'] as const) {
+      for (const filtro of ['paraConferir'] as const) {
         expect(await totalPainel(gestor, `?competencia=todas&${filtro}=true${resp}`), filtro + resp).toBe(n[filtro]);
         // É a soma do que o Painel mostra em cada competência com o mesmo filtro
         const porCompetencia = [await totalPainel(gestor, `?competencia=2026-10&${filtro}=true${resp}`), await totalPainel(gestor, `?competencia=2026-11&${filtro}=true${resp}`)];
@@ -92,23 +78,17 @@ describe('D339 — cartões da Gestão que abrem o Painel filtrado', () => {
     }
   });
 
-  it('a lista traz as rotinas certas: crítica aberta, e guia ou documento aguardando conferência', async () => {
+  it('a lista traz as rotinas certas: guia ou documento aguardando conferência', async () => {
     const empresas = async (q: string) => ((await gestor.get(`/api/interno/painel?competencia=2026-11&${q}`)).body.itens as { empresa: { razaoSocial: string } }[]).map((i) => i.empresa.razaoSocial).sort();
-    expect(await empresas('divergenciaCritica=true')).toEqual(['Alfa da Ana', 'Beta do Bruno']);
     expect(await empresas('paraConferir=true')).toEqual(['Alfa da Ana', 'Beta do Bruno']);
-    // "Com divergência" (qualquer gravidade) continua igual: conta também a de Atenção
-    expect(await empresas('comDivergencia=true')).toEqual(['Alfa da Ana', 'Beta do Bruno', 'Gama da Ana']);
   });
 
   it('para o Fiscal e o Administrador nada muda; o Fiscal continua na carteira dele e a Gestora segue sem as telas de operação', async () => {
     const doAdmin = await cartoes(admin, '?competencia=2026-11');
-    expect(doAdmin.divergencias.CRITICA).toBe(4); // divergências (não rotinas) abertas, em todas as competências, como antes
     expect(doAdmin.conferencia + doAdmin.guiasParaConferir).toBe(5);
     expect((await cartoes(ana, '?competencia=2026-11')).rotinasNoPainel).toBeNull();
     // O filtro novo no Painel respeita a carteira (D252)
-    expect(await totalPainel(ana, '?competencia=2026-11&divergenciaCritica=true')).toBe(1);
-    expect(await totalPainel(bruno, '?competencia=2026-11&divergenciaCritica=true')).toBe(1);
     expect(((await bruno.get('/api/interno/painel?competencia=2026-11&paraConferir=true')).body.itens as { empresa: { razaoSocial: string } }[]).map((i) => i.empresa.razaoSocial)).toEqual(['Beta do Bruno']);
-    for (const rota of ['divergencias', 'conferencia', 'guias-importadas/contagem']) expect((await gestor.get(`/api/interno/${rota}`)).status, rota).toBe(403);
+    for (const rota of ['conferencia', 'guias-importadas/contagem']) expect((await gestor.get(`/api/interno/${rota}`)).status, rota).toBe(403);
   });
 });

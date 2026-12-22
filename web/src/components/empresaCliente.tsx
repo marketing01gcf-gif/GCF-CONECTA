@@ -2,7 +2,6 @@ import { useQuery } from '@tanstack/react-query';
 import { ROTULO_REGIME, type Regime } from '@shared/dominio';
 import { api } from '../lib/api';
 import { useAuth } from '../auth/AuthContext';
-import { formatarCnpj } from '../lib/formato';
 
 interface EmpresaDoCliente {
   id: string;
@@ -36,8 +35,6 @@ export function SubtituloEmpresaCliente({ empresaId }: { empresaId: string }) {
   return (
     <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5" data-testid="cabecalho-empresa-cliente">
       <span className="font-medium text-texto">{empresa.razaoSocial}</span>
-      <span aria-hidden>·</span>
-      <span className="dado-empresa">{formatarCnpj(empresa.cnpj)}</span>
       {regime && (
         <>
           <span aria-hidden>·</span>

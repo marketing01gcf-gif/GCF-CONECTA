@@ -15,7 +15,7 @@ test.describe.serial('Blocos 1 e 2 — responsabilidade por grupo, evidência e 
     await expect(page.getByRole('heading', { name: 'Painel de apuração fiscal' })).toBeVisible();
     await expect(page.getByLabel('Somente minha carteira')).not.toBeChecked();
     // 8.8: as guias do lote de demonstração aguardam conferência e não contam como "prontas para envio"
-    await expect(page.getByRole('button', { name: /Prontos para envio/ }).locator('span.text-2xl')).toHaveText('4');
+    await expect(page.getByRole('button', { name: /Prontos para envio/ }).getByTestId('valor-contador')).toHaveText('4');
     await print(page, '00-admin-painel-escritorio-inteiro');
     await page.goto('/interno/grupos');
     const linha = page.getByRole('row', { name: /Grupo Exemplo Participações/ });
@@ -75,12 +75,16 @@ test.describe.serial('Blocos 1 e 2 — responsabilidade por grupo, evidência e 
 
   test('cliente7: antes de disponibilizar, a guia não aparece', async ({ page }) => {
     await entrar(page, 'cliente7@cliente.local');
-    // D400: sem guia publicada, nada depende do cliente; a rotina está "Em dia" e aparece na lista de Rotinas
-    await expect(page.getByTestId('inicio-depende-vazio')).toBeVisible();
+    // D524: sem guia publicada, não há nada para confirmar; a rotina aparece na lista de Rotinas
+    await expect(page.getByTestId('inicio-cartoes')).toBeVisible();
+    await expect(page.getByTestId('inicio-confirmar')).toHaveCount(0);
     await print(page, '06-cliente7-dashboard-antes');
     await page.getByTestId('inicio-ver-todos').click();
     await page.getByTestId('rotina-cliente').getByRole('link', { name: 'Simples Nacional / DAS', exact: true }).click();
-    await expect(page.getByText('Nenhuma entrega publicada ainda')).toBeVisible();
+    // D521: sem guia publicada, a página não mostra um bloco vazio de entregas
+    await expect(page).toHaveURL(/\/rotinas\//);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Entregas publicadas' })).toHaveCount(0);
     await expect(page.getByTitle(/^Baixar /)).toHaveCount(0);
     await print(page, '07-cliente7-detalhe-sem-guia');
     await page.goto('/notificacoes');
@@ -88,28 +92,24 @@ test.describe.serial('Blocos 1 e 2 — responsabilidade por grupo, evidência e 
     await expect(page.getByText(/Guia disponível/)).toHaveCount(0);
   });
 
-  test('fiscal1: o card "Prontos para envio" mostra 3 na carteira; disponibilizar em lote funciona', async ({ page }) => {
+  test('fiscal1: a situação "Pronto para publicar" mostra 3 na carteira; disponibilizar em lote funciona', async ({ page }) => {
     await entrar(page, 'fiscal1@gcf.local');
-    // O Fiscal entra em "Minha carteira"; o painel já abre em "Somente minha carteira" (Administrador e Gestor veem tudo).
+    // D515: a publicação em lote do Fiscal fica em Minhas atividades
     await expect(page.getByRole('heading', { name: 'Minhas atividades' })).toBeVisible();
-    await page.getByTestId('menu-principal').getByRole('link', { name: 'Painel de apuração' }).click();
-    await expect(page.getByRole('heading', { name: 'Painel de apuração fiscal' })).toBeVisible();
     // D252: o Fiscal vê só a própria carteira, sem o filtro "Somente minha carteira"
     await expect(page.getByLabel('Somente minha carteira')).toHaveCount(0);
-    const cartao = page.getByRole('button', { name: /Prontos para envio/ });
-    await expect(cartao.locator('span.text-2xl')).toHaveText('3');
+    const situacao = page.getByLabel('Situação', { exact: true });
+    const prontas = situacao.locator('option[value="prontoParaEnvio"]');
+    await expect(prontas).toHaveText('Pronto para publicar (3)');
     await print(page, '08-fiscal1-card-prontos-para-envio');
 
-    await cartao.click();
-    // Painel agrupado por empresa: até 3 empresas já vêm abertas; cada rotina pronta tem a caixa de seleção
+    await situacao.selectOption('prontoParaEnvio');
+    // Uma caixa por empresa e a da página toda; as rotinas ficam na janela da empresa (D519)
     await expect(page).toHaveURL(/prontoParaEnvio=true/);
     await expect(page.getByText('atualizando')).toHaveCount(0);
     await expect(page.getByTestId('linha-empresa').first()).toBeVisible();
-    const abrirTodas = page.getByTestId('abrir-todas-empresas');
-    if ((await abrirTodas.innerText()).includes('Abrir')) await abrirTodas.click();
-    const linhas = page.getByTestId('linha-rotina');
-    await expect(linhas).toHaveCount(3);
-    await expect(linhas.getByRole('checkbox')).toHaveCount(3);
+    await expect(page.getByTestId('total-painel')).toContainText('· 3 rotina(s)');
+    await expect(page.getByTestId('linha-empresa').first().getByRole('checkbox')).toBeVisible();
     await page.getByLabel('Selecionar as rotinas desta página com documento pronto').check();
     await expect(page.getByText('3 rotina(s) com documento pronto selecionada(s)')).toBeVisible();
     await print(page, '09-fiscal1-selecionadas');
@@ -118,7 +118,7 @@ test.describe.serial('Blocos 1 e 2 — responsabilidade por grupo, evidência e 
     await expect(page.getByRole('dialog')).toContainText('3 entrega(s) disponibilizada(s).');
     await print(page, '10-fiscal1-resultado-disponibilizacao');
     await page.getByRole('dialog').locator('footer').getByRole('button', { name: 'Fechar' }).click();
-    await expect(cartao.locator('span.text-2xl')).toHaveText('0');
+    await expect(prontas).toHaveText('Pronto para publicar (0)');
   });
 
   test('cliente7: depois de disponibilizar, recebe a notificação; abre, baixa e confirma', async ({ page }) => {
@@ -128,8 +128,9 @@ test.describe.serial('Blocos 1 e 2 — responsabilidade por grupo, evidência e 
     await print(page, '11-cliente7-notificacao');
 
     await page.goto('/');
-    // Painel carregado antes do clique; depois, a rotina aberta (o link é o da rotina em "Depende de você")
+    // D524: o Início avisa da guia à espera da confirmação e leva à lista de Rotinas
     await expect(page.getByRole('heading', { name: 'Meu Acompanhamento Fiscal' })).toBeVisible();
+    await page.getByTestId('inicio-confirmar').click();
     await page.getByRole('link', { name: 'Simples Nacional / DAS', exact: true }).click();
     await expect(page).toHaveURL(/\/rotinas\//);
     // A tela anterior fica à mostra enquanto a da rotina carrega: espera a tela da rotina antes de procurar o texto
@@ -154,9 +155,11 @@ test.describe.serial('Blocos 1 e 2 — responsabilidade por grupo, evidência e 
     const busca = caixaDeBusca(page);
     await busca.fill('Restaurante');
     await busca.press('Enter');
-    // Painel agrupado por empresa: uma empresa só na busca, já aberta; a rotina é o link dentro dela
-    await expect(page.getByTestId('abrir-empresa').filter({ hasText: 'Restaurante Sabor do Reviver Ltda' })).toHaveAttribute('aria-expanded', 'true');
-    await page.getByTestId('linha-rotina').getByRole('link', { name: 'Simples Nacional / DAS' }).first().click();
+    // D519 — a empresa abre em janela; a rotina é o nome na aba Documentos
+    await page.getByTestId('abrir-empresa').filter({ hasText: 'Restaurante Sabor do Reviver Ltda' }).click();
+    const janela = page.getByTestId('janela-empresa');
+    await janela.getByTestId('aba-documentos').click();
+    await janela.getByRole('link', { name: 'Simples Nacional / DAS' }).first().click();
     await expect(page.getByRole('heading', { name: 'Simples Nacional / DAS' })).toBeVisible();
 
     // Passos da linha do tempo da entrega (lista ordenada dentro do item da entrega)

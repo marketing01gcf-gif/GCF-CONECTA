@@ -13,14 +13,18 @@ import { transicionar } from '../rotinas/rotinaStatus.service';
 import { carregarRotinaInterna, exigirOperacao } from '../rotinas/execucao.service';
 import { recalcularEvidencia } from '../evidencia/evidencia.service';
 import { emitir } from '../../lib/eventos';
-import { reavaliarRotinas } from '../divergencias/divergencias.service';
 import { substituirGuia, validarGuiaSubstituivel } from '../pagamentos/pagamentos.service';
+import { filtroNaoRecolhida } from '../pagamentos/pagamentos.regras';
 import { exigirCnpjDaEmpresa } from '../isolamento/cnpjDocumento';
 import { MENSAGEM_GUIA_COM_PAGAMENTO, guiaComPagamento } from '../../../../shared/guias';
 import { comTrava, JANELA_DUPLICIDADE_MS } from '../../lib/trava';
+import { tipoOferecidoNaRotina, type TipoDaEntrega } from './tiposEntrega.service';
 
 export interface DadosEntrega {
-  tipo: TipoEntrega;
+  /** D507 — tipo do cadastro "Tipos de entrega", da lista da tributação: define a natureza e o nome que o cliente vê */
+  tipoEntregaId?: string | null;
+  /** Só a natureza (formato antigo da API, sem o cadastro de tipos) */
+  tipo?: TipoEntrega;
   titulo: string;
   valorCentavos?: number | null;
   vencimento?: Date | null;
@@ -29,7 +33,6 @@ export interface DadosEntrega {
   substituiEntregaId?: string | null;
 }
 
-const STATUS_QUE_PERMITEM_PUBLICAR = ['EM_ANDAMENTO', 'DISPONIVEL', 'RECEBIMENTO_CONFIRMADO'];
 
 /** Filtro Prisma: entrega VISÍVEL ao cliente (disponibilizada e não cancelada). */
 export const ENTREGA_VISIVEL_AO_CLIENTE = { canceladaEm: null, disponibilizadaEm: { not: null } } as const;
@@ -71,28 +74,33 @@ export async function publicarEntrega(req: Request, rotinaId: string, dados: Dad
  * mensagem delas. Republicar o mesmo arquivo com outro título, para substituir uma guia ou depois de qualquer mudança
  * na entrega anterior continua permitido (D199).
  */
-async function exigirPublicacaoNaoRepetida(rotinaId: string, dados: DadosEntrega, arquivos: ArquivoValidado[]) {
+async function exigirPublicacaoNaoRepetida(rotinaId: string, dados: DadosEntrega & TipoDaEntrega, arquivos: ArquivoValidado[]) {
   if (dados.substituiEntregaId) return;
   const repetida = await prisma.arquivo.findFirst({
     where: {
       rotinaCompetenciaId: rotinaId,
       sha256: { in: arquivos.map((a) => a.sha256) },
       criadoEm: { gte: new Date(Date.now() - JANELA_DUPLICIDADE_MS) },
-      entrega: { canceladaEm: null, substituidaEm: null, pagamentoInformadoEm: null, tipo: dados.tipo, titulo: dados.titulo },
+      entrega: { canceladaEm: null, substituidaEm: null, pagamentoInformadoEm: null, tipo: dados.tipo, tipoEntregaId: dados.tipoEntregaId, titulo: dados.titulo },
     },
     select: { id: true },
   });
   if (repetida) throw erro.conflito('Esta entrega já foi publicada agora há pouco com o mesmo arquivo. Confira a lista de entregas da rotina antes de publicar de novo.');
 }
 
-async function publicarEntregaSemTrava(req: Request, rotinaId: string, dados: DadosEntrega, arquivos: ArquivoValidado[], opcoes: { prontaParaEnvio?: boolean } = {}) {
+/** A natureza e o nome que ficam na entrega: do tipo escolhido no cadastro ou, no formato antigo, só a natureza. */
+async function resolverTipo(rotinaId: string, d: Pick<DadosEntrega, 'tipo' | 'tipoEntregaId'>): Promise<TipoDaEntrega> {
+  if (d.tipoEntregaId) return tipoOferecidoNaRotina(d.tipoEntregaId, rotinaId);
+  if (!d.tipo) throw erro.requisicao('Escolha o tipo da entrega.');
+  return { tipo: d.tipo, tipoEntregaId: null, tipoNome: null };
+}
+
+async function publicarEntregaSemTrava(req: Request, rotinaId: string, pedido: DadosEntrega, arquivos: ArquivoValidado[], opcoes: { prontaParaEnvio?: boolean } = {}) {
   await exigirOperacao(req, rotinaId);
   if (arquivos.length === 0) throw erro.requisicao('Anexe pelo menos um arquivo à entrega.');
+  const dados = { ...pedido, ...(await resolverTipo(rotinaId, pedido)) };
   const rc = await prisma.rotinaCompetencia.findUniqueOrThrow({ where: { id: rotinaId }, include: incluirRotinaNotificacao });
   const pronta = !!opcoes.prontaParaEnvio;
-  if (!pronta && !STATUS_QUE_PERMITEM_PUBLICAR.includes(rc.status)) {
-    throw erro.regra('Para publicar, a rotina precisa estar "Em andamento". Inicie a apuração primeiro (ou salve como "pronta para envio").', 'STATUS_NAO_PERMITE_PUBLICAR');
-  }
   // Isolamento: PDF com CNPJ de outra empresa não entra na empresa da rotina (bloqueia e audita)
   await exigirCnpjDaEmpresa(
     req,
@@ -131,7 +139,7 @@ async function publicarEntregaSemTrava(req: Request, rotinaId: string, dados: Da
           chavesGravadas.push(salvo.chaveArmazenamento);
         }
         if (!pronta) {
-          await levarParaDisponivel(tx, rc.id, usuarioId, req);
+          await levarParaDisponivel(tx, rc.id, usuarioId, req, { iniciar: true });
           if (dados.substituiEntregaId) await substituirGuia(tx, dados.substituiEntregaId, e.id, usuarioId, req);
         }
         await recalcularEvidencia(tx, rc.id);
@@ -156,7 +164,6 @@ async function publicarEntregaSemTrava(req: Request, rotinaId: string, dados: Da
       throw e;
     });
 
-  await reavaliarRotinas([rc.id]);
   if (pronta) {
     emitir('entrega.preparada', { entregaId: entrega.id, rotinaId: rc.id, empresaId: rc.empresaId, tipo: dados.tipo, origem: 'MANUAL' });
     return entrega;
@@ -169,11 +176,14 @@ async function publicarEntregaSemTrava(req: Request, rotinaId: string, dados: Da
 /**
  * Leva a rotina até DISPONIVEL pela máquina de estados (sempre pelo ator SISTEMA):
  * Programado/Documentos em análise → Em andamento → Disponível. Em "Aguardando cliente" a
- * decisão de iniciar a apuração é do fiscal (com justificativa) — por isso bloqueia.
+ * decisão de iniciar a apuração é do fiscal — por isso bloqueia, a não ser que ele esteja anexando o documento agora (D521):
+ * anexar já é a decisão, e o motivo fica no histórico.
  */
-async function levarParaDisponivel(tx: Tx, rotinaId: string, usuarioId: string | null, req?: Request) {
+async function levarParaDisponivel(tx: Tx, rotinaId: string, usuarioId: string | null, req?: Request, { iniciar = false } = {}) {
   const atual = await tx.rotinaCompetencia.findUniqueOrThrow({ where: { id: rotinaId }, select: { status: true } });
-  if (atual.status === 'AGUARDANDO_CLIENTE') {
+  if (atual.status === 'AGUARDANDO_CLIENTE' && iniciar) {
+    await transicionar(tx, { rotinaId, para: 'EM_ANDAMENTO', ator: 'INTERNO', usuarioId, req, justificativa: 'Documento publicado antes de o cliente enviar tudo.' });
+  } else if (atual.status === 'AGUARDANDO_CLIENTE') {
     throw erro.regra('A rotina aguarda documentos do cliente. Inicie a apuração (com justificativa) antes de disponibilizar.', 'AGUARDANDO_CLIENTE');
   }
   if (atual.status === 'PROGRAMADO' || atual.status === 'DOCUMENTOS_EM_ANALISE') {
@@ -285,7 +295,6 @@ export async function disponibilizarEntregas(
     resultado.disponibilizadas += efetivas.length;
     for (const e of efetivas) emitir('entrega.disponibilizada', { entregaId: e.id, rotinaId, empresaId: e.empresaId, tipo: e.tipo, automatico: !!opcoes.automatico });
     await notificarDisponibilizacao(rc, efetivas);
-    await reavaliarRotinas([rotinaId]);
   }
   return resultado;
 }
@@ -339,13 +348,15 @@ export async function atualizarEntregaPronta(
   await exigirOperacao(req, e.rotinaCompetenciaId);
   if (e.canceladaEm) throw erro.regra('A entrega foi cancelada.');
   if (e.disponibilizadaEm) throw erro.regra('A entrega já está disponível ao cliente e não pode ser alterada. Cancele e publique uma nova.');
-  const { confirmarSugestao, ...campos } = dados;
+  const { confirmarSugestao, tipo, tipoEntregaId, ...campos } = dados;
+  // D508 — o nome do tipo acompanha a natureza; sem mudança de tipo, a entrega guarda o que já tinha
+  const novoTipo = tipoEntregaId || (tipo && tipo !== e.tipo) ? await resolverTipo(e.rotinaCompetenciaId, { tipo, tipoEntregaId }) : {};
   if (campos.substituiEntregaId) await validarGuiaSubstituivel(prisma, e.rotinaCompetenciaId, campos.substituiEntregaId);
   const atualizada = await prisma.entrega.update({
     where: { id: entregaId },
-    data: { ...campos, ...(confirmarSugestao || campos.valorCentavos !== undefined || campos.vencimento !== undefined ? { sugestaoPendente: false } : {}) },
+    data: { ...campos, ...novoTipo, ...(confirmarSugestao || campos.valorCentavos !== undefined || campos.vencimento !== undefined ? { sugestaoPendente: false } : {}) },
   });
-  await auditar({ req, acao: 'entrega.ajustada', entidade: 'Entrega', entidadeId: entregaId, empresaId: e.empresaId, antes: { titulo: e.titulo, valorCentavos: e.valorCentavos, vencimento: e.vencimento }, depois: dados });
+  await auditar({ req, acao: 'entrega.ajustada', entidade: 'Entrega', entidadeId: entregaId, empresaId: e.empresaId, antes: { tipo: e.tipo, tipoNome: e.tipoNome, titulo: e.titulo, valorCentavos: e.valorCentavos, vencimento: e.vencimento }, depois: { ...dados, ...novoTipo } });
   return atualizada;
 }
 
@@ -394,7 +405,6 @@ export async function cancelarEntrega(req: Request, entregaId: string, motivo: s
   });
   if (!cancelou) return;
   emitir('entrega.cancelada', { entregaId, rotinaId: entrega.rotinaCompetenciaId, empresaId: entrega.empresaId, motivo });
-  await reavaliarRotinas([entrega.rotinaCompetenciaId]);
 }
 
 /**
@@ -405,7 +415,7 @@ export async function cancelarEntrega(req: Request, entregaId: string, motivo: s
 export async function confirmarRecebimento(req: Request, empresaId: string, rotinaId: string) {
   const rc = await prisma.rotinaCompetencia.findFirst({
     where: { id: rotinaId, empresaId },
-    include: { entregas: { where: { ...ENTREGA_VISIVEL_AO_CLIENTE, substituidaEm: null }, select: { id: true, abertaEm: true, baixadaEm: true } } },
+    include: { entregas: { where: { ...ENTREGA_VISIVEL_AO_CLIENTE, substituidaEm: null, ...filtroNaoRecolhida() }, select: { id: true, abertaEm: true, baixadaEm: true } } },
   });
   if (!rc) throw erro.naoEncontrado('Rotina não encontrada.');
   if (rc.status === 'RECEBIMENTO_CONFIRMADO') return { jaConfirmada: true };
@@ -486,7 +496,7 @@ export function guiaAberta(e: { abertaEm?: Date | null; baixadaEm: Date | null }
  */
 export async function confirmarRecebimentoEntrega(req: Request, empresaId: string, entregaId: string) {
   const e = await prisma.entrega.findFirst({
-    where: { id: entregaId, empresaId, ...ENTREGA_VISIVEL_AO_CLIENTE, substituidaEm: null },
+    where: { id: entregaId, empresaId, ...ENTREGA_VISIVEL_AO_CLIENTE, substituidaEm: null, ...filtroNaoRecolhida() },
     select: { id: true, titulo: true, abertaEm: true, baixadaEm: true, rotinaCompetenciaId: true },
   });
   if (!e) throw erro.naoEncontrado('Documento não encontrado.');
@@ -507,7 +517,7 @@ export async function confirmarRecebimentoEntrega(req: Request, empresaId: strin
     // Todas as entregas válidas da rotina confirmadas (por alguém da empresa) → a rotina fica "Recebimento confirmado"
     const rc = await tx.rotinaCompetencia.findUniqueOrThrow({
       where: { id: e.rotinaCompetenciaId },
-      select: { id: true, status: true, entregas: { where: { ...ENTREGA_VISIVEL_AO_CLIENTE, substituidaEm: null }, select: { _count: { select: { confirmacoes: true } } } } },
+      select: { id: true, status: true, entregas: { where: { ...ENTREGA_VISIVEL_AO_CLIENTE, substituidaEm: null, ...filtroNaoRecolhida() }, select: { _count: { select: { confirmacoes: true } } } } },
     });
     if (rc.status !== 'DISPONIVEL' || rc.entregas.some((x) => x._count.confirmacoes === 0)) return false;
     await transicionar(tx, { rotinaId: rc.id, para: 'RECEBIMENTO_CONFIRMADO', ator: 'CLIENTE', usuarioId: usuario.id, req });

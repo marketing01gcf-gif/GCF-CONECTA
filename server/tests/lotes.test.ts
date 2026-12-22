@@ -74,6 +74,7 @@ describe('Bloco 4 — leitura do documento e análise do nome (funções puras)'
 });
 
 describe('Bloco 4 — importação de documentos em lote, conferência e disponibilização', () => {
+  let admin: ClienteHttp;
   let ana: ClienteHttp;
   let bruno: ClienteHttp;
   let loteId = '';
@@ -94,7 +95,7 @@ describe('Bloco 4 — importação de documentos em lote, conferência e disponi
     ids.delta = (await criarEmpresa({ razaoSocial: 'Empresa Delta', cnpj: cnpj.delta, responsavelFiscalId: uBruno.id })).id;
     const cli = await criarUsuario({ email: 'cliente@beta.test' });
     await vincular(cli.id, { id: ids.beta, cnpj: cnpj.beta });
-    const admin = await logar('admin@gcf.test');
+    admin = await logar('admin@gcf.test');
     const tipo = await prisma.tipoRotina.findUniqueOrThrow({ where: { codigo: 'SIMPLES_DAS' } });
     await admin.post('/api/interno/rotinas-empresa/lote', { tipoRotinaId: tipo.id, empresaIds: [ids.alfa, ids.beta, ids.gama, ids.delta] });
     await admin.post('/api/interno/competencias/abrir', { competencia: AAAA_MM });
@@ -107,7 +108,7 @@ describe('Bloco 4 — importação de documentos em lote, conferência e disponi
   });
 
   it('o lote identifica, confere e manda o resto para a conferência — nada é ignorado em silêncio', async () => {
-    const criado = await ana.post('/api/interno/lotes', { nome: 'Fiscal' });
+    const criado = await admin.post('/api/interno/lotes', { nome: 'Fiscal' });
     expect(criado.status).toBe(201);
     loteId = criado.body.id;
     const [mm, aaaa] = [String(comp.mes).padStart(2, '0'), String(comp.ano)];
@@ -121,7 +122,7 @@ describe('Bloco 4 — importação de documentos em lote, conferência e disponi
       { chave: 'semPadrao', caminho: 'Fiscal/documento qualquer.pdf', conteudo: das(cnpj.alfa, { valorCentavos: 11111 }) },
       { chave: 'semEmpresa', caminho: `Fiscal/SN_DAS_${cnpj.novo}_${AAAA_MM}.pdf`, conteudo: das(cnpj.novo) },
     ];
-    const r = await enviar(ana, loteId, arquivos);
+    const r = await enviar(admin, loteId, arquivos);
     expect(r.status).toBe(200);
     arquivos.forEach((a, i) => (resultados[a.chave] = r.body.resultados[i]));
 
@@ -142,7 +143,7 @@ describe('Bloco 4 — importação de documentos em lote, conferência e disponi
     expect(resultados.semEmpresa.mensagem).toContain('55.***.***/****-');
     expect(resultados.semEmpresa.mensagem).not.toContain(cnpj.novo.slice(2, 8));
 
-    const lote = (await ana.post(`/api/interno/lotes/${loteId}/concluir`)).body;
+    const lote = (await admin.post(`/api/interno/lotes/${loteId}/concluir`)).body;
     expect(lote).toMatchObject({ status: 'CONCLUIDO', totalArquivos: 8, identificados: 2, conferencia: 2, duplicados: 0, jaImportados: 1, semEmpresa: 1, invalidos: 1, ignorados: 1 });
     // Nenhuma empresa foi criada pela importação
     expect(await prisma.empresa.count({ where: { cnpj: cnpj.novo } })).toBe(0);
@@ -160,11 +161,10 @@ describe('Bloco 4 — importação de documentos em lote, conferência e disponi
     expect(await prisma.entrega.count({ where: { rotinaCompetenciaId: ids.dasAlfa } })).toBe(1);
   });
 
-  it('documento incompatível: conferência, evidência DIVERGENTE e divergência DOCUMENTO_INCOMPATIVEL', async () => {
+  it('documento incompatível: conferência, e evidência "Não confere"', async () => {
     const rc = await prisma.rotinaCompetencia.findUniqueOrThrow({ where: { id: ids.dasGama } });
     expect(rc.evidencia).toBe('DIVERGENTE');
-    const d = await prisma.divergencia.findFirstOrThrow({ where: { rotinaCompetenciaId: ids.dasGama, status: 'ABERTA' } });
-    expect(d).toMatchObject({ tipo: 'DOCUMENTO_INCOMPATIVEL', gravidade: 'ATENCAO', referencia: resultados.incompativel.itemId });
+    expect(await prisma.itemConferencia.findUniqueOrThrow({ where: { id: resultados.incompativel.itemId! } })).toMatchObject({ motivo: 'INCOMPATIVEL', status: 'PENDENTE', rotinaCompetenciaId: ids.dasGama });
   });
 
   it('documento sem padrão sugere a empresa pelo conteúdo; o arquivo pode ser visto pela equipe', async () => {
@@ -195,48 +195,46 @@ describe('Bloco 4 — importação de documentos em lote, conferência e disponi
 
   it('reprocessar depois de cadastrar a empresa identifica o documento', async () => {
     const id = resultados.semEmpresa.itemId!;
-    expect((await ana.post(`/api/interno/conferencia/${id}/reprocessar`)).body.resolvido).toBe(false);
-    const admin = await logar('admin@gcf.test');
+    expect((await admin.post(`/api/interno/conferencia/${id}/reprocessar`)).body.resolvido).toBe(false);
+    admin = await logar('admin@gcf.test');
     const nova = await admin.post('/api/interno/empresas', { razaoSocial: 'Empresa Nova', cnpj: cnpj.novo, regime: 'SIMPLES_NACIONAL', uf: 'MA', municipio: 'São Luís', responsavelFiscalId: (await prisma.usuario.findUniqueOrThrow({ where: { email: 'ana@gcf.test' } })).id });
     const tipo = await prisma.tipoRotina.findUniqueOrThrow({ where: { codigo: 'SIMPLES_DAS' } });
     await admin.post(`/api/interno/empresas/${nova.body.id}/rotinas`, { tipoRotinaId: tipo.id });
     await admin.post('/api/interno/competencias/abrir', { competencia: AAAA_MM, empresaIds: [nova.body.id] });
-    const r = await ana.post(`/api/interno/conferencia/${id}/reprocessar`);
+    const r = await admin.post(`/api/interno/conferencia/${id}/reprocessar`);
     expect(r.body).toMatchObject({ resolvido: true });
     const e = await prisma.entrega.findFirstOrThrow({ where: { empresaId: nova.body.id } });
     expect(e).toMatchObject({ origem: 'LOTE', conferencia: 'CONTEUDO', aguardandoConferencia: true });
     expect((await prisma.itemConferencia.findUniqueOrThrow({ where: { id } })).status).toBe('REPROCESSADO');
   });
 
-  it('descartar o incompatível encerra a divergência e volta a evidência para "não localizada"', async () => {
+  it('descartar o incompatível volta a evidência para "não localizada"', async () => {
     const id = resultados.incompativel.itemId!;
-    expect((await ana.post(`/api/interno/conferencia/${id}/reprocessar`)).body.resolvido).toBe(false);
+    expect((await admin.post(`/api/interno/conferencia/${id}/reprocessar`)).body.resolvido).toBe(false);
     expect((await ana.post(`/api/interno/conferencia/${id}/descartar`, { motivo: 'Guia de outro mês salva na pasta errada' })).status).toBe(200);
     expect((await prisma.rotinaCompetencia.findUniqueOrThrow({ where: { id: ids.dasGama } })).evidencia).toBe('NAO_LOCALIZADA');
-    const d = await prisma.divergencia.findFirstOrThrow({ where: { rotinaCompetenciaId: ids.dasGama, tipo: 'DOCUMENTO_INCOMPATIVEL' } });
-    expect(d).toMatchObject({ status: 'RESOLVIDA', resolucao: 'AUTOMATICA' });
   });
 
   it('ZIP: processa as entradas; ZIP dentro do ZIP é inválido', async () => {
-    const lote = (await bruno.post('/api/interno/lotes', { nome: 'pacote.zip' })).body;
+    const lote = (await admin.post('/api/interno/lotes', { nome: 'pacote.zip' })).body;
     const zip = new JSZip();
     zip.file(`Fiscal/SN_DAS_${cnpj.delta}_${AAAA_MM}.pdf`, das(cnpj.delta));
     zip.file('Fiscal/interno.zip', Buffer.from('PK\x03\x04qualquer'));
     zip.file('__MACOSX/._lixo', 'x');
     const buf = await zip.generateAsync({ type: 'nodebuffer' });
-    const r = await bruno.upload(`/api/interno/lotes/${lote.id}/zip`, { nome: 'pacote.zip', conteudo: buf });
+    const r = await admin.upload(`/api/interno/lotes/${lote.id}/zip`, { nome: 'pacote.zip', conteudo: buf });
     expect(r.status).toBe(200);
     expect(r.body.resultados.map((x: { resultado: string }) => x.resultado).sort()).toEqual(['IDENTIFICADO', 'IGNORADO', 'INVALIDO']);
     expect(r.body.lote).toMatchObject({ identificados: 1, invalidos: 1, ignorados: 1 });
-    // Lote de outra pessoa não recebe arquivos de terceiros
-    expect((await enviar(ana, lote.id, [{ caminho: 'x.pdf', conteudo: das(cnpj.alfa) }])).status).toBe(404);
+    // D522: o Fiscal não importa mais documentos
+    expect((await enviar(ana, lote.id, [{ caminho: 'x.pdf', conteudo: das(cnpj.alfa) }])).status).toBe(403);
   });
 
   it('8.8: mesmo com a disponibilização automática ligada, nada importado é publicado sem o "Conferir e publicar"', async () => {
     await prisma.configuracao.create({ data: { chave: 'entrega.disponibilizarAutomaticamente', valor: 'true' } });
     limparCacheConfig();
-    const lote = (await bruno.post('/api/interno/lotes', {})).body;
-    const r = await enviar(bruno, lote.id, [
+    const lote = (await admin.post('/api/interno/lotes', {})).body;
+    const r = await enviar(admin, lote.id, [
       { caminho: `SN_DAS_${cnpj.beta}_${AAAA_MM}.pdf`, conteudo: das(cnpj.beta) },
       { caminho: `SN_EXTRATO_${cnpj.beta}_${AAAA_MM}.pdf`, conteudo: pdfSemTexto().subarray(0) },
     ]);
@@ -255,14 +253,14 @@ describe('Bloco 4 — importação de documentos em lote, conferência e disponi
     limparCacheConfig();
   });
 
-  it('painel: filtros "documento não localizado" e "com divergência"; padrões editáveis só pelo Administrador', async () => {
+  it('painel: filtro "documento não localizado"; padrões editáveis só pelo Administrador', async () => {
     const p = await ana.get(`/api/interno/painel?competencia=${AAAA_MM}&documentoNaoLocalizado=true&minhaCarteira=false`);
     expect(p.body.itens.map((i: { empresa: { razaoSocial: string } }) => i.empresa.razaoSocial)).toEqual(['Empresa Gama']);
     expect(p.body.resumo.documentoNaoLocalizado).toBe(1);
     const padroes = await ana.get('/api/interno/padroes-documento');
     expect(padroes.body.map((x: { prefixo: string }) => x.prefixo)).toContain('SN_DAS');
     expect((await ana.post('/api/interno/padroes-documento', { prefixo: 'X_Y', tipoRotinaId: padroes.body[0].tipoRotinaId, tipoEntrega: 'GUIA' })).status).toBe(403);
-    const admin = await logar('admin@gcf.test');
+    admin = await logar('admin@gcf.test');
     const criado = await admin.post('/api/interno/padroes-documento', { prefixo: 'sn das2', tipoRotinaId: padroes.body[0].tipoRotinaId, tipoEntrega: 'GUIA', titulo: 'DAS {competencia}' });
     expect(criado.status).toBe(201);
     expect(criado.body.prefixo).toBe('SN_DAS2');

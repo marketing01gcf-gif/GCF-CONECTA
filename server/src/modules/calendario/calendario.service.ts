@@ -11,6 +11,7 @@ import { filtroCarteiraRotina } from '../rotinas/painel.service';
 import { filtroResponsavelRotina } from '../acesso/acesso.service';
 import { etapaClienteDaRotina, FILTRO_PEDIDO_DA_EQUIPE } from '../rotinas/cliente.service';
 import { prazoDoPedido, SOLICITACAO_PENDENTE } from '../rotinas/prazoCliente';
+import { filtroNaoRecolhida } from '../pagamentos/pagamentos.regras';
 import { ENTREGA_VISIVEL_AO_CLIENTE } from '../entregas/entregas.service';
 import { paraEtapa } from '../pagamentos/pagamentos.regras';
 import { calendariosPara } from '../preventivo/preventivo.service';
@@ -111,7 +112,8 @@ export async function calendarioCliente(empresaId: string, caps: Set<CapacidadeE
         canceladaEm: null,
         substituidaEm: null,
         disponibilizadaEm: { not: null },
-        OR: [{ vencimento: { gte: de, lt: fimExclusivo } }, { disponibilizadaEm: { gte: de, lt: fimExclusivo } }],
+        // D520 — a guia que venceu sem pagamento saiu da página do cliente, e do calendário também
+        AND: [filtroNaoRecolhida(dataHoje), { OR: [{ vencimento: { gte: de, lt: fimExclusivo } }, { disponibilizadaEm: { gte: de, lt: fimExclusivo } }] }],
       },
       include: { rotinaCompetencia: { include: { ...incluir, entregas: { where: ENTREGA_VISIVEL_AO_CLIENTE, select: SELECAO_ETAPA }, solicitacoes: SELECAO_SOLICITACOES } } },
     });

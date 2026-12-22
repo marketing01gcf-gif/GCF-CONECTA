@@ -4,18 +4,18 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Ban, CalendarClock, Check, FilePlus2, Lock, MoreHorizontal, Play, Send, ShieldCheck, TriangleAlert, Undo2, Upload, X } from 'lucide-react';
 import { api, mensagemErro } from '../../lib/api';
 import { useAuth } from '../../auth/AuthContext';
-import { formatarCnpj, formatarData, formatarDataHora, formatarMoeda, parseMoeda } from '../../lib/formato';
-import { ROTULO_ORIGEM_DATA_RECOMENDADA, ROTULO_STATUS_ROTINA, ROTULO_TIPO_ENTREGA, TIPOS_ENTREGA, type AlertaVencimento, type StatusRotina, type TipoEntrega } from '@shared/dominio';
+import { formatarCnpj, formatarData, formatarDataHora, formatarMoeda } from '../../lib/formato';
+import { ROTULO_ORIGEM_DATA_RECOMENDADA, ROTULO_STATUS_ROTINA, type AlertaVencimento, type StatusRotina } from '@shared/dominio';
+import { nomeTipoEntrega, tributacaoDaRotina } from '@shared/tiposEntrega';
 import { ROTULO_ETAPA, type Etapa } from '@shared/etapa';
 import { ROTULO_CURTO_ETAPA_APURACAO, ROTULO_ETAPA_APURACAO, etapaAtualDaApuracao, type EtapaApuracao, type LinhaDoTempoApuracao } from '@shared/apuracao';
-import { Alerta, Badge, Botao, CabecalhoPagina, Campo, CampoSelect, CampoTexto, Cartao, Carregando, Checkbox, cx, EstadoErro, EstadoVazio, Gaveta, ItemDefinicao, Modal, SemMoldura, TabelaResponsiva, useToast } from '../../components/ui';
+import { Alerta, Badge, Botao, CabecalhoPagina, Campo, CampoTexto, Cartao, Carregando, cx, EstadoErro, EstadoVazio, Gaveta, ItemDefinicao, Modal, SemMoldura, TabelaResponsiva, useToast } from '../../components/ui';
 import { BadgeAtrasada, BadgeEtapa, BadgeEvidencia, BadgeSituacaoGestor, BadgeStatusRotina } from '../../components/status';
 import { CartaoMovimentoRotina, type MovimentoCompetenciaInfo } from '../../components/movimento';
 import { LinhaDoTempoDaApuracao, ModalDesfazerEtapa, motivoDoBloqueio, useMarcarEtapa } from '../../components/apuracao';
-import { LinhaDoTempoEntrega, ModalDisponibilizarEntrega, OpcaoSubstituirGuia, guiaASubstituirPadrao, type EntregaPronta, type GuiaValida, type RastreioEntrega } from '../../components/entregas';
+import { LinhaDoTempoEntrega, ModalDisponibilizarEntrega, ModalDisponibilizarLote, type EntregaPronta, type GuiaValida, type RastreioEntrega } from '../../components/entregas';
 import { PagamentoGuiaInterno, type PagamentoInterno } from '../../components/pagamentos';
-import { ListaDivergenciasRotina, type Divergencia } from '../../components/divergencias';
-import { AcoesArquivo, AreaUpload, ListaArquivosSelecionados, type ArquivoInfo } from '../../components/arquivos';
+import { AcoesArquivo, type ArquivoInfo } from '../../components/arquivos';
 import { BotaoVerMais, GrupoDeSecoes, SecaoRecolhida, useGestao, usePerfilGestor, useRecolhida } from '../../components/verMais';
 import { OpcoesEquipe } from '../../components/opcoesEquipe';
 import { useEquipe } from './Empresas';
@@ -23,8 +23,12 @@ import { SolicitacoesRotina } from './documentos/SolicitacoesRotina';
 import { AvisosAoCliente, LeituraClienteItem, type LeituraCliente } from '../../components/leituraCliente';
 import { useCelularDaEquipe } from '../../lib/celularDaEquipe';
 import { MENSAGEM_GUIA_COM_PAGAMENTO, guiaComPagamento } from '@shared/guias';
+import type { ModalidadeParcelamento } from '@shared/documentosApuracao';
+import { DocumentosDaApuracaoEquipe, useDispensarDocumento } from '../../components/documentosDaApuracao';
+import { ModalPublicar, ModalTransicao } from '../../components/janelasDaRotina';
+import type { DocumentoDaApuracao } from '../../lib/tiposRotinas';
 
-interface Transicao {
+export interface Transicao {
   para: StatusRotina;
   rotulo: string;
   exigeJustificativa: boolean;
@@ -36,7 +40,7 @@ export interface DetalheInterno {
   status: StatusRotina;
   empresa: { id: string; razaoSocial: string; cnpj: string; regime: string; responsavelFiscal: { nome: string } | null; preferenciaEntregaObservacao: string | null };
   tipoRotina: { nome: string; codigo: string };
-  rotinaEmpresa: { descricao: string | null };
+  rotinaEmpresa: { descricao: string | null; modalidade: ModalidadeParcelamento | null };
   competenciaRotulo: string;
   competenciaId: string;
   responsavel: { id: string; nome: string } | null;
@@ -69,7 +73,8 @@ export interface DetalheInterno {
   apuracao: LinhaDoTempoApuracao;
   /** 8.11 — sem movimento nesta competência (só interno) */
   movimento?: MovimentoCompetenciaInfo;
-  divergencias: Divergencia[];
+  /** D408 — o que o cliente deve receber nesta rotina e a situação de cada documento */
+  documentosDaApuracao: DocumentoDaApuracao[];
   /** Avisos aos usuários do cliente ligados a esta rotina, com a confirmação de leitura ("Li e estou ciente") */
   leiturasCliente?: LeituraCliente[];
   historico: { id: string; de: string | null; para: string; ator: string; justificativa: string | null; criadoEm: string; usuario: { nome: string } | null }[];
@@ -95,17 +100,26 @@ const ROTULO_ATOR: Record<string, string> = { SISTEMA: 'Automático', INTERNO: '
 
 export function RotinaExecucao() {
   const { id = '' } = useParams();
-  const { tem } = useAuth();
+  const { tem, sessao } = useAuth();
   const qc = useQueryClient();
   const toast = useToast();
   const [transicao, setTransicao] = useState<Transicao | null>(null);
-  const [publicar, setPublicar] = useState(false);
+  // `true`: o botão geral; um documento da lista da apuração: a janela abre com o tipo e o título dele
+  const [publicar, setPublicar] = useState<DocumentoDaApuracao | boolean>(false);
   const [editarDatas, setEditarDatas] = useState(false);
   const [cancelar, setCancelar] = useState<string | null>(null);
   const [disponibilizar, setDisponibilizar] = useState<EntregaPronta | null>(null);
+  const [publicarProntas, setPublicarProntas] = useState(false);
   // D306 — na gestão: cada informação num lugar só e o secundário em "Ver mais"
   const gestao = useGestao();
   const gestor = usePerfilGestor();
+  // D335 e D515 — a tela de onde cada perfil chega à rotina
+  const perfil = sessao?.usuario.perfilInterno;
+  const volta = gestor
+    ? { para: '/interno/gestao', rotulo: 'Gestão do escritório' }
+    : perfil === 'FISCAL' || perfil === 'SUPERVISOR'
+      ? { para: '/interno/minha-carteira', rotulo: 'Minhas atividades' }
+      : { para: '/interno/painel', rotulo: 'Painel' };
   const celular = useCelularDaEquipe();
   const [maisDados, alternarMaisDados] = useRecolhida('rotina-dados');
   // D343 — celular do Fiscal: a folha "Ações da rotina" e o "Pedir documento" aberto por ela
@@ -135,6 +149,8 @@ export function RotinaExecucao() {
     },
     onError: (e) => toast('erro', mensagemErro(e)),
   });
+
+  const dispensar = useDispensarDocumento(id);
 
   if (isLoading) return <Carregando />;
   if (error || !r) return <EstadoErro erro={error} tentarNovamente={refetch} />;
@@ -198,8 +214,8 @@ export function RotinaExecucao() {
     <>
       <CabecalhoPagina
         voltar={
-          <Link to={gestor ? '/interno/gestao' : '/interno/painel'} className="inline-flex items-center gap-1 text-sm link">
-            <ArrowLeft className="h-4 w-4" /> {gestor ? 'Gestão do escritório' : 'Painel'}
+          <Link to={volta.para} className="inline-flex items-center gap-1 text-sm link">
+            <ArrowLeft className="h-4 w-4" /> {volta.rotulo}
           </Link>
         }
         titulo={nome}
@@ -223,7 +239,7 @@ export function RotinaExecucao() {
         acoes={
           <div className="flex flex-wrap items-center gap-2">
             <BadgeStatusRotina status={r.status} />
-            <BadgeEtapa etapa={r.etapa} />
+            {gestao && <BadgeEtapa etapa={r.etapa} />}
             <BadgeAtrasada motivo={r.atraso} />
           </div>
         }
@@ -256,14 +272,9 @@ export function RotinaExecucao() {
                       {t.para === 'EM_ANDAMENTO' ? 'Iniciar apuração' : `Mover para "${t.rotulo}"`}
                     </Botao>
                   ))}
-                {podePublicar && !gestao && (
-                  <Botao variante="sucesso" icone={<Upload className="h-4 w-4" />} onClick={() => setPublicar(true)}>
-                    Publicar entrega
-                  </Botao>
-                )}
               </div>
               {retrocessos.length > 0 && !gestao && (
-                <div className="mt-3 border-t border-borda pt-3">
+                <div className={cx(avancos.length > 0 && 'mt-3 border-t border-borda pt-3')}>
                   <p className="rotulo mb-2">Reabrir / retroceder (exige justificativa)</p>
                   {botoesRetrocesso}
                 </div>
@@ -280,6 +291,14 @@ export function RotinaExecucao() {
           <LinhaDoTempoDaApuracao linha={r.apuracao} botaoNaLista={!feitoNoPolegar} marcando={marcarEtapa.isPending} aoMarcar={(e) => marcarEtapa.mutate(e)} aoDesfazer={setDesfazerEtapa} />
 
           <SolicitacoesRotina rotina={r} pedido={{ aberto: pedirDocumento, mudar: setPedirDocumento }} />
+
+          <DocumentosDaApuracaoEquipe
+            documentos={r.documentosDaApuracao}
+            podePublicar={podePublicar && !gestao}
+            salvando={dispensar.isPending}
+            aoPublicar={setPublicar}
+            aoDispensar={(d, dispensado) => dispensar.mutate({ tipo: d.tipo, dispensado })}
+          />
 
           <Cartao
             titulo="Entregas"
@@ -306,11 +325,17 @@ export function RotinaExecucao() {
               <div className="border-b border-borda px-4 py-2">
                 <Alerta tipo="info">
                   {prontas.length} entrega(s) <strong>pronta(s) para envio</strong>: identificada(s), mas ainda não visível(is) ao cliente.
+                  {/* D412 — guia, extrato, recibo e declaração saem juntos, com um aviso só */}
+                  {prontas.length > 1 && podePublicar && (
+                    <Botao tamanho="sm" variante="sucesso" icone={<Send className="h-3.5 w-3.5" />} className={cx('mt-2 flex', celular && 'min-h-11 w-full')} onClick={() => setPublicarProntas(true)} data-testid="publicar-prontas">
+                      Publicar os {prontas.length} juntos
+                    </Botao>
+                  )}
                 </Alerta>
               </div>
             )}
             {r.entregas.length === 0 ? (
-              <EstadoVazio titulo="Nenhuma entrega" descricao={!r.podeOperar ? undefined : r.status === 'EM_ANDAMENTO' ? 'Publique a guia, o cálculo ou o recibo quando estiver pronto.' : 'Inicie a apuração para publicar ao cliente, ou salve a entrega como pronta para envio.'} />
+              <EstadoVazio titulo="Nenhuma entrega" descricao={!r.podeOperar ? undefined : 'Publique a guia, o cálculo ou o recibo quando estiver pronto.'} />
             ) : (
               <ul className="divide-y divide-borda">
                 {r.entregas.map((e) => (
@@ -318,7 +343,7 @@ export function RotinaExecucao() {
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div>
                         <p className="font-medium text-texto">
-                          {e.titulo} <span className="text-xs font-normal text-texto-secundario">({ROTULO_TIPO_ENTREGA[e.tipo]})</span>
+                          {e.titulo} <span className="text-xs font-normal text-texto-secundario">({nomeTipoEntrega(e)})</span>
                         </p>
                         <p className="text-xs text-texto-secundario">
                           {e.valorCentavos !== null && formatarMoeda(e.valorCentavos)}
@@ -424,9 +449,6 @@ export function RotinaExecucao() {
                 {r.situacaoGestorData && <span className="ml-1 text-xs text-texto-secundario">informada para {formatarData(r.situacaoGestorData)}</span>}
                 {r.situacaoGestorOrigem && <p className="mt-1 text-xs text-texto-secundario">Origem: {r.situacaoGestorOrigem}{r.situacaoGestorAtualizadaEm && ` (${formatarDataHora(r.situacaoGestorAtualizadaEm)})`}{r.idExternoGestor && ` · id ${r.idExternoGestor}`}</p>}
               </ItemDefinicao>
-              <ItemDefinicao rotulo={`Divergências abertas (${r.divergencias.filter((d) => d.status === 'ABERTA').length})`}>
-                <ListaDivergenciasRotina itens={r.divergencias} podeResolver={r.podeOperar && tem('divergencia.resolver')} aoMudar={() => refetch()} />
-              </ItemDefinicao>
             </dl>
           </Cartao>
           <Cartao titulo="Dados" acoes={r.podeOperar && <Botao tamanho="sm" variante="fantasma" onClick={() => setEditarDatas(true)}>Editar datas</Botao>}>
@@ -443,7 +465,7 @@ export function RotinaExecucao() {
               </ItemDefinicao>
               {(!gestao || maisDados) && (
                 <>
-                  <ItemDefinicao rotulo="Responsável fiscal da empresa">{r.empresa.responsavelFiscal?.nome ?? '—'}</ItemDefinicao>
+                  {r.empresa.responsavelFiscal && r.empresa.responsavelFiscal.nome !== r.responsavel?.nome && <ItemDefinicao rotulo="Responsável fiscal da empresa">{r.empresa.responsavelFiscal.nome}</ItemDefinicao>}
                   <ItemDefinicao rotulo="Início previsto (prazo do cliente)">{formatarData(r.inicioPrevisto)}</ItemDefinicao>
                 </>
               )}
@@ -457,7 +479,7 @@ export function RotinaExecucao() {
                 )}
                 {!gestao && <p className="mt-1 text-xs text-texto-secundario">Meta para disponibilizar ao cliente; o cliente não vê esta data.</p>}
               </ItemDefinicao>
-              {(!gestao || maisDados) && (
+              {(!gestao || maisDados) && (r.preferenciaEntrega || r.empresa.preferenciaEntregaObservacao) && (
                 <ItemDefinicao rotulo="Preferência de recebimento da empresa">
                   {r.preferenciaEntrega ? `Receber ${r.preferenciaEntrega}` : 'Sem preferência (vale a regra geral)'}
                   {r.empresa.preferenciaEntregaObservacao && <p className="mt-0.5 text-xs text-texto-secundario">{r.empresa.preferenciaEntregaObservacao}</p>}
@@ -477,8 +499,8 @@ export function RotinaExecucao() {
               </ItemDefinicao>
               {(!gestao || maisDados) && (
                 <>
-                  <ItemDefinicao rotulo="Guia disponível em">{formatarDataHora(r.disponibilizadoEm)}</ItemDefinicao>
-                  <ItemDefinicao rotulo="Recebimento confirmado em">{formatarDataHora(r.confirmadoEm)}</ItemDefinicao>
+                  {r.disponibilizadoEm && <ItemDefinicao rotulo="Guia disponível em">{formatarDataHora(r.disponibilizadoEm)}</ItemDefinicao>}
+                  {r.confirmadoEm && <ItemDefinicao rotulo="Recebimento confirmado em">{formatarDataHora(r.confirmadoEm)}</ItemDefinicao>}
                 </>
               )}
             </dl>
@@ -608,7 +630,7 @@ export function RotinaExecucao() {
 
       {desfazerEtapa && <ModalDesfazerEtapa<DetalheInterno> rotinaId={r.id} etapa={desfazerEtapa} aoFechar={() => setDesfazerEtapa(null)} aoConcluir={atualizar} aoFalhar={() => refetch()} />}
       {transicao && <ModalTransicao rotinaId={r.id} transicao={transicao} aoFechar={() => setTransicao(null)} aoConcluir={atualizar} />}
-      {publicar && <ModalPublicar rotina={r} guiasValidas={guiasValidas} aoFechar={() => setPublicar(false)} aoConcluir={() => refetch()} />}
+      {publicar && <ModalPublicar rotina={r} documento={publicar === true ? null : publicar} guiasValidas={guiasValidas} aoFechar={() => setPublicar(false)} aoConcluir={() => refetch()} />}
       {editarDatas && <ModalDatas r={r} aoFechar={() => setEditarDatas(false)} aoConcluir={atualizar} />}
       {cancelar && (
         <ModalCancelarEntrega
@@ -618,9 +640,21 @@ export function RotinaExecucao() {
           aoConcluir={() => refetch()}
         />
       )}
+      {publicarProntas && (
+        <ModalDisponibilizarLote
+          rotinaIds={[r.id]}
+          documentos={prontas.map((e) => ({ id: e.id, titulo: e.titulo, sugestaoPendente: e.sugestaoPendente }))}
+          aoFechar={() => setPublicarProntas(false)}
+          aoConcluir={() => {
+            refetch();
+            qc.invalidateQueries({ queryKey: ['interno', 'painel'] });
+          }}
+        />
+      )}
       {disponibilizar && (
         <ModalDisponibilizarEntrega
           entrega={disponibilizar}
+          tributacao={tributacaoDaRotina({ codigoRotina: r.tipoRotina.codigo, regime: r.empresa.regime })}
           guiasValidas={guiasValidas}
           aoFechar={() => setDisponibilizar(null)}
           aoConcluir={() => {
@@ -652,131 +686,6 @@ function ResumoLeitura({ json }: { json: string | null }) {
     c.numeroDocumento ? `nº ${c.numeroDocumento}` : null,
   ].filter(Boolean);
   return <p className="mt-1 text-xs text-texto-secundario">Lido do documento — {partes.join(' · ')}</p>;
-}
-
-function ModalTransicao({ rotinaId, transicao, aoFechar, aoConcluir }: { rotinaId: string; transicao: Transicao; aoFechar: () => void; aoConcluir: (d: DetalheInterno) => void }) {
-  const [justificativa, setJustificativa] = useState('');
-  const toast = useToast();
-  const m = useMutation({
-    mutationFn: () => api.post<DetalheInterno>(`/interno/rotinas/${rotinaId}/status`, { para: transicao.para, justificativa: justificativa || null }),
-    onSuccess: (d) => {
-      toast('sucesso', `Status alterado para "${transicao.rotulo}".`);
-      aoConcluir(d);
-      aoFechar();
-    },
-  });
-  return (
-    <Modal
-      aberto
-      aoFechar={aoFechar}
-      titulo={`Mover para "${transicao.rotulo}"`}
-      rodape={
-        <>
-          <Botao variante="secundario" onClick={aoFechar}>
-            Cancelar
-          </Botao>
-          <Botao carregando={m.isPending} disabled={transicao.exigeJustificativa && justificativa.trim().length < 5} onClick={() => m.mutate()}>
-            Confirmar
-          </Botao>
-        </>
-      }
-    >
-      <div className="space-y-3">
-        {m.error && <Alerta tipo="erro">{mensagemErro(m.error)}</Alerta>}
-        {transicao.retrocesso && <Alerta tipo="aviso">Esta ação reabre/retrocede a rotina e ficará registrada na auditoria.</Alerta>}
-        {transicao.exigeJustificativa ? (
-          <CampoTexto rotulo="Justificativa (interna)" value={justificativa} onChange={(e) => setJustificativa(e.target.value)} obrigatorio ajuda="Mínimo de 5 caracteres. Não é exibida ao cliente." />
-        ) : (
-          <p className="text-sm text-texto-secundario">Confirma a mudança de status?</p>
-        )}
-      </div>
-    </Modal>
-  );
-}
-
-function ModalPublicar({ rotina, guiasValidas, aoFechar, aoConcluir }: { rotina: DetalheInterno; guiasValidas: GuiaValida[]; aoFechar: () => void; aoConcluir: () => void }) {
-  // Bloco 5.4: nova guia na mesma rotina substitui a anterior (marcado por padrão); D345: nunca uma guia paga
-  const [substitui, setSubstitui] = useState<string | null>(guiaASubstituirPadrao(guiasValidas));
-  const [f, setF] = useState({ tipo: 'GUIA' as TipoEntrega, titulo: `${rotina.tipoRotina.nome} ${rotina.competenciaRotulo}`, valor: '', vencimento: rotina.vencimentoFiscal?.slice(0, 10) ?? '', observacao: '' });
-  const [arquivos, setArquivos] = useState<File[]>([]);
-  const statusPermitePublicar = ['EM_ANDAMENTO', 'DISPONIVEL', 'RECEBIMENTO_CONFIRMADO'].includes(rotina.status);
-  const [pronta, setPronta] = useState(!statusPermitePublicar);
-  const [erro, setErro] = useState<string | null>(null);
-  const [enviando, setEnviando] = useState(false);
-  const toast = useToast();
-
-  async function enviar() {
-    setErro(null);
-    setEnviando(true);
-    try {
-      const dados = new FormData();
-      dados.append('tipo', f.tipo);
-      dados.append('titulo', f.titulo);
-      const centavos = parseMoeda(f.valor);
-      if (centavos !== null) dados.append('valorCentavos', String(centavos));
-      if (f.vencimento) dados.append('vencimento', f.vencimento);
-      if (f.observacao) dados.append('observacao', f.observacao);
-      if (pronta) dados.append('prontaParaEnvio', 'true');
-      if (f.tipo === 'GUIA' && substitui) dados.append('substituiEntregaId', substitui);
-      for (const a of arquivos) dados.append('arquivo', a);
-      await api.form(`/interno/rotinas/${rotina.id}/entregas`, dados);
-      toast('sucesso', pronta ? 'Entrega salva como pronta para envio (ainda não visível ao cliente).' : 'Entrega publicada. O cliente foi notificado.');
-      aoConcluir();
-      aoFechar();
-    } catch (e) {
-      setErro(mensagemErro(e));
-    } finally {
-      setEnviando(false);
-    }
-  }
-
-  return (
-    <Modal
-      aberto
-      aoFechar={aoFechar}
-      titulo="Publicar entrega"
-      largura="lg"
-      rodape={
-        <>
-          <Botao variante="secundario" onClick={aoFechar}>
-            Cancelar
-          </Botao>
-          <Botao variante="sucesso" icone={<Send className="h-4 w-4" />} carregando={enviando} disabled={!arquivos.length || f.titulo.trim().length < 2} onClick={enviar}>
-            {pronta ? 'Salvar como pronta para envio' : 'Publicar para o cliente'}
-          </Botao>
-        </>
-      }
-    >
-      <div className="grid gap-3 sm:grid-cols-2">
-        {erro && <Alerta tipo="erro" className="sm:col-span-2">{erro}</Alerta>}
-        <CampoSelect rotulo="Tipo" value={f.tipo} onChange={(e) => setF({ ...f, tipo: e.target.value as TipoEntrega })}>
-          {TIPOS_ENTREGA.map((t) => (
-            <option key={t} value={t}>
-              {ROTULO_TIPO_ENTREGA[t]}
-            </option>
-          ))}
-        </CampoSelect>
-        <Campo rotulo="Título" value={f.titulo} onChange={(e) => setF({ ...f, titulo: e.target.value })} obrigatorio />
-        <Campo rotulo="Valor (opcional)" inputMode="decimal" placeholder="0,00" value={f.valor} onChange={(e) => setF({ ...f, valor: e.target.value })} ajuda={parseMoeda(f.valor) !== null ? formatarMoeda(parseMoeda(f.valor)) : undefined} />
-        <Campo rotulo="Vencimento (opcional)" type="date" value={f.vencimento} onChange={(e) => setF({ ...f, vencimento: e.target.value })} />
-        <CampoTexto rotulo="Observação ao cliente (opcional)" className="sm:col-span-2" value={f.observacao} onChange={(e) => setF({ ...f, observacao: e.target.value })} />
-        {f.tipo === 'GUIA' && <OpcaoSubstituirGuia guias={guiasValidas} valor={substitui} aoMudar={setSubstitui} />}
-        <div className="sm:col-span-2">
-          <Checkbox
-            rotulo="Salvar como pronta para envio (o cliente só vê depois que você disponibilizar)"
-            checked={pronta}
-            disabled={!statusPermitePublicar}
-            onChange={(e) => setPronta(e.target.checked)}
-          />
-          {!statusPermitePublicar && <p className="mt-1 text-xs text-texto-secundario">A rotina ainda não está "Em andamento": a entrega fica pronta para envio e é disponibilizada depois.</p>}
-        </div>
-        <div className="sm:col-span-2">
-          <AreaUpload multiplo compacto aoSelecionar={(l) => setArquivos((a) => [...a, ...l].slice(0, 10))} texto="Arraste a guia, o cálculo ou o recibo" />
-          <ListaArquivosSelecionados arquivos={arquivos} aoRemover={(i) => setArquivos((a) => a.filter((_, j) => j !== i))} />
-        </div>
-      </div>
-    </Modal>
-  );
 }
 
 function ModalDatas({ r, aoFechar, aoConcluir }: { r: DetalheInterno; aoFechar: () => void; aoConcluir: (d: DetalheInterno) => void }) {

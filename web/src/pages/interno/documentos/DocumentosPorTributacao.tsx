@@ -140,13 +140,13 @@ function BlocoTributacao({ t, competencia, responsavelId, abertoNoInicio }: { t:
         </span>
         <BarraEmpilhada c={t.totais} className="basis-full xl:basis-auto" />
         <span className="flex flex-wrap items-center gap-1.5" data-testid="totais-tributacao">
-          <Badge cor="verde" redondo>
+          <Badge cor="verde">
             {nRecebidos(t.totais.recebidos)}
           </Badge>
-          <Badge cor="azul" redondo>
+          <Badge cor="azul">
             {t.totais.emAnalise} em análise
           </Badge>
-          <Badge cor="ambar" redondo>
+          <Badge cor="ambar">
             {nPendentes(t.totais.pendentes)}
           </Badge>
         </span>
@@ -162,7 +162,7 @@ function BlocoTributacao({ t, competencia, responsavelId, abertoNoInicio }: { t:
             <ul className="flex flex-wrap gap-1.5" data-testid="rotinas-tributacao">
               {t.rotinas.map((r) => (
                 <li key={r.tipoRotinaId}>
-                  <Badge cor="marca" redondo titulo={`${r.nome}: ${nEmpresas(r.empresas)}`}>
+                  <Badge cor="marca" titulo={`${r.nome}: ${nEmpresas(r.empresas)}`}>
                     {r.nome} · {r.empresas}
                   </Badge>
                 </li>

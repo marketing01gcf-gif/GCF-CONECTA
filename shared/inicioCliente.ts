@@ -2,8 +2,9 @@
 //
 // Cada cartão do Início e a lista que ele abre saem da MESMA função aplicada ao MESMO dado
 // (GET /api/cliente/empresas/:id/dashboard), por isso o número do cartão bate com a lista:
-//  - "Depende de você" e "Em dia": rotinas da competência escolhida → tela Rotinas (?filtro=);
-//  - "Guias para pagar": guias de TODAS as competências sem pagamento informado, inclusive vencidas → Documentos › Guias;
+//  - "Documentos para enviar": pedidos da equipe de TODAS as competências → a lista logo abaixo, no próprio Início (D524);
+//  - "Em dia": rotinas da competência mais recente → tela Rotinas (?filtro=);
+//  - "Guias para pagar": guias de TODAS as competências, no prazo e sem pagamento informado (a vencida sai: D520) → Documentos › Guias;
 //  - "Próximos prazos": próximos 30 dias (D245: pedidos da equipe, inclusive os vencidos ainda pendentes, e guias a
 //    vencer) → Calendário › Próximos prazos.
 // Os escopos são diferentes e se sobrepõem (a mesma guia pode estar em "Guias para pagar" e em "Próximos prazos"):
@@ -24,6 +25,8 @@ export interface RotinaDoInicio {
   /** D351 — até quando enviar os documentos */
   prazoEnvio: string | null;
   documentosPendentes?: number;
+  /** D520 — guias que venceram sem pagamento: já não estão em `entregas` */
+  guiasVencidas?: readonly unknown[];
   entregas: readonly { substituida?: boolean; pagamento?: { status: string; controle: boolean } | null }[];
 }
 
@@ -36,8 +39,8 @@ export const dependeDeVoce = (r: Pick<RotinaDoInicio, 'dependeDoCliente'>) => r.
 const faltaComprovante = (r: Pick<RotinaDoInicio, 'entregas'>) => r.entregas.some((e) => !e.substituida && !!e.pagamento?.controle && e.pagamento.status === 'INFORMADO');
 
 /** "Em dia": o escritório está trabalhando, ou já foi paga ou confirmada; sem atraso e sem comprovante faltando. */
-export const emDia = (r: Pick<RotinaDoInicio, 'etapaCliente' | 'atraso' | 'entregas'>) =>
-  (r.etapaCliente.etapa === 'ESCRITORIO_TRABALHANDO' || r.etapaCliente.etapa === 'CONCLUIDO') && !r.atraso && !faltaComprovante(r);
+export const emDia = (r: Pick<RotinaDoInicio, 'etapaCliente' | 'atraso' | 'entregas' | 'guiasVencidas'>) =>
+  (r.etapaCliente.etapa === 'ESCRITORIO_TRABALHANDO' || r.etapaCliente.etapa === 'CONCLUIDO') && !r.atraso && !faltaComprovante(r) && !r.guiasVencidas?.length;
 
 const instante = (data: string | null) => {
   const t = data ? new Date(data).getTime() : Number.NaN;
@@ -45,7 +48,7 @@ const instante = (data: string | null) => {
 };
 
 /**
- * Ordem do "Depende de você" (a mesma no Início e na lista): prazo de envio vencido primeiro, depois o prazo mais
+ * Ordem do "Depende de você" (tela Rotinas): prazo de envio vencido primeiro, depois o prazo mais
  * próximo; sem prazo no fim. Empate: a ordem do servidor (ordem do tipo de rotina).
  */
 export function ordenarDependeDeVoce<T extends Pick<RotinaDoInicio, 'documentosEmAtraso' | 'prazoEnvio'>>(lista: readonly T[]): T[] {
@@ -67,8 +70,6 @@ export type FiltroRotinasCliente = 'todas' | 'depende' | 'atrasadas' | 'em-dia' 
 export interface DefinicaoFiltroRotinas {
   /** Nome do recorte (botão do filtro, título da lista e cartão do Início) */
   rotulo: string;
-  /** O que entra neste recorte, em uma frase */
-  descricao: string;
   /** Lista vazia, com orientação */
   vazio: string;
   filtrar: (r: RotinaDoInicio) => boolean;
@@ -82,50 +83,42 @@ const naEtapa = (etapa: EtapaDoCliente) => (r: RotinaDoInicio) => r.etapaCliente
 export const FILTROS_ROTINAS_CLIENTE: Readonly<Record<FiltroRotinasCliente, DefinicaoFiltroRotinas>> = {
   todas: {
     rotulo: 'Todas',
-    descricao: 'Todas as rotinas da competência, com o passo em que cada uma está.',
     vazio: 'Nada por aqui — ainda não há rotinas nesta competência. Escolha outra competência acima.',
     filtrar: () => true,
   },
   depende: {
     rotulo: 'Depende de você',
-    descricao: 'Esperam algo da empresa: enviar documentos ou confirmar o recebimento. O prazo vencido aparece primeiro.',
     vazio: 'Nada por aqui — nenhuma rotina depende de você nesta competência.',
     filtrar: dependeDeVoce,
     ordenar: ordenarDependeDeVoce,
   },
   atrasadas: {
     rotulo: 'Atrasadas',
-    descricao: 'Rotinas fora do prazo, por falta de documentos ou no escritório.',
     vazio: 'Nada por aqui — nenhuma rotina atrasada nesta competência.',
     filtrar: (r) => !!r.atraso,
   },
   'em-dia': {
     rotulo: 'Em dia',
-    descricao: 'Sem pendência com você e sem atraso: o escritório está trabalhando nelas, ou já foram pagas ou confirmadas.',
     vazio: 'Nada por aqui — nenhuma rotina em dia nesta competência ainda. Escolha "Todas" para acompanhar as demais.',
     filtrar: emDia,
   },
   ENVIAR_DOCUMENTOS: {
     rotulo: ROTULO_ETAPA_DO_CLIENTE.ENVIAR_DOCUMENTOS,
-    descricao: 'Rotinas aguardando seus documentos.',
     vazio: 'Nada por aqui — nenhuma rotina aguardando documentos nesta competência.',
     filtrar: naEtapa('ENVIAR_DOCUMENTOS'),
   },
   ESCRITORIO_TRABALHANDO: {
     rotulo: ROTULO_ETAPA_DO_CLIENTE.ESCRITORIO_TRABALHANDO,
-    descricao: 'Nada pendente com você: o escritório está preparando.',
     vazio: 'Nada por aqui — o escritório não está preparando nenhuma rotina desta competência agora.',
     filtrar: naEtapa('ESCRITORIO_TRABALHANDO'),
   },
   GUIA_DISPONIVEL: {
     rotulo: ROTULO_ETAPA_DO_CLIENTE.GUIA_DISPONIVEL,
-    descricao: 'Guia ou documento para baixar; falta confirmar o recebimento ou informar o pagamento.',
     vazio: 'Nada por aqui — nenhuma guia disponível nesta competência.',
     filtrar: naEtapa('GUIA_DISPONIVEL'),
   },
   CONCLUIDO: {
     rotulo: ROTULO_ETAPA_DO_CLIENTE.CONCLUIDO,
-    descricao: 'Pagamento informado, ou recebimento confirmado quando não há guia a pagar.',
     vazio: 'Nada por aqui — nenhuma rotina paga ou confirmada nesta competência ainda.',
     filtrar: naEtapa('CONCLUIDO'),
   },
@@ -145,7 +138,7 @@ export function lerFiltroRotinas(valor: string | null | undefined): FiltroRotina
   return CHAVES_FILTROS.find((c) => normalizar(c) === v) ?? 'todas';
 }
 
-/** A lista de um recorte, já na ordem dele (o Início mostra os primeiros do "Depende de você" desta mesma lista). */
+/** A lista de um recorte, já na ordem dele. */
 export function rotinasDoFiltro<T extends RotinaDoInicio>(rotinas: readonly T[], filtro: FiltroRotinasCliente): T[] {
   const f = FILTROS_ROTINAS_CLIENTE[filtro];
   const lista = rotinas.filter((r) => f.filtrar(r));
@@ -157,56 +150,22 @@ export function contarRotinasPorFiltro(rotinas: readonly RotinaDoInicio[]): Reco
   return Object.fromEntries(CHAVES_FILTROS.map((c) => [c, rotinas.filter((r) => FILTROS_ROTINAS_CLIENTE[c].filtrar(r)).length])) as Record<FiltroRotinasCliente, number>;
 }
 
-/** Ação principal de uma rotina para quem a vê: a mesma no "Depende de você" do Início e na lista. */
-export type AcaoRotinaCliente = 'ENVIAR' | 'CONFIRMAR' | 'ABRIR' | 'DETALHES';
-
-/**
- * - ENVIAR: falta documento e o perfil envia documentos;
- * - CONFIRMAR: só com `podeConfirmar`, isto é, depois de abrir a guia (antes disso o servidor recusa);
- * - ABRIR: a guia está disponível e ainda não foi aberta — abrir vem antes de confirmar;
- * - DETALHES: o resto (ex.: o Financeiro numa rotina que espera documentos).
- */
-export function acaoDaRotina(r: Pick<RotinaDoInicio, 'etapaCliente' | 'podeConfirmar'>, podeEnviarDocumentos: boolean): AcaoRotinaCliente {
-  if (r.etapaCliente.acao === 'ENVIAR_DOCUMENTOS' && podeEnviarDocumentos) return 'ENVIAR';
-  if (r.podeConfirmar) return 'CONFIRMAR';
-  return r.etapaCliente.acao === 'BAIXAR' ? 'ABRIR' : 'DETALHES';
-}
-
-/**
- * Documentos a enviar que NÃO estão no "Depende de você": os de outras competências e os opcionais (inclusive o
- * complemento pedido num envio avulso). Sem este número, o Início diria "nada depende de você" com um pedido esperando.
- * Nulo em `pendencias` = o perfil não vê pedidos.
- */
-export function outrosDocumentosPendentes(d: {
-  rotinas: readonly Pick<RotinaDoInicio, 'documentosPendentes' | 'dependeDoCliente' | 'etapaCliente'>[];
-  painel?: { pendencias: { documentosPendentes: number; complementosSolicitados: number } | null };
-}): number {
-  const p = d.painel?.pendencias;
-  if (!p) return 0;
-  const noDependeDeVoce = d.rotinas.filter((r) => dependeDeVoce(r) && r.etapaCliente.etapa === 'ENVIAR_DOCUMENTOS').reduce((n, r) => n + (r.documentosPendentes ?? 0), 0);
-  return Math.max(0, p.documentosPendentes + p.complementosSolicitados - noDependeDeVoce);
-}
-
 // ─────────── Guias para pagar ───────────
 
 export interface ResumoGuiasParaPagar<G> {
-  /** Vencidas primeiro; dentro de cada parte, a ordem do servidor (vencimento) */
   guias: G[];
   /** Quantas guias para pagar, de todas as competências (sem o corte da lista) */
   total: number;
-  /** Quantas já venceram sem pagamento informado */
+  /** Quantas venceram sem pagamento e esperam a nova guia do escritório (D520): fora da lista e do total */
   vencidas: number;
 }
 
 /**
- * Guias válidas, com controle de pagamento e sem pagamento informado, de QUALQUER competência (o servidor só manda para
+ * Guias válidas, no prazo, com controle de pagamento e sem pagamento informado, de QUALQUER competência (o servidor só manda para
  * quem vê guias). A lista do servidor tem no máximo 50; a contagem não tem corte.
  */
-export function guiasParaPagar<G extends { vencida?: boolean }>(d: { pagamentos?: readonly G[]; resumo: { pagamentosPendentes?: number; guiasVencidas?: number } } | null | undefined): ResumoGuiasParaPagar<G> {
-  const lista = d?.pagamentos ?? [];
-  const guias = [...lista.filter((g) => g.vencida), ...lista.filter((g) => !g.vencida)];
-  const vencidas = d?.resumo.guiasVencidas ?? 0;
-  return { guias, total: (d?.resumo.pagamentosPendentes ?? 0) + vencidas, vencidas };
+export function guiasParaPagar<G>(d: { pagamentos?: readonly G[]; resumo: { pagamentosPendentes?: number; guiasVencidas?: number } } | null | undefined): ResumoGuiasParaPagar<G> {
+  return { guias: [...(d?.pagamentos ?? [])], total: d?.resumo.pagamentosPendentes ?? 0, vencidas: d?.resumo.guiasVencidas ?? 0 };
 }
 
 // ─────────── Próximos prazos ───────────

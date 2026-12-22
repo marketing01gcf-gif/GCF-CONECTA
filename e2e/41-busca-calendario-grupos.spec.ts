@@ -402,12 +402,12 @@ test.describe('Sem rolagem lateral a 390 px', () => {
 
   test('fiscal', async ({ page }) => {
     await entrar(page, FISCAL);
-    await varrer(page, ['minha-carteira', 'painel', 'empresas', 'documentos', 'conferencia', 'divergencias', 'calendario', 'grupos'].map((t) => `/interno/${t}`));
+    await varrer(page, ['minha-carteira', 'painel', 'empresas', 'documentos', 'conferencia', 'calendario', 'grupos'].map((t) => `/interno/${t}`));
   });
 
   test('administrador', async ({ page }) => {
     await entrar(page, 'admin@gcf.local');
-    await varrer(page, ['gestao', 'documentos', 'conferencia', 'conferencia?aba=documentos', 'divergencias', 'competencias', 'rotinas', 'importar?aba=documentos', 'usuarios', 'vinculos', 'auditoria', 'configuracoes', 'indicadores'].map((t) => `/interno/${t}`));
+    await varrer(page, ['gestao', 'documentos', 'conferencia', 'conferencia?aba=documentos', 'competencias', 'rotinas', 'importar?aba=documentos', 'usuarios', 'vinculos', 'auditoria', 'configuracoes', 'indicadores'].map((t) => `/interno/${t}`));
   });
 
   test('cliente', async ({ page }) => {

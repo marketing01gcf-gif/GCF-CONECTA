@@ -53,7 +53,7 @@ export function ProximosPrazosCliente({ empresaId, pronto }: { empresaId: string
                 </span>
                 {/* A linha inteira é o link. Documento: o envio, na competência do pedido (o título termina nela); guia: a rotina */}
                 <Link
-                  to={p.tipo === 'PRAZO_DOCUMENTOS' ? linkEnviarDocumentos(empresaId, p.titulo) : urlRotinaCliente(empresaId, p.rotinaId)}
+                  to={p.tipo === 'PRAZO_DOCUMENTOS' ? linkEnviarDocumentos(empresaId) : urlRotinaCliente(empresaId, p.rotinaId)}
                   className="min-w-0 flex-1 text-texto hover:text-destaque-hover"
                   data-testid="prazo-cliente"
                 >

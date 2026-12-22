@@ -5,7 +5,9 @@ import { rotuloCompetencia } from '../../../../shared/dominio';
 import { obterConfig } from '../config/config.service';
 import { filtroCarteiraRotina } from '../rotinas/painel.service';
 import { filtroCarteira } from '../acesso/acesso.service';
-import { comprovantesAtrasados } from '../pagamentos/comprovantes.service';
+import { filtroComprovanteParaBaixa } from '../pagamentos/comprovantes.service';
+import { filtroGuiaParaReenviar } from '../pagamentos/pagamentos.regras';
+import { arquivoPublico } from '../arquivos/arquivos.service';
 import { filtroEtapaApuracao } from '../rotinas/apuracao.service';
 
 /**
@@ -18,7 +20,6 @@ import { filtroEtapaApuracao } from '../rotinas/apuracao.service';
 
 const PENDENTES = ['PROGRAMADO', 'AGUARDANDO_CLIENTE', 'DOCUMENTOS_EM_ANALISE', 'EM_ANDAMENTO'];
 const LIMITE = 8;
-const ORDEM_GRAVIDADE: Record<string, number> = { CRITICA: 0, ATENCAO: 1, INFORMATIVA: 2 };
 
 const ROTINA_SELECT = {
   id: true,
@@ -46,20 +47,12 @@ export async function minhaCarteira(usuarioId: string, todas = false) {
   const daCarteira: Prisma.RotinaCompetenciaWhereInput = todas ? {} : filtroCarteiraRotina(usuarioId);
   const guiaAguardando: Prisma.EntregaWhereInput = { aguardandoConferencia: true, canceladaEm: null, substituidaEm: null, rotinaCompetencia: daCarteira };
   const documentoEmAnalise: Prisma.SolicitacaoDocumentoWhereInput = { status: 'EM_ANALISE', rotinaCompetencia: daCarteira };
-  const divergenciaAberta: Prisma.DivergenciaWhereInput = { status: 'ABERTA', rotinaCompetencia: daCarteira };
   const prazoProximo: Prisma.RotinaCompetenciaWhereInput = { AND: [daCarteira, { status: { in: PENDENTES } }, { prazoInterno: { not: null, lte: limitePrazo } }] };
   const aguardandoCliente: Prisma.RotinaCompetenciaWhereInput = { AND: [daCarteira, { status: 'AGUARDANDO_CLIENTE' }] };
   // D504 — a mesma regra do filtro "Apurações em andamento" do Painel
   const emApuracao: Prisma.RotinaCompetenciaWhereInput = { AND: [daCarteira, filtroEtapaApuracao('EM_CURSO')] };
-  const pagamentoInformado: Prisma.EntregaWhereInput = {
-    tipo: 'GUIA',
-    controlePagamento: true,
-    canceladaEm: null,
-    substituidaEm: null,
-    disponibilizadaEm: { not: null },
-    pagamentoStatus: { in: ['INFORMADO', 'COMPROVANTE_ANEXADO', 'CONFERIDO'] },
-    rotinaCompetencia: daCarteira,
-  };
+  const paraBaixa: Prisma.EntregaWhereInput = { ...filtroComprovanteParaBaixa, rotinaCompetencia: daCarteira };
+  const paraReenviar: Prisma.EntregaWhereInput = { ...filtroGuiaParaReenviar(dataHoje), rotinaCompetencia: daCarteira };
 
   const [
     empresas,
@@ -67,16 +60,14 @@ export async function minhaCarteira(usuarioId: string, todas = false) {
     totalGuias,
     documentos,
     totalDocumentos,
-    divergencias,
-    totalDivergencias,
     prazos,
     totalPrazos,
     aguardando,
     totalAguardando,
-    pagamentos,
-    totalPagamentos,
-    pedidosAbertos,
     comprovantes,
+    totalComprovantes,
+    vencidas,
+    totalVencidas,
     apuracoes,
     totalApuracoes,
   ] = await Promise.all([
@@ -95,12 +86,6 @@ export async function minhaCarteira(usuarioId: string, todas = false) {
       take: LIMITE,
     }),
     prisma.solicitacaoDocumento.count({ where: documentoEmAnalise }),
-    prisma.divergencia.findMany({
-      where: divergenciaAberta,
-      select: { id: true, tipo: true, gravidade: true, mensagem: true, abertaEm: true, rotinaCompetencia: { select: ROTINA_SELECT } },
-      orderBy: { abertaEm: 'asc' },
-    }),
-    prisma.divergencia.count({ where: divergenciaAberta }),
     prisma.rotinaCompetencia.findMany({ where: prazoProximo, select: ROTINA_SELECT, orderBy: [{ prazoInterno: 'asc' }, { empresa: { razaoSocial: 'asc' } }], take: LIMITE }),
     prisma.rotinaCompetencia.count({ where: prazoProximo }),
     prisma.rotinaCompetencia.findMany({
@@ -111,28 +96,22 @@ export async function minhaCarteira(usuarioId: string, todas = false) {
     }),
     prisma.rotinaCompetencia.count({ where: aguardandoCliente }),
     prisma.entrega.findMany({
-      where: pagamentoInformado,
-      select: { id: true, titulo: true, valorCentavos: true, vencimento: true, pagamentoStatus: true, pagamentoInformadoEm: true, rotinaCompetencia: { select: ROTINA_SELECT } },
+      where: paraBaixa,
+      select: { id: true, titulo: true, valorCentavos: true, pagamentoData: true, comprovantes: { where: { removidoEm: null }, orderBy: { criadoEm: 'desc' }, take: 1 }, rotinaCompetencia: { select: ROTINA_SELECT } },
       orderBy: { pagamentoInformadoEm: 'asc' },
       take: LIMITE,
     }),
-    prisma.entrega.count({ where: pagamentoInformado }),
-    prisma.pedidoCliente.findMany({
-      where: { status: 'ABERTO' },
-      select: { id: true, mensagem: true, criadoEm: true, rotinaCompetenciaId: true, entrega: { select: { titulo: true } }, solicitadoPor: { select: { nome: true } } },
-      orderBy: { criadoEm: 'asc' },
+    prisma.entrega.count({ where: paraBaixa }),
+    prisma.entrega.findMany({
+      where: paraReenviar,
+      select: { id: true, titulo: true, valorCentavos: true, vencimento: true, rotinaCompetencia: { select: ROTINA_SELECT } },
+      orderBy: [{ vencimento: 'asc' }, { id: 'asc' }],
+      take: LIMITE,
     }),
-    comprovantesAtrasados(daCarteira, dataHoje, LIMITE),
+    prisma.entrega.count({ where: paraReenviar }),
     prisma.rotinaCompetencia.findMany({ where: emApuracao, select: ROTINA_SELECT, orderBy: [{ prazoInterno: 'asc' }, { empresa: { razaoSocial: 'asc' } }], take: LIMITE }),
     prisma.rotinaCompetencia.count({ where: emApuracao }),
   ]);
-
-  // Pedidos de nova guia: o pedido não tem relação direta com a rotina; filtra pelas rotinas da carteira (poucos abertos)
-  const rotinasDosPedidos = await prisma.rotinaCompetencia.findMany({ where: { AND: [{ id: { in: pedidosAbertos.map((p) => p.rotinaCompetenciaId) } }, daCarteira] }, select: ROTINA_SELECT });
-  const rotinaDoPedido = new Map(rotinasDosPedidos.map((r) => [r.id, r]));
-  const pedidos = pedidosAbertos.filter((p) => rotinaDoPedido.has(p.rotinaCompetenciaId)).map((p) => ({ ...p, rotinaCompetencia: rotinaDoPedido.get(p.rotinaCompetenciaId)! }));
-
-  const divergenciasOrdenadas = [...divergencias].sort((a, b) => (ORDEM_GRAVIDADE[a.gravidade] ?? 9) - (ORDEM_GRAVIDADE[b.gravidade] ?? 9) || a.abertaEm.getTime() - b.abertaEm.getTime());
 
   return {
     empresas,
@@ -144,11 +123,6 @@ export async function minhaCarteira(usuarioId: string, todas = false) {
     documentosParaAnalisar: {
       total: totalDocumentos,
       itens: documentos.map((d) => ({ id: d.id, documento: d.tipoDocumento.nome, enviadoEm: d.ultimoEnvioEm, empresa: d.rotinaCompetencia.empresa, rotina: rotinaRef(d.rotinaCompetencia) })),
-    },
-    divergencias: {
-      total: totalDivergencias,
-      porGravidade: { CRITICA: divergencias.filter((d) => d.gravidade === 'CRITICA').length, ATENCAO: divergencias.filter((d) => d.gravidade === 'ATENCAO').length, INFORMATIVA: divergencias.filter((d) => d.gravidade === 'INFORMATIVA').length },
-      itens: divergenciasOrdenadas.slice(0, LIMITE).map((d) => ({ id: d.id, tipo: d.tipo, gravidade: d.gravidade, mensagem: d.mensagem, empresa: d.rotinaCompetencia.empresa, rotina: rotinaRef(d.rotinaCompetencia) })),
     },
     prazosProximos: {
       total: totalPrazos,
@@ -163,15 +137,15 @@ export async function minhaCarteira(usuarioId: string, todas = false) {
       total: totalApuracoes,
       itens: apuracoes.map((r) => ({ id: r.id, empresa: r.empresa, rotina: nomeRotina(r), status: r.status, etapasApuracao: r.etapasApuracao, prazoInterno: r.prazoInterno })),
     },
-    pagamentosAConferir: {
-      total: totalPagamentos,
-      itens: pagamentos.map((p) => ({ id: p.id, titulo: p.titulo, valorCentavos: p.valorCentavos, vencimento: p.vencimento, pagamentoStatus: p.pagamentoStatus, informadoEm: p.pagamentoInformadoEm, empresa: p.rotinaCompetencia.empresa, rotina: rotinaRef(p.rotinaCompetencia) })),
+    /** D520 — venceram sem pagamento, saíram da página do cliente e esperam o reenvio com juros */
+    guiasVencidas: {
+      total: totalVencidas,
+      itens: vencidas.map((g) => ({ id: g.id, titulo: g.titulo, valorCentavos: g.valorCentavos, vencimento: g.vencimento, empresa: g.rotinaCompetencia.empresa, rotina: rotinaRef(g.rotinaCompetencia) })),
     },
-    /** D356 — em rotinas, como o Painel lista */
-    comprovantesAtrasados: comprovantes,
-    pedidosNovaGuia: {
-      total: pedidos.length,
-      itens: pedidos.slice(0, LIMITE).map((p) => ({ id: p.id, mensagem: p.mensagem, criadoEm: p.criadoEm, guia: p.entrega?.titulo ?? null, solicitadoPor: p.solicitadoPor?.nome ?? null, empresa: p.rotinaCompetencia.empresa, rotina: rotinaRef(p.rotinaCompetencia) })),
+    /** D520 — o cliente pagou e mandou o comprovante: falta a baixa */
+    comprovantesParaBaixa: {
+      total: totalComprovantes,
+      itens: comprovantes.map((p) => ({ id: p.id, titulo: p.titulo, valorCentavos: p.valorCentavos, pagoEm: p.pagamentoData, comprovantes: p.comprovantes.map(arquivoPublico), empresa: p.rotinaCompetencia.empresa, rotina: rotinaRef(p.rotinaCompetencia) })),
     },
   };
 }

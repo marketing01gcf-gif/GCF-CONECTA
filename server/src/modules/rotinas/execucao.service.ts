@@ -13,12 +13,11 @@ import { solicitacoesInternas } from '../documentos/documentos.service';
 import { emitir } from '../../lib/eventos';
 import { etapaReal } from '../../../../shared/etapa';
 import { guiaVencida, paraEtapa, situacaoDoComprovante } from '../pagamentos/pagamentos.regras';
-import { reavaliarRotinas } from '../divergencias/divergencias.service';
-import { divergenciasDaRotina } from '../divergencias/divergencias.consulta';
 import { calendariosPara, recalcularDatasRecomendadas } from '../preventivo/preventivo.service';
 import { movimentoDaCompetencia } from '../movimento/semMovimento.service';
 import { leiturasClienteDaRotina } from '../notificacoes/notificacoes.service';
 import { linhaDoTempoDaRotina } from './apuracao.service';
+import { documentosDaRotina, termosGuardados } from './documentosPrevistos.service';
 
 /**
  * Carrega a rotina para a equipe, aplicando a visibilidade de carteira.
@@ -61,7 +60,7 @@ export async function detalheInterno(req: Request, id: string) {
         },
       },
       tipoRotina: true,
-      rotinaEmpresa: { select: { id: true, descricao: true } },
+      rotinaEmpresa: { select: { id: true, descricao: true, modalidade: true } },
       competencia: true,
       responsavel: { select: { id: true, nome: true } },
       historico: { include: { usuario: { select: { nome: true } } }, orderBy: { criadoEm: 'asc' } },
@@ -111,8 +110,9 @@ export async function detalheInterno(req: Request, id: string) {
       arquivos: e.arquivos.map(arquivoPublico),
       comprovantes: e.comprovantes.map(arquivoPublico),
     })),
+    // D408 — o que o cliente deve receber nesta rotina e o que ainda falta
+    documentosDaApuracao: documentosDaRotina(r, await termosGuardados(r.empresaId, [r.rotinaEmpresaId])),
     solicitacoes: await solicitacoesInternas(id),
-    divergencias: await divergenciasDaRotina(id),
     // D500 — linha do tempo da apuração (só da equipe; a Gestora vê e não marca)
     apuracao: await linhaDoTempoDaRotina(r, { podeMarcar: podeOperar && req.auth!.capacidades.has('apuracao.marcar'), podeDesfazer: podeOperar && req.auth!.capacidades.has('apuracao.desfazer') }),
     // 8.11 — sem movimento nesta competência (só interno)
@@ -144,7 +144,6 @@ export async function atualizarRotina(
   for (const k of Object.keys(dados)) antes[k] = (atual as Record<string, unknown>)[k];
   await auditar({ req, acao: 'rotina.atualizada', entidade: 'RotinaCompetencia', entidadeId: id, empresaId: atual.empresaId, antes, depois: dados });
   if (mudou('vencimentoFiscal') || mudou('inicioPrevisto')) await recalcularDatasRecomendadas({ rotinaIds: [id] });
-  if (dados.prazoInterno !== undefined || dados.vencimentoFiscal !== undefined) await reavaliarRotinas([id]);
   return prisma.rotinaCompetencia.findUniqueOrThrow({ where: { id } });
 }
 

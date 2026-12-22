@@ -4,6 +4,7 @@ import { prisma } from '../../lib/prisma';
 import { erro } from '../../lib/erros';
 import { normalizarBusca } from '../../lib/texto';
 import type { AjusteDiaUtil, Periodicidade, Regime } from '../../../../shared/dominio';
+import { CODIGO_PARCELAMENTO, ROTULO_MODALIDADE, type ModalidadeParcelamento } from '../../../../shared/documentosApuracao';
 import { auditar } from '../auditoria/auditoria.service';
 import { exigirResponsavelValido } from '../acesso/acesso.service';
 import { copiarPadroes } from '../documentos/configuracao.service';
@@ -53,6 +54,8 @@ export async function atualizarTipoRotina(req: Request, id: string, dados: Parti
 export interface DadosRotinaEmpresa {
   tipoRotinaId: string;
   descricao?: string | null;
+  /** D411 — só no parcelamento */
+  modalidade?: ModalidadeParcelamento | null;
   responsavelId?: string | null;
   diaInicio?: number | null;
   diaPrazoInterno?: number | null;
@@ -72,11 +75,19 @@ export async function listarRotinasDaEmpresa(empresaId: string) {
   });
 }
 
-export async function adicionarRotina(req: Request, empresaId: string, dados: DadosRotinaEmpresa) {
+/** D411 — a modalidade só existe no parcelamento e dá o nome dele ("Parcelamento — PGFN") quando ninguém escreve outro. */
+function comNomeDaModalidade<T extends Partial<DadosRotinaEmpresa>>(dados: T, codigoDoTipo: string): T {
+  if (!dados.modalidade) return dados;
+  if (codigoDoTipo !== CODIGO_PARCELAMENTO) throw erro.requisicao('A modalidade é só do parcelamento.');
+  return { ...dados, descricao: dados.descricao || ROTULO_MODALIDADE[dados.modalidade] };
+}
+
+export async function adicionarRotina(req: Request, empresaId: string, entrada: DadosRotinaEmpresa) {
   const empresa = await prisma.empresa.findUnique({ where: { id: empresaId } });
   if (!empresa) throw erro.naoEncontrado('Empresa não encontrada.');
-  const tipo = await prisma.tipoRotina.findUnique({ where: { id: dados.tipoRotinaId } });
+  const tipo = await prisma.tipoRotina.findUnique({ where: { id: entrada.tipoRotinaId } });
   if (!tipo) throw erro.requisicao('Tipo de rotina inválido.');
+  const dados = comNomeDaModalidade(entrada, tipo.codigo);
   if (dados.responsavelId) await exigirResponsavelValido(dados.responsavelId);
   const duplicada = await prisma.rotinaEmpresa.findFirst({
     where: { empresaId, tipoRotinaId: dados.tipoRotinaId, ativa: true, descricao: dados.descricao ?? null },
@@ -92,11 +103,12 @@ export async function adicionarRotina(req: Request, empresaId: string, dados: Da
 }
 
 export async function atualizarRotinaEmpresa(req: Request, id: string, dados: Partial<DadosRotinaEmpresa>) {
-  const atual = await prisma.rotinaEmpresa.findUnique({ where: { id } });
-  if (!atual) throw erro.naoEncontrado('Rotina não encontrada.');
+  const encontrada = await prisma.rotinaEmpresa.findUnique({ where: { id }, include: { tipoRotina: { select: { codigo: true } } } });
+  if (!encontrada) throw erro.naoEncontrado('Rotina não encontrada.');
+  const { tipoRotina, ...atual } = encontrada;
   // D324 — quem já responde pode continuar; um novo responsável precisa ser de quem trabalha nas rotinas
   if (dados.responsavelId && dados.responsavelId !== atual.responsavelId) await exigirResponsavelValido(dados.responsavelId);
-  const { tipoRotinaId: _ignorado, ...permitidos } = dados;
+  const { tipoRotinaId: _ignorado, ...permitidos } = comNomeDaModalidade(dados, tipoRotina.codigo);
   const r = await prisma.rotinaEmpresa.update({ where: { id }, data: permitidos });
   await auditar({ req, acao: 'rotina_empresa.atualizada', entidade: 'RotinaEmpresa', entidadeId: id, empresaId: atual.empresaId, antes: atual, depois: permitidos });
   return r;

@@ -19,7 +19,6 @@ import { filtroResponsavelRotina } from '../acesso/acesso.service';
  *
  * Bloco 7 — o processo real (evidência → disponibilização → visualização → pagamento):
  * - Taxa de evidência identificada: rotinas com o documento identificado no novo gestor ÷ rotinas da competência.
- * - Divergências por tipo: abertas e resolvidas das rotinas da competência.
  * - Tempo entre identificação e disponibilização: do registro da entrega no portal (documento identificado,
  *   "Em preparação") até a disponibilização ao cliente (dias, média).
  * - % de visualização: entregas disponibilizadas (não substituídas) que o cliente abriu ou baixou.
@@ -71,13 +70,10 @@ async function calcular(competenciaId: string, f: Filtros) {
     },
   });
   const dataHoje = hoje();
-  const [entregas, divergencias] = await Promise.all([
-    prisma.entrega.findMany({
-      where: { rotinaCompetencia: where, canceladaEm: null, disponibilizadaEm: { not: null } },
-      select: { tipo: true, publicadoEm: true, disponibilizadaEm: true, visualizadaEm: true, substituidaEm: true, controlePagamento: true, vencimento: true, pagamentoStatus: true, pagamentoInformadoEm: true },
-    }),
-    prisma.divergencia.groupBy({ by: ['tipo', 'status'], where: { rotinaCompetencia: where }, _count: { _all: true } }),
-  ]);
+  const entregas = await prisma.entrega.findMany({
+    where: { rotinaCompetencia: where, canceladaEm: null, disponibilizadaEm: { not: null } },
+    select: { tipo: true, publicadoEm: true, disponibilizadaEm: true, visualizadaEm: true, substituidaEm: true, controlePagamento: true, vencimento: true, pagamentoStatus: true, pagamentoInformadoEm: true },
+  });
 
   const porStatus: Record<string, number> = {};
   let viaPortal = 0;
@@ -128,7 +124,7 @@ async function calcular(competenciaId: string, f: Filtros) {
 
   const disponiveis = porStatus.DISPONIVEL ?? 0;
   const confirmadas = porStatus.RECEBIMENTO_CONFIRMADO ?? 0;
-  const processo = indicadoresDoProcesso(rotinas, entregas, divergencias, dataHoje);
+  const processo = indicadoresDoProcesso(rotinas, entregas, dataHoje);
   return {
     rotinas: rotinas.length,
     porStatus,
@@ -172,7 +168,6 @@ type EntregaProcesso = {
 export function indicadoresDoProcesso(
   rotinas: RotinaProcesso[],
   entregas: EntregaProcesso[],
-  divergencias: { tipo: string; status: string; _count: { _all: number } }[],
   dataHoje: Date,
 ) {
   const evidencias: Record<string, number> = {};
@@ -214,19 +209,11 @@ export function indicadoresDoProcesso(
     else pagamentosAposVencimento++;
   }
 
-  const divergenciasPorTipo: Record<string, { abertas: number; resolvidas: number }> = {};
-  for (const d of divergencias) {
-    const t = (divergenciasPorTipo[d.tipo] ??= { abertas: 0, resolvidas: 0 });
-    if (d.status === 'ABERTA') t.abertas += d._count._all;
-    else t.resolvidas += d._count._all;
-  }
   const identificadas = evidencias.IDENTIFICADA ?? 0;
   return {
     evidencias,
     evidenciasIdentificadas: identificadas,
     taxaEvidenciaIdentificada: razao(identificadas, rotinas.length),
-    divergenciasTotal: divergencias.reduce((s, d) => s + d._count._all, 0),
-    divergenciasPorTipo,
     entregasDisponibilizadas: disponibilizadas,
     tempoMedioIdentificacaoDisponibilizacaoDias: media(tempos),
     entregasVisualizadas: visualizadas,
@@ -256,7 +243,7 @@ export async function indicadores(f: Filtros) {
   for (const c of janela) {
     const r = await calcular(c.id, f);
     if (c.id === selecionada.id) atual = r;
-    const { _linhas, porStatus: _ps, evidencias: _ev, divergenciasPorTipo: _dt, ...resumo } = r;
+    const { _linhas, porStatus: _ps, evidencias: _ev, ...resumo } = r;
     serie.push({ competencia: rotuloCompetencia(c), chave: chaveCompetencia(c), ...resumo });
   }
 

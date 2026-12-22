@@ -5,6 +5,9 @@ import { visaoGeral } from './visaoGeral.service';
 import { reconciliacao } from './reconciliacao.service';
 import { minhaCarteira } from './minhaCarteira.service';
 import { vencimentos } from './vencimentos.service';
+import { pendenciasDoMenu } from './pendenciasMenu.service';
+import { checklistEmpresas, marcarChecklist } from './checklistEmpresas.service';
+import { ETAPAS_CHECKLIST, LOCAIS_APURACAO } from '../../../../shared/checklistEmpresa';
 import { FAIXAS_VENCIMENTO } from '../rotinas/atraso';
 import { documentosPorTributacao } from '../documentos/documentos.service';
 
@@ -26,6 +29,23 @@ rotasVisaoGeral.get('/visao-geral', requireCap('painel.visualizar'), async (req,
 rotasVisaoGeral.get('/minha-carteira', requireCap('rotina.alterarStatus'), async (req, res) => {
   const { todas } = validar(z.object({ todas: zBoolQuery }), req.query);
   res.json(await minhaCarteira(req.auth!.usuario.id, !!todas && req.auth!.capacidades.has('carteira.visualizarTudo')));
+});
+
+/** D517 — os avisos do menu lateral da equipe. */
+rotasVisaoGeral.get('/pendencias-menu', requireCap('painel.visualizar'), async (req, res) => {
+  res.json(await pendenciasDoMenu(req));
+});
+
+/** D510 — checklist da apuração por empresa e mês, em Minhas atividades: a mesma carteira e o mesmo `todas` da rota acima. */
+rotasVisaoGeral.get('/checklist-empresas', requireCap('apuracao.marcar'), async (req, res) => {
+  const { todas, competencia, responsavelId } = validar(z.object({ competencia: zCompetencia.optional(), todas: zBoolQuery, responsavelId: zId.optional() }), req.query);
+  res.json(await checklistEmpresas(req.auth!.usuario.id, !!todas && req.auth!.capacidades.has('carteira.visualizarTudo'), { competencia, responsavelId }));
+});
+
+rotasVisaoGeral.put('/checklist-empresas/:empresaId/:etapa', requireCap('apuracao.marcar'), async (req, res) => {
+  const d = validar(z.object({ empresaId: zId, etapa: z.enum(ETAPAS_CHECKLIST), competencia: zCompetencia, feito: z.boolean(), apuradoEm: z.enum(LOCAIS_APURACAO).optional() }), { ...req.body, empresaId: req.params.empresaId, etapa: req.params.etapa });
+  await marcarChecklist(req, d.empresaId, d.etapa, d.competencia, d.feito, d.apuradoEm);
+  res.json({ ok: true });
 });
 
 /**

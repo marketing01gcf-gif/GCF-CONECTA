@@ -2,7 +2,7 @@
 
 Para: quem for retomar o GCF Conecta em outro computador, sem a conversa anterior com o Claude Code. Leia junto com o [`CLAUDE.md`](../CLAUDE.md) da raiz, que tem as regras.
 
-Atualizado em 18/12/2026 (críticos da auditoria corrigidos, D345–D357; "Documentos por tributação" na Gestão, D358; GitHub; lote novo do T.I. em andamento: leia a seção 0 primeiro). Antes: "Meus envios" do cliente por situação, D344; celular do Fiscal, D341–D343; Análise de documentos redesenhada, D340; cartões da Gestão que abrem o Painel, D339; auditoria de integração concluída). Antes: celular da gestora (D336–D338); login em duas colunas, dia do calendário num cartão e menu da gestora sem o Painel (D333–D335); tema claro em azul clarinho (D332); filtro "Não lidas pelo cliente" (D331); testes com data fixa (D330); visual azul (D326–D329).
+Atualizado em 18/12/2026 (críticos da auditoria corrigidos, D345–D357; "Documentos por tributação" na Gestão, D358; GitHub; lote do T.I. de 18/12 quase concluído, falta a rodada final do item 2: leia a seção 0 primeiro). Antes: "Meus envios" do cliente por situação, D344; celular do Fiscal, D341–D343; Análise de documentos redesenhada, D340; cartões da Gestão que abrem o Painel, D339; auditoria de integração concluída). Antes: celular da gestora (D336–D338); login em duas colunas, dia do calendário num cartão e menu da gestora sem o Painel (D333–D335); tema claro em azul clarinho (D332); filtro "Não lidas pelo cliente" (D331); testes com data fixa (D330); visual azul (D326–D329).
 
 ---
 
@@ -12,7 +12,25 @@ Atualizado em 18/12/2026 (críticos da auditoria corrigidos, D345–D357; "Docum
 > - O repositório oficial é `marketing01gcf-gif/GCF-CONECTA`, **público**. A equipe trabalha nele: veja `docs/DIVISAO.md` e a seção "GitHub" do `CLAUDE.md`.
 > - Os códigos dos commits mudaram no envio, e os documentos já trazem os novos. Quem tem a cópia antiga deve baixar o projeto de novo do GitHub, sem juntar as duas.
 
-**Em andamento: o lote do T.I. de 18/12** (linha do tempo da apuração, tipos de entrega por tributação, perfis e permissões). A fila está na seção 0.2.
+**22/12/2026.** O login do Supervisor não entrava no site aberto porque o `prisma/dev.db` foi criado antes de existir o perfil (D602): o usuário `supervisor@gcf.local` foi criado nele, com a senha de teste dos outros (backup em `backups-antes-supervisor-22-12/`). D606: trocar o fiscal da empresa leva as rotinas abertas. Roteiro e2e 88 (a configuração da gestão chega ao fiscal).
+
+**Parado em 21/12/2026, no fim do dia.** Os pedidos do dia (D510 a D526, seções 0.2c a 0.2k) estão no código do ramo `cliente/inicio`, **sem commit**. Typecheck sem erro; vitest: 634 passaram antes da D526, e os 34 dos três arquivos ligados a ela depois.
+
+Para retomar, nesta ordem:
+
+1. **Adaptar os roteiros que ainda esperam a tela antiga** (a rodada completa foi parada em 299 de 430, com 10 falhas, todas deste tipo; log em `e2e/logs/d525b.log`):
+   - 06, linha 112: tirar `documentos` da lista de cartões (agora é o aviso `aviso-documentos-pendentes`);
+   - 07, linha 188: o calendário do cliente não tem mais o botão "Mês"; usar `calendario-cliente`;
+   - 22, linha 93, e 31, linha 99: o botão do aviso agora diz "Ver o que foi pedido";
+   - 27, linha 69: a tela se chama "Documentos";
+   - 47, linha 51: só clicar em "Mês" no calendário da equipe.
+2. **Barra de andamento (D526):** `npm run build`, roteiro 87 (nunca rodou) e olhar os prints 555 e 556.
+3. **Rodada final:** `npm test`, `npm run contraste` e `npm run e2e` completo (os roteiros de 55 em diante não rodaram depois da D525, fora 57 a 59, 63, 72, 73, 81, 85 e 86).
+4. **Commit**, só com o pedido do T.I. Depois, `npm run pacote`.
+
+Esperando o T.I. (da D522): tributação de 19 empresas, nomes e e-mails dos fiscais e do supervisor, troca das senhas de teste e se abre a competência 12/2026 para as empresas novas.
+
+**Histórico: parado em 18/12/2026, no fim do dia, com o computador desligado até segunda (21/12).** Do lote do T.I. de 18/12, os itens 0, 1 e 3 estão na `main`. O **item 2** está com o código pronto, mas **só no ramo `fiscal/tipos-por-tributacao`**, num commit `WIP:`, porque a rodada completa do e2e foi interrompida. Para retomar, siga a seção 0.2a.
 
 ### 0.1 Concluído: críticos da auditoria
 
@@ -39,18 +57,86 @@ Em 18/12, depois da última mudança de código: typecheck sem erros; vitest com
 |---|---|---|
 | 0 | GitHub: regras no `CLAUDE.md`, `.gitignore` e primeiro envio | **feito** |
 | 3 | Perfis e permissões, com o perfil novo Supervisor (D600 a D605) | **feito** (`a3e2143`). Sem migration. Testes: `permissoesPerfis` e roteiros e2e 66 a 69 |
-| 1 | Linha do tempo da apuração, 5 etapas (D500 a D505) | **feito**. Migration só aditiva `20261218160000_linha_do_tempo_apuracao`, já aplicada ao `prisma/dev.db` (backup em `backups-antes-linha-do-tempo-18-12/`). Testes: `linhaDoTempoApuracao` e roteiro e2e 70 |
-| 2 | Tipos de documento da entrega por tributação (D506 em diante) | na fila |
+| 1 | Linha do tempo da apuração, 5 etapas (D500 a D505) | **feito** (`12184b5`). Migration só aditiva `20261218160000_linha_do_tempo_apuracao`, já aplicada ao `prisma/dev.db` (backup em `backups-antes-linha-do-tempo-18-12/`). Testes: `linhaDoTempoApuracao` e roteiro e2e 70 |
+| 2 | Documentos que o fiscal envia, por tributação (D506 a D509) | **WIP no ramo `fiscal/tipos-por-tributacao`**: código, testes e documentos prontos; **falta a rodada final** (seção 0.2a). Migration só aditiva `20261218190000_tipos_entrega_por_tributacao`, já aplicada ao `prisma/dev.db` (backup em `backups-antes-tipos-entrega-18-12/`). Testes: `tiposEntrega` e roteiro e2e 71 |
 
-O item 3 veio antes porque os itens 1 e 2 dependem do perfil Supervisor. No fim: `typecheck`, `npm test`, e2e completa, contraste e pacote.
+O item 3 veio antes porque os itens 1 e 2 dependem do perfil Supervisor.
 
-**Quem baixar a versão com a linha do tempo** precisa rodar `npx prisma migrate deploy` e `npx prisma generate` (com o `npm run dev` fechado) antes de abrir o sistema.
+### 0.2a Para retomar o item 2
 
-**Perguntas do item 1 para o T.I.** estão no fim da seção "Linha do tempo da apuração" do `DECISOES.md`.
+| Verificação, na versão do commit WIP | Resultado em 18/12 |
+|---|---|
+| Typecheck | 0 erros |
+| Contraste | 351 pares, nenhum abaixo do mínimo |
+| Vitest completo | 69 arquivos e 556 testes, todos passaram |
+| E2e completa | **interrompida de propósito em 93 de 373**, sem falha até ali |
+| Roteiro e2e 71 (tipos de entrega) | 6 de 6, antes do último ajuste (a lista de partida entra inteira ou nada); **repetir** |
+| Pacote | não gerado |
+
+Passos, com o `npm run dev` fechado:
+
+1. `git switch fiscal/tipos-por-tributacao` e `git fetch origin`. Ver se a `main` andou: `git log --oneline HEAD..origin/main`.
+2. `npx prisma generate`, `npm run typecheck`, `npm test` (pelo PowerShell), `npm run contraste` e `npm run e2e` (cerca de 30 minutos; já faz o build). Não rodar `dev:reiniciar`, `build` nem `pacote` durante o e2e.
+3. Se algo falhar, corrigir no ramo e repetir o que foi afetado.
+4. Tudo passando: atualizar esta seção com os números e rodar `npm run pacote`.
+5. Levar para a `main` num commit só, sem o `WIP:`: `git switch main`, `git pull --rebase origin main`, `git merge --squash fiscal/tipos-por-tributacao` e o commit "Documentos que o fiscal envia, por tributação (D506 a D509)", com o mesmo autor e e-mail anônimo do commit `7bdfef6`. Se a `main` tiver andado, repetir os testes afetados antes do `git push origin main`.
+6. Mandar ao T.I. o resumo do lote: o que mudou para o cliente, o fiscal, o supervisor, a gestora e o administrador.
+
+### 0.2b Avisos e perguntas do lote
+
+**Quem baixar esta versão** precisa rodar `npx prisma migrate deploy` e `npx prisma generate` (com o `npm run dev` fechado) antes de abrir o sistema: são duas migrations novas.
+
+**Para o Dev 1 (app do cliente):** as entregas em `/api/cliente` ganharam o campo `tipoNome`, o nome que o cliente lê ("Guia DAS"). Nada saiu das respostas.
+
+**Perguntas para o T.I.** (nada foi feito sem a resposta):
+
+1. Marcar a primeira etapa da linha do tempo deve iniciar a apuração sozinho (passar a rotina para "Em andamento")?
+2. Publicar a entrega deve exigir as 5 etapas?
+3. As 5 etapas valem para todas as rotinas? Em Parcelamento e ISS, "Verificar DIFAL" não se aplica.
+4. Guia escaneada, que o sistema não consegue ler: o Supervisor poderá concluir a etapa 5 com uma justificativa?
+5. "Guia" e "Outro documento" ficam na lista de todas as tributações, ou ISS, DIFAL e MEI terão tipos próprios?
+6. O aviso e o e-mail ao cliente devem dizer o tipo ("Guia DAS disponível")? Muda um texto que é de outra pessoa.
+
+### 0.2c Checklist por empresa (21/12/2026, D510 a D514)
+
+Pronto no código, **sem commit**, junto com as mudanças que já estavam nesta pasta. Migration só aditiva `20261221100000_checklist_por_empresa`, já aplicada ao `prisma/dev.db` (backup em `backups-antes-checklist-empresa-21-12/`). Integrado à lista de empresas de Minhas atividades e ligado à linha do tempo das rotinas (D512); lugar da apuração em "Apurado em:" (D513, migration `20261221140000_checklist_apurado_em`). Passos por tributação aprovados pelo T.I. em 21/12 (D514). Testes: `checklistEmpresas` e roteiro e2e 75.
+
+### 0.2d Minhas atividades e Painel numa tela só (21/12/2026, D515 a D519)
+
+Pronto no código, **sem commit**. Fiscal e Supervisor usam só Minhas atividades; Gestora e Administrador continuam com o Painel. Sem migration. Testes: `checklistEmpresas` (vitest) e `e2e/76-atividades-e-painel-juntos.spec.ts` (prints 499 a 503). No alto, o resumo do mês e das entregas no prazo (D516; `e2e/77-resumo-atividades.spec.ts`, prints 504 a 506). Bolinha vermelha no menu da equipe (D517; `e2e/78-avisos-no-menu.spec.ts`, prints 507 e 508). CBS e IBS a partir de 01/2027 (D518; `e2e/79-cbs-ibs-2027.spec.ts`, print 509): o ato só trata dos meses de janeiro a outubro de 2027; conferir a regra de novembro em diante. Janela da empresa, com a linha do tempo e os documentos (D519; `e2e/80-janela-da-empresa.spec.ts`, prints 510 a 513).
+
+### 0.2e Guia vencida (21/12/2026, D520)
+
+Pronto no código, **sem commit**, sem migration. A guia que vence sem pagamento sai da página do cliente e volta para o fiscal reenviar com juros; o comprovante cai em "Comprovantes para dar baixa". Muda a área do cliente: **avisar o Dev 1** (`guiasVencidas` nas respostas; saíram `podePedirNovaGuia` e `pedidoNovaGuiaEm`). O T.I. confirmou em 21/12: some no dia seguinte ao vencimento.
+
+### 0.2f Anexar automático e telas sem repetição (21/12/2026, D521)
+
+Pronto no código, **sem commit**, sem migration. O fiscal só anexa; tipo, título, valor e vencimento saem do arquivo, e a publicação já inicia a apuração. PDF escaneado não tem texto: a tela pede só o que faltou. Saíram informações repetidas das telas da equipe e do cliente: **avisar o Dev 1** (Início, Documentos, rotina e cabeçalho da empresa). Testes: `anexarDocumento` (vitest) e `e2e/82-anexar-automatico.spec.ts` (prints 520 a 522).
+
+### 0.2g Sem divergências, importar por perfil e empresas do escritório (21/12/2026, D522)
+
+Pronto no código, **sem commit**, sem migration. Divergências saíram do sistema (a tabela ficou no banco, sem uso); importar é do Administrador e do Supervisor; o menu não tem o título "Cadastros". As empresas do escritório estão **só no banco local** (`prisma/dev.db`), divididas por igual entre os dois fiscais: não tirar print das telas do `npm run dev`, porque agora mostram dado real. Backup de antes: `backups-antes-importar-empresas-21-12/`. Faltam: a tributação de 19 empresas, a UF e o município conferidos, as contas dos fiscais de verdade e a do Supervisor, e abrir a competência. Testes: `semDivergencias` (vitest) e `e2e/83-sem-divergencias.spec.ts` (prints 523 a 528).
+
+### 0.2h Visual do sistema de ponto (21/12/2026, D523)
+
+Pronto no código, **sem commit**, sem migration. Todas as telas com o layout do sistema de ponto: cores, letras, menu que recolhe, topo e barra do celular, indicadores, abas, janelas e entrada. As imagens da marca vieram do próprio sistema de ponto (`web/public/marca/logo-gcf-*.png`). Roteiro e2e 84.
+
+### 0.2i Início e Documentos do cliente mais simples (21/12/2026, D524)
+
+Pronto no código, **sem commit**, sem migration. Pedidos da equipe no Início, com "Anexar" (`web/src/components/cliente/documentosPedidos.tsx`); Documentos só com as guias e os enviados pela equipe (`CentralDocumentos.tsx`); Meus envios em tela própria (`web/src/pages/cliente/MeusEnvios.tsx`). Roteiro e2e 85.
+
+### 0.2j Calendário, comprovante e pedidos do cliente (21/12/2026, D525)
+
+Pronto no código, **sem commit**, sem migration. Calendário próprio do cliente (`CalendarioDoCliente.tsx`), botão do comprovante (`SeletorComprovante` em `pagamentos.tsx`) e aviso dos pedidos (`documentosPedidos.tsx`). Roteiros e2e 85 e 86.
+
+### 0.2k Barra de andamento no Início do cliente (21/12/2026, D526)
+
+Pronto no código, **sem commit**, sem migration. `andamentoParaCliente` (`shared/checklistEmpresa.ts`) e `andamentoDaEmpresa` (`checklistEmpresas.service.ts`). Roteiro e2e 87.
 
 ### 0.3 Fora do lote
 
 - **Os 43 achados médios e 47 baixos da auditoria** não entraram, menos os que foram decididos junto com os críticos (estão na tabela da auditoria). Corrigir qualquer outro depende de decisão do T.I.
+- **Barra de baixo do celular, em 360 px:** "Notificações" aparece cortado ("Notificaçõ…") na barra do Supervisor. O Fiscal e o Administrador usam a mesma barra de 5 itens, de antes deste lote. Ela também é do app do cliente: combinar com o Dev 1 antes de mexer.
 - O que já estava pendente de outras pessoas continua na seção 3.
 
 ---
@@ -65,7 +151,19 @@ O Dev 1 cuida das **funcionalidades** da área do cliente. O acabamento visual (
 |---|---|---|
 | 1. Início novo do cliente (D400 a D402) | Pronto e testado no ramo; falta entrar na `main` | `cliente/inicio` |
 | 2. Correções da auditoria: A-15, E-32, GN12, B-5 e DN3 (D403 a D407) | Pronto e testado no ramo; falta entrar na `main` | `cliente/inicio` |
-| 3. PWA | Não começou | — |
+| 3. Documentos da apuração por tributação (D408 a D412) | Pronto e testado; usa o cadastro "Tipos de entrega" do Dev 2 (D506 a D509). Detalhe abaixo | `cliente/inicio` |
+| 4. PWA | Não começou | — |
+
+**Item 3, para quem for retomar:**
+
+- **Por que o ramo tem código do Dev 2:** o cadastro dele diz o *nome* de cada documento; a lista do Dev 1 diz *quais* documentos a empresa recebe e o que falta. O trabalho dele, ainda `WIP:` no ramo `fiscal/tipos-por-tributacao` (`33cc8fb`), foi juntado aqui. O ramo dele não foi alterado.
+- **O que mudou no trabalho dele (combinar com o Dev 2):** "Extrato" e "Comprovante de declaração" ganharam natureza própria; entraram "Extrato do parcelamento" e "Termo do parcelamento" (a lista de partida foi de 17 para 19 tipos); nove conferências dos testes dele (seis no vitest, três no roteiro 71) acompanham isso; e "Substituir a guia anterior" não vem mais marcado para uma guia de nome diferente.
+- **Banco que já tinha a lista de 17 tipos** (o do Dev 2) não ganha os dois novos sozinho: cadastrar em Cadastros › Tipos de entrega. Os antigos continuam reconhecidos pelo nome.
+- **Migrations novas, só aditivas:** `20261218180000_documentos_da_apuracao` e `20261218190000_tipos_entrega_por_tributacao`. Quem baixar roda `npx prisma migrate deploy` e `npx prisma generate`, com o `npm run dev` fechado.
+- **Roteiros e prints:** para não repetir números, os do Dev 1 viraram 72 (Início, 483 a 485), 73 (correções, 486 a 488) e 74 (documentos da apuração, 489 a 495).
+- **Testes (18/12/2026, com o trabalho do Dev 2 junto):** typecheck sem erros; vitest com 74 arquivos e 617 testes; contraste com 351 pares, nenhum abaixo do mínimo; e2e completa com 388 de 388 cenários (30 min); pacote gerado. Três roteiros foram acertados: o 48 (com o ISS no dia 12, o dia mais cheio do calendário mudou), o 71 (do Dev 2; olhava "a primeira entrega", e só falhava na rodada completa) e o 74.
+- **Linha do tempo da apuração (D500 a D505):** já está no ramo, vinda da `main`. O cliente não vê as 5 etapas, como a regra dela manda.
+- **Perguntas para o T.I.:** no fim da seção D408 a D412 do `DECISOES.md`. As da equipe fiscal: `docs/DOCUMENTOS_POR_TRIBUTACAO.md`, seção 5.
 
 As peças do ramo `wip-cliente-10-12` (seção 2, item 3) já foram aproveitadas aqui, adaptadas ao visual e às regras de hoje. O ramo antigo não precisa mais ser usado.
 

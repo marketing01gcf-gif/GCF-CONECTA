@@ -1,5 +1,7 @@
+import type { AndamentoDoMes } from '@shared/checklistEmpresa';
 import type { StatusPagamento, StatusRotina, TipoEntrega } from '@shared/dominio';
 import type { EtapaDoCliente, EtapaDoClienteInfo } from '@shared/etapaCliente';
+import type { SituacaoDoPrevisto } from '@shared/documentosApuracao';
 import type { GrupoComNumero } from '@shared/grupo';
 import type { SituacaoCompetencia } from '@shared/competencia';
 import type { ArquivoInfo } from '../components/arquivos';
@@ -9,6 +11,8 @@ export type MotivoAtraso = 'CLIENTE' | 'INTERNO' | null;
 export interface EntregaCliente {
   id: string;
   tipo: TipoEntrega;
+  /** D508 — nome do tipo, do jeito que o cliente lê ("Guia DAS") */
+  tipoNome: string;
   titulo: string;
   valorCentavos: number | null;
   vencimento: string | null;
@@ -40,12 +44,20 @@ export interface PagamentoCliente {
   recusaMotivo: string | null;
   podeInformar: boolean;
   podeAnexar: boolean;
-  podePedirNovaGuia: boolean;
-  pedidoNovaGuiaEm: string | null;
   comprovantes: ArquivoInfo[];
   /** D356 — até quando enviar o comprovante (vencimento + 5 dias); nulo quando não falta comprovante */
   prazoComprovante: string | null;
   comprovanteAtrasado: boolean;
+}
+
+/** D520 — guia que venceu sem pagamento: saiu da página do cliente e espera a nova, com juros */
+export interface GuiaVencidaCliente {
+  id: string;
+  titulo: string;
+  vencimento: string | null;
+  recusaMotivo: string | null;
+  podeInformar: boolean;
+  rotina: { id: string; nome: string; competencia: string };
 }
 
 /** Guia pendente de pagamento (dashboard do cliente, todas as competências) */
@@ -61,6 +73,15 @@ export interface SolicitacaoCliente {
   status: string;
   motivoRecusa: string | null;
   arquivos: ArquivoInfo[];
+}
+
+/** D408 — documento que a tributação da empresa pede nesta rotina */
+export interface DocumentoDaApuracao {
+  tipo: TipoEntrega;
+  nome: string;
+  situacao: SituacaoDoPrevisto;
+  /** Rotina onde o documento está (o termo pode ter sido publicado em outro mês) */
+  rotinaId: string | null;
 }
 
 export interface RotinaCliente {
@@ -90,11 +111,16 @@ export interface RotinaCliente {
   /** Bloco 8.6 — documentos da rotina ainda não abertos pelo cliente */
   documentosNovos?: number;
   entregas: EntregaCliente[];
+  guiasVencidas?: GuiaVencidaCliente[];
+  /** D408 — o que o escritório envia nesta rotina, com a situação de cada documento (só no detalhe) */
+  documentosPrevistos?: DocumentoDaApuracao[];
   solicitacoes?: SolicitacaoCliente[];
 }
 
 export interface Dashboard {
   competencia: { chave: string; rotulo: string } | null;
+  /** D526 — a barra de andamento do Início */
+  andamento?: AndamentoDoMes | null;
   competencias: { chave: string; rotulo: string }[];
   resumo: {
     concluidas: number;
@@ -111,6 +137,7 @@ export interface Dashboard {
   };
   rotinas: RotinaCliente[];
   pagamentos?: GuiaPendente[];
+  guiasVencidas?: GuiaVencidaCliente[];
   painel?: PainelCliente;
 }
 
@@ -120,6 +147,7 @@ export interface PainelCliente {
     id: string;
     titulo: string;
     tipo: TipoEntrega;
+    tipoNome: string;
     disponibilizadaEm: string | null;
     vencimento: string | null;
     valorCentavos: number | null;
@@ -170,8 +198,6 @@ export interface LinhaPainel {
   etapasApuracao: number;
   evidencia: string;
   situacaoGestor: string;
-  divergenciasAbertas: number;
-  divergenciaMaisGrave: 'CRITICA' | 'ATENCAO' | 'INFORMATIVA' | null;
   documentosPendentes?: number;
   documentosEmAnalise?: number;
 }

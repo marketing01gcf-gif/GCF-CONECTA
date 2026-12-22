@@ -3,7 +3,7 @@ import { prisma } from '../src/lib/prisma';
 import { hoje, somarDias } from '../src/lib/datas';
 import { garantirCatalogoPadrao } from '../src/modules/rotinas/catalogo';
 import { garantirTiposDocumentoPadrao } from '../src/modules/documentos/catalogo';
-import { acaoDaRotina, contarRotinasPorFiltro, guiasParaPagar, outrosDocumentosPendentes, proximosPrazos } from '../../shared/inicioCliente';
+import { contarRotinasPorFiltro, guiasParaPagar, proximosPrazos } from '../../shared/inicioCliente';
 import { abrirEntregasDaRotina, ClienteHttp, PDF, criarEmpresa, criarUsuario, limparBanco, logar, vincular } from './helpers';
 
 /**
@@ -12,6 +12,8 @@ import { abrirEntregasDaRotina, ClienteHttp, PDF, criarEmpresa, criarUsuario, li
  */
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const PEDIDOS = 10;
+/** Documentos que faltam enviar, de todas as competências, segundo o painel */
+const documentosParaEnviar = (d: { painel: { pendencias: { documentosPendentes: number; complementosSolicitados: number } | null } }) => (d.painel.pendencias ? d.painel.pendencias.documentosPendentes + d.painel.pendencias.complementosSolicitados : 0);
 
 describe('Início do cliente', () => {
   let alfa: { id: string; cnpj: string };
@@ -70,14 +72,19 @@ describe('Início do cliente', () => {
     expect(total).toBe(PEDIDOS + 1); // e o vencimento da guia
   });
 
-  it('D400: na competência sem pendência de documento, avisa do que falta em outra; na outra, não repete', async () => {
+  it('D524: o Início conta os documentos a enviar de todas as competências, seja qual for a aberta, e bate com as listas da consulta de pedidos', async () => {
     const daAntiga = await prisma.solicitacaoDocumento.count({ where: { rotinaCompetenciaId: rotinaAntiga, status: 'PENDENTE' } });
     expect(daAntiga).toBeGreaterThanOrEqual(PEDIDOS);
     const atual = await painel(resp, '2026-11');
-    expect(outrosDocumentosPendentes(atual)).toBe(daAntiga);
+    expect(documentosParaEnviar(atual)).toBe(daAntiga);
     expect(atual.painel.pendencias.competencia).toBe('2026-10');
-    expect(outrosDocumentosPendentes(await painel(resp, '2026-10'))).toBe(0);
-    expect(outrosDocumentosPendentes(await painel(fin, '2026-11'))).toBe(0); // o Financeiro não vê pedidos
+    expect(documentosParaEnviar(await painel(resp, '2026-10'))).toBe(daAntiga);
+    const central = (c = '') => resp.get(`/api/cliente/empresas/${alfa.id}/documentos${c}`).then((r) => r.body);
+    const aberta = await central();
+    const outras = await Promise.all(aberta.pendentesEmOutrasCompetencias.map((c: { chave: string }) => central(`?competencia=${c.chave}`)));
+    const naLista = [aberta, ...outras].flatMap((d) => d.solicitacoes.filter((s: { status: string }) => ['PENDENTE', 'COMPLEMENTO_SOLICITADO'].includes(s.status)));
+    expect(naLista).toHaveLength(daAntiga);
+    expect(documentosParaEnviar(await painel(fin, '2026-11'))).toBe(0); // o Financeiro não vê pedidos
   });
 
   it('cada perfil conta só o que vê: o Administrativo não recebe guias', async () => {
@@ -88,16 +95,16 @@ describe('Início do cliente', () => {
     expect(doAdm.painel.prazos.some((p: { tipo: string }) => p.tipo === 'GUIA_VENCE')).toBe(false);
   });
 
-  it('D402: com a guia fechada o servidor recusa confirmar, e o Início manda abrir; aberta, confirma', async () => {
+  it('D402: com a guia fechada o servidor recusa confirmar; aberta, confirma', async () => {
     const confirmar = () => resp.post(`/api/cliente/empresas/${alfa.id}/rotinas/${rotinaAtual}/confirmar`);
     const [fechada] = (await painel(resp, '2026-11')).rotinas;
     expect(fechada.dependeDoCliente).toBe(true);
-    expect(acaoDaRotina(fechada, true)).toBe('ABRIR');
+    expect(fechada.podeConfirmar).toBe(false);
     expect((await confirmar()).status).toBe(422);
 
     await abrirEntregasDaRotina(resp, alfa.id, rotinaAtual);
     const [aberta] = (await painel(resp, '2026-11')).rotinas;
-    expect(acaoDaRotina(aberta, true)).toBe('CONFIRMAR');
+    expect(aberta.podeConfirmar).toBe(true);
     expect((await confirmar()).status).toBe(200);
 
     // Confirmada e ainda sem pagamento: sai do "Depende de você", não entra em "Em dia" e continua em "Guias para pagar"

@@ -22,9 +22,10 @@ import { codigoLegivel, normalizarCodigo, sha256 } from '../server/src/lib/cript
 import { formatarData, hoje, somarDias } from '../server/src/lib/datas';
 import { pdfDemo, pdfDasSintetico, pdfSemTexto, aleatorio } from './seed-util';
 import { garantirPadroesIniciais } from '../server/src/modules/lotes/padroes.service';
+import { garantirTiposEntregaIniciais, listarTiposEntrega } from '../server/src/modules/entregas/tiposEntrega.service';
+import { sugerirTipoEntrega, tiposOferecidos, tributacaoDaRotina } from '../shared/tiposEntrega';
 import { importarDeFonteDocumentos, type ArquivoDoLote } from '../server/src/modules/lotes/lotes.service';
 import { importarDemandasDeFonte, type LinhaDemandaBruta } from '../server/src/modules/demandas/demandas.service';
-import { sincronizarDivergencias } from '../server/src/modules/divergencias/divergencias.service';
 import { formatarCnpj } from '../shared/cnpj';
 import { garantirFeriadosNacionais } from '../server/src/modules/preventivo/preventivo.service';
 import { naoAtendeuRecomendada } from '../server/src/modules/preventivo/regras';
@@ -59,6 +60,7 @@ async function limpar() {
   await prisma.competencia.deleteMany();
   await prisma.rotinaEmpresa.deleteMany();
   await prisma.padraoNomeDocumento.deleteMany();
+  await prisma.tipoDocumentoEntrega.deleteMany();
   await prisma.tipoRotina.deleteMany();
   await prisma.notificacao.deleteMany();
   await prisma.auditLog.deleteMany();
@@ -126,7 +128,12 @@ async function mover(rotinaId: string, para: StatusRotina, ator: 'SISTEMA' | 'IN
 const empresasComCliente = new Set<string>();
 
 async function publicar(rotinaId: string, fiscalId: string, opcoes: { pronta?: boolean } = {}) {
-  const rc = await prisma.rotinaCompetencia.findUniqueOrThrow({ where: { id: rotinaId }, include: { tipoRotina: true, competencia: true, empresa: true } });
+  const rc = await prisma.rotinaCompetencia.findUniqueOrThrow({ where: { id: rotinaId }, include: { tipoRotina: true, rotinaEmpresa: true, competencia: true, empresa: true } });
+  // D508 — de 11/2026 em diante, com o tipo da tributação ("Guia DAS"); as anteriores ficam com o tipo antigo ("Guia")
+  const tipo =
+    rc.competencia.ano * 12 + rc.competencia.mes >= 2026 * 12 + 11
+      ? sugerirTipoEntrega(tiposOferecidos(await listarTiposEntrega(), tributacaoDaRotina({ codigoRotina: rc.tipoRotina.codigo, regime: rc.empresa.regime })), `${rc.tipoRotina.nome} ${rc.rotinaEmpresa.descricao ?? ''}`)
+      : null;
   const comp = `${String(rc.competencia.mes).padStart(2, '0')}/${rc.competencia.ano}`;
   const valor = Math.round((150 + rnd() * 4800) * 100);
   const conteudo = pdfDemo(`${rc.tipoRotina.nome} — competência ${comp}`, [
@@ -142,6 +149,8 @@ async function publicar(rotinaId: string, fiscalId: string, opcoes: { pronta?: b
         empresaId: rc.empresaId,
         competenciaId: rc.competenciaId,
         tipo: 'GUIA',
+        tipoEntregaId: tipo?.id ?? null,
+        tipoNome: tipo?.nome ?? null,
         titulo: `${rc.tipoRotina.nome} ${comp}`,
         valorCentavos: valor,
         vencimento: rc.vencimentoFiscal,
@@ -221,7 +230,7 @@ async function avancarAte(rotinaId: string, alvo: StatusRotina, fiscalId: string
   await confirmar(rotinaId, clienteId);
 }
 
-async function criarRotina(empresaId: string, tipoRotinaId: string, extra: { descricao?: string; responsavelId?: string } = {}) {
+async function criarRotina(empresaId: string, tipoRotinaId: string, extra: { descricao?: string; modalidade?: string; responsavelId?: string } = {}) {
   return prisma.$transaction(async (tx) => {
     const re = await tx.rotinaEmpresa.create({ data: { empresaId, tipoRotinaId, ...extra } });
     await copiarPadroes(tx, re.id, tipoRotinaId);
@@ -609,8 +618,7 @@ async function demonstrarDemandas(alfa: { id: string; cnpj: string }, padariaId:
     { cnpj: formatarCnpj(alfa.cnpj), competencia: '2026-12', rotina: 'DAS', statusGestor: 'pendente', idExterno: 'GA-ALFA-12' },
   );
   const r = await importarDemandasDeFonte(undefined, { nome: 'planilha:gestor-atual-demonstracao.xlsx', ler: async () => linhas });
-  const geral = await sincronizarDivergencias();
-  console.log('Demandas do gestor atual:', r.resultado, '| divergências (importação):', r.divergencias, '| reavaliação geral:', geral);
+  console.log('Demandas do gestor atual:', r.resultado);
 }
 
 /**
@@ -661,6 +669,7 @@ async function main() {
   await limpar();
   await garantirCatalogoPadrao();
   await garantirTiposDocumentoPadrao();
+  await garantirTiposEntregaIniciais();
   hashSenha = await gerarHashSenha(SENHA_DEMO);
 
   // ─── Equipe GCF ───
@@ -790,7 +799,7 @@ async function main() {
       await criarRotina(e.id, tipos.ISS.id);
     }
   }
-  await criarRotina(alfa.id, tipos.PARCELAMENTO.id, { descricao: 'PGFN' });
+  await criarRotina(alfa.id, tipos.PARCELAMENTO.id, { descricao: 'PGFN', modalidade: 'PGFN' });
   await criarRotina(alfa.id, tipos.DIFAL.id);
   await criarRotina(delta.id, tipos.DIFAL.id);
   await criarRotina(beta.id, tipos.ISS.id, { responsavelId: bruno.id });
@@ -867,18 +876,12 @@ async function main() {
 
   // ─── Bloco 6: "preferência não atendida" coerente com as datas retroagidas ───
   console.log('Calendário preventivo (demonstração):', await demonstrarPreventivo(alfa.id));
-  // As competências passadas foram abertas "hoje": o recálculo da data recomendada reavaliou divergências
-  // de atraso que o próprio seed resolveu em seguida. Descarta esse ruído; a sincronização do Bloco 3 (abaixo)
-  // abre as divergências e os avisos reais do cenário de demonstração.
-  await prisma.divergencia.deleteMany();
-  await prisma.notificacao.deleteMany({ where: { tipo: 'DIVERGENCIA_CRITICA' } });
-  await prisma.alertaEnviado.deleteMany({ where: { chave: { startsWith: 'divergencia-critica:' } } });
 
-  // ─── Bloco 5: pagamento de guias (antes da sincronização de divergências) ───
+  // ─── Bloco 5: pagamento de guias ───
   const pagamentosDemo = await demonstrarPagamentos({ alfa, beta, gama, delta, respBeta: respBeta.id, carlos: carlos.id });
   console.log('Pagamentos (demonstração):', pagamentosDemo);
 
-  // ─── Bloco 3: situação informada pelo GESTOR ATUAL (importação de demandas) e divergências ───
+  // ─── Bloco 3: situação informada pelo GESTOR ATUAL (importação de demandas) ───
   await demonstrarDemandas(alfa, padariaId(outras));
 
   // ─── Bloco 4: lote de documentos (padrões de nome + identificação + conferência) ───

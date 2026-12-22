@@ -5,6 +5,7 @@ import { prisma } from '../../lib/prisma';
 import { AppError } from '../../lib/erros';
 import { ocultarCnpj } from '../../../../shared/cnpj';
 import { rotuloCompetencia } from '../../../../shared/dominio';
+import { nomeTipoEntrega } from '../../../../shared/tiposEntrega';
 import { guiaComPagamento } from '../../../../shared/guias';
 import { auditar } from '../auditoria/auditoria.service';
 import { disponibilizarEntregas } from '../entregas/entregas.service';
@@ -96,6 +97,7 @@ export async function listarGuiasAguardando(req: Request, f: FiltrosGuiasImporta
       id: e.id,
       titulo: e.titulo,
       tipo: e.tipo,
+      tipoNome: nomeTipoEntrega(e),
       empresa: { id: e.empresa.id, razaoSocial: e.empresa.razaoSocial, cnpj: ocultarCnpj(e.empresa.cnpj) },
       cnpjGuia: cnpjGuia ? ocultarCnpj(cnpjGuia) : null,
       situacaoCnpj,

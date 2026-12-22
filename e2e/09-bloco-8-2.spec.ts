@@ -86,6 +86,7 @@ test.describe.serial('Bloco 8.2 — login separado: cliente × equipe', () => {
     await page.getByRole('link', { name: 'Ir para o login do cliente' }).click();
     await expect(page).toHaveURL(/\/login$/);
     await expect(page.getByLabel('E-mail')).toHaveValue('responsavel@alfa.local');
+    await expect(page.getByTestId('aviso-tela-de-login')).toHaveCount(0); // a tela nova já apareceu
     await page.getByLabel('Senha').fill(SENHA_SEED);
     await page.getByRole('button', { name: 'Entrar' }).click();
     await expect(page.getByRole('heading', { name: 'Meu Acompanhamento Fiscal' })).toBeVisible();
@@ -120,13 +121,13 @@ test.describe.serial('Bloco 8.2 — login separado: cliente × equipe', () => {
     const id = ((await r.json()).itens as { id: string }[])[0].id;
     await page.goto(`/interno/rotinas/${id}`);
     await expect(page.getByRole('link', { name: 'Painel', exact: true })).toBeVisible();
-    await expect(itemMenu(page, /^Rotinas$/)).not.toHaveClass(/bg-menu-ativo/);
-    await expect(itemMenu(page, /^Painel de apuração/)).toHaveClass(/bg-menu-ativo/);
+    await expect(itemMenu(page, /^Rotinas$/)).not.toHaveClass(/\bativo\b/);
+    await expect(itemMenu(page, /^Painel de apuração/)).toHaveClass(/\bativo\b/);
     await print(page, '114-admin-rotina-menu');
 
     // A própria tela de configuração continua marcada
     await itemMenu(page, /^Rotinas$/).click();
-    await expect(itemMenu(page, /^Rotinas$/)).toHaveClass(/bg-menu-ativo/);
-    await expect(itemMenu(page, /^Painel de apuração/)).not.toHaveClass(/bg-menu-ativo/);
+    await expect(itemMenu(page, /^Rotinas$/)).toHaveClass(/\bativo\b/);
+    await expect(itemMenu(page, /^Painel de apuração/)).not.toHaveClass(/\bativo\b/);
   });
 });

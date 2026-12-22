@@ -52,7 +52,7 @@ export function ConferenciaTela() {
     <>
       <CabecalhoPagina
         titulo="Conferência"
-        subtitulo={gestao ? 'Nada aqui aparece ao cliente antes de a equipe conferir e publicar.' : 'O que precisa do olho da equipe antes de chegar ao cliente.'}
+        subtitulo={gestao ? 'Nada aqui aparece ao cliente antes de a equipe conferir e publicar.' : undefined}
         acoes={
           veTudo && (
             <FiltroResponsavel

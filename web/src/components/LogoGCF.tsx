@@ -17,6 +17,31 @@ export const ARQUIVO_LOGO = '/marca/logo-gcf.jpg';
 /** Largura real do arquivo, em px (a imagem atual é 150x150). `null` para SVG. */
 export const TAMANHO_ORIGINAL_LOGO: number | null = 150;
 
+/**
+ * D523 — a mesma marca em PNG transparente, sem o selo, como no sistema de ponto: por extenso (uma para fundo claro, outra
+ * para fundo escuro) e só o símbolo (menu recolhido e barra do celular).
+ */
+const MARCA = { claro: '/marca/logo-gcf-claro.png', escuro: '/marca/logo-gcf-escuro.png', simbolo: '/marca/logo-gcf-simbolo.png' } as const;
+
+/** `fundo`: "escuro" no menu (sempre tinta); "tema" acompanha o tema da página. */
+export function MarcaGCF({ fundo = 'tema', simbolo, className }: { fundo?: 'escuro' | 'tema'; simbolo?: boolean; className?: string }) {
+  const imagem = (arquivo: string, classe?: string) => <img src={arquivo} alt="Grupo Conceito Fiscal" width={simbolo ? 512 : 642} height={simbolo ? 512 : 215} className={cx('block w-auto max-w-none object-contain', className, classe)} decoding="async" draggable={false} />;
+  return (
+    <span className="inline-flex shrink-0 items-center" data-testid="logo-gcf">
+      {simbolo ? (
+        imagem(MARCA.simbolo)
+      ) : fundo === 'escuro' ? (
+        imagem(MARCA.escuro)
+      ) : (
+        <>
+          {imagem(MARCA.claro, 'marca-no-claro')}
+          {imagem(MARCA.escuro, 'marca-no-escuro')}
+        </>
+      )}
+    </span>
+  );
+}
+
 /** `publica` (D333): 56 px na faixa do celular e 72 px no painel do computador, pela largura da tela. */
 const TAMANHOS = { pequeno: 40, medio: 56, grande: 72, publica: 72 } as const;
 export type TamanhoLogo = keyof typeof TAMANHOS;

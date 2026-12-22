@@ -54,25 +54,27 @@ test.describe.serial(`Identidade visual — prints (${ETAPA})`, () => {
     await expect(page.getByRole('heading', { name: /Termo de uso/ })).toBeVisible();
     await expect(fundo).toHaveCount(0);
 
-    // D333: a rede fica só no painel marinho, e o véu cobre a logo e os textos dele com 80 px de folga para esmaecer
+    // D523: a rede fica só no painel em tinta, à direita do formulário, e o véu cobre o título e a frase dele com 80 px de folga para esmaecer
     // (o canvas apaga as partículas nessa área e publica o retângulo em data-veu = "x,y,largura,altura")
     await page.goto('/login');
     await expect(fundo).toHaveAttribute('data-veu', /^-?\d+,-?\d+,\d+,\d+$/);
     const [vx, vy, vl, va] = (await fundo.getAttribute('data-veu'))!.split(',').map(Number);
-    const logo = (await page.getByTestId('logo-gcf').boundingBox())!; // selo da <LogoGCF>
-    const frase = (await page.getByText('Acompanhamento fiscal do Grupo Conceito Fiscal').boundingBox())!;
+    const logo = (await page.locator('.painel-marca .sobretitulo').boundingBox())!;
+    const frase = (await page.getByText('As rotinas fiscais da empresa em um só lugar.').boundingBox())!;
     const painel = (await fundo.boundingBox())!;
-    expect(painel.x + painel.width).toBeLessThan((await page.getByTestId('login-cliente').boundingBox())!.x);
-    expect(vy).toBeLessThanOrEqual(logo.y - 80 + 1);
-    expect(vy + va).toBeGreaterThanOrEqual(frase.y + frase.height + 80 - 1);
-    expect(vx).toBeLessThanOrEqual(logo.x - 80 + 1);
-    expect(vx + vl).toBeGreaterThanOrEqual(frase.x + frase.width + 80 - 1);
+    const formulario = (await page.getByTestId('login-cliente').boundingBox())!;
+    expect(painel.x).toBeGreaterThan(formulario.x + formulario.width);
+    // O retângulo do véu é medido a partir do canto do painel
+    expect(vy + painel.y).toBeLessThanOrEqual(logo.y - 80 + 1);
+    expect(vy + painel.y + va).toBeGreaterThanOrEqual(frase.y + frase.height + 80 - 1);
+    expect(vx + painel.x).toBeLessThanOrEqual(logo.x - 80 + 1);
+    expect(vx + painel.x + vl).toBeGreaterThanOrEqual(frase.x + frase.width + 80 - 1);
 
-    // Acompanha o tamanho do painel; no tablet e no celular, o painel vira faixa e a rede some
+    // Acompanha o tamanho do painel; no tablet e no celular, o painel e a rede somem
     // (expressões em texto: o tsconfig do e2e não carrega os tipos do navegador)
     const tamanho = `(() => { const c = document.querySelector('[data-testid="fundo-particulas"]'); const p = c.parentElement; return [c.clientHeight, c.clientWidth === p.clientWidth, Math.abs(c.width / window.devicePixelRatio - c.clientWidth) < 1]; })()`;
     await page.setViewportSize({ width: 1100, height: 600 });
-    await expect.poll(() => page.evaluate(tamanho)).toEqual([600, true, true]);
+    await expect.poll(() => page.evaluate(tamanho)).toEqual([574, true, true]); // 600 menos a folga de 12 px e a borda de 1 px, em cima e embaixo
     await page.setViewportSize({ width: 800, height: 600 });
     await expect(fundo).toBeHidden();
     await expect(fundo).toHaveAttribute('data-estado', 'oculto');
@@ -109,19 +111,15 @@ test.describe.serial(`Identidade visual — prints (${ETAPA})`, () => {
     await printVisual(page, '02-gestor-gestao-do-escritorio');
   });
 
-  test('fiscal1: painel, rotina, divergências e calendário', async ({ page }) => {
+  test('fiscal1: painel, rotina e calendário', async ({ page }) => {
     await entrar(page, 'fiscal1@gcf.local');
     await page.goto('/interno/painel?competencia=2026-11');
-    await expect(page.getByRole('heading', { name: 'Painel de apuração fiscal' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Minhas atividades' })).toBeVisible(); // D515
     await printVisual(page, '03-fiscal1-painel');
 
     await page.goto(`/interno/rotinas/${await rotinaAlfa(page, '2026-11')}`);
     await expect(page.getByTestId('data-recomendada')).toBeVisible();
     await printVisual(page, '04-fiscal1-rotina');
-
-    await page.goto('/interno/divergencias');
-    await expect(page.getByRole('button', { name: /Críticas/ })).toBeVisible();
-    await printVisual(page, '05-fiscal1-divergencias');
 
     await page.goto('/interno/calendario');
     await expect(page.getByText('Data recomendada de entrega').first()).toBeVisible();
@@ -183,11 +181,11 @@ test.describe.serial(`Identidade visual — prints (${ETAPA})`, () => {
     await printVisual(page, '15-cliente-rotina');
 
     await page.goto(`/empresas/${alfaId}/documentos`);
-    await expect(page.getByRole('heading', { name: 'Central de Documentos' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Documentos', exact: true, level: 1 })).toBeVisible();
     await printVisual(page, '16-cliente-central-documentos');
 
     await page.goto(`/empresas/${alfaId}/calendario`);
-    await expect(page.getByRole('button', { name: 'Mês', exact: true })).toBeVisible();
+    await expect(page.getByTestId('calendario-cliente')).toBeVisible(); // D525: só o mês
     await printVisual(page, '17-cliente-calendario');
   });
 });

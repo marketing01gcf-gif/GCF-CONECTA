@@ -6,12 +6,12 @@ import { api, mensagemErro } from '../../lib/api';
 import { useAuth } from '../../auth/AuthContext';
 import { formatarData, formatarDataHora, formatarMoeda } from '../../lib/formato';
 import { linkEnviarDocumentos } from '../../lib/linkDocumentos';
-import { ROTULO_TIPO_ENTREGA } from '@shared/dominio';
 import type { RotinaCliente } from '../../lib/tiposRotinas';
 import { Badge, Botao, CabecalhoPagina, Cartao, Carregando, cx, EstadoErro, EstadoVazio, ItemDefinicao, useToast, classeBotao } from '../../components/ui';
-import { BadgeAtrasada, BadgeEtapaDoCliente, BadgeNovo, BadgeSituacaoDocumento, PrazoDoPedido } from '../../components/status';
-import { ArquivosEntregaCliente, BadgeGuiaVencida, PagamentoGuiaCliente } from '../../components/pagamentos';
+import { BadgeAtrasada, BadgeNovo, BadgeSituacaoDocumento, PrazoDoPedido } from '../../components/status';
+import { ArquivosEntregaCliente, GuiasVencidasCliente, PagamentoGuiaCliente } from '../../components/pagamentos';
 import { PassoDoCliente } from '../../components/etapaCliente';
+import { DocumentosDaApuracaoCliente } from '../../components/documentosDaApuracao';
 import { useConfirmarRecebimento } from '../../components/cliente/CartaoRotinaCliente';
 
 /** Botão de download com cara de botão primário (link: o navegador baixa o arquivo). */
@@ -62,7 +62,7 @@ export function RotinaDetalhe() {
     <>
       {passo.acao === 'ENVIAR_DOCUMENTOS' && temNaEmpresa(empresaId, 'documento.enviar') && (
         // Na competência desta rotina (não na mais recente)
-        <Link to={linkEnviarDocumentos(empresaId, r.competencia)}>
+        <Link to={linkEnviarDocumentos(empresaId)}>
           <Botao icone={<FileUp className="h-4 w-4" />}>Enviar agora</Botao>
         </Link>
       )}
@@ -102,10 +102,7 @@ export function RotinaDetalhe() {
         titulo={r.nome}
         subtitulo={`Competência ${r.competencia}`}
         acoes={
-          <div className="flex flex-wrap items-center gap-2">
-            <BadgeEtapaDoCliente etapa={passo.etapa} titulo={passo.titulo} />
-            <BadgeAtrasada motivo={r.atraso} />
-          </div>
+<BadgeAtrasada motivo={r.atraso} />
         }
       />
 
@@ -119,20 +116,19 @@ export function RotinaDetalhe() {
             </div>
           )}
           <dl className="mt-4 grid grid-cols-2 gap-4 border-t border-borda pt-4 sm:grid-cols-4">
-            <ItemDefinicao rotulo="Envio de documentos até">
-              <span className={cx(r.documentosEmAtraso && 'font-medium text-perigo')}>{formatarData(r.prazoEnvio)}</span>
-            </ItemDefinicao>
+            {passo.etapa === 'ENVIAR_DOCUMENTOS' && r.prazoEnvio && (
+              <ItemDefinicao rotulo="Envio de documentos até">
+                <span className={cx(r.documentosEmAtraso && 'font-medium text-perigo')}>{formatarData(r.prazoEnvio)}</span>
+              </ItemDefinicao>
+            )}
             <ItemDefinicao rotulo="Vencimento fiscal">{formatarData(r.vencimentoFiscal)}</ItemDefinicao>
-            <ItemDefinicao rotulo="Disponível em">{formatarData(r.disponibilizadoEm)}</ItemDefinicao>
-            <ItemDefinicao rotulo="Recebimento confirmado em">{formatarData(r.confirmadoEm)}</ItemDefinicao>
+            {r.disponibilizadoEm && <ItemDefinicao rotulo="Disponível em">{formatarData(r.disponibilizadoEm)}</ItemDefinicao>}
+            {r.confirmadoEm && <ItemDefinicao rotulo="Recebimento confirmado em">{formatarData(r.confirmadoEm)}</ItemDefinicao>}
           </dl>
         </PassoDoCliente>
 
-        {r.solicitacoes && (
+        {!!r.solicitacoes?.length && (
           <Cartao titulo="Documentos solicitados" semPadding>
-            {r.solicitacoes.length === 0 ? (
-              <EstadoVazio titulo="Nenhum documento solicitado para esta rotina" />
-            ) : (
               <ul className="divide-y divide-borda">
                 {r.solicitacoes.map((s) => (
                   <li key={s.id} className="px-4 py-3">
@@ -157,11 +153,15 @@ export function RotinaDetalhe() {
                   </li>
                 ))}
               </ul>
-            )}
           </Cartao>
         )}
 
-        {veEntregas && (
+        {veEntregas && <DocumentosDaApuracaoCliente empresaId={empresaId} rotinaId={r.id} documentos={r.documentosPrevistos ?? []} vencimento={r.vencimentoFiscal} />}
+
+        {veEntregas && <GuiasVencidasCliente empresaId={empresaId} guias={r.guiasVencidas} />}
+
+        {/* Sem nada publicado, a lista "Documentos desta apuração" já diz o que ainda vai chegar (D521) */}
+        {veEntregas && (r.entregas.length > 0 || (!r.guiasVencidas?.length && !r.documentosPrevistos?.length)) && (
           <div id="entregas-publicadas" className="scroll-mt-20">
             <Cartao titulo="Entregas publicadas" semPadding>
               {r.entregas.length === 0 ? (
@@ -176,10 +176,9 @@ export function RotinaDetalhe() {
                             <span>{e.titulo}</span>
                             {e.novo && <BadgeNovo />}
                             {e.substituida && <Badge cor="cinza">Substituída</Badge>}
-                            {e.bloqueio?.codigo === 'GUIA_VENCIDA' && <BadgeGuiaVencida />}
                           </p>
                           <p className="text-xs text-texto-secundario">
-                            {ROTULO_TIPO_ENTREGA[e.tipo]} · publicado em {formatarDataHora(e.publicadoEm)}
+                            {e.tipoNome} · publicado em {formatarDataHora(e.publicadoEm)}
                           </p>
                           {e.confirmadaEm && (
                             <p className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-sucesso" data-testid="recebimento-confirmado">

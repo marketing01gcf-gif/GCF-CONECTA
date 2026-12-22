@@ -54,7 +54,6 @@ describe('D355 — números de atalho contam todas as competências', () => {
     const das = await prisma.tipoRotina.findUniqueOrThrow({ where: { codigo: 'SIMPLES_DAS' } });
     expect((await admin.post('/api/interno/rotinas-empresa/lote', { tipoRotinaId: das.id, empresaIds: [alfa.id, gama.id, beta.id] })).status).toBe(200);
     for (const c of [ANTERIOR, RECENTE]) expect((await admin.post('/api/interno/competencias/abrir', { competencia: c })).status).toBe(200);
-    await prisma.divergencia.deleteMany();
 
     /** Datas em dias a partir de hoje; `recomendada` só para as que contam em "Perto da data recomendada". */
     const ajustar = async (nome: string, empresaId: string, competencia: string, status: string, prazo: number, vencimento: number, recomendada?: number) => {
@@ -71,12 +70,9 @@ describe('D355 — números de atalho contam todas as competências', () => {
     const alfaRecente = await ajustar('alfaRecente', alfa.id, RECENTE, 'EM_ANDAMENTO', -1, 0); // atrasada, com vencimento hoje
     await ajustar('gamaAnterior', gama.id, ANTERIOR, 'AGUARDANDO_CLIENTE', 0, 5); //                vence hoje
     await ajustar('gamaRecente', gama.id, RECENTE, 'EM_ANDAMENTO', 2, 9, 1); //                     próximos 3 dias
-    const betaAnterior = await ajustar('betaAnterior', beta.id, ANTERIOR, 'AGUARDANDO_CLIENTE', 3, 3);
+    await ajustar('betaAnterior', beta.id, ANTERIOR, 'AGUARDANDO_CLIENTE', 3, 3);
     await ajustar('betaRecente', beta.id, RECENTE, 'AGUARDANDO_CLIENTE', 30, 40, 1);
 
-    // Divergência crítica: duas na mesma rotina contam uma; uma em cada competência; a de Atenção não conta
-    for (const [r, gravidade] of [[alfaAnterior, 'CRITICA'], [alfaAnterior, 'CRITICA'], [alfaRecente, 'CRITICA'], [betaAnterior, 'CRITICA'], [betaAnterior, 'ATENCAO']] as const)
-      await prisma.divergencia.create({ data: { rotinaCompetenciaId: r.id, empresaId: r.empresaId, competenciaId: r.competenciaId, tipo: 'ENTREGA_ATRASADA', gravidade, status: 'ABERTA', mensagem: 'Teste' } });
     // Para conferir: uma guia importada na competência anterior e um documento ainda sem rotina
     await prisma.entrega.create({ data: { rotinaCompetenciaId: alfaAnterior.id, empresaId: alfa.id, competenciaId: alfaAnterior.competenciaId, tipo: 'GUIA', titulo: 'DAS importado', aguardandoConferencia: true, controlePagamento: false } });
     await prisma.itemConferencia.create({ data: { origem: 'DOCUMENTO', motivo: 'SEM_CORRESPONDENCIA', titulo: 'Extrato solto', mensagem: 'Teste', empresaId: alfa.id } });
@@ -87,7 +83,7 @@ describe('D355 — números de atalho contam todas as competências', () => {
     expect(todas).toMatchObject({ competencia: null, todasCompetencias: true, total: 6 });
     expect(new Set(todas.itens.map((i) => i.competencia)).size).toBe(2);
     const [a, r] = [await painel(gestor, `competencia=${ANTERIOR}`), await painel(gestor, `competencia=${RECENTE}`)];
-    for (const k of ['rotinas', 'atrasadasCliente', 'atrasadasInterno', 'novosArquivos', 'prontosParaEnvio', 'documentoNaoLocalizado', 'comDivergencia', 'proximasDaRecomendada', 'naoLidasCliente'])
+    for (const k of ['rotinas', 'atrasadasCliente', 'atrasadasInterno', 'novosArquivos', 'prontosParaEnvio', 'documentoNaoLocalizado', 'proximasDaRecomendada', 'naoLidasCliente'])
       expect(todas.resumo[k], k).toBe((a.resumo[k] as number) + (r.resumo[k] as number));
     for (const s of ['AGUARDANDO_CLIENTE', 'EM_ANDAMENTO']) expect(todas.resumo.porStatus[s], s).toBe((a.resumo.porStatus[s] ?? 0) + (r.resumo.porStatus[s] ?? 0));
     // Agrupado: a mesma empresa aparece uma vez, com as rotinas das duas competências
@@ -117,6 +113,27 @@ describe('D355 — números de atalho contam todas as competências', () => {
     expect(await total(ana, `competencia=todas&responsavelId=${ids.bruno}`)).toBe(4);
   });
 
+  it('D517 — avisos do menu: o número de cada tela, só da carteira do Fiscal; a Gestora e o cliente não têm', async () => {
+    const menu = async (quem: ClienteHttp) => (await quem.get('/api/interno/pendencias-menu')).body;
+    await criarUsuario({ email: 'supervisora@gcf.test', nome: 'Supervisora', tipo: 'INTERNO', perfilInterno: 'SUPERVISOR' });
+    const supervisora = await logar('supervisora@gcf.test');
+    expect(await menu(ana)).toEqual({ atrasadas: 2, guiasVencidas: 0, comprovantes: 0, conferencia: 2, documentos: 0, acessos: 0 });
+    expect(await menu(bruno)).toEqual({ atrasadas: 0, guiasVencidas: 0, comprovantes: 0, conferencia: 0, documentos: 0, acessos: 0 });
+    expect(await menu(supervisora)).toMatchObject({ atrasadas: 2, conferencia: 2 });
+    expect(await menu(gestor)).toEqual({ atrasadas: 0, guiasVencidas: 0, comprovantes: 0, conferencia: 0, documentos: 0, acessos: 0 });
+    // Os mesmos números das telas
+    expect((await painel(ana, 'competencia=todas&faixa=ATRASADAS')).total).toBe(2);
+    expect((await ana.get('/api/interno/conferencia')).body.total + (await ana.get('/api/interno/guias-importadas/contagem')).body.total).toBe(2);
+    // Pedido de acesso de cliente: só quem aprova
+    const cliente = await criarUsuario({ email: 'pede@cliente.test' });
+    const { id: empresaId, cnpj } = await prisma.empresa.findFirstOrThrow();
+    await prisma.vinculoUsuarioEmpresa.create({ data: { usuarioId: cliente.id, empresaId, cnpj, origem: 'SOLICITACAO', perfil: 'RESPONSAVEL', status: 'SOLICITADO' } });
+    expect((await menu(admin)).acessos).toBe(1);
+    expect((await menu(supervisora)).acessos).toBe(0);
+    expect((await (await logar('pede@cliente.test')).get('/api/interno/pendencias-menu')).status).toBe(403);
+    await prisma.vinculoUsuarioEmpresa.deleteMany();
+  });
+
   it('Gestão: cada contador da faixa é o total do Painel com a mesma faixa (CN1)', async () => {
     const esperado = { ATRASADAS: ['alfaAnterior', 'alfaRecente'], HOJE: ['gamaAnterior'], PROXIMOS_3: ['gamaRecente', 'betaAnterior'] };
     for (const resp of ['', `&responsavelId=${ids.ana}`]) {
@@ -139,15 +156,15 @@ describe('D355 — números de atalho contam todas as competências', () => {
     }
   });
 
-  it('Gestão da Gestora: "Divergências críticas" e "Para conferir" contam as rotinas de todas as competências (V2)', async () => {
+  it('Gestão da Gestora: "Para conferir" conta as rotinas de todas as competências (V2)', async () => {
     for (const [resp, esperado] of [
-      ['', { divergenciaCritica: 3, paraConferir: 1, documentosSemRotina: 1 }],
-      [`responsavelId=${ids.ana}`, { divergenciaCritica: 2, paraConferir: 1, documentosSemRotina: 1 }],
-      [`responsavelId=${ids.bruno}`, { divergenciaCritica: 1, paraConferir: 0, documentosSemRotina: 0 }],
+      ['', { paraConferir: 1, documentosSemRotina: 1 }],
+      [`responsavelId=${ids.ana}`, { paraConferir: 1, documentosSemRotina: 1 }],
+      [`responsavelId=${ids.bruno}`, { paraConferir: 0, documentosSemRotina: 0 }],
     ] as const) {
-      // A competência escolhida na tela não muda estes dois números
+      // A competência escolhida na tela não muda estes números
       for (const comp of ['', `competencia=${RECENTE}&`, `competencia=${ANTERIOR}&`]) expect((await cartoes(gestor, `?${comp}${resp}`)).rotinasNoPainel, comp + resp).toEqual(esperado);
-      for (const filtro of ['divergenciaCritica', 'paraConferir'] as const) expect(await total(gestor, `competencia=todas&${filtro}=true&${resp}`), filtro + resp).toBe(esperado[filtro]);
+      for (const filtro of ['paraConferir'] as const) expect(await total(gestor, `competencia=todas&${filtro}=true&${resp}`), filtro + resp).toBe(esperado[filtro]);
     }
   });
 

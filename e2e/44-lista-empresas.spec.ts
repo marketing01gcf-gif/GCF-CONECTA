@@ -189,20 +189,16 @@ test.describe('Visual azul (D326, D327 e D329)', () => {
     const cartao = page.getByTestId('contador-ATRASADAS');
     await expect(cartao).toBeVisible();
     await page.evaluate('document.fonts.ready.then(() => true)');
-    expect(await page.evaluate<string>('getComputedStyle(document.body).fontFamily')).toMatch(/^"Plus Jakarta Sans Variable"/);
-    expect(await page.evaluate<boolean>('[...document.fonts].some((f) => f.family.includes("Plus Jakarta Sans") && f.status === "loaded")')).toBe(true);
+    expect(await page.evaluate<string>('getComputedStyle(document.body).fontFamily')).toMatch(/^"Inter Variable"/);
+    expect(await page.evaluate<boolean>('[...document.fonts].some((f) => f.family.includes("Inter") && f.status === "loaded")')).toBe(true);
     expect(deFora, 'nada vem de fora do site').toEqual([]);
 
-    // O cartão do indicador tem o fundo dos outros cartões: a cor fica só na faixa de 3 px
+    // O cartão do indicador tem o fundo dos outros cartões: a cor fica só no quadro do ícone (D523)
     await expect(cartao).toHaveCSS('background-color', 'rgb(255, 255, 255)');
-    const faixa = await cartao.evaluate((e) => {
-      const g = globalThis as unknown as { getComputedStyle(x: unknown, p?: string): { height: string } };
-      return g.getComputedStyle(e, '::before').height;
-    });
-    expect(faixa).toBe('3px');
+    await expect(cartao.locator('.icone-quadro')).toBeVisible();
     for (const raio of await page.evaluate<number[]>(`[...document.querySelectorAll('main .sombra-suave')].map((e) => parseFloat(getComputedStyle(e).borderTopLeftRadius))`)) {
       expect(raio).toBeGreaterThanOrEqual(8);
-      expect(raio).toBeLessThanOrEqual(12);
+      expect(raio).toBeLessThanOrEqual(24);
     }
   });
 
@@ -230,11 +226,11 @@ test.describe('Visual azul (D326, D327 e D329)', () => {
     });
     await varrer(ADMIN, async (p) => {
       const r = await primeiraRotina(p);
-      return [`/interno/rotinas/${r.id}`, '/interno/minha-carteira', '/interno/documentos', '/interno/divergencias', '/interno/conferencia', '/interno/importar', '/interno/rotinas', '/interno/competencias', '/interno/tipos-documento', '/interno/padroes-documento', '/interno/configuracoes', '/interno/feriados', '/saude'];
+      return [`/interno/rotinas/${r.id}`, '/interno/minha-carteira', '/interno/documentos', '/interno/conferencia', '/interno/importar', '/interno/rotinas', '/interno/competencias', '/interno/tipos-documento', '/interno/padroes-documento', '/interno/configuracoes', '/interno/feriados', '/saude'];
     });
     await varrer(FISCAL, async (p) => {
       const r = await primeiraRotina(p);
-      return ['/interno/minha-carteira', '/interno/painel?competencia=2026-11', `/interno/rotinas/${r.id}`, '/interno/empresas', '/interno/documentos', '/interno/divergencias', '/interno/conferencia', '/interno/calendario', '/notificacoes'];
+      return ['/interno/minha-carteira', '/interno/painel?competencia=2026-11', `/interno/rotinas/${r.id}`, '/interno/empresas', '/interno/documentos', '/interno/conferencia', '/interno/calendario', '/notificacoes'];
     });
     await varrer('responsavel@alfa.local', async (p) => {
       const me = (await (await p.request.get('/api/auth/me')).json()) as { empresas: { id: string; razaoSocial: string }[] };

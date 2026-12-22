@@ -13,7 +13,7 @@ export const CONFIG_PADRAO = {
   'retencao.anosArquivos': 6,
   /** Se verdadeiro, o job de retenção EXCLUI arquivos vencidos; se falso, apenas relata */
   'retencao.exclusaoAutomatica': false,
-  /** Documentos identificados (conferidos pelo conteúdo, sem divergência) ficam visíveis ao cliente sem ação do fiscal */
+  /** Documentos identificados (conferidos pelo conteúdo) ficam visíveis ao cliente sem ação do fiscal */
   'entrega.disponibilizarAutomaticamente': false,
   /** Regra geral da data recomendada de entrega: dias antes do vencimento (Bloco 6) */
   'entrega.diasAntesVencimento': 4,

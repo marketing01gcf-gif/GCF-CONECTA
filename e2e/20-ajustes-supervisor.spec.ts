@@ -40,9 +40,9 @@ test.describe.serial('Ajustes do supervisor', () => {
     await expect(cabecalhos.filter({ hasText: 'Grupo Saúde Integrada' })).toContainText('2 empresas');
     await expect(cabecalhos.first()).toContainText('Grupo Exemplo Participações');
     await expect(cabecalhos.last()).toContainText('Sem grupo');
-    // D328: sem coluna "Grupo" (a marca G12 fica embaixo do nome da empresa)
+    // D521: agrupada, a lista já diz o grupo no cabeçalho: sem coluna e sem a marca G12 na linha
     await expect(page.getByRole('columnheader', { name: 'Grupo', exact: true })).toHaveCount(0);
-    await expect(page.getByTestId('linha-empresa').first().getByTestId('marca-grupo')).toBeVisible();
+    await expect(page.getByTestId('linha-empresa').first().getByTestId('marca-grupo')).toHaveCount(0);
     await print(page, '260-empresas-agrupadas');
 
     // Busca: só as empresas encontradas, com o total do grupo seguindo o filtro
@@ -80,7 +80,7 @@ test.describe.serial('Ajustes do supervisor', () => {
     await expect(empresas.first()).toBeVisible();
     // Muitas empresas na página: começam fechadas, cada uma com as etiquetas da situação (D328)
     await expect(page.getByTestId('linha-rotina')).toHaveCount(0);
-    await expect(page.getByTestId('resumo-empresa').first()).toContainText(/\d+ (atrasadas?|divergências?|do cliente|no prazo)|Tudo com guia disponível/);
+    await expect(page.getByTestId('resumo-empresa').first()).toContainText(/\d+ (atrasadas?|do cliente|no prazo)|Tudo com guia disponível/);
     await expect(page.getByRole('columnheader', { name: 'Responsável' })).toBeVisible();
     await print(page, '261-painel-agrupado-fechado');
 
@@ -130,20 +130,17 @@ test.describe.serial('Ajustes do supervisor', () => {
     // Tocar em "Atrasadas": a lista mostra só as atrasadas (por empresa, todas com o status "Atrasada")
     await faixa.getByTestId('contador-ATRASADAS').click();
     await expect(faixa.getByTestId('contador-ATRASADAS')).toHaveAttribute('aria-pressed', 'true');
-    // Minhas atividades: o cartão da lista não tem título (os contadores já explicam); "Abrir todas" fica no topo
+    // Minhas atividades: o cartão da lista não tem título (os contadores já explicam)
     await expect(faixa.getByTestId('titulo-lista-vencimentos')).toHaveCount(0);
-    // Até 3 empresas já vêm abertas; com mais, "Abrir todas"
-    const abrirTodas = faixa.getByTestId('abrir-todas-empresas');
-    if ((await abrirTodas.innerText()).includes('Abrir')) await abrirTodas.click();
-    const status = faixa.getByTestId('linha-rotina').getByTestId('status-principal');
-    await expect(status.first()).toBeVisible();
-    expect(new Set(await status.allInnerTexts())).toEqual(new Set(['Atrasada']));
+    await expect(faixa.getByTestId('total-painel')).toContainText(`· ${daCarteira.atrasadas} rotina(s)`); // a lista filtrada chegou
+    for (const situacao of await faixa.getByTestId('resumo-empresa').allInnerTexts()) expect(situacao).toMatch(/\d+ atrasadas?/);
+    // As rotinas ficam na janela da empresa (D519): sem "Abrir todas"
+    await expect(faixa.getByTestId('abrir-todas-empresas')).toHaveCount(0);
     await print(page, '265-minha-carteira-atrasadas');
     // Tocar de novo tira o filtro
     await faixa.getByTestId('contador-ATRASADAS').click();
     await expect(faixa.getByTestId('contador-ATRASADAS')).toHaveAttribute('aria-pressed', 'false');
     await expect(faixa.getByTestId('titulo-lista-vencimentos')).toHaveCount(0);
-    await expect(faixa.getByTestId('abrir-todas-empresas')).toBeVisible();
 
     // Gestora: a mesma faixa na Gestão do escritório, olhando o escritório todo (nunca menos que a carteira da Ana)
     await page.context().clearCookies();
@@ -233,9 +230,9 @@ test.describe.serial('Ajustes do supervisor', () => {
     await print(page, '271-cliente-proximos-prazos-so-do-escritorio');
 
     // Calendário do cliente: o mesmo filtro
-    await page.getByRole('button', { name: 'Lista' }).click();
-    await expect(page.getByTestId('evento-calendario').first()).toBeVisible();
-    await expect(page.getByTestId('evento-calendario').filter({ hasText: 'Vencimento fiscal' })).toHaveCount(0);
+    await page.getByTestId('dia-calendario').first().click();
+    await expect(page.getByTestId('evento-dia-completo').first()).toBeVisible();
+    await expect(page.getByTestId('painel-dia')).not.toContainText('Vencimento fiscal');
     await print(page, '272-cliente-calendario-so-do-escritorio');
 
     // Um cliente sem pedido da equipe nem guia a vencer: a frase de vazio
@@ -293,34 +290,21 @@ test.describe.serial('Ajustes do supervisor', () => {
     const [a, m, d] = prazo.split('-');
     await expect(page.getByTestId('prazo-pedido').filter({ hasText: `${d}/${m}/${a}` })).toBeVisible();
 
-    // Cliente: Documentos em três abas (Pedidos, a padrão · Meus envios · Guias do escritório), uma seção por aba
+    // Cliente (D524): o pedido no Início, o que ele mandou em Meus envios e o que a equipe enviou em Documentos
     await page.context().clearCookies();
     await entrar(page, 'responsavel@alfa.local');
-    await page.goto(`/empresas/${das.empresa.id}/documentos?competencia=2026-11`);
-    await expect(page.getByTestId('secoes-central').getByRole('tab')).toHaveCount(3);
-    await expect(page.getByTestId('aba-central-pedidos')).toHaveAttribute('aria-selected', 'true');
-    const pedidos = page.getByTestId('secao-pedidos-escritorio');
-    const envios = page.getByTestId('secao-meus-envios');
-    const guias = page.getByTestId('secao-guias-escritorio');
-    await expect(pedidos.getByRole('heading', { name: 'Pedidos do escritório' })).toBeVisible();
-    await expect(envios).toHaveCount(0);
-    await expect(guias).toHaveCount(0);
-    const pedido = pedidos.getByTestId('pedido-escritorio').filter({ hasText: 'Contrato social atualizado' });
+    await page.goto(`/empresas/${das.empresa.id}#documentos-pedidos`);
+    const pedido = page.getByTestId('pedido-escritorio').filter({ hasText: 'Contrato social atualizado' });
     await expect(pedido).toBeVisible();
     await expect(pedido.getByTestId('prazo-pedido-cliente')).toHaveText(`Enviar até ${d}/${m}/${a}`);
-    await print(page, '275-cliente-documentos-aba-pedidos');
-    // Meus envios: o que o cliente mandou, com a situação (o seed tem um envio avulso em análise); a competência continua
-    await page.getByTestId('aba-central-envios').click();
-    await expect(page).toHaveURL(/aba=envios/);
-    await expect(page).toHaveURL(/competencia=2026-11/);
-    await expect(envios.getByRole('heading', { name: 'Meus envios' })).toBeVisible();
-    await expect(pedidos).toHaveCount(0);
+    await print(page, '275-cliente-inicio-documentos-pedidos');
+    await page.getByTestId('ver-meus-envios').click();
+    const envios = page.getByTestId('secao-meus-envios');
     await expect(envios.getByTestId('situacao-envio').first()).toBeVisible();
     // D344 — os nomes do cliente em todas as telas dele ("Recusado" virou "Complemento pedido")
     for (const s of await envios.getByTestId('situacao-envio').allInnerTexts()) expect(['Em análise', 'Aceito', 'Complemento pedido']).toContain(s.trim());
-    // Guias do escritório
-    await page.getByTestId('aba-central-guias').click();
-    await expect(guias.getByRole('heading', { name: /Guias e documentos do escritório/ })).toBeVisible();
+    await page.goto(`/empresas/${das.empresa.id}/documentos?aba=guias`);
+    await expect(page.getByTestId('secao-guias-escritorio').getByRole('heading', { name: /Documentos enviados pela equipe/ })).toBeVisible();
     await expect(envios).toHaveCount(0);
     // E o pedido com prazo entra nos "Próximos prazos"
     await page.goto(`/empresas/${das.empresa.id}/calendario`);
@@ -355,6 +339,7 @@ test.describe.serial('Ajustes do supervisor', () => {
     const logo = page.locator('header').getByRole('img', { name: 'Grupo Conceito Fiscal' });
     // O fim da página (rodapé) fica acima da barra, nunca escondido atrás dela
     const nadaAtrasDaBarra = async () => {
+      await page.waitForLoadState('networkidle'); // a lista que ainda carrega empurra o rodapé depois da rolagem
       await page.evaluate('window.scrollTo(0, document.documentElement.scrollHeight)');
       const rodape = (await page.locator('footer').boundingBox())!;
       const caixaBarra = (await barra.boundingBox())!;
@@ -380,20 +365,8 @@ test.describe.serial('Ajustes do supervisor', () => {
     await barra.getByTestId('barra-documentos').click();
     await expect(page).toHaveURL(new RegExp(`/empresas/${alfaId}/documentos$`));
     await expect.poll(atual).toBe('barra-documentos');
-    await page.getByTestId('aba-central-guias').click();
-    await expect(page.getByTestId('secao-guias-escritorio')).toBeInViewport();
-    await expect.poll(atual).toBe('barra-documentos');
-    // "Enviar documento", no topo de Documentos: abre a aba Pedidos; sem nenhum pedido pendente, o envio de outro documento
-    const central = (await (await page.request.get(`/api/cliente/empresas/${alfaId}/documentos`)).json()) as { solicitacoes: { status: string }[] };
-    const pendentes = central.solicitacoes.filter((s) => ['PENDENTE', 'COMPLEMENTO_SOLICITADO'].includes(s.status)).length;
-    await page.getByTestId('botao-enviar-documento').click();
-    await expect(page).toHaveURL(new RegExp(`/empresas/${alfaId}/documentos\\?aba=pedidos$`)); // o enviar=1 sai do endereço
-    await expect(page.getByTestId('aba-central-pedidos')).toHaveAttribute('aria-selected', 'true');
-    if (pendentes > 0) await expect(page.getByTestId('secao-pedidos-escritorio')).toBeInViewport();
-    else {
-      await expect(page.getByRole('dialog', { name: 'Enviar outro documento' })).toBeVisible();
-      await page.keyboard.press('Escape');
-    }
+    await page.getByTestId('guias-da-competencia').click();
+    await expect(page.getByTestId('disponibilizados')).toBeInViewport();
     await expect.poll(atual).toBe('barra-documentos');
     // Calendário: na barra, destacado na tela dele
     await barra.getByTestId('barra-calendario').click();
@@ -421,16 +394,16 @@ test.describe.serial('Ajustes do supervisor', () => {
     await expect.poll(atual).toBe('barra-menu');
     await page.context().clearCookies();
 
-    // Fiscal: Hoje · Carteira · Importar (destaque) · Notificações · Menu
+    // Fiscal (D523): Hoje · Conferência · Documentos · Calendário · Menu (D515: o Painel fica dentro de "Hoje")
     await entrar(page, 'fiscal1@gcf.local');
     await page.goto('/interno/minha-carteira');
-    await expect.poll(itens).toEqual(['barra-hoje', 'barra-carteira', 'barra-importar', 'barra-notificacoes', 'barra-menu']);
+    await expect.poll(itens).toEqual(['barra-hoje', 'barra-conferencia', 'barra-analise', 'barra-calendario', 'barra-menu']);
     await expect.poll(atual).toBe('barra-hoje');
     await nadaAtrasDaBarra();
     await printTela(page, '280-celular-barra-inferior-fiscal');
-    await barra.getByTestId('barra-carteira').click();
-    await expect(page).toHaveURL(/\/interno\/painel/);
-    await expect.poll(atual).toBe('barra-carteira');
+    await page.goto('/interno/painel');
+    await expect(page).toHaveURL(/\/interno\/minha-carteira/);
+    await expect.poll(atual).toBe('barra-hoje');
     await page.context().clearCookies();
 
     // Gestora (D335): Gestão · Empresas · Calendário · Indicadores · Menu
@@ -458,8 +431,8 @@ test.describe.serial('Ajustes do supervisor', () => {
     const tema = () => page.evaluate<string | null>('document.documentElement.getAttribute("data-tema")');
     const fundoDaPagina = () => page.evaluate<string>('getComputedStyle(document.body).backgroundColor');
     const salvo = () => page.evaluate<string | null>('localStorage.getItem("gcf:tema")');
-    const ESCURO = 'rgb(13, 42, 74)'; // D326: fundo do tema escuro #0d2a4a
-    const CLARO = 'rgb(230, 237, 245)'; // D332: fundo do tema claro #e6edf5
+    const ESCURO = 'rgb(10, 13, 18)'; // D523: fundo do tema escuro #0a0d12
+    const CLARO = 'rgb(245, 246, 248)'; // D523: fundo do tema claro #f5f6f8
 
     // D309: quem nunca escolheu entra no claro, mesmo com o sistema no escuro
     await page.emulateMedia({ colorScheme: 'dark' });
@@ -491,7 +464,7 @@ test.describe.serial('Ajustes do supervisor', () => {
     // Gráficos seguem o tema (série 1 no degrau do claro) e o theme-color do PWA não muda
     const linha = page.locator('.recharts-line-curve').first();
     await expect(linha).toBeVisible();
-    await expect.poll(() => page.evaluate<string>('getComputedStyle(document.querySelector(".recharts-line-curve")).stroke')).toBe('rgb(40, 70, 101)');
+    await expect.poll(() => page.evaluate<string>('getComputedStyle(document.querySelector(".recharts-line-curve")).stroke')).toBe('rgb(0, 119, 182)');
     expect(await page.locator('meta[name="theme-color"]').getAttribute('content')).toBe('#0b1220');
     await print(page, '282-tema-claro-indicadores');
 

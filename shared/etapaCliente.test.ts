@@ -82,11 +82,12 @@ describe('etapaDoCliente — os 4 passos na linguagem do cliente', () => {
     expect(e.dependeDeVoce).toBe(false);
   });
 
-  it('guia vencida sem pagamento: sem "baixar", com a orientação de pedir nova guia', () => {
-    const e = etapaDoCliente(base({ status: 'DISPONIVEL', etapaReal: 'VISUALIZADO', temGuia: true, guiaVencida: true, podeConfirmar: true, podeInformarPagamento: true }));
-    expect(e.etapa).toBe('GUIA_DISPONIVEL');
-    expect(e.acao).toBeNull();
-    expect(e.proximoPasso).toContain('peça uma nova guia');
+  it('D520 — guia vencida sem pagamento volta para o escritório: nada a baixar, e quem já pagou envia o comprovante', () => {
+    const vencida = { status: 'DISPONIVEL', etapaReal: 'VISUALIZADO', temGuia: true, guiaVencida: true } as const;
+    const e = etapaDoCliente(base({ ...vencida, podeInformarPagamento: true }));
+    expect(e).toMatchObject({ etapa: 'ESCRITORIO_TRABALHANDO', acao: null, dependeDeVoce: false });
+    expect(e.proximoPasso).toContain('com juros e novo vencimento. Se você já pagou, envie o comprovante');
+    expect(etapaDoCliente(base(vencida)).proximoPasso).not.toContain('comprovante');
   });
 
   it('Administrativo (não vê guias): sabe que a guia saiu, sem "baixar"', () => {

@@ -29,8 +29,10 @@ async function empresasDeTeste(page: Page) {
 test.describe.serial('Fiscal vê só a própria carteira', () => {
   test('Painel do Fiscal: sem filtro de responsável nem "Minha carteira"; só empresas da carteira dela', async ({ page }) => {
     await entrar(page, 'fiscal1@gcf.local');
-    await page.goto('/interno/painel?competencia=2026-11');
-    await expect(page.getByRole('heading', { name: 'Painel de apuração fiscal' })).toBeVisible();
+    await page.goto('/interno/painel?competencia=2026-11'); // D515: abre em Minhas atividades, com o mesmo filtro
+    await expect(page).toHaveURL(/\/interno\/minha-carteira\?competencia=2026-11/);
+    await expect(page.getByRole('heading', { name: 'Minhas atividades' })).toBeVisible();
+    await expect(page.getByTestId('lista-empresas')).toBeVisible();
     await expect(page.getByLabel('Responsável', { exact: true })).toHaveCount(0);
     await expect(page.getByRole('option', { name: 'Todos os responsáveis' })).toHaveCount(0);
     await expect(page.getByLabel('Somente minha carteira')).toHaveCount(0);

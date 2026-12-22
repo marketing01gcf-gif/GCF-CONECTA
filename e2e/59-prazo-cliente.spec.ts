@@ -55,7 +55,7 @@ test.beforeAll(async () => {
   expect(pedido.status(), await pedido.text()).toBe(201);
 });
 
-test('D351: com a data da rotina vencida, vale o prazo do pedido — sem "vencido" — no Início, na rotina, em Documentos e no calendário', async ({ page }) => {
+test('D351: com a data da rotina vencida, vale o prazo do pedido — sem "vencido" — no Início, na rotina e no calendário', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 900 });
   const prazo = br(dia(10));
   await entrar(page, CLIENTE);
@@ -63,21 +63,14 @@ test('D351: com a data da rotina vencida, vale o prazo do pedido — sem "vencid
   await page.goto(`/empresas/${empresa.id}/rotinas`);
   const cartao = page.getByTestId('rotina-cliente').filter({ has: page.locator(`a[href$="/rotinas/${rotina.id}"]`) }).first();
   await expect(cartao).toContainText(`Enviar documentos até${prazo}`);
-  await page.goto(`/empresas/${empresa.id}`);
-  const depende = page.getByTestId('item-depende-de-voce').filter({ hasText: `Envie até ${prazo}.` }).first();
-  await expect(depende).toBeVisible();
-  await expect(depende).not.toContainText('Prazo de envio vencido');
+  await page.goto(`/empresas/${empresa.id}#documentos-pedidos`);
+  await expect(page.getByTestId('pedido-escritorio').filter({ hasText: TITULO }).getByTestId('prazo-pedido-cliente')).toHaveText(`Enviar até ${prazo}`);
   await print(page, '427-inicio-prazo-do-pedido');
 
   await page.goto(`/empresas/${empresa.id}/rotinas/${rotina.id}`);
   await expect(page.getByText('Envio de documentos até').locator('..')).toContainText(prazo);
   await expect(page.getByTestId('prazo-pedido-cliente').filter({ hasText: `Enviar até ${prazo}` })).toBeVisible();
   await expect(page.getByText(/Prazo vencido/)).toHaveCount(0);
-
-  await page.goto(`/empresas/${empresa.id}/documentos`);
-  const pedido = page.getByTestId('pedido-escritorio').filter({ hasText: TITULO });
-  await expect(pedido.getByTestId('prazo-pedido-cliente')).toHaveText(`Enviar até ${prazo}`);
-  await print(page, '428-documentos-prazo-do-pedido');
 
   const eventos = (await (await page.request.get(`/api/cliente/empresas/${empresa.id}/calendario?de=${dia(-30)}&ate=${dia(30)}`)).json()) as { tipo: string; titulo: string; data: string; atraso: string | null }[];
   expect(eventos.find((e) => e.tipo === 'PRAZO_DOCUMENTOS' && e.titulo.includes(TITULO))).toMatchObject({ data: expect.stringContaining(dia(10)), atraso: null });
@@ -93,12 +86,9 @@ test('D351: pedido sem prazo segue a data da rotina — vencida, aparece como ve
   const vencido = br(dia(-3));
   await entrar(page, CLIENTE);
 
-  await page.goto(`/empresas/${empresa.id}`);
-  await expect(page.getByTestId('item-depende-de-voce').filter({ hasText: `Prazo de envio vencido em ${vencido}.` }).first()).toBeVisible();
-
-  await page.goto(`/empresas/${empresa.id}/documentos`);
+  await page.goto(`/empresas/${empresa.id}#documentos-pedidos`);
   await expect(page.getByTestId('pedido-escritorio').filter({ hasText: semPrazo }).getByTestId('prazo-pedido-cliente')).toHaveText(`Prazo vencido em ${vencido}`);
   await expect(page.getByTestId('pedido-escritorio').filter({ hasText: TITULO }).getByTestId('prazo-pedido-cliente')).toHaveText(`Enviar até ${br(dia(10))}`);
   expect(await page.evaluate('document.documentElement.scrollWidth - document.documentElement.clientWidth')).toBeLessThanOrEqual(0);
-  await print(page, '429-documentos-sem-prazo-data-da-rotina-390');
+  await print(page, '429-inicio-sem-prazo-data-da-rotina-390');
 });

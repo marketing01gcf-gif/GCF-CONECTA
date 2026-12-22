@@ -156,38 +156,38 @@ async function empresaDoCliente(page: Page) {
 
 // Testes independentes (sem .serial): uma tela com problema não impede a varredura das outras
 test.describe('Antes do 8.5 — Central do Financeiro, logo e responsividade', () => {
-  test('Central por perfil: Responsável vê tudo; Financeiro só "Guias e documentos do escritório"; Administrativo só os pedidos', async ({ page }) => {
-    // Responsável: as três abas (Pedidos, a padrão; Guias do escritório; Meus envios)
+  test('Documentos por perfil (D524): Responsável e Financeiro veem guias e enviados pela equipe; Administrativo faz tudo pelo Início', async ({ page }) => {
+    // Responsável: pedidos no Início, guias em Documentos e envios em Meus envios
     await entrar(page, 'responsavel@alfa.local');
     const { empresaId } = await empresaDoCliente(page);
     await page.getByTestId('menu-principal').getByRole('link', { name: 'Documentos', exact: true }).click();
-    await expect(page.getByRole('heading', { name: 'Pedidos do escritório' })).toBeVisible();
-    await page.getByTestId('aba-central-guias').click();
+    await page.getByTestId('guias-da-competencia').click();
     await expect(page.getByTestId('disponibilizados')).toBeVisible();
-    await page.getByTestId('aba-central-envios').click();
+    await page.goto(`/empresas/${empresaId}`);
+    await expect(page.getByTestId('documentos-pedidos')).toBeVisible();
+    await page.getByTestId('ver-meus-envios').click();
     await expect(page.getByRole('heading', { name: 'Meus envios' })).toBeVisible();
-    // Modal no celular: tela inteira
+    // Janela no celular (D523): sobe de baixo, na largura toda e encostada no rodapé
     await page.setViewportSize({ width: 390, height: 844 });
     await page.getByRole('button', { name: 'Enviar outro documento' }).click();
     const dialogo = page.getByRole('dialog', { name: 'Enviar outro documento' });
     await expect(dialogo).toBeVisible();
-    const caixa = await dialogo.boundingBox();
-    expect(caixa).toMatchObject({ x: 0, y: 0, width: 390, height: 844 });
+    await expect.poll(async () => { const c = (await dialogo.boundingBox())!; return [c.x, c.width, Math.round(c.y + c.height)]; }).toEqual([0, 390, 844]);
     await page.screenshot({ path: pasta('143-modal-tela-cheia-390') });
     await page.keyboard.press('Escape');
     await expect(dialogo).toHaveCount(0);
     await page.setViewportSize({ width: 1366, height: 900 });
     await page.context().clearCookies();
 
-    // Financeiro: "Documentos" aparece no menu, só com a seção dos disponibilizados (sem abas)
+    // Financeiro: "Documentos" aparece no menu, com as guias e os enviados pela equipe
     await entrar(page, 'financeiro@alfa.local');
     await page.goto('/empresas/' + empresaId);
     await page.getByTestId('menu-principal').getByRole('link', { name: 'Documentos', exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/empresas/${empresaId}/documentos`));
-    await expect(page.getByTestId('central-so-disponibilizados')).toBeVisible();
+    await page.getByTestId('guias-da-competencia').click();
     await expect(page.getByTestId('disponibilizados')).toBeVisible();
     await expect(page.getByTestId('disponibilizado').first()).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Pedidos do escritório' })).toHaveCount(0);
+    await expect(page.getByTestId('documentos-pedidos')).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'Meus envios' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Enviar outro documento' })).toHaveCount(0);
     // Troca de competência pelo seletor da Central
@@ -200,13 +200,12 @@ test.describe('Antes do 8.5 — Central do Financeiro, logo e responsividade', (
     expect((await page.request.get(`/api/cliente/empresas/${empresaId}/documentos`)).status()).toBe(403);
     await page.context().clearCookies();
 
-    // Administrativo: pedidos, sem a aba das guias
+    // Administrativo: pedidos no Início, sem a tela Documentos
     await entrar(page, 'administrativo@alfa.local');
     await page.goto('/empresas/' + empresaId);
-    await page.getByTestId('menu-principal').getByRole('link', { name: 'Documentos', exact: true }).click();
-    await expect(page.getByRole('heading', { name: 'Pedidos do escritório' })).toBeVisible();
-    await expect(page.getByTestId('aba-central-envios')).toBeVisible();
-    await expect(page.getByTestId('aba-central-guias')).toHaveCount(0);
+    await expect(page.getByTestId('documentos-pedidos')).toBeVisible();
+    await expect(page.getByTestId('ver-meus-envios')).toBeVisible();
+    await expect(page.getByTestId('menu-principal').getByRole('link', { name: 'Documentos', exact: true })).toHaveCount(0);
     await expect(page.getByTestId('disponibilizados')).toHaveCount(0);
     expect((await page.request.get(`/api/cliente/empresas/${empresaId}/documentos/disponibilizados`)).status()).toBe(403);
   });
@@ -217,10 +216,10 @@ test.describe('Antes do 8.5 — Central do Financeiro, logo e responsividade', (
       const img = page.getByTestId('logo-gcf').getByRole('img', { name: 'Grupo Conceito Fiscal' });
       await expect(img).toBeVisible();
       const caixa = (await img.boundingBox())!;
-      expect(Number(await page.evaluate('document.querySelector("[data-testid=logo-gcf] img").naturalWidth'))).toBe(150);
-      expect(caixa.width).toBeLessThanOrEqual(150); // nunca maior que o arquivo original
-      expect(Math.round(caixa.width)).toBe(Math.round(caixa.height)); // sem distorcer
-      expect(await img.getAttribute('src')).toBe('/marca/logo-gcf.jpg');
+      expect(Number(await page.evaluate('document.querySelector("[data-testid=logo-gcf] img").naturalWidth'))).toBeGreaterThan(400);
+      expect(caixa.width).toBeLessThanOrEqual(150); // D523: a marca por extenso, bem menor que o arquivo
+      expect(caixa.width / caixa.height).toBeCloseTo(642 / 215, 1); // sem distorcer
+      expect(await img.getAttribute('src')).toMatch(/^\/marca\/logo-gcf-(claro|escuro)\.png$/);
     }
     const icones = await page.evaluate('[...document.querySelectorAll("link[rel=icon]")].map((l) => l.getAttribute("href"))');
     expect(icones).toEqual(['/favicon.ico', '/marca/favicon-32.png']);
@@ -295,7 +294,7 @@ test.describe('Antes do 8.5 — Central do Financeiro, logo e responsividade', (
     const { empresaId, rotinaId } = await alfaInterna(page);
     await varrer(page, 'gestão do escritório', '/interno/gestao');
     await varrer(page, 'painel de apuração', '/interno/painel', '132-painel-equipe');
-    await varrer(page, 'tela que saiu do Gestor (sem acesso)', '/interno/divergencias'); // D321
+    await varrer(page, 'tela que saiu do Gestor (sem acesso)', '/interno/conferencia'); // D321
     await varrer(page, 'empresas (tabela larga)', '/interno/empresas', '135-tabela-larga-empresas');
     await varrer(page, 'ficha da empresa', `/interno/empresas/${empresaId}`);
     await varrer(page, 'rotina (execução)', `/interno/rotinas/${rotinaId}`);
@@ -311,7 +310,6 @@ test.describe('Antes do 8.5 — Central do Financeiro, logo e responsividade', (
     // D320: as telas de operação que eram varridas com o Gestor (a versão enxuta da gestão é a do Administrador)
     await entrar(page, 'admin@gcf.local');
     const { empresaId, rotinaId } = await alfaInterna(page);
-    await varrer(page, 'divergências', '/interno/divergencias');
     await varrer(page, 'conferência — guias para publicar', '/interno/conferencia?aba=guias');
     await varrer(page, 'conferência — documentos não identificados', '/interno/conferencia?aba=documentos');
     await varrer(page, 'análise de documentos', '/interno/documentos');

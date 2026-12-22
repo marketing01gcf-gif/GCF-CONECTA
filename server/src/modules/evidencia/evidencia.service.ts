@@ -8,7 +8,7 @@ import type { Evidencia } from '../../../../shared/dominio';
  * Prioridade (a primeira que se aplica):
  *  1. IDENTIFICADA    — existe entrega ativa (pronta para envio ou disponibilizada): documento compatível
  *                       conferido (CNPJ, competência e tipo) ou publicado manualmente pelo fiscal;
- *  2. DIVERGENTE      — há divergência aberta de documento incompatível para a rotina (Bloco 3/4);
+ *  2. DIVERGENTE      — há documento incompatível pendente na Conferência para a rotina (Bloco 3/4);
  *  3. EM_CONFERENCIA  — há item pendente na área de conferência apontando para a rotina (Bloco 4);
  *  4. NAO_LOCALIZADA  — nenhum documento.
  */
@@ -22,7 +22,7 @@ export async function calcularEvidencia(tx: Tx, rotinaId: string): Promise<Evide
   return 'NAO_LOCALIZADA';
 }
 
-/** Verificações registradas pelos módulos de divergências e conferência (evita dependência circular). */
+/** Verificações registradas pelos módulos da conferência (evita dependência circular). */
 type Verificador = (tx: Tx, rotinaId: string) => Promise<Evidencia | null>;
 const verificadoresAdicionais: Verificador[] = [];
 export function registrarVerificadorEvidencia(v: Verificador) {

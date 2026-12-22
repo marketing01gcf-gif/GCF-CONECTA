@@ -112,10 +112,10 @@ const STATUS = ['sucesso', 'atencao', 'perigo', 'info', 'andamento'];
 /**
  * `destaque-texto` é a cor das classes text-destaque e .link, da aba ativa e dos marcadores da marca: no tema escuro, o
  * azul-aço do botão (`destaque`) não se separa do cartão, então ele só aparece como fundo de um texto branco (D326).
- * `atencao-faixa` (#FCA311) fica de fora de propósito: é um detalhe pequeno (ponto ou faixa fina) sempre ao lado de um
+ * `atencao-faixa` (#F59E0B) fica de fora de propósito: é um detalhe pequeno (ponto ou faixa fina) sempre ao lado de um
  * texto ou número que já diz a mesma coisa; o texto de atenção usa `atencao`, que passa em AA.
- * `borda-campo` (#A4BAD2) no tema claro também fica de fora, a pedido (D332): dá 2:1 no branco. O campo não depende só da
- * borda: é branco sobre azul, tem rótulo, texto ou seta que passam, e em foco ganha o contorno `foco`. Onde o contorno é o
+ * `borda-campo` (#CFD5DD) no tema claro também fica de fora, a pedido (D332, D523): é a borda fina do sistema de ponto. O campo
+ * não depende só dela: é branco sobre cinza, tem rótulo, texto ou seta que passam, e em foco ganha o contorno `foco`. Onde o contorno é o
  * único sinal (caixa de marcar, chave liga/desliga, área de soltar arquivo), vale `borda-controle`, que passa em 3:1.
  */
 export function paresDoTema(series: string[], tema: NomeTema = 'escuro'): Par[] {
@@ -184,7 +184,13 @@ export function paresDoTema(series: string[], tema: NomeTema = 'escuro'): Par[] 
   // D326 — menu lateral: texto claro no marinho, com o mouse em cima e no item ativo, e a barrinha do item ativo
   for (const fundo of ['menu', 'menu-hover']) pares.push({ frente: 'sobre-menu', fundo, minimo: 4.5, uso: `item, título de seção e foco no menu (${fundo})` });
   pares.push({ frente: 'sobre-menu-ativo', fundo: 'menu-ativo', minimo: 4.5, uso: 'item ativo do menu (texto e ícone)' });
-  pares.push({ frente: 'menu-marca', fundo: 'menu', minimo: 4.5, uso: 'título de seção do menu' });
+  // D523 — títulos de seção e perfil no cartão de quem usa; avatar; abas segmentadas na bandeja; barra do topo no celular
+  for (const fundo of ['menu', 'menu-hover']) pares.push({ frente: 'sobre-menu-apoio', fundo, minimo: 4.5, uso: 'título de seção do menu e perfil de quem usa' });
+  pares.push({ frente: 'sobre-menu-ativo', fundo: 'particula', minimo: 4.5, uso: 'iniciais de quem usa (menu e topo do celular)' });
+  for (const frente of ['texto', 'texto-secundario']) pares.push({ frente, fundo: 'bandeja', minimo: 4.5, uso: 'abas segmentadas e bandeja dos indicadores' });
+  pares.push({ frente: '#a3a7ab', fundo: 'menu', minimo: 4.5, uso: 'texto de apoio na barra do topo do celular' });
+  pares.push({ frente: '#5cc4f2', fundo: 'menu', minimo: 4.5, uso: 'link e ícone na barra do topo do celular' });
+  pares.push({ frente: 'menu-marca', fundo: 'menu', minimo: 4.5, uso: 'ícone e detalhe no menu' });
   pares.push({ frente: 'menu-marca', fundo: 'menu-ativo', minimo: 3, uso: 'barrinha do item ativo do menu' });
   // D328 — linha-cartão da empresa (listaEmpresas). As etiquetas têm fundo próprio (pares de STATUS, acima)
   for (const fundo of ['linha-empresa', 'linha-empresa-hover']) {
@@ -196,11 +202,7 @@ export function paresDoTema(series: string[], tema: NomeTema = 'escuro'): Par[] 
     for (const s of STATUS) pares.push({ frente: s, fundo, minimo: 4.5, uso: `${estado}: texto de ${s}` });
     pares.push({ frente: 'borda-controle', fundo, minimo: 3, uso: `${estado}: caixa de seleção` });
   }
-  // D334 — calendário: número de hoje no círculo marinho (só no claro; no escuro é o de `destaque`), contorno do dia aberto
-  if (tema === 'claro') {
-    pares.push({ frente: 'sobre-destaque', fundo: 'menu', minimo: 4.5, uso: 'dia de hoje no calendário (número no círculo marinho)' });
-    for (const fundo of ['superficie', 'bloco']) pares.push({ frente: 'menu', fundo, minimo: 3, uso: 'dia de hoje no calendário (círculo marinho)' });
-  }
+  // D334/D523 — calendário: número de hoje num círculo de `destaque` e contorno do dia aberto
   pares.push({ frente: 'foco', fundo: 'destaque-suave', minimo: 3, uso: 'contorno do dia aberto no calendário' });
   // D340 — fila da Análise de documentos: a barrinha do documento escolhido, sobre o azul-névoa da seleção
   pares.push({ frente: 'selecao-marca', fundo: 'destaque-suave', minimo: 3, uso: 'barrinha do item escolhido na fila de documentos' });

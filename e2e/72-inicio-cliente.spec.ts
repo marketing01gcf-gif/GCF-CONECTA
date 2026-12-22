@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { apiComo, entrar, print } from './apoio';
 
 /**
- * D400 a D402 — Início do cliente: 4 cartões que abrem as listas completas, e o número de cada cartão é o tamanho da
+ * D400 a D402 e D524 — Início do cliente: 4 cartões que abrem as listas completas, e o número de cada cartão é o tamanho da
  * lista que ele abre, para todos os perfis. "Confirmar recebimento" só depois de abrir a guia.
  */
 const CELULAR = { width: 390, height: 844 };
@@ -32,7 +32,7 @@ for (const { email, guias } of [
     const alfa = (await empresas(page)).find((e) => e.razaoSocial.startsWith('Empresa Alfa'))!.id;
 
     for (const competencia of ['2026-11', '2026-10']) {
-      for (const cartao of ['depende', 'em-dia']) {
+      for (const cartao of ['em-dia']) {
         await abrirInicio(page, alfa, competencia);
         const n = await numero(page, cartao);
         await page.getByTestId(`inicio-cartao-${cartao}`).click();
@@ -40,6 +40,17 @@ for (const { email, guias } of [
         await expect(page.getByTestId('rotinas-cliente-titulo')).toContainText(`(${n})`);
         await expect(page.getByTestId('rotina-cliente')).toHaveCount(n);
       }
+    }
+
+    // D524: os documentos para enviar, de todos os meses, no próprio Início (o Financeiro não vê pedidos)
+    await abrirInicio(page, alfa);
+    if (email.startsWith('financeiro')) await expect(page.getByTestId('documentos-pedidos')).toHaveCount(0);
+    else {
+      // D525: o número está no aviso, e tocar nele abre a lista
+      const aviso = page.getByTestId('aviso-documentos-pendentes');
+      const enviar = Number((await aviso.innerText()).match(/\d+/)![0]);
+      await aviso.click();
+      await expect(page.getByTestId('pedido-escritorio')).toHaveCount(enviar);
     }
 
     await abrirInicio(page, alfa);
@@ -65,24 +76,21 @@ for (const { email, guias } of [
   });
 }
 
-test('D400: no celular, o Início mostra até 3 do "Depende de você" na ordem da lista, e o filtro da lista é uma lista de escolha', async ({ page }) => {
+test('D400: no celular, a tela Rotinas abre pelo Início e o filtro é uma lista de escolha', async ({ page }) => {
   await page.setViewportSize(CELULAR);
   await entrar(page, 'responsavel@alfa.local');
   const alfa = (await empresas(page)).find((e) => e.razaoSocial.startsWith('Empresa Alfa'))!.id;
   await abrirInicio(page, alfa);
-  const total = await numero(page, 'depende');
-  const primeiros = await page.getByTestId('item-depende-de-voce').getByRole('link').first().innerText();
-  await expect(page.getByTestId('item-depende-de-voce')).toHaveCount(Math.min(3, total));
   expect(await sobraLateral(page)).toBeLessThanOrEqual(0);
-  await print(page, '476-cliente-inicio-390');
+  await print(page, '483-cliente-inicio-390');
 
   await page.getByTestId('inicio-ver-todos').click();
-  await expect(page.getByTestId('rotina-cliente')).toHaveCount(total);
-  await expect(page.getByTestId('rotina-cliente').first()).toContainText(primeiros);
-  await expect(page.getByTestId('filtro-rotinas-celular')).toHaveValue('depende');
+  await expect(page.getByTestId('filtro-rotinas-celular')).toHaveValue('todas');
+  await page.getByTestId('filtro-rotinas-celular').selectOption('depende');
+  await expect(page.getByTestId('rotina-cliente').first()).toBeVisible();
   await expect(page.getByTestId('barra-inicio')).toHaveAttribute('aria-current', 'page');
   expect(await sobraLateral(page)).toBeLessThanOrEqual(0);
-  await print(page, '477-cliente-rotinas-depende-390');
+  await print(page, '484-cliente-rotinas-depende-390');
   await page.getByTestId('filtro-rotinas-celular').selectOption('em-dia');
   await expect(page).toHaveURL(/filtro=em-dia/);
 
@@ -91,7 +99,7 @@ test('D400: no celular, o Início mostra até 3 do "Depende de você" na ordem d
   await expect(page.getByTestId('inicio-cartoes')).toBeVisible();
 });
 
-test('D402: guia ainda fechada mostra "Ver guia"; depois de aberta, "Confirmar recebimento" no Início', async ({ page }) => {
+test('D402: com a guia fechada não há "Confirmar recebimento"; depois de aberta, há — e o Início leva a ela', async ({ page }) => {
   test.setTimeout(120_000);
   // Um cliente do seed com guia disponível, ainda não aberta, que depende dele
   interface Rotina { id: string; dependeDoCliente: boolean; podeConfirmar: boolean; etapaCliente: { acao: string | null } }
@@ -116,19 +124,21 @@ test('D402: guia ainda fechada mostra "Ver guia"; depois de aberta, "Confirmar r
   await page.setViewportSize(CELULAR);
   await entrar(page, alvo!.email);
   await abrirInicio(page, alvo!.empresa, alvo!.competencia);
-  const item = page.getByTestId('item-depende-de-voce').filter({ has: page.locator(`a[href$="/rotinas/${alvo!.rotina.id}"]`) });
+  await page.getByTestId('inicio-confirmar').click();
+  const item = page.getByTestId('rotina-cliente').filter({ has: page.locator(`a[href$="/rotinas/${alvo!.rotina.id}"]`) });
   await expect(item.getByRole('button', { name: 'Confirmar recebimento' })).toHaveCount(0);
-  await print(page, '478-cliente-inicio-ver-guia-390');
-  await item.getByRole('button', { name: /^Ver (guia|documento)$/ }).click();
+  await print(page, '485-cliente-inicio-ver-guia-390');
+  await item.getByRole('link', { name: 'Ver detalhes' }).click();
   await expect(page).toHaveURL(new RegExp(`/rotinas/${alvo!.rotina.id}$`));
 
   // Abre cada arquivo (o servidor registra a abertura) e volta ao Início
   const { entregas } = (await (await page.request.get(`/api/cliente/empresas/${alvo!.empresa}/rotinas/${alvo!.rotina.id}`)).json()) as { entregas: { arquivos: { id: string }[] }[] };
   for (const a of entregas.flatMap((e) => e.arquivos)) await page.request.get(`/api/cliente/empresas/${alvo!.empresa}/arquivos/${a.id}?inline=true`);
   await abrirInicio(page, alvo!.empresa, alvo!.competencia);
+  await page.getByTestId('inicio-confirmar').click();
   await item.getByRole('button', { name: 'Confirmar recebimento' }).click();
   await expect(page.getByText('Recebimento confirmado. Obrigado!')).toBeVisible();
-  await expect(item).toHaveCount(0);
+  await expect(item.getByRole('button', { name: 'Confirmar recebimento' })).toHaveCount(0);
 });
 
 test('D400: endereço de outra empresa não abre o Início nem as rotinas dela', async ({ page }) => {

@@ -110,12 +110,10 @@ export function RotinasCliente() {
             ))}
           </div>
 
-          <div className="mb-3">
-            <h2 className="titulo-secao" data-testid="rotinas-cliente-titulo">
-              {definicao.rotulo} ({lista.length}) <span className="text-sm font-normal text-texto-secundario">· competência {data.competencia.rotulo}</span>
-            </h2>
-            <p className="mt-0.5 text-sm text-texto-secundario">{definicao.descricao}</p>
-          </div>
+          {/* O botão marcado, acima, já diz o recorte e a quantidade (D521): o título fica para o leitor de tela */}
+          <h2 className="sr-only" data-testid="rotinas-cliente-titulo">
+            {definicao.rotulo} ({lista.length})
+          </h2>
 
           {lista.length === 0 ? (
             <div className="sombra-suave rounded-2xl border border-borda bg-bloco" data-testid="rotinas-cliente-vazio">

@@ -5,7 +5,6 @@ import { Bell, CheckCheck } from 'lucide-react';
 import { api, mensagemErro, qs } from '../lib/api';
 import { formatarDataHora } from '../lib/formato';
 import type { Notificacao, Paginado } from '../lib/tipos';
-import { ItensDoAviso, lerItensDoAviso, useEnriquecimentoDoAviso } from './itensDoAviso';
 import { Alerta, Botao, Modal } from './ui';
 
 /** Já mostrado nesta sessão do navegador (aba): a janela não abre de novo; sai ao "Sair". */
@@ -106,7 +105,7 @@ export function AvisosAoEntrar({ cliente, empresaId }: { cliente: boolean; empre
   return <JanelaAvisos avisos={avisos} marcarLidas={marcarLidas} aoFechar={() => setAvisos(null)} />;
 }
 
-/** A janela em si (separada para o enriquecimento dos cartões só consultar quando ela abre). */
+/** A janela em si. */
 function JanelaAvisos({
   avisos,
   marcarLidas,
@@ -118,7 +117,6 @@ function JanelaAvisos({
 }) {
   const qc = useQueryClient();
   const navigate = useNavigate();
-  const enriquecimento = useEnriquecimentoDoAviso(avisos.itens);
   const fechar = aoFechar;
   const restantes = avisos.total - avisos.itens.length;
 
@@ -149,9 +147,7 @@ function JanelaAvisos({
         {/* Área de rolagem com altura máxima: o rodapé (Fechar / Marcar como lidas) fica sempre visível */}
         <div className="-mx-1 max-h-[min(60vh,36rem)] overflow-x-hidden overflow-y-auto px-1" data-testid="avisos-rolagem">
           <ul className="flex flex-col gap-3">
-            {avisos.itens.map((n) => {
-              const estruturado = !!lerItensDoAviso(n.mensagem);
-              return (
+            {avisos.itens.map((n) => (
                 <li key={n.id} className="min-w-0 rounded-lg border border-borda p-3" data-testid="aviso-ao-entrar">
                   <button
                     type="button"
@@ -164,17 +160,14 @@ function JanelaAvisos({
                     }}
                   >
                     <span className="block text-sm font-semibold text-texto">{n.titulo}</span>
-                    {!estruturado && <span className="mt-0.5 line-clamp-2 block text-xs break-words whitespace-pre-line text-texto-secundario">{n.mensagem}</span>}
+                    <span className="mt-0.5 line-clamp-2 block text-xs break-words whitespace-pre-line text-texto-secundario">{n.mensagem}</span>
                     <span className="mt-0.5 block text-xs text-texto-terciario">
                       {n.empresa ? `${n.empresa.razaoSocial} · ` : ''}
                       {formatarDataHora(n.criadoEm)}
                     </span>
                   </button>
-                  {/* "Abrir rotina" fecha a janela como o "Fechar" (sem marcar como lida) e navega */}
-                  {estruturado && <ItensDoAviso notificacao={n} enriquecimento={enriquecimento} aoAbrirRotina={fechar} />}
                 </li>
-              );
-            })}
+            ))}
           </ul>
         </div>
         <p className="text-sm">

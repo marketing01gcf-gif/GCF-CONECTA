@@ -76,6 +76,8 @@ export function hojeIso(): string {
 
 /** "Ana Maria Souza" → "AS" */
 export function iniciais(nome: string) {
-  const partes = nome.trim().split(/\s+/);
-  return `${partes[0][0] ?? ''}${partes.length > 1 ? partes[partes.length - 1][0] : ''}`.toUpperCase();
+  // Só palavras que começam com letra: "Renata (Alfa)" → "R"
+  const partes = nome.trim().split(/\s+/).filter((p) => /^\p{L}/u.test(p));
+  if (!partes.length) return '';
+  return `${partes[0][0]}${partes.length > 1 ? partes[partes.length - 1][0] : ''}`.toUpperCase();
 }

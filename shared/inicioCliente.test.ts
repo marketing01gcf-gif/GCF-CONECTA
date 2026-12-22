@@ -1,13 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { ETAPAS_DO_CLIENTE, type AcaoEtapaDoCliente, type EtapaDoCliente } from './etapaCliente';
 import {
-  acaoDaRotina,
   contarRotinasPorFiltro,
   FILTROS_GERAIS,
   FILTROS_POR_PASSO,
   guiasParaPagar,
   lerFiltroRotinas,
-  outrosDocumentosPendentes,
   proximosPrazos,
   rotinasDoFiltro,
   type RotinaDoInicio,
@@ -58,36 +56,11 @@ describe('D400 — recortes das rotinas (cartões do Início e tela Rotinas)', (
   });
 });
 
-describe('D402 — ação principal da rotina', () => {
-  const guia = (podeConfirmar: boolean) => rotina('g', 'GUIA_DISPONIVEL', { acao: 'BAIXAR', dependeDoCliente: true, podeConfirmar });
-
-  it('"Confirmar recebimento" só depois de abrir a guia; antes, a ação é abrir', () => {
-    expect(acaoDaRotina(guia(false), true)).toBe('ABRIR');
-    expect(acaoDaRotina(guia(true), true)).toBe('CONFIRMAR');
-  });
-
-  it('"Enviar agora" só para quem envia documentos', () => {
-    const r = rotina('d', 'ENVIAR_DOCUMENTOS', { acao: 'ENVIAR_DOCUMENTOS', dependeDoCliente: true });
-    expect(acaoDaRotina(r, true)).toBe('ENVIAR');
-    expect(acaoDaRotina(r, false)).toBe('DETALHES');
-  });
-});
-
 describe('D400 — avisos e totais do Início', () => {
-  it('outros documentos a enviar: os de outra competência e os opcionais, que não estão no "Depende de você"', () => {
-    const espera = rotina('espera', 'ENVIAR_DOCUMENTOS', { dependeDoCliente: true, documentosPendentes: 2 });
-    const comOpcional = rotina('opcional', 'ESCRITORIO_TRABALHANDO', { documentosPendentes: 1 });
-    const total = (documentosPendentes: number, complementosSolicitados: number) => ({ pendencias: { documentosPendentes, complementosSolicitados } });
-    expect(outrosDocumentosPendentes({ rotinas: [espera], painel: total(2, 0) })).toBe(0);
-    expect(outrosDocumentosPendentes({ rotinas: [espera], painel: total(3, 1) })).toBe(2); // de outra competência
-    expect(outrosDocumentosPendentes({ rotinas: [espera, comOpcional], painel: total(2, 1) })).toBe(1); // complemento de um envio avulso
-    expect(outrosDocumentosPendentes({ rotinas: [espera, comOpcional], painel: { pendencias: null } })).toBe(0); // o perfil não vê pedidos
-  });
-
-  it('guias para pagar: vencidas primeiro, e o total não depende do corte da lista', () => {
-    const r = guiasParaPagar({ pagamentos: [{ id: 'a' }, { id: 'b', vencida: true }, { id: 'c' }], resumo: { pagamentosPendentes: 60, guiasVencidas: 1 } });
-    expect(r.guias.map((g) => g.id)).toEqual(['b', 'a', 'c']);
-    expect(r).toMatchObject({ total: 61, vencidas: 1 });
+  it('guias para pagar: o total não depende do corte da lista, e a vencida fica fora dele (D520)', () => {
+    const r = guiasParaPagar({ pagamentos: [{ id: 'a' }, { id: 'c' }], resumo: { pagamentosPendentes: 60, guiasVencidas: 1 } });
+    expect(r.guias.map((g) => g.id)).toEqual(['a', 'c']);
+    expect(r).toMatchObject({ total: 60, vencidas: 1 });
     expect(guiasParaPagar({ resumo: {} })).toEqual({ guias: [], total: 0, vencidas: 0 });
   });
 

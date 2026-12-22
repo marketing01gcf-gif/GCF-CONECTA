@@ -4,35 +4,31 @@ import { abrirVerMais, apiComo, entrar, print } from './apoio';
 /**
  * D355 (A-11/C-9, CN1 e V1 da auditoria) — os números de atalho contam TODAS as competências, e o link abre o Painel com
  * "Todas as competências" e a mesma regra: o número da tela é o total da lista que ele abre. Dados SINTÉTICOS do seed.
- * Prints a partir do 435. (Os cartões "Divergências críticas" e "Para conferir" estão no roteiro 51; os avisos diários,
+ * Prints a partir do 435. (O cartão "Para conferir" está no roteiro 51; os avisos diários,
  * no vitest atalhosCompetencias.)
  */
 const seletor = (page: Page) => page.getByLabel('Competência', { exact: true });
 const totalDeRotinas = (page: Page, n: number) => expect(page.getByText(new RegExp(`(^|\\s)${n} rotina\\(s\\)`)).first()).toBeVisible();
 const sobraLateral = (page: Page) => page.evaluate<number>('document.documentElement.scrollWidth - document.documentElement.clientWidth');
 
-test('D355: em Minhas atividades, "Aguardando o cliente" abre o Painel com o mesmo número, de todas as competências', async ({ page }) => {
+test('D355: em Minhas atividades, "Todos os meses" conta quem aguarda o cliente em todas as competências', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 900 });
   await entrar(page, 'fiscal1@gcf.local');
-  await page.goto('/interno/minha-carteira');
-  const gaveta = page.getByTestId('gaveta-aguardando');
-  const n = Number((await gaveta.innerText()).match(/\((\d+)\)/)![1]);
-  // O caso do achado: mais de uma competência aberta, e o número é maior que o da mais recente
-  const recente = ((await (await page.request.get('/api/interno/painel?aguardandoCliente=true&porPagina=1')).json()) as { total: number }).total;
+  const contar = async (competencia: string) => ((await (await page.request.get(`/api/interno/painel?aguardandoCliente=true&porPagina=1${competencia}`)).json()) as { total: number }).total;
+  const [n, recente] = [await contar('&competencia=todas'), await contar('')];
   expect(n, 'o seed tem rotinas aguardando o cliente em mais de uma competência').toBeGreaterThan(recente);
-  if ((await gaveta.getAttribute('aria-expanded')) !== 'true') await gaveta.click();
-  await page.getByTestId('gaveta-painel-aguardando').getByRole('link', { name: 'Ver todos no Painel' }).click();
-  await expect(page).toHaveURL(/\/interno\/painel\?competencia=todas/);
+  await page.goto('/interno/minha-carteira?competencia=todas&aguardandoCliente=true');
+  await expect(page).toHaveURL(/\/interno\/minha-carteira\?competencia=todas/);
   await expect(seletor(page)).toHaveValue('todas');
-  await expect(page.getByText('Todas as competências', { exact: true }).first()).toBeVisible();
   await totalDeRotinas(page, n);
-  // Com todas as competências, cada rotina diz de qual é
-  await page.getByTestId('abrir-todas-empresas').click();
-  await expect(page.getByTestId('linha-rotina').first()).toContainText(/\d{2}\/\d{4}/);
+  // Com todas as competências, a janela da empresa diz de que mês é (D519)
+  await page.getByTestId('linha-empresa').first().click();
+  await expect(page.getByTestId('janela-empresa')).toContainText(/\d{2}\/20\d{2}/);
+  await page.keyboard.press('Escape');
   await print(page, '435-painel-todas-as-competencias-fiscal');
 
-  // Escolher uma competência volta ao recorte de sempre, com o filtro em uso
-  await seletor(page).selectOption({ index: 1 });
+  // Escolher uma competência (as duas primeiras opções são "Mês atual" e "Todos os meses") mostra só ela, com o filtro em uso
+  await seletor(page).selectOption({ index: 2 });
   await expect(page).toHaveURL(/competencia=\d{4}-\d{2}/);
   await totalDeRotinas(page, recente);
 });

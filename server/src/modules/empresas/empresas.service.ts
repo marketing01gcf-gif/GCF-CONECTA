@@ -26,6 +26,8 @@ import { recalcularDatasRecomendadas } from '../preventivo/preventivo.service';
 import { definirEmailsContato, exigirEmailsContatoValidos } from './emailsContato.service';
 import { auditarAcessos, exigirAcessoConfirmado, type ConfirmacaoAcesso } from './acessoGrupo.service';
 import type { PreferenciaEntrega } from '../../../../shared/dominio';
+import { aplicarRotinasDaTributacao } from '../rotinas/tributacao.service';
+import type { OpcoesDaTributacao } from '../../../../shared/documentosApuracao';
 
 export interface NovoGrupo {
   nome: string;
@@ -285,8 +287,9 @@ export async function obterEmpresa(id: string) {
 /**
  * Cadastro manual. Empresa nova num grupo com responsável, sem responsável informado,
  * herda o responsável do grupo. Responsável diferente do grupo exige divisão autorizada.
+ * D409 — com `tributacao`, a empresa já nasce com as rotinas da tributação dela.
  */
-export async function criarEmpresa(req: Request | undefined, entrada: DadosEmpresa, divisao: PedidoDivisao & ConfirmacaoAcesso = {}) {
+export async function criarEmpresa(req: Request | undefined, entrada: DadosEmpresa, divisao: PedidoDivisao & ConfirmacaoAcesso = {}, tributacao?: OpcoesDaTributacao) {
   // 8.4 — e-mails de contato ficam numa tabela própria (gravados junto, na mesma transação)
   const { emailsContato, novoGrupo, ...semEmails } = entrada;
   let dados: Omit<DadosEmpresa, 'emailsContato' | 'novoGrupo'> = semEmails;
@@ -314,6 +317,7 @@ export async function criarEmpresa(req: Request | undefined, entrada: DadosEmpre
   );
   const motivoDivisao = motivoDaExcecao(decisao);
   const preferencia = normalizarPreferencia(dados.preferenciaEntregaTipo, dados.preferenciaEntregaValor);
+  let rotinasCriadas: string[] = [];
   const empresa = await prisma.$transaction(async (tx) => {
     // 8.5 — Reorganizar: o grupo inteiro passa para o fiscal da empresa nova (antes de gravá-la)
     await reorganizarGrupos(tx, req, decisao, 'CADASTRO');
@@ -333,11 +337,12 @@ export async function criarEmpresa(req: Request | undefined, entrada: DadosEmpre
     await registrarGrupoMantido(tx, req, decisao, 'CADASTRO', e.id);
     await auditarAcessos(req, acessos, tx, () => e.id);
     if (emails.length) await definirEmailsContato(req, e.id, emails, tx);
+    if (tributacao) rotinasCriadas = (await aplicarRotinasDaTributacao(tx, e, tributacao)).criadas;
     return e;
   });
   await vincularSolicitacoesOrfas(empresa.id, cnpj);
-  await auditar({ req, acao: 'empresa.criada', entidade: 'Empresa', entidadeId: empresa.id, empresaId: empresa.id, depois: { ...dados, ...(emails.length ? { emailsContato: emails } : {}) } });
-  return empresa;
+  await auditar({ req, acao: 'empresa.criada', entidade: 'Empresa', entidadeId: empresa.id, empresaId: empresa.id, depois: { ...dados, ...(emails.length ? { emailsContato: emails } : {}), ...(rotinasCriadas.length ? { rotinasCriadas } : {}) } });
+  return { ...empresa, rotinasCriadas };
 }
 
 export async function atualizarEmpresa(req: Request | undefined, id: string, entrada: Partial<DadosEmpresa>, divisao: PedidoDivisao & ConfirmacaoAcesso = {}) {

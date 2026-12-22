@@ -32,7 +32,7 @@ async function conferirGrupos(page: Page, empresaId: string, competencia?: strin
     analise: envios.filter((s) => s.status === 'EM_ANALISE').length,
     aceitos: envios.filter((s) => s.status === 'ACEITO').length,
   };
-  await expect(page.getByTestId('aba-central-envios')).toHaveText(`Meus envios (${envios.length})`);
+  await expect(page.getByTestId('resumo-meus-envios')).toContainText(`${envios.length} ${envios.length === 1 ? 'envio' : 'envios'}`);
   await expect(grupo(page, 'analise').getByRole('heading', { level: 3 })).toHaveText(`Em análise (${n.analise})`);
   await expect(grupo(page, 'aceitos').getByRole('heading', { level: 3 })).toHaveText(`Aceitos (${n.aceitos})`);
   if (n.atencao > 0) await expect(grupo(page, 'atencao').getByRole('heading', { level: 3 })).toHaveText(`Precisa de atenção (${n.atencao})`);
@@ -51,8 +51,8 @@ test.describe('Cliente — Meus envios por situação', () => {
     const equipe = await apiComo(EQUIPE);
     const titulo = 'Balancete de novembro (roteiro 57)';
 
-    // O cliente envia pela tela: "Enviar outro documento", na aba "Meus envios"
-    await page.goto(`/empresas/${alfa.id}/documentos?aba=envios`);
+    // O cliente envia pela tela: "Enviar outro documento", em Meus envios
+    await page.goto(`/empresas/${alfa.id}/envios`);
     await page.getByRole('button', { name: 'Enviar outro documento' }).click();
     const modal = page.getByRole('dialog', { name: 'Enviar outro documento' });
     await modal.getByLabel('Do que se trata?').fill(titulo);
@@ -126,14 +126,14 @@ test.describe('Cliente — Meus envios por situação', () => {
     await equipe.dispose();
   });
 
-  test('competência: abre na atual; "Todas" junta as competências e só existe em "Meus envios"', async ({ page }) => {
+  test('competência: abre na atual; "Todas" junta as competências', async ({ page }) => {
     test.setTimeout(120_000);
     await entrar(page, CLIENTE);
     const alfa = await empresaDaSessao(page.request, 'Empresa Alfa');
     const padrao = await central(page.request, alfa.id);
     const atual = padrao.competencia!;
 
-    await page.goto(`/empresas/${alfa.id}/documentos?aba=envios`);
+    await page.goto(`/empresas/${alfa.id}/envios`);
     const seletor = page.getByLabel('Competência');
     await expect(seletor).toHaveValue(atual.chave);
     await expect(seletor.locator('option').first()).toHaveText('Todas');
@@ -154,19 +154,9 @@ test.describe('Cliente — Meus envios por situação', () => {
     await expect(page).toHaveURL(/competencia=todas/);
     await expect(page.getByTestId('resumo-meus-envios')).toContainText('Todas as competências');
     await expect(page.getByTestId('meu-envio')).toHaveCount(total);
-    await expect(page.getByTestId('aba-central-envios')).toHaveText(`Meus envios (${total})`);
     const competenciasNosCartoes = (await page.getByTestId('rotina-do-envio').allInnerTexts()).map((t) => t.split(' · ').pop()!.trim());
     expect(new Set(competenciasNosCartoes)).toEqual(comEnvios);
     await print(page, '419-cliente-meus-envios-todas');
-
-    // Pedidos: sem "Todas", na competência atual; de volta a "Meus envios", "Todas" continua
-    await page.getByTestId('aba-central-pedidos').click();
-    await expect(page.getByTestId('secao-pedidos-escritorio')).toBeVisible();
-    await expect(seletor.locator(`option[value="todas"]`)).toHaveCount(0);
-    await expect(seletor).toHaveValue(atual.chave);
-    await page.getByTestId('aba-central-envios').click();
-    await expect(seletor).toHaveValue('todas');
-    await expect(page.getByTestId('meu-envio')).toHaveCount(total);
 
     // Uma competência sem complemento pedido: "Precisa de atenção" não aparece
     expect(semAtencao, 'alguma competência com envios e sem complemento pedido').not.toBeNull();
@@ -188,16 +178,16 @@ test.describe('Cliente — Meus envios por situação', () => {
     await equipe.dispose();
     const NOMES_ANTIGOS = /Recebido|Recusado|Complemento solicitado|complemento\(s\) solicitado/;
 
-    // Início: o complemento pedido num envio avulso (opcional) entra no aviso "Também há ..." (D400)
-    await page.goto(`/empresas/${alfa.id}`);
-    await expect(page.getByTestId('inicio-outros-documentos')).toContainText(/Também há \d+ documentos? para enviar/);
+    // Início (D524): o complemento pedido volta para a lista, com o motivo
+    await page.goto(`/empresas/${alfa.id}#documentos-pedidos`);
+    await page.reload(); // o Início já estava aberto desde a entrada: só a âncora não busca de novo
+    const pedido = page.getByTestId('pedido-escritorio').filter({ hasText: 'Recibo de aluguel (roteiro 57)' });
+    await expect(pedido).toContainText('Complemento pedido');
+    await expect(pedido).toContainText('O recibo está sem a assinatura.');
     expect(await page.locator('main').innerText()).not.toMatch(NOMES_ANTIGOS);
 
-    // Documentos: Pedidos e Meus envios
-    await page.goto(`/empresas/${alfa.id}/documentos?aba=pedidos`);
-    await expect(page.getByTestId('pedido-escritorio').filter({ hasText: 'Recibo de aluguel (roteiro 57)' })).toContainText('Complemento pedido');
-    expect(await page.getByTestId('secao-pedidos-escritorio').innerText()).not.toMatch(NOMES_ANTIGOS);
-    await page.getByTestId('aba-central-envios').click();
+    // Meus envios
+    await page.getByTestId('ver-meus-envios').click();
     await expect(cartao(page, 'Recibo de aluguel (roteiro 57)').getByTestId('situacao-envio')).toHaveText('Complemento pedido');
     await expect(cartao(page, 'Contrato de prestação de serviço (roteiro 57)').getByTestId('situacao-envio')).toHaveText('Aceito');
     for (const s of await page.getByTestId('situacao-envio').allInnerTexts()) expect(['Em análise', 'Aceito', 'Complemento pedido']).toContain(s.trim());
@@ -213,24 +203,21 @@ test.describe('Cliente — Meus envios por situação', () => {
     await print(page, '421-cliente-rotina-mesmos-nomes');
   });
 
-  test('continua igual: Financeiro não vê nem envia; empresa sem pedidos pelo portal mostra os envios, sem "Enviar documento"', async ({ page }) => {
-    // Financeiro: sem documento.visualizar — só as guias, sem a aba "Meus envios"
+  test('continua igual: Financeiro não vê nem envia; empresa sem pedidos pelo portal mostra os envios', async ({ page }) => {
+    // Financeiro: sem documento.visualizar — sem Meus envios
     await entrar(page, 'financeiro@alfa.local');
     const alfa = await empresaDaSessao(page.request, 'Empresa Alfa');
-    await page.goto(`/empresas/${alfa.id}/documentos?aba=envios&competencia=todas`);
-    await expect(page.getByTestId('central-so-disponibilizados')).toBeVisible();
-    await expect(page.getByTestId('aba-central-envios')).toHaveCount(0);
+    await page.goto(`/empresas/${alfa.id}/envios?competencia=todas`);
+    await expect(page.getByText('Seu acesso não inclui os documentos enviados por esta empresa')).toBeVisible();
     await expect(page.getByTestId('secao-meus-envios')).toHaveCount(0);
-    await expect(page.getByLabel('Competência').locator('option[value="todas"]')).toHaveCount(0);
     expect((await page.request.get(`/api/cliente/empresas/${alfa.id}/documentos`)).status()).toBe(403);
     await page.context().clearCookies();
 
-    // D263 — Construtora Lençóis (pedidos pelo portal desligados): a aba lista os envios, sem o "Enviar documento" do topo
+    // D263 — Construtora Lençóis (pedidos pelo portal desligados): a tela lista os envios
     await entrar(page, 'cliente4@cliente.local');
     const lencois = await empresaDaSessao(page.request, 'Construtora Lençóis');
-    await page.goto(`/empresas/${lencois.id}/documentos?aba=envios`);
+    await page.goto(`/empresas/${lencois.id}/envios`);
     await expect(page.getByTestId('secao-meus-envios')).toBeVisible();
-    await expect(page.getByTestId('botao-enviar-documento')).toHaveCount(0);
     await conferirGrupos(page, lencois.id);
   });
 
@@ -251,7 +238,7 @@ test.describe('Cliente — Meus envios por situação', () => {
     for (const c of competenciasBeta) expect((await page.request.get(`/api/cliente/empresas/${empresaBeta.id}/documentos?competencia=${c.chave}`)).status()).toBe(404);
 
     // Pela tela, o endereço da Beta não mostra envio nenhum
-    await page.goto(`/empresas/${empresaBeta.id}/documentos?aba=envios&competencia=todas`);
+    await page.goto(`/empresas/${empresaBeta.id}/envios?competencia=todas`);
     await expect(page.getByText(/Seu acesso não inclui|Empresa não encontrada/).first()).toBeVisible();
     await expect(page.getByTestId('meu-envio')).toHaveCount(0);
     await expect(page.locator('main')).not.toContainText(tituloBeta);
@@ -259,7 +246,7 @@ test.describe('Cliente — Meus envios por situação', () => {
     // Na Alfa, com "Todas": exatamente os envios da Alfa
     let total = 0;
     for (const c of (await central(page.request, alfa.id)).competencias) total += enviosDe(await central(page.request, alfa.id, c.chave)).length;
-    await page.goto(`/empresas/${alfa.id}/documentos?aba=envios&competencia=todas`);
+    await page.goto(`/empresas/${alfa.id}/envios?competencia=todas`);
     await expect(page.getByTestId('resumo-meus-envios')).toContainText('Todas as competências');
     await expect(page.getByTestId('meu-envio')).toHaveCount(total);
     await expect(page.locator('main')).not.toContainText(tituloBeta);
@@ -278,8 +265,8 @@ test.describe('Cliente — Meus envios por situação', () => {
         expect(await page.evaluate(MEDIR), onde).toEqual({ rolagemDaPagina: 0, alvosPequenos: [], cartoesForaDaLargura: [] });
       };
 
-      for (const endereco of ['?aba=envios', '?aba=envios&competencia=todas']) {
-        await page.goto(`/empresas/${alfa.id}/documentos${endereco}`);
+      for (const endereco of ['', '?competencia=todas']) {
+        await page.goto(`/empresas/${alfa.id}/envios${endereco}`);
         await expect(page.getByTestId('meu-envio').first()).toBeVisible();
         // Abre as versões anteriores e a área de envio de um cartão, para medir também o que fica recolhido
         await page.evaluate(`document.querySelectorAll('[data-testid="versoes-anteriores"]').forEach((d) => { d.open = true })`);
@@ -292,7 +279,7 @@ test.describe('Cliente — Meus envios por situação', () => {
       await expect(comEnvio.getByTestId('area-reenvio')).toBeVisible();
       await medir('Enviar novamente aberto');
       if (largura === 390) {
-        await page.goto(`/empresas/${alfa.id}/documentos?aba=envios`);
+        await page.goto(`/empresas/${alfa.id}/envios`);
         await expect(page.getByTestId('meu-envio').first()).toBeVisible();
         await print(page, '420-cliente-meus-envios-celular-390');
       }

@@ -2,7 +2,6 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { prisma } from '../src/lib/prisma';
 import { hoje, somarDias } from '../src/lib/datas';
 import { garantirCatalogoPadrao } from '../src/modules/rotinas/catalogo';
-import { sincronizarDivergencias } from '../src/modules/divergencias/divergencias.service';
 import { alertarGuiasVencidas } from '../src/modules/pagamentos/pagamentos.service';
 import { MENSAGEM_GUIA_VENCIDA } from '../../shared/dominio';
 import { ClienteHttp, PDF, criarEmpresa, criarUsuario, limparBanco, logar, vincular } from './helpers';
@@ -80,7 +79,7 @@ describe('Pagamento de guias e guia vencida', () => {
     expect(d.body.pagamentos).toHaveLength(1);
     const e = d.body.rotinas[0].entregas[0];
     expect(e).toMatchObject({ vencida: false, bloqueio: null, substituida: false });
-    expect(e.pagamento).toMatchObject({ status: 'NAO_INFORMADO', podeInformar: true, podeAnexar: false, podePedirNovaGuia: false });
+    expect(e.pagamento).toMatchObject({ status: 'NAO_INFORMADO', podeInformar: true, podeAnexar: false });
     expect((await respAlfa.get(`/api/cliente/empresas/${alfa.id}/arquivos/${arquivoGuiaAlfa}`)).status).toBe(200);
     // Administrativo: não vê guias nem pagamentos e não informa pagamento
     const dAdm = await admAlfa.get(`/api/cliente/empresas/${alfa.id}/dashboard`);
@@ -157,7 +156,7 @@ describe('Pagamento de guias e guia vencida', () => {
     expect(det.body.entregas[0].pagamento).toMatchObject({ status: 'NAO_INFORMADO', recusaMotivo: 'O pagamento não consta no extrato do e-CAC.', podeInformar: true });
   });
 
-  it('guia VENCIDA sem pagamento: download bloqueado no servidor (422 GUIA_VENCIDA); a equipe baixa; divergência e alerta único', async () => {
+  it('guia VENCIDA sem pagamento: download bloqueado no servidor (422 GUIA_VENCIDA); a equipe baixa; alerta único', async () => {
     await prisma.entrega.update({ where: { id: guiaBeta }, data: { vencimento: somarDias(hoje(), -1) } });
     const r = await respBeta.get(`/api/cliente/empresas/${beta.id}/arquivos/${arquivoGuiaBeta}`);
     expect(r.status).toBe(422);
@@ -170,12 +169,28 @@ describe('Pagamento de guias e guia vencida', () => {
 
     const d = await respBeta.get(`/api/cliente/empresas/${beta.id}/dashboard`);
     expect(d.body.resumo).toMatchObject({ pagamentosPendentes: 0, guiasVencidas: 1 });
-    expect(d.body.pagamentos[0]).toMatchObject({ vencida: true, bloqueio: { codigo: 'GUIA_VENCIDA' } });
-    expect(d.body.pagamentos[0].pagamento.podePedirNovaGuia).toBe(true);
-
-    await sincronizarDivergencias();
-    const div = await prisma.divergencia.findFirstOrThrow({ where: { rotinaCompetenciaId: rotinaBeta, tipo: 'PAGAMENTO_NAO_INFORMADO', status: 'ABERTA' } });
-    expect(div).toMatchObject({ gravidade: 'ATENCAO', referencia: guiaBeta });
+    // D520 — some da página do cliente (guias a pagar, rotina, disponibilizados e calendário): fica só o aviso, sem valor nem arquivo
+    expect(d.body.pagamentos).toEqual([]);
+    expect(d.body.rotinas[0].entregas).toEqual([]);
+    expect(d.body.rotinas[0].etapaCliente).toMatchObject({ etapa: 'ESCRITORIO_TRABALHANDO', dependeDeVoce: false });
+    const aviso = { id: guiaBeta, titulo: 'DAS 11/2026', podeInformar: true, vencimento: somarDias(hoje(), -1).toISOString(), rotina: { id: rotinaBeta } };
+    expect(d.body.guiasVencidas).toHaveLength(1);
+    expect(d.body.guiasVencidas[0]).toMatchObject(aviso);
+    expect(JSON.stringify(d.body)).not.toContain(arquivoGuiaBeta);
+    const detalhe = (await respBeta.get(`/api/cliente/empresas/${beta.id}/rotinas/${rotinaBeta}`)).body;
+    expect(detalhe.entregas).toEqual([]);
+    expect(detalhe.guiasVencidas[0]).toMatchObject(aviso);
+    const docs = (await respBeta.get(`/api/cliente/empresas/${beta.id}/documentos/disponibilizados?competencia=2026-11`)).body;
+    expect(docs.entregas).toEqual([]);
+    expect(docs.guiasVencidas[0]).toMatchObject(aviso);
+    const ontem = iso(somarDias(hoje(), -1));
+    expect(JSON.stringify((await respBeta.get(`/api/cliente/empresas/${beta.id}/calendario?de=${ontem}&ate=${ontem}`)).body)).not.toContain(guiaBeta);
+    expect((await respBeta.post(`/api/cliente/empresas/${beta.id}/entregas/${guiaBeta}/confirmar`)).status).toBe(404);
+    // ... e volta para o fiscal dela, e só para ele
+    const paraReenviar = async (c: ClienteHttp) => (await c.get('/api/interno/minha-carteira')).body.guiasVencidas.itens.map((g: { id: string }) => g.id);
+    expect(await paraReenviar(bruno)).toEqual([guiaBeta]);
+    expect(await paraReenviar(ana)).toEqual([]);
+    expect((await bruno.get('/api/interno/pendencias-menu')).body.guiasVencidas).toBe(1);
 
     expect(await alertarGuiasVencidas()).toBe(1);
     expect(await alertarGuiasVencidas()).toBe(0); // uma única vez por guia
@@ -188,8 +203,6 @@ describe('Pagamento de guias e guia vencida', () => {
     expect((await respAlfa.get(`/api/cliente/empresas/${alfa.id}/arquivos/${arquivoGuiaAlfa}`)).status).toBe(200);
     const det = await respAlfa.get(`/api/cliente/empresas/${alfa.id}/rotinas/${rotinaAlfa}`);
     expect(det.body.entregas[0]).toMatchObject({ vencida: true, bloqueio: null, pagamento: { status: 'CONFIRMADO' } });
-    await sincronizarDivergencias();
-    expect(await prisma.divergencia.count({ where: { rotinaCompetenciaId: rotinaAlfa, tipo: 'PAGAMENTO_NAO_INFORMADO' } })).toBe(0);
   });
 
   it('"Solicitar nova guia": só para guia vencida; um pedido aberto por guia; notifica o fiscal; isolamento', async () => {
@@ -211,14 +224,24 @@ describe('Pagamento de guias e guia vencida', () => {
     expect(de2.body.jaExistia).toBe(true);
     expect(await prisma.pedidoCliente.count({ where: { entregaId: guiaBeta } })).toBe(1);
     expect(await prisma.notificacao.count({ where: { tipo: 'PEDIDO_NOVA_GUIA', usuarioId: ids.bruno } })).toBe(1);
-    const det = await respBeta.get(`/api/cliente/empresas/${beta.id}/rotinas/${rotinaBeta}`);
-    expect(det.body.entregas[0].pagamento.pedidoNovaGuiaEm).not.toBeNull();
 
     // Pedidos na visão da equipe: Bruno vê; Ana não (D252: nem desmarcando a carteira) e o encerrar responde 404
     expect((await bruno.get('/api/interno/pedidos-cliente')).body).toHaveLength(1);
     expect((await ana.get('/api/interno/pedidos-cliente?minhaCarteira=true')).body).toHaveLength(0);
     expect((await ana.get('/api/interno/pedidos-cliente?minhaCarteira=false')).body).toHaveLength(0);
     expect((await ana.post(`/api/interno/pedidos-cliente/${p.body.pedido.id}/encerrar`, { resposta: 'Não é da minha carteira' })).status).toBe(404);
+  });
+
+  it('D520 — no lugar da vencida, a nova precisa de um vencimento que ainda não passou', async () => {
+    const enviar = (campos: Record<string, string>) => bruno.upload(`/api/interno/rotinas/${rotinaBeta}/entregas`, { nome: 'guia-juros.pdf', conteudo: PDF }, { tipo: 'GUIA', titulo: 'DAS 11/2026', substituiEntregaId: guiaBeta, ...campos });
+    const antes = await prisma.entrega.count({ where: { rotinaCompetenciaId: rotinaBeta } });
+    for (const campos of [{}, { vencimento: iso(somarDias(hoje(), -1)) }]) {
+      const r = await enviar(campos as Record<string, string>);
+      expect(r.status).toBe(422);
+      expect(r.body.codigo).toBe('NOVO_VENCIMENTO');
+    }
+    expect(await prisma.entrega.count({ where: { rotinaCompetenciaId: rotinaBeta } })).toBe(antes); // nada pela metade
+    expect((await prisma.entrega.findUniqueOrThrow({ where: { id: guiaBeta } })).substituidaEm).toBeNull();
   });
 
   it('nova guia na mesma rotina SUBSTITUI a anterior: histórico preservado, pedido atendido, guia antiga bloqueada', async () => {
@@ -236,15 +259,26 @@ describe('Pagamento de guias e guia vencida', () => {
     expect((await respBeta.get(`/api/cliente/empresas/${beta.id}/arquivos/${arquivoNovo.id}`)).status).toBe(200);
 
     const det = await respBeta.get(`/api/cliente/empresas/${beta.id}/rotinas/${rotinaBeta}`);
-    expect(det.body.entregas.map((e: { titulo: string; substituida: boolean }) => [e.titulo, e.substituida])).toEqual([
-      ['DAS 11/2026 (atualizada)', false],
-      ['DAS 11/2026', true],
-    ]);
-    expect(det.body.entregas[1].pagamento.podeInformar).toBe(false);
+    expect(det.body.entregas.map((e: { titulo: string; substituida: boolean }) => [e.titulo, e.substituida])).toEqual([['DAS 11/2026 (atualizada)', false]]); // a vencida não volta (D520)
+    expect(det.body.guiasVencidas).toEqual([]);
     const d = await respBeta.get(`/api/cliente/empresas/${beta.id}/dashboard`);
     expect(d.body.resumo).toMatchObject({ pagamentosPendentes: 1, guiasVencidas: 0 });
-    // Divergência da guia antiga resolvida automaticamente
-    expect(await prisma.divergencia.count({ where: { rotinaCompetenciaId: rotinaBeta, tipo: 'PAGAMENTO_NAO_INFORMADO', status: 'ABERTA' } })).toBe(0);
+    // D520 — o ciclo se repete: a nova também vence sem pagamento e volta para o fiscal, com outro aviso
+    await prisma.entrega.update({ where: { id: nova.body.id }, data: { vencimento: somarDias(hoje(), -1) } });
+    expect((await bruno.get('/api/interno/minha-carteira')).body.guiasVencidas.itens.map((g: { id: string }) => g.id)).toEqual([nova.body.id]);
+    expect((await respBeta.get(`/api/cliente/empresas/${beta.id}/rotinas/${rotinaBeta}`)).body).toMatchObject({ entregas: [], guiasVencidas: [{ id: nova.body.id }] });
+    expect(await alertarGuiasVencidas()).toBe(1);
+    // Quem já tinha pago manda o comprovante: ele chega para a baixa, e a guia volta como paga
+    const paga = await respBeta.upload(`/api/cliente/empresas/${beta.id}/entregas/${nova.body.id}/pagamento`, { nome: 'pago.pdf', conteudo: Buffer.concat([PDF, Buffer.from('nova')]) }, { dataPagamento: iso(somarDias(hoje(), -1)) });
+    expect(paga.status, JSON.stringify(paga.body)).toBe(200);
+    const doBruno = (await bruno.get('/api/interno/minha-carteira')).body;
+    expect(doBruno.guiasVencidas.total).toBe(0);
+    expect(doBruno.comprovantesParaBaixa.itens[0]).toMatchObject({ id: nova.body.id, comprovantes: [{ nome: 'pago.pdf' }] });
+    expect((await ana.get('/api/interno/minha-carteira')).body.comprovantesParaBaixa.itens.map((g: { id: string }) => g.id)).not.toContain(nova.body.id);
+    expect((await respBeta.get(`/api/cliente/empresas/${beta.id}/rotinas/${rotinaBeta}`)).body.entregas[0]).toMatchObject({ id: nova.body.id, bloqueio: null });
+    // Comprovante recusado: volta a vencida sem pagamento
+    expect((await bruno.post(`/api/interno/entregas/${nova.body.id}/pagamento/recusar`, { motivo: 'Comprovante de outra guia.' })).status).toBe(200);
+    expect((await respBeta.get(`/api/cliente/empresas/${beta.id}/rotinas/${rotinaBeta}`)).body.guiasVencidas[0].recusaMotivo).toBe('Comprovante de outra guia.');
     // Substituir guia de OUTRA rotina é recusado
     const cruzada = await ana.upload(`/api/interno/rotinas/${rotinaAlfa}/entregas`, { nome: 'g.pdf', conteudo: PDF }, { tipo: 'GUIA', titulo: 'X', substituiEntregaId: nova.body.id });
     expect(cruzada.status).toBe(400);
@@ -257,12 +291,10 @@ describe('Pagamento de guias e guia vencida', () => {
     expect((await respBeta.get(`/api/cliente/empresas/${beta.id}/arquivos/${arquivoGuiaBeta}`)).status).toBe(422);
   });
 
-  it('guia anterior ao controle de pagamento (controlePagamento = false): nunca bloqueia nem gera divergência', async () => {
+  it('guia anterior ao controle de pagamento (controlePagamento = false): nunca bloqueia', async () => {
     // Volta a guia da Beta a ser a válida (o teste anterior a deixou substituída), só para este cenário
     await prisma.entrega.update({ where: { id: guiaBeta }, data: { controlePagamento: false, substituidaEm: null, substituidaPorId: null } });
     expect((await respBeta.get(`/api/cliente/empresas/${beta.id}/arquivos/${arquivoGuiaBeta}`)).status).toBe(200);
-    await sincronizarDivergencias();
-    expect(await prisma.divergencia.count({ where: { rotinaCompetenciaId: rotinaBeta, tipo: 'PAGAMENTO_NAO_INFORMADO', status: 'ABERTA' } })).toBe(0);
     const d = await respBeta.get(`/api/cliente/empresas/${beta.id}/dashboard`);
     expect(d.body.resumo).toMatchObject({ pagamentosPendentes: 0, guiasVencidas: 0 });
   });

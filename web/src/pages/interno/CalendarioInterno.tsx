@@ -80,7 +80,7 @@ export function CalendarioInterno() {
             ? 'O que ainda está pendente. Toque num evento para abrir a rotina.'
             : veTudo
               ? 'O que ainda está pendente. Clique num dia para ver tudo o que há nele.'
-              : 'Prazos internos, datas recomendadas de entrega e vencimentos fiscais da carteira, com a etapa real de cada item. Clique num dia para ver tudo o que há nele. O que já tem guia disponível não aparece.'
+              : 'O que ainda está pendente na carteira. Clique num dia para ver tudo o que há nele.'
         }
       />
       {celular && <FiltrosEmUso filtros={filtrosEmUso} limparTodos={() => definir({ responsavelId: '', minhaCarteira: '' })} />}
@@ -90,7 +90,7 @@ export function CalendarioInterno() {
         <Calendario
           ano={m.ano}
           mes={m.mes}
-          eventos={data ?? []}
+          eventos={semDataRepetida(data ?? [])}
           carregando={isFetching}
           aoMover={m.mover}
           aoHoje={m.hoje}
@@ -102,4 +102,10 @@ export function CalendarioInterno() {
       )}
     </>
   );
+}
+
+/** D521 — a data recomendada da regra geral, no mesmo dia do prazo interno da mesma rotina, não diz nada de novo. */
+function semDataRepetida(eventos: EventoCalendario[]): EventoCalendario[] {
+  const prazos = new Set(eventos.filter((e) => e.tipo === 'PRAZO_INTERNO').map((e) => `${e.rotinaId} ${e.data}`));
+  return eventos.filter((e) => e.tipo !== 'DATA_RECOMENDADA' || e.origem === 'PREFERENCIA' || !prazos.has(`${e.rotinaId} ${e.data}`));
 }

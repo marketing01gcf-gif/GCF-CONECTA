@@ -81,7 +81,7 @@ function Etiquetas({ item, comNovaVersao }: { item: ItemFila; comNovaVersao?: bo
   return (
     <>
       {lista.map((e) => (
-        <Badge key={e.texto} cor={e.cor} redondo>
+        <Badge key={e.texto} cor={e.cor}>
           {e.texto}
         </Badge>
       ))}
@@ -306,7 +306,7 @@ export function FilaDocumentos() {
                 <li key={i.id}>
                   <button type="button" onClick={() => escolher(i.id)} aria-current={atual?.id === i.id && (telaLarga || aberto) ? 'true' : undefined} className="cartao-fila" data-testid="item-fila" data-id={i.id}>
                     <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
-                      <span className="font-bold text-texto" data-testid="titulo-item-fila">
+                      <span className="font-semibold text-texto" data-testid="titulo-item-fila">
                         {i.titulo}
                       </span>
                       <Etiquetas item={i} />
@@ -411,13 +411,13 @@ function PainelAnalise({ item, telaCheia, aoFechar }: { item: ItemFila; telaChei
           </button>
         )}
         <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
-          <h2 id={idTitulo} className="min-w-0 text-lg leading-snug font-bold break-words text-texto">
+          <h2 id={idTitulo} className="min-w-0 text-lg leading-snug font-medium break-words text-texto">
             {item.titulo}
           </h2>
           <span className="flex flex-wrap items-center gap-1.5">
             {/* A situação do DOCUMENTO (não a da rotina) */}
             <span data-testid="situacao-documento">
-              <Badge cor={novaVersao ? 'azul' : 'indigo'} redondo>
+              <Badge cor={novaVersao ? 'azul' : 'indigo'}>
                 {novaVersao ? 'Nova versão' : 'Em análise'}
               </Badge>
             </span>

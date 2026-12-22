@@ -77,7 +77,7 @@ for (const [quem, email, numero] of [
     await soAFila();
     await expect(page).toHaveURL(/\/interno\/documentos$/);
     await page.goBack();
-    await expect(page).toHaveURL(/\/interno\/painel/);
+    await expect(page).toHaveURL(/\/interno\/(painel|minha-carteira)/); // para o Fiscal, o Painel abre em Minhas atividades (D515)
 
     // Com outros filtros no link, eles continuam valendo
     await page.goto('/interno/documentos?aba=tributacao&regime=MEI');

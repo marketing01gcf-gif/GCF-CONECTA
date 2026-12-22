@@ -55,6 +55,18 @@ export type PerfilExterno = (typeof PERFIS_EXTERNOS)[number];
 export const STATUS_USUARIO = ['ATIVO', 'BLOQUEADO', 'REVOGADO'] as const;
 export type StatusUsuario = (typeof STATUS_USUARIO)[number];
 
+/** D517 — quantas coisas pedem atenção em cada tela do menu da equipe. */
+export interface PendenciasDoMenu {
+  atrasadas: number;
+  /** D520 — guias que venceram sem pagamento e voltaram para o fiscal reenviar */
+  guiasVencidas: number;
+  /** D520 — comprovantes recebidos, à espera da baixa */
+  comprovantes: number;
+  conferencia: number;
+  documentos: number;
+  acessos: number;
+}
+
 export const STATUS_VINCULO = ['SOLICITADO', 'APROVADO', 'RECUSADO', 'REVOGADO'] as const;
 export type StatusVinculo = (typeof STATUS_VINCULO)[number];
 
@@ -97,7 +109,8 @@ export const STATUS_CONCLUIDOS: readonly StatusRotina[] = ['DISPONIVEL', 'RECEBI
 export const STATUS_SOLICITACAO = ['PENDENTE', 'EM_ANALISE', 'ACEITO', 'COMPLEMENTO_SOLICITADO'] as const;
 export type StatusSolicitacao = (typeof STATUS_SOLICITACAO)[number];
 
-export const TIPOS_ENTREGA = ['GUIA', 'CALCULO', 'RECIBO', 'RELATORIO', 'OUTRO'] as const;
+/** EXTRATO, DECLARACAO e TERMO: D408 (documentos da apuração) */
+export const TIPOS_ENTREGA = ['GUIA', 'EXTRATO', 'RECIBO', 'DECLARACAO', 'TERMO', 'CALCULO', 'RELATORIO', 'OUTRO'] as const;
 export type TipoEntrega = (typeof TIPOS_ENTREGA)[number];
 
 export const PERIODICIDADES = ['MENSAL', 'TRIMESTRAL', 'ANUAL'] as const;
@@ -129,7 +142,7 @@ export const ROTULO_EVIDENCIA: Record<Evidencia, string> = {
   NAO_LOCALIZADA: 'Não localizado',
   EM_CONFERENCIA: 'Em conferência',
   IDENTIFICADA: 'Identificado',
-  DIVERGENTE: 'Divergente',
+  DIVERGENTE: 'Não confere',
 };
 
 // ─────────────── Pagamento de guias ───────────────
@@ -160,25 +173,7 @@ export function rotuloPagamento(status: string | null | undefined, vencida?: boo
 
 /** Mensagem exibida ao cliente quando a guia venceu sem pagamento informado (download bloqueado). */
 export const MENSAGEM_GUIA_VENCIDA =
-  'Guia vencida — Atenção. Esta guia ultrapassou a data de vencimento e não deve mais ser utilizada. Solicite ao escritório uma nova guia atualizada.';
-
-// ─────────────── Divergências (motor de verificação independente) ───────────────
-
-export const TIPOS_DIVERGENCIA = ['CONCLUIDO_SEM_EVIDENCIA', 'EVIDENCIA_SEM_CONCLUSAO', 'DOCUMENTO_INCOMPATIVEL', 'ENTREGA_ATRASADA', 'PAGAMENTO_NAO_INFORMADO'] as const;
-export type TipoDivergencia = (typeof TIPOS_DIVERGENCIA)[number];
-
-export const GRAVIDADES = ['CRITICA', 'ATENCAO', 'INFORMATIVA'] as const;
-export type Gravidade = (typeof GRAVIDADES)[number];
-
-export const ROTULO_TIPO_DIVERGENCIA: Record<TipoDivergencia, string> = {
-  CONCLUIDO_SEM_EVIDENCIA: 'Concluído sem evidência',
-  EVIDENCIA_SEM_CONCLUSAO: 'Evidência sem conclusão no gestor atual',
-  DOCUMENTO_INCOMPATIVEL: 'Documento incompatível',
-  ENTREGA_ATRASADA: 'Entrega atrasada',
-  PAGAMENTO_NAO_INFORMADO: 'Pagamento não informado',
-};
-
-export const ROTULO_GRAVIDADE: Record<Gravidade, string> = { CRITICA: 'Crítica', ATENCAO: 'Atenção', INFORMATIVA: 'Informativa' };
+  'Esta guia venceu e não deve mais ser usada. O escritório vai enviar outra, com juros e novo vencimento.';
 
 // ─────────────── Área de conferência ───────────────
 
@@ -301,8 +296,11 @@ export const ROTULO_SITUACAO_DOCUMENTO_CLIENTE: Record<StatusSolicitacao, string
 
 export const ROTULO_TIPO_ENTREGA: Record<TipoEntrega, string> = {
   GUIA: 'Guia',
-  CALCULO: 'Cálculo',
+  EXTRATO: 'Extrato',
   RECIBO: 'Recibo',
+  DECLARACAO: 'Declaração',
+  TERMO: 'Termo de parcelamento',
+  CALCULO: 'Cálculo',
   RELATORIO: 'Relatório',
   OUTRO: 'Outro',
 };
@@ -420,7 +418,7 @@ export interface AlertaVencimento {
  * Categorias da reconciliação, NA ORDEM DE PRECEDÊNCIA: cada empresa esperada entra em uma só,
  * a primeira que se aplica. "Não classificadas" é a sobra — o que não fecha a soma.
  */
-export const CATEGORIAS_RECONCILIACAO = ['DIVERGENCIA', 'AGUARDANDO_DOCUMENTO', 'IDENTIFICADO', 'SEM_EVIDENCIA', 'NAO_CLASSIFICADA'] as const;
+export const CATEGORIAS_RECONCILIACAO = ['AGUARDANDO_DOCUMENTO', 'IDENTIFICADO', 'SEM_EVIDENCIA', 'NAO_CLASSIFICADA'] as const;
 export type CategoriaReconciliacao = (typeof CATEGORIAS_RECONCILIACAO)[number];
 /** Filtro do painel aberto pela reconciliação: uma categoria ou todas as empresas esperadas. */
 export const FILTROS_RECONCILIACAO = ['ESPERADAS', ...CATEGORIAS_RECONCILIACAO] as const;
@@ -428,7 +426,6 @@ export type FiltroReconciliacao = (typeof FILTROS_RECONCILIACAO)[number];
 
 export const ROTULO_RECONCILIACAO: Record<FiltroReconciliacao, string> = {
   ESPERADAS: 'Empresas esperadas',
-  DIVERGENCIA: 'Divergências',
   AGUARDANDO_DOCUMENTO: 'Aguardando documento',
   IDENTIFICADO: 'Documentos identificados',
   SEM_EVIDENCIA: 'Sem evidência de apuração',
@@ -437,7 +434,6 @@ export const ROTULO_RECONCILIACAO: Record<FiltroReconciliacao, string> = {
 
 export const DESCRICAO_RECONCILIACAO: Record<FiltroReconciliacao, string> = {
   ESPERADAS: 'Empresas ativas com a rotina na competência.',
-  DIVERGENCIA: 'Rotina com divergência aberta.',
   AGUARDANDO_DOCUMENTO: 'Rotina aguardando o cliente ou com documento obrigatório do cliente pendente.',
   IDENTIFICADO: 'Documento da apuração identificado (evidência).',
   SEM_EVIDENCIA: 'Documento não localizado e nenhum documento do cliente pendente.',
@@ -450,15 +446,12 @@ export const TIPO_ROTINA_RECONCILIACAO_PADRAO = 'SIMPLES_DAS';
 export interface RotinaReconciliacao {
   status: string;
   evidencia: string;
-  /** Divergências abertas da rotina */
-  divergenciasAbertas: number;
   /** Documentos obrigatórios do cliente pendentes (pendente ou complemento solicitado) */
   documentosPendentes: number;
 }
 
-/** Categoria de UMA rotina, pela precedência: divergência > aguardando documento > identificado > sem evidência. */
+/** Categoria de UMA rotina, pela precedência: aguardando documento > identificado > sem evidência. */
 export function classificarRotinaReconciliacao(r: RotinaReconciliacao): CategoriaReconciliacao {
-  if (r.divergenciasAbertas > 0) return 'DIVERGENCIA';
   if (r.status === 'AGUARDANDO_CLIENTE' || r.documentosPendentes > 0) return 'AGUARDANDO_DOCUMENTO';
   if (r.evidencia === 'IDENTIFICADA') return 'IDENTIFICADO';
   if (r.evidencia === 'NAO_LOCALIZADA') return 'SEM_EVIDENCIA';
@@ -475,7 +468,7 @@ export function classificarEmpresaReconciliacao(categorias: readonly CategoriaRe
 /** Por que a rotina ficou fora das regras (lista de "Não classificadas"). */
 export function motivoNaoClassificada(r: RotinaReconciliacao): string {
   if (r.evidencia === 'EM_CONFERENCIA') return 'Documento na área de conferência, ainda não identificado.';
-  if (r.evidencia === 'DIVERGENTE') return 'Documento divergente sem divergência aberta: confira a área de conferência.';
+  if (r.evidencia === 'DIVERGENTE') return 'Documento que não confere com a rotina: veja a área de conferência.';
   return `Documento "${ROTULO_EVIDENCIA[r.evidencia as Evidencia] ?? r.evidencia}" fora das regras da reconciliação.`;
 }
 

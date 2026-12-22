@@ -3,7 +3,8 @@ import { abrirFiltros, abrirGuiasParaPagar, abrirVerMais, apiComo, entrar, print
 
 /**
  * D356 — prazo do comprovante: até 5 dias corridos depois do vencimento da guia. O cliente lê "Envie o comprovante até
- * DD/MM"; depois do prazo, "Comprovante atrasado" para ele, para o Fiscal e para a Gestora (só consulta). O número de cada
+ * DD/MM"; depois do prazo, "Comprovante atrasado" para o Fiscal e para a Gestora (só consulta). Desde a D520, a guia que venceu
+ * sem pagamento sai da página do cliente. O número de cada
  * tela é o total da lista que ela abre no Painel. Dados SINTÉTICOS do seed, escolhidos pela API, porque os roteiros
  * anteriores mexem no banco do e2e. Prints a partir do 439. (O lembrete diário está no vitest prazoComprovante.)
  */
@@ -31,6 +32,8 @@ interface GuiaDoCliente {
   pagamento: { podeInformar: boolean; prazoComprovante: string | null; comprovanteAtrasado: boolean };
 }
 
+type GuiaVencida = { id: string; titulo: string; podeInformar: boolean };
+
 const CLIENTE_DO_GRUPO = 'grupo@cliente.local';
 
 /** Rotinas com comprovante atrasado das empresas que o Administrador do grupo (cliente) vê, com as guias de cada uma. */
@@ -39,10 +42,10 @@ async function atrasadasDoCliente(page: Page) {
   const { operacao } = (await (await gestor.get('/api/interno/visao-geral')).json()) as { operacao: { comprovantesAtrasados: Atrasado[] } };
   await gestor.dispose();
   const me = (await (await page.request.get('/api/auth/me')).json()) as { empresas: { id: string }[] };
-  const lista: { item: Atrasado; guias: GuiaDoCliente[] }[] = [];
+  const lista: { item: Atrasado; guias: GuiaVencida[] }[] = [];
   for (const item of operacao.comprovantesAtrasados.filter((r) => me.empresas.some((e) => e.id === r.empresa.id))) {
-    const r = (await (await page.request.get(`/api/cliente/empresas/${item.empresa.id}/rotinas/${item.id}`)).json()) as { entregas: GuiaDoCliente[] };
-    lista.push({ item, guias: r.entregas.filter((e) => e.pagamento?.comprovanteAtrasado) });
+    const r = (await (await page.request.get(`/api/cliente/empresas/${item.empresa.id}/rotinas/${item.id}`)).json()) as { guiasVencidas: GuiaVencida[] };
+    lista.push({ item, guias: r.guiasVencidas.filter((g) => item.guias.includes(g.titulo)) });
   }
   return lista;
 }
@@ -65,42 +68,30 @@ test('D356: o cliente vê até quando enviar o comprovante, em "Guias para pagar
   await print(page, '439-cliente-prazo-do-comprovante-390');
 });
 
-test('D356: depois do prazo, o cliente vê "Comprovante atrasado" na guia da rotina', async ({ page }) => {
+test('D356: depois do prazo, a guia já não está com o cliente (D520); fica o aviso de que vem outra', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 900 });
   await entrar(page, CLIENTE_DO_GRUPO);
-  const [alvo] = await atrasadasDoCliente(page);
+  const alvo = (await atrasadasDoCliente(page)).find((r) => r.guias.length > 0)!;
   expect(alvo, 'o seed tem guia do grupo com o comprovante atrasado').toBeTruthy();
-  expect(alvo.guias.map((g) => g.titulo).sort()).toEqual([...alvo.item.guias].sort());
   await page.goto(`/empresas/${alvo.item.empresa.id}/rotinas/${alvo.item.id}`);
-  const prazo = page.getByTestId('prazo-comprovante').first();
-  await expect(prazo).toContainText('Comprovante atrasado');
-  await expect(prazo).toContainText(/O prazo era \d{2}\/\d{2}/);
-  await prazo.scrollIntoViewIfNeeded();
-  await print(page, '440-cliente-comprovante-atrasado');
+  const aviso = page.getByTestId('guia-vencida-cliente').filter({ hasText: alvo.guias[0].titulo });
+  await expect(aviso).toContainText('O escritório vai enviar outra guia');
+  await expect(page.getByTestId('prazo-comprovante').filter({ hasText: 'Comprovante atrasado' })).toHaveCount(0);
+  await print(page, '440-cliente-guia-vencida-na-rotina');
 });
 
-test('D356: Fiscal — a gaveta "Comprovantes atrasados" abre o Painel com o mesmo número, só da carteira dele', async ({ page }) => {
+test('D356: Fiscal — o filtro "Comprovante atrasado" da lista, só com a carteira dele', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 900 });
   await entrar(page, 'fiscal1@gcf.local');
-  await page.goto('/interno/minha-carteira');
-  const { comprovantesAtrasados } = (await (await page.request.get('/api/interno/minha-carteira')).json()) as { comprovantesAtrasados: { total: number; itens: Atrasado[] } };
-  expect(comprovantesAtrasados.total, 'o seed tem comprovante atrasado na carteira da Ana').toBeGreaterThan(0);
-  const gaveta = page.getByTestId('gaveta-comprovantes');
-  await expect(gaveta).toHaveText(`Comprovantes atrasados (${comprovantesAtrasados.total})`);
-  if ((await gaveta.getAttribute('aria-expanded')) !== 'true') await gaveta.click();
-  await expect(page.getByTestId('carteira-comprovantes').getByRole('listitem').first()).toContainText('O cliente tinha até');
-  await print(page, '441-fiscal-comprovantes-atrasados');
-  await page.getByTestId('gaveta-painel-comprovantes').getByRole('link', { name: 'Ver todos no Painel' }).click();
-  await expect(page).toHaveURL(/competencia=todas&minhaCarteira=true&comprovanteAtrasado=true/);
+  const { total, itens } = (await (await page.request.get('/api/interno/painel?competencia=todas&comprovanteAtrasado=true')).json()) as { total: number; itens: { id: string }[] };
+  expect(total, 'o seed tem comprovante atrasado na carteira da Ana').toBeGreaterThan(0);
+  await page.goto('/interno/minha-carteira?competencia=todas&comprovanteAtrasado=true');
   await expect(page.getByTestId('filtro-em-uso').filter({ hasText: 'Comprovante atrasado' })).toBeVisible();
-  await totalDeRotinas(page, comprovantesAtrasados.total);
-  // O filtro também está em "Filtros", com o mesmo número
-  await abrirFiltros(page);
-  await expect(page.getByTestId('filtro-comprovante-atrasado').getByRole('checkbox')).toBeChecked();
-  await expect(page.getByTestId('filtro-comprovante-atrasado')).toContainText(`Comprovante atrasado (${comprovantesAtrasados.total})`);
+  await totalDeRotinas(page, total);
+  await print(page, '441-fiscal-comprovantes-atrasados');
 
   // Na rotina, o bloco de pagamento diz o mesmo
-  await page.goto(`/interno/rotinas/${comprovantesAtrasados.itens[0].id}`);
+  await page.goto(`/interno/rotinas/${itens[0].id}`);
   await expect(page.getByTestId('pagamento-guia').getByTestId('prazo-comprovante').filter({ hasText: 'Comprovante atrasado' }).first()).toBeVisible();
 });
 
@@ -141,20 +132,21 @@ test('D356: Gestora — "Comprovantes atrasados" na Gestão, só consulta, com o
   await print(page, '443-painel-filtro-comprovante-390');
 });
 
-test('D356: o cliente envia o comprovante atrasado e a guia sai da lista', async ({ page }) => {
+test('D356: quem já tinha pago envia o comprovante pelo aviso, e a guia sai das atrasadas', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 900 });
   await entrar(page, CLIENTE_DO_GRUPO);
-  const alvo = (await atrasadasDoCliente(page)).find((r) => r.guias.some((g) => g.pagamento.podeInformar))!;
+  const alvo = (await atrasadasDoCliente(page)).find((r) => r.guias.some((g) => g.podeInformar))!;
   expect(alvo, 'o seed tem guia do grupo vencida sem pagamento informado').toBeTruthy();
-  const guia = alvo.guias.find((g) => g.pagamento.podeInformar)!;
+  const guia = alvo.guias.find((g) => g.podeInformar)!;
   await page.goto(`/empresas/${alvo.item.empresa.id}/rotinas/${alvo.item.id}`);
-  const cartao = page.locator('li').filter({ hasText: guia.titulo }).filter({ has: page.getByRole('button', { name: 'Informar pagamento' }) }).first();
-  await cartao.getByRole('button', { name: 'Informar pagamento' }).click();
+  const aviso = page.getByTestId('guia-vencida-cliente').filter({ hasText: guia.titulo }).first();
+  await aviso.getByRole('button', { name: 'Já paguei, enviar comprovante' }).click();
   const modal = page.getByRole('dialog', { name: 'Informar pagamento' });
   await modal.locator('input[type=file]').setInputFiles({ name: 'comprovante.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n% comprovante sintético do teste\n') });
   await modal.locator('footer').getByRole('button', { name: 'Informar pagamento' }).click();
   await expect(modal).toHaveCount(0);
-  await expect(page.getByTestId('prazo-comprovante').filter({ hasText: 'Comprovante atrasado' })).toHaveCount(alvo.guias.length - 1);
+  await expect(page.getByTestId('guia-vencida-cliente')).toHaveCount(alvo.guias.length - 1);
+  await expect(page.getByTestId('entrega-cliente').filter({ hasText: guia.titulo })).toContainText('Comprovante anexado');
   const depois = (await atrasadasDoCliente(page)).find((r) => r.item.id === alvo.item.id);
   expect(depois?.item.guias ?? []).not.toContain(guia.titulo);
 });

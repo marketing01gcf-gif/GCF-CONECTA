@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { abrirFichaEmpresa, abrirVerMais, entrar, print } from './apoio';
+import { abrirFichaEmpresa, abrirVerMais, apiComo, entrar, print } from './apoio';
 
 /**
  * 8.5 — Grupo dividido: as três saídas do alerta de conflito de responsabilidade.
@@ -108,5 +108,19 @@ test.describe.serial('8.5 — Grupo dividido: manter, reorganizar ou continuar m
       await expect(page.getByText(acao, { exact: true }).first()).toBeVisible();
     }
     await print(page, '166-grupo-dividido-auditoria');
+  });
+
+  // D606: trocar o fiscal da empresa leva as rotinas abertas. Os roteiros seguintes contam com a Ana trabalhando as rotinas do
+  // Alfa (antes, elas ficavam com ela mesmo depois da troca); por isso a Alfa volta para ela, com as rotinas
+  test('a Alfa volta para a Ana, com as rotinas abertas', async () => {
+    const admin = await apiComo('admin@gcf.local');
+    const { csrfToken } = (await (await admin.get('/api/auth/csrf')).json()) as { csrfToken: string };
+    const usuarios = (await (await admin.get('/api/interno/usuarios?porPagina=100')).json()) as { itens?: { id: string; email: string }[] } | { id: string; email: string }[];
+    const lista = Array.isArray(usuarios) ? usuarios : (usuarios.itens ?? []);
+    const ana = lista.find((u) => u.email === 'fiscal1@gcf.local')!;
+    const alfa = ((await (await admin.get('/api/interno/empresas?busca=Alfa&porPagina=5')).json()) as { itens: { id: string; razaoSocial: string }[] }).itens.find((e) => e.razaoSocial.startsWith('Empresa Alfa'))!;
+    const r = await admin.post('/api/interno/carteira/redistribuir', { headers: { 'X-CSRF-Token': csrfToken }, data: { empresaIds: [alfa.id], responsavelId: ana.id, confirmarDivisao: true, motivoDivisao: 'Roteiro 13: volta para a Ana' } });
+    expect(r.ok(), await r.text()).toBe(true);
+    await admin.dispose();
   });
 });

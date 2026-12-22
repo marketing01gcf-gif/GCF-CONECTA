@@ -33,8 +33,6 @@ export interface EventosDominio {
   /** Equipe conferiu, confirmou ou recusou a informação de pagamento */
   'pagamento.atualizado': { entregaId: string; rotinaId: string; empresaId: string; de: string; para: string };
   'pedido.novaGuia': { pedidoId: string; entregaId: string; rotinaId: string; empresaId: string };
-  'divergencia.aberta': { divergenciaId: string; rotinaId: string; empresaId: string; tipo: string; gravidade: string };
-  'divergencia.resolvida': { divergenciaId: string; rotinaId: string; empresaId: string; tipo: string; resolucao: 'MANUAL' | 'AUTOMATICA' };
 }
 
 export type NomeEvento = keyof EventosDominio;

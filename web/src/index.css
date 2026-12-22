@@ -1,134 +1,135 @@
 @import "tailwindcss";
 
 /*
- * Tema do portal — paleta azul (D326), nos dois temas. Substitui a do GCF Processos (D308).
- * Tudo sai de 4 azuis: #0D2A4A marinho (menu, títulos e texto forte), #43627F azul-aço (botão principal, links e item
- * ativo), #A4BAD2 azul-claro (bordas, divisórias, ícones e detalhes) e #DCE3ED azul-névoa (cabeçalho de tabela, hover e
- * áreas de apoio). Os tons do meio são misturas desses 4 entre si e com o branco; nenhuma outra cor entra, a não ser a
- * dos estados, sempre suave: vermelho, dourado (#FCA311, só em detalhe pequeno) e verde.
+ * Tema do portal — o mesmo visual do sistema de ponto do GCF (D523), nos dois temas. Substitui a paleta azul da D326.
+ * Fundo cinza bem claro, cartões brancos de borda fina, menu em tinta quase preta e um azul só (#0077B6) para o que se
+ * clica. Verde, amarelo e vermelho só dizem a situação. Títulos em DM Sans, leves e grandes; o resto em Inter.
  * As telas usam só estes tokens semânticos (bg-superficie, text-texto-secundario, border-borda, bg-destaque...).
  * Para ajustar a identidade visual, mude os valores aqui e rode `npm run contraste`: o script confere os pares de
  * texto (AA, 4,5:1) e de bordas de campo e marcadores (3:1) e falha se algum ficar abaixo.
- * Cada status tem cinco papéis: texto/ícone, fundo (bem claro), borda, faixa (ponto ou faixa fina) e sólido (só o
- * contador do sino, com texto branco). Nenhum status vira bloco de cor forte.
+ * Cada status tem cinco papéis: texto/ícone, fundo (bem claro), borda, faixa (ponto ou barra) e sólido (contador).
  * O bloco @theme é o tema ESCURO; o claro (padrão de quem nunca escolheu, D309) sobrepõe logo abaixo.
  */
 @theme {
-  --font-sans: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "DM Sans Variable", "DM Sans", "Inter Variable", system-ui, sans-serif;
 
   /* Planos: a página no marinho e os cartões um tom mais claros */
-  --color-fundo: #0d2a4a;
-  --color-superficie: #193656;
-  --color-superficie-elevada: #203e5d;
+  --color-fundo: #0a0d12;
+  --color-superficie: #11151b;
+  --color-superficie-elevada: #1a2029;
   /* D332 — barra do topo (e a de baixo do celular) e bloco de seção: iguais ao cartão no escuro; azul-névoa no claro */
-  --color-barra: #193656;
-  --color-bloco: #193656;
-  --color-borda: #2e4d6b;
+  --color-barra: #11151b;
+  --color-bloco: #11151b;
+  --color-bandeja: #0d1116;
+  --color-borda: #232a34;
   /* Borda forte: divisores e contornos de enfeite. Borda de campo: texto, data e lista de opções. Borda de controle:
      caixa de marcar, opção, chave liga/desliga e área de soltar arquivo, que só se veem pelo contorno (3:1) */
-  --color-borda-forte: #43627f;
-  --color-borda-campo: #7d97b1;
-  --color-borda-controle: #7d97b1;
+  --color-borda-forte: #323b47;
+  --color-borda-campo: #717b89;
+  --color-borda-controle: #7f8996;
   /* Selo claro atrás da logo (a imagem tem fundo cinza próprio) */
-  --color-selo-marca: #f3f5f9;
+  --color-selo-marca: #ffffff;
   /* Cabeçalho das tabelas */
-  --color-cabecalho-tabela: #203e5d;
+  --color-cabecalho-tabela: #151a21;
   /* Linha da empresa (listaEmpresas) e a tabela das rotinas aberta dentro dela */
-  --color-linha-empresa: #193656;
-  --color-linha-empresa-hover: #1e3c5b;
-  --color-subnivel: #122f4f;
-  --color-subnivel-hover: #173454;
+  --color-linha-empresa: #11151b;
+  --color-linha-empresa-hover: #1a2029;
+  --color-subnivel: #151a21;
+  --color-subnivel-hover: #1a2029;
   /* D340 — barrinha à esquerda do item escolhido numa lista (fila da Análise de documentos): azul-aço no claro; no
      escuro, o azul-claro (o aço não se separa do azul-névoa da seleção) */
-  --color-selecao-marca: #a4bad2;
+  --color-selecao-marca: #38b6f0;
 
   /* Menu lateral: o marinho (no escuro, 20% mais fechado, para se separar do fundo). Item ativo em azul-aço suave,
      com a barrinha `menu-marca` à esquerda */
-  --color-menu: #0a223b;
-  --color-menu-hover: #14304d;
-  --color-menu-ativo: #2b4967;
-  --color-menu-borda: #203e5d;
-  --color-menu-marca: #a4bad2;
-  --color-sobre-menu: #dce3ed;
+  --color-menu: #05080c;
+  --color-menu-hover: #11151a;
+  --color-menu-ativo: #191c20;
+  --color-menu-borda: #171a1e;
+  --color-menu-marca: #00a4e4;
+  --color-sobre-menu: #b9babb;
+  --color-sobre-menu-apoio: #8b8e92;
   --color-sobre-menu-ativo: #ffffff;
 
   /* Texto */
-  --color-texto: #eef2f7;
-  --color-texto-secundario: #a4bad2;
-  --color-texto-terciario: #9ab1ca;
+  --color-texto: #eef1f5;
+  --color-texto-secundario: #b1b9c4;
+  --color-texto-terciario: #95a0ad;
   /* Só ícone e detalhe ao lado de um texto (nunca texto) */
-  --color-detalhe: #a4bad2;
+  --color-detalhe: #95a0ad;
   /* CNPJ · regime na linha da empresa (D282): mais forte que o secundário, um pouco menos que o nome */
-  --color-texto-dado: #c0cfe0;
+  --color-texto-dado: #b1b9c4;
 
   /* Destaque: botão principal, em azul-aço nos dois temas. `destaque-texto` é o tom usado em texto, link, aba ativa e
      marcador (text-destaque): no escuro, o azul-aço não se separa do cartão */
-  --color-destaque: #43627f;
-  --color-destaque-hover: #4d6b87;
-  --color-destaque-suave: #284665;
+  --color-destaque: #0a6fa8;
+  --color-destaque-hover: #08608f;
+  --color-destaque-suave: #112635;
   --color-sobre-destaque: #ffffff;
-  --color-destaque-texto: #c0cfe0;
-  --color-destaque-texto-hover: #eef2f7;
+  --color-destaque-texto: #5cc4f2;
+  --color-destaque-texto-hover: #8fd8f8;
   --text-color-destaque: var(--color-destaque-texto);
   --text-color-destaque-hover: var(--color-destaque-texto-hover);
-  --color-foco: #a4bad2;
+  --color-foco: #5cc4f2;
   /* D333 — botão "Entrar" (e os das outras telas públicas) enquanto falta preencher */
-  --color-destaque-inativo: #2e4d6b;
-  --color-sobre-destaque-inativo: #c0cfe0;
+  --color-destaque-inativo: #1a2029;
+  --color-sobre-destaque-inativo: #95a0ad;
 
   /* Apoio (azul-claro): progresso e etiquetas neutras, como o grupo da empresa */
-  --color-apoio: #7d97b1;
-  --color-apoio-texto: #c0cfe0;
-  --color-apoio-fundo: #203e5d;
-  --color-apoio-borda: #43627f;
+  --color-apoio: #7f8996;
+  --color-apoio-texto: #b1b9c4;
+  --color-apoio-fundo: #151a21;
+  --color-apoio-borda: #323b47;
 
   /* Status: texto/ícone, fundo, borda, sólido e faixa */
-  --color-sucesso: #a3d1b8;
-  --color-sucesso-fundo: #1f4454;
-  --color-sucesso-borda: #3a6a68;
-  --color-sucesso-solido: #2f6b4f;
-  --color-sucesso-faixa: #6fb08f;
+  --color-sucesso: #4ad08a;
+  --color-sucesso-fundo: #132823;
+  --color-sucesso-borda: #224d3c;
+  --color-sucesso-solido: #137a3f;
+  --color-sucesso-faixa: #22a85a;
 
-  --color-atencao: #f5c878;
-  --color-atencao-fundo: #3b4450;
-  --color-atencao-borda: #6f6240;
-  --color-atencao-solido: #87570a;
-  --color-atencao-faixa: #fca311;
+  --color-atencao: #f3b74f;
+  --color-atencao-fundo: #2c2619;
+  --color-atencao-borda: #55462b;
+  --color-atencao-solido: #8f5200;
+  --color-atencao-faixa: #f59e0b;
 
-  --color-perigo: #eeb0b1;
-  --color-perigo-fundo: #463b52;
-  --color-perigo-borda: #74505f;
-  --color-perigo-solido: #a8474a;
-  --color-perigo-faixa: #d98386;
+  --color-perigo: #f2787c;
+  --color-perigo-fundo: #2d1c22;
+  --color-perigo-borda: #59353a;
+  --color-perigo-solido: #d0353b;
+  --color-perigo-faixa: #e5484d;
 
-  --color-info: #c0cfe0;
-  --color-info-fundo: #244260;
-  --color-info-borda: #43627f;
-  --color-info-solido: #43627f;
-  --color-info-faixa: #8ba4bd;
+  --color-info: #5cc4f2;
+  --color-info-fundo: #112635;
+  --color-info-borda: #1d495f;
+  --color-info-solido: #0a6fa8;
+  --color-info-faixa: #38b6f0;
 
-  --color-andamento: #dce3ed;
-  --color-andamento-fundo: #284665;
-  --color-andamento-borda: #607c98;
-  --color-andamento-solido: #4d6b87;
-  --color-andamento-faixa: #a4bad2;
+  --color-andamento: #a9bdf0;
+  --color-andamento-fundo: #1b2233;
+  --color-andamento-borda: #36425f;
+  --color-andamento-solido: #4a63a8;
+  --color-andamento-faixa: #7f98dc;
 
-  /* D329 — cantos: etiquetas 6 px; botões, campos e avisos 8 px; cartões de dentro 10 px; cartões e janelas 12 px */
-  --radius-xs: 4px;
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 8px;
-  --radius-xl: 10px;
-  --radius-2xl: 12px;
-  --radius-3xl: 12px;
+  /* D523 — cantos: etiquetas redondas; botões, campos e avisos 12 px; cartões 16 px; bandejas e janelas 24 px */
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 12px;
+  --radius-xl: 14px;
+  --radius-2xl: 16px;
+  --radius-3xl: 24px;
+  --radius-4xl: 32px;
 
-  /* Sombras leves, no tom do marinho: só o que flutua (menu, janela, balão) tem sombra de verdade */
-  --shadow-xs: 0 1px 2px rgb(13 42 74 / 0.05);
-  --shadow-sm: 0 1px 3px rgb(13 42 74 / 0.06);
-  --shadow-md: 0 2px 8px -2px rgb(13 42 74 / 0.12);
-  --shadow-lg: 0 8px 24px -8px rgb(13 42 74 / 0.2);
-  --shadow-xl: 0 12px 32px -8px rgb(13 42 74 / 0.24);
-  --shadow-2xl: 0 20px 48px -12px rgb(13 42 74 / 0.28);
+  /* Sombras quase nulas: só o que flutua (menu, janela, balão) tem sombra de verdade */
+  --shadow-xs: 0 1px 2px rgb(17 20 24 / 0.05);
+  --shadow-sm: 0 1px 3px rgb(17 20 24 / 0.06), 0 1px 2px rgb(17 20 24 / 0.04);
+  --shadow-md: 0 8px 20px -6px rgb(17 20 24 / 0.1), 0 2px 6px -2px rgb(17 20 24 / 0.05);
+  --shadow-lg: 0 8px 24px -8px rgb(17 20 24 / 0.18);
+  --shadow-xl: 0 28px 56px -16px rgb(17 20 24 / 0.22), 0 6px 16px -6px rgb(17 20 24 / 0.08);
+  --shadow-2xl: 0 28px 56px -16px rgb(17 20 24 / 0.28);
 }
 
 /*
@@ -137,10 +138,10 @@
  * `particula`: a rede de pontos do painel marinho das telas públicas, igual nos dois temas (components/FundoParticulas.tsx).
  */
 :root {
-  --color-serie-1: #7d97b1;
-  --color-serie-2: #fca311;
-  --color-serie-3: #dce3ed;
-  --color-particula: #43627f;
+  --color-serie-1: #38b6f0;
+  --color-serie-2: #f59e0b;
+  --color-serie-3: #b1b9c4;
+  --color-particula: #144c69;
 }
 
 /*
@@ -148,124 +149,144 @@
  * posto antes da primeira pintura por /tema-inicial.js e mantido por lib/preferenciaTema.ts (Claro, Escuro ou Automático,
  * salvo no navegador). `npm run contraste` confere todos os pares nos dois temas (AA). O theme-color do index.html/PWA
  * não muda.
- * Por causa do contraste: o texto de apoio é o azul-aço levemente clareado; o dourado #FCA311 não passa em texto (2:1 no
- * branco), então o texto de atenção usa #87570A e o #FCA311 fica só no ponto, no ícone pequeno e na faixa fina.
- * D332 — azul bem clarinho com branco: página #E6EDF5, barra do topo e blocos de seção #F2F6FB, e em branco só o que é
- * para ler ou tocar (indicadores, linhas das listas e tabelas, campos e janelas).
  */
 html[data-tema='claro'] {
   color-scheme: light;
-  --color-fundo: #e6edf5;
+  --color-fundo: #f5f6f8;
   --color-superficie: #ffffff;
-  --color-superficie-elevada: #e1e7f0;
-  --color-barra: #f2f6fb;
-  --color-bloco: #f2f6fb;
-  --color-borda: #dce3ed;
-  --color-borda-forte: #a4bad2;
-  --color-borda-campo: #a4bad2;
-  --color-borda-controle: #65819c;
+  --color-superficie-elevada: #eff1f4;
+  --color-barra: #ffffff;
+  --color-bloco: #ffffff;
+  --color-bandeja: #eff1f4;
+  --color-borda: #e4e7ec;
+  --color-borda-forte: #cfd5dd;
+  --color-borda-campo: #cfd5dd;
+  --color-borda-controle: #697180;
   --color-selo-marca: #ffffff;
-  --color-cabecalho-tabela: #dce3ed;
+  --color-cabecalho-tabela: #f7f8fa;
   --color-linha-empresa: #ffffff;
-  --color-linha-empresa-hover: #eef3f9;
-  --color-subnivel: #f8fafd;
-  --color-subnivel-hover: #eef3f9;
-  --color-selecao-marca: #43627f;
+  --color-linha-empresa-hover: #f2f4f7;
+  --color-subnivel: #f7f8fa;
+  --color-subnivel-hover: #f2f4f7;
+  --color-selecao-marca: #0077b6;
 
-  --color-menu: #0d2a4a;
-  --color-menu-hover: #1d3b5a;
-  --color-menu-ativo: #304e6c;
-  --color-menu-borda: #284665;
-  --color-menu-marca: #a4bad2;
-  --color-sobre-menu: #dce3ed;
+  --color-menu: #0b1118;
+  --color-menu-hover: #171d24;
+  --color-menu-ativo: #1f242b;
+  --color-menu-borda: #1c2229;
+  --color-menu-marca: #00a4e4;
+  --color-sobre-menu: #bbbdbf;
+  --color-sobre-menu-apoio: #8c9094;
   --color-sobre-menu-ativo: #ffffff;
 
-  --color-texto: #0d2a4a;
-  --color-texto-secundario: #476582;
-  --color-texto-terciario: #4b6884;
-  --color-detalhe: #748ea9;
-  --color-texto-dado: #43627f;
+  --color-texto: #111418;
+  --color-texto-secundario: #4c535f;
+  --color-texto-terciario: #565e6a;
+  --color-detalhe: #697180;
+  --color-texto-dado: #4c535f;
 
-  --color-destaque: #43627f;
-  --color-destaque-hover: #33516f;
-  --color-destaque-suave: #e3e9f1;
+  --color-destaque: #0077b6;
+  --color-destaque-hover: #00669e;
+  --color-destaque-suave: #eaf6fd;
   --color-sobre-destaque: #ffffff;
-  --color-destaque-texto: #43627f;
-  --color-destaque-texto-hover: #0d2a4a;
-  --color-foco: #43627f;
-  --color-destaque-inativo: #a4bad2;
-  --color-sobre-destaque-inativo: #284665;
+  --color-destaque-texto: #00669e;
+  --color-destaque-texto-hover: #005685;
+  --color-foco: #0284c7;
+  --color-destaque-inativo: #e1e5ea;
+  --color-sobre-destaque-inativo: #565e6a;
 
-  --color-apoio: #65819c;
-  --color-apoio-texto: #43627f;
-  --color-apoio-fundo: #eff2f7;
-  --color-apoio-borda: #a4bad2;
+  --color-apoio: #697180;
+  --color-apoio-texto: #4c535f;
+  --color-apoio-fundo: #f7f8fa;
+  --color-apoio-borda: #cfd5dd;
 
-  --color-sucesso: #2f6b4f;
-  --color-sucesso-fundo: #edf5f0;
-  --color-sucesso-borda: #c5ddd0;
-  --color-sucesso-solido: #2f6b4f;
-  --color-sucesso-faixa: #5c9a7b;
+  --color-sucesso: #0f7a3d;
+  --color-sucesso-fundo: #ecfaf1;
+  --color-sucesso-borda: #b7e7c8;
+  --color-sucesso-solido: #0f7a3d;
+  --color-sucesso-faixa: #16a34a;
 
-  --color-atencao: #87570a;
-  --color-atencao-fundo: #fff6e7;
-  --color-atencao-borda: #f6dfb4;
-  --color-atencao-solido: #87570a;
-  --color-atencao-faixa: #fca311;
+  --color-atencao: #9a5600;
+  --color-atencao-fundo: #fff6e5;
+  --color-atencao-borda: #f6d595;
+  --color-atencao-solido: #9a5600;
+  --color-atencao-faixa: #f59e0b;
 
-  --color-perigo: #a33f42;
-  --color-perigo-fundo: #fbf0f0;
-  --color-perigo-borda: #edcfd0;
-  --color-perigo-solido: #a8474a;
-  --color-perigo-faixa: #c46a6d;
+  --color-perigo: #c4242b;
+  --color-perigo-fundo: #fdeeee;
+  --color-perigo-borda: #f5c2c3;
+  --color-perigo-solido: #c4242b;
+  --color-perigo-faixa: #e5484d;
 
-  --color-info: #43627f;
-  --color-info-fundo: #eaeff5;
-  --color-info-borda: #c8d5e4;
-  --color-info-solido: #43627f;
-  --color-info-faixa: #43627f;
+  --color-info: #00669e;
+  --color-info-fundo: #eaf6fd;
+  --color-info-borda: #b9e0f5;
+  --color-info-solido: #0077b6;
+  --color-info-faixa: #0284c7;
 
-  --color-andamento: #284665;
-  --color-andamento-fundo: #e3e9f1;
-  --color-andamento-borda: #a4bad2;
-  --color-andamento-solido: #4d6b87;
-  --color-andamento-faixa: #6f8aa4;
+  --color-andamento: #3d4f9e;
+  --color-andamento-fundo: #eef1fc;
+  --color-andamento-borda: #c9d2f3;
+  --color-andamento-solido: #4a5fb5;
+  --color-andamento-faixa: #6b7fd0;
 
-  --color-serie-1: #284665;
-  --color-serie-2: #b8740c;
-  --color-serie-3: #6a85a0;
+  --color-serie-1: #0077b6;
+  --color-serie-2: #c27803;
+  --color-serie-3: #697180;
 }
 /* D329 — seta das listas de opções (.campo-input): uma imagem não lê os tokens, então a cor entra aqui, por tema */
 html {
-  --seta-campo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a4bad2' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --seta-campo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2395a0ad' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 }
 html[data-tema='claro'] {
-  --seta-campo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2343627f' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --seta-campo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23697180' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 }
 
-/* D332 — nomes dos dias no calendário: em marinho no tema claro, como os cabeçalhos das tabelas */
-html[data-tema='claro'] .dia-semana {
-  color: var(--color-texto);
-}
 /* D332 — itens que ficam brancos sobre o bloco azulado do tema claro (dias do calendário, notificações). No escuro, nada muda */
 html[data-tema='claro'] .branco-no-claro {
   background-color: var(--color-superficie);
 }
 /* D334 — calendário: fins de semana e dias de outro mês no azul-névoa do bloco (só no claro); hoje com contorno nos dois temas e,
-   no claro, com o número num círculo marinho */
+   no claro, com o número num círculo azul */
 html[data-tema='claro'] .dia-apagado {
-  background-color: var(--color-bloco);
+  background-color: var(--color-subnivel);
 }
 .dia-hoje {
   box-shadow: inset 0 0 0 2px var(--color-foco);
 }
 html[data-tema='claro'] .numero-hoje {
-  background-color: var(--color-menu);
+  background-color: var(--color-destaque);
 }
 
 /* Logo no tema claro: o selo branco ganha um contorno visível (no escuro, o próprio selo claro destaca a marca) */
 html[data-tema='claro'] .selo-logo {
   --tw-ring-color: var(--color-borda-controle);
+}
+
+/* D523 — painel em tinta das telas de entrada e os cartões de amostra dele */
+.painel-marca {
+  border: 1px solid var(--color-menu-borda);
+  background: radial-gradient(38rem 26rem at 92% -6%, color-mix(in srgb, var(--color-menu-marca) 24%, transparent), transparent 70%), radial-gradient(30rem 22rem at -8% 108%, color-mix(in srgb, var(--color-particula) 42%, transparent), transparent 70%) var(--color-menu);
+}
+.cartao-tinta {
+  padding: 1rem;
+  border: 1px solid rgb(255 255 255 / 0.13);
+  border-radius: var(--radius-2xl);
+  background-color: color-mix(in srgb, var(--color-menu-hover) 92%, transparent);
+  box-shadow: 0 24px 48px -20px rgb(0 0 0 / 0.8);
+}
+.titulo-entrada {
+  color: var(--color-texto);
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 1.6rem + 1.3vw, 2.75rem);
+  line-height: 1.08;
+  font-weight: 500;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+.tela-publica .campo-input,
+.tela-publica button[type='submit'] {
+  min-height: 2.75rem;
 }
 
 /*
@@ -283,8 +304,8 @@ html[data-tema='claro'] .selo-logo {
 }
 
 /*
- * D326 — cartão de indicador (components/indicador.tsx): cartão neutro, número grande em marinho e só uma faixa fina de
- * 3 px no topo com a cor do significado. Fora das camadas de propósito: só assim vale sobre as classes utilitárias.
+ * D523 — cartão de indicador (components/indicador.tsx), como no sistema de ponto: cartões brancos sobre uma bandeja cinza,
+ * com o ícone na cor do significado e o número grande em DM Sans. Fora das camadas de propósito: vale sobre as utilitárias.
  */
 .faixa-sucesso { --cor-faixa: var(--color-sucesso-faixa); }
 .faixa-atencao { --cor-faixa: var(--color-atencao-faixa); }
@@ -292,17 +313,90 @@ html[data-tema='claro'] .selo-logo {
 .faixa-info { --cor-faixa: var(--color-info-faixa); }
 .faixa-andamento { --cor-faixa: var(--color-andamento-faixa); }
 .faixa-neutra { --cor-faixa: var(--color-borda); }
+.faixa-sucesso { --cor-icone: var(--color-sucesso); --fundo-icone: var(--color-sucesso-fundo); }
+.faixa-atencao { --cor-icone: var(--color-atencao); --fundo-icone: var(--color-atencao-fundo); }
+.faixa-perigo { --cor-icone: var(--color-perigo); --fundo-icone: var(--color-perigo-fundo); }
+.faixa-info { --cor-icone: var(--color-info); --fundo-icone: var(--color-info-fundo); }
+.faixa-andamento { --cor-icone: var(--color-andamento); --fundo-icone: var(--color-andamento-fundo); }
+.faixa-neutra { --cor-icone: var(--color-texto-secundario); --fundo-icone: var(--color-superficie-elevada); }
 .cartao-indicador {
   position: relative;
-  overflow: hidden;
+  border-radius: var(--radius-2xl);
   background-color: var(--color-superficie);
+  box-shadow: var(--shadow-xs);
 }
-.cartao-indicador::before {
+.icone-quadro {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 8px;
+  background-color: var(--fundo-icone, var(--color-destaque-suave));
+  color: var(--cor-icone, var(--color-destaque-texto));
+}
+/* A bandeja: qualquer grade cujos filhos são cartões de indicador */
+.grid:has(> .cartao-indicador, > div > .cartao-indicador) {
+  gap: 0.5rem;
+  padding: 0.5rem;
+  border-radius: var(--radius-3xl);
+  background-color: var(--color-bandeja);
+}
+/* A marca por extenso acompanha o tema */
+html[data-tema='claro'] .marca-no-escuro,
+html:not([data-tema='claro']) .marca-no-claro {
+  display: none;
+}
+/* D523 — linha fina e nome curto da área, acima do título da página */
+.sobretitulo {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.375rem;
+  color: var(--color-texto-terciario);
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 500;
+}
+.sobretitulo::before {
   content: '';
-  position: absolute;
-  inset: 0 0 auto;
-  height: 3px;
-  background-color: var(--cor-faixa, var(--color-borda));
+  width: 1.125rem;
+  height: 1px;
+  background-color: currentColor;
+}
+.sobretitulo::after {
+  content: attr(data-texto);
+}
+/* Número grande (indicadores, resumos) */
+.numero-grande {
+  font-family: var(--font-display);
+  font-size: 1.625rem;
+  line-height: 2rem;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+/* Abas segmentadas: bandeja cinza com a aba ativa em cartão branco */
+.abas-segmentadas {
+  border-radius: var(--radius-xl);
+  background-color: var(--color-bandeja);
+  box-shadow: inset 0 0 0 1px var(--color-borda);
+}
+.aba-segmentada {
+  border-radius: 10px;
+  color: var(--color-texto-secundario);
+  transition: background-color 150ms, color 150ms;
+}
+.aba-segmentada:hover {
+  color: var(--color-texto);
+}
+.aba-segmentada:is([aria-selected='true'], [aria-pressed='true']) {
+  background-color: var(--color-superficie);
+  color: var(--color-texto);
+  box-shadow: var(--shadow-sm), 0 0 0 1px var(--color-borda);
+}
+html:not([data-tema='claro']) .aba-segmentada:is([aria-selected='true'], [aria-pressed='true']) {
+  background-color: var(--color-superficie-elevada);
 }
 @layer base {
   html {
@@ -314,8 +408,6 @@ html[data-tema='claro'] .selo-logo {
     /* 14 px de base e números da mesma largura em todo o sistema (D309, D327) */
     line-height: 1.5;
     font-variant-numeric: tabular-nums;
-    /* O espaço entre palavras da Plus Jakarta Sans é estreito em texto pequeno */
-    word-spacing: 0.06em;
     /* iPhone na horizontal: o conteúdo não entra embaixo do recorte da câmera (viewport-fit=cover no index.html) */
     padding-left: env(safe-area-inset-left, 0px);
     padding-right: env(safe-area-inset-right, 0px);
@@ -387,15 +479,17 @@ html[data-tema='claro'] .selo-logo {
 
 @layer components {
   /*
-   * D327 — hierarquia do texto: título da página (22 px; 20 no celular) e título de seção (16 px) com peso 700,
-   * subtítulo (14 px) com 600, texto (14 px) com 400 ou 500 e texto pequeno (12 px). Abaixo de 12 px, só os nomes da
-   * barra de baixo do celular e o contador do sino.
+   * D523 — hierarquia do texto: título da página (34 px; 26 no celular) e de seção (17 px) em DM Sans 500, subtítulo
+   * (14 px) em Inter 500, texto (14 px) com 400 ou 500 e texto pequeno (12 px). Abaixo de 12 px, só os nomes da barra de
+   * baixo do celular, os títulos das seções do menu e os contadores.
    */
   .titulo-pagina {
-    @apply text-xl leading-7 font-bold tracking-[-0.01em] text-texto sm:text-[1.375rem] sm:leading-8;
+    @apply font-display font-medium tracking-[-0.035em] text-balance text-texto;
+    font-size: clamp(1.625rem, 1.35rem + 1vw, 2.125rem);
+    line-height: 1.15;
   }
   .titulo-secao {
-    @apply text-base leading-6 font-bold text-texto;
+    @apply font-display text-[1.0625rem] leading-6 font-medium tracking-[-0.015em] text-texto;
   }
   .subtitulo {
     @apply text-sm leading-5 font-semibold text-texto;
@@ -410,7 +504,7 @@ html[data-tema='claro'] .selo-logo {
     @apply text-xs leading-5 text-texto-secundario tabular-nums;
   }
   .campo-input {
-    @apply block min-h-9 w-full rounded-md border border-borda-campo bg-fundo px-3 py-1.5 text-sm text-texto transition-[border-color,box-shadow] duration-150 placeholder:text-texto-terciario focus:border-foco focus:ring-2 focus:ring-foco/30 focus:outline-none disabled:bg-superficie-elevada disabled:text-texto-terciario;
+    @apply block min-h-10 w-full rounded-md border border-borda-campo bg-fundo px-3 py-2 text-sm shadow-xs text-texto transition-[border-color,box-shadow] duration-150 placeholder:text-texto-terciario focus:border-foco focus:ring-2 focus:ring-foco/30 focus:outline-none disabled:bg-superficie-elevada disabled:text-texto-terciario;
   }
   /* D329 — listas de opções com a mesma altura, o mesmo recuo e a mesma seta em todo o sistema */
   select.campo-input {
@@ -426,10 +520,10 @@ html[data-tema='claro'] .selo-logo {
     @apply min-w-full divide-y divide-borda text-sm;
   }
   .tabela th {
-    @apply bg-cabecalho-tabela px-3 py-2 text-left text-xs leading-4 font-semibold text-texto;
+    @apply bg-cabecalho-tabela px-4 py-3 text-left text-xs leading-4 font-medium text-texto-secundario;
   }
   .tabela td {
-    @apply px-3 py-2 align-top text-texto;
+    @apply px-4 py-3 align-top text-texto;
   }
   /* D311 — linhas separadas só pela divisória fina (sem listras) e realce suave ao passar o mouse */
   .tabela > tbody > tr {
@@ -443,7 +537,7 @@ html[data-tema='claro'] .selo-logo {
     background-color: var(--color-linha-empresa-hover);
   }
   .link {
-    @apply font-semibold text-destaque underline-offset-2 hover:text-destaque-hover hover:underline;
+    @apply font-medium text-destaque underline-offset-2 hover:text-destaque-hover hover:underline;
   }
 
   /*
@@ -483,9 +577,9 @@ html[data-tema='claro'] .selo-logo {
     box-shadow: none;
   }
 
-  /* Cartões: borda fina azul-névoa e sombra bem leve (D326) */
+  /* Cartões: borda fina e quase nenhuma sombra (D523) */
   .sombra-suave {
-    box-shadow: var(--shadow-sm);
+    box-shadow: var(--shadow-xs);
   }
   /* Cabeçalho dos blocos na cor do bloco, com a linha fina embaixo: o azul-névoa mais forte fica para o das tabelas */
   .sombra-suave > header {
@@ -507,7 +601,7 @@ html[data-tema='claro'] .selo-logo {
   .rotulo {
     font-size: 0.75rem;
     line-height: 1rem;
-    font-weight: 600;
+    font-weight: 500;
     color: var(--color-texto-secundario);
   }
   /* Tema claro: campo ativo branco (D332) e desativado no azul-névoa */
@@ -549,6 +643,12 @@ html[data-tema='claro'] .selo-logo {
     opacity: 1;
   }
 }
+@keyframes subir {
+  from {
+    transform: translateY(1.5rem);
+    opacity: 0;
+  }
+}
 @keyframes esqueleto-pulso {
   50% {
     opacity: 0.55;
@@ -557,6 +657,12 @@ html[data-tema='claro'] .selo-logo {
 @media (prefers-reduced-motion: no-preference) {
   .surgir {
     animation: surgir 140ms ease-out;
+  }
+  /* Janela no celular: sobe de baixo */
+  @media (max-width: 639.98px) {
+    .janela.surgir {
+      animation: subir 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
   }
   .esqueleto {
     animation: esqueleto-pulso 1.6s ease-in-out infinite;
@@ -685,9 +791,14 @@ html[data-tema='claro'] .selo-logo {
  */
 :root {
   /* Altura total da barra (com a borda de cima); o botão do meio sobe 1.25rem acima dela */
-  --altura-barra-inferior: 4rem;
+  --altura-barra-inferior: 4.125rem;
+  /* Barra do topo: 60 px do tablet em diante, 56 px no celular */
+  --altura-topo: 3.75rem;
 }
 @media (max-width: 767.98px) {
+  :root {
+    --altura-topo: 3.5rem;
+  }
   .com-barra-inferior {
     padding-bottom: calc(var(--altura-barra-inferior) + 1.25rem + env(safe-area-inset-bottom, 0px));
   }
@@ -758,10 +869,9 @@ html[data-tema='claro'] .selo-logo {
     opacity: 0;
   }
 }
-/* Janela em tela cheia: conteúdo fora do entalhe e da barra do iPhone */
+/* Janela no celular: os botões ficam fora da barra do iPhone */
 @media (max-width: 767.98px) {
   .janela {
-    padding-top: env(safe-area-inset-top, 0px);
     padding-bottom: env(safe-area-inset-bottom, 0px);
   }
 }
@@ -779,13 +889,23 @@ html[data-tema='claro'] .selo-logo {
   [data-equipe] .barra-inferior ul {
     max-width: none;
   }
+  .icone-barra.disco {
+    width: 2.25rem;
+    height: 2.25rem;
+    margin-top: 0;
+    border-radius: 0.75rem;
+    box-shadow: none;
+  }
+  .icone-barra:not(.disco) {
+    width: 2.25rem;
+  }
 }
 
 /*
  * D300 — área de gestão (Gestor e Administrador; data-area no Layout). Só estas telas mudam: as do Fiscal e as do cliente
  * não têm o atributo.
  * - Lista com cabeçalho fixo: vira a referência dos textos só para leitor de tela (sr-only é absoluto); sem isso eles
- *   somavam mais de 1.000 px vazios embaixo da página (Divergências).
+ *   somavam mais de 1.000 px vazios embaixo da página.
  */
 [data-area='gestao'] .cabecalho-fixo {
   position: relative;
@@ -838,13 +958,226 @@ html[data-tema='claro'] .selo-logo {
   }
 }
 /*
- * D326 — menu lateral, gaveta e folha do "Menu": fundo marinho e texto claro. Os divisores, o foco e as linhas de apoio
+ * D326 e D523 — menu lateral, gaveta e folha do "Menu": tinta quase preta, com um brilho azul no canto, e texto claro. Os divisores, o foco e as linhas de apoio
  * trocam de cor aqui dentro (o azul de foco das telas sumiria sobre o próprio menu).
  */
 .area-menu,
 .gaveta-menu > [role='dialog'] {
-  background-color: var(--color-menu);
+  background: radial-gradient(26rem 18rem at 0% -4%, color-mix(in srgb, var(--color-menu-marca) 16%, transparent), transparent 72%) var(--color-menu);
   color: var(--color-sobre-menu);
+}
+/* Cada item: 40 px, cantos de 10 px, ícone azul e a barrinha com brilho na borda do menu quando está aberto */
+.item-menu {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 2.5rem;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.25rem 0.75rem;
+  border-radius: 10px;
+  color: var(--color-sobre-menu);
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-align: left;
+  transition: background-color 150ms, color 150ms;
+}
+.item-menu:hover {
+  background-color: var(--color-menu-hover);
+  color: var(--color-sobre-menu-ativo);
+}
+.item-menu.ativo {
+  background-color: var(--color-menu-ativo);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.07);
+  color: var(--color-sobre-menu-ativo);
+}
+.item-menu.ativo > .icone-menu {
+  color: var(--color-menu-marca);
+}
+.item-menu.ativo::before {
+  content: '';
+  position: absolute;
+  top: 0.625rem;
+  bottom: 0.625rem;
+  left: -0.75rem;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background-color: var(--color-menu-marca);
+  box-shadow: 0 0 12px var(--color-menu-marca);
+}
+.titulo-secao-menu {
+  padding: 0 0.75rem 0.375rem;
+  color: var(--color-sobre-menu-apoio);
+  font-size: 0.6875rem;
+  line-height: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+/* O cartão de quem usa fica sempre à vista: o menu rola por trás dele */
+.pe-do-menu {
+  position: sticky;
+  bottom: -0.75rem;
+  margin-inline: -0.75rem;
+  margin-bottom: -0.75rem;
+  padding-inline: 0.75rem;
+  padding-bottom: 0.75rem;
+  background-color: var(--color-menu);
+}
+.cartao-usuario {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.375rem;
+  border: 1px solid var(--color-menu-borda);
+  border-radius: var(--radius-md);
+  background-color: rgb(255 255 255 / 0.035);
+}
+.avatar-menu {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 9999px;
+  background-color: var(--color-particula);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.avatar-menu::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 0.625rem;
+  height: 0.625rem;
+  border: 2px solid var(--color-menu);
+  border-radius: 9999px;
+  background-color: var(--color-sucesso-faixa);
+}
+/* Menu recolhido (só no computador): ficam os ícones; o nome continua para o leitor de tela e no balão do mouse */
+.menu-recolhido :is(.rotulo-menu, .titulo-secao-menu) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.menu-recolhido .item-menu {
+  justify-content: center;
+  gap: 0;
+  padding: 0;
+}
+.menu-recolhido .contador-menu {
+  position: absolute;
+  top: 0.125rem;
+  right: 0.125rem;
+  margin: 0;
+}
+.menu-recolhido .cartao-usuario {
+  flex-direction: column;
+}
+.area-menu {
+  transition: width 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+/*
+ * Zonas de tinta: a barra do topo no celular e a folha (ou gaveta) do menu. O que está dentro delas usa estas cores nos dois
+ * temas, sem mudar nenhuma classe. O nome é outro (--tinta-*) para `npm run contraste` não confundir com os do tema.
+ */
+:root {
+  --tinta-texto: #ffffff;
+  --tinta-texto-secundario: #bbbdbf;
+  --tinta-texto-terciario: #a3a7ab;
+  --tinta-superficie: #11151b;
+  --tinta-superficie-elevada: #1f242b;
+  --tinta-cabecalho-tabela: #144c69;
+  --tinta-borda: #2a313a;
+  --tinta-borda-forte: #3a424d;
+  --tinta-destaque: #0a6fa8;
+  --tinta-destaque-suave: #112635;
+  --tinta-destaque-texto: #5cc4f2;
+  --tinta-foco: #5cc4f2;
+}
+.gaveta-menu > [role='dialog'] {
+  --color-texto: var(--tinta-texto);
+  --color-texto-secundario: var(--tinta-texto-secundario);
+  --color-texto-terciario: var(--tinta-texto-terciario);
+  --color-superficie: var(--tinta-superficie);
+  --color-superficie-elevada: var(--tinta-superficie-elevada);
+  --color-cabecalho-tabela: var(--tinta-cabecalho-tabela);
+  --color-borda: var(--tinta-borda);
+  --color-borda-forte: var(--tinta-borda-forte);
+  --color-destaque: var(--tinta-destaque);
+  --color-destaque-suave: var(--tinta-destaque-suave);
+  --color-destaque-texto: var(--tinta-destaque-texto);
+  --color-foco: var(--tinta-foco);
+}
+@media (max-width: 767.98px) {
+  .topo-app {
+    --color-texto: var(--tinta-texto);
+    --color-texto-secundario: var(--tinta-texto-secundario);
+    --color-texto-terciario: var(--tinta-texto-terciario);
+    --color-superficie: var(--tinta-superficie);
+    --color-superficie-elevada: var(--tinta-superficie-elevada);
+    --color-cabecalho-tabela: var(--tinta-cabecalho-tabela);
+    --color-borda: var(--tinta-borda);
+    --color-borda-forte: var(--tinta-borda-forte);
+    --color-destaque: var(--tinta-destaque);
+    --color-destaque-suave: var(--tinta-destaque-suave);
+    --color-destaque-texto: var(--tinta-destaque-texto);
+    --color-foco: var(--tinta-foco);
+  }
+}
+/*
+ * Celular (até 767 px): a barra do topo é a mesma tinta do menu. Dentro dela valem as cores do tema escuro, inclusive na
+ * lista de empresas do cliente, que abre por cima da página.
+ */
+@media (max-width: 767.98px) {
+  .topo-app {
+    border-color: transparent;
+    background: radial-gradient(20rem 9rem at 0% 0%, color-mix(in srgb, var(--color-menu-marca) 18%, transparent), transparent 75%) var(--color-menu);
+    color: var(--color-texto);
+  }
+}
+@media (min-width: 768px) {
+  .topo-app {
+    background-color: color-mix(in srgb, var(--color-barra) 88%, transparent);
+    backdrop-filter: blur(14px);
+  }
+  /* Botões do topo: quadrados com borda fina */
+  .botao-topo {
+    width: 2.25rem;
+    height: 2.25rem;
+    border: 1px solid var(--color-borda);
+    background-color: var(--color-superficie);
+  }
+}
+/* Barra de baixo: o item aberto fica numa pílula azul-clara; o do meio é um botão azul, mais alto */
+.icone-barra {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 3.25rem;
+  height: 1.875rem;
+  border-radius: 9999px;
+  transition: background-color 150ms;
+}
+[aria-current='page'] > .icone-barra:not(.disco) {
+  background-color: var(--color-destaque-suave);
+}
+.icone-barra.disco {
+  width: 3.25rem;
+  height: 3.25rem;
+  margin-top: -1.625rem;
+  border-radius: 1.125rem;
+  background-color: var(--color-destaque);
+  box-shadow: 0 0 0 4px var(--color-barra), var(--shadow-md);
+  color: var(--color-sobre-destaque);
 }
 .area-menu :focus-visible,
 .gaveta-menu > [role='dialog'] :focus-visible {
@@ -916,10 +1249,10 @@ html[data-tema='claro'] .selo-logo {
   grid-column: -2 / -1;
 }
 /* Título, ações, caixa de seleção e campos que o próprio valor já diz: sem o nome do campo, na largura toda */
-.cartoes-celular .tabela td:is([data-titulo], [data-selecao], [data-rotulo=''], [data-rotulo='Ações'], [data-rotulo='Item'], [data-rotulo='Gravidade'], [data-rotulo='Divergência']) {
+.cartoes-celular .tabela td:is([data-titulo], [data-selecao], [data-rotulo=''], [data-rotulo='Ações'], [data-rotulo='Item']) {
   grid-template-columns: minmax(0, 1fr);
 }
-.cartoes-celular .tabela td:is([data-titulo], [data-selecao], [data-rotulo=''], [data-rotulo='Ações'], [data-rotulo='Item'], [data-rotulo='Gravidade'], [data-rotulo='Divergência'])::before {
+.cartoes-celular .tabela td:is([data-titulo], [data-selecao], [data-rotulo=''], [data-rotulo='Ações'], [data-rotulo='Item'])::before {
   content: none;
 }
 .cartoes-celular .tabela td[data-titulo] {
@@ -1005,7 +1338,7 @@ html[data-tema='claro'] .selo-logo {
   [data-equipe] .lista-empresas a.nome-empresa::after {
     content: '';
     position: absolute;
-    inset: -0.8125rem -0.25rem;
+    inset: -0.875rem -0.25rem;
   }
   [data-equipe] .barra-selecao {
     top: calc(3.5rem + env(safe-area-inset-top, 0px) + 0.5rem);
@@ -1032,13 +1365,14 @@ html[data-tema='claro'] .selo-logo {
 }
 .lista-empresas > thead > tr > th {
   position: sticky;
-  top: 3.5rem;
+  top: var(--altura-topo);
   z-index: 5;
-  padding: 0.5rem 0.75rem;
+  padding: 0.75rem;
   background-color: var(--color-cabecalho-tabela);
+  color: var(--color-texto-secundario);
   font-size: 0.75rem;
   line-height: 1rem;
-  font-weight: 600;
+  font-weight: 500;
 }
 .lista-empresas .col-situacao {
   width: 26%;
@@ -1113,7 +1447,7 @@ html[data-tema='claro'] .selo-logo {
 }
 .nome-empresa {
   color: var(--color-texto);
-  font-weight: 700;
+  font-weight: 600;
   overflow-wrap: anywhere;
 }
 .iniciais {
@@ -1401,8 +1735,8 @@ html[data-tema='claro'] .selo-logo {
 @media (min-width: 1024px) {
   .detalhe-documento {
     position: sticky;
-    top: 4.5rem;
-    max-height: calc(100dvh - 5.5rem);
+    top: calc(var(--altura-topo) + 1rem);
+    max-height: calc(100dvh - var(--altura-topo) - 2rem);
   }
 }
 @media (max-width: 1023.98px) {

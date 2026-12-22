@@ -34,7 +34,8 @@ test.describe.serial('Simplificação — perfis, menu, telas únicas e redefini
   test('Gestora: menu curto (acompanhamento e, depois, Administração) e cabeçalho com nome e perfil; o Administrador com as seções completas', async ({ page }) => {
     await entrar(page, 'gestor@gcf.local');
     await expect(page.getByRole('heading', { name: 'Gestão do escritório', exact: true })).toBeVisible();
-    await expect(page.getByTestId('cabecalho-usuario')).toHaveText('Gabriela · Gestor(a)');
+    await expect(page.getByTestId('menu-lateral').getByTestId('menu-usuario')).toContainText('Gabriela');
+    await expect(page.getByTestId('menu-lateral').getByTestId('menu-usuario')).toContainText('Gestor(a)');
     // D323: o menu da Gestora é curto; as telas de operação e de configuração ficam com o Administrador (no fim deste teste)
     expect((await secoesDoMenu(page)).map((t) => t.toUpperCase())).toEqual(['ADMINISTRAÇÃO']);
     const menu = page.getByTestId('menu-lateral').getByTestId('menu-principal');
@@ -55,16 +56,17 @@ test.describe.serial('Simplificação — perfis, menu, telas únicas e redefini
     await page.context().clearCookies();
     await entrar(page, 'admin@gcf.local');
     await expect(page.getByRole('heading', { name: 'Gestão do escritório', exact: true })).toBeVisible();
-    expect((await secoesDoMenu(page)).map((t) => t.toUpperCase())).toEqual(['DIA A DIA', 'CADASTROS', 'ACOMPANHAMENTO', 'ADMINISTRAÇÃO']);
-    for (const item of ['Gestão do escritório', 'Painel de apuração', 'Conferência', 'Análise de documentos', 'Divergências', 'Calendário', 'Empresas', 'Rotinas', 'Competências', 'Importar', 'Usuários', 'Acessos de clientes', 'Auditoria', 'Configurações', 'Saúde do sistema'])
+    expect((await secoesDoMenu(page)).map((t) => t.toUpperCase())).toEqual(['DIA A DIA', 'ACOMPANHAMENTO', 'ADMINISTRAÇÃO']);
+    for (const item of ['Gestão do escritório', 'Painel de apuração', 'Conferência', 'Análise de documentos', 'Calendário', 'Empresas', 'Rotinas', 'Competências', 'Importar', 'Usuários', 'Acessos de clientes', 'Auditoria', 'Configurações', 'Saúde do sistema'])
       await expect(menu.getByRole('link', { name: item, exact: true })).toBeVisible();
   });
 
   test('Fiscal: menu enxuto (sem Administração), "Minhas atividades" como tela inicial', async ({ page }) => {
     await entrar(page, 'fiscal1@gcf.local');
     await expect(page.getByRole('heading', { name: 'Minhas atividades' })).toBeVisible();
-    await expect(page.getByTestId('cabecalho-usuario')).toHaveText('Ana · Fiscal');
-    expect((await secoesDoMenu(page)).map((t) => t.toUpperCase())).toEqual(['DIA A DIA', 'CADASTROS']);
+    await expect(page.getByTestId('menu-lateral').getByTestId('menu-usuario')).toContainText('Ana');
+    await expect(page.getByTestId('menu-lateral').getByTestId('menu-usuario')).toContainText('Fiscal');
+    expect((await secoesDoMenu(page)).map((t) => t.toUpperCase())).toEqual(['DIA A DIA']);
     const menu = page.getByTestId('menu-lateral').getByTestId('menu-principal');
     for (const item of ['Usuários', 'Acessos de clientes', 'Auditoria', 'Gestão do escritório', 'Rotinas', 'Competências', 'Indicadores'])
       await expect(menu.getByRole('link', { name: item, exact: true })).toHaveCount(0);
@@ -74,7 +76,8 @@ test.describe.serial('Simplificação — perfis, menu, telas únicas e redefini
     // Bruno também entra só com a carteira dele
     await page.context().clearCookies();
     await entrar(page, 'fiscal2@gcf.local');
-    await expect(page.getByTestId('cabecalho-usuario')).toHaveText('Bruno · Fiscal');
+    await expect(page.getByTestId('menu-lateral').getByTestId('menu-usuario')).toContainText('Bruno');
+    await expect(page.getByTestId('menu-lateral').getByTestId('menu-usuario')).toContainText('Fiscal');
     await expect(page.getByRole('heading', { name: 'Minhas atividades' })).toBeVisible();
   });
 

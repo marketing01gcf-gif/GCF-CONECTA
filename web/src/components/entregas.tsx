@@ -3,8 +3,10 @@ import { useMutation } from '@tanstack/react-query';
 import { CheckCircle2, Circle, Lock, Send } from 'lucide-react';
 import { api, mensagemErro } from '../lib/api';
 import { formatarData, formatarDataHora, formatarMoeda, parseMoeda } from '../lib/formato';
-import { ROTULO_TIPO_ENTREGA, TIPOS_ENTREGA, type TipoEntrega } from '@shared/dominio';
+import type { TipoEntrega } from '@shared/dominio';
 import { MENSAGEM_GUIA_COM_PAGAMENTO, guiaComPagamento } from '@shared/guias';
+import { ROTULO_TRIBUTACAO_ENTREGA, nomeTipoEntrega, tiposOferecidos, type TributacaoEntrega } from '@shared/tiposEntrega';
+import { OpcoesTipoEntrega, useTiposEntrega } from './tiposEntrega';
 import { Alerta, Botao, Campo, CampoSelect, Checkbox, Modal, cx, useToast } from './ui';
 
 export interface ResultadoDisponibilizacao {
@@ -27,8 +29,21 @@ function ListaIgnoradas({ r }: { r: ResultadoDisponibilizacao }) {
   );
 }
 
-/** Ação em lote do painel: "Publicar selecionadas para o cliente" (por rotina). */
-export function ModalDisponibilizarLote({ rotinaIds, aoFechar, aoConcluir }: { rotinaIds: string[]; aoFechar: () => void; aoConcluir: () => void }) {
+/**
+ * Ação em lote do painel: "Publicar selecionadas para o cliente" (por rotina). Com `documentos` (D412), é a tela de uma rotina:
+ * mostra o que vai sair de uma vez, com um aviso só ao cliente.
+ */
+export function ModalDisponibilizarLote({
+  rotinaIds,
+  documentos,
+  aoFechar,
+  aoConcluir,
+}: {
+  rotinaIds: string[];
+  documentos?: { id: string; titulo: string; sugestaoPendente: boolean }[];
+  aoFechar: () => void;
+  aoConcluir: () => void;
+}) {
   const [confirmarSugestoes, setConfirmarSugestoes] = useState(false);
   const [resultado, setResultado] = useState<ResultadoDisponibilizacao | null>(null);
   const toast = useToast();
@@ -55,7 +70,7 @@ export function ModalDisponibilizarLote({ rotinaIds, aoFechar, aoConcluir }: { r
               Cancelar
             </Botao>
             <Botao variante="sucesso" icone={<Send className="h-4 w-4" />} carregando={m.isPending} onClick={() => m.mutate()}>
-              Publicar para o cliente ({rotinaIds.length} rotina{rotinaIds.length > 1 ? 's' : ''})
+              {documentos ? `Publicar ${documentos.length} documento${documentos.length > 1 ? 's' : ''}` : `Publicar para o cliente (${rotinaIds.length} rotina${rotinaIds.length > 1 ? 's' : ''})`}
             </Botao>
           </>
         )
@@ -70,14 +85,27 @@ export function ModalDisponibilizarLote({ rotinaIds, aoFechar, aoConcluir }: { r
           </>
         ) : (
           <>
-            <p className="text-sm text-texto">
-              As entregas <strong>prontas para envio</strong> das rotinas selecionadas passam a ser visíveis ao cliente, que recebe a notificação. Rotinas que aguardam documentos do cliente não são alteradas.
-            </p>
-            <Checkbox
-              rotulo="Confirmo os valores e vencimentos sugeridos pela leitura dos documentos (sem esta confirmação, entregas com sugestão pendente ficam de fora)"
-              checked={confirmarSugestoes}
-              onChange={(e) => setConfirmarSugestoes(e.target.checked)}
-            />
+            {documentos ? (
+              <div className="text-sm text-texto">
+                <p>{documentos.length > 1 ? 'O cliente passa a ver estes documentos e recebe um aviso só:' : 'O cliente passa a ver este documento e recebe um aviso:'}</p>
+                <ul className="mt-1 list-disc pl-5">
+                  {documentos.map((d) => (
+                    <li key={d.id}>{d.titulo}</li>
+                  ))}
+                </ul>
+              </div>
+            ) : (
+              <p className="text-sm text-texto">
+                As entregas <strong>prontas para envio</strong> das rotinas selecionadas passam a ser visíveis ao cliente, que recebe a notificação. Rotinas que aguardam documentos do cliente não são alteradas.
+              </p>
+            )}
+            {(!documentos || documentos.some((d) => d.sugestaoPendente)) && (
+              <Checkbox
+                rotulo="Confirmo os valores e vencimentos sugeridos pela leitura dos documentos (sem esta confirmação, entregas com sugestão pendente ficam de fora)"
+                checked={confirmarSugestoes}
+                onChange={(e) => setConfirmarSugestoes(e.target.checked)}
+              />
+            )}
           </>
         )}
       </div>
@@ -88,6 +116,9 @@ export function ModalDisponibilizarLote({ rotinaIds, aoFechar, aoConcluir }: { r
 export interface EntregaPronta {
   id: string;
   tipo: TipoEntrega;
+  /** D508 — tipo do cadastro e o nome dele no dia; vazios nas entregas antigas */
+  tipoEntregaId?: string | null;
+  tipoNome?: string | null;
   titulo: string;
   valorCentavos: number | null;
   vencimento: string | null;
@@ -101,9 +132,14 @@ export interface EntregaPronta {
 export interface GuiaValida {
   id: string;
   titulo: string;
+  /** D508 — nome do tipo no dia da entrega; vazio nas antigas */
+  tipoNome?: string | null;
   vencimento: string | null;
   /** D345 — guia com pagamento informado fica guardada: nunca é substituída */
   pagamentoStatus?: string;
+  /** D520 — venceu: a guia nova pede outro vencimento */
+  vencida?: boolean;
+  valorCentavos?: number | null;
 }
 
 /** D345 — só a guia sem pagamento informado pode ser substituída. */
@@ -159,9 +195,13 @@ export function OpcaoSubstituirGuia({ guias, valor, aoMudar }: { guias: GuiaVali
 }
 
 /** Revisão e disponibilização de UMA entrega pronta (confirma a sugestão de valor/vencimento). */
-export function ModalDisponibilizarEntrega({ entrega, guiasValidas = [], aoFechar, aoConcluir }: { entrega: EntregaPronta; guiasValidas?: GuiaValida[]; aoFechar: () => void; aoConcluir: () => void }) {
+export function ModalDisponibilizarEntrega({ entrega, tributacao, guiasValidas = [], aoFechar, aoConcluir }: { entrega: EntregaPronta; tributacao: TributacaoEntrega; guiasValidas?: GuiaValida[]; aoFechar: () => void; aoConcluir: () => void }) {
+  // D507 — os tipos da tributação. O tipo atual que não está na lista (antigo ou inativado) continua como opção
+  const tipos = tiposOferecidos(useTiposEntrega().data ?? [], tributacao);
+  const [tipoId, setTipoId] = useState(entrega.tipoEntregaId ?? '');
+  const escolhido = tipos.find((t) => t.id === tipoId) ?? null;
+  const ehGuia = (escolhido?.natureza ?? entrega.tipo) === 'GUIA';
   const [f, setF] = useState({
-    tipo: entrega.tipo,
     titulo: entrega.titulo,
     valor: entrega.valorCentavos !== null ? (entrega.valorCentavos / 100).toFixed(2).replace('.', ',') : '',
     vencimento: entrega.vencimento?.slice(0, 10) ?? '',
@@ -172,12 +212,12 @@ export function ModalDisponibilizarEntrega({ entrega, guiasValidas = [], aoFecha
   const m = useMutation({
     mutationFn: async () => {
       await api.patch(`/interno/entregas/${entrega.id}`, {
-        tipo: f.tipo,
+        ...(escolhido && escolhido.id !== entrega.tipoEntregaId ? { tipoEntregaId: escolhido.id } : {}),
         titulo: f.titulo.trim(),
         valorCentavos: parseMoeda(f.valor),
         vencimento: f.vencimento || null,
         confirmarSugestao: true,
-        substituiEntregaId: f.tipo === 'GUIA' ? substitui : null,
+        substituiEntregaId: ehGuia ? substitui : null,
       });
       return api.post<ResultadoDisponibilizacao>(`/interno/entregas/${entrega.id}/disponibilizar`, { confirmarSugestao: true });
     },
@@ -215,17 +255,14 @@ export function ModalDisponibilizarEntrega({ entrega, guiasValidas = [], aoFecha
             Documento conferido apenas pelo nome do arquivo (sem texto legível no PDF). Abra o arquivo e confira a empresa e o período.
           </Alerta>
         )}
-        <CampoSelect rotulo="Tipo" value={f.tipo} onChange={(e) => setF({ ...f, tipo: e.target.value as TipoEntrega })}>
-          {TIPOS_ENTREGA.map((t) => (
-            <option key={t} value={t}>
-              {ROTULO_TIPO_ENTREGA[t]}
-            </option>
-          ))}
+        <CampoSelect rotulo="Tipo" value={escolhido?.id ?? ''} onChange={(e) => setTipoId(e.target.value)}>
+          {!tipos.some((t) => t.id === entrega.tipoEntregaId) && <option value="">{nomeTipoEntrega(entrega)}</option>}
+          <OpcoesTipoEntrega tipos={tipos} grupo={ROTULO_TRIBUTACAO_ENTREGA[tributacao]} />
         </CampoSelect>
         <Campo rotulo="Título" value={f.titulo} onChange={(e) => setF({ ...f, titulo: e.target.value })} obrigatorio />
         <Campo rotulo="Valor" inputMode="decimal" placeholder="0,00" value={f.valor} onChange={(e) => setF({ ...f, valor: e.target.value })} ajuda={parseMoeda(f.valor) !== null ? formatarMoeda(parseMoeda(f.valor)) : undefined} />
         <Campo rotulo="Vencimento" type="date" value={f.vencimento} onChange={(e) => setF({ ...f, vencimento: e.target.value })} />
-        {f.tipo === 'GUIA' && <OpcaoSubstituirGuia guias={guiasValidas} valor={substitui} aoMudar={setSubstitui} />}
+        {ehGuia && <OpcaoSubstituirGuia guias={guiasValidas} valor={substitui} aoMudar={setSubstitui} />}
       </div>
     </Modal>
   );

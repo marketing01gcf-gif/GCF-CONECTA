@@ -1,11 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
 import { pdfDemo } from '../prisma/seed-util';
-import { abrirGuiasParaPagar, entrar, print } from './apoio';
+import { abrirGuiasParaPagar, apiComo, entrar, print } from './apoio';
 
 /**
  * Roteiro de revisão do Bloco 5 — pagamento de guias e guia vencida:
- * cliente (guia vencida bloqueada no servidor, "Solicitar nova guia", informar pagamento com comprovante),
- * equipe (conferir, confirmar, recusar, publicar guia atualizada substituindo a anterior).
+ * cliente (a guia vencida sai da página dele, D520; informar pagamento com comprovante),
+ * equipe (conferir, confirmar, recusar, reenviar a vencida com juros e novo vencimento).
  * Comprovantes e guias usados aqui são PDFs SINTÉTICOS.
  */
 
@@ -43,36 +43,35 @@ const isoDaqui = (dias: number) => new Date(Date.now() + dias * 86400e3).toISOSt
 
 test.describe.serial('Bloco 5 — pagamento de guias e guia vencida', () => {
   let alfaId: string;
-  let vencida: GuiaCliente;
+  let vencida: Pick<GuiaCliente, 'id' | 'titulo' | 'rotina'>;
   let informada: GuiaCliente;
 
-  test('responsável da Alfa: guia vencida aparece bloqueada (também no servidor) e pede uma nova guia', async ({ page }) => {
+  test('responsável da Alfa: a guia vencida saiu da página (e o servidor não entrega o arquivo); fica o aviso de que vem outra', async ({ page }) => {
     await entrar(page, 'responsavel@alfa.local');
     alfaId = await empresaDoCliente(page, 'Empresa Alfa');
     await page.goto(`/empresas/${alfaId}`);
     await expect(page.getByTestId('inicio-cartao-guias')).toContainText('1 vencida');
     await abrirGuiasParaPagar(page, alfaId);
-    await expect(page.getByTestId('guias-vencidas')).toHaveText('1 vencida');
 
-    vencida = (await guiasPendentes(page, alfaId)).find((g) => g.vencida)!;
-    const cartao = page.getByTestId('guia-pendente').filter({ hasText: vencida.titulo });
-    await expect(cartao).toContainText('Download bloqueado: guia vencida');
-    await expect(cartao).toContainText('Esta guia ultrapassou a data de vencimento e não deve mais ser utilizada. Solicite ao escritório uma nova guia atualizada.');
+    expect((await guiasPendentes(page, alfaId)).filter((g) => g.vencida)).toEqual([]);
+    vencida = (await (await page.request.get(`/api/cliente/empresas/${alfaId}/dashboard`)).json()).guiasVencidas[0];
+    const aviso = page.getByTestId('guia-vencida-cliente').filter({ hasText: vencida.titulo });
+    await expect(aviso).toContainText('O escritório vai enviar outra guia, com juros e novo vencimento.');
+    await expect(aviso.getByRole('button', { name: 'Já paguei, enviar comprovante' })).toBeVisible();
+    await expect(page.getByTestId('guia-pendente').filter({ hasText: vencida.titulo })).toHaveCount(0);
     await print(page, '50-cliente-guia-vencida-bloqueada');
 
     // O bloqueio é do SERVIDOR (não só da tela): 422 GUIA_VENCIDA
-    const r = await page.request.get(`/api/cliente/empresas/${alfaId}/arquivos/${vencida.arquivos[0].id}`);
+    const fiscal = await apiComo('fiscal1@gcf.local');
+    const { entregas } = (await (await fiscal.get(`/api/interno/rotinas/${vencida.rotina.id}`)).json()) as { entregas: GuiaCliente[] };
+    await fiscal.dispose();
+    const r = await page.request.get(`/api/cliente/empresas/${alfaId}/arquivos/${entregas.find((e) => e.id === vencida.id)!.arquivos[0].id}`);
     expect(r.status()).toBe(422);
     expect((await r.json()).codigo).toBe('GUIA_VENCIDA');
-
-    await cartao.getByRole('button', { name: 'Solicitar nova guia' }).click();
-    const modal = page.getByRole('dialog');
-    await modal.getByLabel('Mensagem ao escritório (opcional)').fill('Não pagamos no vencimento. Precisamos da guia atualizada.');
-    await modal.getByRole('button', { name: 'Enviar pedido' }).click();
-    await expect(page.getByRole('dialog')).toHaveCount(0);
-    await expect(cartao).toContainText('Nova guia solicitada em');
-    await expect(page.getByTestId('pedido-nova-guia').filter({ hasText: vencida.titulo })).toContainText('Aguardando o escritório');
-    await print(page, '51-cliente-nova-guia-solicitada');
+    await page.goto(`/empresas/${alfaId}/rotinas/${vencida.rotina.id}`);
+    await expect(page.getByTestId('guia-vencida-cliente')).toBeVisible();
+    await expect(page.getByTestId('entrega-cliente')).toHaveCount(0);
+    await print(page, '51-cliente-rotina-com-guia-vencida');
   });
 
   test('financeiro da Alfa: informa o pagamento de uma guia no prazo, com comprovante', async ({ page }) => {
@@ -120,28 +119,35 @@ test.describe.serial('Bloco 5 — pagamento de guias e guia vencida', () => {
     await print(page, '56-fiscal1-pagamento-recusado');
   });
 
-  test('fiscal1: atende o pedido publicando a guia atualizada, que substitui a anterior', async ({ page }) => {
+  test('fiscal1: a guia vencida voltou para Minhas atividades; reenvia com juros e novo vencimento, no lugar da anterior', async ({ page }) => {
     await entrar(page, 'fiscal1@gcf.local');
-    await page.goto(`/interno/rotinas/${vencida.rotina.id}`);
-    await expect(page.getByText('Cliente pediu uma nova guia')).toBeVisible();
-    await expect(page.getByText('Não pagamos no vencimento. Precisamos da guia atualizada.')).toBeVisible();
-    await print(page, '57-fiscal1-pedido-de-nova-guia');
-
-    await page.getByRole('button', { name: 'Publicar entrega' }).first().click();
-    const modal = page.getByRole('dialog');
-    await modal.getByLabel('Título').fill(`${vencida.titulo} (atualizada)`);
-    await modal.getByLabel('Vencimento (opcional)').fill(isoDaqui(5));
-    await expect(modal.getByLabel(/Substituir a guia anterior/)).toBeChecked();
+    const linha = page.getByTestId('guias-vencidas').getByTestId('guia-para-resolver').filter({ hasText: vencida.titulo });
+    await expect(linha).toContainText('Empresa Alfa');
+    await print(page, '57-fiscal1-guia-vencida-para-reenviar');
+    await linha.getByTestId('reenviar-guia').click();
+    const modal = page.getByRole('dialog', { name: 'Reenviar guia com juros' });
+    await expect(modal).toContainText('Venceu em');
     await modal.locator('input[type=file]').setInputFiles({ ...comprovante(), name: 'guia-atualizada.pdf' });
+    await modal.getByRole('button', { name: 'Alterar' }).click();
+    await modal.getByLabel('Título').fill(`${vencida.titulo} (atualizada)`);
+    await modal.getByLabel(/Novo vencimento/).fill('');
+    // Sem um vencimento que ainda não passou, não publica
+    const publicar = modal.getByRole('button', { name: 'Publicar para o cliente' });
+    await expect(publicar).toBeDisabled();
+    await modal.getByLabel(/Novo vencimento/).fill(isoDaqui(-1));
+    await expect(publicar).toBeDisabled();
+    await modal.getByLabel(/Novo vencimento/).fill(isoDaqui(5));
+    await modal.getByLabel('Valor').fill('1234,56');
     await print(page, '58-fiscal1-publicar-substituindo');
-    await modal.getByRole('button', { name: 'Publicar para o cliente' }).click();
+    await publicar.click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(linha).toHaveCount(0);
+    await page.goto(`/interno/rotinas/${vencida.rotina.id}`);
     await expect(page.getByText('Substituída por guia atualizada')).toBeVisible();
-    await expect(page.getByText('Cliente pediu uma nova guia')).toHaveCount(0);
     await print(page, '59-fiscal1-guia-substituida');
   });
 
-  test('responsável da Alfa: vê a guia atualizada, a anterior como substituída e o aviso de recusa', async ({ page }) => {
+  test('responsável da Alfa: vê só a guia atualizada e o aviso de recusa', async ({ page }) => {
     await entrar(page, 'responsavel@alfa.local');
     await page.goto(`/empresas/${alfaId}`);
     await expect(page.getByTestId('inicio-cartao-guias')).toBeVisible();
@@ -149,7 +155,9 @@ test.describe.serial('Bloco 5 — pagamento de guias e guia vencida', () => {
     await page.goto(`/empresas/${alfaId}/rotinas/${vencida.rotina.id}`);
     const nova = page.getByTestId('entrega-cliente').filter({ hasText: `${vencida.titulo} (atualizada)` });
     await expect(nova.getByTitle(/^Baixar /)).toBeVisible();
-    await expect(page.getByTestId('entrega-cliente').filter({ hasText: 'Substituída' })).toContainText('Guia substituída');
+    await expect(nova).toContainText('1.234,56');
+    await expect(page.getByTestId('entrega-cliente')).toHaveCount(1);
+    await expect(page.getByTestId('guia-vencida-cliente')).toHaveCount(0);
     await print(page, '60-cliente-guia-atualizada');
 
     await page.goto('/notificacoes');

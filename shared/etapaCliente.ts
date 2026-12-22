@@ -136,27 +136,40 @@ export function etapaDoCliente(r: EntradaEtapaDoCliente): EtapaDoClienteInfo {
         dependeDeVoce: false,
       });
     }
+    // D520 — a guia venceu sem pagamento: saiu da página do cliente e voltou para o escritório reenviar
+    if (r.guiaVencida)
+      return passo({
+        etapa: 'ESCRITORIO_TRABALHANDO',
+        titulo: ROTULO_ETAPA_DO_CLIENTE.ESCRITORIO_TRABALHANDO,
+        situacao: 'A guia venceu sem pagamento informado.',
+        proximoPasso: !r.veEntregas
+          ? 'Nada a fazer agora.'
+          : r.podeInformarPagamento
+            ? 'O escritório vai enviar outra guia, com juros e novo vencimento. Se você já pagou, envie o comprovante.'
+            : 'O escritório vai enviar outra guia, com juros e novo vencimento.',
+        faltam: [],
+        acao: null,
+        dependeDeVoce: false,
+      });
     const guia = r.temGuia !== false;
     const oDoc = guia ? 'a guia' : 'o documento';
     const situacao = pagamentoPendente ? 'Você confirmou o recebimento. Falta informar o pagamento da guia.' : `${guia ? 'A guia' : 'O documento'} está disponível para você.`;
     const proximoPasso = !r.veEntregas
       ? `Quem recebe as guias na empresa já pode baixar ${oDoc} no portal.`
-      : r.guiaVencida
-        ? 'A guia venceu sem pagamento informado. Se já pagou, informe o pagamento; se não, peça uma nova guia ao escritório.'
-        : r.podeConfirmar && r.podeInformarPagamento
-          ? 'Baixe a guia, confirme o recebimento e, depois de pagar, informe o pagamento.'
-          : r.podeConfirmar
-            ? `Baixe ${oDoc} e confirme o recebimento.`
-            : r.podeInformarPagamento
-              ? 'Pague a guia até o vencimento e informe o pagamento aqui no portal.'
-              : `Baixe ${oDoc}.`;
+      : r.podeConfirmar && r.podeInformarPagamento
+        ? 'Baixe a guia, confirme o recebimento e, depois de pagar, informe o pagamento.'
+        : r.podeConfirmar
+          ? `Baixe ${oDoc} e confirme o recebimento.`
+          : r.podeInformarPagamento
+            ? 'Pague a guia até o vencimento e informe o pagamento aqui no portal.'
+            : `Baixe ${oDoc}.`;
     return passo({
       etapa: 'GUIA_DISPONIVEL',
       titulo: guia ? ROTULO_ETAPA_DO_CLIENTE.GUIA_DISPONIVEL : ROTULO_DOCUMENTO_DISPONIVEL,
       situacao,
       proximoPasso,
       faltam: [],
-      acao: r.veEntregas && !r.guiaVencida ? 'BAIXAR' : null,
+      acao: r.veEntregas ? 'BAIXAR' : null,
       dependeDeVoce: !!r.podeConfirmar,
     });
   }
@@ -165,7 +178,7 @@ export function etapaDoCliente(r: EntradaEtapaDoCliente): EtapaDoClienteInfo {
   if (r.status === 'AGUARDANDO_CLIENTE' || obrigatorios.length > 0) {
     const faltam = r.veDocumentos ? (obrigatorios.length > 0 ? obrigatorios : r.documentosPendentes).map((d) => d.titulo) : [];
     const proximoPasso = !r.veDocumentos
-      ? 'O escritório aguarda documentos da empresa. Quem cuida do envio vê o que falta na Central de documentos.'
+      ? 'O escritório aguarda documentos da empresa. Quem cuida do envio vê o que falta no Início.'
       : faltam.length === 0
         ? 'O escritório precisa de documentos ou informações da empresa. Veja o recado do escritório ou fale com a equipe.'
         : `${textoFaltamDocumentos(faltam)}${r.podeEnviarDocumentos ? '' : ' Quem cuida do envio na empresa pode enviá-los pelo portal.'}`;

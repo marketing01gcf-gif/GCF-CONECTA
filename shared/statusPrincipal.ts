@@ -2,19 +2,19 @@
  * Status principal da rotina no painel da equipe (ajustes do supervisor, item 2).
  *
  * Cada linha mostra UM status — o mais importante — nesta prioridade:
- *   Atrasada > Divergência (crítica ou de atenção) > Depende do cliente > Em andamento > Guia disponível >
+ *   Atrasada > Depende do cliente > Em andamento > Guia disponível >
  *   Recebimento confirmado > Pago.
  * D357 — "Concluída" saiu das telas: queria dizer três coisas. Cada situação tem o seu nome, o mesmo em todo lugar.
- * O resto (status interno, etapa, divergência informativa, quantidade de divergências, guia aguardando conferência,
+ * O resto (status interno, etapa, guia aguardando conferência,
  * documentos pendentes...) continua no sistema: vai para os "detalhes" da linha e para a tela da rotina.
  *
  * A linha da empresa (D328) mostra etiquetas com as contagens ("2 atrasadas", "1 do cliente") e o próximo vencimento.
  */
-import { ROTULO_STATUS_ROTINA, type Gravidade, type MotivoAtraso, type StatusRotina } from './dominio';
+import { ROTULO_STATUS_ROTINA, type MotivoAtraso, type StatusRotina } from './dominio';
 import { ROTULO_ETAPA } from './etapa';
 import { diasAte, rotinaEmAberto, urgenciaDaEmpresa } from './urgencia';
 
-export const STATUS_PRINCIPAIS = ['ATRASADA', 'DIVERGENCIA', 'DEPENDE_CLIENTE', 'EM_ANDAMENTO', 'DISPONIVEL', 'CONCLUIDA'] as const;
+export const STATUS_PRINCIPAIS = ['ATRASADA', 'DEPENDE_CLIENTE', 'EM_ANDAMENTO', 'DISPONIVEL', 'CONCLUIDA'] as const;
 export type ChaveStatusPrincipal = (typeof STATUS_PRINCIPAIS)[number];
 
 /** Cor do selo (mesmos nomes do componente Badge da web). */
@@ -29,17 +29,13 @@ export interface StatusPrincipal {
 export interface RotinaParaStatus {
   status: StatusRotina | string;
   atraso: MotivoAtraso | null;
-  divergenciasAbertas: number;
-  divergenciaMaisGrave: Gravidade | null;
   /** Etapa real (shared/etapa.ts): diz se todas as guias da rotina já têm o pagamento informado */
   etapa?: string | null;
 }
 
-/** O status mais importante da rotina (um só). Divergência só informativa não passa na frente: vai para os detalhes. */
+/** O status mais importante da rotina (um só). */
 export function statusPrincipal(r: RotinaParaStatus): StatusPrincipal {
   if (r.atraso) return { chave: 'ATRASADA', rotulo: 'Atrasada', cor: 'vermelho' };
-  if (r.divergenciasAbertas > 0 && r.divergenciaMaisGrave === 'CRITICA') return { chave: 'DIVERGENCIA', rotulo: 'Divergência crítica', cor: 'vermelho' };
-  if (r.divergenciasAbertas > 0 && r.divergenciaMaisGrave === 'ATENCAO') return { chave: 'DIVERGENCIA', rotulo: 'Divergência', cor: 'ambar' };
   if (r.status === 'AGUARDANDO_CLIENTE') return { chave: 'DEPENDE_CLIENTE', rotulo: 'Depende do cliente', cor: 'ambar' };
   if (r.status === 'PROGRAMADO') return { chave: 'EM_ANDAMENTO', rotulo: 'Programada', cor: 'cinza' };
   if (r.status === 'DOCUMENTOS_EM_ANALISE' || r.status === 'EM_ANDAMENTO') return { chave: 'EM_ANDAMENTO', rotulo: 'Em andamento', cor: 'indigo' };
@@ -59,8 +55,6 @@ export interface ResumoEmpresa {
   /** Rotinas ainda não concluídas */
   abertas: number;
   atrasadas: number;
-  /** Rotinas com divergência aberta crítica ou de atenção (a informativa fica nos detalhes) */
-  comDivergencia: number;
   /** Rotinas esperando o cliente */
   doCliente: number;
   /** Vencimento mais próximo das rotinas em aberto, em "AAAA-MM-DD" (pode já ter passado) */
@@ -75,7 +69,6 @@ export function resumoEmpresa(rotinas: RotinaParaResumo[], hojeIso: string): Res
   return {
     abertas: rotinas.filter(rotinaEmAberto).length,
     atrasadas: rotinas.filter((r) => r.atraso).length,
-    comDivergencia: rotinas.filter((r) => r.divergenciasAbertas > 0 && (r.divergenciaMaisGrave === 'CRITICA' || r.divergenciaMaisGrave === 'ATENCAO')).length,
     doCliente: rotinas.filter((r) => r.status === 'AGUARDANDO_CLIENTE').length,
     proximoVencimento: data,
     dias: data ? diasAte(data, hojeIso) : null,

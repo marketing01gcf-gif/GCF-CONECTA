@@ -6,14 +6,15 @@ import { prisma } from '../../lib/prisma';
 import { erro } from '../../lib/erros';
 import { env } from '../../config/env';
 import { cnpjValido, normalizarCnpj, ocultarCnpj } from '../../../../shared/cnpj';
-import { ROTULO_TIPO_ENTREGA, TIPOS_ENTREGA, rotuloCompetencia, type MotivoConferencia, type TipoEntrega } from '../../../../shared/dominio';
+import { TIPOS_ENTREGA, rotuloCompetencia, type MotivoConferencia, type TipoEntrega } from '../../../../shared/dominio';
+import { nomeTipoEntrega } from '../../../../shared/tiposEntrega';
+import { tipoDoPadrao, tipoOferecidoNaRotina, type TipoDaEntrega } from '../entregas/tiposEntrega.service';
 import { auditar } from '../auditoria/auditoria.service';
 import { emitir } from '../../lib/eventos';
 import { storage } from '../arquivos/storage.service';
 import { gravarArquivo } from '../arquivos/arquivos.service';
 import { TIPOS_PERMITIDOS } from '../arquivos/upload';
 import { recalcularEvidencia, registrarVerificadorEvidencia } from '../evidencia/evidencia.service';
-import { reavaliarRotinas, registrarFonteDivergencias } from '../divergencias/divergencias.service';
 import { registrarItemConferencia, registrarTratadorConferencia, type ItemConferenciaDb } from '../conferencia/conferencia.service';
 import { exigirOperacao } from '../rotinas/execucao.service';
 import { guiaValidaUnica } from '../pagamentos/pagamentos.service';
@@ -64,7 +65,7 @@ export interface ArquivoDoLote {
  * PONTO DE EXTENSÃO — fonte de documentos.
  * Hoje: envio pela tela (pasta/arquivos) e ZIP. Futuro: agente local de sincronização das
  * pastas do escritório ou integração com o Domínio. Uma nova fonte só precisa listar
- * { caminho, conteudo }; identificação, conferência, divergências e auditoria são reaproveitadas
+ * { caminho, conteudo }; identificação, conferência e auditoria são reaproveitadas
  * (ver importarDeFonteDocumentos). O agente precisará de autenticação de máquina (token de API),
  * que não existe nesta versão.
  */
@@ -123,6 +124,8 @@ interface PadraoCtx {
   prefixo: string;
   tipoRotinaId: string;
   tipoEntrega: string;
+  /** D509 — tipo do cadastro "Tipos de entrega" */
+  tipoCadastrado?: { id: string; nome: string; natureza: string; ativo: boolean } | null;
   titulo: string | null;
   tipoRotina: { nome: string; codigo: string };
 }
@@ -169,8 +172,8 @@ function validarConteudo(nome: string, conteudo: Buffer): { extensao: string; mi
 
 const sha256 = (b: Buffer) => crypto.createHash('sha256').update(b).digest('hex');
 
-function tituloDaEntrega(padrao: PadraoCtx | null, tipo: string, rotinaNome: string, comp: { ano: number; mes: number }) {
-  const modelo = padrao?.titulo || `${ROTULO_TIPO_ENTREGA[tipo as TipoEntrega] ?? 'Documento'} {rotina} {competencia}`;
+function tituloDaEntrega(padrao: PadraoCtx | null, tipo: TipoDaEntrega, rotinaNome: string, comp: { ano: number; mes: number }) {
+  const modelo = padrao?.titulo || `${nomeTipoEntrega(tipo)} {rotina} {competencia}`;
   return modelo.replace('{rotina}', rotinaNome).replace('{competencia}', rotuloCompetencia(comp)).replace(/\s+/g, ' ').trim().slice(0, 150);
 }
 
@@ -201,7 +204,7 @@ type Decisao =
     };
 
 export async function carregarPadroes(): Promise<PadraoCtx[]> {
-  return prisma.padraoNomeDocumento.findMany({ where: { ativo: true }, select: { id: true, prefixo: true, tipoRotinaId: true, tipoEntrega: true, titulo: true, tipoRotina: { select: { nome: true, codigo: true } } } });
+  return prisma.padraoNomeDocumento.findMany({ where: { ativo: true }, select: { id: true, prefixo: true, tipoRotinaId: true, tipoEntrega: true, tipoCadastrado: { select: { id: true, nome: true, natureza: true, ativo: true } }, titulo: true, tipoRotina: { select: { nome: true, codigo: true } } } });
 }
 
 /** Decide o destino do arquivo (sem efeitos colaterais). */
@@ -299,7 +302,7 @@ interface ArquivoPreparado {
  */
 async function criarEntregaPronta(p: {
   rotina: RotinaAlvo;
-  tipo: string;
+  tipo: TipoDaEntrega;
   titulo: string;
   leitura: LeituraDocumento | null;
   conferencia: Conferencia | null;
@@ -314,7 +317,7 @@ async function criarEntregaPronta(p: {
   const sugestao = valorCentavos !== null || vencimento !== null;
   const conferencia = p.origem === 'CONFERENCIA' ? 'MANUAL' : (p.conferencia?.resultado ?? 'APENAS_NOME');
   // Guia nova numa rotina que já tem uma guia válida: sugere a substituição (o fiscal pode desfazer antes de disponibilizar)
-  const substituiEntregaId = p.tipo === 'GUIA' ? await guiaValidaUnica(p.rotina.id) : null;
+  const substituiEntregaId = p.tipo.tipo === 'GUIA' ? await guiaValidaUnica(p.rotina.id) : null;
   const chavesNovas: string[] = [];
   const entrega = await prisma
     .$transaction(
@@ -324,7 +327,7 @@ async function criarEntregaPronta(p: {
             rotinaCompetenciaId: p.rotina.id,
             empresaId: p.rotina.empresaId,
             competenciaId: p.rotina.competenciaId,
-            tipo: p.tipo,
+            ...p.tipo,
             titulo: p.titulo,
             valorCentavos,
             vencimento,
@@ -360,7 +363,7 @@ async function criarEntregaPronta(p: {
             entidade: 'Entrega',
             entidadeId: e.id,
             empresaId: p.rotina.empresaId,
-            depois: { origem: p.origem, loteId: p.loteId, titulo: p.titulo, tipo: p.tipo, conferencia, aguardandoConferencia: true, arquivo: { nome: p.arquivo.nome, sha256: p.arquivo.sha256 } },
+            depois: { origem: p.origem, loteId: p.loteId, titulo: p.titulo, tipo: p.tipo.tipo, tipoNome: p.tipo.tipoNome, conferencia, aguardandoConferencia: true, arquivo: { nome: p.arquivo.nome, sha256: p.arquivo.sha256 } },
           },
           tx,
         );
@@ -372,8 +375,7 @@ async function criarEntregaPronta(p: {
       for (const c of chavesNovas) await storage.remover(c).catch(() => undefined);
       throw e;
     });
-  emitir('entrega.preparada', { entregaId: entrega.id, rotinaId: p.rotina.id, empresaId: p.rotina.empresaId, tipo: p.tipo, origem: p.origem });
-  await reavaliarRotinas([p.rotina.id]);
+  emitir('entrega.preparada', { entregaId: entrega.id, rotinaId: p.rotina.id, empresaId: p.rotina.empresaId, tipo: p.tipo.tipo, origem: p.origem });
   // 8.8: nunca publica sozinho — a publicação é só pelo "Conferir e publicar" (quem e quando na auditoria)
   return { entrega, disponibilizada: false, conferencia };
 }
@@ -509,8 +511,9 @@ export async function processarArquivo(ctx: ContextoLote, arq: ArquivoDoLote): P
   const arquivo: ArquivoPreparado = { nome, extensao: tipo.extensao, mime: tipo.mime, tamanho: arq.conteudo.length, sha256: hash, conteudo: arq.conteudo };
 
   if (decisao.tipo === 'ENTREGA') {
-    const titulo = tituloDaEntrega(decisao.padrao, decisao.padrao.tipoEntrega, decisao.padrao.tipoRotina.nome, decisao.rotina.competencia);
-    const r = await criarEntregaPronta({ rotina: decisao.rotina, tipo: decisao.padrao.tipoEntrega, titulo, leitura, conferencia: decisao.conferencia, origem: 'LOTE', loteId: ctx.loteId, usuarioId: ctx.usuarioId, req: ctx.req, arquivo });
+    const tipoDaEntrega = tipoDoPadrao(decisao.padrao);
+    const titulo = tituloDaEntrega(decisao.padrao, tipoDaEntrega, decisao.padrao.tipoRotina.nome, decisao.rotina.competencia);
+    const r = await criarEntregaPronta({ rotina: decisao.rotina, tipo: tipoDaEntrega, titulo, leitura, conferencia: decisao.conferencia, origem: 'LOTE', loteId: ctx.loteId, usuarioId: ctx.usuarioId, req: ctx.req, arquivo });
     await contar(ctx.loteId, 'identificados');
     const como = { CONTEUDO: 'conferido pelo conteúdo', PARCIAL: 'conferido parcialmente pelo conteúdo', APENAS_NOME: 'conferido apenas pelo nome', MANUAL: 'vínculo manual' }[r.conferencia] ?? '';
     return {
@@ -544,11 +547,10 @@ export async function processarArquivo(ctx: ContextoLote, arq: ArquivoDoLote): P
       mime: tipo.mime,
       tamanho: arq.conteudo.length,
       sha256: hash,
-      dados: { caminho, nome, extensao: tipo.extensao, padrao: decisao.padrao?.prefixo ?? null, tipoEntrega: decisao.padrao?.tipoEntrega ?? null, leitura: resumoLeitura(leitura, decisao.conferencia), ...(decisao.semEmpresa ? { semEmpresa: true } : {}) },
+      dados: { caminho, nome, extensao: tipo.extensao, padrao: decisao.padrao?.prefixo ?? null, tipoEntrega: decisao.padrao?.tipoEntrega ?? null, tipoEntregaId: decisao.padrao ? tipoDoPadrao(decisao.padrao).tipoEntregaId : null, leitura: resumoLeitura(leitura, decisao.conferencia), ...(decisao.semEmpresa ? { semEmpresa: true } : {}) },
     });
     if (decisao.rotina) {
       await prisma.$transaction((tx) => recalcularEvidencia(tx, decisao.rotina!.id));
-      await reavaliarRotinas([decisao.rotina.id]);
     }
     if (decisao.semEmpresa) {
       // 8.8 — relatório da importação: a empresa não existe no portal (nada é cadastrado sozinho)
@@ -779,7 +781,9 @@ registrarTratadorConferencia('DOCUMENTO', {
       [{ nome: item.nomeArquivo ?? 'documento', conteudo: await lerConteudoGuardado(item.chaveArmazenamento), extensao: d.extensao ?? 'pdf' }],
       { acao: 'conferencia.vinculo_manual', rotinaId: rotina.id },
     );
-    const tipo = extras.tipo && (TIPOS_ENTREGA as readonly string[]).includes(extras.tipo) ? extras.tipo : (d.tipoEntrega ?? 'OUTRO');
+    // D507 — o tipo escolhido na tela segue a tributação da rotina; sem ele, só a natureza (formato antigo)
+    const natureza = extras.tipo && (TIPOS_ENTREGA as readonly string[]).includes(extras.tipo) ? extras.tipo : (d.tipoEntrega ?? 'OUTRO');
+    const tipo: TipoDaEntrega = extras.tipoEntregaId ? await tipoOferecidoNaRotina(extras.tipoEntregaId, rotina.id) : { tipo: natureza as TipoEntrega, tipoEntregaId: null, tipoNome: null };
     const titulo = extras.titulo?.trim() || tituloDaEntrega(null, tipo, rotina.nome.replace(/ \d{2}\/\d{4}$/, ''), rotina.competencia);
     // Valor/vencimento lidos do PDF viram sugestão (o fiscal confirma ao disponibilizar)
     const leitura = d.leitura
@@ -809,13 +813,13 @@ registrarTratadorConferencia('DOCUMENTO', {
     const leitura = await lerDocumento(conteudo, d.extensao ?? 'pdf');
     const decisao = await identificar(item.caminho ?? item.nomeArquivo ?? '', leitura, await carregarPadroes());
     if (decisao.tipo !== 'ENTREGA') {
-      if (decisao.rotina) await reavaliarRotinas([decisao.rotina.id]);
       return { resolvido: false, mensagem: decisao.mensagem };
     }
-    const titulo = tituloDaEntrega(decisao.padrao, decisao.padrao.tipoEntrega, decisao.padrao.tipoRotina.nome, decisao.rotina.competencia);
+    const tipo = tipoDoPadrao(decisao.padrao);
+    const titulo = tituloDaEntrega(decisao.padrao, tipo, decisao.padrao.tipoRotina.nome, decisao.rotina.competencia);
     await criarEntregaPronta({
       rotina: decisao.rotina,
-      tipo: decisao.padrao.tipoEntrega,
+      tipo,
       titulo,
       leitura,
       conferencia: decisao.conferencia,
@@ -851,7 +855,7 @@ export async function enviarArquivoDoItem(req: Request, res: Response, item: Ite
   fluxo.pipe(res);
 }
 
-// ─────────── Evidência e divergências ligadas à conferência de documentos ───────────
+// ─────────── Evidência ligada à conferência de documentos ───────────
 
 /** Item pendente apontando para a rotina: incompatível → DIVERGENTE; outro → EM_CONFERENCIA. */
 registrarVerificadorEvidencia(async (tx, rotinaId) => {
@@ -859,17 +863,4 @@ registrarVerificadorEvidencia(async (tx, rotinaId) => {
   if (pendentes.some((p) => p.motivo === 'INCOMPATIVEL')) return 'DIVERGENTE';
   if (pendentes.length) return 'EM_CONFERENCIA';
   return null;
-});
-
-/** Documento incompatível pendente na conferência → divergência DOCUMENTO_INCOMPATIVEL (Atenção). */
-registrarFonteDivergencias(async (rotinaIds) => {
-  const mapa = new Map<string, { tipo: 'DOCUMENTO_INCOMPATIVEL'; gravidade: 'ATENCAO'; mensagem: string; referencia: string }[]>();
-  if (rotinaIds.length === 0) return mapa;
-  const itens = await prisma.itemConferencia.findMany({ where: { rotinaCompetenciaId: { in: rotinaIds }, status: 'PENDENTE', motivo: 'INCOMPATIVEL' }, select: { id: true, rotinaCompetenciaId: true, mensagem: true, nomeArquivo: true } });
-  for (const i of itens) {
-    const lista = mapa.get(i.rotinaCompetenciaId!) ?? [];
-    lista.push({ tipo: 'DOCUMENTO_INCOMPATIVEL', gravidade: 'ATENCAO', mensagem: `${i.nomeArquivo ?? 'Documento'}: ${i.mensagem} Confira na área de conferência.`, referencia: i.id });
-    mapa.set(i.rotinaCompetenciaId!, lista);
-  }
-  return mapa;
 });

@@ -3,34 +3,10 @@ import { prisma } from '../src/lib/prisma';
 import { garantirCatalogoPadrao } from '../src/modules/rotinas/catalogo';
 import { limparCacheConfig } from '../src/modules/config/config.service';
 import { hoje, somarDias, somarMeses } from '../src/lib/datas';
-import { avaliarRotina } from '../src/modules/divergencias/divergencias.service';
 import { calcularDigitosCnpj, formatarCnpj } from '../../shared/cnpj';
-import { ClienteHttp, PDF, criarEmpresa, criarUsuario, limparBanco, logar, vincular } from './helpers';
+import { ClienteHttp, criarEmpresa, criarUsuario, limparBanco, logar, vincular } from './helpers';
 
-const iso = (d: Date) => d.toISOString().slice(0, 10);
-
-describe('Bloco 3 — regras do motor de divergências (função pura)', () => {
-  const d0 = new Date(Date.UTC(2026, 11, 1));
-  const base = { id: 'r1', status: 'EM_ANDAMENTO', situacaoGestor: 'NAO_INFORMADO', evidencia: 'NAO_LOCALIZADA', dataRecomendada: null, prazoInterno: somarDias(d0, 10), vencimentoFiscal: somarDias(d0, 15), entregas: [] };
-
-  it('concluído sem evidência: Atenção longe do prazo; Crítica perto ou vencido', () => {
-    expect(avaliarRotina({ ...base, situacaoGestor: 'CONCLUIDO_INFORMADO' }, d0, 3)).toMatchObject([{ tipo: 'CONCLUIDO_SEM_EVIDENCIA', gravidade: 'ATENCAO' }]);
-    expect(avaliarRotina({ ...base, situacaoGestor: 'CONCLUIDO_INFORMADO', prazoInterno: somarDias(d0, 2) }, d0, 3)[0].gravidade).toBe('CRITICA');
-    // A data recomendada (Bloco 6) prevalece sobre o prazo interno
-    expect(avaliarRotina({ ...base, situacaoGestor: 'CONCLUIDO_INFORMADO', dataRecomendada: somarDias(d0, 1) }, d0, 3)[0].gravidade).toBe('CRITICA');
-  });
-
-  it('evidência sem conclusão (Informativa) e entrega atrasada (Crítica)', () => {
-    expect(avaliarRotina({ ...base, situacaoGestor: 'PENDENTE', evidencia: 'IDENTIFICADA' }, d0, 3)).toMatchObject([{ tipo: 'EVIDENCIA_SEM_CONCLUSAO', gravidade: 'INFORMATIVA' }]);
-    expect(avaliarRotina({ ...base, prazoInterno: somarDias(d0, -1) }, d0, 3)).toMatchObject([{ tipo: 'ENTREGA_ATRASADA', gravidade: 'CRITICA' }]);
-    const entregue = { id: 'e1', tipo: 'GUIA', disponibilizadaEm: d0, canceladaEm: null, vencimento: null };
-    expect(avaliarRotina({ ...base, prazoInterno: somarDias(d0, -1), entregas: [entregue] }, d0, 3)).toEqual([]);
-    // Sem informação do gestor atual e sem atraso: nada
-    expect(avaliarRotina(base, d0, 3)).toEqual([]);
-  });
-});
-
-describe('Bloco 3 — importação de demandas, divergências e conferência', () => {
+describe('Bloco 3 — importação de demandas e conferência', () => {
   const comp = somarMeses(hoje().getUTCFullYear(), hoje().getUTCMonth() + 1, -1);
   const competencia = `${comp.ano}-${String(comp.mes).padStart(2, '0')}`;
   let admin: ClienteHttp;
@@ -122,7 +98,7 @@ describe('Bloco 3 — importação de demandas, divergências e conferência', (
     expect((await prisma.rotinaCompetencia.findUniqueOrThrow({ where: { id: ids.dasAlfa } })).situacaoGestor).toBe('NAO_INFORMADO');
   });
 
-  it('confirmação: atualiza a situação do gestor, envia o resto à conferência e abre a divergência', async () => {
+  it('confirmação: atualiza a situação do gestor, envia o resto à conferência', async () => {
     const r = await admin.upload('/api/interno/demandas/importacao/confirmar', { nome: 'demandas.csv', conteudo: planilha() });
     expect(r.status).toBe(200);
     expect(r.body.resultado).toMatchObject({ atualizadas: 3, conferencia: 4, novasNaConferencia: 4, erros: 3 });
@@ -130,84 +106,14 @@ describe('Bloco 3 — importação de demandas, divergências e conferência', (
     expect(das).toMatchObject({ situacaoGestor: 'CONCLUIDO_INFORMADO', situacaoGestorOrigem: 'planilha:demandas.csv', idExternoGestor: 'T-1', status: 'PROGRAMADO' });
     expect(das.situacaoGestorData).not.toBeNull();
     expect(await prisma.itemConferencia.count({ where: { status: 'PENDENTE', origem: 'DEMANDA' } })).toBe(4);
-    const div = await prisma.divergencia.findMany({ where: { status: 'ABERTA' } });
-    expect(div).toHaveLength(1);
-    expect(div[0]).toMatchObject({ rotinaCompetenciaId: ids.dasAlfa, tipo: 'CONCLUIDO_SEM_EVIDENCIA', gravidade: 'ATENCAO' });
-    expect(div[0].mensagem).toContain('o gestor anterior informa que a apuração foi concluída, porém não foi localizado o documento correspondente');
     expect(await prisma.auditLog.count({ where: { acao: 'demanda.importacao' } })).toBe(1);
   });
 
-  it('reimportar é idempotente: não duplica rotinas, itens de conferência nem divergências', async () => {
+  it('reimportar é idempotente: não duplica rotinas nem itens de conferência', async () => {
     const r = await admin.upload('/api/interno/demandas/importacao/confirmar', { nome: 'demandas.csv', conteudo: planilha() });
     expect(r.body.resultado).toMatchObject({ atualizadas: 0, semMudanca: 3, conferencia: 4, novasNaConferencia: 0 });
     expect(await prisma.itemConferencia.count()).toBe(4);
     expect((await prisma.itemConferencia.findFirstOrThrow()).ocorrencias).toBe(2);
-    expect(await prisma.divergencia.count()).toBe(1);
-  });
-
-  it('prazo próximo: a divergência passa a Crítica e o fiscal é avisado uma única vez', async () => {
-    await ana.patch(`/api/interno/rotinas/${ids.dasAlfa}`, { prazoInterno: iso(somarDias(hoje(), 1)) });
-    const d = await prisma.divergencia.findFirstOrThrow({ where: { rotinaCompetenciaId: ids.dasAlfa, status: 'ABERTA' } });
-    expect(d.gravidade).toBe('CRITICA');
-    const avisos = await prisma.notificacao.findMany({ where: { tipo: 'DIVERGENCIA_CRITICA' } });
-    expect(avisos.map((n) => n.usuarioId)).toEqual([ids.anaId]);
-    expect(avisos[0].mensagem).toContain('Empresa Alfa');
-    await ana.patch(`/api/interno/rotinas/${ids.dasAlfa}`, { observacoesInternas: 'x', prazoInterno: iso(somarDias(hoje(), 1)) });
-    expect(await prisma.notificacao.count({ where: { tipo: 'DIVERGENCIA_CRITICA' } })).toBe(1);
-  });
-
-  it('documento identificado fecha automaticamente "concluído sem evidência"', async () => {
-    await ana.post(`/api/interno/rotinas/${ids.dasAlfa}/status`, { para: 'EM_ANDAMENTO' });
-    expect((await ana.upload(`/api/interno/rotinas/${ids.dasAlfa}/entregas`, { nome: 'das.pdf', conteudo: PDF }, { tipo: 'GUIA', titulo: 'DAS' })).status).toBe(201);
-    const d = await prisma.divergencia.findFirstOrThrow({ where: { rotinaCompetenciaId: ids.dasAlfa } });
-    expect(d).toMatchObject({ status: 'RESOLVIDA', resolucao: 'AUTOMATICA', chaveAberta: null });
-    expect(d.conclusao).toContain('Resolvida automaticamente');
-  });
-
-  it('evidência sem conclusão no gestor (Informativa) fecha quando o gestor informa concluído', async () => {
-    await bruno.upload(`/api/interno/rotinas/${ids.dasBeta}/entregas`, { nome: 'das.pdf', conteudo: PDF }, { tipo: 'GUIA', titulo: 'DAS', prontaParaEnvio: 'true' });
-    const aberta = await prisma.divergencia.findFirstOrThrow({ where: { rotinaCompetenciaId: ids.dasBeta, status: 'ABERTA' } });
-    expect(aberta).toMatchObject({ tipo: 'EVIDENCIA_SEM_CONCLUSAO', gravidade: 'INFORMATIVA' });
-    const csv = Buffer.from(`cnpj;competencia;rotina;status_gestor\r\n${cnpjBeta};${competencia};DAS;concluído\r\n`, 'utf8');
-    await admin.upload('/api/interno/demandas/importacao/confirmar', { nome: 'beta.csv', conteudo: csv });
-    expect((await prisma.divergencia.findUniqueOrThrow({ where: { id: aberta.id } })).resolucao).toBe('AUTOMATICA');
-  });
-
-  it('entrega atrasada: Crítica; resolução manual exige conclusão, só na carteira, e não reabre', async () => {
-    await ana.patch(`/api/interno/rotinas/${ids.pgfnAlfa}`, { prazoInterno: iso(somarDias(hoje(), -2)) });
-    const d = await prisma.divergencia.findFirstOrThrow({ where: { rotinaCompetenciaId: ids.pgfnAlfa, tipo: 'ENTREGA_ATRASADA', status: 'ABERTA' } });
-    expect(d.gravidade).toBe('CRITICA');
-    // D252: divergência de outra carteira não existe para o Fiscal (404)
-    expect((await bruno.post(`/api/interno/divergencias/${d.id}/resolver`, { conclusao: 'Tentativa de outra carteira' })).status).toBe(404);
-    expect((await ana.post(`/api/interno/divergencias/${d.id}/resolver`, { conclusao: 'curta' })).status).toBe(400);
-    expect((await ana.post(`/api/interno/divergencias/${d.id}/resolver`, { conclusao: 'Cliente pediu para segurar a parcela até a renegociação.' })).status).toBe(200);
-    const resolvida = await prisma.divergencia.findUniqueOrThrow({ where: { id: d.id } });
-    expect(resolvida).toMatchObject({ status: 'RESOLVIDA', resolucao: 'MANUAL', resolvidaPorId: ids.anaId });
-    expect(await prisma.auditLog.count({ where: { acao: 'divergencia.resolvida', entidadeId: d.id } })).toBe(1);
-    // Nova avaliação: a decisão do fiscal prevalece (não reabre)
-    await ana.patch(`/api/interno/rotinas/${ids.pgfnAlfa}`, { prazoInterno: iso(somarDias(hoje(), -3)) });
-    expect(await prisma.divergencia.count({ where: { rotinaCompetenciaId: ids.pgfnAlfa, tipo: 'ENTREGA_ATRASADA', status: 'ABERTA' } })).toBe(0);
-  });
-
-  it('tela de divergências: filtros, resumo por gravidade, carteira e isolamento', async () => {
-    await ana.patch(`/api/interno/rotinas/${ids.estadualAlfa}`, { prazoInterno: iso(somarDias(hoje(), -1)) });
-    const todas = await admin.get('/api/interno/divergencias');
-    expect(todas.status).toBe(200);
-    expect(todas.body.resumo.porGravidade).toMatchObject({ CRITICA: 1 });
-    const daAna = await ana.get('/api/interno/divergencias?minhaCarteira=true&gravidade=CRITICA');
-    expect(daAna.body.itens.map((i: { rotina: { id: string } }) => i.rotina.id)).toEqual([ids.estadualAlfa]);
-    expect(daAna.body.itens[0].responsavel.nome).toBe('Ana');
-    const doBruno = await bruno.get('/api/interno/divergencias?minhaCarteira=true');
-    expect(doBruno.body.itens).toHaveLength(0);
-    const resolvidas = await admin.get('/api/interno/divergencias?status=RESOLVIDA');
-    expect(resolvidas.body.total).toBe(3);
-    expect(resolvidas.body.itens.some((i: { resolucao: string; resolvidaPor: string }) => i.resolucao === 'MANUAL' && i.resolvidaPor === 'Ana')).toBe(true);
-    const cliente = await logar('cliente@alfa.test');
-    expect((await cliente.get('/api/interno/divergencias')).status).toBe(403);
-    expect((await cliente.get('/api/interno/conferencia')).status).toBe(403);
-    // D252: o Fiscal só enxerga a própria carteira, mesmo sem marcar o filtro (e mesmo pedindo "minhaCarteira=false")
-    expect((await bruno.get('/api/interno/divergencias')).body.itens).toHaveLength(0);
-    expect((await bruno.get('/api/interno/divergencias?minhaCarteira=false')).body.itens).toHaveLength(0);
   });
 
   describe('área de conferência', () => {

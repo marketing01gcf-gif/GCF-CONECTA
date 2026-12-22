@@ -20,7 +20,7 @@ import { competenciaMaisRecente } from '../rotinas/competencias.service';
  *
  * Empresas esperadas = empresas ATIVAS com a rotina escolhida (padrão: Simples Nacional / DAS) na competência.
  * Cada empresa entra em UMA categoria, pela precedência de `classificarRotinaReconciliacao`
- * (divergência aberta > aguardando documento > identificado > sem evidência); com mais de uma rotina
+ * (aguardando documento > identificado > sem evidência); com mais de uma rotina
  * do tipo, vale a de maior precedência. O total esperado é contado à parte: o que não fecha a soma
  * aparece como "Não classificadas", com a lista das empresas.
  *
@@ -47,12 +47,12 @@ async function rotinasClassificadas(competenciaId: string, tipoRotinaId: string,
       tipoRotina: { select: { nome: true } },
       rotinaEmpresa: { select: { descricao: true } },
       responsavel: { select: { nome: true } },
-      _count: { select: { divergencias: { where: { status: 'ABERTA' } }, solicitacoes: { where: DOCUMENTO_CLIENTE_PENDENTE } } },
+      _count: { select: { solicitacoes: { where: DOCUMENTO_CLIENTE_PENDENTE } } },
     },
     orderBy: [{ empresa: { razaoSocial: 'asc' } }],
   });
   return rotinas.map((r) => {
-    const dados = { status: r.status, evidencia: r.evidencia, divergenciasAbertas: r._count.divergencias, documentosPendentes: r._count.solicitacoes };
+    const dados = { status: r.status, evidencia: r.evidencia, documentosPendentes: r._count.solicitacoes };
     return { ...r, dados, categoria: classificarRotinaReconciliacao(dados) };
   });
 }

@@ -10,14 +10,14 @@ import { useTiposDocumento } from './SolicitacoesRotina';
 
 type TipoDoc = { id: string; nome: string; descricao: string | null; ativo: boolean; sistema: boolean };
 
-/** Documentos padrão de cada tipo de rotina (o catálogo de tipos fica em Cadastros → Tipos de documento). */
+/** Documentos padrão de cada tipo de rotina (o catálogo de tipos fica na tela Tipos de documento). */
 export function DocumentosPadrao() {
   return (
     <div className="space-y-3">
       <p className="text-sm text-texto-secundario">
         Os tipos de documento (a lista do que a equipe pode pedir ao cliente) ficam em{' '}
         <Link to="/interno/tipos-documento" className="link">
-          Cadastros → Tipos de documento
+          Tipos de documento
         </Link>
         .
       </p>

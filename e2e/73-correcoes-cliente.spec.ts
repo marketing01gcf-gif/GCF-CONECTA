@@ -6,7 +6,7 @@ import { empresaDaSessao, pdfSintetico } from './apoioEnvios';
 /**
  * Correções da área do cliente vindas da auditoria: o aviso de documento abre a competência do pedido (D403), a guia
  * cancelada com a tela aberta explica o que houve (D404) e o acesso aprovado aparece sem recarregar a página (D407).
- * Dados SINTÉTICOS. Prints 479 a 481.
+ * Dados SINTÉTICOS. Prints 486 a 488.
  */
 const TITULO = 'Contrato de frete de outubro';
 const NOVO_CLIENTE = 'acesso.novo@exemplo.local';
@@ -14,7 +14,7 @@ const NOVO_CLIENTE = 'acesso.novo@exemplo.local';
 const csrf = async (ctx: APIRequestContext) => ({ 'x-csrf-token': ((await (await ctx.get('/api/auth/csrf')).json()) as { csrfToken: string }).csrfToken });
 const corpo = async <T>(ctx: APIRequestContext, url: string) => (await (await ctx.get(url)).json()) as T;
 
-test('D403: o aviso de um pedido de outra competência abre Documentos nela, com o pedido à vista', async ({ page }) => {
+test('D403: o aviso de um pedido de outra competência abre o Início, com o pedido à vista (D524)', async ({ page }) => {
   await entrar(page, 'responsavel@alfa.local');
   const alfa = (await empresaDaSessao(page.request, 'Empresa Alfa')).id;
   const central = (competencia?: string) => corpo<{ competencia: { chave: string }; rotinas: { id: string }[] }>(page.request, `/api/cliente/empresas/${alfa}/documentos${competencia ? `?competencia=${competencia}` : ''}`);
@@ -27,9 +27,9 @@ test('D403: o aviso de um pedido de outra competência abre Documentos nela, com
 
   await page.goto('/notificacoes');
   await page.getByText(`Novo documento solicitado — ${TITULO}`).first().click();
-  await expect(page).toHaveURL(new RegExp(`/empresas/${alfa}/documentos\\?aba=pedidos&competencia=2026-10$`));
-  await expect(page.getByText(TITULO).first()).toBeVisible();
-  await print(page, '479-aviso-abre-a-competencia-do-pedido');
+  await expect(page).toHaveURL(new RegExp(`/empresas/${alfa}#documentos-pedidos$`));
+  await expect(page.getByTestId('pedido-escritorio').filter({ hasText: TITULO })).toBeVisible();
+  await print(page, '486-aviso-abre-a-competencia-do-pedido');
 });
 
 test('D404: guia cancelada com a tela do cliente aberta: a aba diz que foi cancelada, e a guia some da tela', async ({ page }) => {
@@ -48,13 +48,13 @@ test('D404: guia cancelada com a tela do cliente aberta: a aba diz que foi cance
   await page.goto(`/empresas/${rotina.empresa.id}/rotinas/${rotina.id}`);
   const guia = page.getByTestId('entrega-cliente').filter({ hasText: titulo });
   await expect(guia).toBeVisible();
-  const cancelada = await admin.post(`/api/interno/entregas/${id}/cancelar`, { headers: await csrf(admin), data: { motivo: 'Cancelada pelo roteiro 71' } });
+  const cancelada = await admin.post(`/api/interno/entregas/${id}/cancelar`, { headers: await csrf(admin), data: { motivo: 'Cancelada pelo roteiro 73' } });
   expect(cancelada.ok(), await cancelada.text()).toBeTruthy();
 
   const [aba] = await Promise.all([page.waitForEvent('popup'), guia.getByTitle(/^Visualizar /).first().click()]);
   await expect(aba.getByText('Este documento foi cancelado pelo escritório')).toBeVisible();
   await expect(aba.locator('body')).not.toContainText(/perfil|ENTREGA_CANCELADA|[{}]/);
-  await print(aba, '480-guia-cancelada-mensagem');
+  await print(aba, '487-guia-cancelada-mensagem');
   await expect(guia).toHaveCount(0); // a tela da rotina se atualiza sozinha
 });
 
@@ -88,7 +88,7 @@ test('D407: com o portal aberto, o acesso aprovado pelo escritório aparece sem 
   await expect(linha).toContainText(delta.razaoSocial);
   // O aviso também chega sozinho, na janela das notificações não lidas (a primeira desta sessão)
   await expect(page.getByTestId('avisos-obrigatorios')).toContainText('Acesso aprovado');
-  await print(page, '481-acesso-aprovado-sem-recarregar');
+  await print(page, '488-acesso-aprovado-sem-recarregar');
   await page.getByTestId('aviso-abrir').click();
   await page.getByTestId('aviso-confirmar').click();
   await page.getByTestId('aviso-voltar').click();

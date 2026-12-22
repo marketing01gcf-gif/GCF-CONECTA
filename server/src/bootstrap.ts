@@ -5,6 +5,7 @@ import { problemasSenha } from '../../shared/dominio';
 import { garantirCatalogoPadrao } from './modules/rotinas/catalogo';
 import { garantirTiposDocumentoPadrao } from './modules/documentos/catalogo';
 import { garantirPadroesIniciais } from './modules/lotes/padroes.service';
+import { garantirTiposEntregaIniciais } from './modules/entregas/tiposEntrega.service';
 import { garantirFeriadosNacionais, recalcularDatasRecomendadas } from './modules/preventivo/preventivo.service';
 import { hoje } from './lib/datas';
 
@@ -18,6 +19,7 @@ export async function bootstrap() {
   await garantirCatalogoPadrao();
   await garantirTiposDocumentoPadrao();
   await garantirPadroesIniciais();
+  await garantirTiposEntregaIniciais();
   const ano = hoje().getUTCFullYear();
   await garantirFeriadosNacionais([ano, ano + 1]);
   await recalcularDatasRecomendadas({ somenteSemData: true });

@@ -18,7 +18,6 @@ import { formatarCnpj, formatarData, formatarMoeda, formatarPercentual } from '.
 import type { CompetenciaResumo, TipoRotina } from '../../lib/tiposRotinas';
 import { Badge, CabecalhoPagina, Carregando, cx, EstadoErro, TabelaResponsiva, Dica } from '../../components/ui';
 import { BadgeEvidencia, BadgeStatusRotina } from '../../components/status';
-import { rotuloTipoDivergencia } from '../../components/divergencias';
 import { ehFaixa, EsqueletoGestao, Vencimentos, type Faixa } from '../../components/vencimentos';
 import { CartaoIndicador } from '../../components/indicador';
 import { FiltroResponsavel, nomeDoResponsavel, useEmpresasPorResponsavel } from '../../components/filtroResponsavel';
@@ -29,7 +28,6 @@ import { OpcoesCompetencia } from '../../components/situacaoCompetencia';
 import { GrupoDeSecoes, SecaoRecolhida, usePerfilGestor } from '../../components/verMais';
 import { DocumentosPorTributacao } from './documentos/DocumentosPorTributacao';
 
-type Gravidades = { CRITICA: number; ATENCAO: number; INFORMATIVA: number };
 interface RotinaRef {
   id: string;
   nome: string;
@@ -44,7 +42,6 @@ interface Resposta {
       apuracoesPendentes: number;
       documentoNaoLocalizado: number;
       prontosParaEnvio: number;
-      divergencias: Gravidades;
       proximasDaRecomendada: number;
       solicitacoesClientes: { novasGuias: number; enviosAvulsos: number };
       pagamentos: { aConferir: number; vencidosSemPagamento: number; pendentesNoPrazo: number };
@@ -54,7 +51,7 @@ interface Resposta {
       /** D356 — rotinas de todas as competências com guia sem comprovante depois do prazo */
       comprovantesAtrasados: number;
       /** D339 / D355 — em rotinas de todas as competências, como o Painel lista (só na visão do escritório) */
-      rotinasNoPainel: null | { divergenciaCritica: number; paraConferir: number; documentosSemRotina: number };
+      rotinasNoPainel: null | { paraConferir: number; documentosSemRotina: number };
     };
     anteriores: { chave: string; rotulo: string; pendentes: number }[];
     proximas: { id: string; empresa: { id: string; razaoSocial: string }; rotina: string; dataRecomendada: string; origem: 'REGRA_GERAL' | 'PREFERENCIA' | null; evidencia: string }[];
@@ -64,8 +61,7 @@ interface Resposta {
   };
   gestao: null | {
     visaoGeral: { empresasAtivas: number; rotinas: number; concluidas: number; confirmadas: number; percentualConcluidas: number | null; aguardandoCliente: number };
-    empresasPorSituacao: Record<'ATRASADA' | 'DIVERGENCIA_CRITICA' | 'AGUARDANDO_CLIENTE' | 'EM_ANDAMENTO' | 'CONCLUIDA', number>;
-    divergencias: { porGravidade: Gravidades; porTipo: Record<string, number> };
+    empresasPorSituacao: Record<'ATRASADA' | 'AGUARDANDO_CLIENTE' | 'EM_ANDAMENTO' | 'CONCLUIDA', number>;
     entregasAtrasadas: {
       total: number;
       cliente: number;
@@ -73,7 +69,7 @@ interface Resposta {
       lista: { id: string; empresa: { id: string; razaoSocial: string }; rotina: string; motivo: 'CLIENTE' | 'INTERNO' | null; prazoInterno: string | null; vencimentoFiscal: string | null; responsavel: string | null }[];
     };
     inadimplencia: { guias: number; empresas: number; valorCentavos: number; porEmpresa: { empresaId: string; razaoSocial: string; guias: number; valorCentavos: number; maisAntiga: string | null }[] };
-    cargaPorFiscal: { usuario: { id: string; nome: string; perfil: string | null } | null; empresas: number; rotinas: number; pendentes: number; atrasadas: number; etapaDocumentoPronto: number; divergenciasAbertas: number }[];
+    cargaPorFiscal: { usuario: { id: string; nome: string; perfil: string | null } | null; empresas: number; rotinas: number; pendentes: number; atrasadas: number; etapaDocumentoPronto: number }[];
     gruposDivididos: { id: string; nome: string; numero: number | null; empresas: number; responsaveis: { id: string | null; nome: string; empresas: number }[]; excecoes: number }[];
     /** 8.11 — empresas sem movimento há N+ competências seguidas (só equipe) */
     semMovimento?: { meses: number; total: number; empresas: { id: string; razaoSocial: string; responsavel: string | null; meses: number; desde: string; ate: string }[] };
@@ -82,7 +78,6 @@ interface Resposta {
 
 const SITUACOES = [
   { chave: 'ATRASADA', rotulo: 'Com atraso', cor: 'vermelho' },
-  { chave: 'DIVERGENCIA_CRITICA', rotulo: 'Com divergência crítica', cor: 'vermelho' },
   { chave: 'AGUARDANDO_CLIENTE', rotulo: 'Aguardando cliente', cor: 'ambar' },
   { chave: 'EM_ANDAMENTO', rotulo: 'Em andamento', cor: 'indigo' },
   { chave: 'CONCLUIDA', rotulo: 'Com guia disponível', cor: 'verde' },
@@ -113,7 +108,7 @@ export function VisaoGeral() {
   const faixaUrl = sp.get('faixa');
   const responsavelId = sp.get('responsavelId') ?? '';
   const fiscal = sessao?.usuario.perfilInterno === 'FISCAL';
-  // D322 — para o Gestor, divergências e conferência são só a quantidade: as telas que resolvem são do Fiscal e do Administrador
+  // D322 — para o Gestor, a conferência é só a quantidade: a tela que resolve é do Fiscal e do Administrador
   const gestor = usePerfilGestor();
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['interno', 'visao-geral', competencia, responsavelId],
@@ -182,17 +177,15 @@ export function VisaoGeral() {
   const c = o.cartoes;
   const comp = o.competencia?.chave ?? '';
   // D339 — quem não resolve (a Gestora) abre o Painel só para consulta, com a lista que dá o mesmo número do cartão
-  const criticasNoPainel = !tem('divergencia.resolver') ? c.rotinasNoPainel?.divergenciaCritica : undefined;
   const conferirNoPainel = !tem('conferencia.operar') ? c.rotinasNoPainel?.paraConferir : undefined;
   const semRotina = c.rotinasNoPainel?.documentosSemRotina ?? 0;
-  const emRotinas = celular ? 'rotinas' : 'rotinas em todas as competências';
+  const emRotinas = 'rotinas';
 
   return (
     <>
       {cabecalho}
 
       <Vencimentos
-        escopo="escritorio"
         responsavelId={responsavelId}
         faixa={ehFaixa(faixaUrl) ? faixaUrl : null}
         abrirTodasEm={gestor ? noPainel({ responsavelId, ...FAIXA_NO_PAINEL[ehFaixa(faixaUrl) ? faixaUrl : 'TODAS'] }) : undefined}
@@ -200,20 +193,6 @@ export function VisaoGeral() {
         resumoAtrasadas={g ? `${g.entregasAtrasadas.cliente} por documentação do cliente · ${g.entregasAtrasadas.interno} internas` : undefined}
         indicadores={
           <>
-            <CartaoIndicador
-              para={
-                tem('divergencia.resolver')
-                  ? `/interno/divergencias${qs({ gravidade: 'CRITICA', responsavelId })}`
-                  : criticasNoPainel === undefined
-                    ? undefined
-                    : noPainel({ divergenciaCritica: 'true', responsavelId })
-              }
-              valor={criticasNoPainel ?? c.divergencias.CRITICA}
-              rotulo="Divergências críticas"
-              apoio={criticasNoPainel !== undefined ? emRotinas : gestor ? 'abertas com a equipe' : 'abertas para resolver'}
-              cor="vermelho"
-              testid="indicador-divergencias"
-            />
             {/* Soma as duas abas da Conferência: guias para publicar e documentos não identificados */}
             <CartaoIndicador
               para={tem('conferencia.operar') ? `/interno/conferencia${qs({ responsavelId })}` : conferirNoPainel === undefined ? undefined : noPainel({ paraConferir: 'true', responsavelId })}
@@ -321,10 +300,6 @@ interface PropsVerMais {
 
 /** D298 — "Ver mais": os quadros de acompanhamento, recolhidos. Os quatro primeiros são da competência escolhida aqui. */
 function VerMais({ g, o, rotinaReconciliacao, definir, competencias, responsavelId }: PropsVerMais) {
-  // D322 — sem a tela Divergências, o tipo e a gravidade são só a quantidade
-  const abreDivergencias = useAuth().tem('divergencia.resolver');
-  const tipos = Object.entries(g.divergencias.porTipo).sort((a, b) => b[1] - a[1]);
-  const totalDivergencias = tipos.reduce((s, [, n]) => s + n, 0);
   const comp = o.competencia?.chave ?? '';
   const rotulo = o.competencia?.rotulo ?? '';
   return (
@@ -342,11 +317,11 @@ function VerMais({ g, o, rotinaReconciliacao, definir, competencias, responsavel
       }
     >
       {/* Aberta pelo "Voltar à reconciliação" do Painel (a rotina vem na URL) */}
-      <SecaoRecolhida id="reconciliacao" titulo="Reconciliação da competência" resumo={rotulo} abrirAgora={!!rotinaReconciliacao}>
+      <SecaoRecolhida id="reconciliacao" titulo="Reconciliação da competência" abrirAgora={!!rotinaReconciliacao}>
         <Reconciliacao competencia={comp} rotina={rotinaReconciliacao} responsavelId={responsavelId} definir={definir} />
       </SecaoRecolhida>
 
-      <SecaoRecolhida id="carteiras" titulo="Carteiras dos fiscais" resumo={rotulo}>
+      <SecaoRecolhida id="carteiras" titulo="Carteiras dos fiscais">
         <TabelaResponsiva>
           <table className="tabela tabular-nums" data-testid="carga-por-fiscal">
             <thead>
@@ -355,7 +330,6 @@ function VerMais({ g, o, rotinaReconciliacao, definir, competencias, responsavel
                 <th className="text-right">Empresas</th>
                 <th className="text-right">Pendentes</th>
                 <th className="text-right">Atrasadas</th>
-                <th className="text-right">Divergências</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-borda">
@@ -380,7 +354,6 @@ function VerMais({ g, o, rotinaReconciliacao, definir, competencias, responsavel
                   <td className="text-right">{l.empresas}</td>
                   <td className="text-right">{l.pendentes}</td>
                   <td className={l.atrasadas ? 'text-right font-semibold text-perigo' : 'text-right'}>{l.atrasadas}</td>
-                  <td className="text-right">{l.divergenciasAbertas}</td>
                 </tr>
               ))}
             </tbody>
@@ -388,9 +361,9 @@ function VerMais({ g, o, rotinaReconciliacao, definir, competencias, responsavel
         </TabelaResponsiva>
       </SecaoRecolhida>
 
-      <SecaoRecolhida id="situacao" titulo="Empresas por situação" resumo={rotulo}>
+      <SecaoRecolhida id="situacao" titulo="Empresas por situação">
         <div className="p-4">
-          <div className="grid grid-cols-2 gap-2 md:grid-cols-5" data-testid="empresas-por-situacao">
+          <div className="grid grid-cols-2 gap-2 md:grid-cols-4" data-testid="empresas-por-situacao">
             {SITUACOES.map((s) => (
               <CartaoIndicador key={s.chave} rotulo={s.rotulo} valor={g.empresasPorSituacao[s.chave]} cor={s.cor} />
             ))}
@@ -402,7 +375,7 @@ function VerMais({ g, o, rotinaReconciliacao, definir, competencias, responsavel
       </SecaoRecolhida>
 
       {/* D358 — veio da Análise de documentos; só consulta, com a competência e o responsável desta tela */}
-      <SecaoRecolhida id="documentos-tributacao" titulo="Documentos por tributação" resumo={rotulo}>
+      <SecaoRecolhida id="documentos-tributacao" titulo="Documentos por tributação">
         <DocumentosPorTributacao competencia={comp} responsavelId={responsavelId} />
       </SecaoRecolhida>
 
@@ -475,37 +448,6 @@ function VerMais({ g, o, rotinaReconciliacao, definir, competencias, responsavel
         </SecaoRecolhida>
       )}
 
-      <SecaoRecolhida id="divergencias" titulo="Divergências por tipo" total={totalDivergencias}>
-        <ul className="divide-y divide-borda">
-          {tipos.map(([tipo, n]) => (
-            <li key={tipo} className="flex min-h-11 items-center justify-between gap-3 px-4 py-2 text-sm">
-              {abreDivergencias ? (
-                <Link className="text-texto hover:text-destaque-hover" to={`/interno/divergencias${qs({ tipo, responsavelId })}`}>
-                  {rotuloTipoDivergencia(tipo)}
-                </Link>
-              ) : (
-                <span className="text-texto">{rotuloTipoDivergencia(tipo)}</span>
-              )}
-              <span className="font-semibold tabular-nums">{n}</span>
-            </li>
-          ))}
-        </ul>
-        {abreDivergencias ? (
-          <p className="flex flex-wrap gap-x-4 border-t border-borda px-4 py-1 text-sm">
-            <Link className="inline-flex min-h-11 items-center link" to={`/interno/divergencias${qs({ gravidade: 'ATENCAO', responsavelId })}`}>
-              De atenção ({g.divergencias.porGravidade.ATENCAO})
-            </Link>
-            <Link className="inline-flex min-h-11 items-center link" to={`/interno/divergencias${qs({ gravidade: 'INFORMATIVA', responsavelId })}`}>
-              Informativas ({g.divergencias.porGravidade.INFORMATIVA})
-            </Link>
-          </p>
-        ) : (
-          <p className="border-t border-borda px-4 py-3 text-sm text-texto-secundario">
-            Críticas: {g.divergencias.porGravidade.CRITICA} · De atenção: {g.divergencias.porGravidade.ATENCAO} · Informativas: {g.divergencias.porGravidade.INFORMATIVA}. Por responsável: em "Carteiras dos fiscais".
-          </p>
-        )}
-      </SecaoRecolhida>
-
       <SecaoRecolhida id="grupos" titulo="Grupos com responsabilidade dividida" total={g.gruposDivididos.length}>
         <ul className="divide-y divide-borda">
           {g.gruposDivididos.map((gr) => (
@@ -569,7 +511,6 @@ const CARTOES_RECONCILIACAO = [
   { chave: 'IDENTIFICADO', cor: 'verde' },
   { chave: 'AGUARDANDO_DOCUMENTO', cor: 'ambar' },
   { chave: 'SEM_EVIDENCIA', cor: 'vermelho' },
-  { chave: 'DIVERGENCIA', cor: 'vermelho' },
 ] as const;
 
 /**
@@ -601,7 +542,7 @@ function Reconciliacao({ competencia, rotina, responsavelId, definir }: { compet
         <Dica
           rotulo="Como a reconciliação conta"
           className="text-texto-secundario"
-          texto="Empresas ativas com a rotina na competência. Cada uma conta uma vez, pela primeira regra que se aplica: divergência aberta, aguardando documento, documento identificado, sem evidência."
+          texto="Empresas ativas com a rotina na competência. Cada uma conta uma vez, pela primeira regra que se aplica: aguardando documento, documento identificado, sem evidência."
         />
       </div>
       <div data-testid="reconciliacao">
@@ -613,7 +554,7 @@ function Reconciliacao({ competencia, rotina, responsavelId, definir }: { compet
           <p className="text-sm text-texto-secundario">Nenhuma competência aberta para esta rotina.</p>
         ) : (
           <>
-            <div className={cx('grid grid-cols-2 gap-3 md:grid-cols-3', diferenca !== 0 ? 'xl:grid-cols-6' : 'xl:grid-cols-5')}>
+            <div className={cx('grid grid-cols-2 gap-3 md:grid-cols-3', diferenca !== 0 ? 'xl:grid-cols-5' : 'xl:grid-cols-4')}>
               <CartaoIndicador rotulo={ROTULO_RECONCILIACAO.ESPERADAS} valor={data.esperadas} cor="cinza" para={painel('ESPERADAS')} ajuda={DESCRICAO_RECONCILIACAO.ESPERADAS} testid="reconciliacao-ESPERADAS" />
               {CARTOES_RECONCILIACAO.map((c) => (
                 <CartaoIndicador key={c.chave} rotulo={ROTULO_RECONCILIACAO[c.chave]} valor={n[c.chave]} cor={c.cor} para={painel(c.chave)} ajuda={DESCRICAO_RECONCILIACAO[c.chave]} testid={`reconciliacao-${c.chave}`} />

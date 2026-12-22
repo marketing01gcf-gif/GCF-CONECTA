@@ -19,6 +19,7 @@ import { InicioCliente } from './pages/cliente/InicioCliente';
 import { RotinasCliente } from './pages/cliente/RotinasCliente';
 import { RotinaDetalhe } from './pages/cliente/RotinaDetalhe';
 import { CentralDocumentos } from './pages/cliente/CentralDocumentos';
+import { MeusEnviosCliente } from './pages/cliente/MeusEnvios';
 import { CalendarioCliente } from './pages/cliente/CalendarioCliente';
 import { Notificacoes } from './pages/comum/Notificacoes';
 import { Perfil } from './pages/comum/Perfil';
@@ -36,9 +37,9 @@ const Painel = lazy(() => import('./pages/interno/Painel').then((m) => ({ defaul
 const VisaoGeral = lazy(() => import('./pages/interno/VisaoGeral').then((m) => ({ default: m.VisaoGeral })));
 const RotinaExecucao = lazy(() => import('./pages/interno/RotinaExecucao').then((m) => ({ default: m.RotinaExecucao })));
 const TiposDocumento = lazy(() => import('./pages/interno/TiposDocumento').then((m) => ({ default: m.TiposDocumento })));
+const TiposEntrega = lazy(() => import('./pages/interno/TiposEntrega').then((m) => ({ default: m.TiposEntrega })));
 const ConfigRotinas = lazy(() => import('./pages/interno/rotinas/ConfigRotinas').then((m) => ({ default: m.ConfigRotinas })));
 const Competencias = lazy(() => import('./pages/interno/rotinas/Competencias').then((m) => ({ default: m.Competencias })));
-const Divergencias = lazy(() => import('./pages/interno/Divergencias').then((m) => ({ default: m.Divergencias })));
 const ConferenciaTela = lazy(() => import('./pages/interno/ConferenciaTela').then((m) => ({ default: m.ConferenciaTela })));
 const Saude = lazy(() => import('./pages/interno/Saude').then((m) => ({ default: m.Saude })));
 const Importar = lazy(() => import('./pages/interno/Importar').then((m) => ({ default: m.Importar })));
@@ -93,6 +94,12 @@ function InicioInterno() {
   const local = useLocation();
   if (local.search) return <Navigate to={`/interno/painel${local.search}`} replace />;
   return <Navigate to={sessao?.usuario.perfilInterno === 'FISCAL' ? '/interno/minha-carteira' : '/interno/gestao'} replace />;
+}
+
+/** D515 — o Fiscal e o Supervisor têm o Painel dentro de Minhas atividades: o endereço abre lá, com os mesmos filtros. */
+function PainelOuAtividades() {
+  const perfil = useAuth().sessao?.usuario.perfilInterno;
+  return perfil === 'FISCAL' || perfil === 'SUPERVISOR' ? <Redirecionar para="/interno/minha-carteira" /> : <Painel />;
 }
 
 /** Endereço antigo → novo, mantendo os filtros da URL (e acrescentando, ex.: a aba certa). */
@@ -179,17 +186,18 @@ export function App() {
             <Route path="/empresas/:empresaId/rotinas" element={<SomenteCliente><RotinasCliente /></SomenteCliente>} />
             <Route path="/empresas/:empresaId/rotinas/:rotinaId" element={<SomenteCliente><RotinaDetalhe /></SomenteCliente>} />
             <Route path="/empresas/:empresaId/documentos" element={<SomenteCliente><CentralDocumentos /></SomenteCliente>} />
+            <Route path="/empresas/:empresaId/envios" element={<SomenteCliente><MeusEnviosCliente /></SomenteCliente>} />
             <Route path="/empresas/:empresaId/calendario" element={<SomenteCliente><CalendarioCliente /></SomenteCliente>} />
 
             {/* Equipe interna */}
             <Route path="/interno" element={<SomenteInterno><InicioInterno /></SomenteInterno>} />
-            <Route path="/interno/painel" element={<SomenteInterno><Painel /></SomenteInterno>} />
+            <Route path="/interno/painel" element={<SomenteInterno><PainelOuAtividades /></SomenteInterno>} />
             <Route path="/interno/gestao" element={<SomenteInterno><VisaoGeral /></SomenteInterno>} />
             <Route path="/interno/minha-carteira" element={<SomenteInterno cap="rotina.alterarStatus"><MinhaCarteira /></SomenteInterno>} />
             <Route path="/interno/visao-geral" element={<SomenteInterno><Redirecionar para="/interno/gestao" /></SomenteInterno>} />
             <Route path="/interno/rotinas/:id" element={<SomenteInterno><RotinaExecucao /></SomenteInterno>} />
             <Route path="/interno/documentos" element={<SomenteInterno cap="documento.analisar"><FilaDocumentos /></SomenteInterno>} />
-            <Route path="/interno/divergencias" element={<SomenteInterno cap="divergencia.resolver"><Divergencias /></SomenteInterno>} />
+            <Route path="/interno/divergencias" element={<SomenteInterno><Redirecionar para="/" /></SomenteInterno>} />
             <Route path="/interno/conferencia" element={<SomenteInterno cap="conferencia.operar"><ConferenciaTela /></SomenteInterno>} />
             <Route path="/interno/conferencia/guias" element={<SomenteInterno cap="conferencia.operar"><Redirecionar para="/interno/conferencia" extra={{ aba: 'guias' }} /></SomenteInterno>} />
             <Route path="/interno/importar" element={<SomenteInterno><Importar /></SomenteInterno>} />
@@ -204,6 +212,7 @@ export function App() {
             <Route path="/interno/monitor-consistencia" element={<SomenteInterno cap="config.gerenciar"><MonitorConsistenciaEmBreve /></SomenteInterno>} />
             <Route path="/interno/rotinas" element={<SomenteInterno cap="rotina.configurar"><ConfigRotinas /></SomenteInterno>} />
             <Route path="/interno/tipos-documento" element={<SomenteInterno cap="rotina.configurar"><TiposDocumento /></SomenteInterno>} />
+            <Route path="/interno/tipos-entrega" element={<SomenteInterno cap="entrega.configurarTipos"><TiposEntrega /></SomenteInterno>} />
             <Route path="/interno/competencias" element={<SomenteInterno cap="competencia.abrir"><Competencias /></SomenteInterno>} />
             <Route path="/interno/empresas" element={<SomenteInterno><Empresas /></SomenteInterno>} />
             <Route path="/interno/empresas/:id" element={<SomenteInterno><EmpresaFicha /></SomenteInterno>} />

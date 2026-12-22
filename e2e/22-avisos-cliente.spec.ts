@@ -90,7 +90,7 @@ test.describe.serial('Cliente: notificações ao entrar não podem ser fechadas'
     // "Li e estou ciente": lida e confirmada; com link, aparece "Ir para …" (opcional)
     await flutuante.getByTestId('aviso-confirmar').click();
     await expect(flutuante).toContainText('Leitura confirmada.');
-    await expect(flutuante.getByTestId('aviso-ir-para')).toHaveText('Ir para a Central de documentos');
+    await expect(flutuante.getByTestId('aviso-ir-para')).toHaveText('Ver o que foi pedido');
     await expect(flutuante.getByTestId('aviso-voltar')).toHaveText('Voltar à lista');
     expect(await naoLidasDaAlfa(page.request, alfaId)).toBe(1);
     // "Ir para …" leva ao link; como ainda há uma não lida, a lista volta na tela seguinte, só com ela

@@ -9,7 +9,7 @@ import { abrirVerMais, entrar, print } from './apoio';
  * (somentePendentes=false na equipe; o calendário do cliente sempre os traz). Dados SINTÉTICOS do seed.
  */
 
-type Evento = { data: string; tipo: string; titulo: string; concluido: boolean; empresa?: { razaoSocial: string } };
+type Evento = { data: string; tipo: string; origem?: string; rotinaId: string; titulo: string; concluido: boolean; empresa?: { razaoSocial: string } };
 
 const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 
@@ -67,7 +67,9 @@ test.describe.serial('Calendário sem os eventos concluídos', () => {
     const { de, ate } = periodoDaGrade(m.ano, m.mes);
     const resp = await page.request.get(`/api/interno/calendario?de=${de}&ate=${ate}&somentePendentes=false`);
     expect(resp.status()).toBe(200);
-    const eventos = (await resp.json()) as Evento[];
+    // D521: a data recomendada da regra geral, no mesmo dia do prazo interno da mesma rotina, não aparece duas vezes
+    const todos = (await resp.json()) as Evento[];
+    const eventos = todos.filter((e) => e.tipo !== 'DATA_RECOMENDADA' || e.origem === 'PREFERENCIA' || !todos.some((p) => p.tipo === 'PRAZO_INTERNO' && p.rotinaId === e.rotinaId && p.data === e.data));
     const grade = resumoDaGrade(eventos);
     if (grade.concluidos.size === 0) test.info().annotations.push({ type: 'aviso', description: 'Nenhum evento concluído na grade deste mês: só foi conferido que os pendentes aparecem.' });
 
@@ -135,27 +137,28 @@ test.describe.serial('Calendário sem os eventos concluídos', () => {
 
     await page.goto(`/empresas/${alfaId}/calendario`);
     await expect(page.getByRole('heading', { name: 'Calendário e vencimentos' })).toBeVisible();
-    await expect(page.getByLabel('Só pendentes')).toHaveCount(0);
-    await page.getByRole('button', { name: 'Mês', exact: true }).click();
     for (let i = 0; i < -escolhido.delta; i++) await page.getByRole('button', { name: 'Mês anterior' }).click();
     await expect(page.getByRole('heading', { name: m.titulo })).toBeVisible();
     // Ao trocar de mês, a tela mantém o mês anterior enquanto o novo carrega: espera terminar
     await expect(page.getByText('carregando...', { exact: true })).toHaveCount(0);
 
-    // Grade: um botão por dia com evento pendente; o dia só com concluídos fica vazio; nada riscado
+    // Grade: um botão por dia com evento pendente; o dia só com concluídos fica vazio
     const grade = resumoDaGrade(escolhido.eventos);
     await expect(page.getByTestId('dia-calendario')).toHaveCount(grade.pendentes.size);
     for (const d of grade.soConcluidos.slice(0, 5)) await expect(page.locator(`[data-testid="dia-calendario"][data-dia="${d}"]`)).toHaveCount(0);
-    await expect(page.locator('[data-testid="evento-dia-previa"].line-through')).toHaveCount(0);
 
-    // Lista do mês: exatamente os pendentes do mês; nenhum título que só exista entre os concluídos
-    await page.getByRole('button', { name: 'Lista' }).click();
+    // A janela de cada dia (D525): exatamente os pendentes; nenhum título que só exista entre os concluídos
     const doMes = escolhido.eventos.filter((e) => e.data.startsWith(m.prefixo));
     const pendentesDoMes = doMes.filter((e) => !e.concluido);
-    await expect(page.getByTestId('evento-calendario')).toHaveCount(pendentesDoMes.length);
-    // No cliente, o link de cada evento traz só o título (sem empresa)
     const titulosPendentes = new Set(pendentesDoMes.map((e) => norm(e.titulo)));
-    const naTela = (await page.getByTestId('evento-calendario').locator('a').allInnerTexts()).map(norm);
+    const naTela: string[] = [];
+    for (const dia of new Set(pendentesDoMes.map((e) => e.data.slice(0, 10)))) {
+      await page.locator(`[data-testid="dia-calendario"][data-dia="${dia}"]`).click();
+      naTela.push(...(await page.getByTestId('painel-dia').getByTestId('titulo-do-evento').allInnerTexts()).map(norm));
+      await page.keyboard.press('Escape');
+      await expect(page.getByTestId('painel-dia')).toHaveCount(0);
+    }
+    expect(naTela).toHaveLength(pendentesDoMes.length);
     for (const e of doMes.filter((x) => x.concluido && !titulosPendentes.has(norm(x.titulo)))) expect(naTela, `concluído não aparece na lista: ${e.titulo}`).not.toContain(norm(e.titulo));
     await print(page, '319-calendario-cliente-sem-concluidos');
   });

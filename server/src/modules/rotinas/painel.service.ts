@@ -31,6 +31,8 @@ export type OrdemPainel = 'urgencia' | 'empresa' | 'prazo' | 'vencimento';
 export interface FiltrosPainel {
   /** Uma competência, "todas" (D355) ou, sem escolha, a mais recente */
   competencia?: { ano: number; mes: number } | typeof TODAS_COMPETENCIAS;
+  /** D515 — Minhas atividades: a competência e mais o que está atrasado ou vence em até 3 dias nas outras */
+  comUrgentes?: boolean;
   /** D355 — as faixas da Gestão ("Vencem hoje", "Próximos 3 dias"...), com a mesma regra dos contadores */
   faixa?: FiltroFaixa;
   tipoRotinaId?: string;
@@ -46,8 +48,6 @@ export interface FiltrosPainel {
   prontoParaEnvio?: boolean;
   /** Evidência não localizada (nenhum documento identificado) */
   documentoNaoLocalizado?: boolean;
-  /** Com divergência aberta */
-  comDivergencia?: boolean;
   /** Ainda não disponibilizadas, com a data recomendada próxima (até "alertas.diasAntecedencia" dias) ou já passada */
   proximasDaRecomendada?: boolean;
   /** Bloco 8.3 — número da reconciliação da competência (mesma regra da Visão geral) */
@@ -56,8 +56,6 @@ export interface FiltrosPainel {
   semMovimento?: boolean;
   /** D331 — com aviso ou documento publicado que o cliente ainda não abriu ou não confirmou */
   naoLidasCliente?: boolean;
-  /** D339 — com divergência CRÍTICA aberta (o cartão "Divergências críticas" da Gestora abre o Painel com este filtro) */
-  divergenciaCritica?: boolean;
   /** D339 — com guia importada ou documento aguardando conferência (o cartão "Para conferir" da Gestora) */
   paraConferir?: boolean;
   /** D356 — com guia sem comprovante depois do prazo (vencimento + 5 dias) */
@@ -145,11 +143,11 @@ export async function painel(usuarioId: string, visualizaTudo: boolean, f: Filtr
   // 8.11 — empresas em alerta de "sem movimento" (cálculo leve: uma linha por empresa × competência marcada)
   const semMovimento = await empresasComAlerta();
   const filtroSemMovimento: Prisma.RotinaCompetenciaWhereInput = { empresaId: { in: [...semMovimento.keys()] } };
-  const naoLidas = await filtroNaoLidasCliente(todas ? await primeiraAbertura() : competencia.abertaEm);
+  const naoLidas = await filtroNaoLidasCliente(todas || f.comUrgentes ? await primeiraAbertura() : competencia.abertaEm);
   // Filtro "base": competência + carteira + busca + filtros que não são de status (os cartões usam esta base)
   const base: Prisma.RotinaCompetenciaWhereInput = {
     AND: [
-      todas ? {} : { competenciaId: competencia.id },
+      todas ? {} : f.comUrgentes ? { OR: [{ competenciaId: competencia.id, empresa: { ativa: true } }, filtroDaFaixa('TODAS', dataHoje)] } : { competenciaId: competencia.id },
       !visualizaTudo || f.minhaCarteira ? filtroCarteiraRotina(usuarioId) : {},
       f.busca ? { empresa: filtroBuscaEmpresa(f.busca) } : {},
       f.regime ? { empresa: { regime: f.regime } } : {},
@@ -168,12 +166,10 @@ export async function painel(usuarioId: string, visualizaTudo: boolean, f: Filtr
       f.novosArquivos ? filtroNovosArquivos() : {},
       f.prontoParaEnvio ? filtroProntoParaEnvio() : {},
       f.documentoNaoLocalizado ? { evidencia: 'NAO_LOCALIZADA' } : {},
-      f.comDivergencia ? { divergencias: { some: { status: 'ABERTA' } } } : {},
       f.proximasDaRecomendada ? proximas : {},
       f.reconciliacao ? await filtroReconciliacao(competencia.id, f.tipoRotinaId, f.reconciliacao, f.responsavelId) : {},
       f.semMovimento ? filtroSemMovimento : {},
       f.naoLidasCliente ? naoLidas : {},
-      f.divergenciaCritica ? filtroDivergenciaCritica() : {},
       f.paraConferir ? filtroParaConferir() : {},
       f.comprovanteAtrasado ? filtroRotinaComComprovanteAtrasado(dataHoje) : {},
       f.etapaApuracao ? filtroEtapaApuracao(f.etapaApuracao) : {},
@@ -183,7 +179,7 @@ export async function painel(usuarioId: string, visualizaTudo: boolean, f: Filtr
   const porData = f.ordenar === 'prazo' || f.ordenar === 'vencimento';
 
   const agrupado = f.agrupar ? await paginarPorEmpresa(where, f.pagina, f.porPagina, f.ordenar) : null;
-  const [itens, total, porStatus, empresasDistintas, atrasadasCliente, atrasadasInterno, novos, prontos, naoLocalizados, comDivergencia, proximasDaRecomendada, naoLidasCliente, comprovantesAtrasados, porEtapaApuracao] = await Promise.all([
+  const [itens, total, porStatus, empresasDistintas, atrasadasCliente, atrasadasInterno, novos, prontos, naoLocalizados, proximasDaRecomendada, naoLidasCliente, comprovantesAtrasados, porEtapaApuracao, vencemHoje, proximos] = await Promise.all([
     agrupado
       ? agrupado.itens
       : porData
@@ -203,11 +199,12 @@ export async function painel(usuarioId: string, visualizaTudo: boolean, f: Filtr
     prisma.rotinaCompetencia.count({ where: { AND: [base, filtroNovosArquivos()] } }),
     prisma.rotinaCompetencia.count({ where: { AND: [base, filtroProntoParaEnvio()] } }),
     prisma.rotinaCompetencia.count({ where: { AND: [base, { evidencia: 'NAO_LOCALIZADA' }] } }),
-    prisma.rotinaCompetencia.count({ where: { AND: [base, { divergencias: { some: { status: 'ABERTA' } } }] } }),
     prisma.rotinaCompetencia.count({ where: { AND: [base, proximas] } }),
     prisma.rotinaCompetencia.count({ where: { AND: [base, naoLidas] } }),
     prisma.rotinaCompetencia.count({ where: { AND: [base, filtroRotinaComComprovanteAtrasado(dataHoje)] } }),
     contarPorEtapaApuracao(base),
+    prisma.rotinaCompetencia.count({ where: { AND: [base, filtroDaFaixa('HOJE', dataHoje)] } }),
+    prisma.rotinaCompetencia.count({ where: { AND: [base, filtroDaFaixa('PROXIMOS_3', dataHoje)] } }),
   ]);
   const calendario = await calendariosPara(itens.map((r) => r.vencimentoFiscal));
 
@@ -223,10 +220,11 @@ export async function painel(usuarioId: string, visualizaTudo: boolean, f: Filtr
       porStatus: contagem,
       atrasadasCliente,
       atrasadasInterno,
+      /** D515 — os três contadores de Minhas atividades, no mesmo recorte da lista */
+      faixas: { ATRASADAS: atrasadasCliente + atrasadasInterno, HOJE: vencemHoje, PROXIMOS_3: proximos },
       novosArquivos: novos,
       prontosParaEnvio: prontos,
       documentoNaoLocalizado: naoLocalizados,
-      comDivergencia,
       proximasDaRecomendada,
       naoLidasCliente,
       /** D356 — rotinas com guia sem comprovante depois do prazo */
@@ -257,11 +255,6 @@ export function filtroProntoParaEnvio(): Prisma.RotinaCompetenciaWhereInput {
 /** 8.8 — rotinas com guia importada aguardando o "Conferir e publicar". */
 export function filtroAguardandoConferencia(): Prisma.RotinaCompetenciaWhereInput {
   return { entregas: { some: { canceladaEm: null, disponibilizadaEm: null, aguardandoConferencia: true } } };
-}
-
-/** D339 — rotinas com divergência crítica aberta (a mesma regra conta o cartão da Gestora e filtra o Painel). */
-export function filtroDivergenciaCritica(): Prisma.RotinaCompetenciaWhereInput {
-  return { divergencias: { some: { status: 'ABERTA', gravidade: 'CRITICA' } } };
 }
 
 /** D339 — rotinas com guia importada aguardando o "Conferir e publicar" ou com documento pendente na Conferência. */
@@ -297,7 +290,6 @@ export const incluirLinhaPainel = {
   competencia: true,
   solicitacoes: { select: { status: true } },
   entregas: { where: { canceladaEm: null }, select: { tipo: true, aguardandoConferencia: true, disponibilizadaEm: true, visualizadaEm: true, baixadaEm: true, canceladaEm: true, substituidaEm: true, vencimento: true, pagamentoStatus: true, controlePagamento: true } },
-  divergencias: { where: { status: 'ABERTA' }, select: { gravidade: true } },
 } satisfies Prisma.RotinaCompetenciaInclude;
 
 type LinhaBruta = Prisma.RotinaCompetenciaGetPayload<{ include: typeof incluirLinhaPainel }>;
@@ -333,8 +325,6 @@ export function linhaPainel(r: LinhaBruta, dataHoje: Date, calendario?: (local: 
     etapasApuracao: r.etapasApuracao,
     evidencia: r.evidencia,
     situacaoGestor: r.situacaoGestor,
-    divergenciasAbertas: r.divergencias.length,
-    divergenciaMaisGrave: (['CRITICA', 'ATENCAO', 'INFORMATIVA'] as const).find((g) => r.divergencias.some((d) => d.gravidade === g)) ?? null,
     documentosPendentes: r.solicitacoes.filter((s) => s.status === 'PENDENTE' || s.status === 'COMPLEMENTO_SOLICITADO').length,
     documentosEmAnalise: r.solicitacoes.filter((s) => s.status === 'EM_ANALISE').length,
   };

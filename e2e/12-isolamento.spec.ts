@@ -117,14 +117,12 @@ test.describe('Isolamento entre empresas', () => {
     await entrar(page, 'responsavel@alfa.local');
     const { porNome } = await empresasDaSessao(page);
     const alfa = porNome('Alfa');
-    await page.goto(`/empresas/${alfa.id}/documentos`);
+    await page.goto(`/empresas/${alfa.id}/envios`);
     const destaque = page.getByTestId('empresa-do-envio');
     await expect(destaque).toContainText(alfa.razaoSocial);
     await expect(destaque).toContainText(`CNPJ ${ocultarCnpj(alfa.cnpj)}`);
     await print(page, '154-isolamento-central-empresa-em-destaque');
 
-    // "Enviar outro documento" fica na aba "Meus envios"
-    await page.getByTestId('aba-central-envios').click();
     await page.getByRole('button', { name: 'Enviar outro documento' }).click();
     const modal = page.getByRole('dialog', { name: 'Enviar outro documento' });
     await expect(modal.getByTestId('empresa-do-envio')).toContainText(alfa.razaoSocial);
@@ -167,7 +165,7 @@ test.describe('Isolamento entre empresas', () => {
     await page.getByRole('button', { name: 'Publicar entrega' }).first().click();
     const modal = page.getByRole('dialog', { name: 'Publicar entrega' });
     await modal.locator('input[type=file]').setInputFiles({ name: 'das-empresa-errada.pdf', mimeType: 'application/pdf', buffer: pdfComCnpj(cnpjBeta, 'EMPRESA DE OUTRA EMPRESA') });
-    await modal.getByRole('button', { name: /Publicar para o cliente|Salvar como pronta para envio/ }).click();
+    await modal.getByRole('button', { name: /Publicar para o cliente|Guardar para publicar depois/ }).click();
     const alerta = modal.getByRole('alert').filter({ hasText: 'Publicação bloqueada' });
     await expect(alerta).toBeVisible();
     await expect(alerta).toContainText(rotina!.empresa.razaoSocial);

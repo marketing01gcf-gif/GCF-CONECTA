@@ -32,7 +32,7 @@ export const REDE = {
   /** Distância em que o mouse liga linhas às partículas e as afasta de leve. */
   distanciaMouse: 170,
   forcaMouse: 0.6,
-  /** Opacidades máximas. O tom é o token "particula" (#43627F), já próximo do marinho do painel. */
+  /** Opacidades máximas. O tom é o token "particula" (#144C69), já próximo da tinta do painel. */
   opacidadePonto: 0.85,
   opacidadeLinha: 0.6,
   opacidadeLinhaMouse: 0.75,

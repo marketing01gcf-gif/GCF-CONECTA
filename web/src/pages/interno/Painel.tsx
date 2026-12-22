@@ -1,6 +1,6 @@
-import { useState, type ChangeEvent } from 'react';
+import { useState, type ChangeEvent, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, CheckCircle2, FolderInput, Scale, Send } from 'lucide-react';
 import { api, qs } from '../../lib/api';
 import { useAuth } from '../../auth/AuthContext';
@@ -13,7 +13,7 @@ import { useCompetencias, chave } from '../../lib/competencias';
 import { Botao, CabecalhoPagina, Carregando, Checkbox, EstadoErro, EstadoVazio, Paginacao, TabelaResponsiva, Dica, PainelFiltros } from '../../components/ui';
 import { OpcoesCompetencia } from '../../components/situacaoCompetencia';
 import { ModalDisponibilizarLote } from '../../components/entregas';
-import { CelulasRotinaSimples, empresasDasRotinas, ListaEmpresas } from '../../components/listaEmpresas';
+import { CelulasRotinaSimples, empresasDasRotinas, ListaEmpresas, type EmpresaDaLista } from '../../components/listaEmpresas';
 import { CartaoIndicador, EsqueletoIndicadores, type CorIndicador } from '../../components/indicador';
 import { BotaoVerMais, useGestao, usePerfilGestor, useRecolhida } from '../../components/verMais';
 import { BuscaEmpresas } from '../../components/busca';
@@ -21,12 +21,17 @@ import { FiltroResponsavel, nomeDoResponsavel, useEmpresasPorResponsavel } from 
 import { useBuscaNaUrl } from '../../lib/buscaNaUrl';
 import { useCelularDaEquipe } from '../../lib/celularDaEquipe';
 import { FiltrosEmFolha, FiltrosEmUso, ItemDaFolha } from '../../components/filtros';
+import { CartoesDePrazo, ContadoresVencimento, ehFaixa, EsqueletoGestao, NadaVencendo, type Faixa } from '../../components/vencimentos';
+import { mesDoRotulo, rotuloMes, SeloChecklist } from '../../components/checklistEmpresas';
+import { JanelaDaEmpresa, type EmpresaAberta } from '../../components/janelaDaEmpresa';
+import { ResumoAtividades } from '../../components/resumoAtividades';
+import type { RespostaChecklistEmpresas } from '@shared/checklistEmpresa';
 
 interface RespostaPainel {
   competencia: { id: string; ano: number; mes: number; rotulo: string } | null;
   /** D355 — aberto com `?competencia=todas` (a `competencia` vem nula) */
   todasCompetencias?: boolean;
-  resumo: { empresas: number; rotinas: number; porStatus: Record<string, number>; atrasadasCliente: number; atrasadasInterno: number; novosArquivos: number; prontosParaEnvio: number; documentoNaoLocalizado: number; comDivergencia: number; proximasDaRecomendada: number; naoLidasCliente: number; comprovantesAtrasados: number; porEtapaApuracao?: Partial<Record<FiltroEtapaApuracao, number>>; semMovimento?: number; mesesSemMovimento?: number } | null;
+  resumo: { faixas: Record<Faixa, number>; empresas: number; rotinas: number; porStatus: Record<string, number>; atrasadasCliente: number; atrasadasInterno: number; novosArquivos: number; prontosParaEnvio: number; documentoNaoLocalizado: number; proximasDaRecomendada: number; naoLidasCliente: number; comprovantesAtrasados: number; porEtapaApuracao?: Partial<Record<FiltroEtapaApuracao, number>>; semMovimento?: number; mesesSemMovimento?: number } | null;
   itens: LinhaPainel[];
   total: number;
   /** Só no painel agrupado */
@@ -38,10 +43,10 @@ const CHAVE_AGRUPAR = 'gcf:painel:agrupar';
 const CHAVE_FILTROS = 'gcf:painel:filtros';
 
 /** D337 / D341 — o que fica na folha de filtros do celular da equipe (a busca e os cartões de situação ficam na tela) */
-const NA_FOLHA = ['responsavelId', 'tipoRotinaId', 'regime', 'etapaApuracao', 'atrasadas', 'minhaCarteira', 'documentoNaoLocalizado', 'comDivergencia', 'proximasDaRecomendada', 'naoLidasCliente', 'comprovanteAtrasado', 'semMovimento', 'prazoDias', 'ordenar'] as const;
+const NA_FOLHA = ['responsavelId', 'tipoRotinaId', 'regime', 'etapaApuracao', 'atrasadas', 'minhaCarteira', 'documentoNaoLocalizado', 'proximasDaRecomendada', 'naoLidasCliente', 'comprovanteAtrasado', 'semMovimento', 'prazoDias', 'ordenar'] as const;
 type CampoDaFolha = (typeof NA_FOLHA)[number] | 'agrupar';
 
-const PARAMS = ['competencia', 'tipoRotinaId', 'status', 'responsavelId', 'regime', 'minhaCarteira', 'novosArquivos', 'prazoDias', 'atrasadas', 'aguardandoCliente', 'prontoParaEnvio', 'documentoNaoLocalizado', 'comDivergencia', 'proximasDaRecomendada', 'reconciliacao', 'semMovimento', 'naoLidasCliente', 'divergenciaCritica', 'paraConferir', 'comprovanteAtrasado', 'etapaApuracao', 'faixa', 'busca', 'ordenar'] as const;
+const PARAMS = ['competencia', 'tipoRotinaId', 'status', 'responsavelId', 'regime', 'minhaCarteira', 'novosArquivos', 'prazoDias', 'atrasadas', 'aguardandoCliente', 'prontoParaEnvio', 'documentoNaoLocalizado', 'proximasDaRecomendada', 'reconciliacao', 'semMovimento', 'naoLidasCliente', 'paraConferir', 'comprovanteAtrasado', 'etapaApuracao', 'faixa', 'busca', 'ordenar'] as const;
 
 /** D355 — a faixa da Gestão aberta no Painel; só na URL, visível e removível em "Filtros em uso" */
 const ROTULO_FAIXA: Record<string, string> = { ATRASADAS: 'Atrasadas', HOJE: 'Vencem hoje', PROXIMOS_3: 'Vencem nos próximos 3 dias', TODAS: 'Atrasadas e vencendo em até 3 dias' };
@@ -49,25 +54,10 @@ const ROTULO_FAIXA: Record<string, string> = { ATRASADAS: 'Atrasadas', HOJE: 'Ve
 type ParamPainel = (typeof PARAMS)[number];
 type Situacao = { rotulo: string; valor: number; apoio: string; cor: CorIndicador; filtro: Partial<Record<ParamPainel, string>>; ligado: boolean; ajuda?: string };
 
-/**
- * D301 — Painel da gestão: 6 situações à vista e as outras em "Ver mais situações" (abertas se o filtro em uso for uma
- * delas). Tocar de novo no cartão escolhido tira o filtro; o total de empresas e rotinas fica só acima da lista.
- */
-function SituacoesGestao({
-  r,
-  f,
-  ativo,
-  filtroRapido,
-  outrasAbertas,
-  alternarOutras,
-}: {
-  r: NonNullable<RespostaPainel['resumo']>;
-  f: Record<ParamPainel, string>;
-  ativo: (m: Partial<Record<string, string>>) => boolean;
-  filtroRapido: (m: Partial<Record<ParamPainel, string>>) => void;
-  outrasAbertas: boolean;
-  alternarOutras: () => void;
-}) {
+type Resumo = NonNullable<RespostaPainel['resumo']>;
+type Ativo = (m: Partial<Record<string, string>>) => boolean;
+
+function situacoesDaGestao(r: Resumo, f: Record<ParamPainel, string>, ativo: Ativo) {
   const ps = r.porStatus;
   const porStatus = (status: StatusRotina, rotulo: string, apoio: string, cor: CorIndicador): Situacao => ({ rotulo, valor: ps[status] ?? 0, apoio, cor, filtro: { status }, ligado: ativo({ status }) });
   const principais: Situacao[] = [
@@ -83,6 +73,29 @@ function SituacoesGestao({
     porStatus('PROGRAMADO', 'Programadas', 'ainda não começaram', 'cinza'),
     porStatus('RECEBIMENTO_CONFIRMADO', ROTULO_STATUS_ROTINA.RECEBIMENTO_CONFIRMADO, 'pelo cliente', 'concluido'),
   ];
+  return { principais, outras };
+}
+
+/**
+ * D301 — Painel da gestão: 6 situações à vista e as outras em "Ver mais situações" (abertas se o filtro em uso for uma
+ * delas). Tocar de novo no cartão escolhido tira o filtro; o total de empresas e rotinas fica só acima da lista.
+ */
+function SituacoesGestao({
+  r,
+  f,
+  ativo,
+  filtroRapido,
+  outrasAbertas,
+  alternarOutras,
+}: {
+  r: Resumo;
+  f: Record<ParamPainel, string>;
+  ativo: Ativo;
+  filtroRapido: (m: Partial<Record<ParamPainel, string>>) => void;
+  outrasAbertas: boolean;
+  alternarOutras: () => void;
+}) {
+  const { principais, outras } = situacoesDaGestao(r, f, ativo);
   const escondidaEmUso = outras.some((s) => s.ligado);
   const abertas = outrasAbertas || escondidaEmUso;
   const cartao = (s: Situacao) => <CartaoIndicador key={s.rotulo} rotulo={s.rotulo} valor={s.valor} apoio={s.apoio} cor={s.cor} ativo={s.ligado} aoClicar={() => filtroRapido(s.ligado ? {} : s.filtro)} ajuda={s.ajuda} />;
@@ -98,14 +111,41 @@ function SituacoesGestao({
   );
 }
 
-export function Painel() {
+/**
+ * D515 — as opções de "Situação" de Minhas atividades. As atrasadas têm o contador; documentos para analisar,
+ * apurações em andamento e comprovantes atrasados têm a seção deles, embaixo da lista.
+ */
+const SITUACOES_ATIVIDADES: { rotulo: string; param: ParamPainel; valor: string; total: (r: Resumo) => number }[] = [
+  ...(['PROGRAMADO', 'AGUARDANDO_CLIENTE', 'DOCUMENTOS_EM_ANALISE', 'EM_ANDAMENTO'] as const).map(porStatusNaLista),
+  { rotulo: 'Pronto para publicar', param: 'prontoParaEnvio', valor: 'true', total: (r) => r.prontosParaEnvio },
+  ...(['DISPONIVEL', 'RECEBIMENTO_CONFIRMADO'] as const).map(porStatusNaLista),
+  { rotulo: 'Não lida pelo cliente', param: 'naoLidasCliente', valor: 'true', total: (r) => r.naoLidasCliente },
+];
+function porStatusNaLista(status: StatusRotina) {
+  return { rotulo: ROTULO_STATUS_ROTINA[status], param: 'status' as const, valor: status, total: (r: Resumo) => r.porStatus[status] ?? 0 };
+}
+
+/** D515 — os filtros de Minhas atividades: no computador, numa linha só; no celular, na folha "Filtros". */
+type CampoAtividades = 'competencia' | 'situacao' | 'tipoRotinaId' | 'regime' | 'responsavelId';
+
+/**
+ * Painel de apuração. D515 — com `atividades`, é a lista de Minhas atividades (Fiscal e Supervisor, que não têm mais o
+ * Painel no menu), enxuta a pedido do T.I.: os 3 contadores de prazo, uma linha de filtros e a lista com o checklist em cada
+ * empresa. Os filtros que saíram continuam valendo pelos links antigos, em "Filtros em uso". Sem competência na URL, vale o mês do checklist e o que está atrasado ou vencendo nas
+ * outras; com competência (os links antigos do Painel), só ela.
+ */
+export function Painel({ atividades = false, aposResumo }: { atividades?: boolean; /** Entre o resumo e a lista de Minhas atividades */ aposResumo?: ReactNode }) {
+  const cache = useQueryClient();
   const [sp, setSp] = useSearchParams();
   const [pagina, setPagina] = useState(1);
   const { tem, sessao } = useAuth();
   const [selecionadas, setSelecionadas] = useState<Set<string>>(new Set());
   const [disponibilizar, setDisponibilizar] = useState(false);
+  // D519 — a empresa da janela fica guardada aqui: depois de publicar, ela pode sair da lista filtrada e a janela continua
+  const [empresaAberta, setEmpresaAberta] = useState<EmpresaAberta | null>(null);
   const podeDisponibilizar = tem('entrega.publicar');
-  const gestao = useGestao();
+  const perfilDeGestao = useGestao();
+  const gestao = perfilDeGestao && !atividades;
   const gestor = usePerfilGestor();
   const [outrasSituacoes, alternarOutras] = useRecolhida('painel-situacoes');
   const f = Object.fromEntries(PARAMS.map((k) => [k, sp.get(k) ?? ''])) as Record<(typeof PARAMS)[number], string>;
@@ -119,7 +159,9 @@ export function Painel() {
   const tipos = useQuery({ queryKey: ['interno', 'tipos-rotina'], queryFn: () => api.get<TipoRotina[]>('/interno/tipos-rotina'), staleTime: 300_000 });
 
   // Agrupar por empresa (ligado por padrão; a escolha fica salva neste navegador). Agrupado, a página conta empresas.
-  const [agrupar, setAgrupar] = useState(() => localStorage.getItem(CHAVE_AGRUPAR) !== 'nao');
+  const [agrupado, setAgrupar] = useState(() => localStorage.getItem(CHAVE_AGRUPAR) !== 'nao');
+  // Minhas atividades é sempre por empresa: o checklist fica dentro dela
+  const agrupar = atividades || agrupado;
   const mudarAgrupar = (sim: boolean) => {
     localStorage.setItem(CHAVE_AGRUPAR, sim ? 'sim' : 'nao');
     setAgrupar(sim);
@@ -127,14 +169,27 @@ export function Painel() {
   };
   const celular = useCelularDaEquipe();
   const todas = f.competencia === TODAS_COMPETENCIAS;
-  const porPagina = agrupar ? 20 : 30;
+  const porPagina = !agrupar ? 30 : atividades ? 10 : 20;
+  // D510 — o checklist é de um mês: o da URL ou, com "todas" ou sem escolha, o mais recente da carteira
+  const mesDaUrl = todas ? '' : f.competencia;
+  const consultaChecklist = useQuery({
+    queryKey: ['interno', 'checklist-empresas', veTudo, mesDaUrl, veTudo && f.responsavelId],
+    queryFn: () => api.get<RespostaChecklistEmpresas>(`/interno/checklist-empresas${qs({ todas: veTudo, competencia: mesDaUrl, responsavelId: veTudo ? f.responsavelId : '' })}`),
+    placeholderData: (anterior) => anterior,
+    enabled: atividades,
+  });
+  const checklist = atividades && consultaChecklist.data?.competencia ? consultaChecklist.data : null;
+  const comUrgentes = atividades && !f.competencia;
+  const competenciaDaLista = comUrgentes ? (checklist?.competencia ?? '') : f.competencia;
   // O Fiscal não vê a coluna "Responsável" (a carteira é dele); Gestor e Administrador continuam vendo
   const mostrarResponsavel = sessao?.usuario.perfilInterno !== 'FISCAL';
 
   const { data, isLoading, error, refetch, isFetching } = useQuery({
-    queryKey: ['interno', 'painel', f, minhaCarteira, pagina, agrupar],
+    // Minhas atividades espera saber o mês do checklist, para a lista não chegar pela metade e mudar de lugar
+    enabled: !atividades || !consultaChecklist.isLoading,
+    queryKey: ['interno', 'painel', f, minhaCarteira, pagina, agrupar, porPagina, comUrgentes, competenciaDaLista],
     // D328 — sem escolha, o mais urgente vem primeiro
-    queryFn: () => api.get<RespostaPainel>(`/interno/painel${qs({ ...f, ordenar: f.ordenar || 'urgencia', minhaCarteira: minhaCarteira ? 'true' : '', agrupar: agrupar ? 'true' : '', pagina, porPagina })}`),
+    queryFn: () => api.get<RespostaPainel>(`/interno/painel${qs({ ...f, competencia: competenciaDaLista, comUrgentes: comUrgentes ? 'true' : '', ordenar: f.ordenar || 'urgencia', minhaCarteira: minhaCarteira ? 'true' : '', agrupar: agrupar ? 'true' : '', pagina, porPagina })}`),
     placeholderData: (anterior) => anterior,
   });
   const alternarSelecao = (id: string) =>
@@ -172,7 +227,7 @@ export function Painel() {
   };
   /** Cartões funcionam como filtro rápido (limpam os outros filtros de situação). */
   const filtroRapido = (m: Partial<Record<(typeof PARAMS)[number], string>>) =>
-    definir({ status: '', atrasadas: '', aguardandoCliente: '', novosArquivos: '', prazoDias: '', prontoParaEnvio: '', documentoNaoLocalizado: '', comDivergencia: '', proximasDaRecomendada: '', reconciliacao: '', semMovimento: '', naoLidasCliente: '', divergenciaCritica: '', paraConferir: '', comprovanteAtrasado: '', etapaApuracao: '', faixa: '', ...m });
+    definir({ status: '', atrasadas: '', aguardandoCliente: '', novosArquivos: '', prazoDias: '', prontoParaEnvio: '', documentoNaoLocalizado: '', proximasDaRecomendada: '', reconciliacao: '', semMovimento: '', naoLidasCliente: '', paraConferir: '', comprovanteAtrasado: '', etapaApuracao: '', faixa: '', ...m });
   const ativo = (m: Partial<Record<string, string>>) => Object.entries(m).every(([k, v]) => f[k as (typeof PARAMS)[number]] === v);
 
   // D313 — a busca fica na URL um instante depois de a pessoa parar de digitar (escolher uma sugestão só preenche a caixa)
@@ -210,19 +265,17 @@ export function Painel() {
     ...comValor('regime', `Tributação: ${ROTULO_REGIME[f.regime as Regime] ?? f.regime}`),
     ...(minhaCarteira ? [{ chave: 'minhaCarteira', rotulo: 'Somente minha carteira', limpar: { minhaCarteira: '' } as Partial<Record<Param, string>> }] : []),
     ...ligado('documentoNaoLocalizado', 'Documento não localizado'),
-    ...ligado('comDivergencia', 'Com divergência'),
     ...ligado('proximasDaRecomendada', 'Perto da data recomendada'),
     ...ligado('semMovimento', 'Sem movimento'),
     ...ligado('naoLidasCliente', 'Não lidas pelo cliente'),
     ...ligado('comprovanteAtrasado', 'Comprovante atrasado'),
     // D339 — abertos pelos cartões da Gestão (Gestora); só na URL, visíveis e removíveis aqui
-    ...ligado('divergenciaCritica', 'Com divergência crítica'),
     ...ligado('paraConferir', 'Guia ou documento para conferir'),
     ...comValor('etapaApuracao', f.etapaApuracao in ROTULO_FILTRO_ETAPA_APURACAO ? `Etapa da apuração: ${ROTULO_FILTRO_ETAPA_APURACAO[f.etapaApuracao as FiltroEtapaApuracao]}` : f.etapaApuracao),
     ...comValor('faixa', ROTULO_FAIXA[f.faixa] ?? f.faixa),
     ...comValor('prazoDias', f.prazoDias === '0' ? 'Prazo hoje' : `Prazo nos próximos ${f.prazoDias} dia(s)`),
   ];
-  const aVista = ['busca', 'status', 'aguardandoCliente', 'novosArquivos', 'prontoParaEnvio', 'divergenciaCritica', 'paraConferir', 'faixa', 'tipoRotinaId', 'responsavelId', ...(f.atrasadas === 'TODAS' ? ['atrasadas'] : [])];
+  const aVista = ['busca', 'status', 'aguardandoCliente', 'novosArquivos', 'prontoParaEnvio', 'paraConferir', 'faixa', 'tipoRotinaId', 'responsavelId', ...(f.atrasadas === 'TODAS' ? ['atrasadas'] : [])];
 
   const seletorRotina = (
     <select className="campo-input" aria-label="Rotina" value={f.tipoRotinaId} onChange={(e) => definir({ tipoRotinaId: e.target.value })}>
@@ -335,7 +388,6 @@ export function Painel() {
             <legend className="mb-1 text-sm font-medium text-texto">Mostrar só</legend>
             {temCarteira && marcar(v, mudar, 'minhaCarteira', 'Somente minha carteira')}
             {marcar(v, mudar, 'documentoNaoLocalizado', `Documento não localizado${r ? ` (${r.documentoNaoLocalizado})` : ''}`)}
-            {marcar(v, mudar, 'comDivergencia', `Com divergência${r ? ` (${r.comDivergencia})` : ''}`)}
             {marcar(v, mudar, 'proximasDaRecomendada', `Perto da data recomendada${r ? ` (${r.proximasDaRecomendada})` : ''}`)}
             <span data-testid="filtro-nao-lidas-cliente">{marcar(v, mudar, 'naoLidasCliente', `Não lidas pelo cliente${r ? ` (${r.naoLidasCliente})` : ''}`)}</span>
             <span data-testid="filtro-comprovante-atrasado">{marcar(v, mudar, 'comprovanteAtrasado', `Comprovante atrasado${r ? ` (${r.comprovantesAtrasados})` : ''}`)}</span>
@@ -349,8 +401,125 @@ export function Painel() {
     </FiltrosEmFolha>
   );
 
-  return (
+  const checklistDe = new Map(checklist?.itens.map((e) => [e.id, e]));
+  const empresas = empresasDasRotinas(data?.itens ?? []).map((e) => {
+    const passos = checklistDe.get(e.id);
+    return passos ? { ...e, selo: <SeloChecklist empresa={passos} /> } : e;
+  });
+  /** Os meses que a janela mostra: o do checklist e os das rotinas da linha. Com filtro em uso, começa pelo da rotina filtrada. */
+  const abrirEmpresa = ({ id, razaoSocial, cnpj, rotinas }: EmpresaDaLista) => {
+    const dasRotinas = rotinas.map((l) => mesDoRotulo(l.competencia));
+    const doChecklist = checklist?.competencia && checklistDe.has(id) ? [checklist.competencia] : [];
+    const semFiltro = filtrosEmUso.every((x) => ['busca', 'regime', 'responsavelId'].includes(x.chave)) && !todas;
+    setEmpresaAberta({ id, razaoSocial, cnpj, meses: [...new Set(semFiltro ? [...doChecklist, ...dasRotinas] : [...dasRotinas, ...doChecklist])] });
+  };
+  // Para publicar de uma vez, marca-se a empresa: as rotinas dela que têm documento pronto entram juntas
+  const prontasDaEmpresa = (id: string) => prontas.filter((l) => l.empresa.id === id).map((l) => l.id);
+  const empresasMarcadas = {
+    selecionadas: new Set(empresas.filter((e) => prontasDaEmpresa(e.id).length > 0 && prontasDaEmpresa(e.id).every((id) => selecionadas.has(id))).map((e) => e.id)),
+    alternar: (id: string) =>
+      setSelecionadas((atual) => {
+        const n = new Set(atual);
+        const ids = prontasDaEmpresa(id);
+        const tirar = ids.every((x) => n.has(x));
+        for (const x of ids) if (tirar) n.delete(x);
+          else n.add(x);
+        return n;
+      }),
+  };
+  const publicandoVarias = atividades && podeDisponibilizar && prontas.length > 0 && (!!f.prontoParaEnvio || selecionadas.size > 0);
+  const faixaEscolhida = ehFaixa(f.faixa) ? f.faixa : null;
+  // D515 — os filtros de Minhas atividades
+  const situacaoEmUso = SITUACOES_ATIVIDADES.find((s) => f[s.param] === s.valor || (s.valor === 'AGUARDANDO_CLIENTE' && f.aguardandoCliente === 'true'));
+  const filtrosAtividades: Record<CampoAtividades, string> = { competencia: f.competencia, situacao: situacaoEmUso?.valor === 'true' ? situacaoEmUso.param : (situacaoEmUso?.valor ?? ''), tipoRotinaId: f.tipoRotinaId, regime: f.regime, responsavelId: f.responsavelId };
+  const definirAtividades = ({ situacao, ...outros }: Partial<Record<CampoAtividades, string>>) => {
+    const s = SITUACOES_ATIVIDADES.find((x) => x.valor === situacao || x.param === situacao);
+    const deSituacao = situacao === undefined || situacao === filtrosAtividades.situacao ? {} : { status: '', aguardandoCliente: '', prontoParaEnvio: '', naoLidasCliente: '', faixa: '', ...(s && { [s.param]: s.valor }) };
+    // A reconciliação é de uma competência só
+    definir({ ...outros, ...deSituacao, ...(outros.competencia === TODAS_COMPETENCIAS ? { reconciliacao: '' } : {}) });
+  };
+  const prazos = { valores: r?.faixas ?? { ATRASADAS: 0, HOJE: 0, PROXIMOS_3: 0 }, faixa: faixaEscolhida, aoEscolher: (faixa: Faixa | null) => filtroRapido({ faixa: faixa ?? '' }) };
+  const meses = checklist?.competencias ?? [];
+  const camposAtividades = (v: Record<CampoAtividades, string>, mudar: (m: Partial<Record<CampoAtividades, string>>) => void): { rotulo: string; campo: ReactNode }[] => [
+    {
+      rotulo: 'Situação',
+      campo: (
+        <select className="campo-input" aria-label="Situação" value={v.situacao} onChange={(e) => mudar({ situacao: e.target.value })}>
+          <option value="">Todas as situações</option>
+          {SITUACOES_ATIVIDADES.map((s) => (
+            <option key={s.rotulo} value={s.valor === 'true' ? s.param : s.valor}>
+              {s.rotulo}
+              {r && ` (${s.total(r)})`}
+            </option>
+          ))}
+        </select>
+      ),
+    },
+    {
+      rotulo: 'Tributação',
+      campo: (
+        <select className="campo-input" aria-label="Tributação" value={v.regime} onChange={(e) => mudar({ regime: e.target.value })}>
+          <option value="">Todas as tributações</option>
+          {REGIMES.map((g) => (
+            <option key={g} value={g}>
+              {ROTULO_REGIME[g]}
+            </option>
+          ))}
+        </select>
+      ),
+    },
+    {
+      rotulo: 'Rotina',
+      campo: (
+        <select className="campo-input" aria-label="Rotina" value={v.tipoRotinaId} onChange={(e) => mudar({ tipoRotinaId: e.target.value })}>
+          <option value="">Todas as rotinas</option>
+          {(tipos.data ?? []).map((x) => (
+            <option key={x.id} value={x.id}>
+              {x.nome}
+            </option>
+          ))}
+        </select>
+      ),
+    },
+    ...(veTudo ? [{ rotulo: 'Responsável', campo: <FiltroResponsavel valor={v.responsavelId} aoMudar={(id) => mudar({ responsavelId: id })} /> }] : []),
+    {
+      rotulo: 'Competência',
+      campo: (
+        <select className="campo-input" aria-label="Competência" value={v.competencia} onChange={(e) => mudar({ competencia: e.target.value })}>
+          <option value="">Mês atual</option>
+          <option value={TODAS_COMPETENCIAS}>Todos os meses</option>
+          {(mesDaUrl && !meses.includes(mesDaUrl) ? [mesDaUrl, ...meses] : meses).map((m) => (
+            <option key={m} value={m}>
+              {rotuloMes(m)}
+            </option>
+          ))}
+        </select>
+      ),
+    },
+  ];
+  const buscaAtividades = <BuscaEmpresas className="w-full" placeholder={celular ? 'Nome, CNPJ ou nº' : 'Buscar empresa'} valor={busca} aoMudar={mudarBusca} />;
+  /** Só o que não tem campo nem contador à vista: o que veio de um link antigo ou das seções de baixo */
+  const semCampo = filtrosEmUso.filter((x) => !(['busca', 'tipoRotinaId', 'regime', 'responsavelId', 'aguardandoCliente'] as string[]).includes(x.chave) && x.chave !== situacaoEmUso?.param && !(x.chave === 'faixa' && faixaEscolhida));
+  const etiquetas = atividades && !celular ? semCampo : filtrosEmUso;
+
+  if (atividades && (isLoading || consultaChecklist.isLoading)) return <EsqueletoGestao soContadores />;
+
+  const conteudo = (
     <>
+      {atividades && r && (
+        <div className="mb-3">
+          {checklist?.resumo ? (
+            <ResumoAtividades resumo={checklist.resumo} competencia={checklist.competencia!}>
+              <CartoesDePrazo {...prazos} curto />
+            </ResumoAtividades>
+          ) : (
+            <ContadoresVencimento {...prazos} curto={celular} />
+          )}
+          {filtrosEmUso.length === 0 && r.faixas.ATRASADAS + r.faixas.HOJE + r.faixas.PROXIMOS_3 === 0 && <NadaVencendo />}
+        </div>
+      )}
+      {aposResumo}
+      {!atividades && (
       <CabecalhoPagina
         voltar={
           // D335 — o Gestor chega aqui por dentro da Gestão (o Painel não está no menu dele)
@@ -385,14 +554,15 @@ export function Painel() {
           </>
         }
       />
+      )}
 
       {/* D267 — 10 cartões = os atalhos de situação (cada status tem o seu; o filtro "Status" saiu por repetir os cartões).
           2 por linha no celular, 3 no tablet/notebook pequeno, 5 do notebook em diante. */}
       {/* D343 — no celular, o Fiscal vê as situações como a gestão: 6 à vista e as outras em "Ver mais situações" (o total
           de empresas e rotinas fica no topo da lista) */}
-      {!r && (gestao || celular) && isLoading && <EsqueletoIndicadores n={6} className="mb-14 grid grid-cols-2 gap-2 md:grid-cols-3" />}
-      {r && (gestao || celular) && <SituacoesGestao r={r} ativo={ativo} f={f} filtroRapido={filtroRapido} outrasAbertas={outrasSituacoes} alternarOutras={alternarOutras} />}
-      {r && !gestao && !celular && (
+      {!r && !atividades && (gestao || celular) && isLoading && <EsqueletoIndicadores n={6} className="mb-14 grid grid-cols-2 gap-2 md:grid-cols-3" />}
+      {r && !atividades && (gestao || celular) && <SituacoesGestao r={r} ativo={ativo} f={f} filtroRapido={filtroRapido} outrasAbertas={outrasSituacoes} alternarOutras={alternarOutras} />}
+      {r && !atividades && !gestao && !celular && (
         <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5" data-testid="cartoes-painel">
           <CartaoIndicador rotulo="Empresas" valor={r.empresas} apoio={`${r.rotinas} rotinas`} cor="cinza" ativo={!f.status && !f.atrasadas && !f.aguardandoCliente && !f.novosArquivos && !f.prontoParaEnvio && !f.reconciliacao && !f.faixa} aoClicar={() => filtroRapido({})} ajuda={`Total de empresas com rotinas ${todas ? 'em todas as competências' : 'na competência'} (limpa os filtros de situação)`} />
           <CartaoIndicador rotulo="Docs pendentes" valor={ps.AGUARDANDO_CLIENTE ?? 0} apoio="esperando o cliente" cor="ambar" ativo={ativo({ status: 'AGUARDANDO_CLIENTE' }) || f.aguardandoCliente === 'true'} aoClicar={() => filtroRapido({ status: 'AGUARDANDO_CLIENTE' })} />
@@ -409,7 +579,34 @@ export function Painel() {
 
       {/* D266 — "Filtros" (com a quantidade em uso) mostra e esconde o painel; começa escondido e a escolha fica salva.
           A busca fica sempre à mostra, ao lado do botão. */}
-      {celular ? folha : (
+      {atividades ? (
+        celular ? (
+          <FiltrosEmFolha<CampoAtividades>
+            valores={filtrosAtividades}
+            vazio={{ competencia: '', situacao: '', tipoRotinaId: '', regime: '', responsavelId: '' }}
+            ativos={Object.values(filtrosAtividades).filter(Boolean).length}
+            aoAplicar={definirAtividades}
+            aoLado={buscaAtividades}
+          >
+            {(v, mudar) =>
+              camposAtividades(v, mudar).map((c) => (
+                <ItemDaFolha key={c.rotulo} rotulo={c.rotulo}>
+                  {c.campo}
+                </ItemDaFolha>
+              ))
+            }
+          </FiltrosEmFolha>
+        ) : (
+          <div className="mb-3 flex flex-wrap gap-2" data-testid="filtros-atividades">
+            <div className="min-w-56 flex-[1.5]">{buscaAtividades}</div>
+            {camposAtividades(filtrosAtividades, definirAtividades).map((c) => (
+              <div key={c.rotulo} className="min-w-36 flex-1">
+                {c.campo}
+              </div>
+            ))}
+          </div>
+        )
+      ) : celular ? folha : (
       <PainelFiltros
         ativos={(gestao ? filtrosEmUso.filter((x) => !aVista.includes(x.chave)) : filtrosEmUso).length}
         className="mb-3"
@@ -451,7 +648,6 @@ export function Painel() {
         <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-2">
           {temCarteira && <Checkbox rotulo="Somente minha carteira" checked={minhaCarteira} onChange={(e) => definir({ minhaCarteira: e.target.checked ? 'true' : 'false' })} />}
           <Checkbox rotulo={`Documento não localizado${r ? ` (${r.documentoNaoLocalizado})` : ''}`} checked={f.documentoNaoLocalizado === 'true'} onChange={(e) => definir({ documentoNaoLocalizado: e.target.checked ? 'true' : '' })} />
-          <Checkbox rotulo={`Com divergência${r ? ` (${r.comDivergencia})` : ''}`} checked={f.comDivergencia === 'true'} onChange={(e) => definir({ comDivergencia: e.target.checked ? 'true' : '' })} />
           <span className="inline-flex items-center gap-1">
             <Checkbox
               rotulo={`Perto da data recomendada${r ? ` (${r.proximasDaRecomendada})` : ''}`}
@@ -512,7 +708,7 @@ export function Painel() {
       )}
 
       {/* D268 — filtros em uso sempre à mostra (inclusive os de links antigos, sem controle no painel), cada um com ✕ */}
-      <FiltrosEmUso filtros={filtrosEmUso.map((x) => ({ chave: x.chave, rotulo: x.rotulo, limpar: () => definir(x.limpar) }))} limparTodos={() => definir(Object.assign({}, ...filtrosEmUso.map((x) => x.limpar)))} />
+      <FiltrosEmUso filtros={etiquetas.map((x) => ({ chave: x.chave, rotulo: x.rotulo, limpar: () => definir(x.limpar) }))} limparTodos={() => definir(Object.assign({}, ...etiquetas.map((x) => x.limpar)))} />
 
       {reconciliacao && (
         <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-destaque/40 bg-destaque-suave px-4 py-2 text-sm" data-testid="filtro-reconciliacao">
@@ -546,7 +742,7 @@ export function Painel() {
         </div>
       )}
       {/* D301 — na gestão agrupada, o total vai para o topo da lista. D337 — no celular, "Agrupar" está na folha */}
-      {(!celular || (data && !(agrupar && data.itens.length > 0))) && (
+      {!atividades && (!celular || (data && !(agrupar && data.itens.length > 0))) && (
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           {!celular && <Checkbox rotulo="Agrupar por empresa" checked={agrupar} onChange={(e) => mudarAgrupar(e.target.checked)} data-testid="agrupar-por-empresa" />}
           {data && !(gestao && agrupar && data.itens.length > 0) && (
@@ -566,7 +762,7 @@ export function Painel() {
           <EstadoVazio
             icone={<FolderInput className="h-10 w-10" />}
             titulo="Nenhuma competência aberta"
-            descricao={gestor ? 'O painel aparece assim que o Administrador abrir a competência.' : 'Configure as rotinas das empresas e abra a competência para gerar o painel.'}
+            descricao={gestor || !tem('competencia.abrir') ? 'A lista aparece assim que o Administrador abrir a competência.' : 'Configure as rotinas das empresas e abra a competência para gerar o painel.'}
             acao={tem('competencia.abrir') && <Link to="/interno/competencias"><Botao>Abrir competência</Botao></Link>}
           />
         ) : data.itens.length === 0 ? (
@@ -576,14 +772,17 @@ export function Painel() {
             {agrupar ? (
               <ListaEmpresas
                 key={`${sp.toString()}|${pagina}`}
-                empresas={empresasDasRotinas(data.itens)}
+                empresas={empresas}
                 mostrarResponsavel={mostrarResponsavel}
-                mostrarCompetencia={todas}
+                mostrarCompetencia={todas || atividades}
                 parcial={!!reconciliacao || filtrosEmUso.some((x) => !['busca', 'regime', 'minhaCarteira', 'semMovimento'].includes(x.chave))}
-                selecaoRotinas={podeDisponibilizar ? { selecionadas, alternar: alternarSelecao } : undefined}
-                acoes={podeDisponibilizar && prontas.length > 0 && <Checkbox rotulo={rotuloSelecionarPagina} {...selecionarPagina} />}
+                selecaoRotinas={podeDisponibilizar && !atividades ? { selecionadas, alternar: alternarSelecao } : undefined}
+                aoAbrir={atividades ? abrirEmpresa : undefined}
+                selecaoEmpresas={publicandoVarias ? empresasMarcadas : null}
+                // Em Minhas atividades, só para quem está publicando
+                acoes={(atividades ? publicandoVarias : podeDisponibilizar && prontas.length > 0) && <Checkbox rotulo={rotuloSelecionarPagina} {...selecionarPagina} />}
                 titulo={
-                  gestao || celular ? (
+                  gestao || celular || atividades ? (
                     <span className="text-sm text-texto-secundario" data-testid="total-painel">
                       {data.totalEmpresas ?? 0} empresa(s) · {data.total} rotina(s)
                     </span>
@@ -629,16 +828,25 @@ export function Painel() {
           </>
         )}
       </div>
+      {empresaAberta && <JanelaDaEmpresa empresa={empresaAberta} checklist={checklist} aoFechar={() => setEmpresaAberta(null)} />}
       {disponibilizar && (
         <ModalDisponibilizarLote
           rotinaIds={[...selecionadas]}
           aoFechar={() => setDisponibilizar(false)}
           aoConcluir={() => {
             setSelecionadas(new Set());
-            refetch();
+            // Em Minhas atividades, a publicação também muda o checklist e as seções de baixo
+            cache.invalidateQueries({ queryKey: ['interno'] });
           }}
         />
       )}
     </>
+  );
+  return atividades ? (
+    <section className="mb-6" aria-label="Prazos e empresas" data-testid="faixa-vencimentos">
+      {conteudo}
+    </section>
+  ) : (
+    conteudo
   );
 }

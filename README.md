@@ -10,9 +10,9 @@ O cliente **nunca** altera status internos. O portal **não** calcula impostos n
 **Atualização "Gestor Fiscal / Portal do Cliente"** (Blocos 1 a 7, sem refazer o que existia):
 1. responsabilidade por grupo empresarial (com exceções e grupos "divididos");
 2. evidência do documento no novo gestor, preparação e rastreio da entrega (etapa real);
-3. demandas do gestor atual (planilha), divergências com gravidade e área de conferência;
+3. demandas do gestor atual (planilha) e área de conferência;
 4. importação de documentos em lote, com identificação pelo nome/conteúdo (inclusive leitura do DAS);
-5. pagamento de guias, guia vencida (download bloqueado), substituição e pedido de nova guia;
+5. pagamento de guias, guia vencida (sai da página do cliente e volta para o fiscal reenviar, D520) e substituição;
 6. calendário preventivo: data recomendada, preferência de recebimento da empresa e feriados;
 7. painéis e indicadores: visão geral da equipe (Fiscal × Administrador/Gestor), indicadores do processo e painel do cliente.
 
@@ -58,12 +58,12 @@ O que cada bloco da atualização deixa pronto para ver nas telas (todos os dado
 |---|---|---|
 | 1. Grupos | Empresas → Grupos | Grupo Exemplo "Dividido": responsável Ana; Gama e Delta com o Bruno como exceção autorizada |
 | 2. Evidência e rastreio | Painel, rotina | Evidência identificada / não localizada; etapas reais (Documento pronto, Disponibilizado, Visualizado, Baixado...) |
-| 3. Gestor atual e divergências | Importar › Demandas, Divergências, Conferência › Documentos não identificados | Planilha simulada do gestor atual (10 e 11/2026), divergências críticas/atenção/informativas, linhas sem correspondência na conferência |
+| 3. Gestor atual | Importar › Demandas, Conferência › Documentos não identificados | Planilha simulada do gestor atual (10 e 11/2026), linhas sem correspondência na conferência |
 | 4. Lote de documentos | Importar › Documentos | Lote com DAS **sintético** lido pelo conteúdo, nomes fora do padrão e itens para conferência |
-| 5. Pagamentos | Rotina (equipe) e painel do cliente | Pagamento informado, comprovante a conferir, guia vencida sem pagamento, substituição e pedido de nova guia |
+| 5. Pagamentos | Rotina (equipe) e painel do cliente | Pagamento informado, comprovante a conferir, guia vencida sem pagamento, reenvio com juros |
 | 6. Calendário preventivo | Configurações → Feriados, Painel, Calendário, ficha da empresa | Preferências (Alfa: até o dia 10; Beta: 7 dias antes; Padaria: primeiro dia útil), feriados nacionais 2026–2027, DAS 10/2026 da Alfa vencendo em 20/11 (Consciência Negra) e "preferência não atendida" |
 | 7. Painéis e indicadores | Gestão do escritório, Minhas atividades (Fiscal), Indicadores, painel do cliente | Tudo acima alimenta os cartões; um envio avulso da Alfa (extrato da maquininha) aparece no painel do cliente e na fila da equipe |
-| 8.3 Reconciliação | Gestão do escritório › Ver mais (Administrador e Gestor) | Simples Nacional 11/2026: empresas esperadas divididas em divergências, aguardando documento, identificados e sem evidência; cada número abre o painel filtrado (D149–D152) |
+| 8.3 Reconciliação | Gestão do escritório › Ver mais (Administrador e Gestor) | Simples Nacional 11/2026: empresas esperadas divididas em aguardando documento, identificados e sem evidência; cada número abre o painel filtrado (D149–D152) |
 | 8.6 Documentos novos | Painel do cliente, rotina, Central de documentos | A Parcelamento 11/2026 da Alfa disponibilizada e ainda não aberta: contador no cabeçalho, selo "Novo" e a seção "Disponibilizados pelo escritório" (D153–D154) |
 | 8.8 Guias da automação | Conferência › Guias para publicar | As guias do lote de demonstração (carteira do Bruno) "Aguardando conferência", invisíveis ao cliente até a conferência (D177–D184) |
 | 8.4 E-mails de contato | Acessos de clientes, ficha da Gama | Pedido do Nelson (`novo@cliente.local`) com "E-mail confere com o cadastro"; e-mails de contato da Alfa e da Gama (D185–D189) |
@@ -116,9 +116,9 @@ Apresentação de **10 minutos** (11/12/2026), só com os dados fictícios do se
 |---|---|---|---|
 | 0:00–1:00 | — | `/login` e `/equipe/login` | O portal "GCF Conecta": entrada separada para clientes e equipe, tema escuro ou claro (ícone de sol/lua), funciona no celular (barra de navegação embaixo). |
 | 1:00–3:00 | Gestora — `gestor@gcf.local` | **Gestão do escritório** (tela inicial) | O cabeçalho mostra "Gabriela · Gestor(a)" e o menu é curto: só o que serve para acompanhar e decidir. No topo, os **6 indicadores** (tocar em "Atrasadas" filtra a lista) e as **Pendências da equipe**. Em **Ver mais**, abrir a **Reconciliação** do Simples Nacional 11/2026 (cada número abre o painel filtrado), as **Carteiras dos fiscais** e as empresas sem movimento há 3+ meses (Gráfica Ilha Bela). Depois, **Abrir todas no Painel**, para ver o Painel de apuração com os filtros. |
-| 3:00–5:00 | Fiscal Bruno — `fiscal2@gcf.local` | **Minhas atividades** (tela inicial) e **Conferência** | "Minhas atividades": só a carteira do Bruno, com as seções em gavetas fechadas (guias para conferir, divergências, documentos, empresas aguardando o cliente), cada uma com a quantidade; abrir uma gaveta mostra os itens, cada um com o botão que resolve. Abrir "Guias para conferir" → **Conferir**: a aba **Guias para publicar** mostra o PDF ao lado dos dados (CNPJ mascarado) → **Publicar para o cliente**. Abrir a rotina e mostrar o rastreio (documento pronto → disponibilizado → visualizado → baixado). |
-| 5:00–7:00 | Cliente Responsável — `responsavel@alfa.local` (janela anônima) | **Meu Acompanhamento Fiscal** e **Central de documentos** | O Início com 4 cartões (Depende de você, Guias para pagar, Próximos prazos e Em dia): tocar num cartão abre a lista completa, com o mesmo número (D400). Em **Rotinas**, as etapas na linguagem do cliente: cada rotina mostra o passo — **Enviar documentos → Escritório trabalhando → Guia disponível → Pago** (ou **Recebimento confirmado**, sem guia a pagar) — e o próximo passo; abrir uma rotina em "Enviar documentos" ("Faltam N documentos: …" e **Enviar agora**) e uma em "Guia disponível" (**Baixar a guia**). Nada de "Aguardando cliente" nem status interno. Contador e selo "Novo" no que o escritório disponibilizou; documentos pedidos × enviados (o extrato já enviado e o relatório pendente); enviar um documento; calendário de vencimentos. |
-| 7:00–8:00 | Cliente Financeiro — `financeiro@alfa.local` | Painel e Central de documentos | Vê só guias e documentos disponibilizados, baixa a guia e informa o pagamento. Comentar: o Administrativo vê só os documentos pedidos; nenhum cliente vê dados de outra empresa. |
+| 3:00–5:00 | Fiscal Bruno — `fiscal2@gcf.local` | **Minhas atividades** (tela inicial) e **Conferência** | "Minhas atividades": só a carteira do Bruno, com as seções em gavetas fechadas (guias para conferir, documentos, empresas aguardando o cliente), cada uma com a quantidade; abrir uma gaveta mostra os itens, cada um com o botão que resolve. Abrir "Guias para conferir" → **Conferir**: a aba **Guias para publicar** mostra o PDF ao lado dos dados (CNPJ mascarado) → **Publicar para o cliente**. Abrir a rotina e mostrar o rastreio (documento pronto → disponibilizado → visualizado → baixado). |
+| 5:00–7:00 | Cliente Responsável — `responsavel@alfa.local` (janela anônima) | **Meu Acompanhamento Fiscal** e **Documentos** | O Início com o aviso dos documentos para enviar, que abre a lista para anexar (D525), e 3 cartões (Guias para pagar, Próximos prazos e Em dia): tocar num cartão abre a lista completa, com o mesmo número. Em **Rotinas**, as etapas na linguagem do cliente: cada rotina mostra o passo — **Enviar documentos → Escritório trabalhando → Guia disponível → Pago** (ou **Recebimento confirmado**, sem guia a pagar) — e o próximo passo; abrir uma rotina em "Enviar documentos" ("Faltam N documentos: …" e **Enviar agora**) e uma em "Guia disponível" (**Baixar a guia**). Nada de "Aguardando cliente" nem status interno. Contador e selo "Novo" no que o escritório disponibilizou; documentos pedidos × enviados (o extrato já enviado e o relatório pendente); enviar um documento; calendário de vencimentos. |
+| 7:00–8:00 | Cliente Financeiro — `financeiro@alfa.local` | Início e Documentos | Vê só guias e documentos disponibilizados, baixa a guia e informa o pagamento. Comentar: o Administrativo vê só os documentos pedidos; nenhum cliente vê dados de outra empresa. |
 | 8:00–9:30 | Administrador — `admin@gcf.local` | **Acessos de clientes**, **Redefinir senha** e **Saúde do sistema** | Pedido do Nelson (`novo@cliente.local`) com "E-mail confere com o cadastro" → **Aprovar como Responsável** (um clique). Na mesma lista, **Redefinir senha** de um cliente: a senha temporária aparece uma vez (botão Copiar) e a pessoa troca no próximo acesso — útil enquanto o e-mail está desligado. No topo, o aviso "Envio de e-mails: DESLIGADO". Saúde do sistema: banco, disco, último backup, chave de e-mail e erros das últimas 24 h. |
 | 9:30–10:00 | — | — | Segurança e garantia: isolamento entre empresas, auditoria de tudo, backup com restauração testada, roteiro de verificação da equipe ([docs/ROTEIRO_VERIFICACAO.md](docs/ROTEIRO_VERIFICACAO.md)) e próximos passos do piloto ([docs/PILOTO.md](docs/PILOTO.md)). |
 
@@ -133,7 +133,7 @@ Se sobrar tempo: **Importar** (aba Documentos: o lote de demonstração do Bruno
 
 Quem abrir a tela errada com a senha certa recebe o aviso com o link para a tela certa, com o e-mail já preenchido (D145). Ao abrir um endereço da área interna sem estar logado, o portal leva ao login da equipe.
 
-**Documentos do cliente, por perfil** ("Documentos" no menu; na tela, "Central de Documentos"): três **abas**, "Pedidos" (a padrão), "Meus envios" (Em análise / Aceito / Recusado) e "Guias do escritório" (D247, D289). A aba fica no endereço (`?aba=pedidos|envios|guias`), e os endereços antigos com âncora (`#pedidos-escritorio`, `#guias-escritorio`) abrem a aba certa (D290). O botão **"Enviar documento"** envia na competência do seletor: leva ao primeiro pedido pendente ou, sem nenhum, abre "Enviar outro documento"; não aparece para quem não envia documentos nem para empresa com os pedidos pelo portal desligados (D295). O Responsável vê as três; o Administrativo, Pedidos e Meus envios; o Financeiro, só as guias, sem abas (D155).
+**Início e Documentos do cliente, por perfil** (D524): o **Início** tem o resumo em cartões e os documentos pedidos pela equipe, de todas as competências; com 3 ou mais, só um aviso, que abre a lista (D525). Tocar na linha anexa o arquivo. A barra **Andamento** sobe conforme a equipe marca os passos da empresa em Minhas atividades (D526). **Documentos** tem só "Pagar guias" e "Enviados pela equipe". O que o cliente já mandou fica em **Meus envios** (`/empresas/:id/envios`, aberta pelo Início), com "Enviar outro documento". O Responsável vê tudo; o Financeiro, sem os pedidos; o Administrativo, sem Documentos. Os endereços antigos (`?aba=pedidos`, `?aba=envios`, `?enviar=1` e as âncoras) levam à tela nova.
 
 **No celular:** o portal funciona de 360 px em diante; até 767 px a navegação fica numa barra fixa embaixo. A barra da equipe segue a D250. A do cliente é **Início · Documentos · Calendário · Menu**, um destino por item, e o "Menu" abre só o que não está na barra: perfil, solicitar acesso, tema e sair (D291, D295). No tablet, o menu abre pelo botão ☰ do cabeçalho.
 
@@ -178,7 +178,7 @@ São 56 arquivos e 450 testes (Vitest + Supertest, banco próprio). Cobrem:
 - abertura de competência idempotente;
 - documentos: o exemplo da Alfa, complemento e versionamento;
 - importação, calendário, indicadores e eventos;
-- Blocos 1–7: responsabilidade por grupo, evidência e rastreio, demandas/divergências/conferência, lote de documentos (DAS sintético), pagamentos e guia vencida, calendário preventivo e feriados, visão geral, indicadores do processo e painel do cliente por perfil;
+- Blocos 1–7: responsabilidade por grupo, evidência e rastreio, demandas/conferência, lote de documentos (DAS sintético), pagamentos e guia vencida, calendário preventivo e feriados, visão geral, indicadores do processo e painel do cliente por perfil;
 - Bloco 8: contraste do tema escuro (todos os pares de cor usados nas telas), a lógica do fundo de partículas das telas públicas, o nome "GCF Conecta", o login separado da equipe e do cliente, os rótulos do documento do projeto, o alerta de preferência da empresa, a regra geral da data recomendada (20/04/2027 → 16/04/2027), a reconciliação da competência (precedência, soma que fecha, "Não classificadas" com a lista e o painel com a mesma regra) e o selo "Novo" dos documentos do cliente (antes/depois de abrir a rotina, ver ou baixar; permissão `entrega.visualizar`; isolamento), a Central de documentos por perfil (Responsável, Financeiro só com "Disponibilizados pelo escritório", Administrativo só com os pedidos), o contraste do selo da logo e as três saídas do grupo dividido (manter, reorganizar, continuar mesmo assim — ver [Grupo dividido](#grupo-dividido-as-três-saídas)), a importação das guias da automação com conferência (8.8), os e-mails de contato (8.4) e o alerta de empresa sem movimento (8.11);
 - Bloco 9: a chave `ENVIO_EMAILS` nos três modos, a Saúde do sistema só para o Administrador, o registro de erros (servidor e tela, sem dados sensíveis), backup e **restauração real** num banco separado (inclusive backup corrompido e `--substituir` sem apagar nada) e os testes de falha — clique duplo e duas pessoas em publicar, disponibilizar, enviar, pagar, mudar status, cadastrar empresa e aprovar acesso; arquivo vazio, inválido, grande demais e com nome estranho; sessão encerrada no meio;
 - Simplificação (D219–D236): o Fiscal sem "Acessos de clientes" e "Usuários" no servidor (403); **Redefinir senha** (desde a D601, só o Administrador; ninguém a própria), sessões encerradas, troca obrigatória no próximo acesso e a senha fora da auditoria; a **Minha carteira** só com a carteira de quem pede; as **etapas do cliente** (os 4 passos, por perfil, sem nenhum rótulo de status interno no que o cliente recebe) e IE/IM/regime na lista, na ficha, no painel e no cliente;
@@ -205,8 +205,8 @@ Testes de ponta a ponta (Playwright, `npm run e2e`): 20 roteiros e 111 cenários
 
 O **Fiscal vê e opera somente a própria carteira**, em todas as telas e na API (o servidor garante; a tela só esconde os filtros).
 - **Empresa** da carteira: o Fiscal responde por ela ou por alguma rotina dela. **Rotina** da carteira: ele responde por ela ou pela empresa dela. Responder por outra rotina da mesma empresa não abre a rotina do colega.
-- **Recurso de outra carteira → 404**, como no isolamento entre empresas: rotina, empresa e ficha, arquivo, guia e pagamento, pedido de documento, divergência, item da conferência, grupo e pedido do cliente. As ações em lote respondem "não encontrada", sem título nem empresa.
-- **Listas**: Painel, Minha carteira, Calendário, Conferência (as duas abas), Análise de documentos, Divergências, Empresas, Grupos, Importar, Visão geral, vencimentos, contagens e buscas só trazem a carteira. Pedir `responsavelId` ou `minhaCarteira=false` não muda nada para o Fiscal.
+- **Recurso de outra carteira → 404**, como no isolamento entre empresas: rotina, empresa e ficha, arquivo, guia e pagamento, pedido de documento, item da conferência, grupo e pedido do cliente. As ações em lote respondem "não encontrada", sem título nem empresa.
+- **Listas**: Painel, Minha carteira, Calendário, Conferência (as duas abas), Análise de documentos, Empresas, Grupos, Visão geral, vencimentos, contagens e buscas só trazem a carteira. Pedir `responsavelId` ou `minhaCarteira=false` não muda nada para o Fiscal.
 - **Telas do Fiscal** sem "Todos os responsáveis"/"Responsável", sem "Minha carteira" e sem o selo "Fora da sua carteira". O Administrador continua com esses filtros; o Gestor, com o "Responsável" (D324).
 - **Conferência**: item sem empresa reconhecida é do Administrador (D320); o Fiscal vê só os que vieram dos lotes que ele enviou.
 - A configuração "carteira.fiscalVisualizaTodas" saiu das Configurações (o registro antigo no banco é ignorado).
@@ -243,10 +243,11 @@ No cadastro e na edição da empresa, em "Documentos do cliente", vem **ligado**
 | | Administrador | Gestor | Supervisor do fiscal | Fiscal |
 |---|---|---|---|---|
 | Ver o escritório todo e a Gestão | sim | sim | sim | só a própria carteira |
-| Trabalhar nas rotinas (documentos, guias, divergências, conferência) | sim | não | sim, em todas as carteiras | sim, na própria carteira |
+| Trabalhar nas rotinas (documentos, guias, conferência) | sim | não | sim, em todas as carteiras | sim, na própria carteira |
 | Marcar as etapas da apuração (D501) | sim | não (vê) | sim, em todas as carteiras | sim, na própria carteira |
 | Desfazer a última etapa da apuração, com motivo (D502) | sim | não | sim | não |
 | Configurar as rotinas e os documentos exigidos de uma empresa | sim | não | sim | não |
+| Cadastrar os tipos de entrega, por tributação (D506) | sim | não | sim | não |
 | Cadastrar, editar e importar empresas e grupos; distribuir carteiras | **só ele** | não | não | não |
 | Adicionar usuários da equipe | qualquer perfil | não | só Fiscal | não |
 | Redefinir senha, aprovar e revogar acesso de cliente | **só ele** | não (vê a lista) | não | não |
@@ -265,9 +266,9 @@ O **Gestor** acompanha a equipe e o escritório, **só para leitura**. Quem trab
 | | Gestor |
 |---|---|
 | **Tem, para consulta** | Gestão do escritório, Painel, rotina, Calendário, Empresas, Grupos, Indicadores, Usuários, Acessos de clientes e Auditoria |
-| **Não tem** | Conferência, Análise de documentos, Divergências, Importar, Rotinas, Tipos de documento, Competências, "Em breve" e qualquer botão de adicionar, editar, excluir, importar, distribuir ou configurar |
+| **Não tem** | Conferência, Análise de documentos, Importar, Rotinas, Tipos de documento, Competências, "Em breve" e qualquer botão de adicionar, editar, excluir, importar, distribuir ou configurar |
 
-- **Na Gestão**, divergências e pendências aparecem como quantidade, também por responsável, sem link para a tela de operação. O nome do responsável abre o Painel filtrado.
+- **Na Gestão**, as pendências aparecem como quantidade, também por responsável, sem link para a tela de operação. O nome do responsável abre o Painel filtrado.
 - **O Painel não está no menu nem na barra do celular (D335).** Abre por dentro da Gestão, para consulta: "Abrir todas no Painel", o nome do responsável e os números, sempre com os filtros em uso.
 - **Pela URL**, uma tela que saiu mostra "Você não tem acesso a esta tela" e o botão "Ir para a Gestão". A API responde 403.
 - **O Gestor não responde por carteira:** não aparece entre os responsáveis. Empresa antiga no nome de um Gestor continua assim até alguém trocar.
@@ -288,7 +289,7 @@ O que saiu, foi agrupado ou recolhido, tela por tela: `docs/SIMPLIFICAR_GESTOR.m
 
 ## Busca, grupo, competências, telefone e responsável (D313–D318)
 
-- **Busca com sugestões** no Painel, em Empresas, na Análise de documentos, em Divergências e em Acessos de clientes: a partir de 2 letras, sugere empresas (nome, CNPJ ou número) e grupos ("G54"). Setas, Enter e Esc funcionam. O Fiscal só vê sugestões da carteira dele; no seletor do cliente, a busca olha só as empresas vinculadas a ele.
+- **Busca com sugestões** no Painel, em Empresas, na Análise de documentos, e em Acessos de clientes: a partir de 2 letras, sugere empresas (nome, CNPJ ou número) e grupos ("G54"). Setas, Enter e Esc funcionam. O Fiscal só vê sugestões da carteira dele; no seletor do cliente, a busca olha só as empresas vinculadas a ele.
 - **Grupo pelo número:** nas telas da equipe, "G54" no lugar do nome, que aparece ao passar o mouse e na ficha. O número é opcional e único, e fica em Empresas → Grupos. Grupo sem número continua pelo nome. O cliente vê só o nome.
 - **Competências:** aberta (azul), em andamento (âmbar), atrasada (vermelho) e fechada (verde), sempre com ícone e texto. A situação é calculada pelas rotinas.
 - **Telefone da empresa:** opcional, com máscara e validação, no cadastro, na ficha e na coluna `telefone` da planilha. Só a equipe vê.
@@ -298,13 +299,13 @@ O que saiu, foi agrupado ou recolhido, tela por tela: `docs/SIMPLIFICAR_GESTOR.m
 
 ## Calendário: o dia aberto e o ⚠ explicado (D312, D334)
 
-Nos calendários da equipe e do cliente, na visão "Mês", clicar num dia (ou tocar, ou Enter no teclado) abre um **cartão preso ao dia**, por cima do calendário, com todos os eventos (inclusive os do "+N eventos") agrupados por tipo e sem cortar o nome; no celular, a mesma lista vem numa folha que sobe de baixo. O X, Esc ou um clique fora fecham. O **⚠** de vencimento em fim de semana ou feriado explica o motivo ao passar o mouse, ao tocar ou pelo foco do teclado; no celular, a explicação está no dia aberto. Os eventos já concluídos não aparecem no calendário (D274). O clique no evento abre a rotina. Não há rolagem lateral.
+No calendário do cliente há só o mês: o dia com algo fica preenchido e abre uma janela no centro da tela (D525). No da equipe, na visão "Mês", clicar num dia (ou tocar, ou Enter no teclado) abre um **cartão preso ao dia**, por cima do calendário, com todos os eventos (inclusive os do "+N eventos") agrupados por tipo e sem cortar o nome; no celular, a mesma lista vem numa folha que sobe de baixo. O X, Esc ou um clique fora fecham. O **⚠** de vencimento em fim de semana ou feriado explica o motivo ao passar o mouse, ao tocar ou pelo foco do teclado; no celular, a explicação está no dia aberto. Os eventos já concluídos não aparecem no calendário (D274). O clique no evento abre a rotina. Não há rolagem lateral.
 
 ## Lista de empresas: uma só em todas as telas (D328)
 
 Painel, Gestão, Minhas atividades e Empresas usam o mesmo componente (`web/src/components/listaEmpresas.tsx`).
 - **Colunas:** Empresa (número, nome, CNPJ · regime e grupo), Situação, Responsável e Próximo vencimento. O Fiscal não vê a coluna Responsável no Painel nem em Minhas atividades.
-- **Situação** em etiquetas com ícone e número: "2 atrasadas", "1 divergência", "1 do cliente", "N no prazo" ou "Tudo concluído".
+- **Situação** em etiquetas com ícone e número: "2 atrasadas", "1 do cliente", "N no prazo" ou "Tudo concluído".
 - **Ordem:** o mais urgente primeiro. Com "Agrupar por grupo", os grupos seguem o número, e a urgência vale dentro de cada um. Em "Ordenar por" dá para voltar à ordem por nome.
 - **A seta**, ou um toque na linha, abre as rotinas: Rotina, Prazo interno, Vencimento e Status.
 - **No celular**, cada empresa é um cartão empilhado.
@@ -319,13 +320,26 @@ Vale para o Gestor e o Administrador, até 767 px de largura (também com o celu
 - **Toques de 44 px, campos com letra de 16 px e esqueleto do tamanho da tela ao carregar.**
 - **No código:** `web/src/lib/celularDaEquipe.ts` (quem está no celular da equipe; até a D341 se chamava `celularDaGestao.ts`), `web/src/components/filtros.tsx` (a folha e as etiquetas), a `TabelaResponsiva` de `web/src/components/ui.tsx` (marca os cartões) e os blocos D336 e D338 de `web/src/index.css`. Testes: `e2e/50-gestor-celular.spec.ts` (as regras em 14 telas, de 360 a 740 px) e os prints de antes e depois do `e2e/49-gestor-celular-prints.spec.ts`, em `e2e/prints-ui/gestor-celular/`.
 
-## Gestão da gestora: "Divergências críticas" e "Para conferir" abrem o Painel (D339)
+## O visual do sistema de ponto (D523)
+
+- **Um visual só** nas áreas do cliente e da equipe, nos temas claro e escuro: menu em tinta, cartões brancos de borda fina, títulos em DM Sans e um azul só para o que se clica.
+- **Menu do computador:** o botão ao lado da logo recolhe o menu e deixa só os ícones; a escolha fica guardada no aparelho. No pé ficam o nome, o perfil e o Sair.
+- **Celular da equipe:** barra de baixo com cinco itens e o do meio em destaque; as janelas sobem de baixo.
+- **No código:** cores, cantos e classes em `web/src/index.css` (blocos D523), componentes em `web/src/components/ui.tsx` e `indicador.tsx`, menu e topo em `web/src/components/layout/`.
+
+## Sem divergências, e quem importa (D522)
+
+- **Divergências saíram do sistema:** menu, tela, filtros, cartões, etiquetas, indicadores, avisos e o cálculo automático. O atraso continua como atraso, e o documento que não confere com a rotina fica na **Conferência**. A tabela antiga do banco ficou parada, porque nenhuma migration apaga dados.
+- **Importar** é só do Administrador (tudo) e do Supervisor do fiscal (aba Documentos). O Fiscal anexa os documentos pela janela da empresa, em Minhas atividades.
+- O menu não tem mais o título "Cadastros"; os itens continuam no mesmo lugar.
+
+## Gestão da gestora: "Para conferir" abre o Painel (D339)
 
 Os dois cartões eram só número. Agora abrem o Painel já filtrado, **só para consulta**, como os outros cartões, com o mesmo efeito de passar o mouse, o mesmo foco e o mesmo cursor, também no celular.
-- **O número é o total da lista:** para a Gestora, os dois contam as **rotinas** de todas as competências (D355), com o "Responsável" em uso. Os filtros do Painel são novos e ficam na URL: `?divergenciaCritica=true` e `?paraConferir=true`.
+- **O número é o total da lista:** para a Gestora, ele conta as **rotinas** de todas as competências (D355), com o "Responsável" em uso. O filtro do Painel fica na URL: `?paraConferir=true`.
 - **Nada some:** o que a lista não mostra fica escrito embaixo do número ("+5 documentos sem rotina").
-- **A Gestora continua sem as telas Divergências e Conferência.** Para o Fiscal e o Administrador nada muda: os cartões abrem a tela que resolve.
-- **No código:** `filtroDivergenciaCritica` e `filtroParaConferir` em `server/src/modules/rotinas/painel.service.ts` (uma regra para o número e para a lista). Testes: `server/tests/cartoesGestao.test.ts` e `e2e/51-cartoes-gestao.spec.ts`.
+- **A Gestora continua sem a tela Conferência.** Para o Fiscal e o Administrador nada muda: os cartões abrem a tela que resolve.
+- **No código:** `filtroParaConferir` em `server/src/modules/rotinas/painel.service.ts` (uma regra para o número e para a lista). Testes: `server/tests/cartoesGestao.test.ts` e `e2e/51-cartoes-gestao.spec.ts`.
 
 ## Análise de documentos redesenhada (D340)
 
@@ -339,17 +353,17 @@ A tela do Fiscal e do Administrador ficou limpa, com a paleta e os cartões da G
 
 ## Celular do Fiscal (D341–D343)
 
-As telas do Fiscal ganharam o que a gestora tem no celular (até 767 px): Minhas atividades, Painel, Rotina, Análise de documentos e "Por tributação", Conferência, Divergências, Empresas, ficha da empresa, Calendário, Notificações e Meu perfil. Do tablet em diante e para o cliente, nada muda; a carteira do Fiscal também não. Antes e depois: [`docs/CELULAR_GESTOR.md`](docs/CELULAR_GESTOR.md), seção 4.
+As telas do Fiscal ganharam o que a gestora tem no celular (até 767 px): Minhas atividades, Painel, Rotina, Análise de documentos e "Por tributação", Conferência, Empresas, ficha da empresa, Calendário, Notificações e Meu perfil. Do tablet em diante e para o cliente, nada muda; a carteira do Fiscal também não. Antes e depois: [`docs/CELULAR_GESTOR.md`](docs/CELULAR_GESTOR.md), seção 4.
 - **Celular da equipe:** o contexto virou `CelularDaEquipe` (`web/src/lib/celularDaEquipe.ts`) e vale para Gestor, Administrador e Fiscal. O `Layout` marca a equipe com `data-equipe`, e as regras de celular do `index.css` usam esse atributo; as de tela da gestão (D300) continuam com `data-area="gestao"`. A classe dos cartões é `.cartoes-celular`.
 - **Com isso, sem mudar as telas:** topo fixo com voltar, título, sino e iniciais; tabelas em cartões; abas em "Seção" ou botões; janelas em tela cheia; campos de 16 px; toques de 44 px; deitado, topo e barra de 48 px; o "Menu" sem o que está na barra e com o tema antes do "Sair".
-- **Filtros numa folha:** também em Análise de documentos, Divergências e Conferência (documentos não identificados), além de Painel e Empresas.
+- **Filtros numa folha:** também em Análise de documentos, e Conferência (documentos não identificados), além de Painel e Empresas.
 - **Rotina:** a ação principal ("Iniciar apuração", o "Feito" da etapa atual da apuração ou "Publicar entrega"; D505) e "Ações" ficam numa barra presa embaixo, perto do polegar, em botões de 48 px (`.acoes-rotina` e `.botao-grande`). "Ações" abre a folha com avançar, publicar, pedir documento, editar datas e reabrir/retroceder. "Aceitar" e "Pedir complemento" ficam grandes.
 - **Painel e Minhas atividades:** as situações do Painel como na gestão (6 e "Ver mais situações"); em Minhas atividades, os três números em duas linhas e um esqueleto do tamanho do conteúdo.
 - **Testes:** `e2e/55-fiscal-celular.spec.ts` (as regras em 13 telas, de 360 a 740 px, os filtros, as ações da rotina, o esqueleto, a carteira e o tablet e o computador sem mudança) e `e2e/54-fiscal-celular-prints.spec.ts`, que grava os prints e as medidas de antes e depois em `e2e/prints-ui/fiscal-celular/` (`PRINTS_UI=antes` grava em "antes").
 
 ## "Meus envios" do cliente por situação (D344)
 
-Em Documentos → Meus envios, o cliente vê na hora o que está com o escritório e o que já foi aceito. **Só apresentação e organização:** o que é aceito ou pedido, as rotas e o banco não mudaram.
+Em Meus envios (desde a D524, uma tela aberta pelo Início), o cliente vê na hora o que está com o escritório e o que já foi aceito. **Só apresentação e organização:** o que é aceito ou pedido, as rotas e o banco não mudaram.
 - **Três grupos, sempre nesta ordem, com a quantidade no título:** "Precisa de atenção" (complemento pedido, com o motivo e "Enviar novamente"; só aparece quando há algum), "Em análise" e "Aceitos" (com a data do aceite).
 - **Um cartão por envio:** o nome do documento, "rotina · competência", "Enviado em", "Enviado por" (quando há envio de outra pessoa da empresa), "Aceito em", os arquivos com "Ver" e "Baixar" e as versões trocadas em "Versões anteriores". "Enviar novamente", "Enviar mais arquivos" e "Substituir" abrem a área de envio no próprio cartão. A tabela "Todos os arquivos enviados" saiu: cada arquivo está no cartão do seu envio.
 - **Competência:** o seletor do topo ganha "Todas" nesta aba (`?competencia=todas`); por padrão, abre na competência atual. "Todas" chama a mesma rota uma vez por competência.
@@ -416,6 +430,55 @@ Dentro da rotina, a equipe confirma 5 etapas, uma por vez: baixar ou colocar as 
 - **Progresso ("3 de 5")** no Painel, na rotina e em Minhas atividades (gaveta "Apurações em andamento"); no Painel, o filtro "Etapa da apuração" (`?etapaApuracao=`).
 - **No código:** `shared/apuracao.ts` (etapas e nomes), `server/src/modules/rotinas/apuracao.service.ts` (regras e conferência), `server/src/modules/lotes/leituraDocumento.ts` (leitura do PDF) e `web/src/components/apuracao.tsx`.
 - **Testes:** `linhaDoTempoApuracao` (vitest); `e2e/70-linha-do-tempo-apuracao.spec.ts` (prints 469 a 475).
+
+## Documentos que a equipe envia, por tributação (D506–D509)
+
+Ao publicar uma entrega, o campo "Tipo" oferece só o que vale para a tributação da empresa, e o cliente lê esse nome ("Guia DAS", "Extrato") na guia.
+
+- **Cadastro:** Cadastros › Tipos de entrega, do Administrador e do Supervisor. Cada tipo diz em quais tributações aparece e se é guia de pagamento. Nada é apagado, só inativado.
+- **Rotina de Parcelamento:** usa a lista própria (SEFAZ, PGFN, Simplificado, Simples Nacional, ISS e RELP, mais o extrato e o termo), em qualquer tributação.
+- **O tipo já vem marcado** quando o nome da rotina diz qual é. No parcelamento sem essa pista, o fiscal escolhe antes de enviar.
+- **Entregas já feitas não mudam:** cada uma guarda o nome que o tipo tinha no dia, e as anteriores continuam com o tipo antigo ("Guia", "Recibo").
+- **Importação:** o padrão de nome do arquivo aponta para o tipo (`SN_DAS` é "Guia DAS").
+- **No código:** `shared/tiposEntrega.ts` (regras), `server/src/modules/entregas/tiposEntrega.service.ts` (cadastro e lista de partida) e `web/src/components/tiposEntrega.tsx`.
+- **Testes:** `tiposEntrega` (vitest); `e2e/71-tipos-de-entrega.spec.ts` (prints 476 a 482).
+
+## Documentos da apuração: o que cada empresa recebe (D408–D412)
+
+Conforme a tributação, a empresa já nasce com as rotinas dela, e cada apuração diz ao cliente o que ele vai receber.
+
+| Tributação | Rotinas | O que o cliente recebe |
+|---|---|---|
+| Simples Nacional | DAS | Guia DAS, Extrato, Recibo e Comprovante de declaração |
+| MEI | DAS | Guia DAS |
+| Lucro Presumido e Real | PIS/Cofins (até 12/2026), CBS e IBS (de 01/2027 em diante), IRPJ, CSLL; ICMS e ISS se a empresa paga | a guia de cada imposto |
+| Com parcelamento | uma rotina por modalidade | guia da parcela, extrato e termo |
+
+- **Cliente:** "Documentos desta apuração" dentro da rotina e "O que ainda vai chegar" em Documentos › Guias. Sem palavras internas: "Disponível" ou "O escritório ainda vai enviar".
+- **Fiscal:** na rotina, o que falta enviar, com "Enviar" e "Não há neste mês". "Publicar os N juntos" manda tudo com um aviso só.
+- **Administrador e Supervisor:** "Rotinas da tributação", na ficha da empresa; no cadastro e na importação, entram sozinhas.
+- **Datas** conferidas nas fontes oficiais: `docs/DOCUMENTOS_POR_TRIBUTACAO.md`. Num banco que já existe, a migration acerta só o que ainda estava no padrão antigo; o que o Administrador mudou e as rotinas já abertas não mudam.
+- **No código:** `shared/documentosApuracao.ts` (regras), `server/src/modules/rotinas/documentosPrevistos.service.ts`, `server/src/modules/rotinas/tributacao.service.ts` e `web/src/components/documentosDaApuracao.tsx`.
+- **Testes:** `documentosApuracao` (vitest, em `shared` e `server/tests`); `e2e/74-documentos-da-apuracao.spec.ts` (prints 489 a 495).
+
+## Checklist da apuração por empresa (D510 a D514)
+
+Em Minhas atividades, cada empresa da lista traz os passos do mês, conforme a tributação (D514), na janela que abre ao clicar nela (D519). O fiscal marca os passos; o último, "Finalizado", aparece sozinho quando todos os documentos do mês estão disponíveis ao cliente. Notas, apuração e DIFAL andam junto com a linha do tempo das rotinas: marcar na empresa marca nas rotinas do mês. Na apuração, o fiscal escolhe em "Apurado em:" onde foi feita (D513). O cliente não vê nada disso.
+
+- **No código:** `shared/checklistEmpresa.ts`, `server/src/modules/visaoGeral/checklistEmpresas.service.ts` e `web/src/components/checklistEmpresas.tsx`.
+- **Testes:** `checklistEmpresas` (vitest); `e2e/75-checklist-por-empresa.spec.ts` (prints 496 a 498).
+
+## Minhas atividades com o Painel dentro (D515)
+
+O Fiscal e o Supervisor têm uma tela só: os contadores de prazo, uma linha de filtros (a situação leva os totais), a lista de empresas com o checklist e a publicação de várias guias. O Painel separado continua para a Gestora e o Administrador; para os outros dois perfis, o endereço dele abre Minhas atividades com os mesmos filtros.
+
+- **Código:** `web/src/pages/interno/Painel.tsx` (com `atividades`), usado em `MinhaCarteira.tsx`; `comUrgentes` em `painel.service.ts`.
+- **Testes:** `checklistEmpresas` (vitest); `e2e/76-atividades-e-painel-juntos.spec.ts` (prints 499 a 503). Resumo do alto (D516): `resumoAtividades.tsx`, `e2e/77-resumo-atividades.spec.ts` (prints 504 a 506).
+- **Avisos no menu (D517):** `pendenciasMenu.service.ts`; testes em `atalhosCompetencias` (vitest) e `e2e/78-avisos-no-menu.spec.ts` (prints 507 e 508).
+- **CBS e IBS em 2027 (D518):** `completarCbsIbs` na abertura da competência e `etapasDoMes` em `shared/checklistEmpresa.ts`; testes em `documentosApuracao`, `checklistEmpresas` e `e2e/79-cbs-ibs-2027.spec.ts` (print 509).
+- **Janela da empresa (D519):** `janelaDaEmpresa.tsx` (linha do tempo em `checklistEmpresas.tsx`; as janelas de publicar e de mudar a situação, usadas também na rotina, em `janelasDaRotina.tsx`); teste em `e2e/80-janela-da-empresa.spec.ts` (prints 510 a 513).
+- **Ciclo da guia vencida (D520):** a regra é `guiaRecolhida`, em `pagamentos.regras.ts`; telas da equipe em `guiasVencidas.tsx`, aviso do cliente em `pagamentos.tsx`; teste em `e2e/81-guia-vencida-ciclo.spec.ts` (prints 514 a 519).
+- **Anexar com leitura automática (D521):** `lerParaAnexar`, em `apuracao.service.ts`, usa `leituraDocumento.ts`; a janela é `ModalPublicar`, em `janelasDaRotina.tsx`; testes em `anexarDocumento` (vitest) e `e2e/82-anexar-automatico.spec.ts` (prints 520 a 522).
 
 ## Interface mais moderna (D270)
 
@@ -745,9 +808,9 @@ Todas podem ser executadas manualmente em *Configurações → Rotinas automáti
 
 ## Identidade visual
 
-- **Visual azul (D326–D329):** 4 tons de azul — marinho `#0D2A4A`, azul-aço `#43627F`, azul-claro `#A4BAD2` e azul-névoa `#DCE3ED` —, com vermelho, verde e dourado só nos estados e sempre suaves. Cantos de 8 a 12 px nos cartões, menu lateral marinho e o mesmo cartão de indicador em todas as áreas: neutro, com uma faixa fina no topo (`web/src/components/indicador.tsx`). Substitui a paleta do GCF Processos (D308). Prints antes e depois, a 1366 e 390 px, nos dois temas: `e2e/prints-ui/visual-azul/`, gerados pelo `e2e/43-visual-azul.spec.ts` (fora do git). No tema claro, a página é azul bem clarinha (`#E6EDF5`), a barra do topo e os blocos são `#F2F6FB`, e as linhas, os indicadores e os campos são brancos (D332; prints em `e2e/prints-ui/azul-clarinho/`).
-- **Fonte:** Plus Jakarta Sans, embutida no projeto pelo pacote `@fontsource-variable/plus-jakarta-sans`, sem CDN (D327).
-- **Cores (temas escuro e claro):** tokens semânticos no `@theme` de `web/src/index.css` — `fundo`, `superficie`, `superficie-elevada`, `borda`, `texto`, `texto-secundario`, `destaque`, `destaque-hover` e outros (D134); o tema claro é o bloco `html[data-tema='claro']`, com os mesmos tokens e outros valores (D251; tons atuais na D326, com os tokens `menu`, `menu-hover`, `menu-ativo` e `linha-empresa`; na D332, `barra`, `bloco` e `borda-controle`). As cores de status (sucesso, atenção, perigo, informação, em andamento) mantêm o significado (D135). Gráficos e calendário usam as variáveis do tema (`web/src/lib/tema.ts`, D136). A escolha Claro/Escuro/Automático fica em `web/src/lib/preferenciaTema.ts` e é aplicada antes da primeira pintura por `web/public/tema-inicial.js`. As telas públicas (login, cadastro, senha e MFA) têm duas colunas no computador: o painel marinho da marca, com a rede de partículas em canvas (lógica em `web/src/lib/redeParticulas.ts`), e o formulário. No celular, o painel vira uma faixa no topo (D333). Depois de mudar qualquer cor, rode `npm run contraste`.
+- **Visual do sistema de ponto (D523):** fundo `#F5F6F8`, cartões brancos de borda `#E4E7EC`, menu em tinta `#0B1118`, um azul de ação `#0077B6`; verde, amarelo e vermelho só nos estados. Botões e campos com cantos de 12 px, cartões com 16 px, bandejas e janelas com 24 px. O cartão de indicador é o mesmo em todas as áreas (`web/src/components/indicador.tsx`). Substitui o visual azul (D326 a D332).
+- **Fontes:** Inter (textos) e DM Sans (títulos e números), embutidas no projeto pelos pacotes `@fontsource-variable/inter` e `@fontsource-variable/dm-sans`, sem CDN (D523).
+- **Cores (temas escuro e claro):** tokens semânticos no `@theme` de `web/src/index.css` — `fundo`, `superficie`, `superficie-elevada`, `borda`, `texto`, `texto-secundario`, `destaque`, `destaque-hover` e outros (D134); o tema claro é o bloco `html[data-tema='claro']`, com os mesmos tokens e outros valores (D251; tons atuais na D326, com os tokens `menu`, `menu-hover`, `menu-ativo` e `linha-empresa`; na D332, `barra`, `bloco` e `borda-controle`). As cores de status (sucesso, atenção, perigo, informação, em andamento) mantêm o significado (D135). Gráficos e calendário usam as variáveis do tema (`web/src/lib/tema.ts`, D136). A escolha Claro/Escuro/Automático fica em `web/src/lib/preferenciaTema.ts` e é aplicada antes da primeira pintura por `web/public/tema-inicial.js`. As telas públicas (login, cadastro, senha e MFA) têm duas colunas no computador: o formulário e o painel em tinta, com a rede de partículas em canvas (lógica em `web/src/lib/redeParticulas.ts`). No celular, só o formulário (D523). Depois de mudar qualquer cor, rode `npm run contraste`.
 - **Nome:** "GCF Conecta" (`NOME_SISTEMA` em `shared/dominio.ts`; em títulos e no logotipo aparece em maiúsculas). Ficaram com o nome antigo, de propósito, os modelos de e-mail e o remetente padrão (com outras pessoas da equipe), o nome do pacote npm e o do processo no PM2 (D140).
 - **Logo:** um componente só, `<LogoGCF>` (`web/src/components/LogoGCF.tsx`), usado nas telas de login (cliente e equipe) e demais telas públicas, no menu lateral e no cabeçalho das áreas logadas, na tela de carregamento, nas páginas de erro e no termo de uso; `alt="Grupo Conceito Fiscal"`. A imagem vai num selo claro de cantos arredondados (token `selo-marca`), sem redesenhar, recolorir, distorcer, recortar nem ampliar além do tamanho original. O favicon (`web/public/favicon.ico` e `web/public/marca/favicon-32.png`) é gerado da mesma imagem por `npm run favicon`. Para trocar a logo, veja a pendência no checklist acima (D156–D157).
 - **Telas em qualquer tamanho:** celular, tablet, notebook pequeno e desktop (360 a 1920 px, e zoom de 200%) sem rolagem lateral. Até 767 px a navegação é uma barra fixa embaixo, com "Menu" numa folha que sobe de baixo (D250); de 768 a 1023 px o menu vira gaveta; tabelas viram cartões no celular e rolam com a primeira coluna fixa no tablet; filtros e ações secundárias se agrupam em "Filtros" e "Mais ações"; modais ocupam a tela no celular; alvos de toque têm 44x44 px; explicações abrem por toque (D158–D163). O e2e `11-responsividade` confere tudo isso em cada perfil.

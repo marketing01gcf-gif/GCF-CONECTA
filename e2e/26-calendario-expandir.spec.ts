@@ -90,13 +90,12 @@ test.describe.serial('Calendário: o dia abre com todos os eventos', () => {
     await expect(celula).toBeFocused();
   });
 
-  test('cliente: o mesmo cartão no calendário dele; o clique abre a rotina dele', async ({ page }) => {
+  test('cliente: o dia abre numa janela (D525); o clique abre a rotina ou o pedido dele', async ({ page }) => {
     await entrar(page, 'responsavel@alfa.local');
     const eu = (await (await page.request.get('/api/auth/me')).json()) as { empresas: { id: string; razaoSocial: string }[] };
     const alfaId = eu.empresas.find((e) => e.razaoSocial.startsWith('Empresa Alfa'))!.id;
     const resposta = page.waitForResponse((r) => r.url().includes(`/api/cliente/empresas/${alfaId}/calendario?`));
     await page.goto(`/empresas/${alfaId}/calendario`);
-    await page.getByRole('button', { name: 'Mês', exact: true }).click();
     const { dia, total } = await diaMaisCheio(resposta);
     await celulaDoDia(page, dia).click();
     const painel = page.getByTestId('painel-dia');
@@ -104,7 +103,8 @@ test.describe.serial('Calendário: o dia abre com todos os eventos', () => {
     await semRolagemLateral(page);
     await print(page, '310-calendario-cliente-dia-expandido');
     await painel.getByTestId('evento-dia-completo').first().click();
-    await expect(page).toHaveURL(new RegExp(`/empresas/${alfaId}/rotinas/`));
+    // O prazo de documento abre os pedidos; os outros eventos, a rotina. Sempre da própria empresa
+    await expect(page).toHaveURL(new RegExp(`/empresas/${alfaId}/rotinas/|/empresas/${alfaId}#documentos-pedidos`));
   });
 });
 

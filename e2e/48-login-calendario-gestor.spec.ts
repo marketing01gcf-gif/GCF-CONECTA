@@ -5,60 +5,58 @@ import { SENHA_SEED, dispensarAvisosAoEntrar, entrar, print } from './apoio';
  * Pedido de 16/12 — login em duas colunas (D333), dia do calendário num cartão flutuante (D334) e menu da gestora sem o
  * Painel (D335). Dados SINTÉTICOS do seed. Os prints antes e depois, nos dois temas, saem do roteiro 47.
  */
-const MARINHO = 'rgb(13, 42, 74)'; // #0d2a4a
-const PAGINA = 'rgb(230, 237, 245)'; // #e6edf5
+const TINTA = 'rgb(11, 17, 24)'; // #0b1118
+const PAGINA = 'rgb(245, 246, 248)'; // #f5f6f8
 const BRANCO = 'rgb(255, 255, 255)';
-const ACO = 'rgb(67, 98, 127)'; // #43627f
-const AZUL_CLARO = 'rgb(164, 186, 210)'; // #a4bad2
+const AZUL = 'rgb(0, 119, 182)'; // #0077b6
+const FOCO = 'rgb(2, 132, 199)'; // #0284c7
+const INATIVO = 'rgb(225, 229, 234)'; // #e1e5ea
 
 const usarTema = (page: Page, tema: 'claro' | 'escuro') => page.addInitScript(`try { localStorage.setItem('gcf:tema', '${tema}') } catch (e) {}`);
 const sobraLateral = (page: Page) => page.evaluate<number>('document.documentElement.scrollWidth - document.documentElement.clientWidth');
 
-test.describe('D333 — telas públicas em duas colunas', () => {
-  test('computador: painel marinho à esquerda e o formulário num cartão branco à direita; botão e campos nas cores pedidas', async ({ page }) => {
+test.describe('D333, D523 — telas públicas em duas colunas', () => {
+  test('computador: formulário à esquerda e painel em tinta à direita; botão e campos nas cores do sistema', async ({ page }) => {
     await usarTema(page, 'claro');
     for (const [endereco, formulario, marca] of [['/login', 'login-cliente', 'GCF Conecta'], ['/equipe/login', 'login-equipe', 'GCF Conecta — Equipe GCF']] as const) {
       await page.goto(endereco);
       const painel = page.locator('.painel-marca');
-      await expect(painel).toHaveCSS('background-color', MARINHO);
-      await expect(painel.getByRole('img', { name: 'Grupo Conceito Fiscal' })).toBeVisible();
-      await expect(painel.getByTestId('marca-tela-publica')).toHaveText(marca);
-      await expect(painel.getByText('Acompanhamento fiscal do Grupo Conceito Fiscal')).toBeVisible();
+      await expect(painel).toHaveCSS('background-color', TINTA);
+      await expect(page.locator('header').getByRole('img', { name: 'Grupo Conceito Fiscal' })).toBeVisible();
+      await expect(page.getByTestId('marca-tela-publica')).toHaveText(marca);
+      await expect(painel.getByText('As rotinas fiscais da empresa em um só lugar.')).toBeVisible();
       await expect(painel.getByTestId('fundo-particulas')).toBeVisible();
       const p = (await painel.boundingBox())!;
       const f = (await page.getByTestId(formulario).boundingBox())!;
-      expect(p.x).toBe(0);
-      expect(p.height).toBe(900);
-      expect(f.x).toBeGreaterThan(p.x + p.width);
+      expect(p.x).toBeGreaterThan(f.x + f.width);
+      expect([p.y, p.height, p.x + p.width]).toEqual([12, 876, 1354]); // folga de 12 px em volta
       expect(await page.evaluate('getComputedStyle(document.body).backgroundColor')).toBe(PAGINA);
-      await expect(page.locator('main .bg-superficie').first()).toHaveCSS('background-color', BRANCO);
+      await expect(page.locator('.tela-publica')).toHaveCSS('background-color', BRANCO);
 
       const entrarBotao = page.getByRole('button', { name: 'Entrar' });
       await expect(entrarBotao).toBeDisabled();
-      await expect(entrarBotao).toHaveCSS('background-color', AZUL_CLARO);
+      await expect(entrarBotao).toHaveCSS('background-color', INATIVO);
       await page.getByLabel('E-mail').fill('ninguem@teste.local');
-      await expect(page.getByLabel('E-mail')).toHaveCSS('border-top-color', ACO); // em foco
+      await expect(page.getByLabel('E-mail')).toHaveCSS('border-top-color', FOCO); // em foco
       await page.getByLabel('Senha').fill('qualquer');
       await expect(entrarBotao).toBeEnabled();
-      await expect(entrarBotao).toHaveCSS('background-color', ACO);
-      await expect(page.getByLabel('E-mail')).toHaveCSS('border-top-color', 'rgb(101, 129, 156)'); // #65819c: contorno visível (3:1)
+      await expect(entrarBotao).toHaveCSS('background-color', AZUL);
+      await expect(page.getByLabel('E-mail')).toHaveCSS('border-top-color', 'rgb(105, 113, 128)'); // #697180: contorno visível (3:1)
     }
     await print(page, '384-login-equipe-duas-colunas');
   });
 
-  test('celular: faixa marinho no topo com a logo e só o formulário; o mesmo padrão no cadastro, na senha e no MFA', async ({ page }) => {
+  test('celular: a logo no alto e só o formulário; o mesmo padrão no cadastro, na senha e no MFA', async ({ page }) => {
     await usarTema(page, 'claro');
     await page.setViewportSize({ width: 390, height: 844 });
     for (const endereco of ['/login', '/equipe/login', '/cadastro', '/esqueci-senha', '/redefinir-senha?token=teste']) {
       await page.goto(endereco);
-      const faixa = page.locator('.painel-marca');
-      await expect(faixa, endereco).toHaveCSS('background-color', MARINHO);
+      await expect(page.locator('.painel-marca'), endereco).toBeHidden();
+      const faixa = page.locator('header');
       await expect(faixa.getByRole('img', { name: 'Grupo Conceito Fiscal' })).toBeVisible();
       await expect(page.getByTestId('fundo-particulas')).toBeHidden();
-      await expect(page.getByText('Acompanhamento fiscal do Grupo Conceito Fiscal')).toBeHidden();
       const f = (await faixa.boundingBox())!;
-      expect([f.x, f.y, f.width], endereco).toEqual([0, 0, 390]);
-      expect(f.height).toBeLessThan(130);
+      expect(f.y + f.height, endereco).toBeLessThan(130);
       expect(await sobraLateral(page), `${endereco}: rolagem lateral`).toBeLessThanOrEqual(0);
       const campo = (await page.locator('.campo-input').first().boundingBox())!;
       expect(campo.y, `${endereco}: o primeiro campo aparece sem rolar`).toBeLessThan(500);
@@ -74,8 +72,8 @@ test.describe('D333 — telas públicas em duas colunas', () => {
     });
     await page.goto('/mfa');
     await expect(page.getByRole('heading', { name: 'Verificação em duas etapas' })).toBeVisible();
-    await expect(page.locator('.painel-marca')).toHaveCSS('background-color', MARINHO);
-    await expect(page.getByRole('button', { name: 'Verificar' })).toHaveCSS('background-color', AZUL_CLARO);
+    await expect(page.locator('.painel-marca')).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Verificar' })).toHaveCSS('background-color', INATIVO);
     expect(await sobraLateral(page)).toBeLessThanOrEqual(0);
     await print(page, '386-mfa-celular');
   });
@@ -161,7 +159,18 @@ test.describe('D334 — o dia do calendário abre num cartão preso a ele', () =
 
     // Clicar em outro dia troca o cartão de lugar; o duplo clique no dia só abre
     await celula.click();
-    const outro = dias.find(([k]) => Math.abs(new Date(k).getTime() - new Date(dia).getTime()) >= 4 * 86_400_000 && new Date(k).getUTCDay() <= 1)![0];
+    // Um dia que o cartão aberto não cobre: ele muda de lugar conforme o dia mais cheio do mês
+    await page.waitForTimeout(200); // fim da animação de abertura
+    const aberto = (await cartao.boundingBox())!;
+    let outro = '';
+    for (const [k] of dias.slice(1)) {
+      const b = (await celulaDe(page, k).boundingBox())!;
+      if (b.x >= aberto.x + aberto.width || b.x + b.width <= aberto.x || b.y >= aberto.y + aberto.height || b.y + b.height <= aberto.y) {
+        outro = k;
+        break;
+      }
+    }
+    expect(outro, 'há outro dia com eventos à vista').not.toBe('');
     await celulaDe(page, outro).click();
     await expect(cartao).toHaveCount(1);
     await expect(cartao.getByRole('heading')).toContainText(`${Number(outro.slice(8))} de dezembro`);
@@ -204,20 +213,20 @@ test.describe('D334 — o dia do calendário abre num cartão preso a ele', () =
     }
   });
 
-  test('tema claro: dias do mês em branco, fins de semana e outros meses em azul-névoa, hoje com círculo marinho e borda', async ({ page }) => {
+  test('tema claro: dias do mês em branco, fins de semana e outros meses em cinza claro, hoje com círculo azul e borda', async ({ page }) => {
     await usarTema(page, 'claro');
     await entrar(page, 'gestor@gcf.local');
     await abrirCalendario(page);
-    await expect(page.locator('.dia-semana').first()).toHaveCSS('background-color', 'rgb(220, 227, 237)'); // #dce3ed
+    await expect(page.locator('.dia-semana').first()).toHaveCSS('background-color', 'rgb(247, 248, 250)'); // #f7f8fa
     const cores = await page.evaluate<string[]>(`[...document.querySelector('.dia-semana').parentElement.children].slice(7).map((c) => getComputedStyle(c).backgroundColor)`);
     // Dezembro de 2026 começa numa terça: domingo 29/11 e segunda 30/11 são de outro mês
     cores.forEach((cor, i) => {
       const apagado = i % 7 === 0 || i % 7 === 6 || i < 2 || i >= 2 + 31;
-      expect(cor, `célula ${i}`).toBe(apagado ? 'rgb(242, 246, 251)' : BRANCO); // #f2f6fb
+      expect(cor, `célula ${i}`).toBe(apagado ? 'rgb(247, 248, 250)' : BRANCO); // #f7f8fa
     });
     await expect(page.locator('.numero-hoje')).toHaveText('10');
-    await expect(page.locator('.numero-hoje')).toHaveCSS('background-color', MARINHO);
-    await expect(page.locator('.dia-hoje')).toHaveCSS('box-shadow', /rgb\(67, 98, 127\).*inset/);
+    await expect(page.locator('.numero-hoje')).toHaveCSS('background-color', AZUL);
+    await expect(page.locator('.dia-hoje')).toHaveCSS('box-shadow', /rgb\(2, 132, 199\).*inset/);
     await page.screenshot({ path: 'e2e/prints/388-calendario-cores-do-mes.png' });
   });
 
@@ -259,12 +268,12 @@ test.describe('D334 — o dia do calendário abre num cartão preso a ele', () =
 
 test.describe('D335 — o menu da gestora sem o Painel, que abre por dentro da Gestão', () => {
   const menuDela = (page: Page) => page.getByTestId('menu-lateral').getByTestId('menu-principal');
-  const marcado = (page: Page) => menuDela(page).locator('a.bg-menu-ativo');
+  const marcado = (page: Page) => menuDela(page).locator('a.item-menu.ativo');
 
   test('computador: sem "Painel" no menu; "Abrir todas no Painel" leva ao Painel com os filtros, e a Gestão continua marcada', async ({ page }) => {
     await entrar(page, 'gestor@gcf.local');
     await page.goto('/interno/gestao');
-    await expect(menuDela(page).getByRole('link')).toHaveText(['Gestão do escritório', 'Empresas', 'Calendário', 'Indicadores', 'Usuários', 'Acessos de clientes', 'Auditoria', 'Meu perfil']);
+    await expect(menuDela(page).locator('a.item-menu')).toHaveText(['Gestão do escritório', 'Empresas', 'Calendário', 'Indicadores', 'Usuários', 'Acessos de clientes', 'Auditoria']);
 
     // Expandir aqui mesmo continua existindo, com outro nome
     const expandir = page.getByTestId('abrir-todas-empresas');
@@ -326,8 +335,8 @@ test.describe('D335 — o menu da gestora sem o Painel, que abre por dentro da G
 
     await page.context().clearCookies();
     await entrar(page, 'admin@gcf.local');
-    // O contador de não lidas fica junto do nome ("1Notificações") quando um roteiro anterior deixou aviso para o administrador
-    await expect(barra.locator('[data-testid^="barra-"]')).toHaveText(['Gestão', 'Painel', 'Empresas', /^(\d+\+?)?Notificações$/, 'Menu']);
+    // D523: cinco itens, com Documentos no meio; o contador da fila pode vir junto do nome
+    await expect(barra.locator('[data-testid^="barra-"]')).toHaveText(['Gestão', /^(\d+\+?)?Painel$/, /^(\d+\+?)?Documentos$/, 'Empresas', 'Menu']);
     await page.setViewportSize({ width: 1366, height: 900 });
     await page.goto('/interno/gestao');
     await expect(menuDela(page).getByRole('link', { name: 'Painel de apuração' })).toBeVisible();

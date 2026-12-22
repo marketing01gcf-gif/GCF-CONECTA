@@ -33,7 +33,7 @@ test.describe('Tema claro: prints antes e depois', () => {
     const abrir = page.getByTestId('abrir-empresa').first();
     await expect(abrir).toBeVisible();
     await abrir.click();
-    await expect(abrir).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.getByTestId('janela-empresa').getByTestId('checklist-empresa')).toBeVisible(); // D519
     await printTela(page, '1-minhas-atividades');
   });
 

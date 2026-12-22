@@ -133,7 +133,7 @@ function FormTipoRotina({ tipo, aoFechar }: { tipo?: TipoRotina; aoFechar: () =>
         </CampoSelect>
         <Campo rotulo="Ordem de exibição" type="number" value={f.ordem} onChange={num('ordem')} />
         <Checkbox rotulo="Rotina ativa" checked={f.ativo} onChange={(e) => setF({ ...f, ativo: e.target.checked })} className="self-end pb-2" />
-        <p className="text-xs text-texto-secundario sm:col-span-2">Feriados não são considerados no ajuste automático — ajuste as datas da competência quando necessário.</p>
+        <p className="text-xs text-texto-secundario sm:col-span-2">No feriado, só o vencimento que antecipa muda sozinho. O que prorroga mostra um aviso para você conferir a data.</p>
       </div>
     </Modal>
   );

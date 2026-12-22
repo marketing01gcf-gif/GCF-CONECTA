@@ -5,10 +5,12 @@ import { Eye, Inbox, Link2, RefreshCw, Trash2 } from 'lucide-react';
 import { api, mensagemErro, qs } from '../../lib/api';
 import { useAuth } from '../../auth/AuthContext';
 import { formatarCnpj, formatarData, formatarDataHora, formatarMoeda, normalizarCnpj } from '../../lib/formato';
-import { MOTIVOS_CONFERENCIA, ORIGENS_CONFERENCIA, ROTULO_MOTIVO_CONFERENCIA, ROTULO_ORIGEM_CONFERENCIA, ROTULO_STATUS_CONFERENCIA, ROTULO_TIPO_ENTREGA, TIPOS_ENTREGA, nomeComNumero, type MotivoConferencia, type OrigemConferencia, type StatusConferencia, type TipoEntrega } from '@shared/dominio';
+import { MOTIVOS_CONFERENCIA, ORIGENS_CONFERENCIA, ROTULO_MOTIVO_CONFERENCIA, ROTULO_ORIGEM_CONFERENCIA, ROTULO_STATUS_CONFERENCIA, nomeComNumero, type MotivoConferencia, type OrigemConferencia, type StatusConferencia } from '@shared/dominio';
+import { ROTULO_TRIBUTACAO_ENTREGA, sugerirTipoEntrega, tiposOferecidos, type TributacaoEntrega } from '@shared/tiposEntrega';
 import { useCompetencias, chave } from '../../lib/competencias';
 import type { Paginado } from '../../lib/tipos';
 import { Abas, Alerta, Badge, Botao, CabecalhoPagina, Campo, CampoSelect, CampoTexto, Carregando, Checkbox, EstadoErro, EstadoVazio, Modal, Paginacao, PainelFiltros, TabelaResponsiva, useToast } from '../../components/ui';
+import { OpcoesTipoEntrega, useTiposEntrega } from '../../components/tiposEntrega';
 import { useGestao } from '../../components/verMais';
 import { FiltrosEmFolha, FiltrosEmUso, ItemDaFolha } from '../../components/filtros';
 import { useCelularDaEquipe } from '../../lib/celularDaEquipe';
@@ -360,7 +362,7 @@ function ModalVincular({ item, aoFechar, aoConcluir }: { item: ItemConferencia; 
   const [competencia, setCompetencia] = useState(item.competencia ?? '');
   const [rotinaId, setRotinaId] = useState('');
   const ehDocumento = item.origem === 'DOCUMENTO';
-  const [tipo, setTipo] = useState<TipoEntrega>(((item.dados?.tipoEntrega as TipoEntrega | undefined) ?? 'GUIA'));
+  const [tipoId, setTipoId] = useState<string | null>(null);
   const [titulo, setTitulo] = useState('');
   const competencias = useCompetencias();
   const toast = useToast();
@@ -371,11 +373,21 @@ function ModalVincular({ item, aoFechar, aoConcluir }: { item: ItemConferencia; 
   });
   const rotinas = useQuery({
     queryKey: ['interno', 'conferencia', 'opcoes', empresa?.id, competencia],
-    queryFn: () => api.get<{ id: string; nome: string; competencia: string; status: string }[]>(`/interno/conferencia/opcoes-vinculo${qs({ empresaId: empresa!.id, competencia })}`),
+    queryFn: () => api.get<{ id: string; nome: string; competencia: string; status: string; tributacao: TributacaoEntrega }[]>(`/interno/conferencia/opcoes-vinculo${qs({ empresaId: empresa!.id, competencia })}`),
     enabled: !!empresa,
   });
+  // D507 — os tipos seguem a rotina escolhida. Já vem marcado o que a importação reconheceu pelo nome do arquivo
+  const cadastro = useTiposEntrega();
+  const rotina = rotinas.data?.find((r) => r.id === rotinaId);
+  const tipos = rotina ? tiposOferecidos(cadastro.data ?? [], rotina.tributacao) : [];
+  const natureza = item.dados?.tipoEntrega as string | null | undefined;
+  const sugerido =
+    tipos.find((t) => t.id === item.dados?.tipoEntregaId) ??
+    (natureza && natureza !== 'GUIA' ? tipos.find((t) => t.natureza === natureza) : undefined) ??
+    (rotina ? sugerirTipoEntrega(tipos, rotina.nome) : null);
+  const tipo = tipos.find((t) => t.id === tipoId) ?? sugerido;
   const m = useMutation({
-    mutationFn: () => api.post<{ resolucao: string }>(`/interno/conferencia/${item.id}/vincular`, { rotinaCompetenciaId: rotinaId, ...(ehDocumento ? { tipo, ...(titulo.trim() ? { titulo: titulo.trim() } : {}) } : {}) }),
+    mutationFn: () => api.post<{ resolucao: string }>(`/interno/conferencia/${item.id}/vincular`, { rotinaCompetenciaId: rotinaId, ...(ehDocumento ? { tipoEntregaId: tipo!.id, ...(titulo.trim() ? { titulo: titulo.trim() } : {}) } : {}) }),
     onSuccess: (r) => {
       toast('sucesso', r.resolucao);
       aoConcluir();
@@ -396,7 +408,7 @@ function ModalVincular({ item, aoFechar, aoConcluir }: { item: ItemConferencia; 
           <Botao variante="secundario" onClick={aoFechar}>
             Cancelar
           </Botao>
-          <Botao carregando={m.isPending} disabled={!rotinaId} onClick={() => m.mutate()}>
+          <Botao carregando={m.isPending} disabled={!rotinaId || (ehDocumento && !tipo)} onClick={() => m.mutate()}>
             Vincular
           </Botao>
         </>
@@ -453,12 +465,9 @@ function ModalVincular({ item, aoFechar, aoConcluir }: { item: ItemConferencia; 
             </CampoSelect>
             {ehDocumento && (
               <>
-                <CampoSelect rotulo="Tipo do documento" value={tipo} onChange={(e) => setTipo(e.target.value as TipoEntrega)}>
-                  {TIPOS_ENTREGA.map((t) => (
-                    <option key={t} value={t}>
-                      {ROTULO_TIPO_ENTREGA[t]}
-                    </option>
-                  ))}
+                <CampoSelect rotulo="Tipo do documento" value={tipo?.id ?? ''} onChange={(e) => setTipoId(e.target.value)} disabled={!rotina}>
+                  {!tipo && <option value="">{rotina ? '— Escolha o tipo —' : 'Escolha a rotina primeiro'}</option>}
+                  {rotina && <OpcoesTipoEntrega tipos={tipos} grupo={ROTULO_TRIBUTACAO_ENTREGA[rotina.tributacao]} />}
                 </CampoSelect>
                 <Campo rotulo="Título da entrega (opcional)" value={titulo} onChange={(e) => setTitulo(e.target.value)} placeholder="Ex.: DAS 11/2026" />
               </>

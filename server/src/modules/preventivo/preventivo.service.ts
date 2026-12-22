@@ -7,7 +7,6 @@ import { TODAS_COMPETENCIAS } from '../../../../shared/competencia';
 import { obterConfig } from '../config/config.service';
 import { auditar } from '../auditoria/auditoria.service';
 import { notificar } from '../notificacoes/notificacoes.service';
-import { reavaliarRotinas } from '../divergencias/divergencias.service';
 import { calcularDatas } from '../rotinas/datasRotina';
 import { CalendarioUtil, calcularDataRecomendada, chaveFeriado, feriadosNacionais, type FeriadoRegra, type LocalEmpresa } from './regras';
 
@@ -160,8 +159,6 @@ export async function recalcularDatasRecomendadas(f: { empresaId?: string; rotin
     await prisma.rotinaCompetencia.update({ where: { id: r.id }, data: { dataRecomendada: rec?.data ?? null, dataRecomendadaOrigem: rec?.origem ?? null, prazoInterno } });
     alteradas.push(r.id);
   }
-  // A meta das divergências usa a data recomendada
-  if (alteradas.length) await reavaliarRotinas(alteradas);
   return alteradas.length;
 }
 

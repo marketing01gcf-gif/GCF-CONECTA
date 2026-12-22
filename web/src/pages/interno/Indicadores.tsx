@@ -5,7 +5,6 @@ import { CartesianGrid, LabelList, Line, LineChart, ResponsiveContainer, Tooltip
 import { LineChart as IconeGrafico } from 'lucide-react';
 import { ROTULO_EVIDENCIA, type Evidencia } from '@shared/dominio';
 import { api, qs } from '../../lib/api';
-import { rotuloTipoDivergencia } from '../../components/divergencias';
 import { FiltroResponsavel, nomeDoResponsavel, useEmpresasPorResponsavel } from '../../components/filtroResponsavel';
 import { FiltrosEmFolha, FiltrosEmUso, ItemDaFolha } from '../../components/filtros';
 import { useCelularDaEquipe } from '../../lib/celularDaEquipe';
@@ -43,8 +42,6 @@ interface Resumo {
   evidencias?: Record<string, number>;
   evidenciasIdentificadas: number;
   taxaEvidenciaIdentificada: number | null;
-  divergenciasTotal: number;
-  divergenciasPorTipo?: Record<string, { abertas: number; resolvidas: number }>;
   entregasDisponibilizadas: number;
   tempoMedioIdentificacaoDisponibilizacaoDias: number | null;
   entregasVisualizadas: number;
@@ -129,7 +126,6 @@ export function Indicadores() {
   });
   const a = data?.atual;
   const serie = data?.serie ?? [];
-  const rotulo = data?.competencia?.rotulo ?? '';
   const celular = useCelularDaEquipe();
   const porResponsavel = useEmpresasPorResponsavel('true', celular && !!f.responsavelId);
   const seletorCompetencia = (
@@ -212,19 +208,16 @@ export function Indicadores() {
           </div>
 
           <GrupoDeSecoes id="indicadores-ver-mais" titulo="Ver mais">
-            <SecaoRecolhida id="indicadores-processo" titulo="Outros números" resumo={rotulo}>
+            <SecaoRecolhida id="indicadores-processo" titulo="Outros números">
               <OutrosNumeros a={a} />
             </SecaoRecolhida>
             <SecaoRecolhida id="indicadores-evolucao" titulo="Evolução em tabela" resumo={`${serie.length} competências`}>
               <TabelaEvolucao serie={serie} />
             </SecaoRecolhida>
-            <SecaoRecolhida id="indicadores-divergencias" titulo="Divergências por tipo" total={a.divergenciasTotal}>
-              <TabelaDivergencias a={a} />
-            </SecaoRecolhida>
-            <SecaoRecolhida id="indicadores-responsavel" titulo="Por responsável" resumo={rotulo}>
+            <SecaoRecolhida id="indicadores-responsavel" titulo="Por responsável">
               <TabelaQuebra linhas={data!.porResponsavel} />
             </SecaoRecolhida>
-            <SecaoRecolhida id="indicadores-rotina" titulo="Por rotina" resumo={rotulo}>
+            <SecaoRecolhida id="indicadores-rotina" titulo="Por rotina">
               <TabelaQuebra linhas={data!.porRotina} />
             </SecaoRecolhida>
           </GrupoDeSecoes>
@@ -325,11 +318,9 @@ function Concluidas({ titulo, linhas }: { titulo: string; linhas: Quebra[] }) {
   );
 }
 
-/** Os números de apoio da competência: cliente, processo (evidência → pagamento) e divergências. */
+/** Os números de apoio da competência: cliente e processo (evidência → pagamento). */
 function OutrosNumeros({ a }: { a: Resumo }) {
   const ev = a.evidencias ?? {};
-  const tipos = Object.values(a.divergenciasPorTipo ?? {});
-  const soma = (k: 'abertas' | 'resolvidas') => tipos.reduce((s, v) => s + v[k], 0);
   return (
     <div className="grid gap-x-6 sm:grid-cols-2 xl:grid-cols-3" data-testid="indicadores-processo">
       <Numero rotulo="Envio pelo cliente" valor={formatarDias(a.tempoMedioEnvioDias)} apoio="Do pedido ao primeiro envio" />
@@ -353,7 +344,6 @@ function OutrosNumeros({ a }: { a: Resumo }) {
         valor={formatarPercentual(a.percentualRecomendadaAtendida)}
         apoio={`${a.recomendadasNaoAtendidas} não atendida(s) de ${a.rotinasComDataRecomendada} · preferências não atendidas: ${a.preferenciasNaoAtendidas} de ${a.rotinasComPreferencia}`}
       />
-      <Numero rotulo="Divergências na competência" valor={a.divergenciasTotal} apoio={`${soma('abertas')} aberta(s) · ${soma('resolvidas')} resolvida(s)`} />
     </div>
   );
 }
@@ -395,32 +385,6 @@ function TabelaEvolucao({ serie }: { serie: Resposta['serie'] }) {
                   {comUnidade(m.valor(s), m.unidade)}
                 </td>
               ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </TabelaResponsiva>
-  );
-}
-
-function TabelaDivergencias({ a }: { a: Resumo }) {
-  const tipos = Object.entries(a.divergenciasPorTipo ?? {}).sort((x, y) => y[1].abertas + y[1].resolvidas - (x[1].abertas + x[1].resolvidas));
-  return (
-    <TabelaResponsiva>
-      <table className="tabela tabular-nums" data-testid="divergencias-por-tipo">
-        <thead>
-          <tr>
-            <th>Tipo</th>
-            <th className="text-right">Abertas</th>
-            <th className="text-right">Resolvidas</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-borda">
-          {tipos.map(([tipo, v]) => (
-            <tr key={tipo}>
-              <td>{rotuloTipoDivergencia(tipo)}</td>
-              <td className={v.abertas ? 'text-right font-semibold text-texto' : 'text-right'}>{v.abertas}</td>
-              <td className="text-right">{v.resolvidas}</td>
             </tr>
           ))}
         </tbody>

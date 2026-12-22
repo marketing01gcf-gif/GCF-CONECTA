@@ -34,7 +34,7 @@ describe('Temas escuro e claro — contraste (Bloco 8.1; ajustes do supervisor, 
     const resultado = verificarTemaDoProjeto().filter((r) => r.uso.startsWith('tela pública'));
     for (const tema of ['escuro', 'claro']) expect(resultado.filter((r) => r.tema === tema).map((r) => r.frente)).toEqual(['sobre-menu-ativo', 'sobre-menu', 'selo-marca']);
     expect(resultado.every((r) => r.ok && r.minimo === (r.frente === 'selo-marca' ? 3 : 4.5))).toBe(true);
-    // D333: no painel marinho a rede é #43627F, então a leitura não depende do véu (ele só deixa a área da marca mais limpa)
+    // D333: no painel em tinta a rede é #144C69 (D523), então a leitura não depende do véu (ele só deixa a área da marca mais limpa)
     for (const tokens of Object.values(lerTemas(readFileSync(path.resolve(process.cwd(), 'web/src/index.css'), 'utf8'))))
       expect(verificarContraste(tokens, paresTelaPublica(tokens, 0.05)).filter((r) => !r.ok)).toEqual([]);
   });
@@ -58,7 +58,7 @@ describe('Temas escuro e claro — contraste (Bloco 8.1; ajustes do supervisor, 
           expect(resultado.find((r) => r.tema === tema && r.frente === frente && r.fundo === fundo)?.razao).toBeGreaterThanOrEqual(4.5);
     // os temas são de fato diferentes (o claro não é o escuro repetido)
     const fundo = (tema: string) => resultado.find((r) => r.tema === tema && r.fundo === 'fundo')?.corFundo;
-    expect(fundo('escuro')).toBe('#0d2a4a');
+    expect(fundo('escuro')).toBe('#0a0d12');
     expect(fundo('claro')).not.toBe(fundo('escuro'));
   });
 

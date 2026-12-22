@@ -19,6 +19,20 @@ export function guiaVencida(e: Pick<GuiaParaRegras, 'tipo' | 'vencimento' | 'con
   return e.tipo === 'GUIA' && e.controlePagamento && !!e.vencimento && e.vencimento.getTime() < dataHoje.getTime();
 }
 
+/**
+ * D520 — a guia venceu sem pagamento informado: sai da página do cliente e volta para o fiscal reenviar, com juros e novo
+ * vencimento. O cliente só pode enviar o comprovante, se já pagou; aí ela volta a aparecer, como paga.
+ */
+export const guiaRecolhida = (e: Omit<GuiaParaRegras, 'substituidaEm'>, dataHoje: Date = hoje()) => e.pagamentoStatus === 'NAO_INFORMADO' && guiaVencida(e, dataHoje);
+
+/** D520 — as recolhidas que ainda esperam a guia nova, em filtro do banco. */
+export const filtroGuiaParaReenviar = (dataHoje: Date = hoje()): Prisma.EntregaWhereInput => ({ ...GUIA_SEM_COMPROVANTE, pagamentoStatus: 'NAO_INFORMADO', vencimento: { lt: dataHoje } });
+
+/** D520 — o contrário de `guiaRecolhida`, em filtro do banco. Escrito por extenso: com NOT, a guia sem vencimento sumiria. */
+export const filtroNaoRecolhida = (dataHoje: Date = hoje()): Prisma.EntregaWhereInput => ({
+  OR: [{ tipo: { not: 'GUIA' } }, { controlePagamento: false }, { pagamentoStatus: { not: 'NAO_INFORMADO' } }, { vencimento: null }, { vencimento: { gte: dataHoje } }],
+});
+
 /** Motivo de bloqueio do download pelo CLIENTE (a equipe sempre pode baixar). */
 export function bloqueioDownloadCliente(e: GuiaParaRegras, dataHoje: Date = hoje()): { codigo: 'GUIA_VENCIDA' | 'GUIA_SUBSTITUIDA'; mensagem: string } | null {
   if (e.tipo !== 'GUIA' || e.pagamentoStatus !== 'NAO_INFORMADO') return null;

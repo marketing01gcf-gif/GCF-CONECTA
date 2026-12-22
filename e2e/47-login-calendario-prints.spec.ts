@@ -48,7 +48,8 @@ for (const tela of TELAS)
           const me = (await (await page.request.get('/api/auth/me')).json()) as { empresas: { id: string; razaoSocial: string }[] };
           await page.goto(`/empresas/${me.empresas.find((e) => e.razaoSocial.startsWith('Empresa Alfa'))!.id}/calendario`);
         }
-        await page.getByRole('group', { name: 'Visualização' }).getByRole('button', { name: 'Mês' }).click();
+        // D525: o calendário do cliente é só o mês
+        if (endereco) await page.getByRole('group', { name: 'Visualização' }).getByRole('button', { name: 'Mês' }).click();
         await expect(page.getByTestId('dia-calendario').first()).toBeVisible();
         await page.waitForLoadState('networkidle').catch(() => undefined);
         await printTela(page, `${nome}-mes-${fim}`);

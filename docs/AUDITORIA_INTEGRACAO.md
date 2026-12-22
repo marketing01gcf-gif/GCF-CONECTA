@@ -55,11 +55,11 @@ As decisões do T.I. estão em `DECISOES.md`, a partir da D345. Cada crítico co
 
 | Achado | Situação | Decisão | Teste |
 |---|---|---|---|
-| A-15 | **Corrigido.** O aviso de documento abre Documentos na competência do pedido | D403 | `correcoesCliente` (vitest); roteiro e2e 71 |
-| GN12 | **Corrigido.** Guia cancelada: a mensagem diz que foi cancelada, e a tela do cliente se atualiza | D404 | `correcoesCliente`; roteiro e2e 71 |
+| A-15 | **Corrigido.** O aviso de documento abre Documentos na competência do pedido | D403 | `correcoesCliente` (vitest); roteiro e2e 73 |
+| GN12 | **Corrigido.** Guia cancelada: a mensagem diz que foi cancelada, e a tela do cliente se atualiza | D404 | `correcoesCliente`; roteiro e2e 73 |
 | B-5 / E-31 | **Corrigido.** Confirmar em dobro responde bem nas duas vezes e grava uma | D405 | `correcoesCliente` |
 | DN3 | **Corrigido.** O comprovante de pagamento saiu da resposta de Documentos | D406 | `correcoesCliente` |
-| E-32 | **Corrigido.** O acesso aprovado aparece em até um minuto, sem recarregar | D407 | roteiro e2e 71 |
+| E-32 | **Corrigido.** O acesso aprovado aparece em até um minuto, sem recarregar | D407 | roteiro e2e 73 |
 
 Junto com o item 1 do T.I. entrou também a D348: o comprovante é obrigatório para informar o pagamento, e a baixa ("Verificar pagamento") só acontece com o comprovante.
 

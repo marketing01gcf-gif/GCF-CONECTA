@@ -66,7 +66,7 @@ for (const tema of TEMAS) {
       await expect(page.getByRole('heading', { name: 'Meu Acompanhamento Fiscal' })).toBeVisible();
       await printTela(page, `5-painel-cliente-${tema}`);
       await page.goto(`/empresas/${alfaId}/documentos`);
-      await expect(page.getByRole('heading', { name: /Central de documentos/i })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Documentos', exact: true, level: 1 })).toBeVisible();
       await printTela(page, `6-central-documentos-${tema}`);
     });
   });

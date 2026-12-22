@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { expect, test, type APIRequestContext, type Browser, type Page } from '@playwright/test';
 import { apiComo, entrar, print } from './apoio';
+import { MEDIR } from './apoioCelular';
 
 /**
  * Fiscal no celular (D341 a D343, docs/CELULAR_GESTOR.md, seção 4): as telas do Fiscal em 360, 390, 414 e 740 px (deitado),
@@ -74,54 +75,16 @@ async function escolher() {
   return { emAndamento: emAndamento.id, paraAvancar: paraAvancar.id, comDocumento: fila[0].rotina.id, empresaId: emAndamento.empresa.id };
 }
 
+/** D523: nas telas do menu, o título fica na página; nas abertas por outra tela, no topo, ao lado do voltar. */
+const TITULO = '[data-testid="titulo-do-topo"] h1, main h1';
+
 async function esperarCarregar(page: Page) {
-  await expect(page.getByTestId('titulo-do-topo').getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(page.locator(TITULO).first()).toBeVisible();
   await page.waitForLoadState('networkidle').catch(() => undefined);
   await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
 }
 
 /** As mesmas medidas do roteiro 50 (gestora): rolagem lateral, toques de 44 px, campos de 16 px, título, barra e cartões. */
-const MEDIR = `(() => {
-  const vis = (el) => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none' && !el.closest('[aria-hidden="true"]'); };
-  const nome = (el) => (el.getAttribute('aria-label') || el.textContent || el.getAttribute('data-testid') || el.tagName).trim().replace(/\\s+/g, ' ').slice(0, 40);
-  const doc = document.documentElement;
-  const rolagemInterna = [];
-  for (const el of document.querySelectorAll('body *')) {
-    if (!vis(el) || !['auto', 'scroll'].includes(getComputedStyle(el).overflowX)) continue;
-    if (el.scrollWidth > el.clientWidth + 3) rolagemInterna.push((el.getAttribute('data-testid') || el.className || el.tagName).toString().slice(0, 50));
-  }
-  const alvosPequenos = [];
-  for (const el of document.querySelectorAll('button, a[href], select, summary, [role=button], [role=tab], input:not([type=hidden]), textarea')) {
-    if (!vis(el)) continue;
-    const alvo = el.matches('input[type=checkbox], input[type=radio]') ? el.closest('label') || el : el;
-    const r = alvo.getBoundingClientRect();
-    let w = r.width, h = r.height;
-    const depois = getComputedStyle(alvo, '::after');
-    if (depois.content !== 'none' && depois.position === 'absolute') {
-      let bloco = alvo;
-      while (bloco && getComputedStyle(bloco).position === 'static') bloco = bloco.parentElement;
-      const b = (bloco || alvo).getBoundingClientRect();
-      const n = (v) => parseFloat(v) || 0;
-      w = Math.max(w, b.width - n(depois.left) - n(depois.right));
-      h = Math.max(h, b.height - n(depois.top) - n(depois.bottom));
-    }
-    if (h < 43.5 || (!el.matches('input, select, textarea') && w < 43.5)) alvosPequenos.push(nome(el) + ' ' + Math.round(w) + 'x' + Math.round(h));
-  }
-  const camposPequenos = [];
-  for (const el of document.querySelectorAll('input:not([type=checkbox]):not([type=radio]):not([type=hidden]), select, textarea')) {
-    if (vis(el) && parseFloat(getComputedStyle(el).fontSize) < 16) camposPequenos.push(nome(el));
-  }
-  const barra = document.querySelector('.barra-inferior');
-  return {
-    rolagemDaPagina: doc.scrollWidth - doc.clientWidth,
-    rolagemInterna,
-    alvosPequenos: [...new Set(alvosPequenos)],
-    camposPequenos: [...new Set(camposPequenos)],
-    tituloNoTopo: !!document.querySelector('[data-testid="titulo-do-topo"] h1'),
-    barraDeBaixo: !!barra && vis(barra),
-    tabelasForaDosCartoes: [...document.querySelectorAll('table.tabela')].filter((t) => vis(t) && !t.closest('.cartoes-celular')).length,
-  };
-})()`;
 const TUDO_CERTO = { rolagemDaPagina: 0, rolagemInterna: [], alvosPequenos: [], camposPequenos: [], tituloNoTopo: true, barraDeBaixo: true, tabelasForaDosCartoes: 0 };
 
 test.describe('Fiscal no celular — as regras em todas as telas', () => {
@@ -137,7 +100,6 @@ test.describe('Fiscal no celular — as regras em todas as telas', () => {
         ['Análise de documentos', '/interno/documentos'],
         ['Conferência', '/interno/conferencia'],
         ['Conferência — documentos', '/interno/conferencia?aba=documentos'],
-        ['Divergências', '/interno/divergencias'],
         ['Empresas', '/interno/empresas'],
         ['Ficha da empresa', `/interno/empresas/${empresaId}`],
         ['Calendário', '/interno/calendario'],
@@ -169,7 +131,7 @@ test.describe('Fiscal no celular — como um aplicativo', () => {
     await page.goto('/interno/minha-carteira');
     await esperarCarregar(page);
     const topo = page.locator('.topo-celular');
-    await expect(topo.getByRole('heading', { level: 1 })).toHaveText('Minhas atividades');
+    await expect(page.locator(TITULO).first()).toHaveText('Minhas atividades');
     await expect(topo.getByTestId('cabecalho-usuario')).toHaveText('AF');
     await page.evaluate('window.scrollTo(0, 1200)');
     await expect.poll(async () => (await topo.boundingBox())!.y).toBe(0);
@@ -198,21 +160,12 @@ test.describe('Fiscal no celular — como um aplicativo', () => {
     expect(Math.abs(a.width - b.width)).toBeLessThan(2);
     expect(b.x + b.width).toBeLessThanOrEqual(390);
 
-    // Divergências: cada uma é um cartão, com a gravidade em cima e o "Resolver" embaixo
-    await page.goto('/interno/divergencias');
-    await esperarCarregar(page);
-    await expect(page.locator('.cartoes-celular table.tabela')).toHaveCount(1);
-    const cartao = page.getByTestId('divergencia-linha').first();
-    await expect(cartao.locator('td[data-titulo]')).toHaveText(/Crítica|Atenção|Informativa/);
-    await expect(cartao.getByRole('button', { name: 'Resolver' })).toBeVisible();
-    await print(page, '409-fiscal-celular-divergencias-em-cartoes');
-
     // Menu: sem o que já está na barra de baixo; o tema antes do "Sair"
     await page.getByTestId('barra-menu').tap();
     const folha = page.getByTestId('folha-menu');
     await expect(folha).toBeVisible();
-    for (const naBarra of ['Minhas atividades', 'Painel de apuração', 'Importar']) await expect(folha.getByRole('link', { name: naBarra, exact: true })).toHaveCount(0);
-    await expect(folha.getByRole('link', { name: 'Divergências', exact: true })).toBeVisible();
+    for (const naBarra of ['Minhas atividades', 'Painel de apuração', 'Conferência', 'Análise de documentos', 'Calendário', 'Importar', 'Divergências']) await expect(folha.getByRole('link', { name: naBarra, exact: true })).toHaveCount(0);
+    await expect(folha.getByRole('link', { name: 'Empresas', exact: true })).toBeVisible();
     const tema = (await folha.getByTestId('opcoes-tema').boundingBox())!;
     const sair = (await folha.getByRole('button', { name: 'Sair' }).boundingBox())!;
     expect(sair.y).toBeGreaterThan(tema.y);
@@ -222,7 +175,7 @@ test.describe('Fiscal no celular — como um aplicativo', () => {
   test('filtros numa folha de baixo: a escolha só vale no "Aplicar", aparece como etiqueta e sai com um toque', async ({ browser }) => {
     const page = await abrirNoCelular(browser, 390, 844);
     // Em cada tela, o botão "Filtros" abre a folha que sobe de baixo, na largura toda
-    for (const endereco of ['/interno/painel', '/interno/empresas', '/interno/documentos', '/interno/conferencia?aba=documentos', '/interno/divergencias']) {
+    for (const endereco of ['/interno/painel', '/interno/empresas', '/interno/documentos', '/interno/conferencia?aba=documentos']) {
       await page.goto(endereco);
       await esperarCarregar(page);
       await page.getByTestId('botao-filtros').tap();
@@ -234,31 +187,27 @@ test.describe('Fiscal no celular — como um aplicativo', () => {
       await expect(folha).toBeHidden();
     }
 
-    // Divergências: escolher o tipo e fechar sem aplicar não muda nada; "Aplicar" filtra e mostra a etiqueta
-    const antes = await page.getByTestId('divergencia-linha').count();
+    // Análise de documentos: escolher e fechar sem aplicar não muda nada; "Aplicar" filtra e mostra a etiqueta
+    await page.goto('/interno/documentos');
+    await esperarCarregar(page);
     const botao = page.getByTestId('botao-filtros');
     await botao.tap();
     const folha = page.getByTestId('painel-filtros');
-    const tipo = folha.getByLabel('Tipo');
-    const opcao = tipo.locator('option').nth(1);
-    const valor = (await opcao.getAttribute('value'))!;
-    await tipo.selectOption(valor);
+    await folha.getByLabel('Tributação').selectOption('SIMPLES_NACIONAL');
     await page.keyboard.press('Escape');
-    await expect(page).not.toHaveURL(/tipo=/);
+    await expect(page).not.toHaveURL(/regime=/);
     await botao.tap();
-    await expect(tipo).toHaveValue('');
-    await tipo.selectOption(valor);
-    await printDaTela(page, '412-fiscal-celular-folha-de-filtros-das-divergencias');
+    await expect(folha.getByLabel('Tributação')).toHaveValue('');
+    await folha.getByLabel('Tributação').selectOption('SIMPLES_NACIONAL');
+    await printDaTela(page, '412-fiscal-celular-folha-de-filtros');
     await folha.getByTestId('aplicar-filtros').tap();
-    await expect(page).toHaveURL(new RegExp(`tipo=${valor}`));
+    await expect(page).toHaveURL(/regime=SIMPLES_NACIONAL/);
     await expect(botao).toHaveText('Filtros (1)');
     const etiqueta = page.getByTestId('filtro-em-uso');
     await expect(etiqueta).toHaveCount(1);
-    await expect(etiqueta).toHaveText(/^Tipo: /);
-    expect(await page.getByTestId('divergencia-linha').count()).toBeLessThanOrEqual(antes);
     // A etiqueta inteira é o alvo do toque (44 px com a área estendida)
     await etiqueta.tap();
-    await expect(page).not.toHaveURL(/tipo=/);
+    await expect(page).not.toHaveURL(/regime=/);
     await expect(botao).toHaveText('Filtros');
 
     // Análise de documentos: a tributação na folha; "Limpar" volta a folha ao padrão
@@ -278,7 +227,7 @@ test.describe('Fiscal no celular — como um aplicativo', () => {
     await page.context().close();
   });
 
-  test('rotina: as ações perto do polegar, em botões grandes, e as janelas em tela cheia', async ({ browser }) => {
+  test('rotina: as ações perto do polegar, em botões grandes, e as janelas subindo de baixo', async ({ browser }) => {
     const { emAndamento, paraAvancar, comDocumento } = await escolher();
     const page = await abrirNoCelular(browser, 390, 844);
 
@@ -299,13 +248,14 @@ test.describe('Fiscal no celular — como um aplicativo', () => {
     }
     await printDaTela(page, '410-fiscal-celular-rotina-acoes-perto-do-polegar');
 
-    // A janela de publicar ocupa a tela inteira
+    // D523: a janela de publicar sobe de baixo, com a largura toda e encostada no rodapé
     await page.getByTestId('abrir-acoes-rotina').tap();
     await page.getByTestId('folha-acoes-rotina').getByRole('button', { name: 'Publicar entrega', exact: true }).tap();
     const janela = page.getByRole('dialog', { name: 'Publicar entrega' });
     await expect(janela).toBeVisible();
     const caixaJanela = (await janela.boundingBox())!;
-    expect([Math.round(caixaJanela.width), Math.round(caixaJanela.height)]).toEqual([390, 844]);
+    expect(Math.round(caixaJanela.width)).toBe(390);
+    await expect.poll(async () => { const c = (await janela.boundingBox())!; return Math.round(c.y + c.height); }).toBe(844);
     await janela.getByRole('button', { name: 'Fechar' }).tap();
     await expect(janela).toBeHidden();
 
@@ -322,7 +272,7 @@ test.describe('Fiscal no celular — como um aplicativo', () => {
     }
     await expect(folha.getByTestId('folha-retroceder').getByRole('button').first()).toBeVisible();
     await printDaTela(page, '411-fiscal-celular-rotina-folha-de-acoes');
-    // Pedir documento: a folha fecha e a janela abre em tela cheia
+    // Pedir documento: a folha fecha e a janela abre
     await folha.getByRole('button', { name: 'Pedir documento', exact: true }).tap();
     await expect(folha).toBeHidden();
     const pedir = page.getByRole('dialog', { name: 'Pedir documento ao cliente' });
@@ -330,12 +280,12 @@ test.describe('Fiscal no celular — como um aplicativo', () => {
     expect(Math.round((await pedir.boundingBox())!.width)).toBe(390);
     await pedir.getByRole('button', { name: 'Cancelar' }).tap();
     await expect(pedir).toBeHidden();
-    // Mudar a etapa (voltar, com justificativa): a janela também em tela cheia; cancelar não muda nada
+    // Mudar a etapa (voltar, com justificativa): a janela também sobe de baixo; cancelar não muda nada
     await page.getByTestId('abrir-acoes-rotina').tap();
     await folha.getByTestId('folha-retroceder').getByRole('button').first().tap();
     const transicao = page.getByRole('dialog');
     await expect(transicao).toBeVisible();
-    expect(Math.round((await transicao.boundingBox())!.height)).toBe(844);
+    await expect.poll(async () => { const c = (await transicao.boundingBox())!; return Math.round(c.y + c.height); }).toBe(844);
     await transicao.getByRole('button', { name: 'Fechar' }).tap();
     await expect(transicao).toBeHidden();
 
@@ -363,14 +313,14 @@ test.describe('Fiscal no celular — como um aplicativo', () => {
       await rota.continue();
     });
     for (const [endereco, conteudo] of [
-      ['/interno/minha-carteira', 'minha-carteira'],
-      ['/interno/painel', 'cartoes-painel'],
+      ['/interno/minha-carteira', 'linha-empresa'],
+      ['/interno/painel', 'linha-empresa'],
       ['/interno/empresas', 'botao-filtros'],
       ['/interno/calendario', 'evento-calendario'],
     ] as const) {
       await page.goto(endereco);
       await expect(page.getByTestId('carregando').first(), endereco).toBeVisible();
-      await expect(page.getByTestId('titulo-do-topo').getByRole('heading', { level: 1 }), endereco).toBeVisible();
+      await expect(page.locator(TITULO).first(), endereco).toBeVisible();
       if (endereco === '/interno/minha-carteira') await printDaTela(page, '414-fiscal-celular-esqueleto-de-minhas-atividades');
       await expect(page.getByTestId(conteudo).or(page.getByTestId('dia-calendario')).first(), endereco).toBeVisible({ timeout: 15_000 });
       await expect(page.locator('[aria-busy="true"]'), endereco).toHaveCount(0, { timeout: 15_000 });
@@ -393,7 +343,7 @@ test.describe('Fiscal no celular — como um aplicativo', () => {
     const page = await abrirNoCelular(browser, 390, 844);
     await page.goto('/interno/empresas');
     await esperarCarregar(page);
-    await expect(page.getByTestId('titulo-do-topo')).toBeVisible();
+    await expect(page.locator(TITULO).first()).toBeVisible();
     await expect(page.getByText(`${minhas.total} empresa(s)`, { exact: true })).toBeVisible();
     if (alheia) {
       // Rotina de uma empresa fora da carteira: não abre (o servidor responde 404)
@@ -414,7 +364,7 @@ test.describe('Fiscal no celular — o resto não muda', () => {
       [1366, 900],
     ] as const) {
       const page = await abrirNoCelular(browser, largura, altura);
-      for (const endereco of ['/interno/painel', '/interno/divergencias', '/interno/documentos', '/interno/conferencia']) {
+      for (const endereco of ['/interno/painel', '/interno/documentos', '/interno/conferencia']) {
         await page.goto(endereco);
         await expect(page.getByRole('heading', { level: 1 }).first(), endereco).toBeVisible();
         await expect(page.getByTestId('titulo-do-topo'), endereco).toHaveCount(0);

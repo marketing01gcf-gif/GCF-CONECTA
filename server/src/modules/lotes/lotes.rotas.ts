@@ -34,7 +34,8 @@ rotasLotes.get('/padroes-documento', async (_req, res) => {
 const zPadrao = z.object({
   prefixo: z.string().trim().min(2).max(40),
   tipoRotinaId: zId,
-  tipoEntrega: z.enum(TIPOS_ENTREGA),
+  tipoEntrega: z.enum(TIPOS_ENTREGA).optional(),
+  tipoEntregaId: zId.nullable().optional(),
   titulo: zTextoOpcional(150),
   ativo: z.boolean().optional(),
 });

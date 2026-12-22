@@ -10,7 +10,6 @@ import { chaveCompetencia, parseCompetencia, rotuloCompetencia, ROTULO_SITUACAO_
 import { auditar } from '../auditoria/auditoria.service';
 import { emitir } from '../../lib/eventos';
 import { registrarItemConferencia, registrarTratadorConferencia, type ItemConferenciaDb } from '../conferencia/conferencia.service';
-import { sincronizarDivergencias } from '../divergencias/divergencias.service';
 import { exigirOperacao } from '../rotinas/execucao.service';
 
 /**
@@ -40,7 +39,7 @@ export type LinhaDemandaBruta = Partial<Record<ChaveDemanda, string>>;
 /**
  * PONTO DE EXTENSÃO — fonte de demandas.
  * Hoje: planilha CSV/XLSX. Futuro: API do gestor atual. Uma nova fonte só precisa produzir
- * LinhaDemandaBruta[]; validação, correspondência, conferência, divergências e auditoria são reaproveitadas.
+ * LinhaDemandaBruta[]; validação, correspondência, conferência e auditoria são reaproveitadas.
  */
 export interface FonteDemandas {
   /** Identificação da origem (gravada em situacaoGestorOrigem e na auditoria) */
@@ -389,11 +388,10 @@ export async function importarDemandasDeFonte(req: Request | undefined, fonte: F
       if (novo) novasNaConferencia++;
     }
   }
-  const divergencias = await sincronizarDivergencias({ rotinaIds: afetadas });
   const resultado = { ...resumirDemandas(linhas), atualizadas: afetadas.length, novasNaConferencia };
-  await auditar({ req, acao: 'demanda.importacao', entidade: 'RotinaCompetencia', depois: { origem: fonte.nome, ...resultado, divergencias } });
+  await auditar({ req, acao: 'demanda.importacao', entidade: 'RotinaCompetencia', depois: { origem: fonte.nome, ...resultado } });
   emitir('demandas.importadas', { atualizadas: afetadas.length, conferencia: resultado.conferencia, origem: fonte.nome });
-  return { resultado, divergencias, erros: linhas.filter((l) => l.acao === 'ERRO').map(({ bruto: _b, situacao: _s, ...l }) => l) };
+  return { resultado, erros: linhas.filter((l) => l.acao === 'ERRO').map(({ bruto: _b, situacao: _s, ...l }) => l) };
 }
 
 // ─────────── Conferência: linhas de demanda sem correspondência ───────────
@@ -416,7 +414,6 @@ registrarTratadorConferencia('DEMANDA', {
     });
     const origem = `${(bruto as { origem?: string }).origem ?? 'importação'} (vínculo manual)`;
     await aplicarSituacao(req, rc.id, { situacaoGestor: situacao, data, idExterno: (bruto.idExterno ?? '').trim() || null }, origem);
-    await sincronizarDivergencias({ rotinaIds: [rc.id] });
     const cnpjLinha = normalizarCnpj(bruto.cnpj ?? '');
     const aviso = cnpjLinha && cnpjLinha !== rc.empresa.cnpj ? ` (CNPJ na planilha: ${formatarCnpj(cnpjLinha)})` : '';
     return `Vinculada a ${rc.empresa.razaoSocial} — ${rc.rotinaEmpresa.descricao ? `${rc.tipoRotina.nome} — ${rc.rotinaEmpresa.descricao}` : rc.tipoRotina.nome} ${rotuloCompetencia(rc.competencia)}${aviso}; situação "${ROTULO_SITUACAO_GESTOR[situacao]}" aplicada.`;
@@ -426,7 +423,6 @@ registrarTratadorConferencia('DEMANDA', {
     if (l.acao === 'ATUALIZAR' || l.acao === 'SEM_MUDANCA') {
       if (l.acao === 'ATUALIZAR') {
         await aplicarSituacao(req ?? undefined, l.rotinaCompetencia!.id, l.situacao!, `${(linhaDoItem(item) as { origem?: string }).origem ?? 'importação'} (reprocessada)`);
-        await sincronizarDivergencias({ rotinaIds: [l.rotinaCompetencia!.id] });
       }
       return { resolvido: true, mensagem: `Correspondência encontrada: ${l.empresa?.razaoSocial} — ${l.rotinaCompetencia!.nome}.`, rotinaCompetenciaId: l.rotinaCompetencia!.id };
     }

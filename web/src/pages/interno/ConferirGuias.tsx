@@ -5,7 +5,8 @@ import { ExternalLink, FileCheck2, ShieldAlert, ShieldCheck } from 'lucide-react
 import { api, mensagemErro, qs } from '../../lib/api';
 import { useAuth } from '../../auth/AuthContext';
 import { formatarData, formatarDataHora, formatarMoeda } from '../../lib/formato';
-import { ROTULO_TIPO_ENTREGA, type TipoEntrega } from '@shared/dominio';
+import type { TipoEntrega } from '@shared/dominio';
+import { nomeTipoEntrega } from '@shared/tiposEntrega';
 import { MENSAGEM_GUIA_COM_PAGAMENTO } from '@shared/guias';
 import { Alerta, Badge, Botao, CabecalhoPagina, Carregando, EstadoErro, EstadoVazio, Modal, cx, useToast } from '../../components/ui';
 import { useGestao } from '../../components/verMais';
@@ -15,6 +16,7 @@ export interface GuiaAguardando {
   id: string;
   titulo: string;
   tipo: TipoEntrega;
+  tipoNome?: string | null;
   empresa: { id: string; razaoSocial: string; cnpj: string };
   cnpjGuia: string | null;
   situacaoCnpj: 'CONFERE' | 'OUTRO_CNPJ' | 'SEM_CNPJ';
@@ -155,7 +157,7 @@ export function ConferirGuias() {
     <>
       <CabecalhoPagina
         titulo="Conferir guias importadas"
-        subtitulo={gestao ? undefined : 'Guias trazidas pela automação ou pela importação em lote. Nenhuma aparece ao cliente, nem gera aviso ou e-mail, antes de alguém da equipe conferir e clicar em “Publicar para o cliente”.'}
+        subtitulo={gestao ? undefined : 'O cliente só vê e só é avisado depois que alguém da equipe conferir e publicar.'}
         acoes={
           marcadas.size > 0 && (
             <Botao variante="sucesso" icone={<ShieldCheck className="h-4 w-4" />} onClick={() => setConfirmar([...marcadas])} data-testid="conferir-marcadas">
@@ -192,7 +194,7 @@ export function ConferirGuias() {
         <EstadoErro erro={error} tentarNovamente={refetch} />
       ) : itens.length === 0 ? (
         <div className="sombra-suave rounded-2xl border border-borda bg-bloco">
-          <EstadoVazio icone={<FileCheck2 className="h-10 w-10" />} titulo="Nenhuma guia aguardando conferência" descricao="As guias importadas aparecem aqui até alguém da equipe conferir e publicar." />
+          <EstadoVazio icone={<FileCheck2 className="h-10 w-10" />} titulo="Nenhuma guia aguardando conferência" />
         </div>
       ) : (
         <div className={cx('grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]', gestao && 'lg:items-start')}>
@@ -275,7 +277,7 @@ export function ConferirGuias() {
                   </div>
                   <div>
                     <dt className="text-xs text-texto-secundario">Documento</dt>
-                    <dd className="text-texto">{ROTULO_TIPO_ENTREGA[atual.tipo] ?? atual.tipo}</dd>
+                    <dd className="text-texto">{nomeTipoEntrega(atual)}</dd>
                   </div>
                 </dl>
                 <div className="mt-2 flex flex-wrap items-center gap-1">

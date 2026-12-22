@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { BadgeCheck, CalendarCheck, FileWarning, Lock, Paperclip, RefreshCw, XCircle } from 'lucide-react';
-import { MENSAGEM_GUIA_VENCIDA, ROTULO_STATUS_PAGAMENTO, rotuloPagamento, type StatusPagamento } from '@shared/dominio';
+import { BadgeCheck, CalendarCheck, CheckCircle2, FileWarning, Lock, Paperclip, XCircle } from 'lucide-react';
+import { ROTULO_STATUS_PAGAMENTO, rotuloPagamento, type StatusPagamento } from '@shared/dominio';
 import { api, mensagemErro } from '../lib/api';
 import { formatarData, formatarDataHora, hojeIso } from '../lib/formato';
-import type { EntregaCliente } from '../lib/tiposRotinas';
-import { Alerta, Badge, Botao, Campo, CampoTexto, Modal, useToast, type CorBadge, Dica } from './ui';
+import type { EntregaCliente, GuiaVencidaCliente } from '../lib/tiposRotinas';
+import { Alerta, Badge, Botao, Campo, CampoTexto, cx, Modal, useToast, type CorBadge, Dica } from './ui';
 import { AcoesArquivo, type ArquivoInfo } from './arquivos';
+import { BotaoReenviarGuia } from './guiasVencidas';
 
 /** Pagamento de guias (Bloco 5): componentes do cliente e da equipe. */
 
@@ -102,37 +103,20 @@ export function ArquivosEntregaCliente({ empresaId, entrega, compacto }: { empre
   );
 }
 
-/** Situação do pagamento de uma guia + ações do cliente (informar, anexar comprovante, pedir nova guia). */
+/** Situação do pagamento de uma guia + ações do cliente (informar, anexar comprovante). A vencida sem pagamento não chega aqui (D520). */
 export function PagamentoGuiaCliente({ empresaId, entrega }: { empresaId: string; entrega: EntregaCliente }) {
-  const [modal, setModal] = useState<'informar' | 'anexar' | 'novaGuia' | null>(null);
+  const [modal, setModal] = useState<'informar' | 'anexar' | null>(null);
   const p = entrega.pagamento;
   if (!p) return null;
   if (entrega.substituida) {
     return <p className="mt-1 text-xs text-texto-secundario">Esta guia foi substituída por uma guia atualizada e fica apenas no histórico.</p>;
   }
-  const vencidaSemPagamento = entrega.bloqueio?.codigo === 'GUIA_VENCIDA';
   return (
     <div className="mt-2 space-y-2">
-      {vencidaSemPagamento && (
-        <Alerta tipo="erro" titulo="Guia vencida">
-          {MENSAGEM_GUIA_VENCIDA.replace(/^Guia vencida — /, '')}
-          {p.pedidoNovaGuiaEm ? (
-            <p className="mt-2 text-sm font-medium">Nova guia solicitada em {formatarDataHora(p.pedidoNovaGuiaEm)}. O escritório foi avisado.</p>
-          ) : (
-            p.podePedirNovaGuia && (
-              <div className="mt-2">
-                <Botao tamanho="sm" variante="perigo" icone={<RefreshCw className="h-4 w-4" />} onClick={() => setModal('novaGuia')}>
-                  Solicitar nova guia
-                </Botao>
-              </div>
-            )
-          )}
-        </Alerta>
-      )}
       {p.controle && (
         <div className="flex flex-wrap items-center gap-2 text-xs text-texto-secundario">
           <BadgePagamento status={p.status} vencida={entrega.vencida} />
-          {entrega.vencida && !vencidaSemPagamento && p.status !== 'NAO_INFORMADO' && <BadgeGuiaVencida />}
+          {entrega.vencida && p.status !== 'NAO_INFORMADO' && <BadgeGuiaVencida />}
           {p.data && <span>Pago em {formatarData(p.data)}</span>}
           <PrazoComprovante prazo={p.prazoComprovante} atrasado={p.comprovanteAtrasado} />
           {p.podeInformar && (
@@ -155,7 +139,35 @@ export function PagamentoGuiaCliente({ empresaId, entrega }: { empresaId: string
       {p.comprovantes.length > 0 && <ListaComprovantes arquivos={p.comprovantes} url={(a) => `/api/cliente/empresas/${empresaId}/arquivos/${a.id}`} />}
       <ModalInformarPagamento aberto={modal === 'informar'} aoFechar={() => setModal(null)} empresaId={empresaId} entrega={entrega} />
       <ModalAnexarComprovante aberto={modal === 'anexar'} aoFechar={() => setModal(null)} empresaId={empresaId} entrega={entrega} />
-      <ModalSolicitarNovaGuia aberto={modal === 'novaGuia'} aoFechar={() => setModal(null)} empresaId={empresaId} entrega={entrega} />
+    </div>
+  );
+}
+
+/**
+ * D520 — a guia que venceu sem pagamento sai da página do cliente. No lugar dela, só este aviso: o escritório vai mandar outra, e
+ * quem já pagou envia o comprovante.
+ */
+export function GuiasVencidasCliente({ empresaId, guias }: { empresaId: string; guias: GuiaVencidaCliente[] | undefined }) {
+  const [pagou, setPagou] = useState<GuiaVencidaCliente | null>(null);
+  if (!guias?.length) return null;
+  return (
+    <div className="space-y-2">
+      {guias.map((g) => (
+        <div key={g.id} data-testid="guia-vencida-cliente">
+          <Alerta tipo="aviso" titulo={`${g.titulo}: venceu em ${formatarData(g.vencimento)}`}>
+            O escritório vai enviar outra guia, com juros e novo vencimento.
+            {g.recusaMotivo && <p className="mt-1">O comprovante enviado não foi aceito. Motivo: {g.recusaMotivo}</p>}
+            {g.podeInformar && (
+              <div className="mt-2">
+                <Botao tamanho="sm" variante="secundario" className="min-h-11 sm:min-h-8" icone={<Paperclip className="h-4 w-4" />} onClick={() => setPagou(g)}>
+                  Já paguei, enviar comprovante
+                </Botao>
+              </div>
+            )}
+          </Alerta>
+        </div>
+      ))}
+      {pagou && <ModalInformarPagamento aberto aoFechar={() => setPagou(null)} empresaId={empresaId} entrega={pagou} />}
     </div>
   );
 }
@@ -175,17 +187,28 @@ function ListaComprovantes({ arquivos, url }: { arquivos: ArquivoInfo[]; url: (a
   );
 }
 
-function SeletorComprovante({ arquivo, aoMudar, obrigatorio }: { arquivo: File | null; aoMudar: (f: File | null) => void; obrigatorio?: boolean }) {
+/** D525 — o comprovante se anexa por um botão; com o arquivo escolhido, o botão mostra o nome dele e troca o arquivo. */
+function SeletorComprovante({ arquivo, aoMudar }: { arquivo: File | null; aoMudar: (f: File | null) => void }) {
   return (
-    <label className="block text-sm">
-      <span className="font-medium text-texto">Comprovante {obrigatorio ? '' : '(opcional)'}</span>
-      <input type="file" accept={ACEITA_COMPROVANTE} className="mt-1 block w-full text-sm" aria-label="Comprovante" onChange={(e) => aoMudar(e.target.files?.[0] ?? null)} />
-      <span className="mt-0.5 block text-xs text-texto-secundario">PDF ou imagem (PNG/JPG).{arquivo ? ` Selecionado: ${arquivo.name}` : ''}</span>
-    </label>
+    <div>
+      <label
+        className={cx(
+          'flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-medium has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-foco',
+          arquivo ? 'border-sucesso-borda bg-sucesso-fundo text-sucesso' : 'border-destaque bg-destaque-suave text-destaque hover:text-destaque-hover',
+        )}
+        data-testid="botao-comprovante"
+      >
+        {arquivo ? <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden /> : <Paperclip className="h-4 w-4 shrink-0" aria-hidden />}
+        <span className="min-w-0 truncate">{arquivo ? arquivo.name : 'Anexar comprovante'}</span>
+        {arquivo && <span className="shrink-0 underline">Trocar</span>}
+        <input type="file" accept={ACEITA_COMPROVANTE} className="sr-only" aria-label={arquivo ? `Trocar o comprovante ${arquivo.name}` : 'Anexar comprovante'} onChange={(e) => e.target.files?.[0] && aoMudar(e.target.files[0])} />
+      </label>
+      <p className="mt-1 text-center text-xs text-texto-secundario">PDF ou imagem (PNG/JPG)</p>
+    </div>
   );
 }
 
-function ModalInformarPagamento({ aberto, aoFechar, empresaId, entrega }: { aberto: boolean; aoFechar: () => void; empresaId: string; entrega: EntregaCliente }) {
+function ModalInformarPagamento({ aberto, aoFechar, empresaId, entrega }: { aberto: boolean; aoFechar: () => void; empresaId: string; entrega: Pick<EntregaCliente, 'id' | 'titulo' | 'vencimento'> }) {
   const [data, setData] = useState(hojeIso());
   const [arquivo, setArquivo] = useState<File | null>(null);
   const acao = useAcaoCliente('Pagamento informado. Obrigado!', aoFechar);
@@ -218,8 +241,8 @@ function ModalInformarPagamento({ aberto, aoFechar, empresaId, entrega }: { aber
         {entrega.vencimento && ` · vencimento ${formatarData(entrega.vencimento)}`}
       </p>
       <div className="space-y-3">
-        <Campo rotulo="Data do pagamento" type="date" max={hojeIso()} value={data} onChange={(e) => setData(e.target.value)} obrigatorio />
-        <SeletorComprovante arquivo={arquivo} aoMudar={setArquivo} obrigatorio />
+        <Campo rotulo="Data do pagamento" type="date" max={hojeIso()} value={data} onChange={(e) => setData(e.target.value)} />
+        <SeletorComprovante arquivo={arquivo} aoMudar={setArquivo} />
         <p className="text-xs text-texto-secundario" data-testid="comprovante-obrigatorio">
           {arquivo ? 'O escritório confere o comprovante e confirma o pagamento.' : 'Anexe o comprovante para informar o pagamento. O escritório confere o comprovante e confirma o pagamento.'}
         </p>
@@ -256,34 +279,7 @@ function ModalAnexarComprovante({ aberto, aoFechar, empresaId, entrega }: { aber
       <p className="mb-3 text-sm text-texto-secundario">
         <strong>{entrega.titulo}</strong>
       </p>
-      <SeletorComprovante arquivo={arquivo} aoMudar={setArquivo} obrigatorio />
-    </Modal>
-  );
-}
-
-function ModalSolicitarNovaGuia({ aberto, aoFechar, empresaId, entrega }: { aberto: boolean; aoFechar: () => void; empresaId: string; entrega: EntregaCliente }) {
-  const [mensagem, setMensagem] = useState('');
-  const acao = useAcaoCliente('Pedido enviado. O escritório vai preparar uma nova guia.', aoFechar);
-  return (
-    <Modal
-      aberto={aberto}
-      aoFechar={aoFechar}
-      titulo="Solicitar nova guia"
-      rodape={
-        <>
-          <Botao variante="secundario" onClick={aoFechar}>
-            Cancelar
-          </Botao>
-          <Botao carregando={acao.isPending} onClick={() => acao.mutate(() => api.post(`/cliente/empresas/${empresaId}/entregas/${entrega.id}/nova-guia`, { mensagem }))}>
-            Enviar pedido
-          </Botao>
-        </>
-      }
-    >
-      <p className="mb-3 text-sm text-texto-secundario">
-        A guia <strong>{entrega.titulo}</strong> venceu em {formatarData(entrega.vencimento)}. O escritório será avisado para preparar uma guia atualizada.
-      </p>
-      <CampoTexto rotulo="Mensagem ao escritório (opcional)" rows={3} maxLength={1000} value={mensagem} onChange={(e) => setMensagem(e.target.value)} />
+      <SeletorComprovante arquivo={arquivo} aoMudar={setArquivo} />
     </Modal>
   );
 }
@@ -292,6 +288,7 @@ function ModalSolicitarNovaGuia({ aberto, aoFechar, empresaId, entrega }: { aber
 
 export interface PagamentoInterno {
   id: string;
+  rotinaCompetenciaId: string;
   tipo: string;
   titulo: string;
   vencimento: string | null;
@@ -341,6 +338,7 @@ export function PagamentoGuiaInterno({ entrega, podeOperar, aoAtualizar }: { ent
   if (entrega.tipo !== 'GUIA' || !entrega.disponibilizadaEm || entrega.canceladaEm) return null;
   const s = entrega.pagamentoStatus;
   const base = `/interno/entregas/${entrega.id}/pagamento`;
+  const reenviar = podeOperar && entrega.controlePagamento && !entrega.substituidaEm && !!entrega.vencida && s === 'NAO_INFORMADO';
   const pedidosAbertos = entrega.pedidos.filter((p) => p.status === 'ABERTO');
 
   return (
@@ -357,6 +355,7 @@ export function PagamentoGuiaInterno({ entrega, podeOperar, aoAtualizar }: { ent
             <PrazoComprovante prazo={entrega.prazoComprovante} atrasado={entrega.comprovanteAtrasado} daEquipe />
           </>
         )}
+        {reenviar && <BotaoReenviarGuia rotinaId={entrega.rotinaCompetenciaId} guia={entrega} />}
       </div>
       {entrega.controlePagamento && (
         <dl className="mt-2 grid gap-x-4 gap-y-1 text-xs text-texto-secundario sm:grid-cols-2">

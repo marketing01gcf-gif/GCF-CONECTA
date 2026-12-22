@@ -89,33 +89,36 @@
 |---|---|---|
 | Administrador | Tudo (operar, configurar, importar, usuários, acessos) | — |
 | Gestor (gestora) | Consultar o escritório todo, **só leitura** (D601) | Gravar qualquer coisa: cadastro, carteiras, senhas, rotinas, documentos, guias |
-| Supervisor do fiscal (novo, 18/12) | O trabalho do Fiscal em todas as carteiras; configurar as rotinas das empresas; ver a Gestão; adicionar usuário do perfil Fiscal (D602, D603) | Cadastrar empresas e grupos, distribuir carteiras, criar outros perfis, configurações |
-| Fiscal | Trabalhar as rotinas da própria carteira | Outra carteira (404), cadastros e configurações |
+| Supervisor do fiscal (novo, 18/12) | O trabalho do Fiscal em todas as carteiras; configurar as rotinas das empresas; cadastrar os tipos de entrega (D506); ver a Gestão; adicionar usuário do perfil Fiscal (D602, D603) | Cadastrar empresas e grupos, distribuir carteiras, criar outros perfis, configurações |
+| Fiscal | Trabalhar as rotinas da própria carteira | Outra carteira (404), cadastros, configurações e importar (D522) |
 | Cliente: Admin do grupo | Tudo do cliente em todas as empresas do grupo | Empresa fora do grupo |
 | Cliente: Responsável | Tudo do cliente na empresa | — |
 | Cliente: Financeiro | Guias, confirmar recebimento, informar pagamento | Documentos |
 | Cliente: Administrativo | Ver e enviar documentos, rotinas, calendário | Guias e pagamentos |
 
-Decisões do T.I. sobre a gestora (15/12): ela **não** tem Conferência, Análise de documentos e Divergências como tela de trabalho — "não faz sentido a gestora ter isso". Painel saiu do menu dela (D335), mas os cartões da Gestão abrem o Painel só para consulta (D339).
+Decisões do T.I. sobre a gestora (15/12): ela **não** tem Conferência e Análise de documentos como tela de trabalho — "não faz sentido a gestora ter isso". Painel saiu do menu dela (D335), mas os cartões da Gestão abrem o Painel só para consulta (D339).
+
+Decisões do T.I. de 21/12/2026 (D522): divergências não fazem sentido e saíram do sistema; importar é só do Administrador e do Supervisor; as empresas são divididas por igual entre os fiscais.
 
 ---
 
 ## 6. Documentos e guias
 
-- **O que o fiscal envia** (TIPOS_ENTREGA): GUIA, RECIBO, RELATORIO (+ CALCULO e OUTRO no código).
+- **O que o fiscal envia** depende da tributação (D506 a D509), no cadastro "Tipos de entrega" (Administrador e Supervisor). Lucro Real e Presumido: Guia ICMS, PIS, COFINS, IRPJ e CSLL. Simples: Guia DAS, Recibo, Comprovante de declaração e Extrato. Parcelamento: SEFAZ, PGFN, Simplificado, Simples Nacional, ISS e RELP. Para o sistema, cada tipo continua sendo GUIA, RECIBO, RELATORIO, CALCULO ou OUTRO, e só GUIA tem pagamento.
 - **O que o cliente envia** (tipos padrão): Extratos bancários, NF entrada XML, NF saída XML, NFS-e, Relatório de faturamento, Relatório de operações interestaduais, Comprovantes de pagamento, "Outro documento" (protegido).
 - Documento do cliente → fila "Análise de documentos" do fiscal → aceitar ou pedir complemento (com motivo).
 - Guias da automação → Conferência ("Guias para publicar"); importações não reconhecidas → "Documentos não identificados".
+- Onde fica, para o cliente (T.I., 21/12/2026, D524): o que ele precisa **anexar** fica no **Início**, junto do resumo; **Documentos** é só para pagar guias e ver o que a equipe enviou. Com muitos pedidos, só um aviso; o calendário dele é só do mês, com janela no centro (D525).
 - Nomes das situações **para o cliente** (D344, iguais em todas as telas dele): Pendente, Em análise, Aceito, Complemento pedido. A equipe mantém os nomes dela ("Recebido", "Complemento solicitado").
-- **Parcelamento** (informado pelo T.I.): modalidades SEFAZ, PGFN, Simplificado, ISS, Simples Nacional e RELP. Sugestão ainda **não confirmada**: uma rotina por modalidade, guias DARE / DARF / DARF / DAM / DAS / DAS. Em aberto: pedir extrato ou termo? acompanhar parcelas?
+- **Parcelamento** (informado pelo T.I.): modalidades SEFAZ, PGFN, Simplificado, ISS, Simples Nacional e RELP. Uma rotina por modalidade; o cliente recebe a guia da parcela, o extrato e o termo (D411). Em aberto: acompanhar parcelas?
 
 ---
 
 ## 7. Visual
 
-- Layout de referência: sistema **GCF Processos** do parceiro (aprovado). Cópia em `referencia-layout/` (fora do git).
-- Paleta: `#0D2A4A`, `#43627F`, `#A4BAD2`, `#DCE3ED`; dourado `#FCA311` só como detalhe. Nada forte.
-- Fonte: Plus Jakarta Sans. Tema claro em **azul bem clarinho com branco** (o T.I. não gostou do branco puro). Tema escuro também existe.
+- Layout de referência: o **sistema de ponto do GCF** (pedido do T.I. de 21/12/2026, D523). Antes era o GCF Processos.
+- Cores: fundo `#F5F6F8`, cartões brancos, menu em tinta `#0B1118`, azul de ação `#0077B6`; cor forte só para a situação.
+- Fontes: Inter nos textos e DM Sans nos títulos e números. Tema claro (padrão) e escuro.
 - Lista de empresas em cartões (`web/src/components/listaEmpresas.tsx`); grupo mostrado como **"G" + número**.
 - Celular "como aplicativo" para gestora (D336–D338) e fiscal (D341–D343); contexto `web/src/lib/celularDaEquipe.ts`; relatório em `docs/CELULAR_GESTOR.md`.
 - Gostos do T.I.: telas enxutas, sem informação repetida, sem "tudo branco"; calendário que **expande ao clicar** no dia (não lista); exclamação do calendário abre ao passar o mouse; indicadores com pouca informação.
@@ -181,8 +184,10 @@ Até a D358, todos os números já foram usados. Para assunto novo, ver as faixa
 - Construtora Lençóis (documentos pelo portal desligados) pode "Enviar outro documento"?
 - O cliente recebe aviso quando o documento é aceito (A-8)?
 - Ordem da análise: hoje "quem espera há mais tempo primeiro"; alternativa: por empresa.
-- Parcelamento: extrato ou termo? acompanhar parcelas? uma rotina por modalidade?
+- Parcelamento: acompanhar parcelas?
+- Documentos da apuração (D408 a D412): publicar um documento sem a guia já passa a rotina para "Guia disponível"? PIS e COFINS em uma guia ou em duas?
 - Linha do tempo da apuração (D500 a D505): marcar a primeira etapa inicia a apuração? publicar exige as 5 etapas? valem para todas as rotinas? guia escaneada pode ser concluída com justificativa?
+- Tipos de entrega (D506 a D509): "Guia" e "Outro documento" ficam em todas as tributações, ou ISS, DIFAL e MEI terão tipos próprios? O aviso e o e-mail ao cliente devem dizer o tipo ("Guia DAS disponível")?
 - Questionário curto de 10 perguntas foi entregue para a equipe fiscal; respostas pendentes.
 - 43 achados médios e 47 baixos da auditoria: decidir quais entram antes da publicação.
 

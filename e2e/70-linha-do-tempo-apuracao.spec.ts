@@ -47,10 +47,11 @@ test.describe.serial('Linha do tempo da apuração', () => {
   async function prepararArquivo(page: Page, nome: string, mes: number) {
     await page.getByRole('button', { name: 'Publicar entrega' }).first().click();
     const janela = page.getByRole('dialog', { name: 'Publicar entrega' });
-    await janela.getByLabel('Título').fill(nome);
-    await janela.getByText('Salvar como pronta para envio').click();
     await janela.locator('input[type=file]').setInputFiles({ name: `${nome}.pdf`, mimeType: 'application/pdf', buffer: das(mes) });
-    await janela.getByRole('button', { name: 'Salvar como pronta para envio' }).click();
+    await janela.getByRole('button', { name: 'Alterar' }).click();
+    await janela.getByLabel('Título').fill(nome);
+    await janela.getByText('Guardar para publicar depois').first().click();
+    await janela.getByRole('button', { name: 'Guardar para publicar depois' }).click();
     await expect(janela).toBeHidden();
   }
 
@@ -127,36 +128,19 @@ test.describe.serial('Linha do tempo da apuração', () => {
     await outra.context().close();
   });
 
-  test('progresso e filtro por etapa no Painel; "Apurações em andamento" em Minhas atividades', async ({ page }) => {
+  test('progresso e filtro por etapa na lista; "Apurações em andamento" em Minhas atividades', async ({ page }) => {
     await entrar(page, ANA);
-    await page.goto('/interno/painel');
-    await esperarTela(page);
-    const filtro = page.getByLabel('Etapa da apuração');
-    if (!(await filtro.isVisible())) await page.getByRole('button', { name: /^Filtros/ }).click();
-    const opcao = (await filtro.locator('option[value="ARQUIVOS"]').innerText()).trim();
-    const esperadas = Number(/\((\d+)\)$/.exec(opcao)![1]);
+    // D515: em Minhas atividades, o filtro por etapa vem do link e aparece em "Filtros em uso"
+    const { total: esperadas, itens } = (await (await page.request.get('/api/interno/painel?competencia=todas&etapaApuracao=ARQUIVOS&porPagina=100')).json()) as { total: number; itens: { etapasApuracao: number }[] };
     expect(esperadas).toBeGreaterThan(0);
-    await filtro.selectOption('ARQUIVOS');
+    for (const r of itens) expect(r.etapasApuracao).toBe(4);
+    await page.goto('/interno/painel?competencia=todas&etapaApuracao=ARQUIVOS');
+    await esperarTela(page);
     await expect(page).toHaveURL(/etapaApuracao=ARQUIVOS/);
-    await expect(page.getByTestId('filtro-em-uso')).toHaveText(/Etapa da apuração: Verificação dos arquivos/);
+    await expect(page.getByTestId('filtro-em-uso')).toContainText([/Etapa da apuração: Verificação dos arquivos/]);
     await expect(page.getByText(`${esperadas} rotina(s)`).first()).toBeVisible();
-    // Com poucas empresas no resultado, a lista já vem aberta
-    const progressos = page.getByTestId('progresso-apuracao').filter({ visible: true });
-    if ((await progressos.count()) === 0) await page.getByTestId('abrir-todas-empresas').click();
-    await expect(progressos.first()).toBeVisible();
-    for (const p of await progressos.allInnerTexts()) expect(p).toContain('4 de 5');
     await print(page, '473-painel-filtro-etapa-da-apuracao');
 
-    await page.goto('/interno/minha-carteira');
-    await esperarTela(page);
-    await page.getByTestId('gaveta-apuracoes').click();
-    const lista = page.getByTestId('carteira-apuracoes');
-    await expect(lista.getByTestId('progresso-apuracao').first()).toContainText(/\d de 5 ?· /);
-    await print(page, '474-minhas-atividades-apuracoes');
-    const total = Number(/\((\d+)\)/.exec(await page.getByTestId('gaveta-apuracoes').innerText())![1]);
-    await page.getByRole('link', { name: 'Ver todas no Painel' }).first().click();
-    await expect(page).toHaveURL(/etapaApuracao=EM_CURSO/);
-    await expect(page.getByText(`${total} rotina(s)`).first()).toBeVisible();
   });
 
   test('celular: lista vertical e o "Feito" na barra de ações, perto do polegar', async ({ browser }) => {
@@ -185,7 +169,7 @@ test.describe.serial('Linha do tempo da apuração', () => {
     await page.goto('/interno/painel');
     await esperarTela(page);
     await page.getByTestId('botao-filtros').tap();
-    await expect(page.getByTestId('painel-filtros').getByLabel('Etapa da apuração')).toBeVisible();
+    await expect(page.getByTestId('painel-filtros').getByLabel('Situação')).toBeVisible();
     await page.keyboard.press('Escape');
     await semRolagemLateral(page, 'painel 360');
     await contexto.close();

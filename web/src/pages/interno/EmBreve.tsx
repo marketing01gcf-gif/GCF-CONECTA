@@ -65,7 +65,7 @@ export function MonitorConsistenciaEmBreve() {
       linhas={[
         'Cruzamento automático entre o que o gestor atual informa, os documentos identificados no portal e as obrigações esperadas de cada empresa.',
         'Aponta inconsistências antes do vencimento, em um painel único para o Gestor.',
-        'Complementa as divergências que o portal já registra hoje (Divergências e Conferência).',
+        'Complementa a Conferência, que já existe hoje.',
       ]}
       etapa="depois do piloto, junto com a integração com o Domínio e com o gestor atual por API."
     />

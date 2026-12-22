@@ -46,10 +46,10 @@ for (const tela of TELAS) {
       await printTela(page, `${tela.nome}-1-inicio`);
 
       await page.goto(`${base}/documentos`);
-      await expect(page.getByRole('heading', { name: /Central de Documentos/i }).first()).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Documentos', exact: true, level: 1 })).toBeVisible();
       await printTela(page, `${tela.nome}-2-documentos`);
 
-      // Documentos em abas: destino do "Enviar documento" e aba das guias (os endereços antigos com âncora também abrem)
+      // Endereço antigo do "Enviar" (leva ao Início) e os enviados pela equipe
       await page.goto(`${base}/documentos?aba=pedidos&enviar=1`);
       await page.waitForTimeout(600);
       await printTela(page, `${tela.nome}-3-enviar`, false);
@@ -91,7 +91,7 @@ for (const tela of TELAS) {
       await expect(page.getByRole('heading').first()).toBeVisible();
       await printTela(page, `${tela.nome}-9-inicio-claro`);
       await page.goto(`/empresas/${alfaId}/documentos`);
-      await expect(page.getByTestId('botao-enviar-documento')).toBeVisible();
+      await expect(page.getByTestId('documentos-do-cliente')).toBeVisible();
       await printTela(page, `${tela.nome}-10-documentos-claro`, false);
     });
   });

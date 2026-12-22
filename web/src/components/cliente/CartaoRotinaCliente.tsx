@@ -1,9 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, ChevronRight, FileText, FileUp } from 'lucide-react';
-import { ROTULO_TIPO_ENTREGA } from '@shared/dominio';
-import { ROTULO_DOCUMENTO_DISPONIVEL } from '@shared/etapaCliente';
-import { acaoDaRotina } from '@shared/inicioCliente';
+import { CheckCircle2, ChevronRight, FileUp } from 'lucide-react';
 import { api, mensagemErro } from '../../lib/api';
 import { formatarData, formatarMoeda } from '../../lib/formato';
 import { urlRotinaCliente } from '../../lib/inicioCliente';
@@ -11,7 +8,8 @@ import { linkEnviarDocumentos } from '../../lib/linkDocumentos';
 import type { RotinaCliente } from '../../lib/tiposRotinas';
 import { Botao, cx, useToast } from '../ui';
 import { BadgeAtrasada, BadgeEtapaDoCliente, BadgeNovo } from '../status';
-import { ArquivosEntregaCliente, BadgeGuiaVencida } from '../pagamentos';
+import { ArquivosEntregaCliente } from '../pagamentos';
+import { situacaoRepeteTitulo } from '../etapaCliente';
 
 export function useConfirmarRecebimento(empresaId: string) {
   const qc = useQueryClient();
@@ -35,10 +33,10 @@ interface PropsRotina {
   aoConfirmar: () => void;
 }
 
-/** D295 — o envio já na competência DESTA rotina. */
-function BotaoEnviarAgora({ r, empresaId }: { r: RotinaCliente; empresaId: string }) {
+/** D524 — os pedidos ficam no Início, com o botão de anexar. */
+function BotaoEnviarAgora({ empresaId }: { empresaId: string }) {
   return (
-    <Link to={linkEnviarDocumentos(empresaId, r.competencia)}>
+    <Link to={linkEnviarDocumentos(empresaId)}>
       <Botao tamanho="sm" icone={<FileUp className="h-4 w-4" />}>
         Enviar agora
       </Botao>
@@ -59,7 +57,7 @@ export function CartaoRotinaCliente({ r, empresaId, podeEnviarDocumentos, confir
           <Link to={urlRotinaCliente(empresaId, r.id)} className="inline-flex items-center font-semibold text-texto hover:text-destaque-hover">
             {r.nome}
           </Link>
-          <p className="text-sm text-texto-secundario">{p.situacao}</p>
+          {!situacaoRepeteTitulo(p) && <p className="text-sm text-texto-secundario">{p.situacao}</p>}
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
           <BadgeEtapaDoCliente etapa={p.etapa} titulo={p.titulo} />
@@ -78,10 +76,13 @@ export function CartaoRotinaCliente({ r, empresaId, podeEnviarDocumentos, confir
             <dd className={cx('font-medium', r.documentosEmAtraso ? 'text-perigo' : 'text-texto')}>{formatarData(r.prazoEnvio)}</dd>
           </div>
         )}
-        <div>
-          <dt className="text-xs text-texto-secundario">Vencimento fiscal</dt>
-          <dd className="font-medium text-texto">{formatarData(r.vencimentoFiscal)}</dd>
-        </div>
+        {/* A guia publicada, logo abaixo, já diz quando vence */}
+        {!r.entregas.some((e) => e.vencimento && !e.substituida) && (
+          <div>
+            <dt className="text-xs text-texto-secundario">Vencimento fiscal</dt>
+            <dd className="font-medium text-texto">{formatarData(r.vencimentoFiscal)}</dd>
+          </div>
+        )}
         {r.disponibilizadoEm && (
           <div>
             <dt className="text-xs text-texto-secundario">Disponível em</dt>
@@ -104,9 +105,8 @@ export function CartaoRotinaCliente({ r, empresaId, podeEnviarDocumentos, confir
                 <span className="font-medium text-texto">{e.titulo}</span>
                 {e.novo && <BadgeNovo className="ml-2" />}
                 {e.substituida && <span className="ml-2 text-xs text-texto-secundario">(substituída)</span>}
-                {e.bloqueio?.codigo === 'GUIA_VENCIDA' && <BadgeGuiaVencida />}
                 <span className="ml-2 text-xs text-texto-secundario">
-                  {ROTULO_TIPO_ENTREGA[e.tipo]}
+                  {e.tipoNome}
                   {e.valorCentavos !== null && ` · ${formatarMoeda(e.valorCentavos)}`}
                   {e.vencimento && ` · vence ${formatarData(e.vencimento)}`}
                 </span>
@@ -124,7 +124,7 @@ export function CartaoRotinaCliente({ r, empresaId, podeEnviarDocumentos, confir
           Ver detalhes <ChevronRight className="h-4 w-4" aria-hidden />
         </Link>
         <span className="flex flex-wrap items-center gap-2">
-          {p.acao === 'ENVIAR_DOCUMENTOS' && podeEnviarDocumentos && <BotaoEnviarAgora r={r} empresaId={empresaId} />}
+          {p.acao === 'ENVIAR_DOCUMENTOS' && podeEnviarDocumentos && <BotaoEnviarAgora empresaId={empresaId} />}
           {r.podeConfirmar && (
             <Botao variante="sucesso" carregando={confirmando} onClick={aoConfirmar} icone={<CheckCircle2 className="h-4 w-4" />}>
               Confirmar recebimento
@@ -132,49 +132,6 @@ export function CartaoRotinaCliente({ r, empresaId, podeEnviarDocumentos, confir
           )}
         </span>
       </div>
-    </li>
-  );
-}
-
-/**
- * Item do "Depende de você" no Início: uma ação só (acaoDaRotina). "Confirmar recebimento" aparece depois de abrir a
- * guia — antes disso o servidor recusa, e o botão é "Ver guia".
- */
-export function ItemDependeDeVoce({ r, empresaId, podeEnviarDocumentos, confirmando, aoConfirmar }: PropsRotina) {
-  const p = r.etapaCliente;
-  const acao = acaoDaRotina(r, podeEnviarDocumentos);
-  return (
-    <li className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-3" data-testid="item-depende-de-voce">
-      <div className="min-w-0 flex-1 basis-60">
-        <p className="flex flex-wrap items-center gap-x-2 font-medium text-texto">
-          <Link to={urlRotinaCliente(empresaId, r.id)} className="inline-flex items-center hover:text-destaque-hover">
-            {r.nome}
-          </Link>
-          <BadgeEtapaDoCliente etapa={p.etapa} titulo={p.titulo} />
-        </p>
-        <p className="mt-0.5 text-sm text-texto-secundario">
-          {p.proximoPasso}
-          {p.etapa === 'ENVIAR_DOCUMENTOS' && r.prazoEnvio && !r.documentosEmAtraso && ` Envie até ${formatarData(r.prazoEnvio)}.`}
-          {r.documentosEmAtraso && <span className="ml-1 font-medium text-perigo">Prazo de envio vencido{r.prazoEnvio ? ` em ${formatarData(r.prazoEnvio)}` : ''}.</span>}
-        </p>
-      </div>
-      {acao === 'ENVIAR' ? (
-        <BotaoEnviarAgora r={r} empresaId={empresaId} />
-      ) : acao === 'CONFIRMAR' ? (
-        <Botao tamanho="sm" variante="sucesso" carregando={confirmando} onClick={aoConfirmar} icone={<CheckCircle2 className="h-4 w-4" />}>
-          Confirmar recebimento
-        </Botao>
-      ) : acao === 'ABRIR' ? (
-        <Link to={urlRotinaCliente(empresaId, r.id)}>
-          <Botao tamanho="sm" icone={<FileText className="h-4 w-4" />}>
-            {p.titulo === ROTULO_DOCUMENTO_DISPONIVEL ? 'Ver documento' : 'Ver guia'}
-          </Botao>
-        </Link>
-      ) : (
-        <Link to={urlRotinaCliente(empresaId, r.id)} className="inline-flex items-center gap-1 text-sm link">
-          Ver detalhes <ChevronRight className="h-4 w-4" aria-hidden />
-        </Link>
-      )}
     </li>
   );
 }

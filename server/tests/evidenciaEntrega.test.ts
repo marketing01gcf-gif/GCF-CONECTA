@@ -127,9 +127,7 @@ describe('Evidência, preparação e rastreio da entrega', () => {
     expect(r.body.ignoradas[0].motivo).toContain('aguarda documentos do cliente');
     const rc = await prisma.rotinaCompetencia.findUniqueOrThrow({ where: { id: rotinaBeta } });
     expect(rc).toMatchObject({ status: 'AGUARDANDO_CLIENTE', evidencia: 'IDENTIFICADA' });
-    // Publicar direto (sem "pronta") continua exigindo "Em andamento"
-    const direto = await bruno.upload(`/api/interno/rotinas/${rotinaBeta}/entregas`, { nome: 'das.pdf', conteudo: PDF }, { tipo: 'GUIA', titulo: 'DAS Beta' });
-    expect(direto.status).toBe(422);
+    // Publicar direto (sem "pronta") inicia a apuração sozinho: D521, em anexarDocumento.test.ts
   });
 
   it('rastreio: visualizado ao abrir o detalhe, baixado com contagem; download NÃO confirma', async () => {

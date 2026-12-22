@@ -15,8 +15,6 @@ interface Linha {
   status: string;
   etapa: string;
   atraso: string | null;
-  divergenciasAbertas: number;
-  divergenciaMaisGrave: string | null;
   empresa: { id: string; razaoSocial: string };
   rotina: { nome: string };
 }
@@ -25,7 +23,7 @@ interface RotinaDoCliente {
   etapaCliente: { etapa: string; titulo: string };
 }
 
-/** O nome esperado no selo da equipe e no passo do cliente, pela mesma regra (sem divergência na frente). */
+/** O nome esperado no selo da equipe e no passo do cliente, pela mesma regra. */
 const nomeEsperado = (l: Linha) => (l.etapa === 'PAGO' ? 'Pago' : l.status === 'RECEBIMENTO_CONFIRMADO' ? 'Recebimento confirmado' : 'Guia disponível');
 
 test('D357: Gestão — "Guia disponível" diz quantas o cliente já confirmou, e o Painel mostra os dois números', async ({ page }) => {
@@ -55,8 +53,8 @@ test('D357: a mesma rotina tem o mesmo nome no selo da equipe e no passo do clie
   const admin = await apiComo('admin@gcf.local');
   const { itens } = (await (await admin.get('/api/interno/painel?competencia=todas&minhaCarteira=false&porPagina=200&busca=Empresa%20Alfa')).json()) as { itens: Linha[] };
   await admin.dispose();
-  // O selo mostra a situação da entrega quando não há atraso nem divergência que conte
-  const entregues = itens.filter((l) => ['DISPONIVEL', 'RECEBIMENTO_CONFIRMADO'].includes(l.status) && !l.atraso && (l.divergenciasAbertas === 0 || l.divergenciaMaisGrave === 'INFORMATIVA'));
+  // O selo mostra a situação da entrega quando não há atraso
+  const entregues = itens.filter((l) => ['DISPONIVEL', 'RECEBIMENTO_CONFIRMADO'].includes(l.status) && !l.atraso);
   const paga = entregues.find((l) => l.etapa === 'PAGO');
   expect(paga, 'o seed tem rotina da Alfa com o pagamento informado').toBeTruthy();
 

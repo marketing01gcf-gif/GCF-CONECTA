@@ -24,10 +24,12 @@ import {
   LogOut,
   Mail,
   Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Send,
   Settings,
   ShieldCheck,
   Stethoscope,
-  TriangleAlert,
   UserCircle,
   Users,
   X,
@@ -36,19 +38,19 @@ import { useAuth } from '../../auth/AuthContext';
 import { api, mensagemErro } from '../../lib/api';
 import { formatarCnpj, iniciais } from '../../lib/formato';
 import { Alerta, Botao, Carregando, cx, Gaveta } from '../ui';
-import { LogoGCF } from '../LogoGCF';
+import { MarcaGCF } from '../LogoGCF';
 import { AvisosAoEntrar } from '../avisosAoEntrar';
 import { AvisosObrigatoriosCliente } from '../avisosCliente';
 import { CelularDaEquipe, TopoDaTela } from '../../lib/celularDaEquipe';
 import { useCelular } from '../../lib/useCelular';
-import { BarraInferior, TELAS_DA_GESTAO, useNaoLidas } from './barraInferior';
+import { BarraInferior, PontoDeAtencao, TELAS_DA_GESTAO, useNaoLidas, usePendenciasDoMenu } from './barraInferior';
 import { OpcoesTema, SeletorTema } from '../seletorTema';
 import { useGestao } from '../verMais';
 import { consultaDeOutraEmpresa, escolherEmpresaAtual, salvarEmpresaAtual } from '../../lib/empresaAtual';
 import type { EmpresaAcesso } from '../../lib/tipos';
 import { podeVerEmBreve } from '../../pages/interno/EmBreve';
 import { abasImportarPermitidas } from '../../pages/interno/abasImportar';
-import { NOME_SISTEMA, ROTA_LOGIN, ROTULO_PERFIL_EXTERNO, type PerfilExterno, type PerfilInterno } from '@shared/dominio';
+import { NOME_SISTEMA, ROTA_LOGIN, ROTULO_PERFIL_EXTERNO, type PendenciasDoMenu, type PerfilExterno, type PerfilInterno } from '@shared/dominio';
 
 interface ItemMenu {
   para: string;
@@ -58,6 +60,8 @@ interface ItemMenu {
   emBreve?: boolean;
   /** Outros endereços em que o item também fica marcado (ex.: a rotina aberta marca o Painel de apuração). */
   ativoEm?: RegExp;
+  /** D517 — bolinha vermelha com quantas coisas pedem atenção na tela, e a explicação ao passar o mouse */
+  atencao?: { n: number; texto: string };
 }
 
 /** Seção do menu lateral, com título curto (as seções vazias para o perfil não aparecem). */
@@ -73,6 +77,8 @@ const ROTULO_PERFIL_CURTO: Record<PerfilInterno, string> = {
   SUPERVISOR: 'Supervisor(a)',
   FISCAL: 'Fiscal',
 };
+
+const CHAVE_MENU = 'gcf-menu-recolhido';
 
 function useEmpresaDaRota(empresas: EmpresaAcesso[]): EmpresaAcesso | null {
   const m = useMatch('/empresas/:empresaId/*');
@@ -103,6 +109,12 @@ export function Layout() {
   useIsolarCacheDaEmpresa(interno ? null : (empresaAtual?.id ?? null));
 
   const fecharMenu = useCallback(() => setMenuAberto(false), []);
+  // D523 — menu do computador recolhido (só os ícones): a escolha fica guardada neste aparelho
+  const [recolhido, setRecolhido] = useState(() => localStorage.getItem(CHAVE_MENU) === '1');
+  const alternarMenu = () => {
+    localStorage.setItem(CHAVE_MENU, recolhido ? '0' : '1');
+    setRecolhido(!recolhido);
+  };
   // Celular (até 767 px): "Menu" da barra inferior abre o restante das opções numa folha que sobe de baixo
   const [folhaAberta, setFolhaAberta] = useState(false);
   const fecharFolha = useCallback(() => setFolhaAberta(false), []);
@@ -134,6 +146,15 @@ export function Layout() {
   const [topo, setTopo] = useState<HTMLElement | null>(null);
   const [emBreveAberto, setEmBreveAberto] = useState(false);
   const perfilInterno = sessao?.usuario.perfilInterno ?? null;
+  // D517 — só para quem trabalha nas telas; o Gestor consulta e o cliente tem os avisos dele
+  const pendencias = usePendenciasDoMenu(interno && perfilInterno !== 'GESTOR');
+  const aviso = (chave: keyof PendenciasDoMenu, um: string, varios: string) => {
+    const n = pendencias?.[chave] ?? 0;
+    return n > 0 ? { n, texto: `${n} ${n === 1 ? um : varios}` } : undefined;
+  };
+  // D520 — Minhas atividades junta três avisos: atrasadas, guias que venceram sem pagamento e comprovantes à espera da baixa
+  const avisosDasAtividades = [aviso('atrasadas', 'rotina atrasada', 'rotinas atrasadas'), aviso('guiasVencidas', 'guia vencida para reenviar', 'guias vencidas para reenviar'), aviso('comprovantes', 'comprovante para dar baixa', 'comprovantes para dar baixa')].filter((x) => !!x);
+  const atencaoDasAtividades = avisosDasAtividades.length > 0 ? { n: avisosDasAtividades.reduce((n, x) => n + x.n, 0), texto: avisosDasAtividades.map((x) => x.texto).join(', ') } : undefined;
   const secoes: SecaoMenu[] = [];
   // Cliente com 2 ou mais empresas: visão do grupo (no menu lateral e na folha do celular)
   const minhasEmpresas: ItemMenu = { para: '/empresas', rotulo: 'Minhas empresas', icone: <Building2 className={i} />, fim: true };
@@ -154,18 +175,19 @@ export function Layout() {
   } else if (interno) {
     // Tela inicial de cada perfil: o Fiscal começa pela própria carteira; o Administrador (como o Gestor), pelo escritório todo
     const inicio: ItemMenu[] = [];
-    if (perfilInterno === 'FISCAL') inicio.push({ para: '/interno/minha-carteira', rotulo: 'Minhas atividades', icone: <Briefcase className={i} /> });
+    const atividades: ItemMenu = { para: '/interno/minha-carteira', rotulo: 'Minhas atividades', icone: <Briefcase className={i} />, ativoEm: /^\/interno\/rotinas\/[^/]+/, atencao: atencaoDasAtividades };
+    if (perfilInterno === 'FISCAL') inicio.push(atividades);
     else if (tem('painel.visualizar')) inicio.push({ para: '/interno/gestao', rotulo: 'Gestão do escritório', icone: <LayoutDashboard className={i} /> });
     // D602 — o Supervisor trabalha em todas as carteiras: as atividades dele juntam as de todos os fiscais
-    if (perfilInterno === 'SUPERVISOR') inicio.push({ para: '/interno/minha-carteira', rotulo: 'Minhas atividades', icone: <Briefcase className={i} /> });
+    if (perfilInterno === 'SUPERVISOR') inicio.push(atividades);
     secoes.push({ itens: inicio });
 
     const diaADia: ItemMenu[] = [];
-    if (tem('painel.visualizar')) diaADia.push({ para: '/interno/painel', rotulo: 'Painel de apuração', icone: <Gauge className={i} />, ativoEm: /^\/interno\/rotinas\/[^/]+/ });
+    // D515 — o Fiscal e o Supervisor têm o Painel dentro de Minhas atividades
+    if (tem('painel.visualizar') && perfilInterno !== 'FISCAL' && perfilInterno !== 'SUPERVISOR') diaADia.push({ para: '/interno/painel', rotulo: 'Painel de apuração', icone: <Gauge className={i} />, ativoEm: /^\/interno\/rotinas\/[^/]+/, atencao: aviso('atrasadas', 'rotina atrasada', 'rotinas atrasadas') });
     // Uma tela só, com as abas "Guias para publicar" e "Documentos não identificados"
-    if (tem('entrega.publicar') || tem('conferencia.operar')) diaADia.push({ para: '/interno/conferencia', rotulo: 'Conferência', icone: <Inbox className={i} /> });
-    if (tem('documento.analisar')) diaADia.push({ para: '/interno/documentos', rotulo: 'Análise de documentos', icone: <ClipboardCheck className={i} />, fim: true });
-    if (tem('painel.visualizar')) diaADia.push({ para: '/interno/divergencias', rotulo: 'Divergências', icone: <TriangleAlert className={i} /> });
+    if (tem('entrega.publicar') || tem('conferencia.operar')) diaADia.push({ para: '/interno/conferencia', rotulo: 'Conferência', icone: <Inbox className={i} />, atencao: aviso('conferencia', 'item para conferir', 'itens para conferir') });
+    if (tem('documento.analisar')) diaADia.push({ para: '/interno/documentos', rotulo: 'Análise de documentos', icone: <ClipboardCheck className={i} />, fim: true, atencao: aviso('documentos', 'documento para analisar', 'documentos para analisar') });
     if (tem('calendario.visualizar')) diaADia.push({ para: '/interno/calendario', rotulo: 'Calendário', icone: <CalendarDays className={i} /> });
     secoes.push({ titulo: 'Dia a dia', itens: diaADia });
 
@@ -173,11 +195,12 @@ export function Layout() {
     if (tem('empresa.visualizar')) cadastros.push({ para: '/interno/empresas', rotulo: 'Empresas', icone: <Building2 className={i} />, ativoEm: /^\/interno\/grupos(\/|$)/ });
     if (tem('rotina.configurar')) cadastros.push({ para: '/interno/rotinas', rotulo: 'Rotinas', icone: <ListChecks className={i} />, fim: true });
     if (tem('rotina.configurar')) cadastros.push({ para: '/interno/tipos-documento', rotulo: 'Tipos de documento', icone: <FileText className={i} /> });
+    // D506 — o que a equipe envia ao cliente, por tributação (Administrador e Supervisor)
+    if (tem('entrega.configurarTipos')) cadastros.push({ para: '/interno/tipos-entrega', rotulo: 'Tipos de entrega', icone: <Send className={i} /> });
     if (tem('competencia.abrir')) cadastros.push({ para: '/interno/competencias', rotulo: 'Competências', icone: <FolderInput className={i} /> });
-    secoes.push({ titulo: 'Cadastros', itens: cadastros });
-
     // Uma tela só, com uma aba por tipo de arquivo (documentos, demandas, sem movimento, empresas)
-    if (abasImportarPermitidas(tem).length > 0) secoes.push({ itens: [{ para: '/interno/importar', rotulo: 'Importar', icone: <FolderUp className={i} /> }] });
+    if (abasImportarPermitidas(tem).length > 0) cadastros.push({ para: '/interno/importar', rotulo: 'Importar', icone: <FolderUp className={i} /> });
+    secoes.push({ itens: cadastros });
 
     const acompanhamento: ItemMenu[] = [];
     if (tem('indicadores.visualizar')) acompanhamento.push({ para: '/interno/indicadores', rotulo: 'Indicadores', icone: <LineChart className={i} /> });
@@ -190,7 +213,7 @@ export function Layout() {
 
     const administracao: ItemMenu[] = [];
     if (tem('usuario.visualizar')) administracao.push({ para: '/interno/usuarios', rotulo: 'Usuários', icone: <Users className={i} /> });
-    if (tem('vinculo.visualizar')) administracao.push({ para: '/interno/vinculos', rotulo: 'Acessos de clientes', icone: <KeyRound className={i} /> });
+    if (tem('vinculo.visualizar')) administracao.push({ para: '/interno/vinculos', rotulo: 'Acessos de clientes', icone: <KeyRound className={i} />, atencao: aviso('acessos', 'pedido de acesso', 'pedidos de acesso') });
     if (tem('auditoria.visualizar')) administracao.push({ para: '/interno/auditoria', rotulo: 'Auditoria', icone: <ShieldCheck className={i} /> });
     if (tem('config.gerenciar')) administracao.push({ para: '/interno/configuracoes', rotulo: 'Configurações', icone: <Settings className={i} />, ativoEm: /^\/interno\/feriados(\/|$)/ });
     if (tem('sistema.saude')) administracao.push({ para: '/saude', rotulo: 'Saúde do sistema', icone: <Stethoscope className={i} /> });
@@ -203,9 +226,9 @@ export function Layout() {
       const base = `/empresas/${empresaAtual.id}`;
       const caps = empresaAtual.capacidades;
       // "Início" também fica marcado na rotina aberta (como na barra do celular)
-      cliente.push({ para: base, rotulo: 'Início', icone: <House className={i} />, fim: true, ativoEm: new RegExp(`^${base}/rotinas(/|$)`) });
-      // Documentos: abas Pedidos e Meus envios (documento.visualizar) e/ou Guias do escritório (entrega.visualizar — Financeiro)
-      if (caps.includes('documento.visualizar') || caps.includes('entrega.visualizar')) cliente.push({ para: `${base}/documentos`, rotulo: 'Documentos', icone: <FileStack className={i} /> });
+      cliente.push({ para: base, rotulo: 'Início', icone: <House className={i} />, fim: true, ativoEm: new RegExp(`^${base}/(rotinas|envios)(/|$)`) });
+      // D524 — Documentos: pagar guias e ver o que a equipe enviou; os pedidos ficam no Início
+      if (caps.includes('entrega.visualizar')) cliente.push({ para: `${base}/documentos`, rotulo: 'Documentos', icone: <FileStack className={i} /> });
       if (caps.includes('calendario.visualizar')) cliente.push({ para: `${base}/calendario`, rotulo: 'Calendário', icone: <CalendarDays className={i} /> });
     }
     secoes.push({ itens: cliente });
@@ -220,26 +243,48 @@ export function Layout() {
       key={item.para}
       to={item.para}
       end={item.fim}
+      title={item.atencao ? `${item.rotulo}: ${item.atencao.texto}` : item.rotulo}
       className={({ isActive }) =>
-        cx(
-          'relative flex min-w-0 items-center gap-3 rounded-md px-3 py-1.5 text-sm font-medium',
-          isActive || item.ativoEm?.test(local.pathname)
-            ? 'bg-menu-ativo text-sobre-menu-ativo before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-menu-marca'
-            : 'text-sobre-menu hover:bg-menu-hover',
-        )
+        cx('item-menu', (isActive || item.ativoEm?.test(local.pathname)) && 'ativo')
       }
     >
-      <span className="shrink-0">{item.icone}</span>
-      <span className="min-w-0">{item.rotulo}</span>
-      {item.emBreve && <span className="ml-auto shrink-0 rounded-sm px-1.5 py-0.5 whitespace-nowrap text-xs font-medium ring-1 ring-current ring-inset">Em breve</span>}
+      <span className="icone-menu shrink-0">{item.icone}</span>
+      <span className={cx('rotulo-menu min-w-0', item.atencao && 'flex-1')}>{item.rotulo}</span>
+      {item.atencao && (
+        <span className="contador-menu -mr-1.5 -ml-2 flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-perigo-solido px-1 text-[11px] font-semibold text-sobre-destaque" data-testid="atencao-no-menu" aria-hidden>
+          {item.atencao.n > 99 ? '99+' : item.atencao.n}
+        </span>
+      )}
+      {item.emBreve && <span className="rotulo-menu ml-auto shrink-0 rounded-full px-2 py-0.5 whitespace-nowrap text-xs font-medium ring-1 ring-current ring-inset">Em breve</span>}
     </NavLink>
   );
 
+  const perfilEmpresa = !interno && empresaAtual ? empresaAtual.perfis.map((p) => ROTULO_PERFIL_EXTERNO[p as PerfilExterno] ?? p).join(', ') : '';
+  const perfilVisivel = interno ? (perfilInterno ? ROTULO_PERFIL_CURTO[perfilInterno as PerfilInterno] : '') : perfilEmpresa;
+  const primeiroNome = (sessao?.usuario.nome ?? '').trim().split(/\s+/)[0] ?? '';
+
+  // D523 — quem está usando, no pé do menu: as iniciais e o nome levam a Meu perfil; ao lado, Sair
+  const cartaoDoUsuario = (
+    <div className="cartao-usuario mt-1.5">
+      <NavLink to="/perfil" title="Meu perfil" aria-label="Meu perfil" className={({ isActive }) => cx('flex min-w-0 flex-1 items-center gap-2.5 rounded-[10px] p-1 hover:bg-menu-hover', isActive && 'bg-menu-ativo')} data-testid="menu-usuario">
+        <span className="avatar-menu" aria-hidden>
+          {iniciais(sessao?.usuario.nome ?? '')}
+        </span>
+        <span className="rotulo-menu min-w-0">
+          <span className="block truncate text-[0.8125rem] leading-4 font-medium text-sobre-menu-ativo">{primeiroNome}</span>
+          {perfilVisivel && <span className="block truncate text-xs leading-4 text-sobre-menu-apoio">{perfilVisivel}</span>}
+        </span>
+      </NavLink>
+      <button type="button" onClick={() => sair(interno ? ROTA_LOGIN.EQUIPE : ROTA_LOGIN.CLIENTE)} className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] text-sobre-menu hover:bg-menu-hover hover:text-sobre-menu-ativo" aria-label="Sair" title="Sair" data-testid="menu-sair">
+        <LogOut className={i} />
+      </button>
+    </div>
+  );
   const botaoSair = (
     <button
       type="button"
       onClick={() => sair(interno ? ROTA_LOGIN.EQUIPE : ROTA_LOGIN.CLIENTE)}
-      className="flex items-center gap-3 rounded-md px-3 py-1.5 text-sm font-medium text-sobre-menu hover:bg-menu-hover"
+      className="item-menu"
       data-testid="menu-sair"
     >
       <LogOut className={i} /> Sair
@@ -258,11 +303,12 @@ export function Layout() {
           type="button"
           onClick={() => setEmBreveAberto(!aberto)}
           aria-expanded={aberto}
-          className="flex items-center gap-3 rounded-md px-3 py-1.5 text-left text-sm font-medium text-sobre-menu hover:bg-menu-hover"
+          className="item-menu"
+          title="Em breve"
           data-testid="menu-em-breve"
         >
           <ChevronDown className={cx(i, 'shrink-0 transition-transform', !aberto && '-rotate-90')} aria-hidden />
-          Em breve ({emBreve.length})
+          <span className="rotulo-menu">Em breve ({emBreve.length})</span>
         </button>
         {aberto && emBreve.map(link)}
       </>
@@ -270,20 +316,29 @@ export function Layout() {
   };
 
   // Rolagem própria do menu (altura da tela): rola até o último item e não "empurra" a página quando chega ao fim
-  const montarMenu = (lista: SecaoMenu[], antesDeSair?: ReactNode) => (
+  const montarMenu = (lista: SecaoMenu[], antesDeSair?: ReactNode, cartaoNoPe = true) => (
     <nav className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain p-3" aria-label="Menu principal" data-testid="menu-principal">
       {lista
         .filter((s) => s.itens.length > 0)
         .map((s, n) => (
-          <div key={s.titulo ?? `secao-${n}`} className={cx('flex flex-col gap-0.5', n > 0 && 'mt-3 border-t border-menu-borda pt-3')} data-testid="menu-secao">
-            {s.titulo && <p className="px-3 pb-1 text-xs font-semibold text-menu-marca">{s.titulo}</p>}
+          <div key={s.titulo ?? `secao-${n}`} className={cx('relative flex flex-col gap-0.5', n > 0 && 'mt-4', n > 0 && (!s.titulo || recolhido) && 'border-t border-menu-borda pt-3')} data-testid="menu-secao">
+            {s.titulo && <p className="titulo-secao-menu">{s.titulo}</p>}
             {itensDaSecao(s)}
           </div>
         ))}
-      <div className="mt-auto flex flex-col gap-0.5 border-t border-menu-borda pt-3" data-testid="menu-conta">
-        {conta.map(link)}
-        {antesDeSair}
-        {botaoSair}
+      <div className={cx('mt-auto flex flex-col gap-0.5 border-t border-menu-borda pt-3', cartaoNoPe && 'pe-do-menu')} data-testid="menu-conta">
+        {cartaoNoPe ? (
+          <>
+            {conta.filter((x) => x.para !== '/perfil').map(link)}
+            {cartaoDoUsuario}
+          </>
+        ) : (
+          <>
+            {conta.map(link)}
+            {antesDeSair}
+            {botaoSair}
+          </>
+        )}
       </div>
     </nav>
   );
@@ -294,10 +349,11 @@ export function Layout() {
     perfilInterno === 'GESTOR'
       ? ['/interno/gestao', '/interno/empresas', '/interno/calendario', '/interno/indicadores']
       : perfilInterno === 'FISCAL'
-        ? ['/interno/minha-carteira', '/interno/painel', '/interno/importar']
+        ? ['/interno/minha-carteira', '/interno/conferencia', '/interno/documentos', '/interno/calendario']
         : perfilInterno === 'SUPERVISOR'
-          ? ['/interno/minha-carteira', '/interno/painel', '/interno/gestao']
-          : ['/interno/gestao', '/interno/painel', '/interno/empresas'];
+          ? ['/interno/minha-carteira', '/interno/gestao', '/interno/documentos', '/interno/calendario']
+          : ['/interno/gestao', '/interno/painel', '/interno/documentos', '/interno/empresas'];
+  const algumPedeAtencao = secoes.some((s) => s.itens.some((x) => x.atencao));
   const menuDaFolha = interno
     ? montarMenu(
         secoes.map((s) => ({ ...s, itens: s.itens.filter((x) => !NA_BARRA.includes(x.para)) })),
@@ -305,6 +361,7 @@ export function Layout() {
         <div className="-mx-3 my-2 border-y border-menu-borda">
           <OpcoesTema />
         </div>,
+        false,
       )
     : menu;
 
@@ -325,17 +382,19 @@ export function Layout() {
     </>
   );
 
-  const perfilEmpresa = !interno && empresaAtual ? empresaAtual.perfis.map((p) => ROTULO_PERFIL_EXTERNO[p as PerfilExterno] ?? p).join(', ') : '';
-  const perfilVisivel = interno ? (perfilInterno ? ROTULO_PERFIL_CURTO[perfilInterno as PerfilInterno] : '') : perfilEmpresa;
-  const primeiroNome = (sessao?.usuario.nome ?? '').trim().split(/\s+/)[0] ?? '';
 
   return (
     // data-area: ajustes visuais só da área de gestão (index.css, D300); data-equipe: o celular da equipe toda (D341)
     <div className="com-barra-inferior min-h-screen lg:flex" data-area={gestao ? 'gestao' : undefined} data-equipe={interno ? '' : undefined}>
       {/* Menu lateral — desktop: coluna fixa da altura da tela; o menu rola sozinho e a página rola sozinha */}
-      <div className="area-menu hidden w-60 shrink-0 lg:block">
+      <div className={cx('area-menu hidden shrink-0 lg:block', recolhido ? 'menu-recolhido w-19' : 'w-68')}>
         <aside className="sticky top-0 flex h-dvh flex-col" data-testid="menu-lateral">
-          <Marca interno={interno} />
+          <div className={cx('flex items-center', recolhido ? 'flex-col gap-1 pt-3' : 'justify-between pr-3')}>
+            <Marca interno={interno} simbolo={recolhido} />
+            <button type="button" onClick={alternarMenu} className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] text-sobre-menu hover:bg-menu-hover hover:text-sobre-menu-ativo" aria-label={recolhido ? 'Abrir o menu lateral' : 'Recolher o menu lateral'} title={recolhido ? 'Abrir o menu' : 'Recolher o menu'} aria-expanded={!recolhido} data-testid="recolher-menu">
+              {recolhido ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
+            </button>
+          </div>
           {menu}
         </aside>
       </div>
@@ -367,25 +426,35 @@ export function Layout() {
       </Gaveta>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className={cx('sticky top-0 z-30 flex items-center gap-2 border-b border-borda bg-barra px-3 sm:px-5', celularDaEquipe ? 'topo-celular' : 'h-14')}>
-          <button type="button" onClick={() => setMenuAberto(true)} className="hidden shrink-0 items-center justify-center rounded-md p-2 text-texto-secundario hover:bg-superficie-elevada md:inline-flex lg:hidden" aria-label="Abrir menu" aria-expanded={menuAberto} aria-haspopup="dialog" data-testid="abrir-menu">
-            <Menu className="h-5 w-5" />
+        <header className={cx('topo-app sticky top-0 z-30 flex items-center gap-2 border-b border-borda bg-barra px-4 sm:px-6 lg:px-8', celularDaEquipe ? 'topo-celular' : 'h-(--altura-topo)')}>
+          <button type="button" onClick={() => setMenuAberto(true)} className="hidden shrink-0 items-center justify-center rounded-md p-2 text-texto-secundario hover:bg-superficie-elevada md:inline-flex lg:hidden" title={algumPedeAtencao ? 'Há itens que pedem atenção' : undefined} aria-label="Abrir menu" aria-expanded={menuAberto} aria-haspopup="dialog" data-testid="abrir-menu">
+            <span className="relative">
+              <Menu className="h-5 w-5" />
+              {algumPedeAtencao && <PontoDeAtencao />}
+            </span>
           </button>
           {/* Logo no cabeçalho quando o menu lateral está recolhido */}
           {/* D336 / D341 — celular da equipe: o CabecalhoPagina põe aqui o "voltar" e o título; a logo só aparece se não houver título */}
           {celularDaEquipe && <div ref={setTopo} className="titulo-do-topo flex min-w-0 flex-1 items-center gap-1" data-testid="titulo-do-topo" />}
-          <Link to={interno ? '/interno' : '/'} className="logo-do-topo inline-flex shrink-0 items-center lg:hidden">
-            <LogoGCF tamanho="pequeno" className="p-0.5" />
+          <Link to={interno ? '/interno' : '/'} className="logo-do-topo inline-flex min-w-0 shrink-0 items-center gap-2.5 lg:hidden">
+            <MarcaGCF simbolo className="h-8" />
+            {(interno || empresas.length === 0) && (
+              <span className="min-w-0 leading-tight">
+                <span className="block font-display text-[0.9375rem] leading-4 font-medium text-texto">{NOME_SISTEMA}</span>
+                <span className="block text-xs leading-4 text-texto-terciario">{interno ? 'Equipe GCF' : 'Conceito Fiscal'}</span>
+              </span>
+            )}
           </Link>
+          {interno && <p className="hidden text-[0.8125rem] text-texto-secundario first-letter:uppercase lg:block">{new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}</p>}
           {!interno && empresas.length > 0 && <SeletorEmpresa empresas={empresas} atual={empresaAtual} />}
-          <div className="ml-auto flex min-w-0 items-center gap-1">
+          <div className="ml-auto flex min-w-0 items-center gap-1 md:gap-2">
             {/* Tema claro/escuro: no celular fica no "Menu" da barra inferior */}
             <SeletorTema className="hidden md:block" />
             <SinoNotificacoes empresaId={interno ? null : (empresaAtual?.id ?? null)} destacarNaTela={!interno} />
             {/* Quem está usando e com qual perfil (ex.: "Gabriela · Gestor(a)", "Bruno · Fiscal") */}
             <Link
               to="/perfil"
-              className={cx('min-w-0 items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-texto hover:bg-superficie-elevada', interno ? 'flex' : 'hidden sm:flex')}
+              className={cx('min-w-0 items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-texto hover:bg-superficie-elevada lg:hidden', interno ? 'flex' : 'hidden sm:flex')}
               aria-label={`Meu perfil — ${sessao?.usuario.nome ?? ''}${perfilVisivel ? `, ${perfilVisivel}` : ''}`}
               data-testid="cabecalho-usuario"
             >
@@ -405,7 +474,7 @@ export function Layout() {
             </Link>
           </div>
         </header>
-        <main className="mx-auto w-full max-w-7xl min-w-0 flex-1 px-3 py-5 sm:px-6">
+        <main className="mx-auto w-full max-w-[82.5rem] min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-7">
           {/* Telas carregadas sob demanda: o menu e o cabeçalho continuam à mostra */}
           {!interno && sessao?.usuario.emailConfirmado === false && <AvisoConfirmarEmail />}
           {interno && tem('sistema.saude') && <AvisoEnvioEmails />}
@@ -420,9 +489,8 @@ export function Layout() {
         {/* Notificações não lidas ao entrar. Equipe: uma vez por sessão. Cliente (D257): só as da empresa aberta, e a
             janela não fecha — cada uma precisa ser aberta (o "Sair" fica dentro dela) */}
         {interno ? <AvisosAoEntrar cliente={false} empresaId={null} /> : <AvisosObrigatoriosCliente empresaId={empresaAtual?.id ?? null} />}
-        <BarraInferior interno={interno} perfilInterno={perfilInterno} empresaId={interno ? null : (empresaAtual?.id ?? null)} menuAberto={folhaAberta} abrirMenu={() => setFolhaAberta(true)} />
+        <BarraInferior pendencias={pendencias} interno={interno} perfilInterno={perfilInterno} empresaId={interno ? null : (empresaAtual?.id ?? null)} menuAberto={folhaAberta} atencaoNoMenu={secoes.some((s) => s.itens.some((x) => x.atencao && !NA_BARRA.includes(x.para)))} abrirMenu={() => setFolhaAberta(true)} />
         <footer className="px-6 py-4 text-center text-xs text-texto-terciario">
-          {NOME_SISTEMA} · Grupo Conceito Fiscal ·{' '}
           <Link to="/termos" className="hover:underline">
             Termo de uso e privacidade
           </Link>
@@ -432,14 +500,10 @@ export function Layout() {
   );
 }
 
-function Marca({ interno }: { interno: boolean }) {
+function Marca({ interno, simbolo }: { interno: boolean; simbolo?: boolean }) {
   return (
-    <Link to={interno ? '/interno' : '/'} className="flex min-h-14 items-center gap-3 px-4 py-2">
-      <LogoGCF tamanho="pequeno" className="p-0.5" />
-      <div className="leading-tight">
-        <p className="text-sm font-semibold text-sobre-menu">{NOME_SISTEMA}</p>
-        <p className="text-xs text-sobre-menu">Grupo Conceito Fiscal</p>
-      </div>
+    <Link to={interno ? '/interno' : '/'} className={cx('flex items-center', !simbolo && 'min-h-(--altura-topo) px-4 pt-5 pb-3')} aria-label={`${NOME_SISTEMA} — início`}>
+      {simbolo ? <MarcaGCF simbolo className="h-9" /> : <MarcaGCF fundo="escuro" className="h-11" />}
     </Link>
   );
 }
@@ -472,7 +536,7 @@ function SeletorEmpresa({ empresas, atual }: { empresas: EmpresaAcesso[]; atual:
       <button
         type="button"
         onClick={() => setAberto((a) => !a)}
-        className="flex w-full max-w-md min-w-0 items-center gap-2 rounded-lg border border-borda px-3 py-1.5 text-left text-sm hover:bg-superficie-elevada"
+        className="flex w-full max-w-md min-w-0 items-center gap-2 rounded-md border border-borda bg-superficie px-3 py-1 text-left text-sm hover:bg-superficie-elevada"
         aria-haspopup="listbox"
         aria-expanded={aberto}
       >
@@ -531,7 +595,7 @@ function SinoNotificacoes({ empresaId, destacarNaTela }: { empresaId: string | n
       onClick={() => qc.invalidateQueries({ queryKey: ['notificacoes'] })}
       aria-current={aberto ? 'page' : undefined}
       className={cx(
-        'relative inline-flex items-center justify-center rounded-lg p-2',
+        'botao-topo relative inline-flex items-center justify-center rounded-md p-2',
         aberto ? 'bg-destaque-suave text-destaque ring-1 ring-destaque/30 ring-inset' : 'text-texto-secundario hover:bg-superficie-elevada',
       )}
       aria-label={n > 0 ? `${n} notificações não lidas` : 'Notificações'}

@@ -1,11 +1,13 @@
 import type { Request } from 'express';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
-import { formatarData } from '../../lib/datas';
+import { dataDia, formatarData, somarDias } from '../../lib/datas';
 import { rotuloCompetencia, STATUS_CONCLUIDOS, type CompetenciaRef, type Regime } from '../../../../shared/dominio';
 import { situacaoCompetencia } from '../../../../shared/competencia';
+import { rotinaVigente } from '../../../../shared/documentosApuracao';
 import { filtroAtrasadas } from './atraso';
 import { auditar } from '../auditoria/auditoria.service';
+import { completarCbsIbs } from './tributacao.service';
 import { gerarSolicitacoes, reavaliarRotina } from '../documentos/documentos.service';
 import { linkPedidosDoCliente } from '../documentos/linkDocumentos';
 import { emitir } from '../../lib/eventos';
@@ -14,7 +16,7 @@ import { notificar, usuariosClienteComCapacidade } from '../notificacoes/notific
 // Cálculo das datas em módulo próprio (usado também pelo calendário preventivo, sem ciclo de importação)
 export { aplicaNoMes, calcularDatas } from './datasRotina';
 import { aplicaNoMes, calcularDatas } from './datasRotina';
-import { recalcularDatasRecomendadas } from '../preventivo/preventivo.service';
+import { carregarFeriados, fabricaCalendarios, recalcularDatasRecomendadas } from '../preventivo/preventivo.service';
 
 export interface FiltroAbertura {
   ano: number;
@@ -35,20 +37,19 @@ export async function abrirCompetencia(req: Request | null, f: FiltroAbertura, u
     update: {},
   });
 
+  const daAbertura = { ativa: true, ...(f.regime ? { regime: f.regime } : {}), ...(f.empresaIds?.length ? { id: { in: f.empresaIds } } : {}) };
+  if (rotinaVigente('CBS', f)) await completarCbsIbs(req, daAbertura, usuarioId);
+
   const where: Prisma.RotinaEmpresaWhereInput = {
     ativa: true,
     tipoRotina: { ativo: true },
-    empresa: {
-      ativa: true,
-      ...(f.regime ? { regime: f.regime } : {}),
-      ...(f.empresaIds?.length ? { id: { in: f.empresaIds } } : {}),
-    },
+    empresa: daAbertura,
   };
   const rotinas = await prisma.rotinaEmpresa.findMany({
     where,
     include: {
       tipoRotina: true,
-      empresa: { select: { responsavelFiscalId: true, pedirDocumentosPortal: true } },
+      empresa: { select: { responsavelFiscalId: true, pedirDocumentosPortal: true, uf: true, municipio: true } },
       documentosExigidos: { where: { ativo: true, obrigatorio: true, tipoDocumento: { ativo: true } }, select: { id: true } },
     },
   });
@@ -61,16 +62,21 @@ export async function abrirCompetencia(req: Request | null, f: FiltroAbertura, u
     ).map((r) => r.rotinaEmpresaId),
   );
 
+  // Os prazos ficam até 12 meses depois da competência (limite do catálogo)
+  const primeiroDia = dataDia(f.ano, f.mes, 1);
+  const calendario = fabricaCalendarios(await carregarFeriados(primeiroDia, somarDias(primeiroDia, 430)));
+
   let criadas = 0;
   let foraDaPeriodicidade = 0;
   const criadasIds: string[] = [];
   for (const re of rotinas) {
     if (existentes.has(re.id)) continue;
-    if (!aplicaNoMes(re.tipoRotina.periodicidade, f.mes)) {
+    // D410 — PIS/Cofins acaba em 12/2026; CBS e IBS começam em 01/2027
+    if (!aplicaNoMes(re.tipoRotina.periodicidade, f.mes) || !rotinaVigente(re.tipoRotina.codigo, f)) {
       foraDaPeriodicidade++;
       continue;
     }
-    const datas = calcularDatas(re.tipoRotina, re, f.ano, f.mes);
+    const datas = calcularDatas(re.tipoRotina, re, f.ano, f.mes, calendario(re.empresa));
     // Com documento obrigatório exigido → começa AGUARDANDO_CLIENTE; sem → PROGRAMADO.
     // D263: empresa que não recebe pedidos pelo portal → PROGRAMADO, com os documentos "recebido fora do portal"
     const foraDoPortal = !re.empresa.pedirDocumentosPortal;

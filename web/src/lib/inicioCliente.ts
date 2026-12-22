@@ -19,6 +19,8 @@ export function useDashboardCliente(empresaId: string, competencia?: string, ati
     queryKey: ['cliente', 'dashboard', empresaId, competencia],
     queryFn: () => api.get<Dashboard>(`/cliente/empresas/${empresaId}/dashboard${qs({ competencia })}`),
     enabled: ativa,
+    // D526 — a barra de andamento acompanha a equipe com a tela aberta
+    refetchInterval: 60_000,
   });
 }
 
@@ -41,4 +43,6 @@ export const urlRotinasCliente = (empresaId: string, filtro: FiltroRotinasClient
   `/empresas/${empresaId}/rotinas${qs({ competencia, filtro: filtro === 'todas' ? undefined : filtro })}`;
 export const urlGuiasDocumentos = (empresaId: string) => `/empresas/${empresaId}/documentos?aba=guias`;
 export const urlGuiasParaPagar = (empresaId: string) => `${urlGuiasDocumentos(empresaId)}&filtro=${FILTRO_GUIAS_PARA_PAGAR}`;
+/** D524 — o que o cliente já mandou ao escritório */
+export const urlMeusEnvios = (empresaId: string, competencia?: string | null) => `/empresas/${empresaId}/envios${qs({ competencia })}`;
 export const urlProximosPrazos = (empresaId: string) => `/empresas/${empresaId}/calendario#${ID_PROXIMOS_PRAZOS}`;

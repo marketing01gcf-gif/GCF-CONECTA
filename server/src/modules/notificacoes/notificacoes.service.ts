@@ -143,8 +143,11 @@ export async function usuariosInternosComCapacidade(cap: Capacidade): Promise<st
  */
 export type EscopoNotificacoes = { tipo: 'INTERNO' } | { tipo: 'EXTERNO'; empresaId: string | null; acessiveis: string[] };
 
+/** D522 — as divergências saíram do sistema: os avisos antigos delas continuam guardados, mas não aparecem nem contam. */
+const TIPOS_FORA_DE_USO = ['DIVERGENCIA_CRITICA'];
+
 function filtroEscopo(usuarioId: string, escopo: EscopoNotificacoes): Prisma.NotificacaoWhereInput {
-  if (escopo.tipo === 'INTERNO') return { usuarioId };
+  if (escopo.tipo === 'INTERNO') return { usuarioId, tipo: { notIn: TIPOS_FORA_DE_USO } };
   return { usuarioId, OR: [{ empresaId: null }, ...(escopo.empresaId ? [{ empresaId: escopo.empresaId }] : [])] };
 }
 

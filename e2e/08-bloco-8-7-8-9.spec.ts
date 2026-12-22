@@ -24,7 +24,7 @@ test.describe.serial('Bloco 8.7 + 8.9 — GCF Conecta, vocabulário do documento
     await page.goto('/login');
     await expect(page).toHaveTitle('GCF Conecta');
     await expect(page.getByText('GCF Conecta', { exact: true })).toBeVisible();
-    await expect(page.getByText('Acompanhamento fiscal do Grupo Conceito Fiscal')).toBeVisible();
+    await expect(page.getByText('As rotinas fiscais da empresa em um só lugar.')).toBeVisible();
     await expect(page.getByText(/Portal de Acompanhamento Fiscal|Portal Fiscal/)).toHaveCount(0);
     await print(page, '100-login-gcf-conecta');
 
@@ -35,8 +35,8 @@ test.describe.serial('Bloco 8.7 + 8.9 — GCF Conecta, vocabulário do documento
 
   test('administrador: marca no menu, itens "Em breve" e as telas de Parcelamentos e Monitor de consistência', async ({ page }) => {
     await entrar(page, 'admin@gcf.local');
-    await expect(page.getByText('GCF Conecta', { exact: true }).first()).toBeVisible();
-    await expect(page.locator('footer')).toContainText('GCF Conecta · Grupo Conceito Fiscal');
+    await expect(page.getByRole('link', { name: 'GCF Conecta — início' }).filter({ visible: true })).toHaveCount(1);
+    await expect(page.locator('footer')).toContainText('Termo de uso e privacidade');
     await expect(page).toHaveTitle(/GCF Conecta$/);
 
     // D299: os módulos que ainda não existem ficam recolhidos em "Em breve (N)"
@@ -84,7 +84,7 @@ test.describe.serial('Bloco 8.7 + 8.9 — GCF Conecta, vocabulário do documento
     const alerta = page.getByTestId('alerta-preferencia');
     await expect(alerta).toContainText('Prazo personalizado da empresa');
     await expect(alerta).toContainText(api.alertaPreferencia);
-    await expect(page.getByText(/^Documento: (Não localizado|Em conferência|Identificado|Divergente)/).first()).toBeVisible();
+    await expect(page.getByText(/^Documento: (Não localizado|Em conferência|Identificado|Não confere)/).first()).toBeVisible();
     await print(page, '103-fiscal1-alerta-preferencia');
   });
 

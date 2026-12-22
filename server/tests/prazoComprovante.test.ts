@@ -108,12 +108,12 @@ describe('D356 — prazo do comprovante', () => {
   it('o cliente vê até quando enviar o comprovante, e "Comprovante atrasado" só depois do prazo', async () => {
     const recente = await guiasDoCliente(u.renata, ids.alfa, rotinas.alfaRec);
     const prazo = (dias: number) => somarDias(agora, dias).toISOString();
-    // O último dia ainda vale
-    expect(recente.get('No último dia')).toMatchObject({ prazoComprovante: prazo(0), comprovanteAtrasado: false });
+    // D520 — a que venceu sem pagamento saiu da página do cliente
+    for (const t of ['No último dia', 'Perto do fim', 'Substituída']) expect(recente.has(t), t).toBe(false);
     expect(recente.get('A vencer')).toMatchObject({ prazoComprovante: prazo(3 + DIAS_PRAZO_COMPROVANTE), comprovanteAtrasado: false });
-    for (const t of ['Sem vencimento', 'Com comprovante', 'Verificada', 'Substituída', 'Sem controle']) expect(recente.get(t), t).toMatchObject({ prazoComprovante: null, comprovanteAtrasado: false });
+    for (const t of ['Sem vencimento', 'Com comprovante', 'Verificada', 'Sem controle']) expect(recente.get(t), t).toMatchObject({ prazoComprovante: null, comprovanteAtrasado: false });
     const anterior = await guiasDoCliente(u.fabio, ids.alfa, rotinas.alfaAnt);
-    expect(anterior.get('Atrasada')).toMatchObject({ prazoComprovante: prazo(-1), comprovanteAtrasado: true });
+    expect(anterior.has('Atrasada')).toBe(false);
     expect(anterior.get('Informada sem comprovante')).toMatchObject({ prazoComprovante: prazo(DIAS_PRAZO_COMPROVANTE - 10), comprovanteAtrasado: true });
     // Outra empresa: 404, como sempre
     expect((await u.beto.get(`/api/cliente/empresas/${ids.alfa}/rotinas/${rotinas.alfaAnt}`)).status).toBe(404);
@@ -138,15 +138,12 @@ describe('D356 — prazo do comprovante', () => {
     expect((await painel(u.bruno, 'competencia=todas')).resumo.comprovantesAtrasados).toBe(1);
   });
 
-  it('Minhas atividades e Gestão contam o mesmo que o Painel lista', async () => {
-    const daAna = (await u.ana.get('/api/interno/minha-carteira')).body.comprovantesAtrasados;
-    expect(daAna.total).toBe(1);
-    expect(daAna.itens).toHaveLength(1);
-    expect(daAna.itens[0]).toMatchObject({ id: rotinas.alfaAnt, empresa: { razaoSocial: 'Empresa Alfa' }, guias: ['Informada sem comprovante', 'Atrasada'], prazo: somarDias(agora, DIAS_PRAZO_COMPROVANTE - 10).toISOString() });
+  it('a Gestão conta o mesmo que o Painel lista', async () => {
     for (const [q, esperado] of [['', 2], [`responsavelId=${ids.ana}`, 1], [`responsavelId=${ids.bruno}`, 1]] as const) {
       const { operacao } = (await u.gestor.get(`/api/interno/visao-geral?${q}`)).body;
       expect(operacao.cartoes.comprovantesAtrasados, q).toBe(esperado);
       expect(operacao.comprovantesAtrasados, q).toHaveLength(esperado);
+      if (q.endsWith(ids.ana)) expect(operacao.comprovantesAtrasados[0]).toMatchObject({ id: rotinas.alfaAnt, empresa: { razaoSocial: 'Empresa Alfa' }, guias: ['Informada sem comprovante', 'Atrasada'], prazo: somarDias(agora, DIAS_PRAZO_COMPROVANTE - 10).toISOString() });
       expect((await painel(u.gestor, `competencia=todas&comprovanteAtrasado=true&${q}`)).total, q).toBe(esperado);
     }
   });

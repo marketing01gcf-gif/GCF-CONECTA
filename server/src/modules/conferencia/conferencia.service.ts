@@ -4,10 +4,10 @@ import { prisma, type Tx } from '../../lib/prisma';
 import { erro } from '../../lib/erros';
 import { normalizarBusca } from '../../lib/texto';
 import { rotuloCompetencia, type MotivoConferencia, type OrigemConferencia } from '../../../../shared/dominio';
+import { tributacaoDaRotina } from '../../../../shared/tiposEntrega';
 import { auditar } from '../auditoria/auditoria.service';
 import { filtroCarteira, filtroResponsavelRotina, podeOperarEmpresa, podeOperarRotina, restritoACarteira } from '../acesso/acesso.service';
 import { recalcularEvidencia } from '../evidencia/evidencia.service';
-import { reavaliarRotinas } from '../divergencias/divergencias.service';
 import { filtroCarteiraRotina } from '../rotinas/painel.service';
 
 /**
@@ -80,8 +80,9 @@ export async function registrarItemConferencia(d: DadosItemConferencia, tx: Tx =
 export type ItemConferenciaDb = Prisma.ItemConferenciaGetPayload<object>;
 
 export interface ExtrasVinculo {
-  /** Documento: tipo e título da entrega criada pelo vínculo */
+  /** Documento: tipo (do cadastro, D507, ou só a natureza) e título da entrega criada pelo vínculo */
   tipo?: string | null;
+  tipoEntregaId?: string | null;
   titulo?: string | null;
 }
 
@@ -143,6 +144,11 @@ export async function filtroItensDaCarteira(usuarioId: string, visualizaTudo: bo
 export async function filtroItensDoResponsavel(responsavelId: string): Promise<Prisma.ItemConferenciaWhereInput> {
   const empresas = await prisma.empresa.findMany({ where: { responsavelFiscalId: responsavelId }, select: { id: true } });
   return { OR: [{ rotinaCompetenciaId: null, empresaId: { in: empresas.map((e) => e.id) } }, { rotinaCompetencia: filtroResponsavelRotina(responsavelId) }] };
+}
+
+/** D517 — quantos itens esperam alguém, no mesmo recorte da lista. */
+export async function contarItensPendentes(usuarioId: string, visualizaTudo: boolean) {
+  return prisma.itemConferencia.count({ where: { AND: [{ status: 'PENDENTE' }, visualizaTudo ? {} : await filtroItensDaCarteira(usuarioId, visualizaTudo)] } });
 }
 
 export async function listarConferencia(usuarioId: string, visualizaTudo: boolean, f: FiltrosConferencia) {
@@ -220,11 +226,18 @@ export async function opcoesVinculo(empresaId: string, competencia?: { ano: numb
         somenteCarteiraDe ? filtroCarteiraRotina(somenteCarteiraDe) : {},
       ],
     },
-    select: { id: true, status: true, competencia: true, tipoRotina: { select: { nome: true, ordem: true } }, rotinaEmpresa: { select: { descricao: true } } },
+    select: { id: true, status: true, competencia: true, empresa: { select: { regime: true } }, tipoRotina: { select: { codigo: true, nome: true, ordem: true } }, rotinaEmpresa: { select: { descricao: true } } },
     orderBy: [{ competencia: { ano: 'desc' } }, { competencia: { mes: 'desc' } }, { tipoRotina: { ordem: 'asc' } }],
     take: 100,
   });
-  return rotinas.map((r) => ({ id: r.id, status: r.status, competencia: rotuloCompetencia(r.competencia), nome: r.rotinaEmpresa.descricao ? `${r.tipoRotina.nome} — ${r.rotinaEmpresa.descricao}` : r.tipoRotina.nome }));
+  return rotinas.map((r) => ({
+    id: r.id,
+    status: r.status,
+    competencia: rotuloCompetencia(r.competencia),
+    nome: r.rotinaEmpresa.descricao ? `${r.tipoRotina.nome} — ${r.rotinaEmpresa.descricao}` : r.tipoRotina.nome,
+    /** D507 — qual lista de "Tipos de entrega" vale para a rotina */
+    tributacao: tributacaoDaRotina({ codigoRotina: r.tipoRotina.codigo, regime: r.empresa.regime }),
+  }));
 }
 
 // ─────────── Ações ───────────
@@ -268,10 +281,9 @@ async function concluir(req: Request | null, id: string, status: 'VINCULADO' | '
     data: { status, resolucao, resolvidoEm: new Date(), resolvidoPorId: req?.auth?.usuario.id ?? null, ...(rotinaCompetenciaId ? { rotinaCompetenciaId } : {}) },
   });
   if (r.count === 0) throw erro.conflito('O item foi alterado por outra pessoa. Atualize a página.');
-  // O item deixou de estar pendente: a evidência e as divergências das rotinas envolvidas mudam
+  // O item deixou de estar pendente: a evidência das rotinas envolvidas muda
   const rotinas = [...new Set([antes?.rotinaCompetenciaId, rotinaCompetenciaId].filter((x): x is string => !!x))];
   for (const rotinaId of rotinas) await prisma.$transaction((tx) => recalcularEvidencia(tx, rotinaId));
-  await reavaliarRotinas(rotinas);
 }
 
 export async function descartarItem(req: Request, id: string, motivo: string) {

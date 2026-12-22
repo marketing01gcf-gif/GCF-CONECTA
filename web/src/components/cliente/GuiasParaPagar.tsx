@@ -1,30 +1,24 @@
 import { Link } from 'react-router-dom';
-import { FileWarning, Wallet } from 'lucide-react';
+import { Wallet } from 'lucide-react';
 import { guiasParaPagar } from '@shared/inicioCliente';
 import { formatarData, formatarMoeda } from '../../lib/formato';
 import { urlRotinaCliente } from '../../lib/inicioCliente';
 import type { Dashboard } from '../../lib/tiposRotinas';
-import { Cartao, cx, EstadoVazio } from '../ui';
-import { ArquivosEntregaCliente, PagamentoGuiaCliente } from '../pagamentos';
+import { Cartao, EstadoVazio } from '../ui';
+import { ArquivosEntregaCliente, GuiasVencidasCliente, PagamentoGuiaCliente } from '../pagamentos';
 
 /**
- * Guias de TODAS as competências sem pagamento informado, vencidas primeiro, com ver/baixar, informar pagamento, pedir
- * nova guia e o motivo da recusa. A mesma lista e o mesmo número do cartão "Guias para pagar" do Início.
+ * Guias de TODAS as competências sem pagamento informado, com ver/baixar, informar pagamento e o motivo da
+ * recusa. Em cima, o aviso das que venceram e esperam a nova (D520). A mesma lista e o mesmo número do cartão "Guias para pagar" do Início.
  */
 export function GuiasParaPagar({ empresaId, painel }: { empresaId: string; painel: Dashboard }) {
-  const { guias, total, vencidas } = guiasParaPagar(painel);
+  const { guias, total } = guiasParaPagar(painel);
   return (
-    <div data-testid="guias-para-pagar">
+    <div className="space-y-4" data-testid="guias-para-pagar">
+      <GuiasVencidasCliente empresaId={empresaId} guias={painel.guiasVencidas} />
       <Cartao
         titulo={
-          <h2 className="titulo-secao flex flex-wrap items-center gap-x-2 gap-y-1">
-            Guias para pagar ({total})
-            {vencidas > 0 && (
-              <span className="inline-flex items-center gap-1 text-sm font-medium text-perigo" data-testid="guias-vencidas">
-                <FileWarning className="h-4 w-4" aria-hidden /> {vencidas} {vencidas === 1 ? 'vencida' : 'vencidas'}
-              </span>
-            )}
-          </h2>
+          <h2 className="titulo-secao">Guias para pagar ({total})</h2>
         }
       >
         {total === 0 ? (
@@ -34,7 +28,7 @@ export function GuiasParaPagar({ empresaId, painel }: { empresaId: string; paine
             <p className="mb-3 text-sm text-texto-secundario">De todas as competências. Depois de pagar, informe o pagamento na guia.</p>
             <ul className="space-y-2">
               {guias.map((g) => (
-                <li key={g.id} className={cx('rounded-xl border bg-superficie p-3 shadow-xs', g.vencida ? 'border-perigo-borda' : 'border-atencao-borda')} data-testid="guia-pendente">
+                <li key={g.id} className="rounded-xl border border-atencao-borda bg-superficie p-3 shadow-xs" data-testid="guia-pendente">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="font-medium text-texto">{g.titulo}</p>
@@ -44,7 +38,7 @@ export function GuiasParaPagar({ empresaId, painel }: { empresaId: string; paine
                     </div>
                     <div className="text-sm max-sm:basis-full sm:text-right">
                       {g.valorCentavos !== null && <p className="font-semibold text-texto">{formatarMoeda(g.valorCentavos)}</p>}
-                      {g.vencimento && <p className={cx('text-xs', g.vencida ? 'font-medium text-perigo' : 'text-texto-secundario')}>Vencimento {formatarData(g.vencimento)}</p>}
+                      {g.vencimento && <p className="text-xs text-texto-secundario">Vencimento {formatarData(g.vencimento)}</p>}
                     </div>
                   </div>
                   <div className="mt-1 flex flex-wrap gap-1">

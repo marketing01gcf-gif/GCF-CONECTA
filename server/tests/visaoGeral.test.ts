@@ -34,7 +34,6 @@ describe('Bloco 7 — indicadores do processo (função pura)', () => {
         guia({ substituidaEm: dia('2026-12-05'), visualizadaEm: dia('2026-12-04') }), // substituída: só conta no tempo
         guia({ tipo: 'RECIBO', controlePagamento: false, vencimento: null, publicadoEm: dia('2026-12-01'), disponibilizadaEm: dia('2026-12-02') }),
       ],
-      [],
       dia('2026-12-15'),
     );
     expect(r.guiasComPagamentoDevido).toBe(3);
@@ -49,7 +48,7 @@ describe('Bloco 7 — indicadores do processo (função pura)', () => {
     expect(r.tempoMedioIdentificacaoDisponibilizacaoDias).toBeCloseTo(11 / 6);
   });
 
-  it('evidência, data recomendada (regra geral × preferência) e divergências por tipo', () => {
+  it('evidência e data recomendada (regra geral × preferência)', () => {
     const r = indicadoresDoProcesso(
       [
         { evidencia: 'IDENTIFICADA', disponibilizadoEm: dia('2026-12-05'), dataRecomendada: dia('2026-12-10'), dataRecomendadaOrigem: 'PREFERENCIA', recomendadaNaoAtendidaEm: null },
@@ -58,11 +57,6 @@ describe('Bloco 7 — indicadores do processo (função pura)', () => {
         { evidencia: 'NAO_LOCALIZADA', disponibilizadoEm: null, dataRecomendada: dia('2026-12-10'), dataRecomendadaOrigem: 'REGRA_GERAL', recomendadaNaoAtendidaEm: null },
       ],
       [],
-      [
-        { tipo: 'ENTREGA_ATRASADA', status: 'ABERTA', _count: { _all: 2 } },
-        { tipo: 'ENTREGA_ATRASADA', status: 'RESOLVIDA', _count: { _all: 1 } },
-        { tipo: 'CONCLUIDO_SEM_EVIDENCIA', status: 'RESOLVIDA', _count: { _all: 3 } },
-      ],
       dia('2026-12-15'),
     );
     expect(r.taxaEvidenciaIdentificada).toBeCloseTo(0.75);
@@ -72,8 +66,6 @@ describe('Bloco 7 — indicadores do processo (função pura)', () => {
     expect(r.percentualRecomendadaAtendida).toBeCloseTo(1 / 3);
     expect(r.rotinasComPreferencia).toBe(2);
     expect(r.preferenciasNaoAtendidas).toBe(1);
-    expect(r.divergenciasTotal).toBe(6);
-    expect(r.divergenciasPorTipo).toEqual({ ENTREGA_ATRASADA: { abertas: 2, resolvidas: 1 }, CONCLUIDO_SEM_EVIDENCIA: { abertas: 0, resolvidas: 3 } });
   });
 });
 
@@ -148,11 +140,7 @@ describe('Bloco 7 — visão geral (operação e gestão) e painel do cliente', 
     // Alfa: guia vencida ontem sem informação de pagamento; Beta: pagamento informado (a conferir); Gama: no prazo
     await prisma.entrega.update({ where: { id: ids.guiaAlfa }, data: { vencimento: somarDias(agora, -1) } });
     await prisma.entrega.update({ where: { id: ids.guiaBeta }, data: { pagamentoStatus: 'INFORMADO', pagamentoInformadoEm: new Date(), visualizadaEm: new Date() } });
-    // Divergência crítica na Gama (carteira do Bruno)
     const gama = await prisma.rotinaCompetencia.findUniqueOrThrow({ where: { id: ids.dasGama } });
-    await prisma.divergencia.create({
-      data: { rotinaCompetenciaId: gama.id, empresaId: ids.gama, competenciaId: gama.competenciaId, tipo: 'DOCUMENTO_INCOMPATIVEL', gravidade: 'CRITICA', mensagem: 'Teste', chaveAberta: `teste:${gama.id}` },
-    });
     // Pedido de nova guia da Gama (cliente do Bruno)
     await prisma.pedidoCliente.create({ data: { tipo: 'NOVA_GUIA', empresaId: ids.gama, rotinaCompetenciaId: gama.id, entregaId: ids.guiaGama, mensagem: 'Preciso de uma nova guia', chaveAberta: `NOVA_GUIA:${ids.guiaGama}` } });
     // Alfa: vencimento fiscal em 10 dias (entra nos próximos prazos do cliente)
@@ -167,7 +155,6 @@ describe('Bloco 7 — visão geral (operação e gestão) e painel do cliente', 
     expect(v.gestao).toBeNull();
     const c = v.operacao.cartoes;
     expect(c.empresas).toBe(2); // Alfa e Beta (a inativa não conta)
-    expect(c.divergencias.CRITICA).toBe(0);
     expect(c.solicitacoesClientes.novasGuias).toBe(0);
     expect(c.pagamentos).toEqual({ aConferir: 1, vencidosSemPagamento: 1, pendentesNoPrazo: 0 });
     expect(v.operacao.pedidos).toEqual([]);
@@ -183,7 +170,6 @@ describe('Bloco 7 — visão geral (operação e gestão) e painel do cliente', 
 
     const b = await visao(bruno, '&minhaCarteira=true');
     expect(b.operacao.cartoes.empresas).toBe(1);
-    expect(b.operacao.cartoes.divergencias.CRITICA).toBe(1);
     expect(b.operacao.cartoes.solicitacoesClientes.novasGuias).toBe(1);
     expect(b.operacao.pedidos[0]).toMatchObject({ mensagem: 'Preciso de uma nova guia', guia: 'DAS Gama', empresa: { razaoSocial: 'Empresa Gama' } });
     expect(b.operacao.cartoes.pagamentos).toEqual({ aConferir: 0, vencidosSemPagamento: 0, pendentesNoPrazo: 1 });
@@ -198,22 +184,16 @@ describe('Bloco 7 — visão geral (operação e gestão) e painel do cliente', 
     };
     const a = await carteira(ana);
     expect(a.empresas).toBe(2); // Alfa e Beta (a inativa não conta)
-    expect(a.pagamentosAConferir.total).toBe(1);
-    expect(a.pagamentosAConferir.itens[0]).toMatchObject({ titulo: 'DAS Beta', empresa: { razaoSocial: 'Empresa Beta' } });
-    // Divergências só da carteira (a crítica da Gama é do Bruno); a guia vencida da Alfa pode abrir uma automática
-    expect(a.divergencias.porGravidade.CRITICA).toBe(0);
-    for (const d of a.divergencias.itens) expect(['Empresa Alfa', 'Empresa Beta']).toContain(d.empresa.razaoSocial);
-    expect(a.pedidosNovaGuia.total).toBe(0);
+    // D520 — a da Alfa venceu sem pagamento e volta para o reenvio
+    expect(a.guiasVencidas.total).toBe(1);
+    expect(a.guiasVencidas.itens[0]).toMatchObject({ titulo: 'DAS Alfa', empresa: { razaoSocial: 'Empresa Alfa' }, rotina: { id: ids.dasAlfa } });
+    expect(a.comprovantesParaBaixa.total).toBe(0); // a da Beta foi informada sem comprovante
     expect(JSON.stringify(a)).not.toContain('Empresa Gama');
 
     const b = await carteira(bruno);
     expect(b.empresas).toBe(1);
-    expect(b.divergencias.porGravidade.CRITICA).toBe(1);
-    // Críticas primeiro
-    expect(b.divergencias.itens[0]).toMatchObject({ gravidade: 'CRITICA', empresa: { razaoSocial: 'Empresa Gama' }, rotina: { id: ids.dasGama } });
-    expect(b.pedidosNovaGuia.total).toBe(1);
-    expect(b.pedidosNovaGuia.itens[0]).toMatchObject({ mensagem: 'Preciso de uma nova guia', guia: 'DAS Gama', empresa: { razaoSocial: 'Empresa Gama' } });
-    expect(b.pagamentosAConferir.total).toBe(0);
+    expect(b.guiasVencidas.total).toBe(0);
+    expect(b.comprovantesParaBaixa.total).toBe(0);
     expect(JSON.stringify(b)).not.toMatch(/Empresa Alfa|Empresa Beta/);
 
     // Guia aguardando conferência entra em "Guias para conferir" só para o responsável
@@ -252,7 +232,6 @@ describe('Bloco 7 — visão geral (operação e gestão) e painel do cliente', 
       const v = await visao(c);
       expect(v.operacao.escopo).toBe('ESCRITORIO');
       expect(v.operacao.cartoes.empresas).toBe(3);
-      expect(v.operacao.cartoes.divergencias.CRITICA).toBe(1);
       expect(v.gestao).not.toBeNull();
     }
     const minha = await visao(admin, '&minhaCarteira=true');
@@ -268,16 +247,13 @@ describe('Bloco 7 — visão geral (operação e gestão) e painel do cliente', 
     expect(g.visaoGeral.concluidas).toBe((porStatus.DISPONIVEL ?? 0) + (porStatus.RECEBIMENTO_CONFIRMADO ?? 0));
     // Cada empresa entra uma vez, pela situação mais grave
     expect(Object.values(g.empresasPorSituacao).reduce((s: number, n) => s + (n as number), 0)).toBe(3);
-    expect(g.empresasPorSituacao.DIVERGENCIA_CRITICA).toBe(1);
-    expect(g.divergencias.porGravidade.CRITICA).toBe(1);
-    expect(g.divergencias.porTipo.DOCUMENTO_INCOMPATIVEL).toBe(1);
     expect(g.inadimplencia).toMatchObject({ guias: 1, empresas: 1, valorCentavos: 15000 });
     expect(g.inadimplencia.porEmpresa[0]).toMatchObject({ razaoSocial: 'Empresa Alfa', guias: 1 });
 
     const carga = Object.fromEntries(g.cargaPorFiscal.map((l: { usuario: { nome: string } | null }) => [l.usuario?.nome ?? '—', l]));
-    // Só empresas ativas; a divergência da Ana é a automática "pagamento não informado" da guia vencida da Alfa
-    expect(carga.Ana).toMatchObject({ empresas: 2, rotinas: 2, divergenciasAbertas: 1 });
-    expect(carga.Bruno).toMatchObject({ empresas: 1, rotinas: 1, divergenciasAbertas: 1 });
+    // Só empresas ativas
+    expect(carga.Ana).toMatchObject({ empresas: 2, rotinas: 2 });
+    expect(carga.Bruno).toMatchObject({ empresas: 1, rotinas: 1 });
     expect(g.gruposDivididos).toEqual([expect.objectContaining({ nome: 'Grupo Dividido', empresas: 2, excecoes: 1 })]);
   });
 
@@ -301,7 +277,7 @@ describe('Bloco 7 — visão geral (operação e gestão) e painel do cliente', 
     expect((await respAlfa.get('/api/interno/visao-geral')).status).toBe(403);
   });
 
-  it('indicadores do processo na competência (pagamento, visualização, evidência e divergências)', async () => {
+  it('indicadores do processo na competência (pagamento, visualização, evidência)', async () => {
     const r = await gestor.get(`/api/interno/indicadores?competencia=${competencia}`);
     expect(r.status).toBe(200);
     const a = r.body.atual;
@@ -314,18 +290,17 @@ describe('Bloco 7 — visão geral (operação e gestão) e painel do cliente', 
     const identificadas = await prisma.rotinaCompetencia.count({ where: { competencia: { ano: comp.ano, mes: comp.mes }, evidencia: 'IDENTIFICADA' } });
     expect(a.evidenciasIdentificadas).toBe(identificadas);
     expect(a.taxaEvidenciaIdentificada).toBeCloseTo(identificadas / a.rotinas);
-    expect(a.divergenciasPorTipo.DOCUMENTO_INCOMPATIVEL).toEqual({ abertas: 1, resolvidas: 0 });
     expect(a.tempoMedioIdentificacaoDisponibilizacaoDias).not.toBeNull();
     expect(r.body.serie.at(-1)).toMatchObject({ percentualVisualizacao: a.percentualVisualizacao });
-    expect(r.body.serie.at(-1).divergenciasPorTipo).toBeUndefined();
   });
 
   it('painel do cliente: documentos recentes, próximos prazos, pendências e solicitações — só da própria empresa e sem dados internos', async () => {
     const d = await respAlfa.get(`/api/cliente/empresas/${ids.alfa}/dashboard`);
     expect(d.status).toBe(200);
     const p = d.body.painel;
-    expect(p.documentosRecentes.map((x: { titulo: string }) => x.titulo)).toEqual(['DAS Alfa']);
-    expect(p.documentosRecentes[0]).toMatchObject({ tipo: 'GUIA', visualizada: false, rotina: { id: ids.dasAlfa } });
+    // D520 — a guia venceu ontem sem pagamento: saiu dos recentes e fica só o aviso
+    expect(p.documentosRecentes).toEqual([]);
+    expect(d.body.guiasVencidas).toEqual([expect.objectContaining({ id: ids.guiaAlfa, titulo: 'DAS Alfa', podeInformar: true })]);
     const pendentes = await prisma.solicitacaoDocumento.count({ where: { empresaId: ids.alfa, status: 'PENDENTE' } });
     expect(p.pendencias).toEqual({ documentosPendentes: pendentes, complementosSolicitados: 0, competencia: pendentes > 0 ? competencia : null });
     // Próximos prazos: só o que a equipe pediu ou publicou — o vencimento automático do DAS não aparece
@@ -359,7 +334,7 @@ describe('Bloco 7 — visão geral (operação e gestão) e painel do cliente', 
     expect(adm.pendencias).not.toBeNull();
 
     const fin = (await finAlfa.get(`/api/cliente/empresas/${ids.alfa}/dashboard`)).body.painel;
-    expect(fin.documentosRecentes).toHaveLength(1);
+    expect(fin.documentosRecentes).toEqual([]);
     expect(fin.pendencias).toBeNull();
     expect(fin.solicitacoes.enviosAvulsos).toEqual([]);
     expect(fin.prazos.some((x: { tipo: string }) => x.tipo === 'PRAZO_DOCUMENTOS')).toBe(false);

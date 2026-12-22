@@ -93,10 +93,10 @@ test.describe.serial('Cliente confirma a leitura; a equipe vê "Lido pelo client
     expect(page.url()).toBe(endereco);
     await print(page, '321-cliente-janela-flutuante-texto-completo');
 
-    // "Li e estou ciente": confirmada; o aviso tem link, então aparece "Ir para a Central de documentos"
+    // "Li e estou ciente": confirmada; o aviso tem link, então aparece "Ver o que foi pedido" (D524)
     await janela.getByTestId('aviso-confirmar').click();
     await expect(janela).toContainText('Leitura confirmada.');
-    await expect(janela.getByTestId('aviso-ir-para')).toHaveText('Ir para a Central de documentos');
+    await expect(janela.getByTestId('aviso-ir-para')).toHaveText('Ver o que foi pedido');
     await expect(janela.getByTestId('aviso-voltar')).toHaveText(/^(Voltar à lista|Continuar)$/);
     await print(page, '322-cliente-leitura-confirmada');
 

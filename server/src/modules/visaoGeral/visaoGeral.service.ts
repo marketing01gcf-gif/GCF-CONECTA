@@ -5,7 +5,7 @@ import { chaveCompetencia, rotuloCompetencia, STATUS_CONCLUIDOS } from '../../..
 import { etapaReal } from '../../../../shared/etapa';
 import { filtroCarteira, filtroResponsavelRotina } from '../acesso/acesso.service';
 import { obterConfig } from '../config/config.service';
-import { filtroCarteiraRotina, filtroDivergenciaCritica, filtroParaConferir, filtroProntoParaEnvio } from '../rotinas/painel.service';
+import { filtroCarteiraRotina, filtroParaConferir, filtroProntoParaEnvio } from '../rotinas/painel.service';
 import { competenciaMaisRecente } from '../rotinas/competencias.service';
 import { filtroAtrasadas, motivoAtraso } from '../rotinas/atraso';
 import { filtroProximasDaRecomendada } from '../preventivo/preventivo.service';
@@ -16,17 +16,16 @@ import { empresasComAlerta, mesesParaAlerta } from '../movimento/semMovimento.se
 import { filtroItensDaCarteira, filtroItensDoResponsavel } from '../conferencia/conferencia.service';
 
 /**
- * Bloco 7 — visão geral (painéis que refletem o processo real: evidência, entrega, pagamento e divergência).
+ * Bloco 7 — visão geral (painéis que refletem o processo real: evidência, entrega e pagamento).
  *
  * - `operacao`: o dia a dia do Fiscal (na carteira dele) — também visto pelo Administrador/Gestor
  *   (do escritório todo, ou da própria carteira com `minhaCarteira`).
  *   Os cartões ligados à rotina seguem a COMPETÊNCIA selecionada (iguais aos do painel, para os números baterem);
- *   divergências, pagamentos, pedidos, envios avulsos e conferência valem para todas as competências.
+ *   pagamentos, pedidos, envios avulsos e conferência valem para todas as competências.
  * - `gestao`: somente para quem tem `indicadores.visualizar` (Administrador e Gestor) — sempre o escritório todo.
  */
 
 const PENDENTES = ['PROGRAMADO', 'AGUARDANDO_CLIENTE', 'DOCUMENTOS_EM_ANALISE', 'EM_ANDAMENTO'];
-const GRAVIDADES = ['CRITICA', 'ATENCAO', 'INFORMATIVA'] as const;
 
 const nomeRotina = (r: { tipoRotina: { nome: string }; rotinaEmpresa: { descricao: string | null } }) =>
   r.rotinaEmpresa.descricao ? `${r.tipoRotina.nome} — ${r.rotinaEmpresa.descricao}` : r.tipoRotina.nome;
@@ -57,7 +56,6 @@ export async function visaoGeral(usuarioId: string, caps: { visualizaTudo: boole
     apuracoesPendentes,
     documentoNaoLocalizado,
     prontosParaEnvio,
-    divergenciasPorGravidade,
     proximasDaRecomendada,
     listaProximas,
     pedidosAbertos,
@@ -75,7 +73,6 @@ export async function visaoGeral(usuarioId: string, caps: { visualizaTudo: boole
     prisma.rotinaCompetencia.count({ where: { AND: [daCompetencia, { status: { in: PENDENTES } }] } }),
     prisma.rotinaCompetencia.count({ where: { AND: [daCompetencia, { evidencia: 'NAO_LOCALIZADA' }] } }),
     prisma.rotinaCompetencia.count({ where: { AND: [daCompetencia, filtroProntoParaEnvio()] } }),
-    prisma.divergencia.groupBy({ by: ['gravidade'], where: { status: 'ABERTA', rotinaCompetencia: escopoRotina }, _count: { _all: true } }),
     prisma.rotinaCompetencia.count({ where: { AND: [escopoRotina, proximas] } }),
     prisma.rotinaCompetencia.findMany({
       where: { AND: [escopoRotina, proximas] },
@@ -157,7 +154,6 @@ export async function visaoGeral(usuarioId: string, caps: { visualizaTudo: boole
       apuracoesPendentes,
       documentoNaoLocalizado,
       prontosParaEnvio,
-      divergencias: Object.fromEntries(GRAVIDADES.map((g) => [g, divergenciasPorGravidade.find((d) => d.gravidade === g)?._count._all ?? 0])) as Record<(typeof GRAVIDADES)[number], number>,
       proximasDaRecomendada,
       solicitacoesClientes: { novasGuias: pedidos.length, enviosAvulsos },
       pagamentos: { aConferir, vencidosSemPagamento: vencidasSemPagamento, pendentesNoPrazo },
@@ -166,9 +162,8 @@ export async function visaoGeral(usuarioId: string, caps: { visualizaTudo: boole
       /** D356 — em rotinas de todas as competências, como o Painel lista com `?competencia=todas&comprovanteAtrasado=true` */
       comprovantesAtrasados: comprovantes.total,
       /**
-       * D339 / D355 — os mesmos dois cartões contados em ROTINAS de todas as competências, como o Painel lista com
-       * `?competencia=todas&divergenciaCritica=true`
-       * e `?paraConferir=true` (o cartão da Gestora abre essa lista; o número bate com o total). O que a lista não mostra
+       * D339 / D355 — o mesmo cartão "Para conferir" contado em ROTINAS de todas as competências, como o Painel lista com
+       * `?competencia=todas&paraConferir=true` (o cartão da Gestora abre essa lista; o número bate com o total). O que a lista não mostra
        * vai à parte: rotinas de outras competências e documentos da Conferência ainda sem rotina. Só na visão do escritório.
        */
       rotinasNoPainel,
@@ -200,17 +195,16 @@ export async function visaoGeral(usuarioId: string, caps: { visualizaTudo: boole
   return { operacao, gestao: caps.gestao ? await painelGestao(dataHoje, competencia, f.responsavelId) : null };
 }
 
-/** D339 / D355 — rotinas com divergência crítica e para conferir, em todas as competências: o total da lista do Painel. */
+/** D339 / D355 — rotinas para conferir, em todas as competências: o total da lista do Painel. */
 async function contarRotinasNoPainel(escopoRotina: Prisma.RotinaCompetenciaWhereInput, responsavelId?: string) {
   const contar = (filtro: Prisma.RotinaCompetenciaWhereInput) => prisma.rotinaCompetencia.count({ where: { AND: [escopoRotina, filtro] } });
   // Documento da Conferência sem rotina: com um responsável, conta o das empresas dele (a regra da tela, D317)
   const empresas = responsavelId ? (await prisma.empresa.findMany({ where: { responsavelFiscalId: responsavelId }, select: { id: true } })).map((e) => e.id) : null;
-  const [divergenciaCritica, paraConferir, documentosSemRotina] = await Promise.all([
-    contar(filtroDivergenciaCritica()),
+  const [paraConferir, documentosSemRotina] = await Promise.all([
     contar(filtroParaConferir()),
     prisma.itemConferencia.count({ where: { status: 'PENDENTE', rotinaCompetenciaId: null, ...(empresas ? { empresaId: { in: empresas } } : {}) } }),
   ]);
-  return { divergenciaCritica, paraConferir, documentosSemRotina };
+  return { paraConferir, documentosSemRotina };
 }
 
 async function contarConferencia(usuarioId: string, carteira: boolean, visualizaTudo: boolean, responsavelId?: string) {
@@ -222,7 +216,7 @@ async function contarConferencia(usuarioId: string, carteira: boolean, visualiza
 
 // ─────────── Administrador / Gestor ───────────
 
-const SITUACOES_EMPRESA = ['ATRASADA', 'DIVERGENCIA_CRITICA', 'AGUARDANDO_CLIENTE', 'EM_ANDAMENTO', 'CONCLUIDA'] as const;
+const SITUACOES_EMPRESA = ['ATRASADA', 'AGUARDANDO_CLIENTE', 'EM_ANDAMENTO', 'CONCLUIDA'] as const;
 type SituacaoEmpresa = (typeof SITUACOES_EMPRESA)[number];
 
 async function painelGestao(dataHoje: Date, competencia: { id: string; ano: number; mes: number } | null, responsavelId?: string) {
@@ -245,11 +239,8 @@ async function painelGestao(dataHoje: Date, competencia: { id: string; ano: numb
       })
     : [];
 
-  const [empresasAtivas, criticasPorEmpresa, divPorGravidade, divPorTipo, atrasadas, atrasadasTotal, atrasadasCliente, guiasVencidas, usuarios, empresasPorFiscal, divergenciasPorRotina, grupos] = await Promise.all([
+  const [empresasAtivas, atrasadas, atrasadasTotal, atrasadasCliente, guiasVencidas, usuarios, empresasPorFiscal, grupos] = await Promise.all([
     prisma.empresa.count({ where: { ativa: true, ...daEmpresa } }),
-    prisma.divergencia.groupBy({ by: ['empresaId'], where: { status: 'ABERTA', gravidade: 'CRITICA', rotinaCompetencia: doEscopo } }),
-    prisma.divergencia.groupBy({ by: ['gravidade'], where: { status: 'ABERTA', rotinaCompetencia: doEscopo }, _count: { _all: true } }),
-    prisma.divergencia.groupBy({ by: ['tipo'], where: { status: 'ABERTA', rotinaCompetencia: doEscopo }, _count: { _all: true } }),
     prisma.rotinaCompetencia.findMany({
       where: { AND: [doEscopo, filtroAtrasadas(undefined, dataHoje)] },
       select: {
@@ -274,18 +265,15 @@ async function painelGestao(dataHoje: Date, competencia: { id: string; ano: numb
     }),
     prisma.usuario.findMany({ where: { tipo: 'INTERNO', status: 'ATIVO' }, select: { id: true, nome: true, perfilInterno: true }, orderBy: { nome: 'asc' } }),
     prisma.empresa.groupBy({ by: ['responsavelFiscalId'], where: { ativa: true, ...daEmpresa }, _count: { _all: true } }),
-    prisma.divergencia.findMany({ where: { status: 'ABERTA', rotinaCompetencia: doEscopo }, select: { rotinaCompetencia: { select: { responsavelId: true, empresa: { select: { responsavelFiscalId: true } } } } } }),
     resumoGrupos({ divididos: true }),
   ]);
 
   // Situação de cada empresa na competência (a mais grave vale)
-  const criticas = new Set(criticasPorEmpresa.map((c) => c.empresaId));
   const porEmpresa = new Map<string, SituacaoEmpresa>();
   const ordem = (s: SituacaoEmpresa) => SITUACOES_EMPRESA.indexOf(s);
   for (const r of rotinasComp) {
     let s: SituacaoEmpresa = (STATUS_CONCLUIDOS as readonly string[]).includes(r.status) ? 'CONCLUIDA' : r.status === 'AGUARDANDO_CLIENTE' ? 'AGUARDANDO_CLIENTE' : 'EM_ANDAMENTO';
     if (motivoAtraso(r, dataHoje)) s = 'ATRASADA';
-    else if (criticas.has(r.empresaId) && ordem(s) > ordem('DIVERGENCIA_CRITICA')) s = 'DIVERGENCIA_CRITICA';
     const atual = porEmpresa.get(r.empresaId);
     if (!atual || ordem(s) < ordem(atual)) porEmpresa.set(r.empresaId, s);
   }
@@ -303,8 +291,8 @@ async function painelGestao(dataHoje: Date, competencia: { id: string; ano: numb
   }
 
   // Carga por fiscal: responsável efetivo da rotina = responsável da rotina ou, sem ele, o da empresa
-  type Carga = { empresas: number; rotinas: number; pendentes: number; atrasadas: number; etapaDocumentoPronto: number; divergenciasAbertas: number };
-  const vazia = (): Carga => ({ empresas: 0, rotinas: 0, pendentes: 0, atrasadas: 0, etapaDocumentoPronto: 0, divergenciasAbertas: 0 });
+  type Carga = { empresas: number; rotinas: number; pendentes: number; atrasadas: number; etapaDocumentoPronto: number };
+  const vazia = (): Carga => ({ empresas: 0, rotinas: 0, pendentes: 0, atrasadas: 0, etapaDocumentoPronto: 0 });
   const carga = new Map<string, Carga>();
   const de = (id: string | null) => {
     const k = id ?? '__sem__';
@@ -319,11 +307,10 @@ async function painelGestao(dataHoje: Date, competencia: { id: string; ano: numb
     if (motivoAtraso(r, dataHoje)) c.atrasadas++;
     if (etapaReal({ status: r.status, entregas: r.entregas.map(paraEtapa) }) === 'DOCUMENTO_PRONTO') c.etapaDocumentoPronto++;
   }
-  for (const d of divergenciasPorRotina) de(d.rotinaCompetencia.responsavelId ?? d.rotinaCompetencia.empresa.responsavelFiscalId).divergenciasAbertas++;
   const nomes = new Map(usuarios.map((u) => [u.id, u]));
   const cargaPorFiscal = [...carga.entries()]
     .map(([id, c]) => ({ usuario: id === '__sem__' ? null : { id, nome: nomes.get(id)?.nome ?? 'Usuário inativo', perfil: nomes.get(id)?.perfilInterno ?? null }, ...c }))
-    .filter((l) => l.empresas + l.rotinas + l.divergenciasAbertas > 0)
+    .filter((l) => l.empresas + l.rotinas > 0)
     .sort((a, b) => (a.usuario ? 0 : 1) - (b.usuario ? 0 : 1) || b.pendentes - a.pendentes || b.empresas - a.empresas);
 
   const concluidas = rotinasComp.filter((r) => (STATUS_CONCLUIDOS as readonly string[]).includes(r.status)).length;
@@ -338,10 +325,6 @@ async function painelGestao(dataHoje: Date, competencia: { id: string; ano: numb
       aguardandoCliente: rotinasComp.filter((r) => r.status === 'AGUARDANDO_CLIENTE').length,
     },
     empresasPorSituacao,
-    divergencias: {
-      porGravidade: Object.fromEntries(GRAVIDADES.map((g) => [g, divPorGravidade.find((d) => d.gravidade === g)?._count._all ?? 0])),
-      porTipo: Object.fromEntries(divPorTipo.map((d) => [d.tipo, d._count._all])),
-    },
     entregasAtrasadas: {
       total: atrasadasTotal,
       cliente: atrasadasCliente,
