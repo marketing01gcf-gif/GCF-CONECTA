@@ -14,7 +14,7 @@ import { carregarRotinaInterna, exigirOperacao } from '../rotinas/execucao.servi
 import { recalcularEvidencia } from '../evidencia/evidencia.service';
 import { emitir } from '../../lib/eventos';
 import { substituirGuia, validarGuiaSubstituivel } from '../pagamentos/pagamentos.service';
-import { filtroNaoRecolhida } from '../pagamentos/pagamentos.regras';
+import { filtroNaoRecolhida, motivoGuiaJaVencida } from '../pagamentos/pagamentos.regras';
 import { exigirCnpjDaEmpresa } from '../isolamento/cnpjDocumento';
 import { MENSAGEM_GUIA_COM_PAGAMENTO, guiaComPagamento } from '../../../../shared/guias';
 import { comTrava, JANELA_DUPLICIDADE_MS } from '../../lib/trava';
@@ -108,6 +108,9 @@ async function publicarEntregaSemTrava(req: Request, rotinaId: string, pedido: D
     arquivos.map((a) => ({ nome: a.nomeOriginal, conteudo: a.conteudo, extensao: a.extensao })),
     { acao: pronta ? 'entrega.preparada' : 'entrega.publicada', rotinaId: rc.id },
   );
+  // D527 — guardar para depois pode; publicar, só com a guia que o cliente vai ver
+  const jaVencida = pronta ? null : motivoGuiaJaVencida({ tipo: dados.tipo, vencimento: dados.vencimento ?? null, controlePagamento: true });
+  if (jaVencida) throw erro.regra(jaVencida, 'NOVO_VENCIMENTO');
   await exigirPublicacaoNaoRepetida(rotinaId, dados, arquivos);
   const usuarioId = req.auth!.usuario.id;
   const agora = new Date();
@@ -273,6 +276,11 @@ export async function disponibilizarEntregas(
       }
       if (e.sugestaoPendente && !opcoes.confirmarSugestoes) {
         ignorar(e, 'Confirme o valor e o vencimento sugeridos pela leitura do documento.');
+        return false;
+      }
+      const jaVencida = motivoGuiaJaVencida(e);
+      if (jaVencida) {
+        ignorar(e, jaVencida, 'NOVO_VENCIMENTO');
         return false;
       }
       return true;

@@ -1,5 +1,5 @@
 import type { Prisma } from '@prisma/client';
-import { hoje, somarDias } from '../../lib/datas';
+import { formatarData, hoje, somarDias } from '../../lib/datas';
 import { MENSAGEM_GUIA_VENCIDA } from '../../../../shared/dominio';
 import type { EntregaParaEtapa } from '../../../../shared/etapa';
 import { comprovanteAtrasado, DIAS_PRAZO_COMPROVANTE, esperaComprovante, PAGAMENTO_SEM_COMPROVANTE, prazoDoComprovante, type GuiaParaComprovante } from '../../../../shared/guias';
@@ -24,6 +24,13 @@ export function guiaVencida(e: Pick<GuiaParaRegras, 'tipo' | 'vencimento' | 'con
  * vencimento. O cliente só pode enviar o comprovante, se já pagou; aí ela volta a aparecer, como paga.
  */
 export const guiaRecolhida = (e: Omit<GuiaParaRegras, 'substituidaEm'>, dataHoje: Date = hoje()) => e.pagamentoStatus === 'NAO_INFORMADO' && guiaVencida(e, dataHoje);
+
+/**
+ * D527 — por que esta guia não pode ser publicada agora (null: pode). Publicada já vencida, ela não apareceria para o cliente
+ * (D520), e a equipe veria "o cliente foi notificado".
+ */
+export const motivoGuiaJaVencida = (e: Pick<GuiaParaRegras, 'tipo' | 'vencimento' | 'controlePagamento'>, dataHoje: Date = hoje()): string | null =>
+  guiaVencida(e, dataHoje) ? `Esta guia venceu em ${formatarData(e.vencimento)}: o cliente não a veria. Informe um vencimento de hoje em diante ou anexe a guia atualizada.` : null;
 
 /** D520 — as recolhidas que ainda esperam a guia nova, em filtro do banco. */
 export const filtroGuiaParaReenviar = (dataHoje: Date = hoje()): Prisma.EntregaWhereInput => ({ ...GUIA_SEM_COMPROVANTE, pagamentoStatus: 'NAO_INFORMADO', vencimento: { lt: dataHoje } });

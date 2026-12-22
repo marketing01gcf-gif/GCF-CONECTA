@@ -122,11 +122,13 @@ export function ModalPublicar({
   const [escolhaSubstituir, setEscolhaSubstituir] = useState<string | null | undefined>(reenviar?.id);
   const substitui = escolhaSubstituir !== undefined ? escolhaSubstituir : guiaASubstituirPadrao(guiasQuePodemSerTrocadas(guiasValidas, tipo?.nome));
   const vencida = ehGuia ? guiasValidas.find((g) => g.id === substitui && g.vencida) : undefined;
-  // Só a guia tem valor e vencimento. Sem ler a data, vale a da rotina, à vista para conferir; a guia reenviada tem a data dela (D520)
+  // Só a guia tem valor e vencimento. Sem ler a data, vale a da rotina, à vista para conferir — se ainda não passou (D527);
+  // a guia reenviada tem a data dela (D520)
+  const vencimentoDaRotina = rotina.vencimentoFiscal?.slice(0, 10) ?? '';
+  const rotinaVencida = !!vencimentoDaRotina && vencimentoDaRotina < hojeIso();
   const valor = f.valor ?? (ehGuia && lido.valorCentavos !== null ? (lido.valorCentavos / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : '');
-  const vencimento = f.vencimento ?? (ehGuia ? (lido.vencimento ?? (vencida ? '' : (rotina.vencimentoFiscal?.slice(0, 10) ?? ''))) : '');
+  const vencimento = f.vencimento ?? (ehGuia ? (lido.vencimento ?? (vencida || rotinaVencida ? '' : vencimentoDaRotina)) : '');
   const vencimentoPassado = ehGuia && !!vencimento && vencimento < hojeIso();
-  const faltaVencimentoNovo = !!vencida && (!vencimento || vencimentoPassado);
   const pronto = arquivos.length > 0 && !leitura.isPending && !cadastro.isLoading;
   const pedir = {
     tipo: alterar || !sugerido,
@@ -140,6 +142,9 @@ export function ModalPublicar({
   const antesDaGuia = faltaGuia && entregando !== 'GUIA';
   const [guardarEscolhido, setGuardar] = useState<boolean | null>(null);
   const guardar = guardarEscolhido ?? antesDaGuia;
+  // D527 — guia vencida não aparece para o cliente: publicar exige data de hoje em diante; guardar para depois, não
+  const exigeVencimento = !!vencida || (ehGuia && rotinaVencida && !guardar);
+  const faltaVencimentoNovo = (exigeVencimento && !vencimento) || (vencimentoPassado && (!!vencida || !guardar));
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   const toast = useToast();
@@ -232,10 +237,10 @@ export function ModalPublicar({
                   rotulo={vencida ? 'Novo vencimento' : 'Vencimento'}
                   type="date"
                   min={vencida ? hojeIso() : undefined}
-                  obrigatorio={!!vencida}
+                  obrigatorio={exigeVencimento}
                   value={vencimento}
                   onChange={(e) => setF({ ...f, vencimento: e.target.value })}
-                  ajuda={vencimentoPassado ? 'Esta data já passou: o cliente não veria a guia.' : undefined}
+                  ajuda={vencimentoPassado ? 'Esta data já passou: o cliente não veria a guia. Informe uma data de hoje em diante ou anexe a guia atualizada.' : exigeVencimento && !vencimento ? 'Informe a data que está na guia, de hoje em diante.' : undefined}
                 />
               )}
             </div>

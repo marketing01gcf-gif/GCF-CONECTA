@@ -96,6 +96,36 @@ describe('Anexar o documento na rotina', () => {
     if (status === 'AGUARDANDO_CLIENTE') expect(passos.find((h) => h.para === 'EM_ANDAMENTO')!.justificativa).toContain('antes de o cliente enviar tudo');
   });
 
+  // D527 — o "hoje" dos testes é 10/12/2026
+  it('guia já vencida não é publicada, e nada muda nem avisa o cliente; a que vence hoje chega e baixa', async () => {
+    await prisma.rotinaCompetencia.update({ where: { id: ids.das }, data: { status: 'EM_ANDAMENTO' } });
+    const tipo = await prisma.tipoDocumentoEntrega.findUniqueOrThrow({ where: { nome: 'Guia DAS' } });
+    const publicar = (vencimento: string, extra: Record<string, string> = {}) =>
+      ana.upload(`/api/interno/rotinas/${ids.das}/entregas`, { nome: 'guia.pdf', conteudo: das({ numeroDocumento: vencimento }) }, { tipoEntregaId: tipo.id, titulo: `DAS que vence em ${vencimento}`, vencimento, ...extra });
+    const antes = [await prisma.entrega.count(), await prisma.arquivo.count(), await prisma.notificacao.count()];
+    const vencida = await publicar('2026-12-09');
+    expect(vencida.status).toBe(422);
+    expect(vencida.body).toMatchObject({ codigo: 'NOVO_VENCIMENTO', erro: expect.stringContaining('venceu em 09/12/2026') });
+    expect([await prisma.entrega.count(), await prisma.arquivo.count(), await prisma.notificacao.count()]).toEqual(antes);
+    expect((await prisma.rotinaCompetencia.findUniqueOrThrow({ where: { id: ids.das } })).status).toBe('EM_ANDAMENTO');
+
+    // Guardar para depois pode; publicar a guardada, sozinha ou em lote, só com a data nova
+    const guardada = await publicar('2026-12-09', { prontaParaEnvio: 'true' });
+    expect(guardada.status).toBe(201);
+    const sozinha = await ana.post(`/api/interno/entregas/${guardada.body.id}/disponibilizar`, { confirmarSugestao: true });
+    expect([sozinha.status, sozinha.body.codigo]).toEqual([422, 'NOVO_VENCIMENTO']);
+    const lote = await ana.post('/api/interno/entregas/disponibilizar', { entregaIds: [guardada.body.id] });
+    expect(lote.body.disponibilizadas).toBe(0);
+    expect(lote.body.ignoradas[0].motivo).toContain('venceu em 09/12/2026');
+    expect((await ana.patch(`/api/interno/entregas/${guardada.body.id}`, { vencimento: '2026-12-10' })).status).toBe(200);
+    expect((await ana.post(`/api/interno/entregas/${guardada.body.id}/disponibilizar`, {})).status).toBe(200);
+
+    const arquivo = await prisma.arquivo.findFirstOrThrow({ where: { entregaId: guardada.body.id } });
+    expect((await cliente.get(`/api/cliente/empresas/${empresa.id}/arquivos/${arquivo.id}`)).status).toBe(200);
+    expect((await cliente.post(`/api/cliente/empresas/${empresa.id}/entregas/${guardada.body.id}/confirmar`, {})).status).toBe(200);
+    expect(await prisma.confirmacaoRecebimento.count({ where: { entregaId: guardada.body.id } })).toBe(1);
+  });
+
   it('publicar o que estava guardado não passa por cima da espera do cliente', async () => {
     await prisma.rotinaCompetencia.update({ where: { id: ids.das }, data: { status: 'AGUARDANDO_CLIENTE' } });
     const tipo = await prisma.tipoDocumentoEntrega.findUniqueOrThrow({ where: { nome: 'Recibo' } });

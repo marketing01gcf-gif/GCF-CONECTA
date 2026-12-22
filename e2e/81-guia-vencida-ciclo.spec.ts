@@ -1,3 +1,4 @@
+import { PrismaClient } from '@prisma/client';
 import { expect, test, type Page } from '@playwright/test';
 import { pdfDemo } from '../prisma/seed-util';
 import { abrirGuiasParaPagar, apiComo, entrar, print } from './apoio';
@@ -26,7 +27,7 @@ async function clienteInforma(page: Page, botao: () => Promise<void>, comprovant
 }
 
 test('a guia vencida sai da página do cliente e fica só o aviso, também no celular', async ({ page }) => {
-  // A guia já nasce vencida: o relógio do e2e é fixo em 10/12/2026
+  // O relógio do e2e é fixo em 10/12/2026. Guia vencida não se publica (D527): sai com data boa e o banco diz que venceu ontem
   const ana = await apiComo(ANA);
   const { itens } = (await (await ana.get('/api/interno/painel?competencia=2026-11&busca=Empresa Alfa&porPagina=50')).json()) as { itens: { id: string; empresa: { id: string }; status: string }[] };
   const rotina = itens.find((r) => ['DISPONIVEL', 'RECEBIMENTO_CONFIRMADO', 'EM_ANDAMENTO'].includes(r.status))!;
@@ -35,9 +36,12 @@ test('a guia vencida sai da página do cliente e fica só o aviso, também no ce
   const { csrfToken } = (await (await ana.get('/api/auth/csrf')).json()) as { csrfToken: string };
   const criada = await ana.post(`/api/interno/rotinas/${rotinaId}/entregas`, {
     headers: { 'X-CSRF-Token': csrfToken },
-    multipart: { tipo: 'GUIA', titulo: TITULO, vencimento: '2026-12-09', valorCentavos: '10000', arquivo: pdf('guia-81.pdf') },
+    multipart: { tipo: 'GUIA', titulo: TITULO, vencimento: '2026-12-20', valorCentavos: '10000', arquivo: pdf('guia-81.pdf') },
   });
   expect(criada.status(), await criada.text()).toBe(201);
+  const db = new PrismaClient({ datasources: { db: { url: 'file:./e2e.db' } } });
+  await db.entrega.update({ where: { id: ((await criada.json()) as { id: string }).id }, data: { vencimento: new Date('2026-12-09T00:00:00Z') } });
+  await db.$disconnect();
   await ana.dispose();
 
   await page.setViewportSize({ width: 390, height: 844 });

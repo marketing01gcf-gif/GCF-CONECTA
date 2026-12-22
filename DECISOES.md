@@ -928,3 +928,11 @@ Pedido do T.I., com três imagens, sobre as telas do cliente. As telas da equipe
 | D526 | **O Início do cliente mostra o andamento do mês, ligado ao trabalho da equipe.** Uma barra "Andamento de MM/AAAA", com a porcentagem e uma frase simples ("A apuração ainda não começou", "A equipe está apurando o mês", "Apuração feita, preparando os seus documentos" ou "Concluído"). Sobe quando a equipe marca um passo da empresa em Minhas atividades (D510) e desce se ele for desmarcado: é o mesmo cálculo, passos feitos sobre os que valem para a empresa. Só chega a 100% quando **todos** os documentos do mês estão disponíveis para o cliente e, nesse caso, chega mesmo com passo por marcar. Muda a D510 num ponto: o cliente passa a receber algo do checklist, mas **só** a porcentagem e a frase, nunca os passos, quem fez, quando ou onde foi apurado. Todos os perfis do cliente veem. A tela aberta atualiza a cada minuto. O dado vai no `/dashboard` (`andamento`); sem rota, tabela ou permissão nova | Pedido do T.I. de 21/12/2026; as frases e o que o cliente não vê são nossos |
 
 **Testes.** Roteiros e2e 85 a 87, prints 548 a 556; `server/tests/checklistEmpresas.test.ts`.
+
+## Lote do T.I. de 22/12/2026: envio e recebimento
+
+| Nº | Decisão |
+|---|---|
+| D527 | **Guia já vencida não é publicada.** Erro relatado pelo T.I.: "o envio de documentos não funciona". Do fiscal para o cliente, a causa era o vencimento: quando o PDF não dizia a data, a janela usava a da rotina, mesmo já passada. A guia saía "publicada, o cliente foi notificado", mas o cliente não a via nem baixava (D520). Agora o servidor recusa (422 `NOVO_VENCIMENTO`, com o motivo) nas três formas de publicar: na hora, a que estava guardada (sozinha ou em lote) e a da automação, que continua aguardando conferência. Na janela, a data da rotina só é sugerida se ainda não passou; senão o campo vem vazio e obrigatório. Guia que vence hoje vale. Guardar para publicar depois continua permitido. Do cliente para o fiscal, o caminho foi repetido pelas telas e não falhou: nada mudou na área do cliente. |
+
+**Testes.** `server/tests/anexarDocumento.test.ts` e roteiro e2e 89 (os dois sentidos, do pedido à confirmação), prints 557 a 560.

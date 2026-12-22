@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { CheckCircle2, Circle, Lock, Send } from 'lucide-react';
 import { api, mensagemErro } from '../lib/api';
-import { formatarData, formatarDataHora, formatarMoeda, parseMoeda } from '../lib/formato';
+import { hojeIso, formatarData, formatarDataHora, formatarMoeda, parseMoeda } from '../lib/formato';
 import type { TipoEntrega } from '@shared/dominio';
 import { MENSAGEM_GUIA_COM_PAGAMENTO, guiaComPagamento } from '@shared/guias';
 import { ROTULO_TRIBUTACAO_ENTREGA, nomeTipoEntrega, tiposOferecidos, type TributacaoEntrega } from '@shared/tiposEntrega';
@@ -206,6 +206,8 @@ export function ModalDisponibilizarEntrega({ entrega, tributacao, guiasValidas =
     valor: entrega.valorCentavos !== null ? (entrega.valorCentavos / 100).toFixed(2).replace('.', ',') : '',
     vencimento: entrega.vencimento?.slice(0, 10) ?? '',
   });
+  // D527 — guia vencida não aparece para o cliente
+  const vencimentoPassado = ehGuia && !!f.vencimento && f.vencimento < hojeIso();
   // D345: a sugestão da importação vale só enquanto a guia anterior continua sem pagamento informado
   const [substitui, setSubstitui] = useState<string | null>(guiaASubstituirPadrao(guiasValidas, entrega.substituiEntregaId ?? null));
   const toast = useToast();
@@ -237,7 +239,7 @@ export function ModalDisponibilizarEntrega({ entrega, tributacao, guiasValidas =
           <Botao variante="secundario" onClick={aoFechar}>
             Cancelar
           </Botao>
-          <Botao variante="sucesso" icone={<Send className="h-4 w-4" />} carregando={m.isPending} disabled={f.titulo.trim().length < 2} onClick={() => m.mutate()}>
+          <Botao variante="sucesso" icone={<Send className="h-4 w-4" />} carregando={m.isPending} disabled={f.titulo.trim().length < 2 || vencimentoPassado} onClick={() => m.mutate()}>
             Publicar para o cliente
           </Botao>
         </>
@@ -261,7 +263,13 @@ export function ModalDisponibilizarEntrega({ entrega, tributacao, guiasValidas =
         </CampoSelect>
         <Campo rotulo="Título" value={f.titulo} onChange={(e) => setF({ ...f, titulo: e.target.value })} obrigatorio />
         <Campo rotulo="Valor" inputMode="decimal" placeholder="0,00" value={f.valor} onChange={(e) => setF({ ...f, valor: e.target.value })} ajuda={parseMoeda(f.valor) !== null ? formatarMoeda(parseMoeda(f.valor)) : undefined} />
-        <Campo rotulo="Vencimento" type="date" value={f.vencimento} onChange={(e) => setF({ ...f, vencimento: e.target.value })} />
+        <Campo
+          rotulo="Vencimento"
+          type="date"
+          value={f.vencimento}
+          onChange={(e) => setF({ ...f, vencimento: e.target.value })}
+          ajuda={vencimentoPassado ? 'Esta data já passou: o cliente não veria a guia. Informe uma data de hoje em diante ou publique a guia atualizada.' : undefined}
+        />
         {ehGuia && <OpcaoSubstituirGuia guias={guiasValidas} valor={substitui} aoMudar={setSubstitui} />}
       </div>
     </Modal>
