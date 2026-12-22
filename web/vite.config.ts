@@ -17,7 +17,9 @@ export default defineConfig({
   },
   server: {
     port: 5173,
-    fs: { allow: [path.resolve(raiz, '..')] },
+    // Só o que a tela usa. A pasta do projeto também tem o banco, backups e o .env, e o `dev:rede` abre este servidor para a
+    // rede do escritório: com a raiz liberada, qualquer aparelho do Wi-Fi baixaria esses arquivos por /@fs/.
+    fs: { allow: [raiz, path.resolve(raiz, '../shared'), path.resolve(raiz, '../node_modules')] },
     proxy: {
       '/api': { target: `http://localhost:${porta}`, changeOrigin: false },
     },
