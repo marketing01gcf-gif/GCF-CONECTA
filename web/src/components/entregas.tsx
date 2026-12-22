@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { CheckCircle2, Circle, Lock, Send } from 'lucide-react';
+import { useAuth } from '../auth/AuthContext';
 import { api, mensagemErro } from '../lib/api';
 import { hojeIso, formatarData, formatarDataHora, formatarMoeda, parseMoeda } from '../lib/formato';
 import type { TipoEntrega } from '@shared/dominio';
 import { MENSAGEM_GUIA_COM_PAGAMENTO, guiaComPagamento } from '@shared/guias';
 import { ROTULO_TRIBUTACAO_ENTREGA, nomeTipoEntrega, tiposOferecidos, type TributacaoEntrega } from '@shared/tiposEntrega';
 import { OpcoesTipoEntrega, useTiposEntrega } from './tiposEntrega';
-import { Alerta, Botao, Campo, CampoSelect, Checkbox, Modal, cx, useToast } from './ui';
+import { Alerta, Botao, Campo, CampoSelect, CampoTexto, Checkbox, Modal, cx, useToast } from './ui';
 
 export interface ResultadoDisponibilizacao {
   disponibilizadas: number;
@@ -195,6 +196,34 @@ export function OpcaoSubstituirGuia({ guias, valor, aoMudar }: { guias: GuiaVali
 }
 
 /** Revisão e disponibilização de UMA entrega pronta (confirma a sugestão de valor/vencimento). */
+export const GUIA_VENCIDA_PUBLICADA = 'Guia vencida publicada. O cliente não a vê e não foi avisado.';
+
+/**
+ * D528 — o vencimento informado já passou: o Fiscal não publica; o Supervisor e o Administrador publicam com justificativa.
+ * `campo` é o que a janela mostra; `impede` trava o botão de publicar.
+ */
+export function useGuiaVencida(passou: boolean) {
+  const pode = useAuth().tem('entrega.publicarVencida');
+  const [texto, setTexto] = useState('');
+  const pede = passou && pode;
+  const justificativa = pede ? texto.trim() : '';
+  return {
+    justificativa,
+    impede: passou && justificativa.length < 5,
+    campo: pede && (
+      <CampoTexto
+        rotulo="Justificativa para publicar vencida"
+        value={texto}
+        maxLength={500}
+        onChange={(e) => setTexto(e.target.value)}
+        ajuda="O cliente não vê a guia e não é avisado. O motivo fica na auditoria."
+        obrigatorio
+        data-testid="justificativa-vencida"
+      />
+    ),
+  };
+}
+
 export function ModalDisponibilizarEntrega({ entrega, tributacao, guiasValidas = [], aoFechar, aoConcluir }: { entrega: EntregaPronta; tributacao: TributacaoEntrega; guiasValidas?: GuiaValida[]; aoFechar: () => void; aoConcluir: () => void }) {
   // D507 — os tipos da tributação. O tipo atual que não está na lista (antigo ou inativado) continua como opção
   const tipos = tiposOferecidos(useTiposEntrega().data ?? [], tributacao);
@@ -208,6 +237,7 @@ export function ModalDisponibilizarEntrega({ entrega, tributacao, guiasValidas =
   });
   // D527 — guia vencida não aparece para o cliente
   const vencimentoPassado = ehGuia && !!f.vencimento && f.vencimento < hojeIso();
+  const vencida = useGuiaVencida(vencimentoPassado);
   // D345: a sugestão da importação vale só enquanto a guia anterior continua sem pagamento informado
   const [substitui, setSubstitui] = useState<string | null>(guiaASubstituirPadrao(guiasValidas, entrega.substituiEntregaId ?? null));
   const toast = useToast();
@@ -221,10 +251,10 @@ export function ModalDisponibilizarEntrega({ entrega, tributacao, guiasValidas =
         confirmarSugestao: true,
         substituiEntregaId: ehGuia ? substitui : null,
       });
-      return api.post<ResultadoDisponibilizacao>(`/interno/entregas/${entrega.id}/disponibilizar`, { confirmarSugestao: true });
+      return api.post<ResultadoDisponibilizacao>(`/interno/entregas/${entrega.id}/disponibilizar`, { confirmarSugestao: true, ...(vencida.justificativa ? { justificativa: vencida.justificativa } : {}) });
     },
     onSuccess: () => {
-      toast('sucesso', 'Entrega disponibilizada. O cliente foi notificado.');
+      toast('sucesso', vencimentoPassado ? GUIA_VENCIDA_PUBLICADA : 'Entrega disponibilizada. O cliente foi notificado.');
       aoConcluir();
       aoFechar();
     },
@@ -239,7 +269,7 @@ export function ModalDisponibilizarEntrega({ entrega, tributacao, guiasValidas =
           <Botao variante="secundario" onClick={aoFechar}>
             Cancelar
           </Botao>
-          <Botao variante="sucesso" icone={<Send className="h-4 w-4" />} carregando={m.isPending} disabled={f.titulo.trim().length < 2 || vencimentoPassado} onClick={() => m.mutate()}>
+          <Botao variante="sucesso" icone={<Send className="h-4 w-4" />} carregando={m.isPending} disabled={f.titulo.trim().length < 2 || vencida.impede} onClick={() => m.mutate()}>
             Publicar para o cliente
           </Botao>
         </>
@@ -270,6 +300,7 @@ export function ModalDisponibilizarEntrega({ entrega, tributacao, guiasValidas =
           onChange={(e) => setF({ ...f, vencimento: e.target.value })}
           ajuda={vencimentoPassado ? 'Esta data já passou: o cliente não veria a guia. Informe uma data de hoje em diante ou publique a guia atualizada.' : undefined}
         />
+        {vencida.campo && <div className="sm:col-span-2">{vencida.campo}</div>}
         {ehGuia && <OpcaoSubstituirGuia guias={guiasValidas} valor={substitui} aoMudar={setSubstitui} />}
       </div>
     </Modal>

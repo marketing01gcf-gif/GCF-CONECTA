@@ -48,6 +48,8 @@ export const CAPACIDADES_INTERNAS = [
   'documento.solicitar',
   'arquivo.baixar',
   'entrega.publicar',
+  /** D528 — publicar, com justificativa, uma guia que já venceu: Supervisor e Administrador */
+  'entrega.publicarVencida',
   'entrega.cancelar',
   /** D506 — cadastro "Tipos de entrega" (o que a equipe envia, por tributação): Administrador e Supervisor */
   'entrega.configurarTipos',
@@ -139,6 +141,7 @@ export const CAPACIDADES_POR_PERFIL_INTERNO: Record<PerfilInterno, readonly Capa
   SUPERVISOR: [
     ...OPERACAO_FISCAL,
     'apuracao.desfazer',
+    'entrega.publicarVencida',
     // D522 — importar documentos: o Fiscal não tem mais
     'lote.importar',
     'entrega.configurarTipos',

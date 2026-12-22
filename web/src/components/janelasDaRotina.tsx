@@ -8,7 +8,7 @@ import { formatarData, formatarMoeda, hojeIso, parseMoeda } from '../lib/formato
 import type { DocumentoDaApuracao } from '../lib/tiposRotinas';
 import type { DetalheInterno, Transicao } from '../pages/interno/RotinaExecucao';
 import { AreaUpload, ListaArquivosSelecionados } from './arquivos';
-import { guiaASubstituirPadrao, OpcaoSubstituirGuia, type GuiaValida } from './entregas';
+import { GUIA_VENCIDA_PUBLICADA, guiaASubstituirPadrao, OpcaoSubstituirGuia, useGuiaVencida, type GuiaValida } from './entregas';
 import { OpcoesTipoEntrega, useTiposEntrega } from './tiposEntrega';
 import { Alerta, Botao, Campo, CampoSelect, CampoTexto, Carregando, Checkbox, Modal, useToast } from './ui';
 
@@ -145,6 +145,10 @@ export function ModalPublicar({
   // D527 — guia vencida não aparece para o cliente: publicar exige data de hoje em diante; guardar para depois, não
   const exigeVencimento = !!vencida || (ehGuia && rotinaVencida && !guardar);
   const faltaVencimentoNovo = (exigeVencimento && !vencimento) || (vencimentoPassado && (!!vencida || !guardar));
+  // D528 — quem pode, publica a vencida com justificativa; a que substitui uma guia vencida precisa mesmo da data nova
+  const publicaVencida = vencimentoPassado && !vencida && !guardar;
+  const excecao = useGuiaVencida(publicaVencida);
+  const impedido = publicaVencida ? excecao.impede : faltaVencimentoNovo;
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   const toast = useToast();
@@ -161,10 +165,11 @@ export function ModalPublicar({
       if (centavos !== null) dados.append('valorCentavos', String(centavos));
       if (vencimento) dados.append('vencimento', vencimento);
       if (guardar) dados.append('prontaParaEnvio', 'true');
+      if (excecao.justificativa) dados.append('justificativa', excecao.justificativa);
       if (ehGuia && substitui) dados.append('substituiEntregaId', substitui);
       for (const a of arquivos) dados.append('arquivo', a);
       await api.form(`/interno/rotinas/${rotina.id}/entregas`, dados);
-      toast('sucesso', guardar ? 'Documento guardado. O cliente ainda não vê.' : 'Entrega publicada. O cliente foi notificado.');
+      toast('sucesso', guardar ? 'Documento guardado. O cliente ainda não vê.' : publicaVencida ? GUIA_VENCIDA_PUBLICADA : 'Entrega publicada. O cliente foi notificado.');
       aoConcluir();
       aoFechar();
     } catch (e) {
@@ -185,7 +190,7 @@ export function ModalPublicar({
           <Botao variante="secundario" onClick={aoFechar}>
             Cancelar
           </Botao>
-          <Botao variante="sucesso" icone={<Send className="h-4 w-4" />} carregando={enviando} disabled={!pronto || !tipo || faltaVencimentoNovo || nome.trim().length < 2} onClick={enviar}>
+          <Botao variante="sucesso" icone={<Send className="h-4 w-4" />} carregando={enviando} disabled={!pronto || !tipo || impedido || nome.trim().length < 2} onClick={enviar}>
             {guardar ? 'Guardar para publicar depois' : 'Publicar para o cliente'}
           </Botao>
         </>
@@ -244,6 +249,7 @@ export function ModalPublicar({
                 />
               )}
             </div>
+            {excecao.campo}
             {ehGuia && !reenviar && <OpcaoSubstituirGuia guias={guiasValidas} valor={substitui} aoMudar={setEscolhaSubstituir} />}
             {(alterar || antesDaGuia) && (
               <div>

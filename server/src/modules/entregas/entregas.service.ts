@@ -46,6 +46,15 @@ export const ENTREGA_NOVA_AO_CLIENTE = { ...ENTREGA_VISIVEL_AO_CLIENTE, visualiz
  */
 export const ENTREGA_NAO_CONFIRMADA = { ...ENTREGA_VISIVEL_AO_CLIENTE, substituidaEm: null, confirmacoes: { none: {} } } as const;
 
+/**
+ * D527 e D528 — por que esta guia vencida não pode ser publicada por esta pessoa (null: pode). O Supervisor e o Administrador
+ * publicam com justificativa, que fica na auditoria.
+ */
+function impedimentoGuiaVencida(req: Request | null, e: Parameters<typeof motivoGuiaJaVencida>[0], justificativa?: string | null): string | null {
+  const motivo = motivoGuiaJaVencida(e);
+  return motivo && justificativa && req?.auth?.capacidades.has('entrega.publicarVencida') ? null : motivo;
+}
+
 function nomeRotina(r: { tipoRotina: { nome: string }; rotinaEmpresa: { descricao: string | null } }) {
   return r.rotinaEmpresa.descricao ? `${r.tipoRotina.nome} — ${r.rotinaEmpresa.descricao}` : r.tipoRotina.nome;
 }
@@ -62,8 +71,14 @@ const incluirRotinaNotificacao = {
  * - Padrão (publicação manual): nasce DISPONIBILIZADA — a rotina vai para DISPONIVEL e o cliente é notificado.
  * - `prontaParaEnvio`: fica preparada, sem aparecer ao cliente (o fiscal disponibiliza depois, sozinha ou em lote).
  */
+export interface OpcoesPublicacao {
+  prontaParaEnvio?: boolean;
+  /** D528 — por que publicar uma guia que já venceu */
+  justificativa?: string | null;
+}
+
 /** Publica (ou prepara) uma entrega. Uma de cada vez por rotina: o duplo clique não cria duas (Bloco 9). */
-export async function publicarEntrega(req: Request, rotinaId: string, dados: DadosEntrega, arquivos: ArquivoValidado[], opcoes: { prontaParaEnvio?: boolean } = {}) {
+export async function publicarEntrega(req: Request, rotinaId: string, dados: DadosEntrega, arquivos: ArquivoValidado[], opcoes: OpcoesPublicacao = {}) {
   return comTrava(`entrega:${rotinaId}`, () => publicarEntregaSemTrava(req, rotinaId, dados, arquivos, opcoes));
 }
 
@@ -95,7 +110,7 @@ async function resolverTipo(rotinaId: string, d: Pick<DadosEntrega, 'tipo' | 'ti
   return { tipo: d.tipo, tipoEntregaId: null, tipoNome: null };
 }
 
-async function publicarEntregaSemTrava(req: Request, rotinaId: string, pedido: DadosEntrega, arquivos: ArquivoValidado[], opcoes: { prontaParaEnvio?: boolean } = {}) {
+async function publicarEntregaSemTrava(req: Request, rotinaId: string, pedido: DadosEntrega, arquivos: ArquivoValidado[], opcoes: OpcoesPublicacao = {}) {
   await exigirOperacao(req, rotinaId);
   if (arquivos.length === 0) throw erro.requisicao('Anexe pelo menos um arquivo à entrega.');
   const dados = { ...pedido, ...(await resolverTipo(rotinaId, pedido)) };
@@ -109,8 +124,10 @@ async function publicarEntregaSemTrava(req: Request, rotinaId: string, pedido: D
     { acao: pronta ? 'entrega.preparada' : 'entrega.publicada', rotinaId: rc.id },
   );
   // D527 — guardar para depois pode; publicar, só com a guia que o cliente vai ver
-  const jaVencida = pronta ? null : motivoGuiaJaVencida({ tipo: dados.tipo, vencimento: dados.vencimento ?? null, controlePagamento: true });
-  if (jaVencida) throw erro.regra(jaVencida, 'NOVO_VENCIMENTO');
+  const guia = { tipo: dados.tipo, vencimento: dados.vencimento ?? null, controlePagamento: true };
+  const impedimento = pronta ? null : impedimentoGuiaVencida(req, guia, opcoes.justificativa);
+  if (impedimento) throw erro.regra(impedimento, 'NOVO_VENCIMENTO');
+  const saiVencida = !pronta && !!motivoGuiaJaVencida(guia);
   await exigirPublicacaoNaoRepetida(rotinaId, dados, arquivos);
   const usuarioId = req.auth!.usuario.id;
   const agora = new Date();
@@ -153,7 +170,7 @@ async function publicarEntregaSemTrava(req: Request, rotinaId: string, pedido: D
             entidade: 'Entrega',
             entidadeId: e.id,
             empresaId: rc.empresaId,
-            depois: { ...dados, prontaParaEnvio: pronta, arquivos: arquivos.map((a) => ({ nome: a.nomeOriginal, sha256: a.sha256 })) },
+            depois: { ...dados, prontaParaEnvio: pronta, ...(saiVencida ? { guiaVencida: true, justificativa: opcoes.justificativa } : {}), arquivos: arquivos.map((a) => ({ nome: a.nomeOriginal, sha256: a.sha256 })) },
           },
           tx,
         );
@@ -172,7 +189,8 @@ async function publicarEntregaSemTrava(req: Request, rotinaId: string, pedido: D
     return entrega;
   }
   emitir('entrega.publicada', { entregaId: entrega.id, rotinaId: rc.id, empresaId: rc.empresaId, tipo: dados.tipo, valorCentavos: dados.valorCentavos ?? null });
-  await notificarDisponibilizacao(rc, [{ id: entrega.id, tipo: dados.tipo, titulo: dados.titulo, vencimento: dados.vencimento ?? null }]);
+  // D528 — o cliente não vê guia vencida (D520): avisá-lo levaria a uma página sem ela
+  if (!saiVencida) await notificarDisponibilizacao(rc, [{ id: entrega.id, tipo: dados.tipo, titulo: dados.titulo, vencimento: dados.vencimento ?? null }]);
   return entrega;
 }
 
@@ -236,7 +254,7 @@ export interface ResultadoDisponibilizacao {
 export async function disponibilizarEntregas(
   req: Request | null,
   alvo: { entregaIds?: string[]; rotinaIds?: string[] },
-  opcoes: { confirmarSugestoes?: boolean; automatico?: boolean } = {},
+  opcoes: { confirmarSugestoes?: boolean; automatico?: boolean; justificativa?: string | null } = {},
 ): Promise<ResultadoDisponibilizacao> {
   const candidatas = await prisma.entrega.findMany({
     where: {
@@ -278,9 +296,9 @@ export async function disponibilizarEntregas(
         ignorar(e, 'Confirme o valor e o vencimento sugeridos pela leitura do documento.');
         return false;
       }
-      const jaVencida = motivoGuiaJaVencida(e);
-      if (jaVencida) {
-        ignorar(e, jaVencida, 'NOVO_VENCIMENTO');
+      const impedimento = impedimentoGuiaVencida(req, e, opcoes.justificativa);
+      if (impedimento) {
+        ignorar(e, impedimento, 'NOVO_VENCIMENTO');
         return false;
       }
       return true;
@@ -291,7 +309,7 @@ export async function disponibilizarEntregas(
     // (ou duas pessoas) não disponibiliza, audita nem avisa o cliente duas vezes.
     let efetivas: typeof liberadas = [];
     try {
-      efetivas = await comTrava(`entrega:${rotinaId}`, () => disponibilizarDaRotina(rotinaId, liberadas, usuarioId, req, !!opcoes.automatico));
+      efetivas = await comTrava(`entrega:${rotinaId}`, () => disponibilizarDaRotina(rotinaId, liberadas, usuarioId, req, opcoes));
     } catch (err) {
       if (!(err instanceof AppError)) console.error('[entregas] falha ao disponibilizar', err);
       const motivo = err instanceof AppError ? err.message : 'Falha ao disponibilizar. Tente novamente.';
@@ -302,14 +320,14 @@ export async function disponibilizarEntregas(
     if (efetivas.length === 0) continue;
     resultado.disponibilizadas += efetivas.length;
     for (const e of efetivas) emitir('entrega.disponibilizada', { entregaId: e.id, rotinaId, empresaId: e.empresaId, tipo: e.tipo, automatico: !!opcoes.automatico });
-    await notificarDisponibilizacao(rc, efetivas);
+    await notificarDisponibilizacao(rc, efetivas.filter((e) => !motivoGuiaJaVencida(e)));
   }
   return resultado;
 }
 
 type EntregaCandidata = Awaited<ReturnType<typeof prisma.entrega.findMany<{ include: { rotinaCompetencia: { include: typeof incluirRotinaNotificacao } } }>>>[number];
 
-async function disponibilizarDaRotina(rotinaId: string, liberadas: EntregaCandidata[], usuarioId: string | null, req: Request | null, automatico: boolean) {
+async function disponibilizarDaRotina(rotinaId: string, liberadas: EntregaCandidata[], usuarioId: string | null, req: Request | null, { automatico, justificativa }: { automatico?: boolean; justificativa?: string | null }) {
   const agora = new Date();
   return prisma.$transaction(
     async (tx) => {
@@ -334,7 +352,7 @@ async function disponibilizarDaRotina(rotinaId: string, liberadas: EntregaCandid
             entidade: 'Entrega',
             entidadeId: e.id,
             empresaId: e.empresaId,
-            depois: { titulo: e.titulo, tipo: e.tipo, valorCentavos: e.valorCentavos, vencimento: e.vencimento, sugestaoConfirmada: e.sugestaoPendente },
+            depois: { titulo: e.titulo, tipo: e.tipo, valorCentavos: e.valorCentavos, vencimento: e.vencimento, sugestaoConfirmada: e.sugestaoPendente, ...(motivoGuiaJaVencida(e) ? { guiaVencida: true, justificativa } : {}) },
           },
           tx,
         );
