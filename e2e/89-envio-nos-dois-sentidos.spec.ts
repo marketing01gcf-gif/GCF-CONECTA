@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import { PrismaClient } from '@prisma/client';
 import { expect, test } from '@playwright/test';
 import { pdfDemo } from '../prisma/seed-util';
-import { entrar, print } from './apoio';
+import { abrirEmpresasDaFila, entrar, print } from './apoio';
 import { ANA, SUPERVISORA, esperarTela, semRolagemLateral } from './apoioPerfis';
 
 /**
@@ -53,6 +53,7 @@ test('cliente → fiscal: o fiscal pede, o cliente envia pelo Início, o fiscal 
   await expect(linha).toHaveCount(0);
 
   await page.goto('/interno/documentos');
+  await abrirEmpresasDaFila(page);
   await page.getByText(PEDIDO).first().click();
   const baixar = page.waitForEvent('download');
   await page.getByRole('link', { name: /Baixar/ }).or(page.getByRole('button', { name: /Baixar/ })).first().click();

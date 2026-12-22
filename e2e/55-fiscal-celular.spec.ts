@@ -98,8 +98,6 @@ test.describe('Fiscal no celular — as regras em todas as telas', () => {
         ['Painel', '/interno/painel'],
         ['Rotina', `/interno/rotinas/${emAndamento}`],
         ['Análise de documentos', '/interno/documentos'],
-        ['Conferência', '/interno/conferencia'],
-        ['Conferência — documentos', '/interno/conferencia?aba=documentos'],
         ['Empresas', '/interno/empresas'],
         ['Ficha da empresa', `/interno/empresas/${empresaId}`],
         ['Calendário', '/interno/calendario'],
@@ -151,31 +149,36 @@ test.describe('Fiscal no celular — como um aplicativo', () => {
     await secao.selectOption(terceira);
     await expect(secao).toHaveValue(terceira);
 
-    // Conferência: as duas abas em botões que dividem a largura, sem rolar para o lado
-    await page.goto('/interno/conferencia');
-    await esperarCarregar(page);
-    const abas = page.getByRole('tablist', { name: 'O que conferir' }).getByRole('tab');
-    await expect(abas).toHaveCount(2);
-    const [a, b] = [(await abas.nth(0).boundingBox())!, (await abas.nth(1).boundingBox())!];
-    expect(Math.abs(a.width - b.width)).toBeLessThan(2);
-    expect(b.x + b.width).toBeLessThanOrEqual(390);
-
     // Menu: sem o que já está na barra de baixo; o tema antes do "Sair"
     await page.getByTestId('barra-menu').tap();
     const folha = page.getByTestId('folha-menu');
     await expect(folha).toBeVisible();
-    for (const naBarra of ['Minhas atividades', 'Painel de apuração', 'Conferência', 'Análise de documentos', 'Calendário', 'Importar', 'Divergências']) await expect(folha.getByRole('link', { name: naBarra, exact: true })).toHaveCount(0);
-    await expect(folha.getByRole('link', { name: 'Empresas', exact: true })).toBeVisible();
+    for (const naBarra of ['Minhas atividades', 'Painel de apuração', 'Empresas', 'Conferência', 'Análise de documentos', 'Calendário', 'Importar', 'Divergências']) await expect(folha.getByRole('link', { name: naBarra, exact: true })).toHaveCount(0);
     const tema = (await folha.getByTestId('opcoes-tema').boundingBox())!;
     const sair = (await folha.getByRole('button', { name: 'Sair' }).boundingBox())!;
     expect(sair.y).toBeGreaterThan(tema.y);
     await page.context().close();
   });
 
+  test('Conferência, do Supervisor (D529): as duas abas dividem a largura, com as mesmas regras do celular', async ({ browser }) => {
+    const page = await abrirNoCelular(browser, 390, 844, 'supervisor@gcf.local');
+    for (const endereco of ['/interno/conferencia', '/interno/conferencia?aba=documentos']) {
+      await page.goto(endereco);
+      await esperarCarregar(page);
+      expect.soft(await page.evaluate(MEDIR), endereco).toEqual(TUDO_CERTO);
+    }
+    const abas = page.getByRole('tablist', { name: 'O que conferir' }).getByRole('tab');
+    await expect(abas).toHaveCount(2);
+    const [a, b] = [(await abas.nth(0).boundingBox())!, (await abas.nth(1).boundingBox())!];
+    expect(Math.abs(a.width - b.width)).toBeLessThan(2);
+    expect(b.x + b.width).toBeLessThanOrEqual(390);
+    await page.context().close();
+  });
+
   test('filtros numa folha de baixo: a escolha só vale no "Aplicar", aparece como etiqueta e sai com um toque', async ({ browser }) => {
     const page = await abrirNoCelular(browser, 390, 844);
     // Em cada tela, o botão "Filtros" abre a folha que sobe de baixo, na largura toda
-    for (const endereco of ['/interno/painel', '/interno/empresas', '/interno/documentos', '/interno/conferencia?aba=documentos']) {
+    for (const endereco of ['/interno/painel', '/interno/empresas', '/interno/documentos']) {
       await page.goto(endereco);
       await esperarCarregar(page);
       await page.getByTestId('botao-filtros').tap();
@@ -364,7 +367,7 @@ test.describe('Fiscal no celular — o resto não muda', () => {
       [1366, 900],
     ] as const) {
       const page = await abrirNoCelular(browser, largura, altura);
-      for (const endereco of ['/interno/painel', '/interno/documentos', '/interno/conferencia']) {
+      for (const endereco of ['/interno/painel', '/interno/documentos']) {
         await page.goto(endereco);
         await expect(page.getByRole('heading', { level: 1 }).first(), endereco).toBeVisible();
         await expect(page.getByTestId('titulo-do-topo'), endereco).toHaveCount(0);

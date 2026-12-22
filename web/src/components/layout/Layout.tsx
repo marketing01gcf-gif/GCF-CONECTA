@@ -186,7 +186,7 @@ export function Layout() {
     // D515 — o Fiscal e o Supervisor têm o Painel dentro de Minhas atividades
     if (tem('painel.visualizar') && perfilInterno !== 'FISCAL' && perfilInterno !== 'SUPERVISOR') diaADia.push({ para: '/interno/painel', rotulo: 'Painel de apuração', icone: <Gauge className={i} />, ativoEm: /^\/interno\/rotinas\/[^/]+/, atencao: aviso('atrasadas', 'rotina atrasada', 'rotinas atrasadas') });
     // Uma tela só, com as abas "Guias para publicar" e "Documentos não identificados"
-    if (tem('entrega.publicar') || tem('conferencia.operar')) diaADia.push({ para: '/interno/conferencia', rotulo: 'Conferência', icone: <Inbox className={i} />, atencao: aviso('conferencia', 'item para conferir', 'itens para conferir') });
+    if (tem('conferencia.operar')) diaADia.push({ para: '/interno/conferencia', rotulo: 'Conferência', icone: <Inbox className={i} />, atencao: aviso('conferencia', 'item para conferir', 'itens para conferir') });
     if (tem('documento.analisar')) diaADia.push({ para: '/interno/documentos', rotulo: 'Análise de documentos', icone: <ClipboardCheck className={i} />, fim: true, atencao: aviso('documentos', 'documento para analisar', 'documentos para analisar') });
     if (tem('calendario.visualizar')) diaADia.push({ para: '/interno/calendario', rotulo: 'Calendário', icone: <CalendarDays className={i} /> });
     secoes.push({ titulo: 'Dia a dia', itens: diaADia });
@@ -349,7 +349,7 @@ export function Layout() {
     perfilInterno === 'GESTOR'
       ? ['/interno/gestao', '/interno/empresas', '/interno/calendario', '/interno/indicadores']
       : perfilInterno === 'FISCAL'
-        ? ['/interno/minha-carteira', '/interno/conferencia', '/interno/documentos', '/interno/calendario']
+        ? ['/interno/minha-carteira', '/interno/empresas', '/interno/documentos', '/interno/calendario']
         : perfilInterno === 'SUPERVISOR'
           ? ['/interno/minha-carteira', '/interno/gestao', '/interno/documentos', '/interno/calendario']
           : ['/interno/gestao', '/interno/painel', '/interno/documentos', '/interno/empresas'];

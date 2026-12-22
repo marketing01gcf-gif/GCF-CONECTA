@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
-import { apiComo, entrar, print } from './apoio';
+import { abrirEmpresasDaFila, apiComo, entrar, print } from './apoio';
 import { aceitar, central, CLIENTE, empresaDaSessao, enviarAvulso, EQUIPE, pedirComplemento } from './apoioEnvios';
 
 /**
@@ -37,6 +37,7 @@ test('D352: na Análise, o complemento pedido depois do aceite da Ana não vale 
   await entrar(page, EQUIPE);
   await page.goto('/interno/documentos');
   const item = page.locator(`[data-testid="item-fila"][data-id="${envio.id}"]`);
+  await abrirEmpresasDaFila(page);
   await item.click();
   await page.getByTestId('acoes-documento').getByRole('button', { name: 'Pedir complemento' }).click();
   const janela = page.getByRole('dialog', { name: `Pedir complemento — ${titulo}` });

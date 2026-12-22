@@ -87,9 +87,9 @@ test.describe.serial('Fiscal vê só a própria carteira', () => {
     await expect(page.getByText('Rotina não encontrada.')).toBeVisible();
     await print(page, '290-fiscal-rotina-de-outra-carteira-nao-encontrada');
 
-    // Conferência: sem o selo "Fora da sua carteira"
+    // D529: a Conferência é do Supervisor e do Administrador
     await page.goto('/interno/conferencia');
-    await expect(page.getByText('Fora da sua carteira')).toHaveCount(0);
+    await expect(page.getByTestId('sem-acesso')).toBeVisible();
   });
 
   test('Gestor e Administrador continuam com "Todos os responsáveis" no Painel e no Calendário; "Minha carteira" só para o Administrador', async ({ page }) => {

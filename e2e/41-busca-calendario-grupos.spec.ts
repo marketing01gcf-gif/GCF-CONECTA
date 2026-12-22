@@ -409,7 +409,7 @@ test.describe('Sem rolagem lateral a 390 px', () => {
 
   test('fiscal', async ({ page }) => {
     await entrar(page, FISCAL);
-    await varrer(page, ['minha-carteira', 'painel', 'empresas', 'documentos', 'conferencia', 'calendario', 'grupos'].map((t) => `/interno/${t}`));
+    await varrer(page, ['minha-carteira', 'painel', 'empresas', 'documentos', 'calendario', 'grupos'].map((t) => `/interno/${t}`));
   });
 
   test('administrador', async ({ page }) => {

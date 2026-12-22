@@ -259,7 +259,7 @@ describe('Tipos de entrega, por tributação', () => {
     const lote = (await admin.post('/api/interno/lotes', {})).body;
     const r = await admin.upload(`/api/interno/lotes/${lote.id}/arquivos`, { nome: 'documento sem padrão.pdf', conteudo: pdfDemo('Guia sem padrão de nome', ['Documento sintético']) });
     const { itemId } = r.body.resultados[0];
-    const opcoes = (await ana.get(`/api/interno/conferencia/opcoes-vinculo?empresaId=${empresas.lucro.id}&competencia=2026-11`)).body as { id: string; tributacao: string }[];
+    const opcoes = (await admin.get(`/api/interno/conferencia/opcoes-vinculo?empresaId=${empresas.lucro.id}&competencia=2026-11`)).body as { id: string; tributacao: string }[];
     expect(Object.fromEntries(opcoes.map((o) => [o.id, o.tributacao]))).toEqual({ [ids.icms]: 'LUCRO_PRESUMIDO', [ids.parcelaLucro]: 'PARCELAMENTO' });
     const vincularNaRotina = (nome: string) => admin.post(`/api/interno/conferencia/${itemId}/vincular`, { rotinaCompetenciaId: ids.icms, tipoEntregaId: tipos[nome] });
     expect((await vincularNaRotina('Guia DAS')).body.codigo).toBe('TIPO_NAO_OFERECIDO');

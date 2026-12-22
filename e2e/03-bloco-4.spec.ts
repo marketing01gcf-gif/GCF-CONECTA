@@ -77,7 +77,7 @@ test.describe.serial('Bloco 4 — importação de documentos em lote e conferên
     await print(page, '41-admin-resultado-do-lote');
   });
 
-  test('fiscal1: a guia identificada fica aguardando conferência; "Conferir guia" leva à Conferência, mostra os valores lidos do PDF e publica', async ({ page }) => {
+  test('fiscal1: a guia identificada fica aguardando o Supervisor (D529); para a Supervisora, "Conferir guia" leva à Conferência, mostra os valores lidos do PDF e publica', async ({ page }) => {
     await entrar(page, 'fiscal1@gcf.local');
     // 8.8: guia importada não entra em "Pronto para envio" — fica aguardando conferência
     await page.goto(`/interno/rotinas/${identificada.id}`);
@@ -88,6 +88,8 @@ test.describe.serial('Bloco 4 — importação de documentos em lote e conferên
     await expect(entrega).toContainText('Lido do documento — confirmado: CNPJ, período de apuração');
     await expect(entrega).toContainText('nº 07.20.26335.1234567-8');
     await expect(entrega.getByRole('button', { name: 'Publicar para o cliente' })).toHaveCount(0);
+    await expect(entrega.getByRole('button', { name: 'Conferir guia' })).toHaveCount(0);
+    await expect(page.locator('a[href*="/interno/conferencia"]')).toHaveCount(0);
     await expect(page.getByText('Documento: Identificado')).toBeVisible();
     await print(page, '42-fiscal1-entrega-aguardando-conferencia');
 
@@ -101,6 +103,9 @@ test.describe.serial('Bloco 4 — importação de documentos em lote e conferên
       await transicao.getByRole('button', { name: 'Confirmar' }).click();
       await expect(page.getByRole('dialog')).toHaveCount(0);
     }
+    await page.context().clearCookies();
+    await entrar(page, 'supervisor@gcf.local');
+    await page.goto(`/interno/rotinas/${identificada.id}`);
     await entrega.getByRole('button', { name: 'Conferir guia' }).click();
     await expect(page).toHaveURL(/\/interno\/conferencia\?aba=guias/);
     await expect(page.getByRole('heading', { name: 'Conferir guias importadas' })).toBeVisible();
@@ -109,7 +114,7 @@ test.describe.serial('Bloco 4 — importação de documentos em lote e conferên
     await expect(detalhe.getByTestId('valor-guia')).toHaveText('R$ 1.543,21');
     await expect(detalhe.getByTestId('cnpj-guia')).toHaveText(/^\d{2}\.\*\*\*\.\*\*\*\/\*\*\*\*-\d{2}$/);
     await expect(detalhe).toContainText('CNPJ confere');
-    await print(page, '43-fiscal1-conferir-guia-importada');
+    await print(page, '43-supervisora-conferir-guia-importada');
     await detalhe.getByTestId('conferir-uma').click();
     await expect(page.getByRole('dialog')).toContainText('o cliente é avisado');
     await page.getByTestId('confirmar-publicacao').click();
@@ -118,12 +123,12 @@ test.describe.serial('Bloco 4 — importação de documentos em lote e conferên
 
     await page.goto(`/interno/rotinas/${identificada.id}`);
     await expect(entrega).toContainText('Disponível ao cliente');
-    await expect(entrega).toContainText('Conferida por Ana Fiscal');
-    await print(page, '44-fiscal1-guia-conferida-e-publicada');
+    await expect(entrega).toContainText('Conferida por Sílvia Supervisora');
+    await print(page, '44-supervisora-guia-conferida-e-publicada');
   });
 
-  test('fiscal1: na conferência de documentos, vê o arquivo, vincula o sem padrão e descarta o incompatível', async ({ page }) => {
-    await entrar(page, 'fiscal1@gcf.local');
+  test('Supervisora: na conferência de documentos, vê o arquivo, vincula o sem padrão e descarta o incompatível', async ({ page }) => {
+    await entrar(page, 'supervisor@gcf.local');
     await page.goto('/interno/conferencia?aba=documentos&origem=DOCUMENTO');
     const itemIncompativel = page.getByRole('row').filter({ hasText: `SN_DAS_${incompativel.empresa.cnpj}_2026-11.pdf` });
     await expect(itemIncompativel).toContainText('Incompatível');
@@ -134,7 +139,7 @@ test.describe.serial('Bloco 4 — importação de documentos em lote e conferên
     const href = await itemSemPadrao.getByRole('link', { name: 'Ver arquivo' }).getAttribute('href');
     const arquivo = await page.request.get(href!);
     expect(arquivo.headers()['content-type']).toContain('application/pdf');
-    await print(page, '46-fiscal1-conferencia-documentos');
+    await print(page, '46-supervisora-conferencia-documentos');
 
     await itemSemPadrao.getByRole('button', { name: 'Vincular' }).click();
     const modal = page.getByRole('dialog');
@@ -144,7 +149,7 @@ test.describe.serial('Bloco 4 — importação de documentos em lote e conferên
     await modal.getByLabel('Rotina').selectOption({ label: 'Simples Nacional / DAS · 11/2026' });
     await expect(modal.getByLabel('Tipo do documento').locator('option:checked')).toHaveText('Guia DAS');
     await modal.getByLabel('Título da entrega (opcional)').fill('DAS 11/2026 (recebido por e-mail)');
-    await print(page, '47-fiscal1-vincular-documento');
+    await print(page, '47-supervisora-vincular-documento');
     await modal.getByRole('button', { name: 'Vincular' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(itemSemPadrao).toHaveCount(0);
@@ -156,7 +161,7 @@ test.describe.serial('Bloco 4 — importação de documentos em lote e conferên
 
     await page.getByRole('tab', { name: 'Resolvidos' }).click();
     await expect(page.getByRole('row').filter({ hasText: 'guia recebida por email.pdf' })).toContainText('criada como aguardando conferência');
-    await print(page, '48-fiscal1-conferencia-documentos-resolvidos');
+    await print(page, '48-supervisora-conferencia-documentos-resolvidos');
   });
 
   test('admin: o painel filtra "documento não localizado"', async ({ page }) => {

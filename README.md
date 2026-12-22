@@ -144,6 +144,7 @@ Quem abrir a tela errada com a senha certa recebe o aviso com o link para a tela
 | Script | O que faz |
 |---|---|
 | `npm run dev` | API (tsx watch) + interface (Vite) em modo desenvolvimento |
+| `npm run dev:rede` | O mesmo, aberto também para a rede do escritório: no celular, `http://IP-DO-PC:5173` (D531) |
 | `npm run dev:reiniciar` | Encerra só os processos Node **deste projeto**, limpa os temporários do Prisma, roda `prisma generate` e sobe o `npm run dev` (opções: `-- -NovaJanela`, `-- -SemIniciar`, `-- -Simular`) |
 | `npm run build` | Gera `dist/web` (React) e `dist/server/index.js` (esbuild) |
 | `npm start` | `prisma migrate deploy` + inicia o servidor de produção |
@@ -206,9 +207,9 @@ Testes de ponta a ponta (Playwright, `npm run e2e`): 20 roteiros e 111 cenários
 O **Fiscal vê e opera somente a própria carteira**, em todas as telas e na API (o servidor garante; a tela só esconde os filtros).
 - **Empresa** da carteira: o Fiscal responde por ela ou por alguma rotina dela. **Rotina** da carteira: ele responde por ela ou pela empresa dela. Responder por outra rotina da mesma empresa não abre a rotina do colega.
 - **Recurso de outra carteira → 404**, como no isolamento entre empresas: rotina, empresa e ficha, arquivo, guia e pagamento, pedido de documento, item da conferência, grupo e pedido do cliente. As ações em lote respondem "não encontrada", sem título nem empresa.
-- **Listas**: Painel, Minha carteira, Calendário, Conferência (as duas abas), Análise de documentos, Empresas, Grupos, Visão geral, vencimentos, contagens e buscas só trazem a carteira. Pedir `responsavelId` ou `minhaCarteira=false` não muda nada para o Fiscal.
+- **Listas**: Painel, Minha carteira, Calendário, Análise de documentos, Empresas, Grupos, Visão geral, vencimentos, contagens e buscas só trazem a carteira. Pedir `responsavelId` ou `minhaCarteira=false` não muda nada para o Fiscal.
 - **Telas do Fiscal** sem "Todos os responsáveis"/"Responsável", sem "Minha carteira" e sem o selo "Fora da sua carteira". O Administrador continua com esses filtros; o Gestor, com o "Responsável" (D324).
-- **Conferência**: item sem empresa reconhecida é do Administrador (D320); o Fiscal vê só os que vieram dos lotes que ele enviou.
+- **Conferência**: não é do Fiscal (D529). Quem publica as guias da automação e resolve os documentos não identificados é o Supervisor ou o Administrador.
 - A configuração "carteira.fiscalVisualizaTodas" saiu das Configurações (o registro antigo no banco é ignorado).
 
 ## Número da empresa e filtro por grupo (D260–D262)
@@ -340,6 +341,10 @@ Os dois cartões eram só número. Agora abrem o Painel já filtrado, **só para
 - **Nada some:** o que a lista não mostra fica escrito embaixo do número ("+5 documentos sem rotina").
 - **A Gestora continua sem a tela Conferência.** Para o Fiscal e o Administrador nada muda: os cartões abrem a tela que resolve.
 - **No código:** `filtroParaConferir` em `server/src/modules/rotinas/painel.service.ts` (uma regra para o número e para a lista). Testes: `server/tests/cartoesGestao.test.ts` e `e2e/51-cartoes-gestao.spec.ts`.
+
+## Análise de documentos por empresa (D530)
+
+A fila vem em blocos, um por empresa, com número, grupo ("G54"), CNPJ e quantidade. O primeiro já vem aberto, e a empresa que espera há mais tempo fica no alto. O documento abre ali mesmo, com os dados, **Abrir documento**, **Baixar**, **Aceitar** e **Pedir complemento**; no celular é igual, com os blocos empilhados. Substitui os três primeiros itens da D340, abaixo.
 
 ## Análise de documentos redesenhada (D340)
 

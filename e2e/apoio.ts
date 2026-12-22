@@ -107,3 +107,10 @@ export async function abrirFichaEmpresa(page: Page, busca: string, razaoSocial: 
   await page.getByRole('link', { name: razaoSocial }).click();
   await expect(page.getByRole('heading', { name: razaoSocial })).toBeVisible();
 }
+
+/** D530 — a fila da Análise vem em blocos por empresa, só o primeiro aberto: abre os outros. */
+export async function abrirEmpresasDaFila(page: Page) {
+  await expect(page.getByTestId('empresa-fila').first()).toBeVisible();
+  const fechadas = page.locator('[data-testid="abrir-empresa-fila"][aria-expanded="false"]');
+  while (await fechadas.count()) await fechadas.first().click();
+}

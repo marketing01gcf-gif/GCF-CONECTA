@@ -90,7 +90,7 @@
 | Administrador | Tudo (operar, configurar, importar, usuários, acessos) | — |
 | Gestor (gestora) | Consultar o escritório todo, **só leitura** (D601) | Gravar qualquer coisa: cadastro, carteiras, senhas, rotinas, documentos, guias |
 | Supervisor do fiscal (novo, 18/12) | O trabalho do Fiscal em todas as carteiras; configurar as rotinas das empresas; cadastrar os tipos de entrega (D506); ver a Gestão; adicionar usuário do perfil Fiscal (D602, D603) | Cadastrar empresas e grupos, distribuir carteiras, criar outros perfis, configurações |
-| Fiscal | Trabalhar as rotinas da própria carteira | Outra carteira (404), cadastros, configurações e importar (D522) |
+| Fiscal | Trabalhar as rotinas da própria carteira | Outra carteira (404), cadastros, configurações, importar (D522) e a Conferência (D529) |
 | Cliente: Admin do grupo | Tudo do cliente em todas as empresas do grupo | Empresa fora do grupo |
 | Cliente: Responsável | Tudo do cliente na empresa | — |
 | Cliente: Financeiro | Guias, confirmar recebimento, informar pagamento | Documentos |

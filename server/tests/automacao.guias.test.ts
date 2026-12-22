@@ -54,11 +54,12 @@ describe('8.8 — nome da automação: a subpasta não identifica nem contradiz'
 });
 
 describe('8.8 — importar as guias da automação e "Conferir e publicar"', () => {
+  let supervisora: ClienteHttp;
   let ana: ClienteHttp;
   let bruno: ClienteHttp;
   let admin: ClienteHttp;
   const cnpj = { alfa: cnpjDe('11111111'), beta: cnpjDe('22222222'), gama: cnpjDe('33333333'), fora: cnpjDe('55555555') };
-  const ids = {} as Record<'alfa' | 'beta' | 'gama' | 'rotAlfa' | 'rotBeta' | 'rotGama' | 'ana', string>;
+  const ids = {} as Record<'alfa' | 'beta' | 'gama' | 'rotAlfa' | 'rotBeta' | 'rotGama' | 'ana' | 'supervisora', string>;
   const entrega = {} as Record<'alfa' | 'beta' | 'gama', string>;
   const pasta = () => [
     { caminho: caminhoAutomacao('EMPRESA ALFA LTDA', cnpj.alfa), conteudo: das(cnpj.alfa, 'Empresa Alfa', 123401) },
@@ -73,6 +74,7 @@ describe('8.8 — importar as guias da automação e "Conferir e publicar"', () 
     await garantirCatalogoPadrao();
     await garantirPadroesIniciais();
     await criarUsuario({ email: 'admin@gcf.test', nome: 'Admin', tipo: 'INTERNO', perfilInterno: 'ADMIN' });
+    ids.supervisora = (await criarUsuario({ email: 'supervisora@gcf.test', nome: 'Supervisora', tipo: 'INTERNO', perfilInterno: 'SUPERVISOR' })).id;
     const uAna = await criarUsuario({ email: 'ana@gcf.test', nome: 'Ana', tipo: 'INTERNO', perfilInterno: 'FISCAL' });
     const uBruno = await criarUsuario({ email: 'bruno@gcf.test', nome: 'Bruno', tipo: 'INTERNO', perfilInterno: 'FISCAL' });
     ids.ana = uAna.id;
@@ -90,6 +92,7 @@ describe('8.8 — importar as guias da automação e "Conferir e publicar"', () 
     ids.rotAlfa = (await prisma.rotinaCompetencia.findFirstOrThrow({ where: { empresaId: ids.alfa } })).id;
     ids.rotBeta = (await prisma.rotinaCompetencia.findFirstOrThrow({ where: { empresaId: ids.beta } })).id;
     ids.rotGama = (await prisma.rotinaCompetencia.findFirstOrThrow({ where: { empresaId: ids.gama } })).id;
+    supervisora = await logar('supervisora@gcf.test');
     ana = await logar('ana@gcf.test');
     bruno = await logar('bruno@gcf.test');
   });
@@ -150,27 +153,23 @@ describe('8.8 — importar as guias da automação e "Conferir e publicar"', () 
     expect(await prisma.entrega.count()).toBe(2);
   });
 
-  it('tela de conferência: carteira respeitada, CNPJ da guia mascarado e situação do CNPJ', async () => {
-    const daAna = (await ana.get('/api/interno/guias-importadas')).body;
-    // D252: o Fiscal só recebe as guias da própria carteira (Gestor e Administrador veem todas)
-    const porEmpresa = Object.fromEntries(daAna.itens.map((i: { empresa: { razaoSocial: string }; podeOperar: boolean }) => [i.empresa.razaoSocial, i.podeOperar]));
-    expect(porEmpresa).toEqual({ 'Empresa Alfa': true });
-    const g = daAna.itens.find((i: { empresa: { razaoSocial: string } }) => i.empresa.razaoSocial === 'Empresa Alfa');
+  it('tela de conferência: só Supervisor e Administrador (D529), CNPJ da guia mascarado e situação do CNPJ', async () => {
+    for (const url of ['/api/interno/guias-importadas', '/api/interno/guias-importadas/contagem']) expect((await ana.get(url)).status, url).toBe(403);
+    const daSupervisora = (await supervisora.get('/api/interno/guias-importadas')).body;
+    const porEmpresa = Object.fromEntries(daSupervisora.itens.map((i: { empresa: { razaoSocial: string }; podeOperar: boolean }) => [i.empresa.razaoSocial, i.podeOperar]));
+    expect(porEmpresa).toEqual({ 'Empresa Alfa': true, 'Empresa Beta': true });
+    const g = daSupervisora.itens.find((i: { empresa: { razaoSocial: string } }) => i.empresa.razaoSocial === 'Empresa Alfa');
     expect(g).toMatchObject({ situacaoCnpj: 'CONFERE', valorCentavos: 123401, competencia: `${MM}/${comp.ano}`, podeOperar: true });
     expect(g.cnpjGuia).toMatch(/^11\.\*\*\*\.\*\*\*\/\*\*\*\*-\d{2}$/);
-    expect(JSON.stringify(daAna)).not.toContain(cnpj.alfa);
+    expect(JSON.stringify(daSupervisora)).not.toContain(cnpj.alfa);
     expect(g.arquivos).toHaveLength(1);
     const tudo = (await admin.get('/api/interno/guias-importadas')).body;
     expect(tudo.total).toBe(2);
     expect((await admin.get('/api/interno/guias-importadas/contagem')).body.total).toBe(2);
   });
 
-  it('fora da carteira não confere; o "Disponibilizar" comum também não publica a guia importada', async () => {
-    const r = await bruno.post('/api/interno/guias-importadas/conferir', { entregaIds: [entrega.alfa] });
-    expect(r.status).toBe(200);
-    expect(r.body.publicadas).toEqual([]);
-    // D252: fora da carteira a guia "não existe" — sem título nem empresa na resposta
-    expect(r.body.ignoradas[0]).toMatchObject({ titulo: '—', empresa: '—', motivo: 'Guia não encontrada.' });
+  it('o Fiscal não confere, nem na própria carteira (D529); o "Disponibilizar" comum também não publica a guia importada', async () => {
+    for (const fiscal of [ana, bruno]) expect((await fiscal.post('/api/interno/guias-importadas/conferir', { entregaIds: [entrega.alfa] })).status).toBe(403);
     const d = await ana.post(`/api/interno/entregas/${entrega.alfa}/disponibilizar`, { confirmarSugestao: true });
     expect(d.status).toBe(422);
     expect(d.body.erro?.mensagem ?? d.body.mensagem ?? JSON.stringify(d.body)).toContain('Conferir e publicar');
@@ -178,16 +177,16 @@ describe('8.8 — importar as guias da automação e "Conferir e publicar"', () 
   });
 
   it('"Conferir e publicar": publica, avisa o cliente uma vez e registra quem e quando', async () => {
-    const r = await ana.post('/api/interno/guias-importadas/conferir', { entregaIds: [entrega.alfa] });
+    const r = await supervisora.post('/api/interno/guias-importadas/conferir', { entregaIds: [entrega.alfa] });
     expect(r.status).toBe(200);
     expect(r.body.publicadas).toEqual([expect.objectContaining({ entregaId: entrega.alfa, empresa: 'Empresa Alfa' })]);
     const e = await prisma.entrega.findUniqueOrThrow({ where: { id: entrega.alfa } });
-    expect(e).toMatchObject({ aguardandoConferencia: false, conferidaPorId: ids.ana, disponibilizadaPorId: ids.ana, sugestaoPendente: false });
+    expect(e).toMatchObject({ aguardandoConferencia: false, conferidaPorId: ids.supervisora, disponibilizadaPorId: ids.supervisora, sugestaoPendente: false });
     expect(e.conferidaEm).not.toBeNull();
     expect(e.disponibilizadaEm).not.toBeNull();
     const auditoria = await prisma.auditLog.findMany({ where: { acao: 'entrega.conferida', entidadeId: entrega.alfa } });
     expect(auditoria).toHaveLength(1);
-    expect(auditoria[0].usuarioId).toBe(ids.ana);
+    expect(auditoria[0].usuarioId).toBe(ids.supervisora);
     expect(await prisma.notificacao.count({ where: { tipo: 'ENTREGA_DISPONIVEL', empresaId: ids.alfa } })).toBe(1);
     const cli = await logar('cliente@alfa.test');
     const disp = await cli.get(`/api/cliente/empresas/${ids.alfa}/documentos/disponibilizados?competencia=${AAAA_MM}`);
@@ -197,14 +196,14 @@ describe('8.8 — importar as guias da automação e "Conferir e publicar"', () 
   });
 
   it('duplo clique e duas pessoas ao mesmo tempo não publicam nem avisam duas vezes', async () => {
-    const de_novo = await ana.post('/api/interno/guias-importadas/conferir', { entregaIds: [entrega.alfa] });
+    const de_novo = await supervisora.post('/api/interno/guias-importadas/conferir', { entregaIds: [entrega.alfa] });
     expect(de_novo.body.publicadas).toEqual([]);
     expect(de_novo.body.ignoradas[0].motivo).toContain('Já conferida');
     expect(await prisma.notificacao.count({ where: { tipo: 'ENTREGA_DISPONIVEL', empresaId: ids.alfa } })).toBe(1);
     expect(await prisma.auditLog.count({ where: { acao: 'entrega.conferida', entidadeId: entrega.alfa } })).toBe(1);
-    // Bruno (carteira da Beta) e o Administrador clicam juntos
+    // A Supervisora e o Administrador clicam juntos
     const [x, y] = await Promise.all([
-      bruno.post('/api/interno/guias-importadas/conferir', { entregaIds: [entrega.beta] }),
+      supervisora.post('/api/interno/guias-importadas/conferir', { entregaIds: [entrega.beta] }),
       admin.post('/api/interno/guias-importadas/conferir', { entregaIds: [entrega.beta] }),
     ]);
     expect(x.body.publicadas.length + y.body.publicadas.length).toBe(1);
@@ -221,7 +220,7 @@ describe('8.8 — importar as guias da automação e "Conferir e publicar"', () 
     const arquivo = await prisma.arquivo.findFirstOrThrow({ where: { entregaId: entrega.gama } });
     const chave = await storage.salvar(das(cnpj.beta, 'Empresa Beta', 423404));
     await prisma.arquivo.update({ where: { id: arquivo.id }, data: { chaveArmazenamento: chave } });
-    const c = await ana.post('/api/interno/guias-importadas/conferir', { entregaIds: [entrega.gama] });
+    const c = await supervisora.post('/api/interno/guias-importadas/conferir', { entregaIds: [entrega.gama] });
     expect(c.body.publicadas).toEqual([]);
     expect(c.body.bloqueadas).toHaveLength(1);
     expect(c.body.bloqueadas[0].motivo).toContain('Publicação bloqueada');
@@ -236,7 +235,7 @@ describe('8.8 — importar as guias da automação e "Conferir e publicar"', () 
     // Arquivo certo de novo (para passar da checagem de CNPJ)
     const arquivo = await prisma.arquivo.findFirstOrThrow({ where: { entregaId: entrega.gama } });
     await prisma.arquivo.update({ where: { id: arquivo.id }, data: { chaveArmazenamento: await storage.salvar(das(cnpj.gama, 'Empresa Gama', 423404)) } });
-    const c = await ana.post('/api/interno/guias-importadas/conferir', { entregaIds: [entrega.gama] });
+    const c = await supervisora.post('/api/interno/guias-importadas/conferir', { entregaIds: [entrega.gama] });
     expect(c.body.publicadas).toEqual([]);
     expect(c.body.ignoradas[0].motivo).toContain('aguarda documentos do cliente');
     expect(await prisma.entrega.findUniqueOrThrow({ where: { id: entrega.gama } })).toMatchObject({ aguardandoConferencia: true, conferidaEm: null, conferidaPorId: null, disponibilizadaEm: null });

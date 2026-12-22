@@ -50,7 +50,7 @@ test.describe('D523 — visual do sistema de ponto', () => {
   test('barra do celular: cinco itens na equipe, com o do meio em destaque; quatro no cliente', async ({ page }) => {
     await page.setViewportSize(CELULAR);
     const casos: [string, string[], string | null][] = [
-      [ANA, ['barra-hoje', 'barra-conferencia', 'barra-analise', 'barra-calendario', 'barra-menu'], 'barra-analise'],
+      [ANA, ['barra-hoje', 'barra-empresas', 'barra-analise', 'barra-calendario', 'barra-menu'], 'barra-analise'],
       [SUPERVISORA, ['barra-hoje', 'barra-gestao', 'barra-analise', 'barra-calendario', 'barra-menu'], 'barra-analise'],
       [GESTORA, ['barra-gestao', 'barra-empresas', 'barra-calendario', 'barra-indicadores', 'barra-menu'], 'barra-calendario'],
       [ADMIN, ['barra-gestao', 'barra-painel', 'barra-analise', 'barra-empresas', 'barra-menu'], 'barra-analise'],

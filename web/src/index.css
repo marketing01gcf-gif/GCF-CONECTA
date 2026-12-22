@@ -1666,45 +1666,9 @@ html:not([data-tema='claro']) .aba-segmentada:is([aria-selected='true'], [aria-p
 
 /*
  * D340 — Análise de documentos (pages/interno/documentos): a paleta e os cartões da Gestão e da lista de empresas.
- * - Fila: cada documento é um cartão compacto, como a linha da empresa (D328); o escolhido fica no azul-névoa da seleção,
- *   com uma barrinha fina à esquerda.
  * - Barra empilhada (recebidos / em análise / pendentes): trilho neutro e as faixas dos estados, sempre ao lado dos
  *   números (a barra não é o único sinal).
- * - Detalhe: no computador acompanha a rolagem (abaixo da barra do topo), com as ações no alto; até 1023 px abre em tela
- *   cheia, com as ações embaixo, perto do polegar.
  */
-.cartao-fila {
-  position: relative;
-  display: block;
-  width: 100%;
-  padding: 0.625rem 0.75rem 0.625rem 1rem;
-  border: 1px solid var(--color-borda);
-  border-radius: var(--radius-xl);
-  background-color: var(--color-linha-empresa);
-  text-align: left;
-  transition:
-    background-color 150ms,
-    border-color 150ms;
-}
-@media (hover: hover) {
-  .cartao-fila:hover {
-    background-color: var(--color-linha-empresa-hover);
-  }
-}
-.cartao-fila[aria-current='true'] {
-  border-color: var(--color-borda-forte);
-  background-color: var(--color-destaque-suave);
-}
-.cartao-fila[aria-current='true']::before {
-  content: '';
-  position: absolute;
-  top: 0.5rem;
-  bottom: 0.5rem;
-  left: -1px;
-  width: 3px;
-  border-radius: 0 3px 3px 0;
-  background-color: var(--color-selecao-marca);
-}
 .barra-empilhada {
   display: flex;
   overflow: hidden;
@@ -1721,33 +1685,4 @@ html:not([data-tema='claro']) .aba-segmentada:is([aria-selected='true'], [aria-p
 }
 .barra-empilhada > span + span {
   box-shadow: inset 1px 0 0 var(--color-superficie);
-}
-/* Visualização do arquivo: moldura clara do tema, borda fina; o visualizador de PDF do navegador não aceita estilo */
-.moldura-previa {
-  overflow: hidden;
-  border: 1px solid var(--color-borda);
-  border-radius: var(--radius-xl);
-  background-color: var(--color-superficie);
-}
-.detalhe-documento {
-  background-color: var(--color-bloco);
-}
-@media (min-width: 1024px) {
-  .detalhe-documento {
-    position: sticky;
-    top: calc(var(--altura-topo) + 1rem);
-    max-height: calc(100dvh - var(--altura-topo) - 2rem);
-  }
-}
-@media (max-width: 1023.98px) {
-  .detalhe-documento {
-    position: fixed;
-    inset: 0;
-    z-index: 40;
-    border-radius: 0;
-    padding-top: env(safe-area-inset-top, 0px);
-  }
-  .acoes-documento {
-    padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
-  }
 }

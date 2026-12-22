@@ -194,11 +194,15 @@ function RotinaDaEmpresa({ id, nome, aoAgir }: { id: string; nome: string; aoAgi
           )}
           {(podePedir || (podePublicar && (aguardandoConferencia || anexarOutro || publicarProntas))) && (
             <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-borda px-4 py-2 [&_button]:min-h-11 sm:[&_button]:min-h-8">
-              {podePublicar && aguardandoConferencia && (
-                <Link to={`/interno/conferencia?aba=guias&rotina=${id}`} className="link mr-auto inline-flex min-h-11 items-center text-sm sm:min-h-8">
-                  Conferir a guia importada
-                </Link>
-              )}
+              {podePublicar &&
+                aguardandoConferencia &&
+                (tem('conferencia.operar') ? (
+                  <Link to={`/interno/conferencia?aba=guias&rotina=${id}`} className="link mr-auto inline-flex min-h-11 items-center text-sm sm:min-h-8">
+                    Conferir a guia importada
+                  </Link>
+                ) : (
+                  <span className="mr-auto text-sm text-texto-secundario">Guia importada: o Supervisor confere e publica.</span>
+                ))}
               {podePedir && (
                 <Botao tamanho="sm" variante="fantasma" icone={<FilePlus2 className="h-3.5 w-3.5" />} onClick={() => aoAgir({ tipo: 'pedir', rotina: r })}>
                   Pedir documento ao cliente

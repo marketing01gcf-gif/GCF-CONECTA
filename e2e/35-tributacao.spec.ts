@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { abrirFiltros, abrirVerMais, apiComo, buscarEmpresa, entrar, print } from './apoio';
+import { abrirEmpresasDaFila, abrirFiltros, abrirVerMais, apiComo, buscarEmpresa, entrar, print } from './apoio';
 
 /**
  * Ajustes de 10/12 — item 4: filtro "Tributação" e a visão "Documentos por tributação" (dados SINTÉTICOS do seed).
@@ -132,15 +132,12 @@ test.describe.serial('Tributação: filtro no Painel, em Empresas e na Análise 
     await expect(page).toHaveURL(new RegExp(`regime=${escolhida}`));
     await expect(page.getByTestId('filtros-em-uso').getByTestId('filtro-em-uso')).toHaveText([`Tributação: ${ROTULOS[escolhida]}`]);
     await expect(totalFila).toHaveText(`Aguardando análise (${maior})`);
-    // D340 — CNPJ e tributação saíram da lista: ficam na linha discreta do detalhe ("número · empresa · CNPJ · tributação")
-    const dados = page.getByTestId('dado-empresa-detalhe');
+    // D530 — a página conta empresas: a fila filtrada vem inteira, em blocos
     if (maior > 0) {
-      // "… · 00.000.000/0000-00 · Tributação" (o CNPJ pode ter letras), com a classe dos dados da empresa (D282)
-      await expect(dados).toHaveText(new RegExp(` · [0-9A-Z]{2}\\.[0-9A-Z]{3}\\.[0-9A-Z]{3}/[0-9A-Z]{4}-\\d{2} · ${ROTULOS[escolhida]}$`));
-      await expect(dados).toHaveClass(/dado-empresa/);
       // O servidor filtra: todos os documentos da lista são de empresas dessa tributação
-      const filtrada = (await (await page.request.get(`/api/interno/documentos/fila?porPagina=20&regime=${escolhida}`)).json()) as { itens: { empresa: { regime: string } }[] };
+      const filtrada = (await (await page.request.get(`/api/interno/documentos/fila?porEmpresa=true&porPagina=20&regime=${escolhida}`)).json()) as { itens: { empresa: { regime: string } }[] };
       expect(filtrada.itens.every((i) => i.empresa.regime === escolhida)).toBe(true);
+      await abrirEmpresasDaFila(page);
       await expect(page.getByTestId('item-fila')).toHaveCount(filtrada.itens.length);
     } else {
       await expect(page.getByText('Nenhum documento com estes filtros')).toBeVisible();
