@@ -7,13 +7,15 @@ import { api, qs } from '../../lib/api';
 import { cx } from '../ui';
 import type { PendenciasDoMenu } from '@shared/dominio';
 
+/** D534 — sino e lista de notificações: novidades a cada 30 s e, na hora, quando o portal volta a ficar visível. */
+export const ATUALIZACAO_DOS_AVISOS = { refetchInterval: 30_000, refetchIntervalInBackground: false, refetchOnWindowFocus: 'always' } as const;
+
 /** Avisos não lidos (cliente: só os da empresa aberta e os gerais da conta) — o mesmo cache do sino. */
 export function useNaoLidas(empresaId: string | null) {
   const { data } = useQuery({
     queryKey: ['notificacoes', 'contagem', empresaId],
     queryFn: () => api.get<{ naoLidas: number }>(`/notificacoes/contagem${qs({ empresaId })}`, { passiva: true }),
-    refetchInterval: 60_000,
-    refetchIntervalInBackground: false,
+    ...ATUALIZACAO_DOS_AVISOS,
   });
   return data?.naoLidas ?? 0;
 }

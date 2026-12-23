@@ -31,12 +31,12 @@ export function PassoDoCliente({ passo, acoes, children, className }: { passo: E
             Etapa {passo.numero} de {ETAPAS_DO_CLIENTE.length}
           </p>
           <h2 className="titulo-secao">{passo.titulo}</h2>
-          {!situacaoRepeteTitulo(passo) && <p className="mt-0.5 text-sm text-texto">{passo.situacao}</p>}
+          {!situacaoRepeteTitulo(passo) && <p className="mt-0.5 text-sm text-texto [overflow-wrap:anywhere]">{passo.situacao}</p>}
         </div>
       </div>
       <div className="mt-3 rounded-lg bg-superficie-elevada px-3 py-3">
         <p className="rotulo">Próximo passo</p>
-        <p className="mt-0.5 text-sm text-texto" data-testid="proximo-passo">
+        <p className="mt-0.5 text-sm text-texto [overflow-wrap:anywhere]" data-testid="proximo-passo">
           {passo.proximoPasso}
         </p>
         {acoes && <div className="mt-3 flex flex-wrap items-center gap-2">{acoes}</div>}

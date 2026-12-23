@@ -339,7 +339,7 @@ export function Alerta({ tipo = 'info', titulo, children, className }: { tipo?: 
   return (
     <div role={tipo === 'erro' ? 'alert' : 'status'} className={cx('flex gap-3 rounded-lg border p-3 text-sm', cls, className)}>
       <Icone className={cx('mt-0.5 h-4 w-4 shrink-0', icone)} aria-hidden />
-      <div className="min-w-0">
+      <div className="min-w-0 [overflow-wrap:anywhere]">
         {titulo && <p className="font-semibold">{titulo}</p>}
         {children && <div className={titulo ? 'mt-0.5' : ''}>{children}</div>}
       </div>
@@ -466,7 +466,7 @@ export function Modal({
     <div className={cx('fixed inset-0 z-50 flex justify-center bg-menu/50 backdrop-blur-[6px]', centralizada ? 'items-center p-4' : 'items-end', !telaCheia && 'sm:items-center sm:p-4')} onMouseDown={(e) => e.target === e.currentTarget && fechar()} data-testid={testid ? `${testid}-fundo` : undefined}>
       <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={idTitulo} data-testid={testid} className={cx('janela surgir flex max-h-[94dvh] w-full flex-col overflow-hidden border border-borda bg-superficie shadow-xl', centralizada ? 'rounded-3xl' : 'rounded-t-3xl', !telaCheia && ['sm:max-h-[92vh] sm:rounded-3xl', larg].join(' '))}>
         <header className="flex items-center justify-between gap-4 border-b border-borda px-5 py-4 sm:px-6">
-          <h2 id={idTitulo} className="titulo-secao min-w-0 text-xl">{titulo}</h2>
+          <h2 id={idTitulo} className="titulo-secao min-w-0 text-xl [overflow-wrap:anywhere]">{titulo}</h2>
           {fechavel && (
             <button type="button" onClick={aoFechar} className="inline-flex shrink-0 items-center justify-center rounded-[10px] border border-borda p-1.5 text-texto-terciario hover:bg-superficie-elevada hover:text-texto" aria-label="Fechar">
               <X className="h-5 w-5" />

@@ -78,7 +78,7 @@ export function SolicitacoesRotina({
           {sols.map((s) => (
             <li key={s.id} className="px-4 py-3">
               <div className="flex flex-wrap items-start justify-between gap-2">
-                <div>
+                <div className="min-w-0 [overflow-wrap:anywhere]">
                   <p className="font-medium text-texto">
                     {s.titulo} {!s.obrigatorio && <span className="text-xs font-normal text-texto-secundario">(opcional)</span>} {s.avulsa && <Badge>{s.origem === 'CLIENTE' ? 'enviado pelo cliente' : 'avulso'}</Badge>}
                   </p>
@@ -245,7 +245,7 @@ export function PedirAoCliente({ rotinas }: { rotinas: { id: string; nome: strin
           <ul className="divide-y divide-borda rounded-xl border border-borda">
             {pedidos.map((s) => (
               <li key={s.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-2 text-sm">
-                <span className="min-w-0 break-words text-texto">
+                <span className="min-w-0 text-texto [overflow-wrap:anywhere]">
                   {s.titulo}
                   {s.prazo && <span className="text-texto-secundario"> · até {formatarData(s.prazo)}</span>}
                 </span>

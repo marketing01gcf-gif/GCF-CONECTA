@@ -328,7 +328,7 @@ function DocumentoDaFila({ item, aberto, aoAlternar }: { item: ItemFila; aberto:
       <button type="button" onClick={aoAlternar} aria-expanded={aberto} aria-controls={aberto ? id : undefined} className={cx('flex min-h-14 w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-destaque-suave', aberto && 'bg-destaque-suave')} data-testid="item-fila" data-id={item.id}>
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
-            <span className="font-medium break-words text-texto" data-testid="titulo-item-fila">
+            <span className="font-medium text-texto [overflow-wrap:anywhere]" data-testid="titulo-item-fila">
               {item.titulo}
             </span>
             <Etiquetas item={item} />
@@ -394,7 +394,7 @@ function DetalheDoDocumento({ id, item }: { id: string; item: ItemFila }) {
         {dados.map(([rotulo, valor]) => (
           <div key={rotulo} className="min-w-0">
             <dt className="text-xs text-texto-secundario">{rotulo}</dt>
-            <dd className="break-words text-texto">{valor}</dd>
+            <dd className="text-texto [overflow-wrap:anywhere]">{valor}</dd>
           </div>
         ))}
       </dl>

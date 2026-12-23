@@ -229,7 +229,7 @@ function CartaoEnvio({ s, empresaId, podeEnviar, mostrarQuem }: { s: Envio; empr
     <li className={cx('sombra-suave flex min-w-0 flex-col gap-3 rounded-2xl border border-borda bg-bloco p-4', atencao && 'border-l-4 border-l-atencao-faixa')} data-testid="meu-envio" data-situacao={s.status}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h4 className="font-semibold break-words text-texto">{s.titulo}</h4>
+          <h4 className="font-semibold text-texto [overflow-wrap:anywhere]">{s.titulo}</h4>
           <p className="text-sm text-texto-secundario" data-testid="rotina-do-envio">
             {s.rotina.nome} · {s.competencia.rotulo}
           </p>

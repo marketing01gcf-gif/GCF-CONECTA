@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bell, Building2, CheckCheck } from 'lucide-react';
@@ -7,6 +7,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { escolherEmpresaAtual } from '../../lib/empresaAtual';
 import { formatarCnpj, formatarDataHora } from '../../lib/formato';
 import type { Notificacao, Paginado } from '../../lib/tipos';
+import { ATUALIZACAO_DOS_AVISOS } from '../../components/layout/barraInferior';
 import { useGestao } from '../../components/verMais';
 import { Botao, CabecalhoPagina, Carregando, Checkbox, cx, EstadoErro, EstadoVazio, Paginacao } from '../../components/ui';
 
@@ -17,6 +18,15 @@ import { Botao, CabecalhoPagina, Carregando, Checkbox, cx, EstadoErro, EstadoVaz
 export function Notificacoes() {
   const [pagina, setPagina] = useState(1);
   const [naoLidas, setNaoLidas] = useState(false);
+  // D534 — textos com mais de 3 linhas e os que a pessoa abriu por inteiro
+  const [cortadas, setCortadas] = useState<ReadonlySet<string>>(new Set());
+  const [abertas, setAbertas] = useState<ReadonlySet<string>>(new Set());
+  const alternar = (id: string) =>
+    setAbertas((v) => {
+      const nova = new Set(v);
+      if (!nova.delete(id)) nova.add(id);
+      return nova;
+    });
   const qc = useQueryClient();
   const navigate = useNavigate();
   const { sessao } = useAuth();
@@ -25,9 +35,12 @@ export function Notificacoes() {
   const empresas = sessao?.empresas ?? [];
   const empresa = cliente ? escolherEmpresaAtual(empresas) : null;
   const empresaId = empresa?.id ?? null;
+  const chave = ['notificacoes', 'lista', empresaId, pagina, naoLidas];
   const { data, isLoading, error, refetch } = useQuery({
-    queryKey: ['notificacoes', 'lista', empresaId, pagina, naoLidas],
-    queryFn: () => api.get<Paginado<Notificacao> & { naoLidas: number }>(`/notificacoes${qs({ pagina, porPagina: 20, naoLidas, empresaId })}`),
+    queryKey: chave,
+    // Com a lista já aberta é só uma conferência: não conta como uso do portal (a sessão parada continua expirando)
+    queryFn: () => api.get<Paginado<Notificacao> & { naoLidas: number }>(`/notificacoes${qs({ pagina, porPagina: 20, naoLidas, empresaId })}`, { passiva: !!qc.getQueryData(chave) }),
+    ...ATUALIZACAO_DOS_AVISOS,
   });
   const marcar = useMutation({
     mutationFn: (id: string) => api.post(`/notificacoes/${id}/lida${qs({ empresaId })}`),
@@ -66,7 +79,7 @@ export function Notificacoes() {
       <div className="sombra-suave overflow-hidden rounded-2xl border border-borda bg-bloco">
         {isLoading ? (
           <Carregando />
-        ) : error ? (
+        ) : error && !data ? (
           <EstadoErro erro={error} tentarNovamente={refetch} />
         ) : data!.itens.length === 0 ? (
           <EstadoVazio icone={<Bell className="h-10 w-10" />} titulo="Nenhuma notificação" descricao="Avisos sobre documentos, guias e prazos aparecerão aqui." />
@@ -76,31 +89,38 @@ export function Notificacoes() {
               {data!.itens.map((n) => (
                 <li key={n.id} className={cx('flex gap-3 px-4 py-3', !n.lidaEm && 'bg-destaque-suave/60')}>
                   <span className={cx('mt-1.5 h-2 w-2 shrink-0 rounded-full', n.lidaEm ? 'bg-transparent' : 'bg-destaque-texto')} aria-hidden />
-                  <div className="min-w-0 flex-1">
-                    <button
-                      type="button"
-                      className="text-left"
-                      onClick={() => {
-                        if (!n.lidaEm) marcar.mutate(n.id);
-                        if (n.link) navigate(n.link);
-                      }}
-                    >
-                      {n.empresa && (
-                        <span className="mb-0.5 inline-flex max-w-full items-center gap-1 text-xs font-medium text-texto-secundario" data-testid="empresa-da-notificacao">
-                          <Building2 className="h-3.5 w-3.5 shrink-0" aria-hidden />
-                          <span className="truncate">{n.empresa.razaoSocial}</span>
-                        </span>
+                  <div className="flex min-w-0 flex-1 flex-col items-start gap-1 md:flex-row md:gap-3" data-testid="notificacao">
+                    <div className="w-full min-w-0 md:flex-1">
+                      <button
+                        type="button"
+                        className="block max-w-full text-left [overflow-wrap:anywhere]"
+                        onClick={() => {
+                          if (!n.lidaEm) marcar.mutate(n.id);
+                          if (n.link) navigate(n.link);
+                        }}
+                      >
+                        {n.empresa && (
+                          <span className="mb-0.5 inline-flex max-w-full items-center gap-1 text-xs font-medium text-texto-secundario" data-testid="empresa-da-notificacao">
+                            <Building2 className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                            <span className="truncate">{n.empresa.razaoSocial}</span>
+                          </span>
+                        )}
+                        <p className="font-medium text-texto">{n.titulo}</p>
+                        <MensagemCurta texto={n.mensagem} aberta={abertas.has(n.id)} aoCortar={() => setCortadas((v) => new Set(v).add(n.id))} />
+                      </button>
+                      {cortadas.has(n.id) && (
+                        <button type="button" aria-expanded={abertas.has(n.id)} onClick={() => alternar(n.id)} className="link block text-sm max-md:min-h-11" data-testid="texto-completo">
+                          {abertas.has(n.id) ? 'Mostrar menos' : 'Ler o texto completo'}
+                        </button>
                       )}
-                      <p className="font-medium text-texto">{n.titulo}</p>
-                      <p className="text-sm break-words whitespace-pre-line text-texto-secundario">{n.mensagem}</p>
-                    </button>
-                    <p className="mt-1 text-xs text-texto-terciario">{formatarDataHora(n.criadoEm)}</p>
+                      <p className="mt-1 text-xs text-texto-terciario">{formatarDataHora(n.criadoEm)}</p>
+                    </div>
+                    {!n.lidaEm && (
+                      <Botao variante="fantasma" tamanho="sm" className="shrink-0 max-md:-ml-2.5" onClick={() => marcar.mutate(n.id)}>
+                        Marcar como lida
+                      </Botao>
+                    )}
                   </div>
-                  {!n.lidaEm && (
-                    <Botao variante="fantasma" tamanho="sm" onClick={() => marcar.mutate(n.id)}>
-                      Marcar como lida
-                    </Botao>
-                  )}
                 </li>
               ))}
             </ul>
@@ -109,5 +129,27 @@ export function Notificacoes() {
         )}
       </div>
     </>
+  );
+}
+
+/** D534 — o texto do aviso em até 3 linhas; avisa a tela quando ficou cortado, para oferecer o texto completo. */
+function MensagemCurta({ texto, aberta, aoCortar }: { texto: string; aberta: boolean; aoCortar: () => void }) {
+  const ref = useRef<HTMLParagraphElement>(null);
+  const avisar = useRef(aoCortar);
+  avisar.current = aoCortar;
+  useEffect(() => {
+    const p = ref.current;
+    if (!p) return;
+    // Mede de novo quando a largura muda (girar o celular, abrir o menu)
+    const medir = new ResizeObserver(() => {
+      if (p.scrollHeight > p.clientHeight + 1) avisar.current();
+    });
+    medir.observe(p);
+    return () => medir.disconnect();
+  }, [texto]);
+  return (
+    <p ref={ref} className={cx('text-sm whitespace-pre-line text-texto-secundario', !aberta && 'line-clamp-3')} data-testid="texto-da-notificacao">
+      {texto}
+    </p>
   );
 }
