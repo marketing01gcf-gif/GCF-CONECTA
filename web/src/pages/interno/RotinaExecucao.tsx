@@ -8,11 +8,11 @@ import { formatarCnpj, formatarData, formatarDataHora, formatarMoeda } from '../
 import { ROTULO_ORIGEM_DATA_RECOMENDADA, ROTULO_STATUS_ROTINA, type AlertaVencimento, type CompetenciaRef, type StatusRotina } from '@shared/dominio';
 import { nomeTipoEntrega, tributacaoDaRotina } from '@shared/tiposEntrega';
 import { ROTULO_ETAPA, type Etapa } from '@shared/etapa';
-import { ROTULO_CURTO_ETAPA_APURACAO, ROTULO_ETAPA_APURACAO, etapaAtualDaApuracao, type EtapaApuracao, type LinhaDoTempoApuracao } from '@shared/apuracao';
+import { ROTULO_CURTO_ETAPA_APURACAO, ROTULO_ETAPA_APURACAO, apuracaoPorIniciar, etapaAtualDaApuracao, type EtapaApuracao, type LinhaDoTempoApuracao } from '@shared/apuracao';
 import { Alerta, Badge, Botao, CabecalhoPagina, Campo, CampoTexto, Cartao, Carregando, cx, EstadoErro, EstadoVazio, Gaveta, ItemDefinicao, Modal, SemMoldura, TabelaResponsiva, useToast } from '../../components/ui';
 import { BadgeAtrasada, BadgeEtapa, BadgeEvidencia, BadgeSituacaoGestor, BadgeStatusRotina } from '../../components/status';
 import { CartaoMovimentoRotina, type MovimentoCompetenciaInfo } from '../../components/movimento';
-import { LinhaDoTempoDaApuracao, ModalDesfazerEtapa, motivoDoBloqueio, useMarcarEtapa } from '../../components/apuracao';
+import { LinhaDoTempoDaApuracao, ModalDesfazerEtapa, ModalJustificarEtapa, motivoDoBloqueio, useMarcarEtapa } from '../../components/apuracao';
 import { LinhaDoTempoEntrega, ModalDisponibilizarEntrega, ModalDisponibilizarLote, type EntregaPronta, type GuiaValida, type RastreioEntrega } from '../../components/entregas';
 import { PagamentoGuiaInterno, type PagamentoInterno } from '../../components/pagamentos';
 import { AcoesArquivo, type ArquivoInfo } from '../../components/arquivos';
@@ -127,6 +127,7 @@ export function RotinaExecucao() {
   const [acoesAbertas, setAcoesAbertas] = useState(false);
   const [pedirDocumento, setPedirDocumento] = useState(false);
   const [desfazerEtapa, setDesfazerEtapa] = useState<EtapaApuracao | null>(null);
+  const [justificarEtapa, setJustificarEtapa] = useState<{ etapa: EtapaApuracao; porque: string } | null>(null);
   const chaveQuery = ['interno', 'rotina', id];
   const { data: r, isLoading, error, refetch } = useQuery({ queryKey: chaveQuery, queryFn: () => api.get<DetalheInterno>(`/interno/rotinas/${id}`) });
   const equipe = useEquipe();
@@ -135,13 +136,11 @@ export function RotinaExecucao() {
     qc.setQueryData(chaveQuery, d);
     qc.invalidateQueries({ queryKey: ['interno', 'painel'] });
   };
-  const marcarEtapa = useMarcarEtapa<DetalheInterno>(id, {
-    aoConcluir: (d) => {
-      atualizar(d);
-      qc.invalidateQueries({ queryKey: ['interno', 'minha-carteira'] });
-    },
-    aoFalhar: () => refetch(),
-  });
+  const etapaMarcada = (d: DetalheInterno) => {
+    atualizar(d);
+    qc.invalidateQueries({ queryKey: ['interno', 'minha-carteira'] });
+  };
+  const marcarEtapa = useMarcarEtapa<DetalheInterno>(id, { aoConcluir: etapaMarcada, aoFalhar: () => refetch() });
   const responsavel = useMutation({
     mutationFn: (responsavelId: string | null) => api.patch(`/interno/rotinas/${id}/responsavel`, { responsavelId }),
     onSuccess: () => {
@@ -196,15 +195,21 @@ export function RotinaExecucao() {
   // D343 — celular de quem trabalha na rotina (Fiscal e Administrador fora da gestão): as ações ficam numa barra presa
   // embaixo, perto do polegar — a principal à mostra e as outras na folha "Ações da rotina", todas em botões grandes. O
   // cartão "Andamento" sai da página (o que ele tinha está na folha).
-  const avancos = podeMudarStatus ? r.transicoes.filter((t) => !t.retrocesso) : [];
+  const etapaAtual = etapaAtualDaApuracao(r.apuracao.feitas);
+  const etapaLiberada = r.apuracao.podeMarcar && !motivoDoBloqueio(r.apuracao) ? etapaAtual : null;
+  // D540 — o "Feito" da etapa inicia a apuração. "Iniciar apuração" só sobra na rotina reaberta sem etapa que se possa marcar
+  const avancos = podeMudarStatus ? r.transicoes.filter((t) => !t.retrocesso && !(t.para === 'EM_ANDAMENTO' && etapaLiberada)) : [];
+  const marcar = (etapa: EtapaApuracao) =>
+    r.status === 'AGUARDANDO_CLIENTE'
+      ? setJustificarEtapa({ etapa, porque: 'Ainda falta documento do cliente nesta rotina. Marcar esta etapa inicia a apuração assim mesmo.' })
+      : marcarEtapa.mutate({ etapa });
   const rotuloAvanco = (t: Transicao) => (t.para === 'EM_ANDAMENTO' ? 'Iniciar apuração' : `Mover para "${t.rotulo}"`);
   const podePedirDocumento = r.podeOperar && tem('documento.solicitar');
   const acoesNoPolegar = celular && !gestao && r.podeOperar;
   const avancoPrincipal = avancos.find((t) => t.para === 'EM_ANDAMENTO') ?? avancos[0];
-  // D505 — com a apuração começada, o "Feito" da etapa atual é a ação principal do celular. Antes dela vem "Iniciar apuração",
-  // e na verificação dos arquivos, enquanto eles não conferem, "Publicar entrega": é o que falta fazer.
-  const etapaAtual = etapaAtualDaApuracao(r.apuracao.feitas);
-  const feitoNoPolegar = acoesNoPolegar && !avancoPrincipal && r.apuracao.podeMarcar && !motivoDoBloqueio(r.apuracao) ? etapaAtual : null;
+  // D505 e D540 — o "Feito" da etapa atual é a ação principal do celular; na verificação dos arquivos, enquanto eles não
+  // conferem, "Publicar entrega": é o que falta fazer.
+  const feitoNoPolegar = acoesNoPolegar ? etapaLiberada : null;
   const daFolha = (acao: () => void) => () => {
     setAcoesAbertas(false);
     acao();
@@ -263,16 +268,14 @@ export function RotinaExecucao() {
 
       <div className="grid gap-5 lg:grid-cols-3">
         <div className="space-y-5 lg:col-span-2">
-          {!acoesNoPolegar && podeMudarStatus && r.transicoes.length > (gestao ? retrocessos.length : 0) && (
+          {!acoesNoPolegar && podeMudarStatus && avancos.length + (gestao ? 0 : retrocessos.length) > 0 && (
             <Cartao titulo="Andamento">
               <div className="flex flex-wrap gap-2">
-                {r.transicoes
-                  .filter((t) => !t.retrocesso)
-                  .map((t) => (
-                    <Botao key={t.para} onClick={() => setTransicao(t)}>
-                      {t.para === 'EM_ANDAMENTO' ? 'Iniciar apuração' : `Mover para "${t.rotulo}"`}
-                    </Botao>
-                  ))}
+                {avancos.map((t) => (
+                  <Botao key={t.para} onClick={() => setTransicao(t)}>
+                    {rotuloAvanco(t)}
+                  </Botao>
+                ))}
               </div>
               {retrocessos.length > 0 && !gestao && (
                 <div className={cx(avancos.length > 0 && 'mt-3 border-t border-borda pt-3')}>
@@ -289,7 +292,15 @@ export function RotinaExecucao() {
             </Botao>
           )}
 
-          <LinhaDoTempoDaApuracao linha={r.apuracao} botaoNaLista={!feitoNoPolegar} marcando={marcarEtapa.isPending} aoMarcar={(e) => marcarEtapa.mutate(e)} aoDesfazer={setDesfazerEtapa} />
+          {apuracaoPorIniciar(r.status) && r.apuracao.podeMarcar && etapaLiberada && <p className="text-sm text-texto-secundario">A apuração começa quando você marca “Feito” na etapa abaixo.</p>}
+          <LinhaDoTempoDaApuracao
+            linha={r.apuracao}
+            botaoNaLista={!feitoNoPolegar}
+            marcando={marcarEtapa.isPending}
+            aoMarcar={marcar}
+            aoJustificar={() => setJustificarEtapa({ etapa: 'ARQUIVOS', porque: 'O sistema não conseguiu confirmar o CNPJ ou o mês nos arquivos. Abra e confira cada um antes de concluir.' })}
+            aoDesfazer={setDesfazerEtapa}
+          />
 
           <SolicitacoesRotina rotina={r} pedido={{ aberto: pedirDocumento, mudar: setPedirDocumento }} />
 
@@ -554,20 +565,20 @@ export function RotinaExecucao() {
 
       {acoesNoPolegar && (
         <div className="acoes-rotina sticky z-20 -mx-3 mt-5 flex gap-2 border-t border-borda bg-barra px-3 pt-2 sm:-mx-6 sm:px-6" data-testid="acoes-rotina">
-          {avancoPrincipal ? (
-            <Botao className="botao-grande min-w-0 flex-1 text-base" icone={<Play className="h-4 w-4" />} onClick={() => setTransicao(avancoPrincipal)} data-testid="acao-principal-rotina">
-              {rotuloAvanco(avancoPrincipal)}
-            </Botao>
-          ) : feitoNoPolegar ? (
+          {feitoNoPolegar ? (
             <Botao
               className="botao-grande min-w-0 flex-1 text-base"
               icone={<Check className="h-4 w-4 shrink-0" />}
               carregando={marcarEtapa.isPending}
-              onClick={() => marcarEtapa.mutate(feitoNoPolegar)}
+              onClick={() => marcar(feitoNoPolegar)}
               aria-label={`Feito: ${ROTULO_ETAPA_APURACAO[feitoNoPolegar]}`}
               data-testid="acao-principal-rotina"
             >
               <span className="truncate">Feito: {ROTULO_CURTO_ETAPA_APURACAO[feitoNoPolegar]}</span>
+            </Botao>
+          ) : avancoPrincipal ? (
+            <Botao className="botao-grande min-w-0 flex-1 text-base" icone={<Play className="h-4 w-4" />} onClick={() => setTransicao(avancoPrincipal)} data-testid="acao-principal-rotina">
+              {rotuloAvanco(avancoPrincipal)}
             </Botao>
           ) : (
             podePublicar && (
@@ -629,6 +640,7 @@ export function RotinaExecucao() {
         </div>
       </Gaveta>
 
+      {justificarEtapa && <ModalJustificarEtapa<DetalheInterno> rotinaId={r.id} {...justificarEtapa} aoFechar={() => setJustificarEtapa(null)} aoConcluir={etapaMarcada} />}
       {desfazerEtapa && <ModalDesfazerEtapa<DetalheInterno> rotinaId={r.id} etapa={desfazerEtapa} aoFechar={() => setDesfazerEtapa(null)} aoConcluir={atualizar} aoFalhar={() => refetch()} />}
       {transicao && <ModalTransicao rotinaId={r.id} transicao={transicao} aoFechar={() => setTransicao(null)} aoConcluir={atualizar} />}
       {publicar && <ModalPublicar rotina={r} documento={publicar === true ? null : publicar} guiasValidas={guiasValidas} aoFechar={() => setPublicar(false)} aoConcluir={() => refetch()} />}

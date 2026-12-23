@@ -47,7 +47,7 @@ async function escolher() {
   const filaDoFiscal = async () => ((await (await api.get('/api/interno/documentos/fila?porPagina=50')).json()) as { itens: { rotina: { id: string } }[] }).itens;
   let itens = await listar();
   if (!itens.some((i) => i.status === 'EM_ANDAMENTO')) {
-    // A segunda que ainda pode avançar (a primeira fica para "Iniciar apuração"); de "Aguardando cliente", com justificativa
+    // A segunda que ainda pode avançar (a primeira fica para o "Feito" que inicia a apuração); de "Aguardando cliente", com justificativa
     const podemAvancar = itens.filter((i) => ['PROGRAMADO', 'DOCUMENTOS_EM_ANALISE', 'AGUARDANDO_CLIENTE'].includes(i.status));
     const alvo = podemAvancar[1] ?? podemAvancar[0];
     const r = await api.post(`/api/interno/rotinas/${alvo.id}/status`, { headers: await csrf(api), data: { para: 'EM_ANDAMENTO', justificativa: 'Roteiro 55: apuração iniciada para o teste' } });
@@ -292,10 +292,10 @@ test.describe('Fiscal no celular — como um aplicativo', () => {
     await transicao.getByRole('button', { name: 'Fechar' }).tap();
     await expect(transicao).toBeHidden();
 
-    // Rotina que ainda pode avançar: a ação principal é mudar a etapa ("Iniciar apuração")
+    // Rotina que ainda pode avançar: a ação principal é o "Feito" da etapa, que inicia a apuração (D540)
     await page.goto(`/interno/rotinas/${paraAvancar}`);
     await esperarCarregar(page);
-    await expect(page.getByTestId('acao-principal-rotina')).toHaveText(/Iniciar apuração|Mover para/);
+    await expect(page.getByTestId('acao-principal-rotina')).toHaveText(/^Feito: /);
 
     // Documento enviado pelo cliente: "Aceitar" e "Pedir complemento" grandes, dividindo a largura do cartão
     await page.goto(`/interno/rotinas/${comDocumento}`);

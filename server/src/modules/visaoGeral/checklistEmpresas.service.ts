@@ -12,6 +12,7 @@ import { filtroCarteiraRotina, filtroResponsavelRotina } from '../acesso/acesso.
 import { motivoAtraso } from '../rotinas/atraso';
 import { auditar } from '../auditoria/auditoria.service';
 import { competenciaMaisRecente } from '../rotinas/competencias.service';
+import { avisarInicio, iniciarApuracao } from '../rotinas/apuracao.service';
 import { documentosDaRotina, termosGuardados } from '../rotinas/documentosPrevistos.service';
 
 /**
@@ -232,6 +233,7 @@ export async function marcarChecklist(req: Request, empresaId: string, etapa: Et
   if (motivo) throw erro.regra(`${motivo}.`, 'ETAPA_NAO_SE_APLICA');
   if (pedeLocal(etapa) && feito && !apuradoEm) throw erro.regra('Escolha onde foi apurado.', 'FALTA_ONDE_APUROU');
   const { competenciaId } = rotina;
+  const iniciadas: { id: string; de: string }[] = [];
 
   await comTrava(`checklist:${empresaId}:${competenciaId}`, () =>
     prisma.$transaction(async (tx) => {
@@ -247,7 +249,12 @@ export async function marcarChecklist(req: Request, empresaId: string, etapa: Et
       else if (feito) {
         marcadas.push(await tx.checklistEmpresa.create({ data: { empresaId, competenciaId, etapa, apuradoEm, feitoPorId: req.auth!.usuario.id } }));
         const minhas = await tx.rotinaCompetencia.findMany({ where: { AND: [carteira, { empresaId, competenciaId }] }, select: { id: true, status: true, etapasApuracao: true } });
-        for (const r of minhas.filter(contaNosPassos)) await avancarRotina(req, tx, r, empresaId, marcadas);
+        for (const r of minhas.filter(contaNosPassos)) {
+          if (!(await avancarRotina(req, tx, r, empresaId, marcadas))) continue;
+          // D540 — a 1ª etapa inicia a apuração; a que espera documento do cliente só inicia na própria rotina, com justificativa
+          const de = r.status === 'AGUARDANDO_CLIENTE' ? null : await iniciarApuracao(tx, req, r.id, r.status);
+          if (de) iniciadas.push({ id: r.id, de });
+        }
       } else {
         await voltarRotinas(req, tx, rotinas, empresaId, etapa, marcadas);
         if (atual) await tx.checklistEmpresa.delete({ where: { id: atual.id } });
@@ -266,6 +273,7 @@ export async function marcarChecklist(req: Request, empresaId: string, etapa: Et
       );
     }),
   );
+  for (const r of iniciadas) avisarInicio(req, r.id, empresaId, r.de);
 }
 
 type PassoMarcado = { etapa: string; feitoEm: Date; feitoPorId: string | null };
@@ -279,7 +287,7 @@ async function gravarEtapas(tx: Prisma.TransactionClient, r: RotinaDoPasso, feit
 
 /**
  * D512 — leva a rotina até onde o checklist já chegou, na ordem dela. A última etapa fica de fora: só conclui na própria
- * rotina, com os arquivos conferidos (D503). O registro usa a hora e a pessoa do passo, e é por essa hora que se sabe a origem.
+ * rotina, com os arquivos conferidos (D503). Devolve se avançou. O registro usa a hora e a pessoa do passo, e é por essa hora que se sabe a origem.
  */
 async function avancarRotina(req: Request, tx: Prisma.TransactionClient, r: RotinaDoPasso, empresaId: string, marcadas: PassoMarcado[]) {
   const novas: PassoMarcado[] = [];
@@ -288,11 +296,12 @@ async function avancarRotina(req: Request, tx: Prisma.TransactionClient, r: Roti
     if (!passo) break;
     novas.push(passo);
   }
-  if (novas.length === 0) return;
+  if (novas.length === 0) return false;
   const feitas = r.etapasApuracao + novas.length;
   await gravarEtapas(tx, r, feitas);
   await tx.etapaApuracao.createMany({ data: novas.map((p, i) => ({ rotinaCompetenciaId: r.id, etapa: ETAPAS_APURACAO[r.etapasApuracao + i], concluidaEm: p.feitoEm, concluidaPorId: p.feitoPorId })) });
   await auditar({ req, acao: 'apuracao.etapa_concluida', entidade: 'RotinaCompetencia', entidadeId: r.id, empresaId, antes: { etapasConcluidas: r.etapasApuracao }, depois: { etapasConcluidas: feitas, origem: 'checklist da empresa' } }, tx);
+  return true;
 }
 
 /** D512 — desfaz nas rotinas só o que o checklist marcou. O que foi marcado dentro da rotina continua com a regra da D502. */

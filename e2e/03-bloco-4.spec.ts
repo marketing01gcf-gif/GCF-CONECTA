@@ -93,15 +93,14 @@ test.describe.serial('Bloco 4 — importação de documentos em lote e conferên
     await expect(page.getByText('Documento: Identificado')).toBeVisible();
     await print(page, '42-fiscal1-entrega-aguardando-conferencia');
 
-    // Se a rotina ainda aguarda o cliente, o fiscal inicia a apuração (com justificativa) antes de publicar
-    const iniciar = page.getByRole('button', { name: 'Iniciar apuração' });
-    if (await iniciar.count()) {
-      await iniciar.click();
-      const transicao = page.getByRole('dialog');
-      const justificativa = transicao.getByLabel('Justificativa (interna)');
-      if (await justificativa.count()) await justificativa.fill('Guia já apurada no gestor anterior; documentos do cliente chegaram por e-mail.');
-      await transicao.getByRole('button', { name: 'Confirmar' }).click();
-      await expect(page.getByRole('dialog')).toHaveCount(0);
+    // Se a rotina ainda aguarda o cliente, o fiscal inicia a apuração pela etapa (D540, com justificativa) antes de publicar
+    await expect(page.getByRole('button', { name: 'Iniciar apuração' })).toHaveCount(0);
+    if (await page.getByText('Aguardando cliente', { exact: true }).count()) {
+      await page.getByTestId('feito').click();
+      const janela = page.getByRole('dialog');
+      await janela.getByLabel('Justificativa').fill('Guia já apurada no gestor anterior; documentos do cliente chegaram por e-mail.');
+      await janela.getByRole('button', { name: 'Marcar como feito' }).click();
+      await expect(janela).toHaveCount(0);
     }
     await page.context().clearCookies();
     await entrar(page, 'supervisor@gcf.local');

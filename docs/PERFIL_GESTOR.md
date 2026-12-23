@@ -99,7 +99,7 @@ As permissões ficam no código (`server/src/modules/acesso/capacidades.ts`), n�
 |---|---|
 | Administrador | todas |
 | Gestor | `interno.acessar`, `painel.visualizar`, `empresa.visualizar`, `calendario.visualizar`, `arquivo.baixar`, `carteira.visualizarTudo`, `vinculo.visualizar`, `usuario.visualizar`, `indicadores.visualizar`, `aviso.escritorio`, `auditoria.visualizar` |
-| Supervisor | as do Fiscal, mais `carteira.redistribuir` (D533), `carteira.visualizarTudo`, `empresa.configurarRotinas`, `usuario.visualizar`, `usuario.criarFiscal`, `indicadores.visualizar`, `aviso.escritorio`, `apuracao.desfazer` |
+| Supervisor | as do Fiscal, mais `carteira.redistribuir` (D533), `carteira.visualizarTudo`, `empresa.configurarRotinas`, `usuario.visualizar`, `usuario.criarFiscal`, `indicadores.visualizar`, `aviso.escritorio`, `apuracao.desfazer`, `apuracao.justificar` (D541) |
 | Fiscal | `interno.acessar`, `painel.visualizar`, `empresa.visualizar`, `calendario.visualizar`, `arquivo.baixar`, `rotina.alterarStatus`, `rotina.reabrir`, `rotina.observar`, `documento.analisar`, `documento.solicitar`, `entrega.publicar`, `entrega.cancelar`, `conferencia.operar`, `pagamento.conferir`, `apuracao.marcar` |
 
 Permissões novas: `usuario.criarFiscal` (adicionar usuário, só do perfil Fiscal) e `aviso.escritorio` (receber os avisos consolidados; antes eles seguiam a permissão de distribuir carteiras, que a Gestora perdeu).

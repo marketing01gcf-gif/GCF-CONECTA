@@ -178,6 +178,81 @@ describe('Linha do tempo da apuração', () => {
   });
 });
 
+/** D540 e D541 — a etapa inicia a apuração, e a verificação dos arquivos pode ser concluída com justificativa. */
+describe('Linha do tempo: início pela etapa e justificativa', () => {
+  let quem: Record<'ana' | 'supervisora' | 'admin' | 'gestora', ClienteHttp>;
+  const rotinas: string[] = [];
+  let cnpj = '';
+  const feito = (p: ClienteHttp, id: string, etapa: EtapaApuracao, justificativa?: string) => p.post(`/api/interno/rotinas/${id}/apuracao/${etapa}/feito`, justificativa === undefined ? undefined : { justificativa });
+  const rotina = (id: string) => prisma.rotinaCompetencia.findUniqueOrThrow({ where: { id }, select: { status: true, etapasApuracao: true, emAndamentoEm: true } });
+  const anexar = async (id: string, nome: string, conteudo: Buffer) => expect((await quem.ana.upload(`/api/interno/rotinas/${id}/entregas`, { nome, conteudo }, { tipo: 'GUIA', titulo: nome, prontaParaEnvio: 'true' })).status).toBe(201);
+  const TEXTO = 'Guia escaneada, conferida no papel';
+
+  beforeAll(async () => {
+    await limparBanco();
+    await garantirCatalogoPadrao();
+    const ids: Record<string, string> = {};
+    for (const [chave, perfilInterno] of [['admin', 'ADMIN'], ['gestora', 'GESTOR'], ['supervisora', 'SUPERVISOR'], ['ana', 'FISCAL']]) ids[chave] = (await criarUsuario({ email: `${chave}@gcf.test`, nome: chave, tipo: 'INTERNO', perfilInterno })).id;
+    quem = { ana: await logar('ana@gcf.test'), supervisora: await logar('supervisora@gcf.test'), admin: await logar('admin@gcf.test'), gestora: await logar('gestora@gcf.test') };
+    const empresas = [];
+    for (const razaoSocial of ['Empresa Um', 'Empresa Dois', 'Empresa Três']) empresas.push(await criarEmpresa({ razaoSocial, responsavelFiscalId: ids.ana }));
+    cnpj = empresas[2].cnpj;
+    const tipo = await prisma.tipoRotina.findUniqueOrThrow({ where: { codigo: 'SIMPLES_DAS' } });
+    await quem.admin.post('/api/interno/rotinas-empresa/lote', { tipoRotinaId: tipo.id, empresaIds: empresas.map((e) => e.id) });
+    await quem.admin.post('/api/interno/competencias/abrir', { competencia: '2026-11' });
+    for (const e of empresas) rotinas.push((await prisma.rotinaCompetencia.findFirstOrThrow({ where: { empresaId: e.id } })).id);
+    await prisma.rotinaCompetencia.updateMany({ data: { status: 'DOCUMENTOS_EM_ANALISE' } });
+    await prisma.rotinaCompetencia.update({ where: { id: rotinas[1] }, data: { status: 'AGUARDANDO_CLIENTE' } });
+    await prisma.rotinaCompetencia.update({ where: { id: rotinas[2] }, data: { status: 'EM_ANDAMENTO', etapasApuracao: 4 } });
+  });
+
+  it('a 1ª etapa inicia a apuração, com quem e quando no histórico; as seguintes não mexem no status', async () => {
+    const r = await feito(quem.ana, rotinas[0], 'BAIXAR_NOTAS');
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ status: 'EM_ANDAMENTO', apuracao: { feitas: 1 } });
+    expect((await rotina(rotinas[0])).emAndamentoEm).not.toBeNull();
+    const historico = await prisma.historicoStatus.findMany({ where: { rotinaCompetenciaId: rotinas[0], para: 'EM_ANDAMENTO' }, include: { usuario: true } });
+    expect(historico).toMatchObject([{ de: 'DOCUMENTOS_EM_ANALISE', ator: 'INTERNO', usuario: { nome: 'ana' } }]);
+    expect((await feito(quem.ana, rotinas[0], 'IMPORTAR_NOTAS')).status).toBe(200);
+    expect(await prisma.historicoStatus.count({ where: { rotinaCompetenciaId: rotinas[0], para: 'EM_ANDAMENTO' } })).toBe(1);
+  });
+
+  it('com documento do cliente pendente, só com justificativa; sem ela, nada é gravado', async () => {
+    const sem = await feito(quem.ana, rotinas[1], 'BAIXAR_NOTAS');
+    expect(sem.status).toBe(422);
+    expect(sem.body.codigo).toBe('FALTA_JUSTIFICATIVA');
+    expect((await feito(quem.ana, rotinas[1], 'BAIXAR_NOTAS', 'ok')).status).toBe(400);
+    expect(await rotina(rotinas[1])).toMatchObject({ status: 'AGUARDANDO_CLIENTE', etapasApuracao: 0 });
+    expect(await prisma.etapaApuracao.count({ where: { rotinaCompetenciaId: rotinas[1] } })).toBe(0);
+    expect((await feito(quem.ana, rotinas[1], 'BAIXAR_NOTAS', 'Notas recebidas por e-mail')).body.status).toBe('EM_ANDAMENTO');
+    expect(await prisma.historicoStatus.findFirstOrThrow({ where: { rotinaCompetenciaId: rotinas[1], para: 'EM_ANDAMENTO' } })).toMatchObject({ justificativa: 'Notas recebidas por e-mail' });
+  });
+
+  it('etapa 5: sem arquivo ou com arquivo de outro mês, nem a justificativa conclui', async () => {
+    expect((await feito(quem.supervisora, rotinas[2], 'ARQUIVOS', TEXTO)).body.codigo).toBe('ARQUIVOS_NAO_CONFEREM');
+    await anexar(rotinas[2], 'outro-mes.pdf', pdfDasSintetico({ cnpj, razaoSocial: 'Empresa de Teste', ano: 2026, mes: 10, vencimento: new Date('2026-12-21T00:00:00Z'), valorCentavos: 1000, numeroDocumento: '07.20.26314.5873691-2' }));
+    expect((await feito(quem.admin, rotinas[2], 'ARQUIVOS', TEXTO)).body.codigo).toBe('ARQUIVOS_NAO_CONFEREM');
+    await prisma.entrega.updateMany({ where: { rotinaCompetenciaId: rotinas[2] }, data: { canceladaEm: new Date() } });
+  });
+
+  it('etapa 5 com PDF escaneado: o Fiscal não conclui nem com justificativa; a Supervisora conclui, e fica na auditoria', async () => {
+    await anexar(rotinas[2], 'escaneado.pdf', pdfSemTexto());
+    const daAna = await feito(quem.ana, rotinas[2], 'ARQUIVOS', TEXTO);
+    expect([daAna.status, daAna.body.codigo]).toEqual([422, 'ARQUIVOS_NAO_CONFEREM']);
+    expect((await feito(quem.gestora, rotinas[2], 'ARQUIVOS', TEXTO)).status).toBe(403);
+    expect((await feito(quem.supervisora, rotinas[2], 'ARQUIVOS')).status).toBe(422);
+    const ver = async (p: ClienteHttp) => (await p.get(`/api/interno/rotinas/${rotinas[2]}`)).body.apuracao;
+    expect(await ver(quem.ana)).toMatchObject({ podeJustificar: false, arquivos: { ok: false, justificavel: true } });
+    expect(await ver(quem.supervisora)).toMatchObject({ podeJustificar: true });
+    const r = await feito(quem.supervisora, rotinas[2], 'ARQUIVOS', TEXTO);
+    expect(r.status).toBe(200);
+    expect(r.body.apuracao.feitas).toBe(5);
+    expect(r.body.apuracao.etapas[4]).toMatchObject({ situacao: 'CONCLUIDA', concluidaPor: 'supervisora', justificativa: TEXTO });
+    const log = await prisma.auditLog.findFirstOrThrow({ where: { acao: 'apuracao.etapa_concluida', entidadeId: rotinas[2] } });
+    expect(JSON.parse(log.depois!)).toMatchObject({ etapa: 'ARQUIVOS', semConferencia: true, justificativa: TEXTO });
+  });
+});
+
 describe('Verificação dos arquivos: leitura', () => {
   const cnpj = '12345678000195';
   const rotina = { cnpj, ano: 2026, mes: 11 };

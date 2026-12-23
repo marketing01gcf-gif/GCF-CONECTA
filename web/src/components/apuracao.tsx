@@ -51,8 +51,8 @@ export function ProgressoApuracao({ feitas, status, comEtapa }: { feitas: number
 export function useMarcarEtapa<D>(rotinaId: string, { aoConcluir, aoFalhar }: { aoConcluir: (detalhe: D) => void; aoFalhar: () => void }) {
   const toast = useToast();
   return useMutation({
-    mutationFn: (etapa: EtapaApuracao) => api.post<D>(`/interno/rotinas/${rotinaId}/apuracao/${etapa}/feito`),
-    onSuccess: (detalhe, etapa) => {
+    mutationFn: ({ etapa, justificativa }: { etapa: EtapaApuracao; justificativa?: string }) => api.post<D>(`/interno/rotinas/${rotinaId}/apuracao/${etapa}/feito`, justificativa ? { justificativa } : {}),
+    onSuccess: (detalhe, { etapa }) => {
       toast('sucesso', `Etapa concluída: ${ROTULO_ETAPA_APURACAO[etapa]}.`);
       aoConcluir(detalhe);
     },
@@ -75,8 +75,9 @@ const ICONE_ARQUIVO = {
 } satisfies Record<ArquivoConferido['situacao'], { Icone: typeof CheckCircle2; cor: string; texto: string | null }>;
 
 /** O que o sistema leu em cada arquivo da entrega, e o motivo quando ainda não dá para concluir. */
-function VerificacaoDosArquivos({ conferencia, concluida }: { conferencia: ConferenciaArquivos; concluida: boolean }) {
-  const { ok, arquivos } = conferencia;
+function VerificacaoDosArquivos({ conferencia, concluida, justificada }: { conferencia: ConferenciaArquivos; concluida: boolean; /** D541 — concluída sem conferir: só um arquivo de outra empresa ou mês merece aviso */ justificada: boolean }) {
+  const { arquivos } = conferencia;
+  const ok = conferencia.ok || (justificada && conferencia.justificavel);
   return (
     <div className="mt-2 space-y-2" data-testid="verificacao-arquivos">
       {arquivos.length === 0 && !concluida && (
@@ -115,6 +116,7 @@ export function LinhaDoTempoDaApuracao({
   botaoNaLista,
   marcando,
   aoMarcar,
+  aoJustificar,
   aoDesfazer,
 }: {
   linha: LinhaDoTempoApuracao;
@@ -122,6 +124,8 @@ export function LinhaDoTempoDaApuracao({
   botaoNaLista: boolean;
   marcando: boolean;
   aoMarcar: (etapa: EtapaApuracao) => void;
+  /** D541 — concluir a verificação dos arquivos sem o sistema ter conseguido ler */
+  aoJustificar: () => void;
   aoDesfazer: (etapa: EtapaApuracao) => void;
 }) {
   const bloqueio = motivoDoBloqueio(linha);
@@ -187,7 +191,20 @@ export function LinhaDoTempoDaApuracao({
                     </Botao>
                   )}
                 </div>
-                {e.etapa === 'ARQUIVOS' && linha.arquivos && (atual || concluida) && <VerificacaoDosArquivos conferencia={linha.arquivos} concluida={concluida} />}
+                {e.justificativa && (
+                  <p className="mt-1 text-xs break-words text-texto-secundario" data-testid="etapa-justificada">
+                    Concluída com justificativa, sem a conferência do sistema: “{e.justificativa}”
+                  </p>
+                )}
+                {e.etapa === 'ARQUIVOS' && linha.arquivos && (atual || concluida) && <VerificacaoDosArquivos conferencia={linha.arquivos} concluida={concluida} justificada={!!e.justificativa} />}
+                {e.etapa === 'ARQUIVOS' && atual && linha.podeMarcar && linha.arquivos?.justificavel &&
+                  (linha.podeJustificar ? (
+                    <Botao variante="secundario" className="mt-2 min-h-11" onClick={aoJustificar} data-testid="concluir-com-justificativa">
+                      Concluir com justificativa
+                    </Botao>
+                  ) : (
+                    <p className="mt-2 text-sm text-texto-secundario">Se o arquivo estiver certo, o Supervisor ou o Administrador pode concluir com justificativa.</p>
+                  ))}
                 {atual && !linha.podeMarcar && (
                   <p className="mt-0.5 flex items-center gap-1 text-xs text-texto-secundario">
                     <CircleDashed className="h-3.5 w-3.5" aria-hidden /> A fazer agora
@@ -199,6 +216,40 @@ export function LinhaDoTempoDaApuracao({
         })}
       </ol>
     </Cartao>
+  );
+}
+
+/** D540 e D541 — a etapa que só é marcada com justificativa: falta documento do cliente, ou o sistema não leu os arquivos. */
+export function ModalJustificarEtapa<D>({ rotinaId, etapa, porque, aoFechar, aoConcluir }: { rotinaId: string; etapa: EtapaApuracao; porque: string; aoFechar: () => void; aoConcluir: (detalhe: D) => void }) {
+  const [justificativa, setJustificativa] = useState('');
+  const m = useMarcarEtapa<D>(rotinaId, {
+    aoConcluir: (detalhe) => {
+      aoConcluir(detalhe);
+      aoFechar();
+    },
+    aoFalhar: () => {},
+  });
+  return (
+    <Modal
+      aberto
+      aoFechar={aoFechar}
+      titulo={ROTULO_ETAPA_APURACAO[etapa]}
+      rodape={
+        <>
+          <Botao variante="secundario" onClick={aoFechar}>
+            Voltar
+          </Botao>
+          <Botao carregando={m.isPending} disabled={justificativa.trim().length < 5} onClick={() => m.mutate({ etapa, justificativa: justificativa.trim() })}>
+            Marcar como feito
+          </Botao>
+        </>
+      }
+    >
+      <div className="space-y-3">
+        <p className="text-sm text-texto-secundario">{porque}</p>
+        <CampoTexto rotulo="Justificativa" value={justificativa} onChange={(ev) => setJustificativa(ev.target.value)} obrigatorio maxLength={500} ajuda="Mínimo de 5 caracteres. Fica na auditoria, e o cliente não vê." />
+      </div>
+    </Modal>
   );
 }
 
