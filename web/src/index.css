@@ -461,6 +461,15 @@ html:not([data-tema='claro']) .aba-segmentada:is([aria-selected='true'], [aria-p
   input:is([type='checkbox'], [type='radio']):checked::before {
     transform: scale(1);
   }
+  /* D533 — só uma parte do grupo marcada: um traço no lugar do visto */
+  input[type='checkbox']:indeterminate {
+    border-color: var(--color-destaque-texto);
+    background-color: var(--color-destaque);
+  }
+  input[type='checkbox']:indeterminate::before {
+    clip-path: inset(42% 5%);
+    transform: scale(1);
+  }
   input:is([type='checkbox'], [type='radio']):disabled {
     cursor: not-allowed;
     opacity: 0.5;

@@ -134,8 +134,8 @@ export const CAPACIDADES_POR_PERFIL_INTERNO: Record<PerfilInterno, readonly Capa
   ],
   /**
    * D602 — o Supervisor do fiscal faz tudo o que o Fiscal faz, em todas as carteiras; configura as rotinas das empresas;
-   * vê a Gestão do escritório; e adiciona usuários do perfil Fiscal. Não cadastra empresas nem grupos, não distribui
-   * carteiras e não mexe nas configurações do sistema.
+   * vê a Gestão do escritório; e adiciona usuários do perfil Fiscal. Não cadastra empresas nem grupos e não mexe nas
+   * configurações do sistema. Desde a D533, é ele quem distribui as empresas entre os fiscais.
    */
   SUPERVISOR: [
     ...OPERACAO_FISCAL,
@@ -143,9 +143,8 @@ export const CAPACIDADES_POR_PERFIL_INTERNO: Record<PerfilInterno, readonly Capa
     'entrega.publicarVencida',
     // D529 — era também do Fiscal
     'conferencia.operar',
-    // D522 — importar documentos: o Fiscal não tem mais
-    'lote.importar',
-    'entrega.configurarTipos',
+    // D533 — distribui as empresas e os grupos entre os fiscais; importar e os tipos de entrega são só do Administrador
+    'carteira.redistribuir',
     'carteira.visualizarTudo',
     'empresa.configurarRotinas',
     'usuario.visualizar',

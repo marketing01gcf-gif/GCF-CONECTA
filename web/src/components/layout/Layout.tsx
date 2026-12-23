@@ -27,6 +27,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Send,
+  Share2,
   Settings,
   ShieldCheck,
   Stethoscope,
@@ -193,9 +194,11 @@ export function Layout() {
 
     const cadastros: ItemMenu[] = [];
     if (tem('empresa.visualizar')) cadastros.push({ para: '/interno/empresas', rotulo: 'Empresas', icone: <Building2 className={i} />, ativoEm: /^\/interno\/grupos(\/|$)/ });
+    // D533 — quem distribui é o Supervisor; o Administrador abre a tela pelo endereço, sem item no menu
+    if (perfilInterno === 'SUPERVISOR' && tem('carteira.redistribuir')) cadastros.push({ para: '/interno/distribuicao', rotulo: 'Distribuição', icone: <Share2 className={i} /> });
     if (tem('rotina.configurar')) cadastros.push({ para: '/interno/rotinas', rotulo: 'Rotinas', icone: <ListChecks className={i} />, fim: true });
     if (tem('rotina.configurar')) cadastros.push({ para: '/interno/tipos-documento', rotulo: 'Tipos de documento', icone: <FileText className={i} /> });
-    // D506 — o que a equipe envia ao cliente, por tributação (Administrador e Supervisor)
+    // D506 — o que a equipe envia ao cliente, por tributação (só o Administrador, D533)
     if (tem('entrega.configurarTipos')) cadastros.push({ para: '/interno/tipos-entrega', rotulo: 'Tipos de entrega', icone: <Send className={i} /> });
     if (tem('competencia.abrir')) cadastros.push({ para: '/interno/competencias', rotulo: 'Competências', icone: <FolderInput className={i} /> });
     // Uma tela só, com uma aba por tipo de arquivo (documentos, demandas, sem movimento, empresas)

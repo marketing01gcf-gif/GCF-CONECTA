@@ -4,18 +4,18 @@ import { SUPERVISORA, api, conferirSemAcesso, esperarTela, rotinasDoPainel, semR
 
 /**
  * Perfil do Supervisor do fiscal (D600, D602, D603): o trabalho do Fiscal em TODAS as carteiras, as rotinas das empresas,
- * a Gestão do escritório e usuários novos só do perfil Fiscal. Não cadastra empresas nem grupos. Prints 463 a 468.
+ * a Gestão do escritório, a distribuição das empresas (D533) e usuários novos só do perfil Fiscal. Não cadastra empresas nem grupos. Prints 463 a 468.
  */
 test.describe.serial('Perfil do Supervisor do fiscal', () => {
-  test('entra na Gestão; o menu tem o trabalho do Fiscal e a Gestão; dos cadastros, só os tipos de entrega', async ({ page }) => {
+  test('entra na Gestão; o menu tem o trabalho do Fiscal e a Gestão; dos cadastros, só a distribuição', async ({ page }) => {
     await entrar(page, SUPERVISORA);
     await expect(page).toHaveURL(/\/interno\/gestao/);
     await expect(page.getByTestId('menu-lateral').getByTestId('menu-usuario')).toContainText('Sílvia');
     await expect(page.getByTestId('menu-lateral').getByTestId('menu-usuario')).toContainText('Supervisor(a)');
     const menu = page.getByTestId('menu-lateral').getByTestId('menu-principal');
-    for (const item of ['Gestão do escritório', 'Minhas atividades', 'Conferência', 'Análise de documentos', 'Calendário', 'Empresas', 'Tipos de entrega', 'Importar', 'Indicadores', 'Usuários'])
+    for (const item of ['Gestão do escritório', 'Minhas atividades', 'Conferência', 'Análise de documentos', 'Calendário', 'Empresas', 'Distribuição', 'Indicadores', 'Usuários'])
       await expect(menu.getByRole('link', { name: item, exact: true }), item).toBeVisible();
-    for (const item of ['Painel de apuração', 'Acessos de clientes', 'Auditoria', 'Configurações', 'Saúde do sistema', 'Rotinas', 'Competências', 'Tipos de documento'])
+    for (const item of ['Painel de apuração', 'Acessos de clientes', 'Auditoria', 'Configurações', 'Saúde do sistema', 'Rotinas', 'Competências', 'Tipos de documento', 'Tipos de entrega', 'Importar'])
       await expect(menu.getByRole('link', { name: item, exact: true }), item).toHaveCount(0);
     await print(page, '463-perfil-supervisor-gestao');
   });
@@ -84,7 +84,7 @@ test.describe.serial('Perfil do Supervisor do fiscal', () => {
 
   test('cadastro de empresas e grupos e configurações: sem botão, "sem acesso" e 403', async ({ page }) => {
     await entrar(page, SUPERVISORA);
-    const { empresa, id } = (await rotinasDoPainel(page)).find((r) => r.empresa.grupo)!;
+    const { empresa } = (await rotinasDoPainel(page)).find((r) => r.empresa.grupo)!;
     await page.goto('/interno/empresas');
     await esperarTela(page);
     await expect(page.getByRole('button', { name: 'Nova empresa' })).toHaveCount(0);
@@ -92,14 +92,14 @@ test.describe.serial('Perfil do Supervisor do fiscal', () => {
     await page.goto(`/interno/grupos/${empresa.grupo!.id}`);
     await esperarTela(page);
     for (const nome of ['Editar', 'Definir responsável do grupo']) await expect(page.getByRole('button', { name: nome, exact: true })).toHaveCount(0);
-    await conferirSemAcesso(page, ['/interno/configuracoes', '/interno/rotinas', '/interno/tipos-documento', '/interno/competencias', '/interno/vinculos', '/interno/auditoria', '/saude'], 'Ir para a Gestão');
+    await conferirSemAcesso(page, ['/interno/configuracoes', '/interno/rotinas', '/interno/tipos-documento', '/interno/tipos-entrega', '/interno/importar', '/interno/competencias', '/interno/vinculos', '/interno/auditoria', '/saude'], 'Ir para a Gestão');
     const proibidas: [Metodo, string, object][] = [
       ['POST', '/api/interno/empresas', { razaoSocial: 'Tentativa Ltda' }],
       ['PATCH', `/api/interno/empresas/${empresa.id}`, { municipio: 'Outro' }],
       ['POST', '/api/interno/grupos', { nome: 'Tentativa' }],
       ['PATCH', `/api/interno/grupos/${empresa.grupo!.id}`, { nome: 'Outro nome' }],
-      ['POST', '/api/interno/carteira/redistribuir', { empresaIds: [empresa.id], responsavelId: null }],
-      ['PATCH', `/api/interno/rotinas/${id}/responsavel`, { responsavelId: null }],
+      ['POST', '/api/interno/lotes', { nome: 'Tentativa' }],
+      ['POST', '/api/interno/tipos-entrega', { nome: 'Tentativa', natureza: 'GUIA', tributacoes: ['MEI'] }],
     ];
     for (const [metodo, caminho, corpo] of proibidas) expect(await api(page, metodo, caminho, corpo), `${metodo} ${caminho}`).toBe(403);
   });
@@ -114,7 +114,7 @@ test.describe.serial('Perfil do Supervisor do fiscal', () => {
       const caixa = (await barra.getByTestId(`barra-${item}`).boundingBox())!;
       expect(Math.min(caixa.width, caixa.height), `toque de ${item}`).toBeGreaterThanOrEqual(44);
     }
-    for (const tela of ['/interno/gestao', '/interno/minha-carteira', '/interno/painel', `/interno/rotinas/${id}`, '/interno/empresas', `/interno/empresas/${empresa.id}`, '/interno/grupos', '/interno/tipos-entrega', '/interno/documentos', '/interno/conferencia', '/interno/importar', '/interno/calendario', '/interno/indicadores', '/interno/usuarios', '/notificacoes', '/perfil']) {
+    for (const tela of ['/interno/gestao', '/interno/minha-carteira', '/interno/painel', `/interno/rotinas/${id}`, '/interno/empresas', `/interno/empresas/${empresa.id}`, '/interno/grupos', '/interno/distribuicao', '/interno/documentos', '/interno/conferencia', '/interno/calendario', '/interno/indicadores', '/interno/usuarios', '/notificacoes', '/perfil']) {
       await page.goto(tela);
       await esperarTela(page);
       await semRolagemLateral(page, tela);

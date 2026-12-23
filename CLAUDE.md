@@ -8,7 +8,7 @@ Antes de começar, leia:
 - @docs/DIVISAO.md: quem faz o quê, o que é parte comum e como usar os ramos;
 - @docs/MEMORIA.md: contexto, perfis e o porquê das decisões;
 - [`docs/CONTINUAR.md`](docs/CONTINUAR.md): estado atual, pendências e comandos;
-- [`DECISOES.md`](DECISOES.md): decisões numeradas: todas até a **D358** e, por área, **D400 a D412**, **D500 a D531** e **D600 a D606**; para número novo, use a faixa da sua área em `docs/DIVISAO.md`;
+- [`DECISOES.md`](DECISOES.md): decisões numeradas: todas até a **D358** e, por área, **D400 a D412**, **D500 a D533** e **D600 a D606**; para número novo, use a faixa da sua área em `docs/DIVISAO.md`;
 - [`README.md`](README.md).
 
 ## Regras invioláveis
@@ -62,7 +62,7 @@ O repositório oficial é `https://github.com/marketing01gcf-gif/GCF-CONECTA`, u
 - **Por bloco:**
   1. implementar;
   2. vitest do bloco;
-  3. cenários e2e novos em `e2e/NN-*.spec.ts`, com prints numerados (o último usado é o 564);
+  3. cenários e2e novos em `e2e/NN-*.spec.ts`, com prints numerados (o último usado é o 568);
   4. atualizar `DECISOES.md`, `README.md`, `docs/API.md` e `docs/ROTEIRO_VERIFICACAO.md`.
 - **Ao fim:** `npm run typecheck`, `npm test`, `npm run e2e`, `npm run contraste` e `npm run pacote`.
 - **Bancos e logs de teste:**

@@ -31,7 +31,7 @@ export interface DadosConflito {
   grupos: GrupoEmConflito[];
   /** "Continuar mesmo assim" (exceção): só o Administrador */
   podeConfirmar: boolean;
-  /** "Reorganizar o grupo": Gestor ou Administrador, com um único fiscal proposto por grupo */
+  /** "Reorganizar o grupo": Supervisor ou Administrador, com um único fiscal proposto por grupo */
   podeReorganizar: boolean;
   motivoSemReorganizar?: string;
 }
@@ -144,7 +144,7 @@ const ROTULO_BOTAO: Record<ResolucaoConflito['tipo'], string> = {
 /**
  * Alerta forte de conflito de responsabilidade, com as três saídas (8.5):
  * 1. manter o grupo com o fiscal atual (cancela a troca) — qualquer um que possa fazer a operação;
- * 2. reorganizar o grupo (o grupo inteiro passa para o novo fiscal, com motivo) — Gestor ou Administrador;
+ * 2. reorganizar o grupo (o grupo inteiro passa para o novo fiscal, com motivo) — Supervisor ou Administrador;
  * 3. continuar mesmo assim (exceção) — só o Administrador, com motivo.
  * `complementoManter`: o que acontece com o restante da operação quando a troca é cancelada.
  */

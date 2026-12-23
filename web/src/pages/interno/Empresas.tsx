@@ -138,7 +138,8 @@ export function Empresas() {
   const [nova, setNova] = useState(false);
   const [selecionadas, setSelecionadas] = useState<Set<string>>(new Set());
   const [redistribuir, setRedistribuir] = useState(false);
-  const podeRedistribuir = tem('carteira.redistribuir');
+  // D533 — o Supervisor distribui pela tela "Distribuição"; aqui, a seleção continua só para o Administrador
+  const podeRedistribuir = tem('carteira.redistribuir') && tem('empresa.gerenciar');
   const [selecionando, setSelecionando] = useState(false);
   const grupos = useGrupos();
   const { data, isLoading, error, refetch } = useQuery({

@@ -89,7 +89,7 @@
 |---|---|---|
 | Administrador | Tudo (operar, configurar, importar, usuários, acessos) | — |
 | Gestor (gestora) | Consultar o escritório todo, **só leitura** (D601) | Gravar qualquer coisa: cadastro, carteiras, senhas, rotinas, documentos, guias |
-| Supervisor do fiscal (novo, 18/12) | O trabalho do Fiscal em todas as carteiras; configurar as rotinas das empresas; cadastrar os tipos de entrega (D506); ver a Gestão; adicionar usuário do perfil Fiscal (D602, D603) | Cadastrar empresas e grupos, distribuir carteiras, criar outros perfis, configurações |
+| Supervisor do fiscal (novo, 18/12) | O trabalho do Fiscal em todas as carteiras; configurar as rotinas das empresas; distribuir as empresas entre os fiscais (D533); ver a Gestão; adicionar usuário do perfil Fiscal (D602, D603) | Cadastrar empresas e grupos, importar, tipos de entrega (D533), criar outros perfis, configurações |
 | Fiscal | Trabalhar as rotinas da própria carteira | Outra carteira (404), cadastros, configurações, importar (D522) e a Conferência (D529) |
 | Cliente: Admin do grupo | Tudo do cliente em todas as empresas do grupo | Empresa fora do grupo |
 | Cliente: Responsável | Tudo do cliente na empresa | — |
@@ -98,13 +98,13 @@
 
 Decisões do T.I. sobre a gestora (15/12): ela **não** tem Conferência e Análise de documentos como tela de trabalho — "não faz sentido a gestora ter isso". Painel saiu do menu dela (D335), mas os cartões da Gestão abrem o Painel só para consulta (D339).
 
-Decisões do T.I. de 21/12/2026 (D522): divergências não fazem sentido e saíram do sistema; importar é só do Administrador e do Supervisor; as empresas são divididas por igual entre os fiscais.
+Decisões do T.I. de 21/12/2026 (D522): divergências não fazem sentido e saíram do sistema; importar é só do Administrador e do Supervisor (desde a D533, só do Administrador); as empresas são divididas por igual entre os fiscais.
 
 ---
 
 ## 6. Documentos e guias
 
-- **O que o fiscal envia** depende da tributação (D506 a D509), no cadastro "Tipos de entrega" (Administrador e Supervisor). Lucro Real e Presumido: Guia ICMS, PIS, COFINS, IRPJ e CSLL. Simples: Guia DAS, Recibo, Comprovante de declaração e Extrato. Parcelamento: SEFAZ, PGFN, Simplificado, Simples Nacional, ISS e RELP. Para o sistema, cada tipo continua sendo GUIA, RECIBO, RELATORIO, CALCULO ou OUTRO, e só GUIA tem pagamento.
+- **O que o fiscal envia** depende da tributação (D506 a D509), no cadastro "Tipos de entrega" (só o Administrador, D533). Lucro Real e Presumido: Guia ICMS, PIS, COFINS, IRPJ e CSLL. Simples: Guia DAS, Recibo, Comprovante de declaração e Extrato. Parcelamento: SEFAZ, PGFN, Simplificado, Simples Nacional, ISS e RELP. Para o sistema, cada tipo continua sendo GUIA, RECIBO, RELATORIO, CALCULO ou OUTRO, e só GUIA tem pagamento.
 - **O que o cliente envia** (tipos padrão): Extratos bancários, NF entrada XML, NF saída XML, NFS-e, Relatório de faturamento, Relatório de operações interestaduais, Comprovantes de pagamento, "Outro documento" (protegido).
 - Documento do cliente → fila "Análise de documentos" do fiscal → aceitar ou pedir complemento (com motivo).
 - Guias da automação → Conferência ("Guias para publicar"); importações não reconhecidas → "Documentos não identificados".
