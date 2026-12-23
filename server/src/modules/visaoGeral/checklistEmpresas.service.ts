@@ -121,7 +121,8 @@ export async function andamentoDaEmpresa(empresaId: string, competenciaId: strin
     prisma.checklistEmpresa.findMany({ where: { empresaId, competenciaId }, select: { etapa: true, apuradoEm: true, feitoEm: true, feitoPor: { select: { nome: true } } } }),
   ]);
   if (rotinas.length === 0) return null;
-  return andamentoParaCliente(await montarChecklist(rotinas, marcadas, { usuarioId: '', todas: false }));
+  const guiaPublicada = rotinas.some((r) => r.entregas.some((e) => e.tipo === 'GUIA' && e.disponibilizadaEm)); // D535
+  return andamentoParaCliente(await montarChecklist(rotinas, marcadas, { usuarioId: '', todas: false }), guiaPublicada);
 }
 
 const entregue = (status: string) => (STATUS_JA_ENTREGUE as readonly string[]).includes(status);

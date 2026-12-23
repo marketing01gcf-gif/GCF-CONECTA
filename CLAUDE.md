@@ -8,7 +8,7 @@ Antes de começar, leia:
 - @docs/DIVISAO.md: quem faz o quê, o que é parte comum e como usar os ramos;
 - @docs/MEMORIA.md: contexto, perfis e o porquê das decisões;
 - [`docs/CONTINUAR.md`](docs/CONTINUAR.md): estado atual, pendências e comandos;
-- [`DECISOES.md`](DECISOES.md): decisões numeradas: todas até a **D358** e, por área, **D400 a D412**, **D500 a D534** e **D600 a D606**; para número novo, use a faixa da sua área em `docs/DIVISAO.md`;
+- [`DECISOES.md`](DECISOES.md): decisões numeradas: todas até a **D358** e, por área, **D400 a D412**, **D500 a D536** e **D600 a D606**; para número novo, use a faixa da sua área em `docs/DIVISAO.md`;
 - [`README.md`](README.md).
 
 ## Regras invioláveis

@@ -17,7 +17,7 @@ test('a equipe marca um passo e a barra do cliente sobe; desmarcar volta', async
   type Item = { id: string; finalizada: boolean; feitas: number; total: number; etapas: { etapa: string; situacao: string }[] };
   const doMes = async () => ((await (await equipe.get('/api/interno/checklist-empresas?competencia=2026-11&todas=true')).json()) as { itens: Item[] }).itens.find((e) => e.id === id)!;
   const antes = await doMes();
-  const esperado = (e: Item) => (e.finalizada ? 100 : Math.round((e.feitas / e.total) * 100));
+  const esperado = (e: Item) => (e.finalizada ? 100 : Math.round((e.feitas / e.total) * 100)); // a Alfa tem guia publicada no mês: o limite de 50% (D535) não vale
   expect(await percentual(page)).toBe(esperado(antes));
   // Um passo só da empresa: não mexe nas rotinas
   const passo = antes.etapas.find((e) => e.etapa === 'CONFERIR_NOTAS')!;

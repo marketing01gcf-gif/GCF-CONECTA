@@ -232,6 +232,24 @@ describe('Checklist por empresa', () => {
     expect((await quem.cliente.get(`/api/cliente/empresas/${ids.beta}/dashboard`)).status).toBe(404);
   });
 
+  it('D535 — sem guia publicada, a barra do cliente para em 50%; com a primeira guia, volta à conta dos passos', async () => {
+    const percentual = async () => (await quem.cliente.get(`/api/cliente/empresas/${ids.alfa}/dashboard?competencia=2026-11`)).body.andamento.percentual;
+    const guias = { empresaId: ids.alfa, tipo: 'GUIA', disponibilizadaEm: { not: null }, canceladaEm: null, rotinaCompetencia: { competencia: { ano: 2026, mes: 11 } } };
+    const publicadas = await prisma.entrega.findMany({ where: guias, select: { id: true, disponibilizadaEm: true } });
+    expect(publicadas.length).toBeGreaterThan(0);
+    await prisma.entrega.updateMany({ where: guias, data: { disponibilizadaEm: null } });
+    const aFazer = (await empresa(quem.ana, ids.alfa)).etapas.filter((e) => e.situacao === 'A_FAZER').map((e) => e.etapa);
+    for (const etapa of aFazer) expect((await marcar(quem.ana, ids.alfa, etapa)).status).toBe(200);
+    const e = await empresa(quem.ana, ids.alfa);
+    const conta = Math.round((e.feitas / e.total) * 100);
+    expect(conta).toBe(88); // 7 de 8: o caso que o T.I. viu
+    expect(await percentual()).toBe(50);
+    await prisma.entrega.update({ where: { id: publicadas[0].id }, data: { disponibilizadaEm: publicadas[0].disponibilizadaEm } });
+    expect(await percentual()).toBe(88);
+    for (const p of publicadas) await prisma.entrega.update({ where: { id: p.id }, data: { disponibilizadaEm: p.disponibilizadaEm } });
+    for (const etapa of aFazer) await marcar(quem.ana, ids.alfa, etapa, false);
+  });
+
   it('D513 — a apuração só é marcada com o lugar; trocar o lugar não muda quem marcou, e desmarcar apaga', async () => {
     const put = (corpo: object) => quem.ana.put(`/api/interno/checklist-empresas/${ids.alfa}/APURAR`, { competencia: '2026-11', feito: true, ...corpo });
     const passo = async () => (await empresa(quem.ana, ids.alfa)).etapas.find((x) => x.etapa === 'APURAR')!;
