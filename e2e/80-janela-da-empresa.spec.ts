@@ -34,11 +34,11 @@ async function rotinaSemGuia(page: Page) {
   throw new Error('nenhuma rotina da Alfa sem guia');
 }
 
-test('a janela só tem a linha do tempo e os documentos; cada passo tem o botão "Feito"', async ({ page }) => {
+test('a janela só tem a linha do tempo, os documentos e o pedido ao cliente; cada passo tem o botão "Feito"', async ({ page }) => {
   await entrar(page, ANA);
   const empresa = (await consultar(page)).find((e) => !e.finalizada && e.etapas.some((p) => p.etapa === 'CONFERIR_NOTAS' && p.situacao === 'A_FAZER'))!;
   const janela = await abrirJanela(page, empresa.razaoSocial);
-  await expect(janela.getByRole('tab')).toHaveCount(2);
+  await expect(janela.getByRole('tab')).toHaveCount(3);
   for (const fora of ['Movimento na competência', 'Evidência e entrega', 'Dados', 'Observações', 'Histórico de status']) await expect(janela.getByText(fora, { exact: true })).toHaveCount(0);
   await expect(janela.getByRole('checkbox')).toHaveCount(0);
 
