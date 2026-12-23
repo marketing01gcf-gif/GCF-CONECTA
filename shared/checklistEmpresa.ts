@@ -189,17 +189,21 @@ export interface AndamentoDoMes {
   frase: string;
 }
 
+/** D535 — sem nenhuma guia do mês publicada, a barra do cliente não passa daqui, por mais passos que a equipe marque. */
+export const LIMITE_SEM_GUIA = 50;
+
 const PASSOS_DE_APURACAO: readonly EtapaChecklist[] = ['APURAR', 'APURAR_LUCRO', 'TRANSMITIR_PGDAS', 'GERAR_GUIAS'];
 
 /**
- * A barra do Início do cliente: passos feitos sobre os que valem para a empresa, o mesmo cálculo de Minhas atividades. Só chega
- * a 100% quando todos os documentos do mês estão disponíveis para ele; nesse caso, chega mesmo com passo por marcar.
+ * A barra do Início do cliente: passos feitos sobre os que valem para a empresa, o mesmo cálculo de Minhas atividades, até
+ * `LIMITE_SEM_GUIA` enquanto nenhuma guia do mês foi publicada (`guiaPublicada`, D535). Só chega a 100% quando todos os documentos do mês estão disponíveis para ele; nesse caso, chega mesmo com passo por marcar.
  */
-export function andamentoParaCliente({ etapas, feitas, total, finalizada }: Pick<ChecklistDaEmpresa, 'etapas' | 'feitas' | 'total' | 'finalizada'>): AndamentoDoMes {
+export function andamentoParaCliente({ etapas, feitas, total, finalizada }: Pick<ChecklistDaEmpresa, 'etapas' | 'feitas' | 'total' | 'finalizada'>, guiaPublicada: boolean): AndamentoDoMes {
   if (finalizada) return { percentual: 100, frase: 'Concluído: todos os documentos do mês estão disponíveis' };
   if (feitas === 0) return { percentual: 0, frase: 'A apuração ainda não começou' };
   const apurou = etapas.some((e) => e.situacao === 'FEITA' && PASSOS_DE_APURACAO.includes(e.etapa));
-  return { percentual: Math.round((feitas / total) * 100), frase: apurou ? 'Apuração feita, preparando os seus documentos' : 'A equipe está apurando o mês' };
+  const percentual = Math.round((feitas / total) * 100);
+  return { percentual: guiaPublicada ? percentual : Math.min(percentual, LIMITE_SEM_GUIA), frase: apurou ? 'Apuração feita, preparando os seus documentos' : 'A equipe está apurando o mês' };
 }
 
 /** D516 — quantas rotinas saíram até o prazo interno, entre as entregues e as atrasadas que estão com a equipe. */
