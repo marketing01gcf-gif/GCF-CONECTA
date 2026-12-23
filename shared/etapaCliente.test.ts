@@ -78,7 +78,7 @@ describe('etapaDoCliente — os 4 passos na linguagem do cliente', () => {
   it('recebimento confirmado com pagamento pendente continua em "Guia disponível" (informar pagamento)', () => {
     const e = etapaDoCliente(base({ status: 'RECEBIMENTO_CONFIRMADO', etapaReal: 'PAGAMENTO_PENDENTE', temGuia: true, podeInformarPagamento: true }));
     expect(e.etapa).toBe('GUIA_DISPONIVEL');
-    expect(e.proximoPasso).toBe('Pague a guia até o vencimento e informe o pagamento aqui no portal.');
+    expect(e.proximoPasso).toBe('Pague a guia até o vencimento e envie o comprovante aqui no portal.');
     expect(e.dependeDeVoce).toBe(false);
   });
 

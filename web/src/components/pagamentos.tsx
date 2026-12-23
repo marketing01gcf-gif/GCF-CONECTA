@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { BadgeCheck, CalendarCheck, CheckCircle2, FileWarning, Lock, Paperclip, XCircle } from 'lucide-react';
+import { BadgeCheck, CheckCircle2, FileWarning, Lock, Paperclip, XCircle } from 'lucide-react';
 import { ROTULO_STATUS_PAGAMENTO, rotuloPagamento, type StatusPagamento } from '@shared/dominio';
 import { api, mensagemErro } from '../lib/api';
 import { formatarData, formatarDataHora, hojeIso } from '../lib/formato';
@@ -103,11 +103,16 @@ export function ArquivosEntregaCliente({ empresaId, entrega, compacto }: { empre
   );
 }
 
-/** Situação do pagamento de uma guia + ações do cliente (informar, anexar comprovante). A vencida sem pagamento não chega aqui (D520). */
+/**
+ * Situação do pagamento de uma guia e o "Enviar comprovante" do cliente: um botão só (D543). Com o comprovante enviado ele some, e
+ * volta se o escritório recusar. A vencida sem pagamento não chega aqui (D520).
+ */
 export function PagamentoGuiaCliente({ empresaId, entrega }: { empresaId: string; entrega: EntregaCliente }) {
   const [modal, setModal] = useState<'informar' | 'anexar' | null>(null);
   const p = entrega.pagamento;
   if (!p) return null;
+  // Dados antigos: pagamento informado sem o comprovante, que hoje é obrigatório (D348)
+  const faltaSoOArquivo = p.podeAnexar && p.comprovantes.length === 0;
   if (entrega.substituida) {
     return <p className="mt-1 text-xs text-texto-secundario">Esta guia foi substituída por uma guia atualizada e fica apenas no histórico.</p>;
   }
@@ -119,21 +124,16 @@ export function PagamentoGuiaCliente({ empresaId, entrega }: { empresaId: string
           {entrega.vencida && p.status !== 'NAO_INFORMADO' && <BadgeGuiaVencida />}
           {p.data && <span>Pago em {formatarData(p.data)}</span>}
           <PrazoComprovante prazo={p.prazoComprovante} atrasado={p.comprovanteAtrasado} />
-          {p.podeInformar && (
-            <Botao tamanho="sm" variante="secundario" icone={<CalendarCheck className="h-4 w-4" />} onClick={() => setModal('informar')}>
-              Informar pagamento
-            </Botao>
-          )}
-          {p.podeAnexar && (
-            <Botao tamanho="sm" variante="secundario" icone={<Paperclip className="h-4 w-4" />} onClick={() => setModal('anexar')}>
-              Anexar comprovante
+          {(p.podeInformar || faltaSoOArquivo) && (
+            <Botao tamanho="sm" variante="secundario" icone={<Paperclip className="h-4 w-4" />} onClick={() => setModal(p.podeInformar ? 'informar' : 'anexar')}>
+              Enviar comprovante
             </Botao>
           )}
         </div>
       )}
       {p.recusaMotivo && (
         <Alerta tipo="aviso" titulo="O escritório não pôde confirmar o pagamento informado">
-          Motivo: {p.recusaMotivo}. Confira e informe o pagamento novamente.
+          Motivo: {p.recusaMotivo}. Confira e envie o comprovante de novo.
         </Alerta>
       )}
       {p.comprovantes.length > 0 && <ListaComprovantes arquivos={p.comprovantes} url={(a) => `/api/cliente/empresas/${empresaId}/arquivos/${a.id}`} />}
@@ -155,12 +155,12 @@ export function GuiasVencidasCliente({ empresaId, guias }: { empresaId: string; 
       {guias.map((g) => (
         <div key={g.id} data-testid="guia-vencida-cliente">
           <Alerta tipo="aviso" titulo={`${g.titulo}: venceu em ${formatarData(g.vencimento)}`}>
-            O escritório vai enviar outra guia, com juros e novo vencimento.
+            O escritório vai enviar outra guia, com juros e novo vencimento.{g.podeInformar && ' Se você já pagou, envie o comprovante.'}
             {g.recusaMotivo && <p className="mt-1">O comprovante enviado não foi aceito. Motivo: {g.recusaMotivo}</p>}
             {g.podeInformar && (
               <div className="mt-2">
                 <Botao tamanho="sm" variante="secundario" className="min-h-11 sm:min-h-8" icone={<Paperclip className="h-4 w-4" />} onClick={() => setPagou(g)}>
-                  Já paguei, enviar comprovante
+                  Enviar comprovante
                 </Botao>
               </div>
             )}
@@ -211,7 +211,7 @@ function SeletorComprovante({ arquivo, aoMudar }: { arquivo: File | null; aoMuda
 function ModalInformarPagamento({ aberto, aoFechar, empresaId, entrega }: { aberto: boolean; aoFechar: () => void; empresaId: string; entrega: Pick<EntregaCliente, 'id' | 'titulo' | 'vencimento'> }) {
   const [data, setData] = useState(hojeIso());
   const [arquivo, setArquivo] = useState<File | null>(null);
-  const acao = useAcaoCliente('Pagamento informado. Obrigado!', aoFechar);
+  const acao = useAcaoCliente('Comprovante enviado. O escritório vai conferir.', aoFechar);
   const enviar = () =>
     acao.mutate(() => {
       const fd = new FormData();
@@ -223,7 +223,7 @@ function ModalInformarPagamento({ aberto, aoFechar, empresaId, entrega }: { aber
     <Modal
       aberto={aberto}
       aoFechar={aoFechar}
-      titulo="Informar pagamento"
+      titulo="Enviar comprovante"
       rodape={
         <>
           <Botao variante="secundario" onClick={aoFechar}>
@@ -231,7 +231,7 @@ function ModalInformarPagamento({ aberto, aoFechar, empresaId, entrega }: { aber
           </Botao>
           {/* D348 — sem comprovante o botão não conclui (o servidor também recusa) */}
           <Botao carregando={acao.isPending} disabled={!data || !arquivo} onClick={enviar}>
-            Informar pagamento
+            Enviar comprovante
           </Botao>
         </>
       }
@@ -244,7 +244,7 @@ function ModalInformarPagamento({ aberto, aoFechar, empresaId, entrega }: { aber
         <Campo rotulo="Data do pagamento" type="date" max={hojeIso()} value={data} onChange={(e) => setData(e.target.value)} />
         <SeletorComprovante arquivo={arquivo} aoMudar={setArquivo} />
         <p className="text-xs text-texto-secundario" data-testid="comprovante-obrigatorio">
-          {arquivo ? 'O escritório confere o comprovante e confirma o pagamento.' : 'Anexe o comprovante para informar o pagamento. O escritório confere o comprovante e confirma o pagamento.'}
+          {arquivo ? 'O escritório confere o comprovante e confirma o pagamento.' : 'Anexe o arquivo do comprovante. O escritório confere e confirma o pagamento.'}
         </p>
       </div>
     </Modal>
@@ -253,7 +253,7 @@ function ModalInformarPagamento({ aberto, aoFechar, empresaId, entrega }: { aber
 
 function ModalAnexarComprovante({ aberto, aoFechar, empresaId, entrega }: { aberto: boolean; aoFechar: () => void; empresaId: string; entrega: EntregaCliente }) {
   const [arquivo, setArquivo] = useState<File | null>(null);
-  const acao = useAcaoCliente('Comprovante anexado. O escritório foi avisado.', aoFechar);
+  const acao = useAcaoCliente('Comprovante enviado. O escritório vai conferir.', aoFechar);
   const enviar = () =>
     acao.mutate(() => {
       const fd = new FormData();
@@ -264,14 +264,14 @@ function ModalAnexarComprovante({ aberto, aoFechar, empresaId, entrega }: { aber
     <Modal
       aberto={aberto}
       aoFechar={aoFechar}
-      titulo="Anexar comprovante de pagamento"
+      titulo="Enviar comprovante"
       rodape={
         <>
           <Botao variante="secundario" onClick={aoFechar}>
             Cancelar
           </Botao>
           <Botao carregando={acao.isPending} disabled={!arquivo} onClick={enviar}>
-            Anexar
+            Enviar comprovante
           </Botao>
         </>
       }

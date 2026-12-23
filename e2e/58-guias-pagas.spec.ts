@@ -73,11 +73,11 @@ test('D348: o cliente só informa o pagamento com o comprovante — sem arquivo,
   const guia = pagamentos.find((g) => g.pagamento.podeInformar && !g.vencida);
   expect(guia, 'o seed tem guia da Alfa no prazo, sem pagamento informado').toBeTruthy();
   await abrirGuiasParaPagar(page, alfa.id);
-  await page.getByTestId('guia-pendente').filter({ hasText: guia!.titulo }).first().getByRole('button', { name: 'Informar pagamento' }).click();
-  const modal = page.getByRole('dialog', { name: 'Informar pagamento' });
-  const concluir = modal.locator('footer').getByRole('button', { name: 'Informar pagamento' });
+  await page.getByTestId('guia-pendente').filter({ hasText: guia!.titulo }).first().getByRole('button', { name: 'Enviar comprovante' }).click();
+  const modal = page.getByRole('dialog', { name: 'Enviar comprovante' });
+  const concluir = modal.locator('footer').getByRole('button', { name: 'Enviar comprovante' });
   await expect(concluir).toBeDisabled();
-  await expect(modal.getByTestId('comprovante-obrigatorio')).toContainText('Anexe o comprovante para informar o pagamento');
+  await expect(modal.getByTestId('comprovante-obrigatorio')).toContainText('Anexe o arquivo do comprovante');
   await print(page, '424-informar-pagamento-comprovante-obrigatorio');
   await modal.locator('input[type=file]').setInputFiles({ name: 'comprovante.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n% comprovante sintético do teste\n') });
   await expect(concluir).toBeEnabled();

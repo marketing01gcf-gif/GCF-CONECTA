@@ -140,10 +140,10 @@ test('D356: quem já tinha pago envia o comprovante pelo aviso, e a guia sai das
   const guia = alvo.guias.find((g) => g.podeInformar)!;
   await page.goto(`/empresas/${alvo.item.empresa.id}/rotinas/${alvo.item.id}`);
   const aviso = page.getByTestId('guia-vencida-cliente').filter({ hasText: guia.titulo }).first();
-  await aviso.getByRole('button', { name: 'Já paguei, enviar comprovante' }).click();
-  const modal = page.getByRole('dialog', { name: 'Informar pagamento' });
+  await aviso.getByRole('button', { name: 'Enviar comprovante' }).click();
+  const modal = page.getByRole('dialog', { name: 'Enviar comprovante' });
   await modal.locator('input[type=file]').setInputFiles({ name: 'comprovante.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n% comprovante sintético do teste\n') });
-  await modal.locator('footer').getByRole('button', { name: 'Informar pagamento' }).click();
+  await modal.locator('footer').getByRole('button', { name: 'Enviar comprovante' }).click();
   await expect(modal).toHaveCount(0);
   await expect(page.getByTestId('guia-vencida-cliente')).toHaveCount(alvo.guias.length - 1);
   await expect(page.getByTestId('entrega-cliente').filter({ hasText: guia.titulo })).toContainText('Comprovante anexado');

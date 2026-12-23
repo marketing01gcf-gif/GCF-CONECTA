@@ -57,7 +57,7 @@ test.describe.serial('Bloco 5 — pagamento de guias e guia vencida', () => {
     vencida = (await (await page.request.get(`/api/cliente/empresas/${alfaId}/dashboard`)).json()).guiasVencidas[0];
     const aviso = page.getByTestId('guia-vencida-cliente').filter({ hasText: vencida.titulo });
     await expect(aviso).toContainText('O escritório vai enviar outra guia, com juros e novo vencimento.');
-    await expect(aviso.getByRole('button', { name: 'Já paguei, enviar comprovante' })).toBeVisible();
+    await expect(aviso.getByRole('button', { name: 'Enviar comprovante' })).toBeVisible();
     await expect(page.getByTestId('guia-pendente').filter({ hasText: vencida.titulo })).toHaveCount(0);
     await print(page, '50-cliente-guia-vencida-bloqueada');
 
@@ -80,18 +80,19 @@ test.describe.serial('Bloco 5 — pagamento de guias e guia vencida', () => {
     expect(informada, 'o seed deve ter guia da Alfa no prazo, sem pagamento informado').toBeTruthy();
     await abrirGuiasParaPagar(page, alfaId);
     const cartao = page.getByTestId('guia-pendente').filter({ hasText: informada.titulo }).first();
-    await cartao.getByRole('button', { name: 'Informar pagamento' }).click();
+    await cartao.getByRole('button', { name: 'Enviar comprovante' }).click();
     const modal = page.getByRole('dialog');
     await expect(modal.getByLabel(/Data do pagamento/)).toHaveValue(/\d{4}-\d{2}-\d{2}/);
     await modal.locator('input[type=file]').setInputFiles(comprovante());
     await print(page, '52-financeiro-informar-pagamento');
-    await modal.locator('footer').getByRole('button', { name: 'Informar pagamento' }).click();
-    await expect(page.getByText('Pagamento informado. Obrigado!')).toBeVisible();
+    await modal.locator('footer').getByRole('button', { name: 'Enviar comprovante' }).click();
+    await expect(page.getByText('Comprovante enviado. O escritório vai conferir.')).toBeVisible();
 
     await page.goto(`/empresas/${alfaId}/rotinas/${informada.rotina.id}`);
     const entrega = page.getByTestId('entrega-cliente').filter({ hasText: informada.titulo }).first();
     await expect(entrega).toContainText('Comprovante anexado');
     await expect(entrega).toContainText('Comprovante: comprovante.pdf');
+    await expect(entrega.getByRole('button', { name: 'Enviar comprovante' })).toHaveCount(0); // D543: um botão só, e só enquanto falta
     await print(page, '53-financeiro-pagamento-informado');
   });
 
@@ -181,6 +182,6 @@ test.describe.serial('Bloco 5 — pagamento de guias e guia vencida', () => {
     await expect(page.getByRole('heading', { name: 'Meu Acompanhamento Fiscal' })).toBeVisible();
     await expect(page.getByTestId('inicio-cartoes')).toBeVisible();
     await expect(page.getByTestId('inicio-cartao-guias')).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Informar pagamento' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Enviar comprovante' })).toHaveCount(0);
   });
 });

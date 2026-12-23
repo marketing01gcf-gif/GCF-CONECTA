@@ -165,7 +165,7 @@ describe('Etapa do cliente (4 passos) e inscrições da empresa', () => {
     const r = await etapaNoPainel(resp);
     if (guia.controlePagamento) {
       // Informar o pagamento é o que falta (confirmar o recebimento não é pagar)
-      expect(r).toMatchObject({ etapa: 'GUIA_DISPONIVEL', situacao: 'Você confirmou o recebimento. Falta informar o pagamento da guia.' });
+      expect(r).toMatchObject({ etapa: 'GUIA_DISPONIVEL', situacao: 'Você confirmou o recebimento. Falta enviar o comprovante de pagamento da guia.' });
     } else {
       expect(r).toMatchObject({ etapa: 'CONCLUIDO', numero: 4, titulo: 'Recebimento confirmado', acao: null, dependeDeVoce: false });
     }

@@ -94,7 +94,7 @@ test.describe('Bloco 9 — jornadas por perfil', () => {
     await expect(page.getByTestId('documentos-pedidos')).toBeVisible();
     await expect(page.getByTestId('disponibilizados')).toHaveCount(0);
     await page.goto(`/empresas/${alfa}`);
-    await expect(page.getByRole('button', { name: 'Informar pagamento' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Enviar comprovante' })).toHaveCount(0);
     await print(page, '213-jornada-administrativo-painel');
 
     expect(await api(page, 'GET', `/api/cliente/empresas/${alfa}/documentos/disponibilizados`)).toBe(403);

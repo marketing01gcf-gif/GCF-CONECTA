@@ -20,9 +20,9 @@ const daLista = (page: Page, lista: 'guias-vencidas' | 'comprovantes-para-baixa'
 
 async function clienteInforma(page: Page, botao: () => Promise<void>, comprovante: string) {
   await botao();
-  const modal = page.getByRole('dialog', { name: 'Informar pagamento' });
+  const modal = page.getByRole('dialog', { name: 'Enviar comprovante' });
   await modal.locator('input[type=file]').setInputFiles(pdf(comprovante));
-  await modal.locator('footer').getByRole('button', { name: 'Informar pagamento' }).click();
+  await modal.locator('footer').getByRole('button', { name: 'Enviar comprovante' }).click();
   await expect(modal).toHaveCount(0);
 }
 
@@ -84,7 +84,7 @@ test('o fiscal reenvia pela janela da empresa, com juros e novo vencimento; o cl
   await expect(nova).toContainText('105,00');
   await expect(nova).toContainText('18/12/2026');
   await print(cliente, '517-cliente-guia-nova');
-  await clienteInforma(cliente, () => nova.getByRole('button', { name: 'Informar pagamento' }).click(), 'comprovante-81.pdf');
+  await clienteInforma(cliente, () => nova.getByRole('button', { name: 'Enviar comprovante' }).click(), 'comprovante-81.pdf');
   await cliente.context().close();
 });
 
@@ -104,7 +104,8 @@ test('o comprovante chega sozinho para o fiscal; recusado volta ao cliente, acei
   await cliente.goto(`/empresas/${empresaId}/rotinas/${rotinaId}`);
   const guia = cliente.getByTestId('entrega-cliente').filter({ hasText: TITULO });
   await expect(guia).toContainText('O comprovante é de outra guia.');
-  await clienteInforma(cliente, () => guia.getByRole('button', { name: 'Informar pagamento' }).click(), 'comprovante-81-certo.pdf');
+  await expect(guia).toContainText('Confira e envie o comprovante de novo.'); // D543
+  await clienteInforma(cliente, () => guia.getByRole('button', { name: 'Enviar comprovante' }).click(), 'comprovante-81-certo.pdf');
 
   await page.reload();
   await linha.getByTestId('dar-baixa').click();
