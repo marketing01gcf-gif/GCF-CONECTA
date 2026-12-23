@@ -9,10 +9,12 @@ import { ANA, esperarTela } from './apoioPerfis';
  */
 test('anexar: arquivo de 0 B e PDF inválido são avisados na hora, e nada é publicado', async ({ page }) => {
   const ana = await apiComo(ANA);
-  const { itens } = (await (await ana.get('/api/interno/painel?status=EM_ANDAMENTO&porPagina=100')).json()) as { itens: { id: string }[] };
+  // Os roteiros anteriores publicam as rotinas em andamento: serve qualquer uma que não espere o cliente
+  const { itens } = (await (await ana.get('/api/interno/painel?porPagina=100')).json()) as { itens: { id: string; status: string }[] };
+  const rotina = itens.find((r) => r.status !== 'AGUARDANDO_CLIENTE')!;
   await ana.dispose();
   await entrar(page, ANA);
-  await page.goto(`/interno/rotinas/${itens[0].id}`);
+  await page.goto(`/interno/rotinas/${rotina.id}`);
   await esperarTela(page);
   await page.getByRole('button', { name: 'Publicar entrega' }).first().click();
   const janela = page.getByRole('dialog', { name: 'Publicar entrega' });
