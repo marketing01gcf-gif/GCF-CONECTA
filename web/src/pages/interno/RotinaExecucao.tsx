@@ -5,7 +5,7 @@ import { ArrowLeft, Ban, CalendarClock, Check, FilePlus2, Lock, MoreHorizontal, 
 import { api, mensagemErro } from '../../lib/api';
 import { useAuth } from '../../auth/AuthContext';
 import { formatarCnpj, formatarData, formatarDataHora, formatarMoeda } from '../../lib/formato';
-import { ROTULO_ORIGEM_DATA_RECOMENDADA, ROTULO_STATUS_ROTINA, type AlertaVencimento, type StatusRotina } from '@shared/dominio';
+import { ROTULO_ORIGEM_DATA_RECOMENDADA, ROTULO_STATUS_ROTINA, type AlertaVencimento, type CompetenciaRef, type StatusRotina } from '@shared/dominio';
 import { nomeTipoEntrega, tributacaoDaRotina } from '@shared/tiposEntrega';
 import { ROTULO_ETAPA, type Etapa } from '@shared/etapa';
 import { ROTULO_CURTO_ETAPA_APURACAO, ROTULO_ETAPA_APURACAO, etapaAtualDaApuracao, type EtapaApuracao, type LinhaDoTempoApuracao } from '@shared/apuracao';
@@ -41,6 +41,7 @@ export interface DetalheInterno {
   empresa: { id: string; razaoSocial: string; cnpj: string; regime: string; responsavelFiscal: { nome: string } | null; preferenciaEntregaObservacao: string | null };
   tipoRotina: { nome: string; codigo: string };
   rotinaEmpresa: { descricao: string | null; modalidade: ModalidadeParcelamento | null };
+  competencia: CompetenciaRef;
   competenciaRotulo: string;
   competenciaId: string;
   responsavel: { id: string; nome: string } | null;
@@ -655,6 +656,7 @@ export function RotinaExecucao() {
         <ModalDisponibilizarEntrega
           entrega={disponibilizar}
           tributacao={tributacaoDaRotina({ codigoRotina: r.tipoRotina.codigo, regime: r.empresa.regime })}
+          competencia={r.competencia}
           guiasValidas={guiasValidas}
           aoFechar={() => setDisponibilizar(null)}
           aoConcluir={() => {

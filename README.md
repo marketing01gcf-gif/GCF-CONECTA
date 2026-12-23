@@ -441,7 +441,7 @@ Dentro da rotina, a equipe confirma 5 etapas, uma por vez: baixar ou colocar as 
 
 Ao publicar uma entrega, o campo "Tipo" oferece só o que vale para a tributação da empresa, e o cliente lê esse nome ("Guia DAS", "Extrato") na guia.
 
-- **Cadastro:** Cadastros › Tipos de entrega, só do Administrador (D533). Cada tipo diz em quais tributações aparece e se é guia de pagamento. Nada é apagado, só inativado.
+- **Cadastro:** Cadastros › Tipos de entrega, só do Administrador (D533). Cada tipo diz em quais tributações aparece se é guia de pagamento e, quando preciso, em que meses vale (D537: PIS e COFINS até 12/2026; CBS e IBS de 01/2027 em diante). Nada é apagado, só inativado.
 - **Rotina de Parcelamento:** usa a lista própria (SEFAZ, PGFN, Simplificado, Simples Nacional, ISS e RELP, mais o extrato e o termo), em qualquer tributação.
 - **O tipo já vem marcado** quando o nome da rotina diz qual é. No parcelamento sem essa pista, o fiscal escolhe antes de enviar.
 - **Entregas já feitas não mudam:** cada uma guarda o nome que o tipo tinha no dia, e as anteriores continuam com o tipo antigo ("Guia", "Recibo").

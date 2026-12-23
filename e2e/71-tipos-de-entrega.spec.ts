@@ -17,7 +17,7 @@ interface Linha {
 }
 
 const GERAIS = ['Guia', 'Outro documento'];
-const LUCRO = ['Guia ICMS', 'Guia PIS', 'Guia COFINS', 'Guia CBS', 'Guia IBS', 'Guia IRPJ', 'Guia CSLL', ...GERAIS];
+const LUCRO = ['Guia ICMS', 'Guia PIS', 'Guia COFINS', 'Guia IRPJ', 'Guia CSLL', ...GERAIS];
 const PARCELAMENTOS = ['SEFAZ', 'PGFN', 'Simplificado', 'Simples Nacional', 'ISS', 'RELP'].map((x) => `Parcelamento ${x}`).concat('Extrato do parcelamento', 'Termo do parcelamento');
 const SEM_ESCOLHA = '— Escolha o tipo —';
 
@@ -63,7 +63,8 @@ test.describe.serial('Documentos que a equipe envia, por tributação', () => {
     await filtro.selectOption('PARCELAMENTO');
     await expect(linhas).toHaveCount(PARCELAMENTOS.length);
     await filtro.selectOption('LUCRO_PRESUMIDO');
-    await expect(linhas).toHaveCount(LUCRO.length);
+    const noCadastro = LUCRO.length + 2; // o cadastro mostra também a "Guia CBS" e a "Guia IBS", que só valem de 01/2027 em diante (roteiro 92)
+    await expect(linhas).toHaveCount(noCadastro);
 
     await page.getByTestId('novo-tipo-entrega').click();
     const janela = page.getByRole('dialog', { name: 'Novo tipo de entrega' });
@@ -76,7 +77,7 @@ test.describe.serial('Documentos que a equipe envia, por tributação', () => {
     await janela.getByRole('button', { name: 'Salvar' }).click();
     await expect(janela).toBeHidden();
     await expect(linhas.filter({ hasText: 'Guia INSS' })).toContainText('Lucro Presumido');
-    await expect(linhas).toHaveCount(LUCRO.length + 1);
+    await expect(linhas).toHaveCount(noCadastro + 1);
   });
 
   test('inativar um tipo; o Supervisor (D533), o Fiscal e a Gestora não têm a tela, e a API recusa', async ({ page, browser }) => {
