@@ -132,7 +132,7 @@ async function publicar(rotinaId: string, fiscalId: string, opcoes: { pronta?: b
   // D508 — de 11/2026 em diante, com o tipo da tributação ("Guia DAS"); as anteriores ficam com o tipo antigo ("Guia")
   const tipo =
     rc.competencia.ano * 12 + rc.competencia.mes >= 2026 * 12 + 11
-      ? sugerirTipoEntrega(tiposOferecidos(await listarTiposEntrega(), tributacaoDaRotina({ codigoRotina: rc.tipoRotina.codigo, regime: rc.empresa.regime })), `${rc.tipoRotina.nome} ${rc.rotinaEmpresa.descricao ?? ''}`)
+      ? sugerirTipoEntrega(tiposOferecidos(await listarTiposEntrega(), tributacaoDaRotina({ codigoRotina: rc.tipoRotina.codigo, regime: rc.empresa.regime }), rc.competencia), `${rc.tipoRotina.nome} ${rc.rotinaEmpresa.descricao ?? ''}`)
       : null;
   const comp = `${String(rc.competencia.mes).padStart(2, '0')}/${rc.competencia.ano}`;
   const valor = Math.round((150 + rnd() * 4800) * 100);

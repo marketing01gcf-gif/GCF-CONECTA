@@ -4,7 +4,7 @@ import { CheckCircle2, Circle, Lock, Send } from 'lucide-react';
 import { useAuth } from '../auth/AuthContext';
 import { api, mensagemErro } from '../lib/api';
 import { hojeIso, formatarData, formatarDataHora, formatarMoeda, parseMoeda } from '../lib/formato';
-import type { TipoEntrega } from '@shared/dominio';
+import type { CompetenciaRef, TipoEntrega } from '@shared/dominio';
 import { MENSAGEM_GUIA_COM_PAGAMENTO, guiaComPagamento } from '@shared/guias';
 import { ROTULO_TRIBUTACAO_ENTREGA, nomeTipoEntrega, tiposOferecidos, type TributacaoEntrega } from '@shared/tiposEntrega';
 import { OpcoesTipoEntrega, useTiposEntrega } from './tiposEntrega';
@@ -224,9 +224,9 @@ export function useGuiaVencida(passou: boolean) {
   };
 }
 
-export function ModalDisponibilizarEntrega({ entrega, tributacao, guiasValidas = [], aoFechar, aoConcluir }: { entrega: EntregaPronta; tributacao: TributacaoEntrega; guiasValidas?: GuiaValida[]; aoFechar: () => void; aoConcluir: () => void }) {
-  // D507 — os tipos da tributação. O tipo atual que não está na lista (antigo ou inativado) continua como opção
-  const tipos = tiposOferecidos(useTiposEntrega().data ?? [], tributacao);
+export function ModalDisponibilizarEntrega({ entrega, tributacao, competencia, guiasValidas = [], aoFechar, aoConcluir }: { entrega: EntregaPronta; tributacao: TributacaoEntrega; competencia: CompetenciaRef; guiasValidas?: GuiaValida[]; aoFechar: () => void; aoConcluir: () => void }) {
+  // D507 e D537 — os tipos da tributação, na competência da rotina. O tipo atual que não está na lista (antigo ou inativado) continua como opção
+  const tipos = tiposOferecidos(useTiposEntrega().data ?? [], tributacao, competencia);
   const [tipoId, setTipoId] = useState(entrega.tipoEntregaId ?? '');
   const escolhido = tipos.find((t) => t.id === tipoId) ?? null;
   const ehGuia = (escolhido?.natureza ?? entrega.tipo) === 'GUIA';

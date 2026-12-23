@@ -306,6 +306,9 @@ model TipoDocumentoEntrega {
   tributacoes  String
   ordem        Int      @default(0)
   ativo        Boolean  @default(true)
+  /// D537 — competências em que o tipo vale, "AAAA-MM"; vazio = sem limite (PIS e COFINS até 2026-12, CBS desde 2027-01)
+  competenciaDe  String?
+  competenciaAte String?
   criadoEm     DateTime @default(now())
   atualizadoEm DateTime @updatedAt
 

@@ -104,7 +104,7 @@ Decisões do T.I. de 21/12/2026 (D522): divergências não fazem sentido e saír
 
 ## 6. Documentos e guias
 
-- **O que o fiscal envia** depende da tributação (D506 a D509), no cadastro "Tipos de entrega" (só o Administrador, D533). Lucro Real e Presumido: Guia ICMS, PIS, COFINS, IRPJ e CSLL. Simples: Guia DAS, Recibo, Comprovante de declaração e Extrato. Parcelamento: SEFAZ, PGFN, Simplificado, Simples Nacional, ISS e RELP. Para o sistema, cada tipo continua sendo GUIA, RECIBO, RELATORIO, CALCULO ou OUTRO, e só GUIA tem pagamento.
+- **O que o fiscal envia** depende da tributação (D506 a D509), no cadastro "Tipos de entrega" (só o Administrador, D533). Lucro Real e Presumido: Guia ICMS, PIS, COFINS, IRPJ e CSLL (de 01/2027 em diante, CBS e IBS no lugar de PIS e COFINS, D538). Simples: Guia DAS, Recibo, Comprovante de declaração e Extrato. Parcelamento: SEFAZ, PGFN, Simplificado, Simples Nacional, ISS e RELP. Para o sistema, cada tipo continua sendo GUIA, RECIBO, RELATORIO, CALCULO ou OUTRO, e só GUIA tem pagamento.
 - **O que o cliente envia** (tipos padrão): Extratos bancários, NF entrada XML, NF saída XML, NFS-e, Relatório de faturamento, Relatório de operações interestaduais, Comprovantes de pagamento, "Outro documento" (protegido).
 - Documento do cliente → fila "Análise de documentos" do fiscal → aceitar ou pedir complemento (com motivo).
 - Guias da automação → Conferência ("Guias para publicar"); importações não reconhecidas → "Documentos não identificados".

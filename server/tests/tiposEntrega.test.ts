@@ -23,7 +23,8 @@ describe('Tipos de entrega, por tributação', () => {
   let bruno: ClienteHttp;
   let cliente: ClienteHttp;
 
-  const oferecidos = async (t: TributacaoEntrega) => tiposOferecidos(await listarTiposEntrega(), t);
+  // Na competência 11/2026; a troca de 2027 está em tiposPorMes.test.ts
+  const oferecidos = async (t: TributacaoEntrega) => tiposOferecidos(await listarTiposEntrega(), t, { ano: 2026, mes: 11 });
   const nomes = async (t: TributacaoEntrega) => (await oferecidos(t)).map((x) => x.nome);
   const tipoPorNome = async (nome: string) => (await prisma.tipoDocumentoEntrega.findUniqueOrThrow({ where: { nome } })).id;
   const entrega = (titulo: string) => prisma.entrega.findFirstOrThrow({ where: { titulo } });
@@ -62,7 +63,7 @@ describe('Tipos de entrega, por tributação', () => {
   // ─────────── A lista de cada tributação ───────────
 
   it('a lista de partida é a do pedido; "Guia" e "Outro documento" ficam no fim e não entram no parcelamento', async () => {
-    const lucro = ['Guia ICMS', 'Guia PIS', 'Guia COFINS', 'Guia CBS', 'Guia IBS', 'Guia IRPJ', 'Guia CSLL', 'Guia', 'Outro documento'];
+    const lucro = ['Guia ICMS', 'Guia PIS', 'Guia COFINS', 'Guia IRPJ', 'Guia CSLL', 'Guia', 'Outro documento'];
     expect(await nomes('LUCRO_PRESUMIDO')).toEqual(lucro);
     expect(await nomes('LUCRO_REAL')).toEqual(lucro);
     expect(await nomes('SIMPLES_NACIONAL')).toEqual(['Guia DAS', 'Recibo', 'Comprovante de declaração', 'Extrato', 'Guia', 'Outro documento']);
@@ -108,7 +109,7 @@ describe('Tipos de entrega, por tributação', () => {
     expect(criado.status).toBe(201);
     // Guardado na ordem das tributações, e o tipo novo entra depois dos que já existiam, antes dos gerais
     expect(criado.body).toMatchObject({ nome: 'Guia INSS', natureza: 'GUIA', ativo: true });
-    expect((await nomes('LUCRO_REAL')).slice(6)).toEqual(['Guia CSLL', 'Guia INSS', 'Guia', 'Outro documento']);
+    expect((await nomes('LUCRO_REAL')).slice(4)).toEqual(['Guia CSLL', 'Guia INSS', 'Guia', 'Outro documento']);
     const alterado = await admin.patch(`/api/interno/tipos-entrega/${criado.body.id}`, { tributacoes: ['LUCRO_REAL'] });
     expect(alterado.body).toMatchObject({ nome: 'Guia INSS', tributacoes: ['LUCRO_REAL'] });
     expect(await nomes('LUCRO_PRESUMIDO')).not.toContain('Guia INSS');
@@ -275,10 +276,10 @@ describe('Tipos de entrega, por tributação', () => {
   });
 
   it('a regra de oferecer ignora o inativo e põe os gerais no fim, seja qual for a ordem do cadastro', () => {
-    const t = (nome: string, tributacoes: TributacaoEntrega[], ordem: number, ativo = true): TipoDocumentoEntrega => ({ id: nome, nome, natureza: 'GUIA', tributacoes, ordem, ativo });
+    const t = (nome: string, tributacoes: TributacaoEntrega[], ordem: number, ativo = true): TipoDocumentoEntrega => ({ id: nome, nome, natureza: 'GUIA', tributacoes, ordem, ativo, competenciaDe: null, competenciaAte: null });
     const todas: TributacaoEntrega[] = ['SIMPLES_NACIONAL', 'LUCRO_PRESUMIDO', 'LUCRO_REAL', 'MEI'];
     const lista = [t('Geral', todas, 1), t('B', ['MEI'], 20), t('A', ['MEI'], 20), t('Inativo', ['MEI'], 5, false), t('Primeiro', ['MEI'], 10), t('De outro', ['LUCRO_REAL'], 1)];
-    expect(tiposOferecidos(lista, 'MEI').map((x) => x.nome)).toEqual(['Primeiro', 'A', 'B', 'Geral']);
+    expect(tiposOferecidos(lista, 'MEI', { ano: 2026, mes: 11 }).map((x) => x.nome)).toEqual(['Primeiro', 'A', 'B', 'Geral']);
   });
 });
 

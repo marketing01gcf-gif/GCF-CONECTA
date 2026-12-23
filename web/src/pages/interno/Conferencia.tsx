@@ -5,7 +5,7 @@ import { Eye, Inbox, Link2, RefreshCw, Trash2 } from 'lucide-react';
 import { api, mensagemErro, qs } from '../../lib/api';
 import { useAuth } from '../../auth/AuthContext';
 import { formatarCnpj, formatarData, formatarDataHora, formatarMoeda, normalizarCnpj } from '../../lib/formato';
-import { MOTIVOS_CONFERENCIA, ORIGENS_CONFERENCIA, ROTULO_MOTIVO_CONFERENCIA, ROTULO_ORIGEM_CONFERENCIA, ROTULO_STATUS_CONFERENCIA, nomeComNumero, type MotivoConferencia, type OrigemConferencia, type StatusConferencia } from '@shared/dominio';
+import { MOTIVOS_CONFERENCIA, ORIGENS_CONFERENCIA, ROTULO_MOTIVO_CONFERENCIA, ROTULO_ORIGEM_CONFERENCIA, ROTULO_STATUS_CONFERENCIA, nomeComNumero, parseCompetencia, type MotivoConferencia, type OrigemConferencia, type StatusConferencia } from '@shared/dominio';
 import { ROTULO_TRIBUTACAO_ENTREGA, sugerirTipoEntrega, tiposOferecidos, type TributacaoEntrega } from '@shared/tiposEntrega';
 import { useCompetencias, chave } from '../../lib/competencias';
 import type { Paginado } from '../../lib/tipos';
@@ -376,10 +376,10 @@ function ModalVincular({ item, aoFechar, aoConcluir }: { item: ItemConferencia; 
     queryFn: () => api.get<{ id: string; nome: string; competencia: string; status: string; tributacao: TributacaoEntrega }[]>(`/interno/conferencia/opcoes-vinculo${qs({ empresaId: empresa!.id, competencia })}`),
     enabled: !!empresa,
   });
-  // D507 — os tipos seguem a rotina escolhida. Já vem marcado o que a importação reconheceu pelo nome do arquivo
+  // D507 e D537 — os tipos seguem a rotina escolhida e a competência dela. Já vem marcado o que a importação reconheceu pelo nome do arquivo
   const cadastro = useTiposEntrega();
   const rotina = rotinas.data?.find((r) => r.id === rotinaId);
-  const tipos = rotina ? tiposOferecidos(cadastro.data ?? [], rotina.tributacao) : [];
+  const tipos = rotina ? tiposOferecidos(cadastro.data ?? [], rotina.tributacao, parseCompetencia(rotina.competencia)!) : [];
   const natureza = item.dados?.tipoEntrega as string | null | undefined;
   const sugerido =
     tipos.find((t) => t.id === item.dados?.tipoEntregaId) ??

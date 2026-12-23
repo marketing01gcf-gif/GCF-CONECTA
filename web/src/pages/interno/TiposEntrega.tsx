@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Pencil, Plus } from 'lucide-react';
 import { REGIMES } from '@shared/dominio';
-import { ROTULO_TRIBUTACAO_ENTREGA, TRIBUTACOES_ENTREGA, ehTipoGeral, type TipoDocumentoEntrega, type TributacaoEntrega } from '@shared/tiposEntrega';
+import { ROTULO_TRIBUTACAO_ENTREGA, TRIBUTACOES_ENTREGA, ehTipoGeral, rotuloVigencia, type TipoDocumentoEntrega, type TributacaoEntrega } from '@shared/tiposEntrega';
 import { api, mensagemErro } from '../../lib/api';
 import { Alerta, Badge, Botao, CabecalhoPagina, Campo, CampoSelect, Cartao, Carregando, Checkbox, EstadoErro, EstadoVazio, Modal, TabelaResponsiva, useToast } from '../../components/ui';
 import { useTiposEntrega } from '../../components/tiposEntrega';
@@ -65,6 +65,7 @@ export function TiposEntrega() {
                           {t.nome}
                           {/* Quase todos são guias: a etiqueta marca só a exceção */}
                           {t.natureza !== 'GUIA' && <Badge cor="contorno">Sem pagamento</Badge>}
+                          {rotuloVigencia(t) && <Badge cor="contorno">Vale {rotuloVigencia(t)}</Badge>}
                           {!t.ativo && <Badge>Inativo</Badge>}
                         </span>
                       </td>
@@ -92,13 +93,15 @@ function FormTipoEntrega({ tipo, tributacaoInicial, aoFechar }: { tipo: TipoDocu
   const [guia, setGuia] = useState(tipo ? tipo.natureza === 'GUIA' : true);
   const [tributacoes, setTributacoes] = useState<TributacaoEntrega[]>(tipo?.tributacoes ?? (tributacaoInicial ? [tributacaoInicial] : []));
   const [ativo, setAtivo] = useState(tipo?.ativo ?? true);
+  const [de, setDe] = useState(tipo?.competenciaDe ?? '');
+  const [ate, setAte] = useState(tipo?.competenciaAte ?? '');
   const qc = useQueryClient();
   const toast = useToast();
   // Recibo, relatório etc. seguem com a natureza que tinham; um tipo novo que não é guia entra como "Outro"
   const natureza = guia ? 'GUIA' : tipo && tipo.natureza !== 'GUIA' ? tipo.natureza : 'OUTRO';
   const m = useMutation({
     mutationFn: () => {
-      const corpo = { nome: nome.trim(), natureza, tributacoes, ativo };
+      const corpo = { nome: nome.trim(), natureza, tributacoes, ativo, competenciaDe: de || null, competenciaAte: ate || null };
       return tipo ? api.patch(`/interno/tipos-entrega/${tipo.id}`, corpo) : api.post('/interno/tipos-entrega', corpo);
     },
     onSuccess: () => {
@@ -141,6 +144,13 @@ function FormTipoEntrega({ tipo, tributacaoInicial, aoFechar }: { tipo: TipoDocu
             ))}
           </div>
         </fieldset>
+        <div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Campo rotulo="Primeira competência (opcional)" type="month" value={de} onChange={(e) => setDe(e.target.value)} />
+            <Campo rotulo="Última competência (opcional)" type="month" value={ate} onChange={(e) => setAte(e.target.value)} />
+          </div>
+          <p className="mt-1 text-xs text-texto-secundario">Preencha só quando o tipo começa ou acaba numa competência. Vale o mês de apuração da rotina, não o vencimento da guia.</p>
+        </div>
         <Checkbox rotulo="Ativo (aparece ao publicar uma entrega)" checked={ativo} onChange={(e) => setAtivo(e.target.checked)} />
         {tipo && <p className="text-xs text-texto-secundario">As mudanças valem para as próximas entregas. As já feitas não mudam.</p>}
       </div>

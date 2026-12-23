@@ -98,10 +98,10 @@ export function ModalPublicar({
     setArquivos(lista);
   };
 
-  // D507 — os tipos seguem a tributação da empresa (ou a lista do parcelamento); a guia parecida com a rotina já vem escolhida
+  // D507 e D537 — os tipos seguem a tributação da empresa (ou a lista do parcelamento) e a competência da rotina; a guia parecida com a rotina já vem escolhida
   const tributacao = tributacaoDaRotina({ codigoRotina: rotina.tipoRotina.codigo, regime: rotina.empresa.regime });
   const cadastro = useTiposEntrega();
-  const tipos = tiposOferecidos(cadastro.data ?? [], tributacao);
+  const tipos = tiposOferecidos(cadastro.data ?? [], tributacao, rotina.competencia);
   const modalidade = rotina.rotinaEmpresa.modalidade ? ROTULO_MODALIDADE[rotina.rotinaEmpresa.modalidade] : '';
   // Aberta pela lista da apuração, vale o documento daquela linha (D412); senão, o que o arquivo diz que é
   const procurado = documento?.tipo ?? (reenviar ? 'GUIA' : lido.documento);

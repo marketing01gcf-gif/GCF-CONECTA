@@ -8,7 +8,7 @@ import { env } from '../../config/env';
 import { cnpjValido, normalizarCnpj, ocultarCnpj } from '../../../../shared/cnpj';
 import { TIPOS_ENTREGA, rotuloCompetencia, type MotivoConferencia, type TipoEntrega } from '../../../../shared/dominio';
 import { nomeTipoEntrega } from '../../../../shared/tiposEntrega';
-import { tipoDoPadrao, tipoOferecidoNaRotina, type TipoDaEntrega } from '../entregas/tiposEntrega.service';
+import { tipoDoPadrao, tipoOferecidoNaRotina, type TipoDaEntrega, type TipoDoPadraoDeNome } from '../entregas/tiposEntrega.service';
 import { auditar } from '../auditoria/auditoria.service';
 import { emitir } from '../../lib/eventos';
 import { storage } from '../arquivos/storage.service';
@@ -125,7 +125,7 @@ interface PadraoCtx {
   tipoRotinaId: string;
   tipoEntrega: string;
   /** D509 — tipo do cadastro "Tipos de entrega" */
-  tipoCadastrado?: { id: string; nome: string; natureza: string; ativo: boolean } | null;
+  tipoCadastrado?: TipoDoPadraoDeNome | null;
   titulo: string | null;
   tipoRotina: { nome: string; codigo: string };
 }
@@ -204,7 +204,7 @@ type Decisao =
     };
 
 export async function carregarPadroes(): Promise<PadraoCtx[]> {
-  return prisma.padraoNomeDocumento.findMany({ where: { ativo: true }, select: { id: true, prefixo: true, tipoRotinaId: true, tipoEntrega: true, tipoCadastrado: { select: { id: true, nome: true, natureza: true, ativo: true } }, titulo: true, tipoRotina: { select: { nome: true, codigo: true } } } });
+  return prisma.padraoNomeDocumento.findMany({ where: { ativo: true }, select: { id: true, prefixo: true, tipoRotinaId: true, tipoEntrega: true, tipoCadastrado: { select: { id: true, nome: true, natureza: true, ativo: true, competenciaDe: true, competenciaAte: true } }, titulo: true, tipoRotina: { select: { nome: true, codigo: true } } } });
 }
 
 /** Decide o destino do arquivo (sem efeitos colaterais). */
@@ -511,7 +511,7 @@ export async function processarArquivo(ctx: ContextoLote, arq: ArquivoDoLote): P
   const arquivo: ArquivoPreparado = { nome, extensao: tipo.extensao, mime: tipo.mime, tamanho: arq.conteudo.length, sha256: hash, conteudo: arq.conteudo };
 
   if (decisao.tipo === 'ENTREGA') {
-    const tipoDaEntrega = tipoDoPadrao(decisao.padrao);
+    const tipoDaEntrega = tipoDoPadrao(decisao.padrao, decisao.rotina.competencia);
     const titulo = tituloDaEntrega(decisao.padrao, tipoDaEntrega, decisao.padrao.tipoRotina.nome, decisao.rotina.competencia);
     const r = await criarEntregaPronta({ rotina: decisao.rotina, tipo: tipoDaEntrega, titulo, leitura, conferencia: decisao.conferencia, origem: 'LOTE', loteId: ctx.loteId, usuarioId: ctx.usuarioId, req: ctx.req, arquivo });
     await contar(ctx.loteId, 'identificados');
@@ -547,7 +547,7 @@ export async function processarArquivo(ctx: ContextoLote, arq: ArquivoDoLote): P
       mime: tipo.mime,
       tamanho: arq.conteudo.length,
       sha256: hash,
-      dados: { caminho, nome, extensao: tipo.extensao, padrao: decisao.padrao?.prefixo ?? null, tipoEntrega: decisao.padrao?.tipoEntrega ?? null, tipoEntregaId: decisao.padrao ? tipoDoPadrao(decisao.padrao).tipoEntregaId : null, leitura: resumoLeitura(leitura, decisao.conferencia), ...(decisao.semEmpresa ? { semEmpresa: true } : {}) },
+      dados: { caminho, nome, extensao: tipo.extensao, padrao: decisao.padrao?.prefixo ?? null, tipoEntrega: decisao.padrao?.tipoEntrega ?? null, tipoEntregaId: decisao.padrao?.tipoCadastrado?.ativo ? decisao.padrao.tipoCadastrado.id : null, leitura: resumoLeitura(leitura, decisao.conferencia), ...(decisao.semEmpresa ? { semEmpresa: true } : {}) },
     });
     if (decisao.rotina) {
       await prisma.$transaction((tx) => recalcularEvidencia(tx, decisao.rotina!.id));
@@ -815,7 +815,7 @@ registrarTratadorConferencia('DOCUMENTO', {
     if (decisao.tipo !== 'ENTREGA') {
       return { resolvido: false, mensagem: decisao.mensagem };
     }
-    const tipo = tipoDoPadrao(decisao.padrao);
+    const tipo = tipoDoPadrao(decisao.padrao, decisao.rotina.competencia);
     const titulo = tituloDaEntrega(decisao.padrao, tipo, decisao.padrao.tipoRotina.nome, decisao.rotina.competencia);
     await criarEntregaPronta({
       rotina: decisao.rotina,
