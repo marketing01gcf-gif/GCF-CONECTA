@@ -17,9 +17,9 @@ async function iniciar() {
   await prisma.$connect();
   await bootstrap();
   const app = criarApp();
-  const servidor = app.listen(env.PORT, () => {
-    console.info(`[portal] Servidor ouvindo na porta ${env.PORT} (${env.NODE_ENV})`);
-  });
+  const aoAbrir = () => console.info(`[portal] Servidor ouvindo na porta ${env.PORT} (${env.NODE_ENV})`);
+  // D536 — fora de produção, só este computador: esta porta também entrega as telas prontas. No `dev:rede`, a rede entra pela 5173
+  const servidor = env.producao ? app.listen(env.PORT, aoAbrir) : app.listen(env.PORT, '127.0.0.1', aoAbrir);
   iniciarAgendador();
 
   const encerrar = async (sinal: string) => {

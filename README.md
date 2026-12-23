@@ -144,7 +144,7 @@ Quem abrir a tela errada com a senha certa recebe o aviso com o link para a tela
 | Script | O que faz |
 |---|---|
 | `npm run dev` | API (tsx watch) + interface (Vite) em modo desenvolvimento |
-| `npm run dev:rede` | O mesmo, aberto também para a rede do escritório: no celular, `http://IP-DO-PC:5173` (D531) |
+| `npm run dev:rede` | O mesmo, aberto também para a rede do escritório: no celular, `http://IP-DO-PC:5173` (D531). Fora dele, nada abre pela rede (D536) |
 | `npm run dev:reiniciar` | Encerra só os processos Node **deste projeto**, limpa os temporários do Prisma, roda `prisma generate` e sobe o `npm run dev` (opções: `-- -NovaJanela`, `-- -SemIniciar`, `-- -Simular`) |
 | `npm run build` | Gera `dist/web` (React) e `dist/server/index.js` (esbuild) |
 | `npm start` | `prisma migrate deploy` + inicia o servidor de produção |
