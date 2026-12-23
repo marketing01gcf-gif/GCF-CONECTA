@@ -5,6 +5,7 @@ import { calcularDatas } from '../src/modules/rotinas/datasRotina';
 import { garantirTiposEntregaIniciais } from '../src/modules/entregas/tiposEntrega.service';
 import { garantirFeriadosNacionais } from '../src/modules/preventivo/preventivo.service';
 import { CalendarioUtil, feriadosNacionais } from '../src/modules/preventivo/regras';
+import { pdfDemo } from '../../prisma/seed-util';
 import { cnpjTeste, ClienteHttp, criarEmpresa, criarUsuario, limparBanco, logar, vincular } from './helpers';
 
 /** D408 a D412 — documentos da apuração por tributação. Só dados sintéticos. */
@@ -250,6 +251,49 @@ describe('a lista de documentos (D408, D411 e D412)', () => {
     const parc = await rotinaDe(alfa.id, 'PARCELAMENTO');
     await enviar(parc.id, 'TERMO', 'Termo do parcelamento', { prontaParaEnvio: 'true' });
     expect(resumo(await doCliente(clienteAlfa, alfa.id, parc.id))).toMatchObject({ TERMO: 'A_ENVIAR' });
+  });
+
+  it('D542 — publicar a guia leva junto o que estava guardado, com um aviso só; o de outra rotina e o de outra empresa ficam', async () => {
+    const das = await rotinaDe(alfa.id, 'SIMPLES_DAS');
+    const parc = await rotinaDe(alfa.id, 'PARCELAMENTO');
+    const daBeta = await rotinaDe(beta.id, 'SIMPLES_DAS');
+    for (const [rotina, tipo, titulo] of [[das.id, 'EXTRATO', 'Extrato 11/2026'], [das.id, 'RECIBO', 'Recibo 11/2026'], [parc.id, 'TERMO', 'Termo da Alfa'], [daBeta.id, 'EXTRATO', 'Extrato da Beta']]) await enviar(rotina, tipo, titulo, { prontaParaEnvio: 'true' });
+    expect(await prisma.notificacao.count({ where: { tipo: 'ENTREGA_DISPONIVEL' } })).toBe(0);
+
+    await enviar(das.id, 'GUIA', 'DAS 11/2026', { valorCentavos: '15000', vencimento: '2026-12-21' });
+    expect(resumo(await doCliente(clienteAlfa, alfa.id, das.id))).toEqual({ GUIA: 'DISPONIVEL', EXTRATO: 'DISPONIVEL', RECIBO: 'DISPONIVEL', DECLARACAO: 'A_ENVIAR' });
+    expect((await prisma.entrega.findMany({ where: { disponibilizadaEm: null }, orderBy: { titulo: 'asc' } })).map((e) => e.titulo)).toEqual(['Extrato da Beta', 'Termo da Alfa']);
+
+    const avisos = await prisma.notificacao.findMany({ where: { tipo: 'ENTREGA_DISPONIVEL', usuario: { email: 'alfa@cliente.test' } } });
+    expect(avisos).toHaveLength(1);
+    for (const texto of ['DAS 11/2026', 'Extrato 11/2026', 'Recibo 11/2026', 'Vencimento: 21/12/2026']) expect(avisos[0].mensagem).toContain(texto);
+    expect(await prisma.notificacao.count({ where: { tipo: 'ENTREGA_DISPONIVEL', usuario: { email: 'beta@cliente.test' } } })).toBe(0);
+    const registros = await prisma.auditLog.findMany({ where: { acao: 'entrega.disponibilizada' } });
+    expect(registros.map((r) => [r.usuarioId, JSON.parse(String(r.depois)).juntoComAGuia])).toEqual([[anaId, true], [anaId, true]]);
+
+    // Com a guia fora, o que chega depois é publicado na hora e não mexe em mais nada
+    await enviar(das.id, 'DECLARACAO', 'Declaração 11/2026');
+    expect(await prisma.entrega.count({ where: { disponibilizadaEm: null } })).toBe(2);
+  });
+
+  it('D542 — guia publicada já vencida, com justificativa, não leva os guardados: o cliente não a vê', async () => {
+    const das = await rotinaDe(alfa.id, 'SIMPLES_DAS');
+    await enviar(das.id, 'EXTRATO', 'Extrato 11/2026', { prontaParaEnvio: 'true' });
+    const r = await admin.upload(`/api/interno/rotinas/${das.id}/entregas`, { nome: 'guia.pdf', conteudo: pdfDemo('Guia vencida', ['Documento sintético']) }, { tipo: 'GUIA', titulo: 'DAS vencido', vencimento: '2026-12-09', justificativa: 'Registro da guia paga no balcão' });
+    expect(r.status, JSON.stringify(r.body)).toBe(201);
+    expect(await prisma.entrega.count({ where: { titulo: 'Extrato 11/2026', disponibilizadaEm: null } })).toBe(1);
+    expect(await prisma.notificacao.count({ where: { tipo: 'ENTREGA_DISPONIVEL' } })).toBe(0);
+  });
+
+  it('D542 — a guia que estava pronta também leva o que foi guardado; outra guia, o que espera conferência e o que falta confirmar ficam', async () => {
+    const das = await rotinaDe(alfa.id, 'SIMPLES_DAS');
+    for (const [tipo, titulo] of [['GUIA', 'DAS pronto'], ['GUIA', 'DAS complementar'], ['EXTRATO', 'Extrato 11/2026'], ['RECIBO', 'Recibo por conferir'], ['DECLARACAO', 'Declaração por confirmar']]) await enviar(das.id, tipo, titulo, { prontaParaEnvio: 'true', ...(tipo === 'GUIA' ? { vencimento: '2026-12-21' } : {}) });
+    await prisma.entrega.updateMany({ where: { titulo: 'Recibo por conferir' }, data: { aguardandoConferencia: true } });
+    await prisma.entrega.updateMany({ where: { titulo: 'Declaração por confirmar' }, data: { sugestaoPendente: true } });
+    const guia = await prisma.entrega.findFirstOrThrow({ where: { titulo: 'DAS pronto' } });
+    expect((await ana.post(`/api/interno/entregas/${guia.id}/disponibilizar`, {})).status).toBe(200);
+    expect((await prisma.entrega.findMany({ where: { disponibilizadaEm: { not: null } }, orderBy: { titulo: 'asc' } })).map((e) => e.titulo)).toEqual(['DAS pronto', 'Extrato 11/2026']);
+    expect(await prisma.notificacao.count({ where: { tipo: 'ENTREGA_DISPONIVEL', usuario: { email: 'alfa@cliente.test' } } })).toBe(1);
   });
 
   it('os tipos do cadastro "Tipos de entrega" (D506) completam a lista, e o cliente lê o nome deles', async () => {

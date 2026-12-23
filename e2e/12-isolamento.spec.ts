@@ -165,7 +165,7 @@ test.describe('Isolamento entre empresas', () => {
     await page.getByRole('button', { name: 'Publicar entrega' }).first().click();
     const modal = page.getByRole('dialog', { name: 'Publicar entrega' });
     await modal.locator('input[type=file]').setInputFiles({ name: 'das-empresa-errada.pdf', mimeType: 'application/pdf', buffer: pdfComCnpj(cnpjBeta, 'EMPRESA DE OUTRA EMPRESA') });
-    await modal.getByRole('button', { name: /Publicar para o cliente|Guardar para publicar depois/ }).click();
+    await modal.getByRole('button', { name: /Publicar para o cliente|Guardar até a guia sair/ }).click();
     const alerta = modal.getByRole('alert').filter({ hasText: 'Publicação bloqueada' });
     await expect(alerta).toBeVisible();
     await expect(alerta).toContainText(rotina!.empresa.razaoSocial);

@@ -84,14 +84,19 @@ test.describe.serial('Tipos de entrega por mês', () => {
     }
   });
 
-  test('Fiscal: prepara a guia do IBS de 01/2027, e a revisão também não oferece PIS nem COFINS', async ({ page }) => {
+  test('Fiscal: guia do IBS de 01/2027 já pronta, e a revisão também não oferece PIS nem COFINS', async ({ page }) => {
     await entrar(page, ANA);
-    const janela = await abrirPublicar(page, '01/2027');
-    await tipo(janela).selectOption({ label: 'Guia IBS' });
-    await janela.getByLabel('Título').fill('IBS 01/2027 (roteiro 92)');
-    await janela.getByText('Guardar para publicar depois').first().click();
-    await janela.getByRole('button', { name: 'Guardar para publicar depois' }).click();
-    await expect(janela).toBeHidden();
+    // Guia pronta, sem publicar: pela API, como chega da importação (a tela não guarda guia, D542)
+    const id = await rotinaDe('01/2027');
+    const tipos = (await (await page.request.get('/api/interno/tipos-entrega')).json()) as { id: string; nome: string }[];
+    const { csrfToken } = (await (await page.request.get('/api/auth/csrf')).json()) as { csrfToken: string };
+    const r = await page.request.post(`/api/interno/rotinas/${id}/entregas`, {
+      headers: { 'x-csrf-token': csrfToken },
+      multipart: { tipoEntregaId: tipos.find((t) => t.nome === 'Guia IBS')!.id, titulo: 'IBS 01/2027 (roteiro 92)', prontaParaEnvio: 'true', arquivo: { name: 'guia.pdf', mimeType: 'application/pdf', buffer: pdfDemo('Guia sintética', ['Roteiro 92']) } },
+    });
+    expect(r.status(), await r.text()).toBe(201);
+    await page.goto(`/interno/rotinas/${id}`);
+    await esperarTela(page);
     const entrega = page.getByRole('listitem').filter({ hasText: 'IBS 01/2027 (roteiro 92)' }).first();
     await expect(entrega).toContainText('(Guia IBS)');
     await entrega.getByRole('button', { name: 'Publicar para o cliente' }).click();

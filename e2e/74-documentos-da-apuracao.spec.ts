@@ -126,10 +126,11 @@ test('D412: o fiscal vê o que falta enviar, publica pela lista e marca o que n�
   await expect(janela.getByTestId('dados-do-documento')).toContainText('Extrato 11/2026');
   await expect(janela.getByLabel(/Tipo|Título|Valor|Vencimento/)).toHaveCount(0);
   // A guia ainda não saiu: o extrato fica guardado, para os dois irem juntos
-  await expect(janela.getByTestId('antes-da-guia')).toContainText('publique tudo junto');
-  await janela.getByRole('button', { name: 'Guardar para publicar depois' }).click();
+  await expect(janela.getByTestId('antes-da-guia')).toContainText('vai para o cliente junto com ela');
+  await janela.getByRole('button', { name: 'Guardar até a guia sair' }).click();
   await expect(janela).toBeHidden();
-  await expect(linha(page, 'Extrato')).toContainText('Pronto, falta publicar');
+  await expect(linha(page, 'Extrato')).toContainText('Guardado, sai com a guia');
+  await expect(linha(page, 'Guia DAS')).toContainText('Pronto, falta publicar');
   await expect(page.getByTestId('publicar-prontas')).toBeVisible();
   await print(page, '492-fiscal-documentos-da-apuracao');
   await page.getByTestId('publicar-prontas').click();

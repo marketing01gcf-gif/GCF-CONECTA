@@ -195,6 +195,19 @@ export function OpcaoSubstituirGuia({ guias, valor, aoMudar }: { guias: GuiaVali
   );
 }
 
+/** D542 — o que o servidor solta junto quando a guia é publicada (a regra é a mesma de `soltarGuardadosComAGuia`). */
+export const guardadosAEsperaDaGuia = <T extends { tipo: string; prontaParaEnvio: boolean; sugestaoPendente: boolean }>(entregas: T[], guiasValidas: GuiaValida[]) =>
+  guiasValidas.some((g) => !g.vencida) ? [] : entregas.filter((e) => e.tipo !== 'GUIA' && e.prontaParaEnvio && !e.sugestaoPendente);
+
+export function VaoJuntoComAGuia({ documentos }: { documentos: { id: string; titulo: string }[] }) {
+  if (documentos.length === 0) return null;
+  return (
+    <p className="text-sm text-texto-secundario" data-testid="vao-junto-com-a-guia">
+      {documentos.length === 1 ? 'Vai junto com a guia' : 'Vão junto com a guia'}: <span className="font-medium text-texto [overflow-wrap:anywhere]">{documentos.map((d) => d.titulo).join(', ')}</span>.
+    </p>
+  );
+}
+
 /** Revisão e disponibilização de UMA entrega pronta (confirma a sugestão de valor/vencimento). */
 export const GUIA_VENCIDA_PUBLICADA = 'Guia vencida publicada. O cliente não a vê e não foi avisado.';
 
@@ -224,7 +237,7 @@ export function useGuiaVencida(passou: boolean) {
   };
 }
 
-export function ModalDisponibilizarEntrega({ entrega, tributacao, competencia, guiasValidas = [], aoFechar, aoConcluir }: { entrega: EntregaPronta; tributacao: TributacaoEntrega; competencia: CompetenciaRef; guiasValidas?: GuiaValida[]; aoFechar: () => void; aoConcluir: () => void }) {
+export function ModalDisponibilizarEntrega({ entrega, tributacao, competencia, guiasValidas = [], guardados = [], aoFechar, aoConcluir }: { entrega: EntregaPronta; tributacao: TributacaoEntrega; competencia: CompetenciaRef; guiasValidas?: GuiaValida[]; /** D542 — saem junto, se esta for a guia */ guardados?: { id: string; titulo: string }[]; aoFechar: () => void; aoConcluir: () => void }) {
   // D507 e D537 — os tipos da tributação, na competência da rotina. O tipo atual que não está na lista (antigo ou inativado) continua como opção
   const tipos = tiposOferecidos(useTiposEntrega().data ?? [], tributacao, competencia);
   const [tipoId, setTipoId] = useState(entrega.tipoEntregaId ?? '');
@@ -302,6 +315,7 @@ export function ModalDisponibilizarEntrega({ entrega, tributacao, competencia, g
         />
         {vencida.campo && <div className="sm:col-span-2">{vencida.campo}</div>}
         {ehGuia && <OpcaoSubstituirGuia guias={guiasValidas} valor={substitui} aoMudar={setSubstitui} />}
+        {ehGuia && !vencimentoPassado && <VaoJuntoComAGuia documentos={guardados.filter((g) => g.id !== entrega.id)} />}
       </div>
     </Modal>
   );
