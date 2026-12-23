@@ -47,6 +47,7 @@ rotasDocumentosInterno.get('/documentos/fila', requireCap('documento.analisar'),
       responsavelId: zId.optional(),
       // Item 4 (tributação): na tela o nome é "Tributação"; o parâmetro continua `regime` (como no Painel e em Empresas)
       regime: z.enum(REGIMES).optional(),
+      porEmpresa: zBoolQuery,
     }),
     req.query,
   );

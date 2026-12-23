@@ -1,19 +1,21 @@
 import type { ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Building2, CalendarCheck, CalendarDays, ClipboardCheck, FileStack, Gauge, House, Inbox, LayoutDashboard, LineChart, Menu } from 'lucide-react';
+import { Building2, CalendarCheck, CalendarDays, ClipboardCheck, FileStack, Gauge, House, LayoutDashboard, LineChart, Menu } from 'lucide-react';
 import { useAuth } from '../../auth/AuthContext';
 import { api, qs } from '../../lib/api';
 import { cx } from '../ui';
 import type { PendenciasDoMenu } from '@shared/dominio';
+
+/** D534 — sino e lista de notificações: novidades a cada 30 s e, na hora, quando o portal volta a ficar visível. */
+export const ATUALIZACAO_DOS_AVISOS = { refetchInterval: 30_000, refetchIntervalInBackground: false, refetchOnWindowFocus: 'always' } as const;
 
 /** Avisos não lidos (cliente: só os da empresa aberta e os gerais da conta) — o mesmo cache do sino. */
 export function useNaoLidas(empresaId: string | null) {
   const { data } = useQuery({
     queryKey: ['notificacoes', 'contagem', empresaId],
     queryFn: () => api.get<{ naoLidas: number }>(`/notificacoes/contagem${qs({ empresaId })}`, { passiva: true }),
-    refetchInterval: 60_000,
-    refetchIntervalInBackground: false,
+    ...ATUALIZACAO_DOS_AVISOS,
   });
   return data?.naoLidas ?? 0;
 }
@@ -60,7 +62,7 @@ interface ItemBarra {
  * "Documentos", que agora tem o botão "Enviar documento" no topo.
  *
  * D523 — como no sistema de ponto, a barra da equipe tem cinco itens, com o do meio em destaque. As notificações saíram dela
- * (ficam no sino do topo, sempre à vista). Fiscal: Hoje · Conferência · Documentos · Calendário · Menu; Supervisor: Hoje ·
+ * (ficam no sino do topo, sempre à vista). Fiscal: Hoje · Empresas · Documentos · Calendário · Menu (D529); Supervisor: Hoje ·
  * Gestão · Documentos · Calendário · Menu; Administrador: Gestão · Painel · Documentos · Empresas · Menu. A do cliente segue
  * com quatro itens, sem o do meio (D295).
  *
@@ -94,6 +96,7 @@ export function BarraInferior({
   const p = pendencias;
   const hoje: ItemBarra = { id: 'hoje', para: '/interno/minha-carteira', rotulo: 'Hoje', icone: <CalendarCheck className={i} />, ativo: em(/^\/interno\/(minha-carteira|rotinas\/[^/]+)/), contador: p && p.atrasadas + p.guiasVencidas + p.comprovantes, contando: 'pedem atenção' };
   const analise: ItemBarra = { id: 'analise', para: '/interno/documentos', rotulo: 'Documentos', icone: <ClipboardCheck className={i} />, ativo: em(/^\/interno\/documentos/), contador: p?.documentos, contando: 'para analisar', meio: true };
+  const empresas: ItemBarra = { id: 'empresas', para: '/interno/empresas', rotulo: 'Empresas', icone: <Building2 className={i} />, ativo: em(/^\/interno\/(empresas|grupos)(\/|$)/) };
   const calendario: ItemBarra = { id: 'calendario', para: '/interno/calendario', rotulo: 'Calendário', icone: <CalendarDays className={i} />, ativo: em(/^\/interno\/calendario/) };
   // Cliente: as telas que só se abrem pela folha do "Menu" deixam o "Menu" destacado (Minhas empresas, com uma empresa aberta)
   // Gestor: a Administração e "Meu perfil" também só abrem pela folha
@@ -114,12 +117,12 @@ export function BarraInferior({
     }
   } else if (perfilInterno === 'FISCAL') {
     itens.push(hoje);
-    if (tem('entrega.publicar') || tem('conferencia.operar')) itens.push({ id: 'conferencia', para: '/interno/conferencia', rotulo: 'Conferência', icone: <Inbox className={i} />, ativo: em(/^\/interno\/conferencia/), contador: p?.conferencia, contando: 'para conferir' });
+    if (tem('empresa.visualizar')) itens.push(empresas);
     if (tem('documento.analisar')) itens.push(analise);
     if (tem('calendario.visualizar')) itens.push(calendario);
   } else if (perfilInterno === 'GESTOR') {
     if (tem('painel.visualizar')) itens.push({ id: 'gestao', para: '/interno/gestao', rotulo: 'Gestão', icone: <LayoutDashboard className={i} />, ativo: em(TELAS_DA_GESTAO) });
-    if (tem('empresa.visualizar')) itens.push({ id: 'empresas', para: '/interno/empresas', rotulo: 'Empresas', icone: <Building2 className={i} />, ativo: em(/^\/interno\/(empresas|grupos)(\/|$)/) });
+    if (tem('empresa.visualizar')) itens.push(empresas);
     if (tem('calendario.visualizar')) itens.push({ ...calendario, meio: true });
     if (tem('indicadores.visualizar')) itens.push({ id: 'indicadores', para: '/interno/indicadores', rotulo: 'Indicadores', icone: <LineChart className={i} />, ativo: em(/^\/interno\/indicadores/) });
   } else if (perfilInterno === 'SUPERVISOR') {
@@ -132,7 +135,7 @@ export function BarraInferior({
     if (tem('painel.visualizar')) itens.push({ id: 'gestao', para: '/interno/gestao', rotulo: 'Gestão', icone: <LayoutDashboard className={i} />, ativo: em(/^\/interno\/gestao/) });
     if (tem('painel.visualizar')) itens.push({ id: 'painel', para: '/interno/painel', rotulo: 'Painel', icone: <Gauge className={i} />, ativo: em(/^\/interno\/(painel|rotinas\/[^/]+)/) });
     if (tem('documento.analisar')) itens.push(analise);
-    if (tem('empresa.visualizar')) itens.push({ id: 'empresas', para: '/interno/empresas', rotulo: 'Empresas', icone: <Building2 className={i} />, ativo: em(/^\/interno\/(empresas|grupos)(\/|$)/) });
+    if (tem('empresa.visualizar')) itens.push(empresas);
   }
 
   return (

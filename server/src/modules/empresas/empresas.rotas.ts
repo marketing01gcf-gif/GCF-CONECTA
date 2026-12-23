@@ -8,6 +8,7 @@ import { MENSAGEM_NUMERO_GRUPO, NUMERO_GRUPO_MAXIMO } from '../../../../shared/g
 import { exigirEmpresaVisivel, podeOperarEmpresa, restritoACarteira } from '../acesso/acesso.service';
 import { prisma } from '../../lib/prisma';
 import * as empresas from './empresas.service';
+import { distribuir, listarDistribuicao } from './distribuicao.service';
 import { comSituacao } from './situacaoEmpresas.service';
 import * as importacao from './importacao.service';
 import * as responsabilidade from './responsabilidade.service';
@@ -268,9 +269,23 @@ rotasEmpresasInterno.patch('/grupos/:id', requireCap('grupo.gerenciar'), async (
 });
 
 /** Define o responsável do grupo; `aplicarEmpresas` aplica a todas as empresas do grupo. */
-rotasEmpresasInterno.put('/grupos/:id/responsavel', requireCap('grupo.gerenciar'), async (req, res) => {
+rotasEmpresasInterno.put('/grupos/:id/responsavel', requireCap('carteira.redistribuir'), async (req, res) => {
   const d = validar(z.object({ responsavelFiscalId: zId.nullable(), aplicarEmpresas: z.boolean().optional() }).merge(zDivisao), req.body);
   res.json(await responsabilidade.definirResponsavelGrupo(req, String(req.params.id), d.responsavelFiscalId, d));
+});
+
+// ─────────── Distribuição (D533) ───────────
+rotasEmpresasInterno.get('/carteira/distribuicao', requireCap('carteira.redistribuir'), async (_req, res) => {
+  res.json(await listarDistribuicao());
+});
+
+rotasEmpresasInterno.post('/carteira/distribuir', requireCap('carteira.redistribuir'), async (req, res) => {
+  const ids = z.array(zId).max(1000).default([]);
+  const d = validar(
+    z.object({ responsavelId: zId, grupoIds: ids, empresaIds: ids }).merge(zDivisao).refine((x) => x.grupoIds.length + x.empresaIds.length > 0, 'Escolha ao menos uma empresa ou um grupo.'),
+    req.body,
+  );
+  res.json(await distribuir(req, d, d));
 });
 
 rotasEmpresasInterno.post('/carteira/redistribuir', requireCap('carteira.redistribuir'), async (req, res) => {

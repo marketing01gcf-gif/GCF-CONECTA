@@ -1,11 +1,10 @@
-import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
-import { abrirVerMais, apiComo, entrar, print } from './apoio';
+import { expect, test, type Browser, type Page } from '@playwright/test';
+import { abrirEmpresasDaFila, abrirVerMais, apiComo, entrar, print } from './apoio';
 
 /**
  * D340 — redesenho da Análise de documentos (Fiscal e Administrador). Só apresentação: rotas, regras e números iguais.
- * - Fila: cartão compacto (documento, "número · empresa", rotina · "enviado há…"), sem CNPJ nem tributação na lista;
- *   quem espera há mais tempo primeiro; o detalhe com a situação do DOCUMENTO e as ações sempre à vista (no computador,
- *   no alto do painel, que acompanha a rolagem; no celular, em tela cheia, embaixo).
+ * - Fila (D530): um bloco por empresa, que abre e fecha (o primeiro já aberto), na ordem de quem espera há mais tempo; o
+ *   documento abre ali mesmo, com os dados, Abrir documento, Baixar, Aceitar e Pedir complemento.
  * - Documentos por tributação (D358: agora na Gestão do escritório): uma linha por tributação (empresas, barra empilhada
  *   e os três números, iguais aos da API); blocos fechados, menos o primeiro com pendência; aberto, rotinas em etiquetas e
  *   documentos em linhas, os completos no fim.
@@ -15,37 +14,27 @@ import { abrirVerMais, apiComo, entrar, print } from './apoio';
 type ItemFila = {
   id: string;
   titulo: string;
+  tipoDocumento: string | null;
   ultimoEnvioEm: string;
   avulsa: boolean;
   obrigatorio: boolean;
   motivoComplemento: string | null;
-  empresa: { id: string; numero: string | null; razaoSocial: string; regime: string };
-  arquivos: { substituido: boolean; removido?: boolean }[];
+  empresa: { id: string; numero: string | null; razaoSocial: string; regime: string; grupo: { numero: number | null; nome: string } | null };
+  arquivos: { nome: string; substituido: boolean; removido?: boolean }[];
 };
-type Fila = { total: number; itens: ItemFila[] };
+type Fila = { total: number; totalEmpresas: number; itens: ItemFila[] };
 type Documento = { nome: string; empresas: number; pendentes: number; emAnalise: number; recebidos: number; recebidosForaPortal: number };
 type Tributacao = { regime: string; rotulo: string; empresas: number; rotinas: { nome: string; empresas: number }[]; documentos: Documento[]; totais: { pendentes: number; emAnalise: number; recebidos: number } };
 type PorTributacao = { competencia: { chave: string; rotulo: string } | null; tributacoes: Tributacao[] };
 
-const ROTULOS: Record<string, string> = { SIMPLES_NACIONAL: 'Simples Nacional', LUCRO_PRESUMIDO: 'Lucro Presumido', LUCRO_REAL: 'Lucro Real', MEI: 'MEI' };
 const CNPJ = /[0-9A-Z]{2}\.[0-9A-Z]{3}\.[0-9A-Z]{3}\/[0-9A-Z]{4}-\d{2}/;
 const nEmpresas = (n: number) => `${n} ${n === 1 ? 'empresa' : 'empresas'}`;
 const empresaComNumero = (e: ItemFila['empresa']) => (e.numero ? `${e.numero} · ${e.razaoSocial}` : e.razaoSocial);
 
 async function fila(page: Page, extra = '') {
-  const r = await page.request.get(`/api/interno/documentos/fila?porPagina=20${extra}`);
+  const r = await page.request.get(`/api/interno/documentos/fila?porEmpresa=true&porPagina=20${extra}`);
   expect(r.ok()).toBeTruthy();
   return (await r.json()) as Fila;
-}
-
-/** O elemento está inteiro dentro da tela (sem rolar). */
-async function inteiroNaTela(page: Page, alvo: Locator) {
-  const caixa = await alvo.boundingBox();
-  const tela = page.viewportSize()!;
-  expect(caixa, 'o elemento aparece').not.toBeNull();
-  expect(caixa!.y, 'começa dentro da tela').toBeGreaterThanOrEqual(0);
-  expect(caixa!.y + caixa!.height, 'termina dentro da tela').toBeLessThanOrEqual(tela.height);
-  return caixa!;
 }
 
 async function semRolagemLateral(page: Page) {
@@ -61,144 +50,106 @@ async function celular(browser: Browser, email: string) {
 }
 
 test.describe.serial('Análise de documentos — redesenho (D340)', () => {
-  test('fila: cartões compactos na ordem de quem espera há mais tempo; CNPJ e tributação só no detalhe; a situação é a do documento', async ({ page }) => {
-    await page.setViewportSize({ width: 1366, height: 768 });
+  test('fila: um bloco por empresa, na ordem de quem espera há mais tempo, com número, grupo, CNPJ e quantidade; só o primeiro aberto', async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 900 });
     await entrar(page, 'admin@gcf.local');
     const api = await fila(page);
-    expect(api.itens.length, 'o seed tem documentos aguardando análise').toBeGreaterThan(1);
-    // A API manda o mais antigo primeiro, e a tela mostra nessa ordem
-    const datas = api.itens.map((i) => new Date(i.ultimoEnvioEm).getTime());
-    expect(datas).toEqual([...datas].sort((a, b) => a - b));
-
+    const porEmpresa = [...new Set(api.itens.map((i) => i.empresa.id))].map((id) => api.itens.filter((i) => i.empresa.id === id));
+    expect(porEmpresa.length, 'o seed tem mais de uma empresa na fila').toBeGreaterThan(1);
     await page.goto('/interno/documentos');
-    const itens = page.getByTestId('item-fila');
-    await expect(itens).toHaveCount(api.itens.length);
     await expect(page.getByTestId('total-fila')).toHaveText(`Aguardando análise (${api.total})`);
     await expect(page.getByTestId('ordem-fila')).toHaveText('Quem espera há mais tempo primeiro');
-    for (const [n, i] of api.itens.entries()) {
-      const cartao = itens.nth(n);
-      await expect(cartao).toHaveAttribute('data-id', i.id);
-      await expect(cartao.getByTestId('titulo-item-fila')).toHaveText(i.titulo);
-      await expect(cartao.getByTestId('empresa-item-fila')).toHaveText(empresaComNumero(i.empresa));
-      await expect(cartao.getByTestId('envio-item-fila')).toHaveText(/^enviado (hoje|ontem|há \d+ (dias|mês|meses|ano|anos))$/);
-      await expect(cartao.getByTestId('envio-item-fila')).toHaveAttribute('title', /^Enviado em \d{2}\/\d{2}\/\d{4}/);
-      // Etiquetas só quando houver
-      if (i.avulsa) await expect(cartao).toContainText('avulso');
-      else await expect(cartao.getByText('avulso', { exact: true })).toHaveCount(0);
-      if (i.motivoComplemento) await expect(cartao).toContainText('complemento');
+
+    const blocos = page.getByTestId('empresa-fila');
+    await expect(blocos).toHaveCount(porEmpresa.length);
+    for (const [n, docs] of porEmpresa.entries()) {
+      const { empresa } = docs[0];
+      const bloco = blocos.nth(n);
+      await expect(bloco.getByTestId('nome-empresa-fila')).toHaveText(empresaComNumero(empresa));
+      await expect(bloco.getByTestId('abrir-empresa-fila')).toContainText(CNPJ);
+      await expect(bloco.getByTestId('quantos-empresa-fila')).toHaveText(`${docs.length} ${docs.length === 1 ? 'documento' : 'documentos'}`);
+      if (empresa.grupo?.numero) await expect(bloco.getByTestId('grupo-empresa-fila')).toHaveText(`G${empresa.grupo.numero}`);
+      if (!empresa.grupo) await expect(bloco.getByTestId('grupo-empresa-fila')).toHaveCount(0);
+      await expect(bloco.getByTestId('abrir-empresa-fila')).toHaveAttribute('aria-expanded', String(n === 0));
+      await expect(bloco.getByTestId('item-fila')).toHaveCount(n === 0 ? docs.length : 0);
     }
-    // Sem CNPJ nem tributação na lista (a classe antiga saiu)
-    await expect(page.getByTestId('lista-fila')).not.toContainText(CNPJ);
-    await expect(page.getByTestId('dado-empresa-fila')).toHaveCount(0);
-
-    // O primeiro está escolhido: fundo de seleção e a barrinha; o detalhe tem o documento como título e a empresa embaixo
-    await expect(itens.first()).toHaveAttribute('aria-current', 'true');
-    const primeiro = api.itens[0];
-    const detalhe = page.getByTestId('detalhe-documento');
-    await expect(detalhe.getByRole('heading', { level: 2 })).toHaveText(primeiro.titulo);
-    await expect(detalhe.getByTestId('dado-empresa-detalhe')).toContainText(`${empresaComNumero(primeiro.empresa)} · `);
-    await expect(detalhe.getByTestId('dado-empresa-detalhe')).toContainText(CNPJ);
-    await expect(detalhe.getByTestId('dado-empresa-detalhe')).toContainText(` · ${ROTULOS[primeiro.empresa.regime]}`);
-    const novaVersao = primeiro.arquivos.some((a) => a.substituido);
-    await expect(detalhe.getByTestId('situacao-documento')).toHaveText(novaVersao ? 'Nova versão' : 'Em análise');
-    // A situação da ROTINA não aparece mais no topo do detalhe
-    await expect(detalhe.getByText('Documentos em análise', { exact: true })).toHaveCount(0);
-
-    // "Detalhes" recolhido: rotina, responsável, prazo interno e instruções abrem numa linha
-    await expect(detalhe.getByTestId('detalhes-documento-conteudo')).toHaveCount(0);
-    await detalhe.getByTestId('detalhes-documento').click();
-    await expect(detalhe.getByTestId('detalhes-documento')).toHaveAttribute('aria-expanded', 'true');
-    await expect(detalhe.getByTestId('detalhes-documento-conteudo')).toContainText('Rotina:');
-    await expect(detalhe.getByTestId('detalhes-documento-conteudo')).toContainText('Responsável:');
-    await expect(detalhe.getByTestId('detalhes-documento-conteudo')).toContainText('Prazo interno:');
-    // Pré-visualização numa moldura clara (fundo do cartão, não o cinza-escuro)
-    const fundo = (await page.evaluate(`getComputedStyle(document.querySelector('[data-testid="previa-documento"]')).backgroundColor`)) as string;
-    expect(fundo).toBe('rgb(255, 255, 255)');
+    // Abrir a segunda não fecha a primeira; tocar de novo fecha
+    await blocos.nth(1).getByTestId('abrir-empresa-fila').click();
+    await expect(blocos.nth(1).getByTestId('item-fila')).toHaveCount(porEmpresa[1].length);
+    await expect(blocos.nth(0).getByTestId('item-fila')).toHaveCount(porEmpresa[0].length);
+    await blocos.nth(0).getByTestId('abrir-empresa-fila').click();
+    await expect(blocos.nth(0).getByTestId('item-fila')).toHaveCount(0);
+    // Cada empresa com os documentos dela, e nenhum a mais
+    await abrirEmpresasDaFila(page);
+    for (const [n, docs] of porEmpresa.entries()) expect(await blocos.nth(n).getByTestId('item-fila').evaluateAll((els) => els.map((e) => e.getAttribute('data-id')))).toEqual(docs.map((d) => d.id));
     await print(page, '405-analise-documentos-fila');
   });
 
-  test('computador: as ações (Aceitar, Pedir complemento, Baixar) ficam à vista sem rolar e continuam à vista ao rolar a página', async ({ page }) => {
+  test('computador: o documento abre no lugar, com tipo, empresa, grupo, CNPJ e data; abre e baixa o arquivo certo; "Pedir complemento" abre a janela', async ({ page }) => {
     await page.setViewportSize({ width: 1366, height: 768 });
     await entrar(page, 'admin@gcf.local');
     const api = await fila(page);
+    const alvo = api.itens.find((i) => i.empresa.grupo) ?? api.itens[0];
     await page.goto('/interno/documentos');
-    const acoes = page.getByTestId('acoes-documento');
-    const aceitar = acoes.getByRole('button', { name: 'Aceitar' });
-    const complemento = acoes.getByRole('button', { name: 'Pedir complemento' });
-    const baixar = acoes.getByText('Baixar', { exact: true });
-    for (const alvo of [aceitar, complemento, baixar]) await inteiroNaTela(page, alvo);
-    // "Aceitar" é a ação principal (o botão em azul-aço), antes das outras
-    await expect(aceitar).toHaveClass(/bg-destaque/);
-    await expect(complemento).not.toHaveClass(/bg-destaque/);
+    await abrirEmpresasDaFila(page);
+    await expect(page.getByTestId('detalhe-documento')).toHaveCount(0);
+    const item = page.locator(`[data-testid="item-fila"][data-id="${alvo.id}"]`);
+    await item.click();
+    await expect(item).toHaveAttribute('aria-expanded', 'true');
+    const detalhe = page.getByTestId('detalhe-documento');
+    const dados = detalhe.getByTestId('dados-documento');
+    const dado = (rotulo: string) => dados.locator('div').filter({ has: page.getByText(rotulo, { exact: true }) }).locator('dd');
+    await expect(dado('Tipo do documento')).toHaveText(alvo.tipoDocumento ?? alvo.titulo);
+    await expect(dado('Empresa')).toHaveText(empresaComNumero(alvo.empresa));
+    await expect(dado('Grupo')).toContainText(alvo.empresa.grupo?.nome ?? 'Sem grupo');
+    await expect(dado('CNPJ')).toHaveText(CNPJ);
+    await expect(dado('Enviado em')).toHaveText(/^\d{2}\/\d{2}\/\d{4}/);
 
-    // Rolar a página até o fim (a lista é mais alta que a tela): o painel acompanha e as ações continuam à vista
-    await page.evaluate('window.scrollTo(0, document.documentElement.scrollHeight)');
-    await page.waitForTimeout(150);
-    for (const alvo of [aceitar, complemento, baixar]) await inteiroNaTela(page, alvo);
-    // Escolher outro documento (o último da página): o detalhe troca e as ações seguem à vista
-    const ultimo = api.itens[api.itens.length - 1];
-    await page.getByTestId('item-fila').last().click();
-    await expect(page.getByTestId('item-fila').last()).toHaveAttribute('aria-current', 'true');
-    await expect(page.getByTestId('detalhe-documento').getByRole('heading', { level: 2 })).toHaveText(ultimo.titulo);
-    for (const alvo of [aceitar, complemento, baixar]) await inteiroNaTela(page, alvo);
+    const atual = alvo.arquivos.filter((a) => !a.substituido && !a.removido);
+    await expect(detalhe.getByTestId('baixar-documento')).toHaveCount(atual.length);
+    const baixado = page.waitForEvent('download');
+    await detalhe.getByTestId('baixar-documento').first().click();
+    expect((await baixado).suggestedFilename()).toBe(atual[0].nome);
+    const abrir = detalhe.getByTestId('abrir-documento').first();
+    await expect(abrir).toHaveAttribute('target', '_blank');
+    const aberto = await page.request.get((await abrir.getAttribute('href'))!);
+    expect(aberto.status()).toBe(200);
+    expect(aberto.headers()['content-disposition']).toContain('inline');
+    await detalhe.scrollIntoViewIfNeeded();
+    await print(page, '563-analise-documento-aberto-na-empresa');
 
-    // "Pedir complemento" abre a janela de sempre (só mudou o nome do botão)
-    await complemento.click();
-    await expect(page.getByRole('dialog', { name: `Pedir complemento — ${ultimo.titulo}` })).toBeVisible();
+    const acoes = detalhe.getByTestId('acoes-documento');
+    await expect(acoes.getByRole('button', { name: 'Aceitar' })).toHaveClass(/bg-destaque/);
+    await acoes.getByRole('button', { name: 'Pedir complemento' }).click();
+    await expect(page.getByRole('dialog', { name: `Pedir complemento — ${alvo.titulo}` })).toBeVisible();
     await page.getByRole('button', { name: 'Cancelar' }).click();
-    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await item.click();
+    await expect(detalhe).toHaveCount(0);
   });
 
-  test('celular (390 px): a lista é a tela principal; o documento abre em tela cheia com as ações embaixo; o voltar do aparelho fecha', async ({ browser }) => {
-    for (const email of ['admin@gcf.local', 'fiscal1@gcf.local']) {
+  test('celular (360 e 390 px): blocos empilhados, toques de 44 px e sem rolagem lateral, com o documento aberto', async ({ browser }) => {
+    for (const email of ['fiscal1@gcf.local', 'admin@gcf.local']) {
       const { contexto, page } = await celular(browser, email);
-      const api = await fila(page);
-      expect(api.itens.length, `${email}: há documentos na fila`).toBeGreaterThan(0);
-      await page.goto('/interno/documentos');
-      await expect(page.getByTestId('item-fila').first()).toBeVisible();
-      // Sem documento aberto, nenhum detalhe na tela (nem item marcado)
-      await expect(page.getByTestId('detalhe-documento')).toHaveCount(0);
-      await expect(page.getByTestId('item-fila').first()).not.toHaveAttribute('aria-current', 'true');
-      await semRolagemLateral(page);
-      for (const cartao of await page.getByTestId('item-fila').all()) expect((await cartao.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-
-      await page.getByTestId('item-fila').first().tap();
-      await expect(page).toHaveURL(new RegExp(`doc=${api.itens[0].id}`));
-      const detalhe = page.getByRole('dialog', { name: api.itens[0].titulo });
-      await expect(detalhe).toBeVisible();
-      // Tela cheia: do topo ao pé da tela, por cima da barra de baixo
-      const caixa = (await detalhe.boundingBox())!;
-      expect(caixa.x).toBe(0);
-      expect(caixa.y).toBe(0);
-      expect(Math.round(caixa.width)).toBe(390);
-      expect(Math.round(caixa.height)).toBe(844);
-      // As ações ficam embaixo, perto do polegar, com 44 px; "Aceitar" é a última linha (a mais perto do polegar)
-      const acoes = detalhe.getByTestId('acoes-documento');
-      const caixaAcoes = await inteiroNaTela(page, acoes);
-      expect(caixaAcoes.y, 'ações na parte de baixo da tela').toBeGreaterThan(844 - 200);
-      const aceitar = await inteiroNaTela(page, acoes.getByRole('button', { name: 'Aceitar' }));
-      const complemento = await inteiroNaTela(page, acoes.getByRole('button', { name: 'Pedir complemento' }));
-      const baixar = await inteiroNaTela(page, acoes.getByText('Baixar', { exact: true }));
-      for (const b of [aceitar, complemento, baixar]) expect(b.height).toBeGreaterThanOrEqual(44);
-      expect(aceitar.y).toBeGreaterThan(complemento.y);
-      await semRolagemLateral(page);
-      if (email.startsWith('admin')) await print(page, '406-analise-documentos-celular-detalhe');
-
-      // O "voltar" do aparelho fecha o detalhe e volta para a lista
-      await page.goBack();
-      await expect(page.getByTestId('detalhe-documento')).toHaveCount(0);
-      await expect(page).not.toHaveURL(/doc=/);
-      await expect(page.getByTestId('item-fila').first()).toBeVisible();
-      // "Voltar à fila" também
-      await page.getByTestId('item-fila').first().tap();
-      await page.getByTestId('voltar-fila').tap();
-      await expect(page.getByTestId('detalhe-documento')).toHaveCount(0);
-      await expect(page).not.toHaveURL(/doc=/);
+      for (const largura of [360, 390]) {
+        await page.setViewportSize({ width: largura, height: 844 });
+        await page.goto('/interno/documentos');
+        await abrirEmpresasDaFila(page);
+        await page.getByTestId('item-fila').first().tap();
+        const detalhe = page.getByTestId('detalhe-documento');
+        await expect(detalhe).toBeVisible();
+        for (const alvo of [...(await page.getByTestId('abrir-empresa-fila').all()), ...(await page.getByTestId('item-fila').all()), ...(await detalhe.getByTestId('acoes-documento').getByRole('button').all()), ...(await detalhe.getByTestId('arquivos-documento').getByRole('link').all())]) {
+          const caixa = (await alvo.boundingBox())!;
+          expect(caixa.height).toBeGreaterThanOrEqual(44);
+          expect(caixa.x + caixa.width).toBeLessThanOrEqual(largura);
+        }
+        await semRolagemLateral(page);
+      }
+      if (email.startsWith('fiscal')) await print(page, '564-analise-por-empresa-celular');
       await contexto.close();
     }
   });
 
-  test('celular: "Aceitar" tira o documento da fila e volta para a lista', async ({ browser }) => {
+  test('celular: "Aceitar" tira o documento da fila', async ({ browser }) => {
     const { contexto, page } = await celular(browser, 'admin@gcf.local');
     const antes = await fila(page);
     await page.goto('/interno/documentos');

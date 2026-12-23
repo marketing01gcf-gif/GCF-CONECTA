@@ -16,7 +16,7 @@ test.describe('Perfil do Fiscal', () => {
     await esperarTela(page);
     await expect(page.getByTestId('rotina-consulta')).toHaveCount(0);
     expect(((await (await page.request.get(`/api/interno/rotinas/${aberta.id}`)).json()) as { podeOperar: boolean }).podeOperar).toBe(true);
-    for (const tela of ['/interno/documentos', '/interno/conferencia']) {
+    for (const tela of ['/interno/minha-carteira', '/interno/documentos']) {
       await page.goto(tela);
       await esperarTela(page);
       await expect(page.getByTestId('sem-acesso'), tela).toHaveCount(0);
@@ -38,7 +38,7 @@ test.describe('Perfil do Fiscal', () => {
     await expect(page.getByRole('button', { name: 'Adicionar rotina' })).toHaveCount(0);
     await print(page, '461-perfil-fiscal-rotinas-da-empresa-so-consulta');
 
-    await conferirSemAcesso(page, ['/interno/usuarios', '/interno/vinculos', '/interno/rotinas', '/interno/tipos-documento', '/interno/competencias', '/interno/configuracoes', '/interno/auditoria', '/interno/indicadores', '/interno/importar'], 'Ir para Minhas atividades');
+    await conferirSemAcesso(page, ['/interno/usuarios', '/interno/vinculos', '/interno/rotinas', '/interno/tipos-documento', '/interno/competencias', '/interno/configuracoes', '/interno/auditoria', '/interno/indicadores', '/interno/importar', '/interno/conferencia'], 'Ir para Minhas atividades');
     await print(page, '462-perfil-fiscal-sem-acesso');
     await page.getByRole('link', { name: 'Ir para Minhas atividades' }).click();
     await expect(page).toHaveURL(/\/interno\/minha-carteira$/);
@@ -58,6 +58,10 @@ test.describe('Perfil do Fiscal', () => {
       ['POST', '/api/interno/usuarios', { nome: 'Tentativa', email: 'tentativa@gcf.local', perfilInterno: 'FISCAL' }],
       ['PATCH', `/api/interno/rotinas/${id}/responsavel`, { responsavelId: null }],
       ['GET', '/api/interno/usuarios', {}],
+      // D529: a Conferência é do Supervisor e do Administrador
+      ['GET', '/api/interno/conferencia', {}],
+      ['GET', '/api/interno/guias-importadas', {}],
+      ['POST', '/api/interno/guias-importadas/conferir', { entregaIds: ['x'] }],
     ];
     for (const [metodo, caminho, corpo] of proibidas) expect(await api(page, metodo, caminho, metodo === 'GET' ? undefined : corpo), `${metodo} ${caminho}`).toBe(403);
 

@@ -97,17 +97,17 @@ rotasLotes.get('/conferencia/:id/arquivo', requireCap('conferencia.operar'), asy
 });
 
 // ─── 8.8: guias importadas aguardando conferência ("Conferir e publicar") ───
-rotasLotes.get('/guias-importadas', requireCap('entrega.publicar'), async (req, res) => {
+rotasLotes.get('/guias-importadas', requireCap('conferencia.operar'), async (req, res) => {
   const f = validar(z.object({ rotina: zId.optional(), lote: zId.optional(), empresa: zId.optional(), responsavelId: zId.optional() }), req.query);
   res.json(await guiasImportadas.listarGuiasAguardando(req, { rotinaId: f.rotina, loteId: f.lote, empresaId: f.empresa, responsavelId: f.responsavelId }));
 });
 
-rotasLotes.get('/guias-importadas/contagem', requireCap('entrega.publicar'), async (req, res) => {
+rotasLotes.get('/guias-importadas/contagem', requireCap('conferencia.operar'), async (req, res) => {
   const f = validar(z.object({ responsavelId: zId.optional() }), req.query);
   res.json({ total: await guiasImportadas.contarGuiasAguardando(req, f.responsavelId) });
 });
 
-rotasLotes.post('/guias-importadas/conferir', requireCap('entrega.publicar'), async (req, res) => {
+rotasLotes.post('/guias-importadas/conferir', requireCap('conferencia.operar'), async (req, res) => {
   const d = validar(z.object({ entregaIds: z.array(zId).min(1).max(200) }), req.body);
   res.json(await guiasImportadas.conferirEPublicar(req, d.entregaIds));
 });

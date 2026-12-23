@@ -17,7 +17,7 @@ import { exigirResponsavelValido, filtroCarteira } from '../acesso/acesso.servic
  * 8.5 — o alerta de conflito oferece três saídas (decidirConflito):
  * - MANTER: o grupo continua com o fiscal atual e a troca é cancelada;
  * - REORGANIZAR: o grupo inteiro (responsável e todas as empresas) passa para o novo fiscal,
- *   com motivo, e as exceções deixam de existir (Gestor ou Administrador: 'grupo.gerenciar');
+ *   com motivo, e as exceções deixam de existir (Supervisor ou Administrador: 'carteira.redistribuir', D533);
  * - EXCECAO: "continuar mesmo assim" — a empresa vira exceção autorizada (só o Administrador, com motivo).
  * As três ficam no histórico de responsabilidade (campo `decisao`) e na auditoria.
  */
@@ -168,9 +168,9 @@ export function podeDividir(req?: Request): boolean {
   return !!req?.auth?.capacidades.has('responsabilidade.dividir');
 }
 
-/** Reorganizar o grupo (transferir o grupo inteiro) é gestão de grupo: Gestor ou Administrador. */
+/** Reorganizar o grupo (transferir o grupo inteiro) é distribuir carteira: Supervisor ou Administrador (D533). */
 export function podeReorganizar(req?: Request): boolean {
-  return !!req?.auth?.capacidades.has('grupo.gerenciar');
+  return !!req?.auth?.capacidades.has('carteira.redistribuir');
 }
 
 /** Agrupa os conflitos por grupo: fiscal atual, fiscal proposto e o tamanho do grupo. */
@@ -202,7 +202,7 @@ export async function gruposDosConflitos(conflitos: ConflitoResponsabilidade[], 
 }
 
 function avaliarReorganizacao(req: Request | undefined, grupos: GrupoEmConflito[]): { pode: boolean; motivo?: string; semPermissao?: boolean } {
-  if (!podeReorganizar(req)) return { pode: false, semPermissao: true, motivo: 'Somente o Gestor ou o Administrador pode reorganizar o grupo.' };
+  if (!podeReorganizar(req)) return { pode: false, semPermissao: true, motivo: 'Somente o Supervisor ou o Administrador pode reorganizar o grupo.' };
   const bloqueado = grupos.find((g) => g.semReorganizar);
   if (bloqueado) return { pode: false, motivo: `Não é possível reorganizar ${oGrupo(bloqueado.grupo.nome)}: ${bloqueado.semReorganizar}.` };
   return { pode: true };
@@ -218,7 +218,7 @@ function exigirMotivo(texto: string | null | undefined, mensagem: string): strin
  * Decide o que fazer com o conflito (8.5).
  * - sem resolução escolhida → 409 CONFLITO_RESPONSABILIDADE, com a lista, os grupos atingidos e o que o usuário pode escolher;
  * - MANTER → qualquer um que possa fazer a operação (a troca é cancelada e registrada);
- * - REORGANIZAR → 'grupo.gerenciar' + motivo; só quando cada grupo tem um único fiscal proposto;
+ * - REORGANIZAR → 'carteira.redistribuir' + motivo; só quando cada grupo tem um único fiscal proposto;
  * - EXCECAO (ou confirmarDivisao) → só o Administrador + motivo (como no Bloco 1).
  */
 export async function decidirConflito(

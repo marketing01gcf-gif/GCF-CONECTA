@@ -465,12 +465,14 @@ describe('Isolamento entre empresas', () => {
       .attach('arquivo', dasDe(ids.y.cnpj, ids.y.razaoSocial, 54321), { filename: 'documento sem padrao.pdf', contentType: 'application/octet-stream' });
     const itemId = envio.body.resultados[0].itemId as string;
     expect(itemId).toBeTruthy();
-    const r = await fiscal.post(`/api/interno/conferencia/${itemId}/vincular`, { rotinaCompetenciaId: ids.rotinaX });
+    // D529 — quem vincula é o Supervisor ou o Administrador
+    expect((await fiscal.post(`/api/interno/conferencia/${itemId}/vincular`, { rotinaCompetenciaId: ids.rotinaY })).status).toBe(403);
+    const r = await admin.post(`/api/interno/conferencia/${itemId}/vincular`, { rotinaCompetenciaId: ids.rotinaX });
     expect(r.status).toBe(422);
     expect(r.body.codigo).toBe('CNPJ_DE_OUTRA_EMPRESA');
     expect((await prisma.itemConferencia.findUniqueOrThrow({ where: { id: itemId } })).status).not.toBe('VINCULADO');
     // Para a empresa certa (Y), o vínculo funciona
-    expect((await fiscal.post(`/api/interno/conferencia/${itemId}/vincular`, { rotinaCompetenciaId: ids.rotinaY })).status).toBe(200);
+    expect((await admin.post(`/api/interno/conferencia/${itemId}/vincular`, { rotinaCompetenciaId: ids.rotinaY })).status).toBe(200);
   });
 
   it('cliente: PDF com CNPJ de outra empresa pede confirmação explícita (não bloqueia) e tudo vai para a auditoria', async () => {

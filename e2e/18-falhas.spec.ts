@@ -160,31 +160,31 @@ test.describe('Bloco 9 — falhas', () => {
   test('duas pessoas na mesma guia: a segunda recebe aviso claro de que já foi conferida', async ({ browser }) => {
     test.setTimeout(150_000);
     const ctxAdmin = await browser.newContext();
-    const ctxFiscal = await browser.newContext();
+    const ctxSupervisora = await browser.newContext();
     const admin = await ctxAdmin.newPage();
-    const fiscal = await ctxFiscal.newPage();
+    const supervisora = await ctxSupervisora.newPage();
     try {
       await entrar(admin, 'admin@gcf.local');
-      // D320: o Gestor não publica — a segunda pessoa é a Ana, responsável pela empresa
-      await entrar(fiscal, 'fiscal1@gcf.local');
-      const anaId = (await (await fiscal.request.get('/api/auth/me')).json()).usuario.id as string;
-      const g = await guiaAguardando(admin, 'Duas Pessoas Guias Ltda', '335577990001', anaId);
+      // D529: quem confere é o Administrador e o Supervisor
+      await entrar(supervisora, 'supervisor@gcf.local');
+      const supervisoraId = (await (await supervisora.request.get('/api/auth/me')).json()).usuario.id as string;
+      const g = await guiaAguardando(admin, 'Duas Pessoas Guias Ltda', '335577990001', supervisoraId);
       await abrirGuia(admin, g.razaoSocial);
-      await abrirGuia(fiscal, g.razaoSocial);
+      await abrirGuia(supervisora, g.razaoSocial);
       // Os dois estão com a mesma guia aberta; a Administradora publica primeiro
       await admin.getByTestId('detalhe-guia').getByTestId('conferir-uma').click();
       await admin.getByTestId('confirmar-publicacao').click();
       await expect(admin.getByText('1 guia(s) conferida(s) e publicada(s) ao cliente.')).toBeVisible();
-      await fiscal.getByTestId('detalhe-guia').getByTestId('conferir-uma').click();
-      await fiscal.getByTestId('confirmar-publicacao').click();
-      await expect(fiscal.getByTestId('resultado-nao-publicadas')).toContainText('Já conferida');
-      await semErroTecnico(fiscal);
-      await print(fiscal, '227-falha-duas-pessoas-mesma-guia');
+      await supervisora.getByTestId('detalhe-guia').getByTestId('conferir-uma').click();
+      await supervisora.getByTestId('confirmar-publicacao').click();
+      await expect(supervisora.getByTestId('resultado-nao-publicadas')).toContainText('Já conferida');
+      await semErroTecnico(supervisora);
+      await print(supervisora, '227-falha-duas-pessoas-mesma-guia');
       const auditoria = await (await admin.request.get(`/api/interno/auditoria?acao=entrega.conferida&empresaId=${g.empresaId}&porPagina=10`)).json();
       expect(auditoria.total).toBe(1);
     } finally {
       await ctxAdmin.close();
-      await ctxFiscal.close();
+      await ctxSupervisora.close();
     }
   });
 });

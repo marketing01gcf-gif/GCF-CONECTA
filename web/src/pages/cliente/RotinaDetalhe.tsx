@@ -129,7 +129,7 @@ export function RotinaDetalhe() {
 
         {!!r.solicitacoes?.length && (
           <Cartao titulo="Documentos solicitados" semPadding>
-              <ul className="divide-y divide-borda">
+              <ul className="divide-y divide-borda [overflow-wrap:anywhere]">
                 {r.solicitacoes.map((s) => (
                   <li key={s.id} className="px-4 py-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">

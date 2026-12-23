@@ -309,8 +309,8 @@ export function RotinaExecucao() {
             {aguardandoConferencia.length > 0 && !gestao && (
               <div className="border-b border-borda px-4 py-2" data-testid="alerta-aguardando-conferencia">
                 <Alerta tipo="aviso">
-                  {aguardandoConferencia.length} guia(s) importada(s) <strong>aguardando conferência</strong>: não aparece(m) ao cliente nem gera(m) aviso até alguém da equipe conferir e publicar para o cliente.
-                  {tem('entrega.publicar') && (
+                  {aguardandoConferencia.length} guia(s) importada(s) <strong>aguardando conferência</strong>: não aparece(m) ao cliente nem gera(m) aviso até {tem('conferencia.operar') ? 'alguém da equipe' : 'o Supervisor'} conferir e publicar para o cliente.
+                  {tem('conferencia.operar') && (
                     <>
                       {' '}
                       <Link to={`/interno/conferencia?aba=guias&rotina=${r.id}`} className="link">
@@ -374,7 +374,7 @@ export function RotinaExecucao() {
                       </div>
                       {/* D343 — no celular da equipe, os botões de cada entrega numa linha própria, dividindo a largura */}
                       <div className={celular ? 'flex w-full flex-wrap gap-2 [&>*]:flex-auto [&_button]:min-h-11 [&_button]:w-full [&_button]:text-sm' : 'flex gap-1'}>
-                        {e.aguardandoConferencia && r.podeOperar && tem('entrega.publicar') && (
+                        {e.aguardandoConferencia && r.podeOperar && tem('conferencia.operar') && (
                           <Link to={`/interno/conferencia?aba=guias&rotina=${r.id}`}>
                             <Botao tamanho="sm" variante="sucesso" icone={<ShieldCheck className="h-3.5 w-3.5" />}>
                               Conferir guia

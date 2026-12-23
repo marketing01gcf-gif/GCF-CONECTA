@@ -120,9 +120,6 @@ describe('D252 — o Fiscal vê e opera só a própria carteira', () => {
       ['POST recusar pagamento da guia', () => ana.post(`/api/interno/entregas/${ids.entregaBeta}/pagamento/recusar`, { motivo: 'tentativa indevida' })],
       ['POST aceitar documento', () => ana.post(`/api/interno/solicitacoes/${ids.solBeta}/aceitar`)],
       ['POST pedir complemento', () => ana.post(`/api/interno/solicitacoes/${ids.solBeta}/complemento`, { motivo: 'tentativa indevida' })],
-      ['GET opções de vínculo (conferência)', () => ana.get(`/api/interno/conferencia/opcoes-vinculo?empresaId=${ids.beta}`)],
-      ['GET arquivo de item da conferência de outro Fiscal', () => ana.get(`/api/interno/conferencia/${ids.itemSemEmpresaBruno}/arquivo`)],
-      ['POST descartar item de outro Fiscal', () => ana.post(`/api/interno/conferencia/${ids.itemSemEmpresaBruno}/descartar`, { motivo: 'tentativa indevida' })],
       ['GET grupo', () => ana.get(`/api/interno/grupos/${ids.grupoBruno}`)],
       // Mesma empresa, rotina de outro Fiscal: responder por OUTRA rotina da empresa não abre esta
       ['GET rotina do Bruno na empresa mista', () => ana.get(`/api/interno/rotinas/${ids.rotinaMistaBruno}`)],
@@ -131,6 +128,21 @@ describe('D252 — o Fiscal vê e opera só a própria carteira', () => {
     ];
     for (const [nome, chamar] of tentativas) expect((await chamar()).status, nome).toBe(404);
 
+    // D529 — a Conferência não é do Fiscal: 403 em tudo, sem dizer se o item existe
+    const daConferencia: [string, () => Promise<{ status: number }>][] = [
+      ['GET guias importadas', () => ana.get('/api/interno/guias-importadas')],
+      ['GET contagem', () => ana.get('/api/interno/guias-importadas/contagem')],
+      ['POST conferir', () => ana.post('/api/interno/guias-importadas/conferir', { entregaIds: [ids.entregaBeta] })],
+      ['GET não identificados', () => ana.get('/api/interno/conferencia')],
+      ['GET opções de vínculo', () => ana.get(`/api/interno/conferencia/opcoes-vinculo?empresaId=${ids.mista}`)],
+      ['GET arquivo do próprio item', () => ana.get(`/api/interno/conferencia/${ids.itemSemEmpresaAna}/arquivo`)],
+      ['GET arquivo do item de outro Fiscal', () => ana.get(`/api/interno/conferencia/${ids.itemSemEmpresaBruno}/arquivo`)],
+      ['POST vincular', () => ana.post(`/api/interno/conferencia/${ids.itemSemEmpresaAna}/vincular`, { rotinaCompetenciaId: ids.rotinaAlfa })],
+      ['POST descartar', () => ana.post(`/api/interno/conferencia/${ids.itemSemEmpresaBruno}/descartar`, { motivo: 'tentativa indevida' })],
+      ['POST reprocessar', () => ana.post(`/api/interno/conferencia/${ids.itemSemEmpresaAna}/reprocessar`)],
+    ];
+    for (const [nome, chamar] of daConferencia) expect((await chamar()).status, nome).toBe(403);
+
     // Nada mudou no banco
     expect((await prisma.rotinaCompetencia.findUniqueOrThrow({ where: { id: ids.rotinaBeta } })).status).toBe(statusAntes);
     expect((await prisma.entrega.findUniqueOrThrow({ where: { id: ids.entregaBeta } })).canceladaEm).toBeNull();
@@ -138,9 +150,6 @@ describe('D252 — o Fiscal vê e opera só a própria carteira', () => {
   });
 
   it('as ações em lote não revelam título nem empresa de outra carteira', async () => {
-    const conferir = await ana.post('/api/interno/guias-importadas/conferir', { entregaIds: [ids.entregaBeta] });
-    expect(conferir.status).toBe(200);
-    expect(conferir.body.ignoradas).toEqual([{ entregaId: ids.entregaBeta, titulo: '—', empresa: '—', motivo: 'Guia não encontrada.' }]);
     const lote = await ana.post('/api/interno/entregas/disponibilizar', { entregaIds: [ids.entregaBeta] });
     expect(lote.status).toBe(200);
     expect(lote.body.disponibilizadas).toBe(0);
@@ -156,6 +165,7 @@ describe('D252 — o Fiscal vê e opera só a própria carteira', () => {
       '/api/interno/calendario?de=2026-11-01&ate=2027-01-31&somentePendentes=false',
       `/api/interno/calendario?de=2026-11-01&ate=2027-01-31&responsavelId=${ids.bruno}`,
       '/api/interno/documentos/fila',
+      '/api/interno/documentos/fila?porEmpresa=true',
       '/api/interno/documentos/por-tributacao',
       '/api/interno/documentos/por-tributacao?competencia=2026-11',
       '/api/interno/empresas?porPagina=100',
@@ -166,12 +176,7 @@ describe('D252 — o Fiscal vê e opera só a própria carteira', () => {
       '/api/interno/empresas/sugestoes?busca=Beta',
       '/api/interno/empresas/sugestoes?busca=Grupo',
       '/api/interno/grupos',
-      '/api/interno/guias-importadas',
-      '/api/interno/conferencia',
-      '/api/interno/conferencia?minhaCarteira=false',
       // D317 — o filtro "Responsável" não abre a carteira do colega
-      `/api/interno/conferencia?responsavelId=${ids.bruno}`,
-      `/api/interno/guias-importadas?responsavelId=${ids.bruno}`,
       `/api/interno/visao-geral?competencia=2026-11&responsavelId=${ids.bruno}`,
       `/api/interno/vencimentos?escopo=escritorio&responsavelId=${ids.bruno}`,
       '/api/interno/pedidos-cliente',
@@ -181,7 +186,6 @@ describe('D252 — o Fiscal vê e opera só a própria carteira', () => {
       `/api/interno/empresas/${ids.mista}/rotinas`,
       `/api/interno/empresas/${ids.mista}/historico`,
       `/api/interno/empresas/${ids.mista}/arquivos`,
-      `/api/interno/conferencia/opcoes-vinculo?empresaId=${ids.mista}`,
     ];
     for (const url of listas) {
       const r = await ana.get(url);
@@ -203,8 +207,6 @@ describe('D252 — o Fiscal vê e opera só a própria carteira', () => {
     expect(arquivosMista.body.map((a: { id: string }) => a.id)).toEqual([ids.arquivoMistaAna]);
     expect((await ana.get(`/api/interno/arquivos/${ids.arquivoMistaAna}`)).status).toBe(200);
     expect((await ana.get(`/api/interno/rotinas/${ids.rotinaMistaAna}`)).status).toBe(200);
-    const conferencia = await ana.get('/api/interno/conferencia');
-    expect(conferencia.body.itens.map((i: { id: string }) => i.id)).toEqual([ids.itemSemEmpresaAna]);
     const competencias = await ana.get('/api/interno/competencias');
     expect(competencias.body.find((c: { rotulo: string; total: number }) => c.total > 0)?.total).toBe(2);
     const equipe = await ana.get('/api/interno/equipe');

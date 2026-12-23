@@ -37,7 +37,8 @@ const SAIU_DO_GESTOR = [
   'usuario.redefinirSenha',
 ];
 /** Do que saiu, o que o Fiscal faz na própria carteira. O resto é do Administrador (D320, D601) ou do Supervisor (D522, D602). */
-const DO_FISCAL = SAIU_DO_GESTOR.slice(0, SAIU_DO_GESTOR.indexOf('lote.importar'));
+// D529: a Conferência saiu também do Fiscal (é do Supervisor e do Administrador)
+const DO_FISCAL = SAIU_DO_GESTOR.slice(0, SAIU_DO_GESTOR.indexOf('lote.importar')).filter((c) => c !== 'conferencia.operar');
 
 type Metodo = 'get' | 'post' | 'patch' | 'put' | 'delete';
 interface RotaInterna {
@@ -124,6 +125,8 @@ describe('D319 e D601 — o Gestor acompanha, não opera nem cadastra', () => {
     // Nenhuma função ficou sem dono: o Administrador tem todas, e o Fiscal manteve as dele
     expect([...CAPACIDADES_POR_PERFIL_INTERNO.ADMIN].sort()).toEqual([...CAPACIDADES_INTERNAS].sort());
     for (const c of DO_FISCAL) expect(CAPACIDADES_POR_PERFIL_INTERNO.FISCAL, c).toContain(c);
+    expect(CAPACIDADES_POR_PERFIL_INTERNO.FISCAL).not.toContain('conferencia.operar');
+    expect(CAPACIDADES_POR_PERFIL_INTERNO.SUPERVISOR).toContain('conferencia.operar');
     expect([...PERFIS_QUE_OPERAM].sort()).toEqual(['ADMIN', 'FISCAL', 'SUPERVISOR']);
   });
 
@@ -259,7 +262,7 @@ describe('D319 e D601 — o Gestor acompanha, não opera nem cadastra', () => {
     expect((await cartoes(gestor, `?responsavelId=${ids.ana}`)).guiasParaConferir).toBe(1);
     expect((await cartoes(gestor, `?responsavelId=${ids.bruno}`)).guiasParaConferir).toBe(0);
     // O mesmo número da tela de quem confere
-    for (const quem of [admin, ana]) expect((await cartoes(quem)).guiasParaConferir).toBe((await quem.get('/api/interno/guias-importadas/contagem')).body.total);
+    for (const quem of [admin]) expect((await cartoes(quem)).guiasParaConferir).toBe((await quem.get('/api/interno/guias-importadas/contagem')).body.total);
   });
 
   it('D601 — o Administrador cadastra empresa e distribui as carteiras; o Gestor consulta, inclusive as rotinas da empresa', async () => {

@@ -108,9 +108,9 @@ test.describe('Bloco 9 — jornadas por perfil', () => {
     await expect(page.getByRole('heading', { name: 'Minhas atividades' })).toBeVisible();
     const menu = page.getByTestId('menu-principal');
     // Menu do Fiscal: sem Administração (Usuários, Acessos de clientes, Configurações, Saúde) e sem a Gestão do escritório
-    for (const item of ['Painel de apuração', 'Gestão do escritório', 'Usuários', 'Acessos de clientes', 'Auditoria', 'Configurações', 'Saúde do sistema', 'Rotinas', 'Competências', 'Divergências', 'Importar'])
+    for (const item of ['Painel de apuração', 'Gestão do escritório', 'Usuários', 'Acessos de clientes', 'Auditoria', 'Configurações', 'Saúde do sistema', 'Rotinas', 'Competências', 'Divergências', 'Importar', 'Conferência'])
       await expect(menu.getByRole('link', { name: item, exact: true })).toHaveCount(0);
-    for (const item of ['Minhas atividades', 'Conferência', 'Análise de documentos', 'Calendário', 'Empresas'])
+    for (const item of ['Minhas atividades', 'Análise de documentos', 'Calendário', 'Empresas'])
       await expect(menu.getByRole('link', { name: item, exact: true })).toBeVisible();
     await expect(menu.getByText('Administração', { exact: true })).toHaveCount(0);
     await print(page, '214-jornada-fiscal-minha-carteira');

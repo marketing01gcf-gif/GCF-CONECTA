@@ -55,7 +55,7 @@ export const CAPACIDADES_INTERNAS = [
   'entrega.configurarTipos',
   /** Importar a situação das demandas do gestor atual e o "sem movimento" (planilhas): somente Administrador desde a D320 */
   'demanda.importar',
-  /** Operar a área de conferência: vincular, descartar, reprocessar (o Fiscal, só na própria carteira) */
+  /** Conferência: publicar as guias da automação e resolver os documentos não identificados. Supervisor e Administrador (D529) */
   'conferencia.operar',
   /** Importar documentos em lote (pasta, arquivos ou ZIP): Administrador e Supervisor desde a D522 */
   'lote.importar',
@@ -107,7 +107,6 @@ const OPERACAO_FISCAL: CapacidadeInterna[] = [
   'arquivo.baixar',
   'entrega.publicar',
   'entrega.cancelar',
-  'conferencia.operar',
   'pagamento.conferir',
   'calendario.visualizar',
 ];
@@ -135,16 +134,17 @@ export const CAPACIDADES_POR_PERFIL_INTERNO: Record<PerfilInterno, readonly Capa
   ],
   /**
    * D602 — o Supervisor do fiscal faz tudo o que o Fiscal faz, em todas as carteiras; configura as rotinas das empresas;
-   * vê a Gestão do escritório; e adiciona usuários do perfil Fiscal. Não cadastra empresas nem grupos, não distribui
-   * carteiras e não mexe nas configurações do sistema.
+   * vê a Gestão do escritório; e adiciona usuários do perfil Fiscal. Não cadastra empresas nem grupos e não mexe nas
+   * configurações do sistema. Desde a D533, é ele quem distribui as empresas entre os fiscais.
    */
   SUPERVISOR: [
     ...OPERACAO_FISCAL,
     'apuracao.desfazer',
     'entrega.publicarVencida',
-    // D522 — importar documentos: o Fiscal não tem mais
-    'lote.importar',
-    'entrega.configurarTipos',
+    // D529 — era também do Fiscal
+    'conferencia.operar',
+    // D533 — distribui as empresas e os grupos entre os fiscais; importar e os tipos de entrega são só do Administrador
+    'carteira.redistribuir',
     'carteira.visualizarTudo',
     'empresa.configurarRotinas',
     'usuario.visualizar',

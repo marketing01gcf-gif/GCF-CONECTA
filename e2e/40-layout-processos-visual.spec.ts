@@ -97,7 +97,6 @@ for (const tela of TELAS) {
         await percorrer(page, prefixo, [
           ['01-minhas-atividades', '/interno/minha-carteira'],
           ['02-painel', '/interno/painel'],
-          ['03-conferencia', '/interno/conferencia'],
           ['04-documentos', '/interno/documentos'],
           ['06-calendario', '/interno/calendario'],
           ['07-empresas', '/interno/empresas'],

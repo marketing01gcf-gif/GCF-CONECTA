@@ -4,7 +4,7 @@ import { Check, FilePlus2, MessageSquareWarning } from 'lucide-react';
 import { api, documentoJaAnalisado, mensagemErro } from '../../../lib/api';
 import { useAuth } from '../../../auth/AuthContext';
 import { formatarData, formatarDataHora } from '../../../lib/formato';
-import { Alerta, Badge, Botao, Campo, CampoSelect, CampoTexto, Cartao, Checkbox, cx, EstadoVazio, Modal, useToast } from '../../../components/ui';
+import { Alerta, Badge, Botao, Campo, CampoSelect, CampoTexto, Cartao, Checkbox, cx, EstadoErro, EstadoVazio, Modal, useToast } from '../../../components/ui';
 import { useCelularDaEquipe } from '../../../lib/celularDaEquipe';
 import { BadgeStatusSolicitacao } from '../../../components/status';
 import { AcoesArquivo, type ArquivoInfo } from '../../../components/arquivos';
@@ -78,7 +78,7 @@ export function SolicitacoesRotina({
           {sols.map((s) => (
             <li key={s.id} className="px-4 py-3">
               <div className="flex flex-wrap items-start justify-between gap-2">
-                <div>
+                <div className="min-w-0 [overflow-wrap:anywhere]">
                   <p className="font-medium text-texto">
                     {s.titulo} {!s.obrigatorio && <span className="text-xs font-normal text-texto-secundario">(opcional)</span>} {s.avulsa && <Badge>{s.origem === 'CLIENTE' ? 'enviado pelo cliente' : 'avulso'}</Badge>}
                   </p>
@@ -143,43 +143,118 @@ export function SolicitacoesRotina({
   );
 }
 
-export function ModalNovaSolicitacao({ rotinaId, aoFechar }: { rotinaId: string; aoFechar: () => void }) {
-  const tipos = useTiposDocumento();
-  const [f, setF] = useState({ tipoDocumentoId: '', titulo: '', instrucoes: '', obrigatorio: true, prazo: '' });
+const PEDIDO_VAZIO = { tipoDocumentoId: '', titulo: '', instrucoes: '', obrigatorio: true, prazo: '' };
+
+/** O pedido ao cliente, igual na janela da rotina e na aba "Pedir ao cliente" da janela da empresa (D532). */
+function useNovoPedido(rotinaId: string, aoConcluir: () => void) {
+  const [f, setF] = useState(PEDIDO_VAZIO);
   const qc = useQueryClient();
   const m = useMutation({
     mutationFn: () => api.post(`/interno/rotinas/${rotinaId}/solicitacoes`, { ...f, titulo: f.titulo || null, instrucoes: f.instrucoes || null, prazo: f.prazo || null }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['interno'] });
-      aoFechar();
+      setF(PEDIDO_VAZIO);
+      aoConcluir();
     },
   });
+  return { f, setF, m };
+}
+
+function CamposDoPedido({ pedido: { f, setF, m } }: { pedido: ReturnType<typeof useNovoPedido> }) {
+  const tipos = useTiposDocumento();
   return (
-    <Modal aberto aoFechar={aoFechar} titulo="Pedir documento ao cliente" rodape={<><Botao variante="secundario" onClick={aoFechar}>Cancelar</Botao><Botao carregando={m.isPending} disabled={!f.tipoDocumentoId} onClick={() => m.mutate()}>Pedir ao cliente</Botao></>}>
-      <div className="space-y-3">
-        {m.error && <Alerta tipo="erro">{mensagemErro(m.error)}</Alerta>}
-        <CampoSelect rotulo="Tipo de documento" value={f.tipoDocumentoId} onChange={(e) => setF({ ...f, tipoDocumentoId: e.target.value })}>
-          <option value="">Selecione...</option>
-          {(tipos.data ?? []).filter((t) => t.ativo).map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.nome}
+    <div className="space-y-3">
+      {m.error && <Alerta tipo="erro">{mensagemErro(m.error)}</Alerta>}
+      <CampoSelect rotulo="Tipo de documento" value={f.tipoDocumentoId} onChange={(e) => setF({ ...f, tipoDocumentoId: e.target.value })}>
+        <option value="">Selecione...</option>
+        {(tipos.data ?? []).filter((t) => t.ativo).map((t) => (
+          <option key={t.id} value={t.id}>
+            {t.nome}
+          </option>
+        ))}
+      </CampoSelect>
+      <Campo rotulo="Título (opcional)" value={f.titulo} onChange={(e) => setF({ ...f, titulo: e.target.value })} placeholder="Padrão: nome do tipo de documento" />
+      <CampoTexto rotulo="Instruções ao cliente" value={f.instrucoes} onChange={(e) => setF({ ...f, instrucoes: e.target.value })} />
+      <Campo
+        rotulo="Prazo para o cliente enviar (opcional)"
+        type="date"
+        min={new Date().toLocaleDateString('sv-SE')}
+        value={f.prazo}
+        onChange={(e) => setF({ ...f, prazo: e.target.value })}
+        ajuda="Com prazo, o pedido aparece nos “Próximos prazos” e no calendário do cliente."
+        data-testid="prazo-novo-pedido"
+      />
+      <Checkbox rotulo="Obrigatório (a rotina aguardará o cliente)" checked={f.obrigatorio} onChange={(e) => setF({ ...f, obrigatorio: e.target.checked })} />
+      <p className="text-xs text-texto-secundario">O cliente será notificado.</p>
+    </div>
+  );
+}
+
+export function ModalNovaSolicitacao({ rotinaId, aoFechar }: { rotinaId: string; aoFechar: () => void }) {
+  const pedido = useNovoPedido(rotinaId, aoFechar);
+  return (
+    <Modal aberto aoFechar={aoFechar} titulo="Pedir documento ao cliente" rodape={<><Botao variante="secundario" onClick={aoFechar}>Cancelar</Botao><Botao carregando={pedido.m.isPending} disabled={!pedido.f.tipoDocumentoId} onClick={() => pedido.m.mutate()}>Pedir ao cliente</Botao></>}>
+      <CamposDoPedido pedido={pedido} />
+    </Modal>
+  );
+}
+
+/**
+ * D532 — a aba "Pedir ao cliente" da janela da empresa: escolhe a rotina (quando há mais de uma), preenche e pede, sem abrir
+ * outra janela. Embaixo, o que já foi pedido naquela rotina, para ninguém pedir duas vezes.
+ */
+export function PedirAoCliente({ rotinas }: { rotinas: { id: string; nome: string }[] }) {
+  const toast = useToast();
+  const [rotinaId, setRotinaId] = useState(rotinas[0]?.id ?? '');
+  const { data: rotina, error, refetch } = useQuery({
+    queryKey: ['interno', 'rotina', rotinaId],
+    queryFn: () => api.get<DetalheInterno & { solicitacoes?: SolicitacaoInterna[] }>(`/interno/rotinas/${rotinaId}`),
+    enabled: !!rotinaId,
+  });
+  const pedido = useNovoPedido(rotinaId, () => toast('sucesso', 'Pedido enviado ao cliente.'));
+  const pedidos = rotina?.solicitacoes ?? [];
+  if (!rotinaId) return <EstadoVazio titulo="Nenhuma rotina para pedir documento neste mês" />;
+  return (
+    <div className="space-y-4" data-testid="pedir-ao-cliente">
+      {rotinas.length > 1 && (
+        <CampoSelect rotulo="Rotina" value={rotinaId} onChange={(e) => setRotinaId(e.target.value)}>
+          {rotinas.map((r) => (
+            <option key={r.id} value={r.id}>
+              {r.nome}
             </option>
           ))}
         </CampoSelect>
-        <Campo rotulo="Título (opcional)" value={f.titulo} onChange={(e) => setF({ ...f, titulo: e.target.value })} placeholder="Padrão: nome do tipo de documento" />
-        <CampoTexto rotulo="Instruções ao cliente" value={f.instrucoes} onChange={(e) => setF({ ...f, instrucoes: e.target.value })} />
-        <Campo
-          rotulo="Prazo para o cliente enviar (opcional)"
-          type="date"
-          min={new Date().toLocaleDateString('sv-SE')}
-          value={f.prazo}
-          onChange={(e) => setF({ ...f, prazo: e.target.value })}
-          ajuda="Com prazo, o pedido aparece nos “Próximos prazos” e no calendário do cliente."
-          data-testid="prazo-novo-pedido"
-        />
-        <Checkbox rotulo="Obrigatório (a rotina aguardará o cliente)" checked={f.obrigatorio} onChange={(e) => setF({ ...f, obrigatorio: e.target.checked })} />
-        <p className="text-xs text-texto-secundario">O cliente será notificado.</p>
-      </div>
-    </Modal>
+      )}
+      {error ? (
+        <EstadoErro erro={error} tentarNovamente={refetch} />
+      ) : rotina && !rotina.podeOperar ? (
+        <p className="text-sm text-texto-secundario">Esta rotina é de outro responsável.</p>
+      ) : (
+        <>
+          <CamposDoPedido pedido={pedido} />
+          <div className="flex justify-end">
+            <Botao carregando={pedido.m.isPending} disabled={!rotina || !pedido.f.tipoDocumentoId} onClick={() => pedido.m.mutate()} className="max-sm:min-h-11 max-sm:w-full">
+              Pedir ao cliente
+            </Botao>
+          </div>
+        </>
+      )}
+      {pedidos.length > 0 && (
+        <section aria-label="Já pedidos nesta rotina" data-testid="ja-pedidos">
+          <h3 className="mb-1 text-sm font-semibold text-texto">Já pedidos nesta rotina</h3>
+          <ul className="divide-y divide-borda rounded-xl border border-borda">
+            {pedidos.map((s) => (
+              <li key={s.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-2 text-sm">
+                <span className="min-w-0 text-texto [overflow-wrap:anywhere]">
+                  {s.titulo}
+                  {s.prazo && <span className="text-texto-secundario"> · até {formatarData(s.prazo)}</span>}
+                </span>
+                <BadgeStatusSolicitacao status={s.status} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
   );
 }

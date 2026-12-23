@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { FilePlus2, Send, TriangleAlert, Upload } from 'lucide-react';
+import { Send, TriangleAlert, Upload } from 'lucide-react';
 import type { ChecklistDaEmpresa, RespostaChecklistEmpresas } from '@shared/checklistEmpresa';
 import { useAuth } from '../auth/AuthContext';
 import { api, qs } from '../lib/api';
 import { formatarCnpj, formatarData } from '../lib/formato';
 import type { DocumentoDaApuracao } from '../lib/tiposRotinas';
-import { ModalNovaSolicitacao } from '../pages/interno/documentos/SolicitacoesRotina';
+import { PedirAoCliente } from '../pages/interno/documentos/SolicitacoesRotina';
 import type { DetalheInterno } from '../pages/interno/RotinaExecucao';
 import { AcoesArquivo } from './arquivos';
 import { ChecklistDaEmpresaAberta, rotuloMes } from './checklistEmpresas';
@@ -31,14 +31,15 @@ export interface EmpresaAberta {
   meses: string[];
 }
 
-type Acao = { tipo: 'anexar'; rotina: DetalheInterno; documento: DocumentoDaApuracao | null } | { tipo: 'publicar'; rotina: DetalheInterno } | { tipo: 'pedir'; rotina: DetalheInterno };
+type Acao = { tipo: 'anexar'; rotina: DetalheInterno; documento: DocumentoDaApuracao | null } | { tipo: 'publicar'; rotina: DetalheInterno };
 
 const prontasDa = (r: DetalheInterno) => r.entregas.filter((e) => e.prontaParaEnvio);
 
 export function JanelaDaEmpresa({ empresa, checklist: daLista, aoFechar }: { empresa: EmpresaAberta; checklist: RespostaChecklistEmpresas | null; aoFechar: () => void }) {
   const cache = useQueryClient();
-  const veTudo = useAuth().tem('carteira.visualizarTudo');
-  const [aba, setAba] = useState<'etapas' | 'documentos'>('etapas');
+  const { tem } = useAuth();
+  const veTudo = tem('carteira.visualizarTudo');
+  const [aba, setAba] = useState<'etapas' | 'documentos' | 'pedir'>('etapas');
   const [mes, setMes] = useState(empresa.meses[0]);
   const [acao, setAcao] = useState<Acao | null>(null);
   // O mês da lista já está carregado; os outros (uma guia atrasada, por exemplo) são buscados aqui
@@ -79,6 +80,8 @@ export function JanelaDaEmpresa({ empresa, checklist: daLista, aoFechar }: { emp
           abas={[
             { id: 'etapas', rotulo: 'Linha do tempo', testid: 'aba-etapas' },
             { id: 'documentos', rotulo: faltam > 0 ? `Documentos (falta${faltam === 1 ? '' : 'm'} ${faltam})` : 'Documentos', testid: 'aba-documentos' },
+            // D532 — o pedido fica à vista, e não mais no rodapé de cada rotina
+            ...(tem('documento.solicitar') ? [{ id: 'pedir' as const, rotulo: 'Pedir ao cliente', testid: 'aba-pedir' }] : []),
           ]}
         />
         {!naLista && consulta.isLoading ? (
@@ -89,6 +92,8 @@ export function JanelaDaEmpresa({ empresa, checklist: daLista, aoFechar }: { emp
           <EstadoVazio titulo="Nenhuma rotina sua neste mês" />
         ) : aba === 'etapas' ? (
           <ChecklistDaEmpresaAberta key={mes} empresa={checklist} competencia={mes} aoAnexar={() => setAba('documentos')} />
+        ) : aba === 'pedir' ? (
+          <PedirAoCliente key={mes} rotinas={checklist.rotinas} />
         ) : (
           <DocumentosDaEmpresa checklist={checklist} aoAgir={setAcao} />
         )}
@@ -112,7 +117,6 @@ export function JanelaDaEmpresa({ empresa, checklist: daLista, aoFechar }: { emp
           aoConcluir={atualizar}
         />
       )}
-      {acao?.tipo === 'pedir' && <ModalNovaSolicitacao rotinaId={acao.rotina.id} aoFechar={fecharAcao} />}
     </>
   );
 }
@@ -139,7 +143,6 @@ function RotinaDaEmpresa({ id, nome, aoAgir }: { id: string; nome: string; aoAgi
   const { data: r, error, refetch } = useQuery({ queryKey: ['interno', 'rotina', id], queryFn: () => api.get<DetalheInterno>(`/interno/rotinas/${id}`) });
   const dispensar = useDispensarDocumento(id);
   const podePublicar = !!r?.podeOperar && tem('entrega.publicar');
-  const podePedir = !!r?.podeOperar && tem('documento.solicitar');
   const esperaCliente = r?.status === 'AGUARDANDO_CLIENTE';
   const prontas = r ? prontasDa(r) : [];
   const aguardandoConferencia = !!r?.entregas.some((e) => e.aguardandoConferencia);
@@ -192,25 +195,23 @@ function RotinaDaEmpresa({ id, nome, aoAgir }: { id: string; nome: string; aoAgi
               )}
             </ul>
           )}
-          {(podePedir || (podePublicar && (aguardandoConferencia || anexarOutro || publicarProntas))) && (
+          {podePublicar && (aguardandoConferencia || anexarOutro || publicarProntas) && (
             <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-borda px-4 py-2 [&_button]:min-h-11 sm:[&_button]:min-h-8">
-              {podePublicar && aguardandoConferencia && (
-                <Link to={`/interno/conferencia?aba=guias&rotina=${id}`} className="link mr-auto inline-flex min-h-11 items-center text-sm sm:min-h-8">
-                  Conferir a guia importada
-                </Link>
-              )}
-              {podePedir && (
-                <Botao tamanho="sm" variante="fantasma" icone={<FilePlus2 className="h-3.5 w-3.5" />} onClick={() => aoAgir({ tipo: 'pedir', rotina: r })}>
-                  Pedir documento ao cliente
-                </Botao>
-              )}
-              {podePublicar && anexarOutro && (
+              {aguardandoConferencia &&
+                (tem('conferencia.operar') ? (
+                  <Link to={`/interno/conferencia?aba=guias&rotina=${id}`} className="link mr-auto inline-flex min-h-11 items-center text-sm sm:min-h-8">
+                    Conferir a guia importada
+                  </Link>
+                ) : (
+                  <span className="mr-auto text-sm text-texto-secundario">Guia importada: o Supervisor confere e publica.</span>
+                ))}
+              {anexarOutro && (
                 <Botao tamanho="sm" variante="fantasma" icone={<Upload className="h-3.5 w-3.5" />} onClick={() => aoAgir({ tipo: 'anexar', rotina: r, documento: null })}>
                   {r.documentosDaApuracao.length > 0 ? 'Anexar outro documento' : 'Anexar documento'}
                 </Botao>
               )}
               {/* Enquanto a rotina espera o cliente, o que está guardado sai junto com a guia: anexá-la inicia a apuração (D521) */}
-              {podePublicar && publicarProntas && (
+              {publicarProntas && (
                 <Botao tamanho="sm" variante="sucesso" icone={<Send className="h-3.5 w-3.5" />} onClick={() => aoAgir({ tipo: 'publicar', rotina: r })} data-testid="publicar-prontas">
                   Publicar {prontas.length === 1 ? 'o documento pronto' : `os ${prontas.length} prontos`}
                 </Botao>

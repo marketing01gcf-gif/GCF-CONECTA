@@ -22,7 +22,7 @@ export async function pendenciasDoMenu(req: Request): Promise<PendenciasDoMenu> 
     seOpera('rotina.alterarStatus', () => prisma.rotinaCompetencia.count({ where: { AND: [daCarteira, filtroAtrasadas()] } })),
     seOpera('entrega.publicar', () => prisma.entrega.count({ where: { ...filtroGuiaParaReenviar(), rotinaCompetencia: daCarteira } })),
     seOpera('pagamento.conferir', () => prisma.entrega.count({ where: { ...filtroComprovanteParaBaixa, rotinaCompetencia: daCarteira } })),
-    seOpera('entrega.publicar', () => contarGuiasAguardando(req)),
+    seOpera('conferencia.operar', () => contarGuiasAguardando(req)),
     seOpera('conferencia.operar', () => contarItensPendentes(usuario.id, !restrito)),
     seOpera('documento.analisar', () => prisma.solicitacaoDocumento.count({ where: { status: 'EM_ANALISE', rotinaCompetencia: daCarteira } })),
     seOpera('vinculo.aprovar', () => prisma.vinculoUsuarioEmpresa.count({ where: { status: 'SOLICITADO' } })),

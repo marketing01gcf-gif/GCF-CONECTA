@@ -144,6 +144,7 @@ Quem abrir a tela errada com a senha certa recebe o aviso com o link para a tela
 | Script | O que faz |
 |---|---|
 | `npm run dev` | API (tsx watch) + interface (Vite) em modo desenvolvimento |
+| `npm run dev:rede` | O mesmo, aberto também para a rede do escritório: no celular, `http://IP-DO-PC:5173` (D531) |
 | `npm run dev:reiniciar` | Encerra só os processos Node **deste projeto**, limpa os temporários do Prisma, roda `prisma generate` e sobe o `npm run dev` (opções: `-- -NovaJanela`, `-- -SemIniciar`, `-- -Simular`) |
 | `npm run build` | Gera `dist/web` (React) e `dist/server/index.js` (esbuild) |
 | `npm start` | `prisma migrate deploy` + inicia o servidor de produção |
@@ -206,9 +207,9 @@ Testes de ponta a ponta (Playwright, `npm run e2e`): 20 roteiros e 111 cenários
 O **Fiscal vê e opera somente a própria carteira**, em todas as telas e na API (o servidor garante; a tela só esconde os filtros).
 - **Empresa** da carteira: o Fiscal responde por ela ou por alguma rotina dela. **Rotina** da carteira: ele responde por ela ou pela empresa dela. Responder por outra rotina da mesma empresa não abre a rotina do colega.
 - **Recurso de outra carteira → 404**, como no isolamento entre empresas: rotina, empresa e ficha, arquivo, guia e pagamento, pedido de documento, item da conferência, grupo e pedido do cliente. As ações em lote respondem "não encontrada", sem título nem empresa.
-- **Listas**: Painel, Minha carteira, Calendário, Conferência (as duas abas), Análise de documentos, Empresas, Grupos, Visão geral, vencimentos, contagens e buscas só trazem a carteira. Pedir `responsavelId` ou `minhaCarteira=false` não muda nada para o Fiscal.
+- **Listas**: Painel, Minha carteira, Calendário, Análise de documentos, Empresas, Grupos, Visão geral, vencimentos, contagens e buscas só trazem a carteira. Pedir `responsavelId` ou `minhaCarteira=false` não muda nada para o Fiscal.
 - **Telas do Fiscal** sem "Todos os responsáveis"/"Responsável", sem "Minha carteira" e sem o selo "Fora da sua carteira". O Administrador continua com esses filtros; o Gestor, com o "Responsável" (D324).
-- **Conferência**: item sem empresa reconhecida é do Administrador (D320); o Fiscal vê só os que vieram dos lotes que ele enviou.
+- **Conferência**: não é do Fiscal (D529). Quem publica as guias da automação e resolve os documentos não identificados é o Supervisor ou o Administrador.
 - A configuração "carteira.fiscalVisualizaTodas" saiu das Configurações (o registro antigo no banco é ignorado).
 
 ## Número da empresa e filtro por grupo (D260–D262)
@@ -247,8 +248,9 @@ No cadastro e na edição da empresa, em "Documentos do cliente", vem **ligado**
 | Marcar as etapas da apuração (D501) | sim | não (vê) | sim, em todas as carteiras | sim, na própria carteira |
 | Desfazer a última etapa da apuração, com motivo (D502) | sim | não | sim | não |
 | Configurar as rotinas e os documentos exigidos de uma empresa | sim | não | sim | não |
-| Cadastrar os tipos de entrega, por tributação (D506) | sim | não | sim | não |
-| Cadastrar, editar e importar empresas e grupos; distribuir carteiras | **só ele** | não | não | não |
+| Cadastrar os tipos de entrega, por tributação (D506, D533) | **só ele** | não | não | não |
+| Cadastrar, editar e importar empresas e grupos | **só ele** | não | não | não |
+| Distribuir as empresas entre os fiscais (D533) | sim, pelo endereço | não | **sim, na tela Distribuição** | não |
 | Adicionar usuários da equipe | qualquer perfil | não | só Fiscal | não |
 | Redefinir senha, aprovar e revogar acesso de cliente | **só ele** | não (vê a lista) | não | não |
 | Catálogos, competências, configurações, importação de planilhas | **só ele** | não | não | não |
@@ -330,7 +332,7 @@ Vale para o Gestor e o Administrador, até 767 px de largura (também com o celu
 ## Sem divergências, e quem importa (D522)
 
 - **Divergências saíram do sistema:** menu, tela, filtros, cartões, etiquetas, indicadores, avisos e o cálculo automático. O atraso continua como atraso, e o documento que não confere com a rotina fica na **Conferência**. A tabela antiga do banco ficou parada, porque nenhuma migration apaga dados.
-- **Importar** é só do Administrador (tudo) e do Supervisor do fiscal (aba Documentos). O Fiscal anexa os documentos pela janela da empresa, em Minhas atividades.
+- **Importar** é só do Administrador (D533). O Fiscal anexa os documentos pela janela da empresa, em Minhas atividades.
 - O menu não tem mais o título "Cadastros"; os itens continuam no mesmo lugar.
 
 ## Gestão da gestora: "Para conferir" abre o Painel (D339)
@@ -340,6 +342,10 @@ Os dois cartões eram só número. Agora abrem o Painel já filtrado, **só para
 - **Nada some:** o que a lista não mostra fica escrito embaixo do número ("+5 documentos sem rotina").
 - **A Gestora continua sem a tela Conferência.** Para o Fiscal e o Administrador nada muda: os cartões abrem a tela que resolve.
 - **No código:** `filtroParaConferir` em `server/src/modules/rotinas/painel.service.ts` (uma regra para o número e para a lista). Testes: `server/tests/cartoesGestao.test.ts` e `e2e/51-cartoes-gestao.spec.ts`.
+
+## Análise de documentos por empresa (D530)
+
+A fila vem em blocos, um por empresa, com número, grupo ("G54"), CNPJ e quantidade. O primeiro já vem aberto, e a empresa que espera há mais tempo fica no alto. O documento abre ali mesmo, com os dados, **Abrir documento**, **Baixar**, **Aceitar** e **Pedir complemento**; no celular é igual, com os blocos empilhados. Substitui os três primeiros itens da D340, abaixo.
 
 ## Análise de documentos redesenhada (D340)
 
@@ -435,7 +441,7 @@ Dentro da rotina, a equipe confirma 5 etapas, uma por vez: baixar ou colocar as 
 
 Ao publicar uma entrega, o campo "Tipo" oferece só o que vale para a tributação da empresa, e o cliente lê esse nome ("Guia DAS", "Extrato") na guia.
 
-- **Cadastro:** Cadastros › Tipos de entrega, do Administrador e do Supervisor. Cada tipo diz em quais tributações aparece e se é guia de pagamento. Nada é apagado, só inativado.
+- **Cadastro:** Cadastros › Tipos de entrega, só do Administrador (D533). Cada tipo diz em quais tributações aparece e se é guia de pagamento. Nada é apagado, só inativado.
 - **Rotina de Parcelamento:** usa a lista própria (SEFAZ, PGFN, Simplificado, Simples Nacional, ISS e RELP, mais o extrato e o termo), em qualquer tributação.
 - **O tipo já vem marcado** quando o nome da rotina diz qual é. No parcelamento sem essa pista, o fiscal escolhe antes de enviar.
 - **Entregas já feitas não mudam:** cada uma guarda o nome que o tipo tinha no dia, e as anteriores continuam com o tipo antigo ("Guia", "Recibo").
@@ -510,8 +516,8 @@ Quando uma troca de responsável deixaria um grupo empresarial com mais de um fi
 
 | Opção | O que acontece | Quem pode |
 |---|---|---|
-| **1. Manter o grupo com o fiscal atual** | A troca é cancelada; o grupo e a empresa continuam com o fiscal atual. O restante da operação segue (outras alterações da ficha, outras empresas da redistribuição). | Administrador (D605) |
-| **2. Reorganizar o grupo** | O grupo inteiro passa para o novo fiscal — o responsável do grupo e todas as empresas — e as exceções deixam de existir. Exige motivo. | Administrador |
+| **1. Manter o grupo com o fiscal atual** | A troca é cancelada; o grupo e a empresa continuam com o fiscal atual. O restante da operação segue (outras alterações da ficha, outras empresas da redistribuição). | Supervisor e Administrador (D533) |
+| **2. Reorganizar o grupo** | O grupo inteiro passa para o novo fiscal — o responsável do grupo e todas as empresas — e as exceções deixam de existir. Exige motivo. | Supervisor e Administrador (D533) |
 | **3. Continuar mesmo assim** | A empresa fica como exceção autorizada e o grupo fica dividido (como no Bloco 1). Exige motivo. | Só o Administrador |
 
 As três ficam no **histórico de responsabilidade** (ficha da empresa e ficha do grupo, com os selos "Grupo mantido", "Grupo reorganizado" e "Divisão autorizada") e na **auditoria** (`responsabilidade.grupo_mantido`, `responsabilidade.grupo_reorganizado`, `responsabilidade.divisao_autorizada`). "Voltar" fecha o alerta sem registrar nada, para corrigir o formulário.

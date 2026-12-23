@@ -21,13 +21,15 @@ interface RespostaCarteira extends PendenciasDeGuias {
  * D521 — as listas do fim da tela saíram: repetiam a Conferência, a Análise de documentos e o filtro "Situação".
  */
 export function MinhaCarteira() {
-  const todas = useAuth().sessao?.usuario.perfilInterno === 'SUPERVISOR';
+  const { sessao, tem } = useAuth();
+  const todas = sessao?.usuario.perfilInterno === 'SUPERVISOR';
+  const conferem = tem('conferencia.operar'); // D529
   const { data, isLoading, error, refetch } = useQuery({ queryKey: ['interno', 'minha-carteira'], queryFn: () => api.get<RespostaCarteira>(`/interno/minha-carteira${todas ? '?todas=true' : ''}`) });
   // D341 — no celular, a tela já abre com os números e a lista no lugar, enquanto o resto carrega
   const celular = useCelularDaEquipe();
   if (isLoading && !celular) return <Carregando />;
   if (!isLoading && (error || !data)) return <EstadoErro erro={error} tentarNovamente={refetch} />;
-  const tudoEmDia = !!data && [data.guiasParaConferir, data.documentosParaAnalisar, data.apuracoes, data.aguardandoCliente, data.guiasVencidas, data.comprovantesParaBaixa].every((l) => l.total === 0);
+  const tudoEmDia = !!data && [...(conferem ? [data.guiasParaConferir] : []), data.documentosParaAnalisar, data.apuracoes, data.aguardandoCliente, data.guiasVencidas, data.comprovantesParaBaixa].every((l) => l.total === 0);
 
   return (
     <>

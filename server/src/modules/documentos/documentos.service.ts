@@ -580,7 +580,7 @@ export async function solicitacoesInternas(rotinaId: string) {
 export async function filaAnalise(
   usuario: { id: string },
   visualizaTudo: boolean,
-  f: { competencia?: { ano: number; mes: number }; busca?: string; minhaCarteira?: boolean; responsavelId?: string; regime?: string; pagina: number; porPagina: number },
+  f: { competencia?: { ano: number; mes: number }; busca?: string; minhaCarteira?: boolean; responsavelId?: string; regime?: string; porEmpresa?: boolean; pagina: number; porPagina: number },
 ) {
   const where: Prisma.SolicitacaoDocumentoWhereInput = {
     status: 'EM_ANALISE',
@@ -595,10 +595,14 @@ export async function filaAnalise(
       ],
     },
   };
-  const [itens, total] = await Promise.all([
+  // D530 — por empresa: a página conta empresas, e cada uma vem com todos os documentos dela. Primeiro a que espera há mais tempo
+  const empresas = f.porEmpresa ? await prisma.solicitacaoDocumento.groupBy({ by: ['empresaId'], where, _min: { ultimoEnvioEm: true }, orderBy: [{ _min: { ultimoEnvioEm: 'asc' } }, { empresaId: 'asc' }] }) : [];
+  const daPagina = empresas.slice((f.pagina - 1) * f.porPagina, f.pagina * f.porPagina).map((e) => e.empresaId);
+  const [achados, total] = await Promise.all([
     prisma.solicitacaoDocumento.findMany({
-      where,
+      where: f.porEmpresa ? { AND: [where, { empresaId: { in: daPagina } }] } : where,
       include: {
+        tipoDocumento: { select: { nome: true } },
         rotinaCompetencia: {
           select: {
             id: true,
@@ -609,22 +613,23 @@ export async function filaAnalise(
             tipoRotina: { select: { nome: true } },
             rotinaEmpresa: { select: { descricao: true } },
             // D340 — o número da empresa vai na linha 2 do cartão da fila ("474 · Empresa Alfa")
-            empresa: { select: { id: true, numero: true, razaoSocial: true, cnpj: true, regime: true } },
+            empresa: { select: { id: true, numero: true, razaoSocial: true, cnpj: true, regime: true, grupo: { select: { id: true, nome: true, numero: true } } } },
           },
         },
         arquivos: { where: { removidoEm: null }, include: { enviadoPor: { select: { nome: true } }, substituidoPor: { select: { id: true } } }, orderBy: { criadoEm: 'desc' } },
       },
       // Quem espera há mais tempo vem primeiro (D340 deixa isso à vista na tela)
       orderBy: { ultimoEnvioEm: 'asc' },
-      skip: (f.pagina - 1) * f.porPagina,
-      take: f.porPagina,
+      ...(f.porEmpresa ? {} : { skip: (f.pagina - 1) * f.porPagina, take: f.porPagina }),
     }),
     prisma.solicitacaoDocumento.count({ where }),
   ]);
+  const itens = f.porEmpresa ? achados.sort((a, b) => daPagina.indexOf(a.empresaId) - daPagina.indexOf(b.empresaId)) : achados;
   return {
     itens: itens.map((s) => ({
       id: s.id,
       titulo: s.titulo,
+      tipoDocumento: s.tipoDocumento?.nome ?? null,
       instrucoes: s.instrucoes,
       obrigatorio: s.obrigatorio,
       avulsa: s.avulsa,
@@ -640,6 +645,7 @@ export async function filaAnalise(
       arquivos: s.arquivos.map((a) => ({ ...arquivoPublico(a), substituido: !!a.substituidoPor })),
     })),
     total,
+    ...(f.porEmpresa ? { totalEmpresas: empresas.length } : {}),
     pagina: f.pagina,
     porPagina: f.porPagina,
   };

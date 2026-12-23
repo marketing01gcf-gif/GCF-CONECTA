@@ -30,7 +30,6 @@ function telas(rotinaId: string, empresaId: string): [string, string][] {
     ['02-painel', '/interno/painel'],
     ['03-rotina', `/interno/rotinas/${rotinaId}`],
     ['04-analise-de-documentos', '/interno/documentos'],
-    ['06-conferencia', '/interno/conferencia'],
     ['08-empresas', '/interno/empresas'],
     ['09-ficha-da-empresa', `/interno/empresas/${empresaId}`],
     ['10-calendario', '/interno/calendario'],

@@ -97,9 +97,11 @@ describe('Perfis e permissões da equipe (D600 a D605)', () => {
     for (const c of CAPACIDADES_POR_PERFIL_INTERNO.FISCAL) expect(CAPACIDADES_POR_PERFIL_INTERNO.SUPERVISOR, c).toContain(c);
   });
 
-  it('empresas e grupos: só o Administrador cadastra, edita, importa e distribui', () => {
-    for (const c of ['empresa.gerenciar', 'empresa.importar', 'grupo.gerenciar', 'carteira.redistribuir'] as const)
+  it('empresas e grupos: só o Administrador cadastra, edita e importa; quem distribui é ele e o Supervisor (D533)', () => {
+    for (const c of ['empresa.gerenciar', 'empresa.importar', 'grupo.gerenciar', 'lote.importar', 'entrega.configurarTipos'] as const)
       for (const p of ['GESTOR', 'SUPERVISOR', 'FISCAL'] as const) expect(CAPACIDADES_POR_PERFIL_INTERNO[p], `${p}: ${c}`).not.toContain(c);
+    expect(CAPACIDADES_POR_PERFIL_INTERNO.SUPERVISOR).toContain('carteira.redistribuir');
+    for (const p of ['GESTOR', 'FISCAL'] as const) expect(CAPACIDADES_POR_PERFIL_INTERNO[p], p).not.toContain('carteira.redistribuir');
   });
 
   it('varredura: toda rota da API interna responde 403 a quem não tem a permissão, e só a ele', async () => {
@@ -192,7 +194,6 @@ describe('Perfis e permissões da equipe (D600 a D605)', () => {
       ['cadastrar empresa', await s.post('/api/interno/empresas', { razaoSocial: 'Nova', cnpj: cnpjTeste(), regime: 'SIMPLES_NACIONAL', uf: 'MA', municipio: 'São Luís' })],
       ['editar empresa', await s.patch(`/api/interno/empresas/${ids.daAna}`, { municipio: 'Imperatriz' })],
       ['criar grupo', await s.post('/api/interno/grupos', { nome: 'Grupo do Supervisor' })],
-      ['distribuir carteira', await s.post('/api/interno/carteira/redistribuir', { empresaIds: [ids.daAna], responsavelId: ids.bruno })],
       ['catálogo de rotinas', await s.patch(`/api/interno/tipos-rotina/${ids.das}`, { nome: 'Outro nome' })],
       ['configurações', await s.put('/api/interno/configuracoes/alertas.semMovimento.meses', { valor: 2 })],
     ] as const)
@@ -219,13 +220,13 @@ describe('Perfis e permissões da equipe (D600 a D605)', () => {
     expect((await quem.ADMIN.post('/api/interno/usuarios', { nome: 'Outro Supervisor', email: 'outro.supervisor@gcf.test', perfilInterno: 'SUPERVISOR' })).status).toBe(201);
   });
 
-  it('Supervisor: vê a Gestão do escritório e continua o lote de documentos de outra pessoa', async () => {
+  it('Supervisor: vê a Gestão do escritório, mas não importa nem conclui lote de documentos (D533)', async () => {
     const s = quem.SUPERVISOR;
     for (const url of ['/api/interno/visao-geral', '/api/interno/visao-geral/reconciliacao', '/api/interno/visao-geral/documentos-por-tributacao', '/api/interno/vencimentos?escopo=escritorio'])
       expect((await s.get(url)).status, url).toBe(200);
     const lote = await quem.ADMIN.post('/api/interno/lotes', { nome: 'Lote do Administrador' });
     expect(lote.status).toBe(201);
-    expect((await s.post(`/api/interno/lotes/${lote.body.id}/concluir`)).status).toBe(200);
+    expect((await s.post(`/api/interno/lotes/${lote.body.id}/concluir`)).status).toBe(403);
   });
 
   it('Fiscal: não mexe em cadastros nem configurações', async () => {

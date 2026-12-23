@@ -3,12 +3,12 @@ import { entrar, print } from './apoio';
 import { ADMIN, ANA, GESTORA, SUPERVISORA, api, conferirSemAcesso, esperarTela, semRolagemLateral } from './apoioPerfis';
 
 /**
- * D522 — as divergências saíram do sistema, importar é só do Administrador e do Supervisor do fiscal, e o menu não tem
+ * D522 — as divergências saíram do sistema, importar é só do Administrador (D533), e o menu não tem
  * mais o título "Cadastros" (os itens continuam). Dados SINTÉTICOS do seed. Prints 523 a 528.
  */
 const PERFIS = [
   { nome: 'fiscal', email: ANA, importa: false },
-  { nome: 'supervisor', email: SUPERVISORA, importa: true },
+  { nome: 'supervisor', email: SUPERVISORA, importa: false },
   { nome: 'administrador', email: ADMIN, importa: true },
   { nome: 'gestora', email: GESTORA, importa: false },
 ];

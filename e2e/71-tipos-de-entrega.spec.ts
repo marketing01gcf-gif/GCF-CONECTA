@@ -79,8 +79,8 @@ test.describe.serial('Documentos que a equipe envia, por tributação', () => {
     await expect(linhas).toHaveCount(LUCRO.length + 1);
   });
 
-  test('Supervisora: também edita; o Fiscal e a Gestora não têm a tela, e a API recusa', async ({ page, browser }) => {
-    await entrar(page, SUPERVISORA);
+  test('inativar um tipo; o Supervisor (D533), o Fiscal e a Gestora não têm a tela, e a API recusa', async ({ page, browser }) => {
+    await entrar(page, ADMIN);
     await page.getByTestId('menu-lateral').getByRole('link', { name: 'Tipos de entrega' }).click();
     await esperarTela(page);
     const linha = page.getByTestId('tipo-entrega').filter({ hasText: 'Guia INSS' });
@@ -91,7 +91,7 @@ test.describe.serial('Documentos que a equipe envia, por tributação', () => {
     await expect(linha).toContainText('Inativo');
 
     const { id } = ((await (await page.request.get('/api/interno/tipos-entrega')).json()) as { id: string; nome: string }[]).find((t) => t.nome === 'Guia INSS')!;
-    for (const [email, volta] of [[ANA, 'Ir para Minhas atividades'], [GESTORA, 'Ir para a Gestão']]) {
+    for (const [email, volta] of [[ANA, 'Ir para Minhas atividades'], [SUPERVISORA, 'Ir para a Gestão'], [GESTORA, 'Ir para a Gestão']]) {
       const outra = await (await browser.newContext()).newPage();
       await entrar(outra, email);
       await expect(outra.getByTestId('menu-principal')).toBeVisible();
@@ -161,7 +161,7 @@ test.describe.serial('Documentos que a equipe envia, por tributação', () => {
   });
 
   for (const [quem, email, abrir] of [
-    ['Supervisora: cadastro e janela de edição', SUPERVISORA, 'cadastro'],
+    ['Administrador: cadastro e janela de edição', ADMIN, 'cadastro'],
     ['Fiscal: janela de publicar', ANA, 'publicar'],
   ] as const) {
     test(`celular, ${quem}: sem rolagem lateral, toques de 44 px e campos de 16 px`, async ({ browser }) => {

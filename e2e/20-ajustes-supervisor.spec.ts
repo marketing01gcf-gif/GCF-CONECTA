@@ -394,10 +394,10 @@ test.describe.serial('Ajustes do supervisor', () => {
     await expect.poll(atual).toBe('barra-menu');
     await page.context().clearCookies();
 
-    // Fiscal (D523): Hoje · Conferência · Documentos · Calendário · Menu (D515: o Painel fica dentro de "Hoje")
+    // Fiscal (D523): Hoje · Empresas · Documentos · Calendário · Menu (D515: o Painel fica dentro de "Hoje")
     await entrar(page, 'fiscal1@gcf.local');
     await page.goto('/interno/minha-carteira');
-    await expect.poll(itens).toEqual(['barra-hoje', 'barra-conferencia', 'barra-analise', 'barra-calendario', 'barra-menu']);
+    await expect.poll(itens).toEqual(['barra-hoje', 'barra-empresas', 'barra-analise', 'barra-calendario', 'barra-menu']);
     await expect.poll(atual).toBe('barra-hoje');
     await nadaAtrasDaBarra();
     await printTela(page, '280-celular-barra-inferior-fiscal');

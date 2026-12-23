@@ -75,6 +75,7 @@ describe('Bloco 4 — leitura do documento e análise do nome (funções puras)'
 
 describe('Bloco 4 — importação de documentos em lote, conferência e disponibilização', () => {
   let admin: ClienteHttp;
+  let supervisora: ClienteHttp;
   let ana: ClienteHttp;
   let bruno: ClienteHttp;
   let loteId = '';
@@ -87,6 +88,7 @@ describe('Bloco 4 — importação de documentos em lote, conferência e disponi
     await garantirCatalogoPadrao();
     await garantirPadroesIniciais();
     await criarUsuario({ email: 'admin@gcf.test', tipo: 'INTERNO', perfilInterno: 'ADMIN' });
+    await criarUsuario({ email: 'supervisora@gcf.test', nome: 'Supervisora', tipo: 'INTERNO', perfilInterno: 'SUPERVISOR' });
     const uAna = await criarUsuario({ email: 'ana@gcf.test', nome: 'Ana', tipo: 'INTERNO', perfilInterno: 'FISCAL' });
     const uBruno = await criarUsuario({ email: 'bruno@gcf.test', nome: 'Bruno', tipo: 'INTERNO', perfilInterno: 'FISCAL' });
     ids.alfa = (await criarEmpresa({ razaoSocial: 'Empresa Alfa', cnpj: cnpj.alfa, responsavelFiscalId: uAna.id })).id;
@@ -103,6 +105,7 @@ describe('Bloco 4 — importação de documentos em lote, conferência e disponi
       const key = `das${k[0].toUpperCase()}${k.slice(1)}` as 'dasAlfa' | 'dasBeta' | 'dasGama' | 'dasDelta';
       ids[key] = (await prisma.rotinaCompetencia.findFirstOrThrow({ where: { empresaId: ids[k] } })).id;
     }
+    supervisora = await logar('supervisora@gcf.test');
     ana = await logar('ana@gcf.test');
     bruno = await logar('bruno@gcf.test');
   });
@@ -171,7 +174,7 @@ describe('Bloco 4 — importação de documentos em lote, conferência e disponi
     const item = await prisma.itemConferencia.findUniqueOrThrow({ where: { id: resultados.semPadrao.itemId! } });
     expect(item).toMatchObject({ origem: 'DOCUMENTO', motivo: 'NAO_IDENTIFICADO', empresaId: ids.alfa, nomeArquivo: 'documento qualquer.pdf' });
     expect(item.chaveArmazenamento).toBeTruthy();
-    const arq = await ana.get(`/api/interno/conferencia/${item.id}/arquivo?inline=1`);
+    const arq = await supervisora.get(`/api/interno/conferencia/${item.id}/arquivo?inline=1`);
     expect(arq.status).toBe(200);
     expect(arq.headers['content-type']).toContain('application/pdf');
     expect(arq.headers['content-disposition']).toContain('inline');
@@ -180,11 +183,11 @@ describe('Bloco 4 — importação de documentos em lote, conferência e disponi
     expect((await cliente.get('/api/interno/lotes')).status).toBe(403);
   });
 
-  it('vincular manualmente cria a entrega pronta (só na carteira); o conteúdo passa para a entrega', async () => {
+  it('vincular manualmente cria a entrega pronta (Supervisor e Administrador); o conteúdo passa para a entrega', async () => {
     const id = resultados.semPadrao.itemId!;
-    // D252: item de lote de outro Fiscal (sem empresa reconhecida) não existe para o Bruno (404)
-    expect((await bruno.post(`/api/interno/conferencia/${id}/vincular`, { rotinaCompetenciaId: ids.dasAlfa })).status).toBe(404);
-    const r = await ana.post(`/api/interno/conferencia/${id}/vincular`, { rotinaCompetenciaId: ids.dasAlfa, tipo: 'RELATORIO', titulo: 'Extrato do Simples Nacional' });
+    // D529: o Fiscal não vincula, nem na própria carteira
+    for (const fiscal of [ana, bruno]) expect((await fiscal.post(`/api/interno/conferencia/${id}/vincular`, { rotinaCompetenciaId: ids.dasAlfa })).status).toBe(403);
+    const r = await supervisora.post(`/api/interno/conferencia/${id}/vincular`, { rotinaCompetenciaId: ids.dasAlfa, tipo: 'RELATORIO', titulo: 'Extrato do Simples Nacional' });
     expect(r.status).toBe(200);
     const item = await prisma.itemConferencia.findUniqueOrThrow({ where: { id } });
     expect(item).toMatchObject({ status: 'VINCULADO', chaveArmazenamento: null, rotinaCompetenciaId: ids.dasAlfa });
@@ -211,7 +214,7 @@ describe('Bloco 4 — importação de documentos em lote, conferência e disponi
   it('descartar o incompatível volta a evidência para "não localizada"', async () => {
     const id = resultados.incompativel.itemId!;
     expect((await admin.post(`/api/interno/conferencia/${id}/reprocessar`)).body.resolvido).toBe(false);
-    expect((await ana.post(`/api/interno/conferencia/${id}/descartar`, { motivo: 'Guia de outro mês salva na pasta errada' })).status).toBe(200);
+    expect((await supervisora.post(`/api/interno/conferencia/${id}/descartar`, { motivo: 'Guia de outro mês salva na pasta errada' })).status).toBe(200);
     expect((await prisma.rotinaCompetencia.findUniqueOrThrow({ where: { id: ids.dasGama } })).evidencia).toBe('NAO_LOCALIZADA');
   });
 

@@ -11,7 +11,7 @@ import { ImportacaoEmpresas } from './ImportacaoEmpresas';
 
 /**
  * Tela única de importação: uma aba por tipo de arquivo. Cada perfil vê só as abas que pode usar
- * (o Supervisor, só "Documentos"). Os endereços antigos (/interno/documentos/importar etc.) levam à aba certa.
+ * (só o Administrador, D533). Os endereços antigos (/interno/documentos/importar etc.) levam à aba certa.
  * D522, D601 — o Fiscal e o Gestor não importam nada: veem a página "sem acesso".
  */
 export function Importar() {

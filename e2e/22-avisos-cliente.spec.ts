@@ -95,7 +95,8 @@ test.describe.serial('Cliente: notificações ao entrar não podem ser fechadas'
     expect(await naoLidasDaAlfa(page.request, alfaId)).toBe(1);
     // "Ir para …" leva ao link; como ainda há uma não lida, a lista volta na tela seguinte, só com ela
     await flutuante.getByTestId('aviso-ir-para').click();
-    await expect(page).toHaveURL(new RegExp(`/empresas/${alfaId}/documentos`));
+    // D524 — o link antigo de Documentos leva ao Início, na lista dos documentos pedidos
+    await expect(page).toHaveURL(new RegExp(`/empresas/${alfaId}#documentos-pedidos$`));
     await expect(page.getByTestId('avisos-obrigatorios')).toBeVisible();
     await expect(page.getByTestId('aviso-obrigatorio')).toHaveCount(1);
     await expect(page.getByTestId('avisos-obrigatorios')).toContainText('Você tem 1 notificação não lida');

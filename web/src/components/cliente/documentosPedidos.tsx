@@ -208,7 +208,7 @@ function ItemPedido({ s, empresaId, podeEnviar }: { s: Envio; empresaId: string;
       </span>
       <PrazoDoPedido prazo={s.prazoEnvio} />
       {s.status === 'COMPLEMENTO_SOLICITADO' && (
-        <span className="mt-1 block text-xs text-texto">
+        <span className="mt-1 block text-xs text-texto [overflow-wrap:anywhere]">
           <span className="font-medium text-atencao">Complemento pedido:</span> {s.motivoRecusa}
         </span>
       )}

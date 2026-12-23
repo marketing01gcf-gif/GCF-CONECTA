@@ -12,8 +12,9 @@ type AbaConferencia = 'guias' | 'documentos';
 
 /**
  * Tela única de conferência (antes eram duas no menu: "Conferir guias" e "Conferência"):
- * - "Guias para publicar": guias da automação/lote que o cliente ainda não vê (entrega.publicar);
- * - "Documentos não identificados": o que a identificação automática não resolveu (conferencia.operar).
+ * - "Guias para publicar": guias da automação/lote que o cliente ainda não vê;
+ * - "Documentos não identificados": o que a identificação automática não resolveu.
+ * As duas pedem conferencia.operar: Supervisor e Administrador (D529).
  * O endereço antigo /interno/conferencia/guias leva à primeira aba, com os mesmos filtros.
  */
 export function ConferenciaTela() {
@@ -21,7 +22,6 @@ export function ConferenciaTela() {
   const gestao = useGestao();
   const [sp, setSp] = useSearchParams();
   const abas: { id: AbaConferencia; rotulo: string; testid: string }[] = [];
-  // D252: a contagem do Fiscal já vem só da carteira dele (o servidor garante).
   // D317 — quem vê tudo pode escolher o responsável: vale para as duas abas e para as contagens
   const veTudo = tem('carteira.visualizarTudo');
   const responsavelId = veTudo ? (sp.get('responsavelId') ?? '') : '';
@@ -30,7 +30,7 @@ export function ConferenciaTela() {
   const guias = useQuery({
     queryKey: ['interno', 'guias-importadas', { rotina: '', lote: '', responsavelId }],
     queryFn: () => api.get<{ total: number }>(`/interno/guias-importadas${qs({ rotina: '', lote: '', responsavelId })}`),
-    enabled: tem('entrega.publicar'),
+    enabled: tem('conferencia.operar'),
   });
   const naoIdentificados = useQuery({
     queryKey: ['interno', 'conferencia', 'contagem', responsavelId],
@@ -39,7 +39,7 @@ export function ConferenciaTela() {
   });
   const contagem = (n?: number) => (n === undefined ? '' : ` (${n})`);
 
-  if (tem('entrega.publicar')) abas.push({ id: 'guias', rotulo: `Guias para publicar${contagem(guias.data?.total)}`, testid: 'aba-conferencia-guias' });
+  if (tem('conferencia.operar')) abas.push({ id: 'guias', rotulo: `Guias para publicar${contagem(guias.data?.total)}`, testid: 'aba-conferencia-guias' });
   if (tem('conferencia.operar')) abas.push({ id: 'documentos', rotulo: `Documentos não identificados${contagem(naoIdentificados.data?.total)}`, testid: 'aba-conferencia-documentos' });
   // Sem "aba" na URL: links antigos com filtros da conferência de documentos (origem, status, busca…) abrem
   // "Documentos não identificados"; com rotina/lote ou sem filtro nenhum, a primeira aba

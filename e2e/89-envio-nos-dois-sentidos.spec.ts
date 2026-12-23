@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import { PrismaClient } from '@prisma/client';
 import { expect, test } from '@playwright/test';
 import { pdfDemo } from '../prisma/seed-util';
-import { entrar, print } from './apoio';
+import { abrirEmpresasDaFila, entrar, print } from './apoio';
 import { ANA, SUPERVISORA, esperarTela, semRolagemLateral } from './apoioPerfis';
 
 /**
@@ -53,6 +53,7 @@ test('cliente → fiscal: o fiscal pede, o cliente envia pelo Início, o fiscal 
   await expect(linha).toHaveCount(0);
 
   await page.goto('/interno/documentos');
+  await abrirEmpresasDaFila(page);
   await page.getByText(PEDIDO).first().click();
   const baixar = page.waitForEvent('download');
   await page.getByRole('link', { name: /Baixar/ }).or(page.getByRole('button', { name: /Baixar/ })).first().click();
@@ -72,23 +73,34 @@ test('o fiscal pede o documento pela janela da empresa, em Minhas atividades, no
   await esperarTela(page);
   await page.getByTestId('linha-empresa').filter({ hasText: 'Empresa Alfa' }).click();
   const janela = page.getByTestId('janela-empresa');
+  // D532 — o pedido tem aba própria, ao lado de Documentos, e não fica mais no rodapé de cada rotina
   await janela.getByTestId('aba-documentos').click();
-  const rotina = janela.getByTestId('rotina-da-empresa').filter({ has: page.locator(`a[href="/interno/rotinas/${rotinaId}"]`) });
-  const botao = rotina.getByRole('button', { name: 'Pedir documento ao cliente' });
-  await expect(botao).toBeVisible();
+  await expect(janela.getByTestId('rotina-da-empresa').first()).toBeVisible();
+  await expect(janela.getByRole('button', { name: /Pedir/ })).toHaveCount(0);
+  await janela.getByTestId('aba-pedir').click();
+  const pedir = janela.getByTestId('pedir-ao-cliente');
+  const rotina = await db.rotinaCompetencia.findUniqueOrThrow({ where: { id: rotinaId }, include: { tipoRotina: true } });
+  const escolherRotina = pedir.getByLabel('Rotina', { exact: true });
+  if (await escolherRotina.count()) await escolherRotina.selectOption(rotinaId);
+  else expect(rotina.tipoRotina.codigo).toBe('SIMPLES_DAS');
+  const botao = pedir.getByRole('button', { name: 'Pedir ao cliente' });
+  await expect(botao).toBeDisabled(); // sem o tipo, não há o que pedir
+  await print(page, '565-pedir-ao-cliente-aba');
   await page.setViewportSize({ width: 360, height: 780 });
-  await botao.scrollIntoViewIfNeeded();
-  expect((await botao.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-  await semRolagemLateral(page, 'janela da empresa 360');
+  for (const alvo of [botao, janela.getByTestId('aba-pedir')]) {
+    await alvo.scrollIntoViewIfNeeded();
+    expect((await alvo.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  }
+  await semRolagemLateral(page, 'pedir ao cliente 360');
   await print(page, '561-pedir-documento-na-janela-celular');
   await page.setViewportSize({ width: 1366, height: 900 });
-  await botao.click();
-  const pedir = page.getByRole('dialog', { name: 'Pedir documento ao cliente' });
   await pedir.getByLabel('Tipo de documento').selectOption({ label: 'Outro documento' });
   await pedir.getByLabel(/^Título/).fill('Pedido pela janela 89');
   await pedir.getByRole('checkbox', { name: /Obrigatório/ }).uncheck();
-  await pedir.getByRole('button', { name: 'Pedir ao cliente' }).click();
-  await expect(pedir).toHaveCount(0);
+  await botao.click();
+  await expect(page.getByText('Pedido enviado ao cliente.')).toBeVisible();
+  await expect(pedir.getByTestId('ja-pedidos')).toContainText('Pedido pela janela 89');
+  await expect(pedir.getByLabel(/^Título/)).toHaveValue(''); // pronto para outro pedido
   await expect(janela).toBeVisible(); // continua na empresa
   expect(await db.solicitacaoDocumento.count({ where: { rotinaCompetenciaId: rotinaId, titulo: 'Pedido pela janela 89', status: 'PENDENTE' } })).toBe(1);
 });

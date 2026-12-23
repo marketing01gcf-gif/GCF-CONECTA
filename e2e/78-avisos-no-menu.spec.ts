@@ -21,6 +21,11 @@ for (const [perfil, email] of [['Fiscal', ANA], ['Supervisor', SUPERVISORA]] as 
     expect(n.atrasadas, 'o seed tem rotinas atrasadas').toBeGreaterThan(0);
     const menu = page.getByTestId('menu-lateral');
     for (const [nome, chaves] of TELAS) {
+      // D529: a Conferência saiu do menu do Fiscal
+      if (perfil === 'Fiscal' && nome === 'Conferência') {
+        await expect(menu.getByRole('link', { name: nome, exact: true })).toHaveCount(0);
+        continue;
+      }
       const total = chaves.reduce((s, c) => s + n[c], 0);
       const bolinha = menu.getByRole('link', { name: nome, exact: true }).getByTestId('atencao-no-menu');
       if (total > 0) await expect(bolinha, nome).toHaveText(total > 99 ? '99+' : String(total));
@@ -52,10 +57,11 @@ test('celular: o contador fica no item da barra de baixo (D523), sem bolinha rep
   await page.goto('/interno/minha-carteira');
   await esperarTela(page);
   const n = await contagem(page);
-  expect(n.conferencia + n.documentos).toBeGreaterThan(0);
+  expect(n.conferencia).toBe(0);
+  expect(n.documentos).toBeGreaterThan(0);
   const barra = page.getByTestId('barra-inferior');
-  if (n.conferencia) await expect(barra.getByTestId('barra-conferencia')).toContainText(String(n.conferencia));
-  if (n.documentos) await expect(barra.getByTestId('barra-analise')).toContainText(String(n.documentos));
+  await expect(barra.getByTestId('barra-conferencia')).toHaveCount(0);
+  await expect(barra.getByTestId('barra-analise')).toContainText(String(n.documentos));
   await expect(barra.getByTestId('ponto-do-menu')).toHaveCount(0);
   await semRolagemLateral(page, 'avisos 360');
   await page.getByTestId('barra-menu').tap();

@@ -40,8 +40,8 @@ test.describe.serial('Configuração da gestão chega ao Fiscal', () => {
     await Promise.all([admin, gestora, f1, f2].map((a) => a.dispose()));
   });
 
-  test('rotinas e tipos de entrega: o Supervisor configura e o Fiscal recebe; a Gestora não grava', async () => {
-    const [sup, gestora, f1] = await Promise.all(['supervisor@gcf.local', 'gestor@gcf.local', 'fiscal1@gcf.local'].map(apiComo));
+  test('rotinas (Supervisor) e tipos de entrega (só o Administrador, D533): o Fiscal recebe; a Gestora não grava', async () => {
+    const [admin, sup, gestora, f1] = await Promise.all(['admin@gcf.local', 'supervisor@gcf.local', 'gestor@gcf.local', 'fiscal1@gcf.local'].map(apiComo));
     const empresa = (await carteira(f1))[0];
     const rotinas = async (api: APIRequestContext) => (await (await api.get(`/api/interno/empresas/${empresa.id}/rotinas`)).json()) as { id: string; diaVencimento: number | null }[];
     const rotina = (await rotinas(sup))[0];
@@ -58,12 +58,13 @@ test.describe.serial('Configuração da gestão chega ao Fiscal', () => {
     const dados = { nome, natureza: 'GUIA', tributacoes: ['SIMPLES_NACIONAL'] };
     expect((await gestora.post('/api/interno/tipos-entrega', { headers: await csrf(gestora), data: dados })).status()).toBe(403);
     expect((await f1.post('/api/interno/tipos-entrega', { headers: await csrf(f1), data: dados })).status()).toBe(403);
-    const t = await sup.post('/api/interno/tipos-entrega', { headers: await csrf(sup), data: dados });
+    expect((await sup.post('/api/interno/tipos-entrega', { headers: await csrf(sup), data: dados })).status()).toBe(403);
+    const t = await admin.post('/api/interno/tipos-entrega', { headers: await csrf(admin), data: dados });
     expect(t.status(), await t.text()).toBe(201);
     const criado = (await t.json()) as { id: string };
     const doFiscal = (await (await f1.get('/api/interno/tipos-entrega')).json()) as { id: string; nome: string }[];
     expect(doFiscal.some((x) => x.nome === nome)).toBe(true);
-    await sup.patch(`/api/interno/tipos-entrega/${criado.id}`, { headers: await csrf(sup), data: { ativo: false } });
-    await Promise.all([sup, gestora, f1].map((a) => a.dispose()));
+    await admin.patch(`/api/interno/tipos-entrega/${criado.id}`, { headers: await csrf(admin), data: { ativo: false } });
+    await Promise.all([admin, sup, gestora, f1].map((a) => a.dispose()));
   });
 });

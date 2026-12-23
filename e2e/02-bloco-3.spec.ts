@@ -69,8 +69,8 @@ test.describe.serial('Bloco 3 — demandas do gestor atual e conferência', () =
     await print(page, '21-admin-importacao-concluida');
   });
 
-  test('conferência: o Administrador descarta com motivo o item sem empresa; a fiscal1 vincula manualmente o da carteira', async ({ page }) => {
-    // D254: linha da importação de demandas sem empresa reconhecida — a Fiscal não vê; era da Gestora e passou ao Administrador (D320)
+  test('conferência: o Administrador descarta com motivo o item sem empresa; a Supervisora vincula manualmente (D529)', async ({ page }) => {
+    // D254: linha da importação de demandas sem empresa reconhecida — era da Gestora e passou ao Administrador (D320)
     await entrar(page, 'admin@gcf.local');
     await page.goto('/interno/conferencia?aba=documentos');
     await expect(page.getByRole('heading', { name: 'Área de conferência' })).toBeVisible();
@@ -87,12 +87,11 @@ test.describe.serial('Bloco 3 — demandas do gestor atual e conferência', () =
     await expect(page.getByText('Empresa não cadastrada no portal (CNPJ 98.765.432/0001-98).')).toHaveCount(0);
 
     await page.context().clearCookies();
-    await entrar(page, 'fiscal1@gcf.local');
+    await entrar(page, 'supervisor@gcf.local');
     await page.goto('/interno/conferencia?aba=documentos');
     await expect(page.getByRole('heading', { name: 'Área de conferência' })).toBeVisible();
     await expect(page.getByText('A rotina ICMS não está configurada para Padaria Pão da Ilha Ltda.')).toBeVisible();
-    await expect(page.getByText(`Empresa não cadastrada no portal (CNPJ ${cnpjNovo}).`)).toHaveCount(0);
-    await print(page, '26-fiscal1-conferencia-pendentes');
+    await print(page, '26-supervisora-conferencia-pendentes');
 
     // Vincular: no gestor atual a demanda da Padaria foi lançada como ICMS, mas é o DAS
     const padaria = page.getByRole('row').filter({ hasText: 'Padaria Pão da Ilha Ltda' });
@@ -100,16 +99,14 @@ test.describe.serial('Bloco 3 — demandas do gestor atual e conferência', () =
     const vinculo = page.getByRole('dialog');
     await expect(vinculo).toContainText('Padaria Pão da Ilha Ltda');
     await vinculo.getByLabel('Rotina').selectOption({ label: 'Simples Nacional / DAS · 11/2026' });
-    await print(page, '27-fiscal1-vincular-item');
+    await print(page, '27-supervisora-vincular-item');
     await vinculo.getByRole('button', { name: 'Vincular' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.getByText('A rotina ICMS não está configurada para Padaria Pão da Ilha Ltda.')).toHaveCount(0);
 
     await page.getByRole('tab', { name: 'Resolvidos' }).click();
     await expect(page.getByRole('row').filter({ hasText: 'Padaria' })).toContainText('Vinculada a Padaria Pão da Ilha Ltda — Simples Nacional / DAS 11/2026');
-    // O item sem empresa descartado pelo Administrador não aparece para a Fiscal (D254)
-    await expect(page.getByRole('row').filter({ hasText: '98.765.432/0001-98' })).toHaveCount(0);
-    await print(page, '28-fiscal1-conferencia-resolvidos');
+    await print(page, '28-supervisora-conferencia-resolvidos');
   });
 
   test('fiscal1: a rotina mostra a situação no gestor atual e o documento', async ({ page }) => {

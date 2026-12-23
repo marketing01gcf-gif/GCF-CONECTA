@@ -90,8 +90,6 @@ describe('D317 — filtro por responsável', () => {
     for (const url of [
       `/api/interno/vencimentos?escopo=escritorio&responsavelId=${ids.bruno}`,
       `/api/interno/visao-geral?competencia=2026-11&responsavelId=${ids.bruno}`,
-      `/api/interno/conferencia?responsavelId=${ids.bruno}`,
-      `/api/interno/guias-importadas?responsavelId=${ids.bruno}`,
       `/api/interno/painel?competencia=2026-11&responsavelId=${ids.bruno}`,
       `/api/interno/empresas?responsavelId=${ids.bruno}`,
     ]) {
@@ -99,6 +97,7 @@ describe('D317 — filtro por responsável', () => {
       expect(texto, url).not.toContain(ids.rBruno);
       expect(texto, url).not.toContain('Item rBruno');
     }
-    expect((await total(`/api/interno/guias-importadas/contagem?responsavelId=${ids.bruno}`, ana)).total).toBe(0);
+    // D529 — a Conferência não é do Fiscal, com ou sem o filtro
+    for (const url of ['conferencia', 'guias-importadas', 'guias-importadas/contagem']) expect((await ana.get(`/api/interno/${url}?responsavelId=${ids.bruno}`)).status, url).toBe(403);
   });
 });

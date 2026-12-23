@@ -45,9 +45,9 @@ describe('D522 — sem divergências; importar só para Administrador e Supervis
     expect(r.naoLidas).toBe(r.itens.length);
   });
 
-  it('importar documentos: Administrador e Supervisor sim; Fiscal e Gestor não', async () => {
-    for (const [perfil, status] of [['ADMIN', 201], ['SUPERVISOR', 201], ['FISCAL', 403], ['GESTOR', 403]] as const)
+  it('importar documentos: só o Administrador (D533)', async () => {
+    for (const [perfil, status] of [['ADMIN', 201], ['SUPERVISOR', 403], ['FISCAL', 403], ['GESTOR', 403]] as const)
       expect((await quem[perfil].post('/api/interno/lotes', { nome: 'Teste' })).status, perfil).toBe(status);
-    expect((await quem.FISCAL.get('/api/interno/lotes')).status).toBe(403);
+    for (const p of ['SUPERVISOR', 'FISCAL'] as const) expect((await quem[p].get('/api/interno/lotes')).status, p).toBe(403);
   });
 });

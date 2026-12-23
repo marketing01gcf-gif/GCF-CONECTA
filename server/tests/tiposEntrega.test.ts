@@ -17,6 +17,7 @@ describe('Tipos de entrega, por tributação', () => {
   let tipos: Record<string, string>;
   let admin: ClienteHttp;
   let supervisora: ClienteHttp;
+  let beatriz: ClienteHttp;
   let gestora: ClienteHttp;
   let ana: ClienteHttp;
   let bruno: ClienteHttp;
@@ -34,14 +35,14 @@ describe('Tipos de entrega, por tributação', () => {
     // Ordem de quem já usa o sistema: os padrões da importação existem antes do cadastro de tipos
     await garantirPadroesIniciais();
     await garantirTiposEntregaIniciais();
-    for (const [chave, nome, perfilInterno] of [['admin', 'Administrador', 'ADMIN'], ['gestora', 'Gestora', 'GESTOR'], ['supervisora', 'Sílvia Supervisora', 'SUPERVISOR'], ['ana', 'Ana Fiscal', 'FISCAL'], ['bruno', 'Bruno Fiscal', 'FISCAL']])
+    for (const [chave, nome, perfilInterno] of [['admin', 'Administrador', 'ADMIN'], ['gestora', 'Gestora', 'GESTOR'], ['supervisora', 'Sílvia Supervisora', 'SUPERVISOR'], ['beatriz', 'Beatriz Administradora', 'ADMIN'], ['ana', 'Ana Fiscal', 'FISCAL'], ['bruno', 'Bruno Fiscal', 'FISCAL']])
       ids[chave] = (await criarUsuario({ email: `${chave}@gcf.test`, nome, tipo: 'INTERNO', perfilInterno })).id;
     empresas.simples = await criarEmpresa({ razaoSocial: 'Empresa Simples', responsavelFiscalId: ids.ana });
     empresas.lucro = await criarEmpresa({ razaoSocial: 'Empresa Presumida', regime: 'LUCRO_PRESUMIDO', responsavelFiscalId: ids.ana });
     empresas.doBruno = await criarEmpresa({ razaoSocial: 'Empresa do Bruno', responsavelFiscalId: ids.bruno });
     const resp = await criarUsuario({ email: 'resp@simples.test', nome: 'Renata' });
     await vincular(resp.id, empresas.simples, 'RESPONSAVEL');
-    [admin, supervisora, gestora, ana, bruno, cliente] = await Promise.all(['admin@gcf.test', 'supervisora@gcf.test', 'gestora@gcf.test', 'ana@gcf.test', 'bruno@gcf.test', 'resp@simples.test'].map((e) => logar(e)));
+    [admin, beatriz, supervisora, gestora, ana, bruno, cliente] = await Promise.all(['admin@gcf.test', 'beatriz@gcf.test', 'supervisora@gcf.test', 'gestora@gcf.test', 'ana@gcf.test', 'bruno@gcf.test', 'resp@simples.test'].map((e) => logar(e)));
 
     const rotina = Object.fromEntries((await prisma.tipoRotina.findMany()).map((t) => [t.codigo, t.id]));
     await admin.post('/api/interno/rotinas-empresa/lote', { tipoRotinaId: rotina.SIMPLES_DAS, empresaIds: [empresas.simples.id, empresas.doBruno.id] });
@@ -90,10 +91,10 @@ describe('Tipos de entrega, por tributação', () => {
 
   // ─────────── Quem edita o cadastro ───────────
 
-  it('toda a equipe lê a lista; só o Administrador e o Supervisor editam; o cliente não chega nela', async () => {
+  it('toda a equipe lê a lista; só o Administrador edita (D533); o cliente não chega nela', async () => {
     const corpo = { nome: 'Guia de teste', natureza: 'GUIA', tributacoes: ['MEI'] };
     for (const quem of [admin, supervisora, gestora, ana]) expect((await quem.get('/api/interno/tipos-entrega')).body).toHaveLength(21);
-    for (const quem of [gestora, ana]) {
+    for (const quem of [supervisora, gestora, ana]) {
       expect((await quem.post('/api/interno/tipos-entrega', corpo)).status).toBe(403);
       expect((await quem.patch(`/api/interno/tipos-entrega/${tipos.Guia}`, { nome: 'Outra' })).status).toBe(403);
     }
@@ -103,7 +104,7 @@ describe('Tipos de entrega, por tributação', () => {
   });
 
   it('criar e alterar deixa registro de quem fez; nome repetido é recusado, com ou sem acento e maiúscula', async () => {
-    const criado = await supervisora.post('/api/interno/tipos-entrega', { nome: 'Guia INSS', natureza: 'GUIA', tributacoes: ['LUCRO_REAL', 'LUCRO_PRESUMIDO'] });
+    const criado = await beatriz.post('/api/interno/tipos-entrega', { nome: 'Guia INSS', natureza: 'GUIA', tributacoes: ['LUCRO_REAL', 'LUCRO_PRESUMIDO'] });
     expect(criado.status).toBe(201);
     // Guardado na ordem das tributações, e o tipo novo entra depois dos que já existiam, antes dos gerais
     expect(criado.body).toMatchObject({ nome: 'Guia INSS', natureza: 'GUIA', ativo: true });
@@ -112,7 +113,7 @@ describe('Tipos de entrega, por tributação', () => {
     expect(alterado.body).toMatchObject({ nome: 'Guia INSS', tributacoes: ['LUCRO_REAL'] });
     expect(await nomes('LUCRO_PRESUMIDO')).not.toContain('Guia INSS');
     const logs = await prisma.auditLog.findMany({ where: { entidade: 'TipoDocumentoEntrega', entidadeId: criado.body.id }, orderBy: { criadoEm: 'asc' } });
-    expect(logs.map((l) => [l.acao, l.usuarioId])).toEqual([['tipo_entrega.criado', ids.supervisora], ['tipo_entrega.atualizado', ids.admin]]);
+    expect(logs.map((l) => [l.acao, l.usuarioId])).toEqual([['tipo_entrega.criado', ids.beatriz], ['tipo_entrega.atualizado', ids.admin]]);
     expect(logs[1].antes).toContain('LUCRO_PRESUMIDO');
 
     for (const nome of ['guia inss', 'Comprovante de Declaracao']) expect((await admin.post('/api/interno/tipos-entrega', { nome, natureza: 'GUIA', tributacoes: ['MEI'] })).status).toBe(409);
@@ -122,7 +123,7 @@ describe('Tipos de entrega, por tributação', () => {
 
   it('nenhuma tributação fica sem tipo para publicar, nem com duas pessoas inativando ao mesmo tempo', async () => {
     const inativar = (quem: ClienteHttp, nome: string) => quem.patch(`/api/interno/tipos-entrega/${tipos[nome]}`, { ativo: false });
-    const juntas = await Promise.all([inativar(admin, 'Guia'), inativar(supervisora, 'Outro documento')]);
+    const juntas = await Promise.all([inativar(admin, 'Guia'), inativar(beatriz, 'Outro documento')]);
     expect(juntas.map((r) => r.status).sort()).toEqual([200, 422]);
     expect(juntas.find((r) => r.status === 422)!.body).toMatchObject({ codigo: 'TRIBUTACAO_SEM_TIPO', erro: expect.stringContaining('MEI') });
     expect(await nomes('MEI')).toHaveLength(1);
@@ -130,7 +131,7 @@ describe('Tipos de entrega, por tributação', () => {
   });
 
   it('reiniciar o servidor não recria nem desfaz o que foi mudado na tela', async () => {
-    await supervisora.patch(`/api/interno/tipos-entrega/${tipos['Guia CSLL']}`, { nome: 'Guia CSLL trimestral', ativo: false });
+    await beatriz.patch(`/api/interno/tipos-entrega/${tipos['Guia CSLL']}`, { nome: 'Guia CSLL trimestral', ativo: false });
     await garantirTiposEntregaIniciais();
     expect(await prisma.tipoDocumentoEntrega.count()).toBe(22);
     expect(await prisma.tipoDocumentoEntrega.findUnique({ where: { id: tipos['Guia CSLL'] } })).toMatchObject({ nome: 'Guia CSLL trimestral', ativo: false });
@@ -198,17 +199,17 @@ describe('Tipos de entrega, por tributação', () => {
 
   it('renomear ou inativar o tipo não muda o que já foi enviado', async () => {
     const id = tipos.Extrato;
-    await supervisora.patch(`/api/interno/tipos-entrega/${id}`, { nome: 'Extrato do PGDAS' });
+    await beatriz.patch(`/api/interno/tipos-entrega/${id}`, { nome: 'Extrato do PGDAS' });
     expect(await entrega('Extrato de novembro')).toMatchObject({ tipoEntregaId: id, tipoNome: 'Extrato' });
     await publicar(ana, ids.das, { tipoEntregaId: id, titulo: 'Extrato depois da mudança' });
     expect((await entrega('Extrato depois da mudança')).tipoNome).toBe('Extrato do PGDAS');
 
-    await supervisora.patch(`/api/interno/tipos-entrega/${id}`, { ativo: false });
+    await beatriz.patch(`/api/interno/tipos-entrega/${id}`, { ativo: false });
     const r = await publicar(ana, ids.das, { tipoEntregaId: id, titulo: 'Extrato inativo' });
     expect(r.body).toMatchObject({ codigo: 'TIPO_NAO_OFERECIDO' });
     const doCliente = (await cliente.get(`/api/cliente/empresas/${empresas.simples.id}/rotinas/${ids.das}`)).body.entregas as { titulo: string; tipoNome: string }[];
     expect(doCliente.find((e) => e.titulo === 'Extrato de novembro')!.tipoNome).toBe('Extrato');
-    await supervisora.patch(`/api/interno/tipos-entrega/${id}`, { nome: 'Extrato', ativo: true });
+    await beatriz.patch(`/api/interno/tipos-entrega/${id}`, { nome: 'Extrato', ativo: true });
   });
 
   it('na revisão da entrega pronta, trocar o tipo troca a natureza e o nome; sem trocar, nada muda', async () => {
@@ -242,9 +243,9 @@ describe('Tipos de entrega, por tributação', () => {
       return prisma.entrega.findUniqueOrThrow({ where: { id: r.body.resultados[0].entregaId } });
     };
     expect(await importar(12345)).toMatchObject({ tipo: 'GUIA', tipoEntregaId: tipos['Guia DAS'], tipoNome: 'Guia DAS', titulo: 'DAS 11/2026' });
-    await supervisora.patch(`/api/interno/tipos-entrega/${tipos['Guia DAS']}`, { ativo: false });
+    await beatriz.patch(`/api/interno/tipos-entrega/${tipos['Guia DAS']}`, { ativo: false });
     expect(await importar(23456)).toMatchObject({ tipo: 'GUIA', tipoEntregaId: null, tipoNome: null, titulo: 'DAS 11/2026' });
-    await supervisora.patch(`/api/interno/tipos-entrega/${tipos['Guia DAS']}`, { ativo: true });
+    await beatriz.patch(`/api/interno/tipos-entrega/${tipos['Guia DAS']}`, { ativo: true });
 
     // O padrão aceita o tipo do cadastro, e a natureza acompanha
     const { SN_DAS } = await padroes();
@@ -259,7 +260,7 @@ describe('Tipos de entrega, por tributação', () => {
     const lote = (await admin.post('/api/interno/lotes', {})).body;
     const r = await admin.upload(`/api/interno/lotes/${lote.id}/arquivos`, { nome: 'documento sem padrão.pdf', conteudo: pdfDemo('Guia sem padrão de nome', ['Documento sintético']) });
     const { itemId } = r.body.resultados[0];
-    const opcoes = (await ana.get(`/api/interno/conferencia/opcoes-vinculo?empresaId=${empresas.lucro.id}&competencia=2026-11`)).body as { id: string; tributacao: string }[];
+    const opcoes = (await admin.get(`/api/interno/conferencia/opcoes-vinculo?empresaId=${empresas.lucro.id}&competencia=2026-11`)).body as { id: string; tributacao: string }[];
     expect(Object.fromEntries(opcoes.map((o) => [o.id, o.tributacao]))).toEqual({ [ids.icms]: 'LUCRO_PRESUMIDO', [ids.parcelaLucro]: 'PARCELAMENTO' });
     const vincularNaRotina = (nome: string) => admin.post(`/api/interno/conferencia/${itemId}/vincular`, { rotinaCompetenciaId: ids.icms, tipoEntregaId: tipos[nome] });
     expect((await vincularNaRotina('Guia DAS')).body.codigo).toBe('TIPO_NAO_OFERECIDO');

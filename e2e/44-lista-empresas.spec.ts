@@ -230,7 +230,7 @@ test.describe('Visual azul (D326, D327 e D329)', () => {
     });
     await varrer(FISCAL, async (p) => {
       const r = await primeiraRotina(p);
-      return ['/interno/minha-carteira', '/interno/painel?competencia=2026-11', `/interno/rotinas/${r.id}`, '/interno/empresas', '/interno/documentos', '/interno/conferencia', '/interno/calendario', '/notificacoes'];
+      return ['/interno/minha-carteira', '/interno/painel?competencia=2026-11', `/interno/rotinas/${r.id}`, '/interno/empresas', '/interno/documentos', '/interno/calendario', '/notificacoes'];
     });
     await varrer('responsavel@alfa.local', async (p) => {
       const me = (await (await p.request.get('/api/auth/me')).json()) as { empresas: { id: string; razaoSocial: string }[] };

@@ -117,13 +117,13 @@ describe('D355 — números de atalho contam todas as competências', () => {
     const menu = async (quem: ClienteHttp) => (await quem.get('/api/interno/pendencias-menu')).body;
     await criarUsuario({ email: 'supervisora@gcf.test', nome: 'Supervisora', tipo: 'INTERNO', perfilInterno: 'SUPERVISOR' });
     const supervisora = await logar('supervisora@gcf.test');
-    expect(await menu(ana)).toEqual({ atrasadas: 2, guiasVencidas: 0, comprovantes: 0, conferencia: 2, documentos: 0, acessos: 0 });
+    expect(await menu(ana)).toEqual({ atrasadas: 2, guiasVencidas: 0, comprovantes: 0, conferencia: 0, documentos: 0, acessos: 0 });
     expect(await menu(bruno)).toEqual({ atrasadas: 0, guiasVencidas: 0, comprovantes: 0, conferencia: 0, documentos: 0, acessos: 0 });
     expect(await menu(supervisora)).toMatchObject({ atrasadas: 2, conferencia: 2 });
     expect(await menu(gestor)).toEqual({ atrasadas: 0, guiasVencidas: 0, comprovantes: 0, conferencia: 0, documentos: 0, acessos: 0 });
     // Os mesmos números das telas
     expect((await painel(ana, 'competencia=todas&faixa=ATRASADAS')).total).toBe(2);
-    expect((await ana.get('/api/interno/conferencia')).body.total + (await ana.get('/api/interno/guias-importadas/contagem')).body.total).toBe(2);
+    expect((await supervisora.get('/api/interno/conferencia')).body.total + (await supervisora.get('/api/interno/guias-importadas/contagem')).body.total).toBe(2);
     // Pedido de acesso de cliente: só quem aprova
     const cliente = await criarUsuario({ email: 'pede@cliente.test' });
     const { id: empresaId, cnpj } = await prisma.empresa.findFirstOrThrow();

@@ -12,7 +12,7 @@ const rotuloTributacoes = (t: TipoDocumentoEntrega) =>
     ? ['Todas as tributações', ...t.tributacoes.filter((x) => !(REGIMES as readonly string[]).includes(x)).map((x) => ROTULO_TRIBUTACAO_ENTREGA[x])].join(' · ')
     : t.tributacoes.map((x) => ROTULO_TRIBUTACAO_ENTREGA[x]).join(' · ');
 
-/** Tipos de entrega (D506): o que a equipe envia ao cliente, por tributação. Administrador e Supervisor. */
+/** Tipos de entrega (D506): o que a equipe envia ao cliente, por tributação. Só o Administrador (D533). */
 export function TiposEntrega() {
   const { data, isLoading, error, refetch } = useTiposEntrega();
   const [tributacao, setTributacao] = useState<TributacaoEntrega | ''>('');

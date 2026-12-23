@@ -19,7 +19,8 @@ type ItemFila = {
   titulo: string;
   ultimoEnvioEm: string;
   motivoComplemento: string | null;
-  empresa: { id: string; numero: string | null; razaoSocial: string };
+  tipoDocumento: string | null;
+  empresa: { id: string; numero: string | null; razaoSocial: string; grupo: { numero: number | null; nome: string } | null };
   arquivos: { id: string; substituido: boolean }[];
 };
 type Tributacao = {
@@ -90,6 +91,28 @@ describe('Análise de documentos (D340): o que a tela nova lê da API', () => {
       await prisma.solicitacaoDocumento.update({ where: { id: (await extratos(empresaId)).id }, data: { ultimoEnvioEm: new Date(agora - dias * DIA) } });
     }
     gestora = await logar('gestora@gcf.test');
+  });
+
+  it('D530 — por empresa: a página conta empresas, na ordem de quem espera há mais tempo, com o tipo e o grupo', async () => {
+    const grupo = await prisma.grupoEmpresarial.create({ data: { nome: 'Grupo da Alfa', numero: 54 } });
+    await prisma.empresa.update({ where: { id: ids.alfa }, data: { grupoId: grupo.id } });
+    const fila = async (quem: ClienteHttp, q = '') => (await quem.get(`/api/interno/documentos/fila?porEmpresa=true${q}`)).body as { itens: ItemFila[]; total: number; totalEmpresas: number };
+    const nomes = (r: { itens: ItemFila[] }) => [...new Set(r.itens.map((i) => i.empresa.razaoSocial))];
+    const tudo = await fila(admin);
+    expect(nomes(tudo)).toEqual(['Empresa Gama', 'Empresa Beta', 'Empresa Alfa']);
+    expect(tudo).toMatchObject({ total: tudo.itens.length, totalEmpresas: 3 });
+    // Uma empresa por página: vem com todos os documentos dela, e nenhum documento some nem se repete
+    const paginas = await Promise.all([1, 2, 3, 4].map((p) => fila(admin, `&porPagina=1&pagina=${p}`)));
+    expect(paginas.map(nomes)).toEqual([['Empresa Gama'], ['Empresa Beta'], ['Empresa Alfa'], []]);
+    expect(paginas.flatMap((p) => p.itens.map((i) => i.id))).toEqual(tudo.itens.map((i) => i.id));
+    const alfa = tudo.itens.find((i) => i.empresa.id === ids.alfa)!;
+    expect(alfa.empresa.grupo).toMatchObject({ numero: 54, nome: 'Grupo da Alfa' });
+    expect(alfa.tipoDocumento).toBe('Extratos bancários');
+    expect(tudo.itens[0].empresa.grupo).toBeNull();
+    // O Fiscal só recebe a carteira dele, também na contagem de empresas
+    const daAna = await fila(ana);
+    expect(nomes(daAna)).toEqual(['Empresa Gama', 'Empresa Alfa']);
+    expect(daAna.totalEmpresas).toBe(2);
   });
 
   it('fila: quem espera há mais tempo primeiro, com o número da empresa, o motivo do complemento e a versão nova', async () => {

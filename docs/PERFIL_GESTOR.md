@@ -2,9 +2,9 @@
 
 Este documento nasceu em 15/12/2026 só com o perfil do Gestor (D319–D325) e, desde 18/12/2026, traz os quatro perfis da equipe (D600–D605, pedido do T.I.). As decisões estão em [`DECISOES.md`](../DECISOES.md).
 
-- **Administrador:** acesso a tudo. Só ele cadastra, edita, importa e distribui empresas e grupos.
+- **Administrador:** acesso a tudo. Só ele cadastra, edita e importa empresas e grupos.
 - **Gestor:** **só leitura em tudo.** Acompanha o escritório inteiro e não grava nada.
-- **Supervisor do fiscal** (novo): faz o trabalho do Fiscal em **todas** as carteiras, configura as rotinas das empresas, cadastra os tipos de entrega, vê a Gestão do escritório e adiciona usuários do perfil Fiscal.
+- **Supervisor do fiscal** (novo): faz o trabalho do Fiscal em **todas** as carteiras, configura as rotinas das empresas, distribui as empresas entre os fiscais (D533), vê a Gestão do escritório e adiciona usuários do perfil Fiscal.
 - **Fiscal:** o trabalho dele, só na **própria carteira**. Não mexe em cadastros nem em configurações.
 
 A regra vale na tela (o botão some) **e** na API (403). Recurso de outra carteira, para o Fiscal, é 404.
@@ -24,14 +24,15 @@ A regra vale na tela (o botão some) **e** na API (403). Recurso de outra cartei
 | Empresas e ficha | cadastra e edita | consulta | consulta | consulta, própria carteira |
 | Ficha › Rotinas e documentos exigidos | configura | consulta | **configura** (D602) | consulta |
 | Grupos | cadastra e edita | consulta | consulta | consulta, com empresa dele |
-| Importar › Documentos | sim | não | sim | não (D522) |
+| Importar › Documentos | sim | não | não (D533) | não (D522) |
+| Distribuição (D533) | sim, pelo endereço | não | **distribui** | não |
 | Importar › Demandas, Sem movimento e Empresas | sim | não | não | não |
 | Indicadores | sim | consulta | sim | não |
 | Documentos por tributação (na Gestão, D358) | consulta | consulta | consulta | não |
 | Usuários | qualquer perfil | consulta | vê, e adiciona só Fiscal (D603) | não |
 | Acessos de clientes | aprova e revoga | consulta | não | não (vê quem acessa na ficha) |
 | Auditoria | sim | consulta | não | não |
-| Tipos de entrega, por tributação (D506) | cadastra | não | cadastra | não |
+| Tipos de entrega, por tributação (D506) | cadastra | não | não (D533) | não |
 | Rotinas (catálogo), Tipos de documento, Competências, Configurações, Feriados, Saúde, "Em breve" | sim | não | não | não |
 
 Pela URL, uma tela que não é do perfil mostra **"Você não tem acesso a esta tela"**, com o caminho de volta: a Gestão ou, para o Fiscal, Minhas atividades (D604).
@@ -48,13 +49,13 @@ Pela URL, uma tela que não é do perfil mostra **"Você não tem acesso a esta 
 | Pedir documento, aceitar, pedir complemento | sim | não | sim | própria carteira |
 | Vincular, descartar e reprocessar na Conferência | sim | não | sim | própria carteira |
 | Conferir ou recusar pagamento | sim | não | sim | própria carteira |
-| Continuar o lote de documentos de outra pessoa | sim | não | sim | não |
+| Continuar o lote de documentos de outra pessoa | sim | não | não (D533) | não |
 | Abrir e baixar arquivos | sim | sim | sim | própria carteira |
 | Criar, alterar e desativar as rotinas e os documentos exigidos de uma empresa | sim | não | sim | não |
-| Criar, renomear e inativar os tipos de entrega (D506) | sim | não | sim | não |
+| Criar, renomear e inativar os tipos de entrega (D506) | sim | não | não (D533) | não |
 | Cadastrar, editar, inativar e importar empresa; "Aplicar nas rotinas abertas" | sim | não | não | não |
 | Cadastrar e editar grupo; campo "Grupo" da empresa (D354) | sim | não | não | não |
-| Distribuir carteiras: responsável da empresa, do grupo e da rotina aberta | sim | não | não | não |
+| Distribuir carteiras: responsável da empresa, do grupo e da rotina aberta | sim | não | sim (D533); só o Administrador divide um grupo | não |
 | Abrir competência; importar demandas e "sem movimento" | sim | não | não | não |
 | Adicionar usuário da equipe | qualquer perfil | não | só Fiscal | não |
 | Mudar perfil, bloquear, revogar, remover MFA e redefinir senha de outra pessoa | sim | não | não | não |
@@ -98,7 +99,7 @@ As permissões ficam no código (`server/src/modules/acesso/capacidades.ts`), n�
 |---|---|
 | Administrador | todas |
 | Gestor | `interno.acessar`, `painel.visualizar`, `empresa.visualizar`, `calendario.visualizar`, `arquivo.baixar`, `carteira.visualizarTudo`, `vinculo.visualizar`, `usuario.visualizar`, `indicadores.visualizar`, `aviso.escritorio`, `auditoria.visualizar` |
-| Supervisor | as do Fiscal, mais `carteira.visualizarTudo`, `empresa.configurarRotinas`, `usuario.visualizar`, `usuario.criarFiscal`, `indicadores.visualizar`, `aviso.escritorio`, `apuracao.desfazer` |
+| Supervisor | as do Fiscal, mais `carteira.redistribuir` (D533), `carteira.visualizarTudo`, `empresa.configurarRotinas`, `usuario.visualizar`, `usuario.criarFiscal`, `indicadores.visualizar`, `aviso.escritorio`, `apuracao.desfazer` |
 | Fiscal | `interno.acessar`, `painel.visualizar`, `empresa.visualizar`, `calendario.visualizar`, `arquivo.baixar`, `rotina.alterarStatus`, `rotina.reabrir`, `rotina.observar`, `documento.analisar`, `documento.solicitar`, `entrega.publicar`, `entrega.cancelar`, `conferencia.operar`, `pagamento.conferir`, `apuracao.marcar` |
 
 Permissões novas: `usuario.criarFiscal` (adicionar usuário, só do perfil Fiscal) e `aviso.escritorio` (receber os avisos consolidados; antes eles seguiam a permissão de distribuir carteiras, que a Gestora perdeu).
