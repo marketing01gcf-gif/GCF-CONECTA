@@ -143,7 +143,7 @@ export function SolicitacoesRotina({
   );
 }
 
-function ModalNovaSolicitacao({ rotinaId, aoFechar }: { rotinaId: string; aoFechar: () => void }) {
+export function ModalNovaSolicitacao({ rotinaId, aoFechar }: { rotinaId: string; aoFechar: () => void }) {
   const tipos = useTiposDocumento();
   const [f, setF] = useState({ tipoDocumentoId: '', titulo: '', instrucoes: '', obrigatorio: true, prazo: '' });
   const qc = useQueryClient();

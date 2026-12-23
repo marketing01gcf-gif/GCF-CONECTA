@@ -133,9 +133,11 @@ test.describe.serial('Documentos que a equipe envia, por tributação', () => {
     await entrar(page, ANA);
     const janela = await abrirPublicar(page, rotinas.dasJaEntregue);
     const vencimento = janela.getByLabel('Vencimento');
-    await expect(vencimento).toHaveValue(/^2026-/); // "Guia DAS": a data da rotina
+    // "Guia DAS" de 10/2026: a data da rotina já passou, então a tela pede a da guia (D527)
+    await expect(vencimento).toHaveValue('');
+    await expect(vencimento).toHaveAttribute('required', '');
     await tipo(janela).selectOption({ label: 'Extrato' });
-    await expect(vencimento).toHaveValue(''); // extrato não vence
+    await expect(vencimento).not.toHaveAttribute('required'); // extrato não vence
     await expect(janela.getByText(/Substituir a guia anterior/)).toHaveCount(0); // só uma guia substitui outra
     await janela.getByLabel('Título').fill('Extrato do Simples (roteiro 71)');
     await janela.getByRole('button', { name: 'Publicar para o cliente' }).click();

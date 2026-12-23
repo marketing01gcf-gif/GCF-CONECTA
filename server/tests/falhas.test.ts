@@ -42,7 +42,7 @@ describe('Bloco 9 — falhas e concorrência', () => {
   });
 
   const publicar = (conteudo: Buffer, extra: Record<string, string> = {}) =>
-    ana.upload(`/api/interno/rotinas/${ids.rotina}/entregas`, { nome: 'DAS 10-2026.pdf', conteudo }, { tipo: 'GUIA', titulo: 'DAS 10/2026', valorCentavos: '12345', vencimento: '2026-11-20', ...extra });
+    ana.upload(`/api/interno/rotinas/${ids.rotina}/entregas`, { nome: 'DAS 10-2026.pdf', conteudo }, { tipo: 'GUIA', titulo: 'DAS 10/2026', valorCentavos: '12345', vencimento: '2026-12-20', ...extra });
 
   it('publicar a mesma guia duas vezes ao mesmo tempo (duplo clique) cria uma só entrega', async () => {
     const antes = await prisma.entrega.count({ where: { rotinaCompetenciaId: ids.rotina } });

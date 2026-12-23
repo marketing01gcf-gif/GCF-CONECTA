@@ -211,6 +211,9 @@ rotasRotinasInterno.patch('/rotinas/:id/documentos-previstos', requireCap('entre
 });
 
 // ─────────── Entregas ───────────
+/** D528 — por que publicar uma guia que já venceu (só o Supervisor e o Administrador) */
+const zJustificativaVencida = z.string().trim().min(5).max(500).optional();
+
 rotasRotinasInterno.post('/rotinas/:id/entregas', requireCap('entrega.publicar'), receberVariosArquivos, async (req, res) => {
   const d = validar(
     z.object({
@@ -222,12 +225,13 @@ rotasRotinasInterno.post('/rotinas/:id/entregas', requireCap('entrega.publicar')
       observacao: zTextoOpcional(1000),
       prontaParaEnvio: zBoolQuery,
       substituiEntregaId: zId.optional().nullable().transform((v) => v || null),
+      justificativa: zJustificativaVencida,
     }),
     req.body,
   );
   const arquivos = ((req.files as Express.Multer.File[] | undefined) ?? []).map(validarArquivo);
-  const { prontaParaEnvio, ...dados } = d;
-  const e = await entregas.publicarEntrega(req, String(req.params.id), dados, arquivos, { prontaParaEnvio });
+  const { prontaParaEnvio, justificativa, ...dados } = d;
+  const e = await entregas.publicarEntrega(req, String(req.params.id), dados, arquivos, { prontaParaEnvio, justificativa });
   res.status(201).json(e);
 });
 
@@ -267,14 +271,15 @@ rotasRotinasInterno.post('/entregas/disponibilizar', requireCap('entrega.publica
 });
 
 rotasRotinasInterno.post('/entregas/:id/disponibilizar', requireCap('entrega.publicar'), async (req, res) => {
-  const d = validar(z.object({ confirmarSugestao: z.boolean().optional() }), req.body ?? {});
+  const d = validar(z.object({ confirmarSugestao: z.boolean().optional(), justificativa: zJustificativaVencida }), req.body ?? {});
   // D252: entrega inexistente ou de outra carteira → 404 (antes de qualquer regra da entrega)
   const alvo = await prisma.entrega.findUnique({ where: { id: String(req.params.id) }, select: { rotinaCompetenciaId: true } });
   if (!alvo) throw erro.naoEncontrado('Entrega não encontrada.');
   await execucao.carregarRotinaInterna(req, alvo.rotinaCompetenciaId);
-  const r = await entregas.disponibilizarEntregas(req, { entregaIds: [String(req.params.id)] }, { confirmarSugestoes: d.confirmarSugestao });
+  const r = await entregas.disponibilizarEntregas(req, { entregaIds: [String(req.params.id)] }, { confirmarSugestoes: d.confirmarSugestao, justificativa: d.justificativa });
   // D345 — substituir uma guia paga: 409, com o motivo
   if (r.disponibilizadas === 0 && r.ignoradas[0]?.codigo === 'GUIA_COM_PAGAMENTO') throw erro.conflito(r.ignoradas[0].motivo, 'GUIA_COM_PAGAMENTO');
+  if (r.disponibilizadas === 0 && r.ignoradas[0]?.codigo === 'NOVO_VENCIMENTO') throw erro.regra(r.ignoradas[0].motivo, 'NOVO_VENCIMENTO');
   if (r.disponibilizadas === 0) throw erro.regra(r.ignoradas[0]?.motivo ?? 'Não foi possível disponibilizar a entrega.', 'NAO_DISPONIBILIZADA');
   res.json(r);
 });
