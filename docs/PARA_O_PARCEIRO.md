@@ -2,6 +2,16 @@
 
 Escrito em 28/12/2026. Seu último envio foi em 22/12, com as decisões até a **D526**. Este arquivo conta o que entrou depois, da **D527 à D548**. O texto completo de cada decisão está em [`DECISOES.md`](../DECISOES.md).
 
+## Aviso para 29/12: evite mexer nestes arquivos
+
+Amanhã, 29/12, o T.I. mexe na janela da empresa da equipe (abas Linha do tempo, Documentos, Pedir ao cliente e Rotina) e acaba com a página completa da rotina. Para não dar conflito, não mexa nestes arquivos nesse dia:
+
+- **Em `web/src/components/`:** `janelaDaEmpresa.tsx`, `checklistEmpresas.tsx`, `dadosDaRotina.tsx`, `documentosDaApuracao.tsx`, `janelasDaRotina.tsx`, `entregas.tsx`, `guiasVencidas.tsx` e `pagamentos.tsx`.
+- **Em `web/src/pages/interno/`:** `RotinaExecucao.tsx` (a página completa), `RotinaNaJanela.tsx`, `MinhaCarteira.tsx` e `documentos/SolicitacoesRotina.tsx`.
+- **Também:** `web/src/App.tsx` (os endereços das telas) e `shared/checklistEmpresa.ts`.
+
+O `documentosDaApuracao.tsx` e o `pagamentos.tsx` também aparecem nas telas do cliente. Se precisar mexer num deles amanhã, combine antes com o T.I.
+
 ## 1. Atualizar o seu computador
 
 O banco mudou: são 3 migrations novas, e elas só acrescentam colunas. Nenhum pacote novo para instalar.
@@ -45,15 +55,16 @@ Depois de atualizar, o passo "Enviar arquivos do cliente para a plataforma" que 
 
 | Quem | Parte |
 |---|---|
-| T.I. | Telas da equipe e servidor |
-| Você | Telas do cliente, mobile e aplicativo |
+| T.I. | Telas da equipe, também no celular, e servidor |
+| Você | Telas do cliente, também no celular, e aplicativo |
 
 Esta é a divisão que vale. O [`DIVISAO.md`](DIVISAO.md) ainda fala em três pessoas.
 
+- **Telas da equipe:** você também pode mexer quando precisar. Antes de começar, avise o T.I. qual tela é.
 - **Rotas `/api/cliente`:** ficam no servidor, com o T.I. Precisou de um campo novo, peça. Se o formato de uma resposta mudar, ele avisa você.
 - **Peças usadas pelos dois lados** (`shared/`, `web/src/components/ui.tsx`, `arquivos.tsx`, `pagamentos.tsx`, cores): combinem antes de mudar.
 - **Banco:** uma pessoa por vez cria migration, e sempre só acrescentando.
-- **Git:** um ramo por item e um pull request para a `main`. Quem junta é o T.I. Não envie direto para a `main`, mesmo que o `CLAUDE.md` ainda diga isso.
+- **Git:** tudo por ramo e pull request, um ramo por item. Quem juntar na `main` avisa o outro. Não envie direto para a `main`, mesmo que o `CLAUDE.md` ainda diga isso.
 - **E-mail:** o repositório é público. Use o e-mail anônimo nos commits e deixe marcada, no GitHub, a opção "Keep my email addresses private" (Settings → Emails). Ela também vale para o pull request juntado pelo site.
 
 **Números livres para você:** decisões a partir da **D413**. O último roteiro e2e é o 96, e o último print, o 594.
