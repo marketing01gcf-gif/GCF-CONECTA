@@ -672,6 +672,10 @@ model ChecklistEmpresa {
   feitoEm       DateTime    @default(now())
   feitoPorId    String?
   feitoPor      Usuario?    @relation(fields: [feitoPorId], references: [id], onDelete: SetNull)
+  /// D544 — só no passo ENVIAR_ARQUIVOS: o que foi conferido em cada rotina (JSON, com o CNPJ mascarado). Sem isto, a marca não vale
+  conferencia   String?
+  /// D544 — só no passo ENVIAR_ARQUIVOS: por que concluir quando o sistema não conseguiu ler o CNPJ ou o mês
+  justificativa String?
 
   @@unique([empresaId, competenciaId, etapa])
   @@index([competenciaId])

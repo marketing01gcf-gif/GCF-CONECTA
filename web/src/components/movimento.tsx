@@ -87,6 +87,33 @@ export function CartaoMovimentoRotina({ rotinaId, movimento, podeAlterar, aoAlte
   );
 }
 
+/** D546 — na aba Rotina da janela da empresa: só a situação e o botão. Vale para a empresa no mês inteiro. */
+export function MovimentoDoMes({ rotinaId, movimento: m, podeAlterar }: { rotinaId: string; movimento: MovimentoCompetenciaInfo; podeAlterar: boolean }) {
+  const [modal, setModal] = useState(false);
+  const semMovimento = m.semMovimento === true;
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 px-1" data-testid="movimento-do-mes">
+      <p className="min-w-0 flex-1 basis-56 text-sm text-texto-secundario">
+        {semMovimento ? (
+          <>
+            <Badge cor="ambar">Sem movimento neste mês</Badge> {m.alteradoPor ?? (m.origem && ROTULO_ORIGEM[m.origem])}
+            {m.motivo && `: ${m.motivo}`}
+          </>
+        ) : (
+          'A empresa não teve movimento no mês?'
+        )}
+        {m.alerta && <span className="block text-atencao">Sem movimento há {textoSequencia(m.alerta)}.</span>}
+      </p>
+      {podeAlterar && (
+        <Botao tamanho="sm" variante="secundario" className="min-h-11 sm:min-h-8" onClick={() => setModal(true)} data-testid={semMovimento ? 'desmarcar-sem-movimento' : 'marcar-sem-movimento'}>
+          {semMovimento ? 'Desmarcar (teve movimento)' : 'Sem movimento neste mês'}
+        </Botao>
+      )}
+      {modal && <ModalMovimento rotinaId={rotinaId} semMovimento={!semMovimento} competencia={m.competencia} aoFechar={() => setModal(false)} aoConcluir={() => undefined} />}
+    </div>
+  );
+}
+
 function ModalMovimento({ rotinaId, semMovimento, competencia, aoFechar, aoConcluir }: { rotinaId: string; semMovimento: boolean; competencia: string; aoFechar: () => void; aoConcluir: () => void }) {
   const [motivo, setMotivo] = useState('');
   const qc = useQueryClient();

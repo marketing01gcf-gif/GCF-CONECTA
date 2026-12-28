@@ -268,3 +268,31 @@ export function ModalPublicar({
 }
 
 const ROTULO_LIDO: Record<string, string> = { GUIA: 'uma guia', RECIBO: 'um recibo', EXTRATO: 'um extrato', DECLARACAO: 'uma declaração' };
+
+/** Cancelar uma entrega, com motivo: na página da rotina e na aba Documentos da janela da empresa (D546). */
+export function ModalCancelarEntrega({ entregaId, guiaSubstituida, aoFechar, aoConcluir }: { entregaId: string; guiaSubstituida: string | null; aoFechar: () => void; aoConcluir: () => void }) {
+  const [motivo, setMotivo] = useState('');
+  const m = useMutation({
+    mutationFn: () => api.post(`/interno/entregas/${entregaId}/cancelar`, { motivo }),
+    onSuccess: () => {
+      aoConcluir();
+      aoFechar();
+    },
+    // D346 — a guia ganhou pagamento enquanto o modal estava aberto: a tela recarrega para mostrar o bloqueio
+    onError: () => aoConcluir(),
+  });
+  return (
+    <Modal aberto aoFechar={aoFechar} titulo="Cancelar entrega" rodape={<><Botao variante="secundario" onClick={aoFechar}>Voltar</Botao><Botao variante="perigo" carregando={m.isPending} disabled={motivo.trim().length < 5} onClick={() => m.mutate()}>Cancelar entrega</Botao></>}>
+      <div className="space-y-3">
+        {m.error && <Alerta tipo="erro">{mensagemErro(m.error)}</Alerta>}
+        <Alerta tipo="aviso">O cliente deixará de ver esta entrega. Sem outras entregas ativas, a rotina volta para “Em andamento”.</Alerta>
+        {guiaSubstituida && (
+          <p data-testid="cancelar-nao-reativa" className="text-sm text-texto-secundario">
+            Esta guia substituiu “{guiaSubstituida}”. A guia antiga continua substituída e não volta a valer: se o cliente precisar de guia, publique uma nova.
+          </p>
+        )}
+        <CampoTexto rotulo="Motivo" value={motivo} onChange={(e) => setMotivo(e.target.value)} obrigatorio />
+      </div>
+    </Modal>
+  );
+}

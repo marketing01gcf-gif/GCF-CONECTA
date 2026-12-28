@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { pdfDasSintetico, pdfDemo } from '../prisma/seed-util';
 import { calcularDigitosCnpj, formatarCnpj, ocultarCnpj } from '../shared/cnpj';
 import { apiComo, entrar, print } from './apoio';
+import { abrirAnexar } from './apoioPerfis';
 
 /**
  * Isolamento entre empresas — telas. Dados do seed de demonstração (fictícios) e PDFs sintéticos.
@@ -161,9 +162,7 @@ test.describe('Isolamento entre empresas', () => {
     const cnpjBeta = beta.itens.find((e) => e.razaoSocial.includes('Beta'))!.cnpj;
     const antes = (await (await page.request.get(`/api/interno/rotinas/${rotina!.id}`)).json()) as { entregas: unknown[] };
 
-    await page.goto(`/interno/rotinas/${rotina!.id}`);
-    await page.getByRole('button', { name: 'Publicar entrega' }).first().click();
-    const modal = page.getByRole('dialog', { name: 'Publicar entrega' });
+    const modal = await abrirAnexar(page, rotina!.id);
     await modal.locator('input[type=file]').setInputFiles({ name: 'das-empresa-errada.pdf', mimeType: 'application/pdf', buffer: pdfComCnpj(cnpjBeta, 'EMPRESA DE OUTRA EMPRESA') });
     await modal.getByRole('button', { name: /Publicar para o cliente|Guardar até a guia sair/ }).click();
     const alerta = modal.getByRole('alert').filter({ hasText: 'Publicação bloqueada' });

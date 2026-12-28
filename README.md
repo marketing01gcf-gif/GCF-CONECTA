@@ -363,9 +363,9 @@ As telas do Fiscal ganharam o que a gestora tem no celular (até 767 px): Minhas
 - **Celular da equipe:** o contexto virou `CelularDaEquipe` (`web/src/lib/celularDaEquipe.ts`) e vale para Gestor, Administrador e Fiscal. O `Layout` marca a equipe com `data-equipe`, e as regras de celular do `index.css` usam esse atributo; as de tela da gestão (D300) continuam com `data-area="gestao"`. A classe dos cartões é `.cartoes-celular`.
 - **Com isso, sem mudar as telas:** topo fixo com voltar, título, sino e iniciais; tabelas em cartões; abas em "Seção" ou botões; janelas em tela cheia; campos de 16 px; toques de 44 px; deitado, topo e barra de 48 px; o "Menu" sem o que está na barra e com o tema antes do "Sair".
 - **Filtros numa folha:** também em Análise de documentos, e Conferência (documentos não identificados), além de Painel e Empresas.
-- **Rotina:** a ação principal ("Iniciar apuração", o "Feito" da etapa atual da apuração ou "Publicar entrega"; D505) e "Ações" ficam numa barra presa embaixo, perto do polegar, em botões de 48 px (`.acoes-rotina` e `.botao-grande`). "Ações" abre a folha com avançar, publicar, pedir documento, editar datas e reabrir/retroceder. "Aceitar" e "Pedir complemento" ficam grandes.
+- **Rotina:** desde a D546, é a janela da empresa, na tela toda; as quatro abas viram uma lista de escolha, e "Aceitar" e "Pedir complemento" ficam grandes. A barra de ações presa embaixo (D343 e D505) era só do Fiscal, na página completa, e saiu.
 - **Painel e Minhas atividades:** as situações do Painel como na gestão (6 e "Ver mais situações"); em Minhas atividades, os três números em duas linhas e um esqueleto do tamanho do conteúdo.
-- **Testes:** `e2e/55-fiscal-celular.spec.ts` (as regras em 13 telas, de 360 a 740 px, os filtros, as ações da rotina, o esqueleto, a carteira e o tablet e o computador sem mudança) e `e2e/54-fiscal-celular-prints.spec.ts`, que grava os prints e as medidas de antes e depois em `e2e/prints-ui/fiscal-celular/` (`PRINTS_UI=antes` grava em "antes").
+- **Testes:** `e2e/55-fiscal-celular.spec.ts` (as regras em 13 telas, de 360 a 740 px, os filtros, a rotina na janela da empresa, o esqueleto, a carteira e o tablet e o computador sem mudança) e `e2e/54-fiscal-celular-prints.spec.ts`, que grava os prints e as medidas de antes e depois em `e2e/prints-ui/fiscal-celular/` (`PRINTS_UI=antes` grava em "antes").
 
 ## "Meus envios" do cliente por situação (D344)
 
@@ -426,16 +426,24 @@ Correção dos críticos B-1, GN2, GN3, GN1 e E-21 da auditoria (`docs/AUDITORIA
 - O cartão "Guia disponível em MM/AAAA" da Gestão soma os cartões "Guia disponível" e "Recebimento confirmado" do Painel, e diz quantas já foram confirmadas.
 - **Testes:** `statusPrincipal`, `etapaCliente` e `visaoGeral` (vitest); `e2e/64-nomes-da-situacao.spec.ts` (prints 444 a 450).
 
-## Linha do tempo da apuração (D500–D505, D540 e D541)
+## Linha do tempo da empresa no mês (D510 a D514, D540, D541 e D544)
 
-Dentro da rotina, a equipe confirma 5 etapas, uma por vez: baixar ou colocar as notas (Dropbox), importar para o Domínio, apuração, verificar DIFAL e verificação dos arquivos. O cliente não vê.
+Uma só (D544), na janela da empresa em Minhas atividades e na página da rotina. Os passos mudam conforme a tributação. O cliente não vê.
 
-- **"Feito"** marca a etapa atual e libera a seguinte, com a data, a hora e quem fez. Se a apuração ainda não começou, também a inicia (D540); com documento do cliente pendente, pede justificativa. Fora isso, não muda a situação da rotina (D500).
-- **Quem marca:** Fiscal da carteira, Supervisor e Administrador. **Quem desfaz:** Supervisor e Administrador, só a última etapa e com motivo. A Gestora só vê.
-- **Verificação dos arquivos (D503):** o sistema lê os PDFs da entrega e confere o CNPJ e o mês de apuração com os da rotina. Só conclui com pelo menos um arquivo conferido e nenhum de outra empresa ou de outro mês; se não bater, a tela diz o motivo de cada arquivo. Quando o sistema não consegue ler o CNPJ ou o mês, o Supervisor e o Administrador concluem com justificativa (D541).
-- **Progresso ("3 de 5")** no Painel, na rotina e em Minhas atividades (gaveta "Apurações em andamento"); no Painel, o filtro "Etapa da apuração" (`?etapaApuracao=`).
-- **No código:** `shared/apuracao.ts` (etapas e nomes), `server/src/modules/rotinas/apuracao.service.ts` (regras e conferência), `server/src/modules/lotes/leituraDocumento.ts` (leitura do PDF) e `web/src/components/apuracao.tsx`.
-- **Testes:** `linhaDoTempoApuracao` (vitest); `e2e/70-linha-do-tempo-apuracao.spec.ts` (prints 469 a 475) e `e2e/94-inicio-e-justificativa.spec.ts` (580 a 584).
+- **"Feito"** marca o passo, com a data, a hora e quem fez. O primeiro também inicia a apuração (D540); com documento do cliente pendente, pede justificativa. Na apuração, escolhe-se onde foi feita (D513).
+- **Quem marca:** Fiscal da carteira, Supervisor e Administrador. **Quem desfaz:** Supervisor e Administrador, só o último passo feito e com motivo. A Gestora só vê.
+- **"Enviar arquivos do cliente para a plataforma"** confere o CNPJ e o mês dos PDFs de todas as rotinas da empresa no mês. Se não bate, a tela diz o motivo de cada arquivo. Quando o sistema não consegue ler, o Supervisor e o Administrador concluem com justificativa (D541).
+- **"Finalizado"** aparece sozinho: todos os passos que se aplicam feitos e as guias publicadas. Volta se um passo for desfeito.
+- **Progresso por rotina ("3 de 5")** no Painel e em Minhas atividades (gaveta "Apurações em andamento"): anda sozinho com os passos da empresa. No Painel, o filtro "Etapa da apuração" (`?etapaApuracao=`).
+- **No código:** `shared/checklistEmpresa.ts` (passos e regras), `server/src/modules/visaoGeral/checklistEmpresas.service.ts` (marcar e desfazer), `server/src/modules/rotinas/apuracao.service.ts` (início e conferência), `server/src/modules/lotes/leituraDocumento.ts` (leitura do PDF) e `web/src/components/checklistEmpresas.tsx`.
+- **Testes:** `linhaDoTempoApuracao` e `checklistEmpresas` (vitest); `e2e/70`, `e2e/75` e `e2e/94`.
+
+## Janela da empresa: o trabalho do Fiscal (D519, D532 e D546)
+
+O Fiscal faz tudo numa janela, com quatro abas: **Linha do tempo**, **Documentos**, **Pedir ao cliente** e **Rotina** (datas, responsável, "Sem movimento neste mês", recado, observação e histórico). Os atalhos do calendário, dos avisos e da Análise abrem a janela na aba certa (`?aba=etapas|documentos|pedir|rotina`). A página completa da rotina é do Supervisor, do Administrador e da Gestora; só os dois primeiros mudam datas e voltam a situação (D545).
+
+- **No código:** `web/src/components/janelaDaEmpresa.tsx`, `web/src/components/dadosDaRotina.tsx` e `web/src/pages/interno/RotinaNaJanela.tsx`.
+- **Testes:** `e2e/80-janela-da-empresa.spec.ts` e `e2e/96-aba-rotina.spec.ts` (prints 588 a 593).
 
 ## Documentos que a equipe envia, por tributação (D506–D509)
 
@@ -466,13 +474,6 @@ Conforme a tributação, a empresa já nasce com as rotinas dela, e cada apuraç
 - **Datas** conferidas nas fontes oficiais: `docs/DOCUMENTOS_POR_TRIBUTACAO.md`. Num banco que já existe, a migration acerta só o que ainda estava no padrão antigo; o que o Administrador mudou e as rotinas já abertas não mudam.
 - **No código:** `shared/documentosApuracao.ts` (regras), `server/src/modules/rotinas/documentosPrevistos.service.ts`, `server/src/modules/rotinas/tributacao.service.ts` e `web/src/components/documentosDaApuracao.tsx`.
 - **Testes:** `documentosApuracao` (vitest, em `shared` e `server/tests`); `e2e/74-documentos-da-apuracao.spec.ts` (prints 489 a 495).
-
-## Checklist da apuração por empresa (D510 a D514)
-
-Em Minhas atividades, cada empresa da lista traz os passos do mês, conforme a tributação (D514), na janela que abre ao clicar nela (D519). O fiscal marca os passos; o último, "Finalizado", aparece sozinho quando todos os documentos do mês estão disponíveis ao cliente. Notas, apuração e DIFAL andam junto com a linha do tempo das rotinas: marcar na empresa marca nas rotinas do mês. Na apuração, o fiscal escolhe em "Apurado em:" onde foi feita (D513). O cliente não vê nada disso.
-
-- **No código:** `shared/checklistEmpresa.ts`, `server/src/modules/visaoGeral/checklistEmpresas.service.ts` e `web/src/components/checklistEmpresas.tsx`.
-- **Testes:** `checklistEmpresas` (vitest); `e2e/75-checklist-por-empresa.spec.ts` (prints 496 a 498).
 
 ## Minhas atividades com o Painel dentro (D515)
 

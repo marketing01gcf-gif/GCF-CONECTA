@@ -202,13 +202,12 @@ test.describe.serial('Ajustes do supervisor', () => {
     await expect(item.getByTestId('confirmar-recebimento-entrega')).toHaveCount(0);
     await print(page, '269-cliente-recebimento-confirmado');
 
-    // Equipe: "Recebimento confirmado por <nome> · <data>"
+    // Equipe, na janela da empresa (D546): "Recebimento confirmado por <nome> em <data>"
     await page.context().clearCookies();
     await entrar(page, 'fiscal1@gcf.local');
-    await page.goto(`/interno/rotinas/${parcAlfa!.id}`);
-    const confirmado = page.getByTestId('recebimento-confirmado-equipe').filter({ hasText: 'Renata Responsável (Alfa)' });
-    await expect(confirmado.first()).toBeVisible();
-    await expect(confirmado.first()).toContainText(/Recebimento confirmado por Renata Responsável \(Alfa\) · \d{2}\/\d{2}\/\d{4}/);
+    await page.goto(`/interno/rotinas/${parcAlfa!.id}?aba=documentos`);
+    const confirmado = page.getByTestId('rastro-do-cliente').filter({ hasText: 'Recebimento confirmado' });
+    await expect(confirmado.first()).toContainText(/Recebimento confirmado por Renata Responsável \(Alfa\) em \d{2}\/\d{2}\/\d{4}/);
     await print(page, '270-equipe-recebimento-confirmado-por');
   });
 
@@ -273,20 +272,19 @@ test.describe.serial('Ajustes do supervisor', () => {
     await expect(editar.getByLabel('Nome')).toBeDisabled();
     await editar.getByRole('button', { name: 'Cancelar' }).click();
 
-    // Fiscal: pede o documento novo ao cliente, com prazo, na tela da rotina (DAS 11/2026 da Alfa)
+    // Fiscal: pede o documento novo ao cliente, com prazo, na janela da empresa (DAS 11/2026 da Alfa)
     await page.context().clearCookies();
     await entrar(page, 'fiscal1@gcf.local');
     const das = ((await (await page.request.get('/api/interno/painel?competencia=2026-11&minhaCarteira=false&porPagina=200&busca=Empresa%20Alfa')).json()).itens as LinhaApi[]).find(
       (l) => l.rotina.codigo === 'SIMPLES_DAS',
     )!;
-    await page.goto(`/interno/rotinas/${das.id}`);
-    await page.getByRole('button', { name: 'Pedir documento' }).click();
-    const pedir = page.getByRole('dialog', { name: 'Pedir documento ao cliente' });
+    await page.goto(`/interno/rotinas/${das.id}?aba=pedir`);
+    const pedir = page.getByTestId('pedir-ao-cliente');
     await pedir.getByLabel('Tipo de documento').selectOption({ label: 'Contrato social atualizado' });
     const prazo = new Date(Date.now() + 9 * 864e5).toLocaleDateString('sv-SE');
     await pedir.getByTestId('prazo-novo-pedido').fill(prazo);
     await pedir.getByRole('button', { name: 'Pedir ao cliente' }).click();
-    await expect(pedir).toHaveCount(0);
+    await expect(page.getByText('Pedido enviado ao cliente.')).toBeVisible();
     const [a, m, d] = prazo.split('-');
     await expect(page.getByTestId('prazo-pedido').filter({ hasText: `${d}/${m}/${a}` })).toBeVisible();
 

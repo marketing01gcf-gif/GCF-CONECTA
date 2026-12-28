@@ -96,8 +96,8 @@ test.describe.serial('Bloco 5 — pagamento de guias e guia vencida', () => {
     await print(page, '53-financeiro-pagamento-informado');
   });
 
-  test('fiscal1: confere e verifica o pagamento da Beta; recusa a informação da Alfa com motivo', async ({ page }) => {
-    await entrar(page, 'fiscal1@gcf.local');
+  test('supervisora: confere e verifica o pagamento da Beta; fiscal1: recusa a informação da Alfa com motivo, na janela', async ({ page }) => {
+    await entrar(page, 'supervisor@gcf.local');
     await page.goto(`/interno/rotinas/${await rotinaInterna(page, '2026-10', 'Empresa Beta', 'SIMPLES_DAS')}`);
     const pagamento = page.getByTestId('pagamento-guia').filter({ hasText: 'Comprovante anexado' }).first();
     await expect(pagamento).toContainText('comprovante-pagamento.pdf');
@@ -108,15 +108,18 @@ test.describe.serial('Bloco 5 — pagamento de guias e guia vencida', () => {
     await expect(page.getByTestId('pagamento-guia').first()).toContainText('Pagamento verificado');
     await print(page, '55-fiscal1-pagamento-confirmado');
 
-    await page.goto(`/interno/rotinas/${informada.rotina.id}`);
-    const li = page.locator('li').filter({ has: page.getByTestId('pagamento-guia') }).filter({ hasText: informada.titulo }).first();
-    await li.getByRole('button', { name: 'Recusar' }).click();
-    const modal = page.getByRole('dialog');
+    await page.context().clearCookies();
+    await entrar(page, 'fiscal1@gcf.local');
+    await page.goto(`/interno/rotinas/${informada.rotina.id}?aba=documentos`);
+    const janela = page.getByTestId('janela-empresa');
+    const faixa = janela.getByTestId('comprovante-da-rotina').filter({ hasText: informada.titulo });
+    await faixa.getByRole('button', { name: /^Recusar/ }).click();
+    const modal = page.getByRole('dialog').filter({ has: page.getByRole('button', { name: 'Recusar e avisar o cliente' }) });
     await modal.getByLabel(/Motivo/).fill('O comprovante enviado é de outra guia.');
     await modal.getByRole('button', { name: 'Recusar e avisar o cliente' }).click();
-    await expect(page.getByRole('dialog')).toHaveCount(0);
-    await expect(li).toContainText('Pagamento não informado');
-    await expect(li).toContainText('Última recusa: O comprovante enviado é de outra guia.');
+    await expect(modal).toHaveCount(0);
+    await expect(faixa).toHaveCount(0);
+    await expect(janela.getByTestId('documento-anexado').filter({ hasText: informada.titulo })).toContainText('Pagamento não informado');
     await print(page, '56-fiscal1-pagamento-recusado');
   });
 
@@ -143,6 +146,12 @@ test.describe.serial('Bloco 5 — pagamento de guias e guia vencida', () => {
     await publicar.click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(linha).toHaveCount(0);
+    // D546 — a guia substituída sai da janela do Fiscal; a página completa, da Supervisora, guarda as duas
+    await page.goto(`/interno/rotinas/${vencida.rotina.id}?aba=documentos`);
+    await expect(page.getByTestId('documento-anexado').filter({ hasText: vencida.titulo })).toHaveCount(1);
+    await expect(page.getByTestId('documento-anexado').filter({ hasText: vencida.titulo })).toContainText('(atualizada)');
+    await page.context().clearCookies();
+    await entrar(page, 'supervisor@gcf.local');
     await page.goto(`/interno/rotinas/${vencida.rotina.id}`);
     await expect(page.getByText('Substituída por guia atualizada')).toBeVisible();
     await print(page, '59-fiscal1-guia-substituida');
@@ -166,11 +175,13 @@ test.describe.serial('Bloco 5 — pagamento de guias e guia vencida', () => {
     await print(page, '61-cliente-notificacao-recusa');
   });
 
-  test('fiscal2: vê o pedido aberto da Gama e a guia substituída da Delta', async ({ page }) => {
+  test('fiscal2 vê o pedido aberto da Gama; a supervisora, a guia substituída da Delta', async ({ page }) => {
     await entrar(page, 'fiscal2@gcf.local');
-    await page.goto(`/interno/rotinas/${await rotinaInterna(page, '2026-10', 'Empresa Gama', 'ICMS')}`);
+    await page.goto(`/interno/rotinas/${await rotinaInterna(page, '2026-10', 'Empresa Gama', 'ICMS')}?aba=documentos`);
     await expect(page.getByText('Cliente pediu uma nova guia')).toBeVisible();
     await print(page, '62-fiscal2-pedido-gama');
+    await page.context().clearCookies();
+    await entrar(page, 'supervisor@gcf.local');
     await page.goto(`/interno/rotinas/${await rotinaInterna(page, '2026-10', 'Empresa Delta', 'SIMPLES_DAS')}`);
     await expect(page.getByText('Substituída por guia atualizada')).toBeVisible();
     await print(page, '63-fiscal2-delta-substituida');

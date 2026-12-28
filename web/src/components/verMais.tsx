@@ -127,11 +127,11 @@ export function SecaoRecolhida({
 }
 
 /** D297 — botão "Ver mais ..." que mostra e esconde o que vem logo abaixo (ex.: os outros cartões do Painel). */
-export function BotaoVerMais({ aberto, aoClicar, rotulo, controla, testid }: { aberto: boolean; aoClicar: () => void; rotulo: string; controla?: string; testid: string }) {
+export function BotaoVerMais({ aberto, aoClicar, rotulo, rotuloAberto = 'Ver menos', controla, testid }: { aberto: boolean; aoClicar: () => void; rotulo: string; rotuloAberto?: string; controla?: string; testid: string }) {
   return (
-    <button type="button" onClick={aoClicar} aria-expanded={aberto} aria-controls={aberto ? controla : undefined} className="inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-medium text-destaque hover:bg-destaque-suave" data-testid={testid}>
-      <ChevronDown className={cx('h-4 w-4 transition-transform duration-150', aberto && 'rotate-180')} aria-hidden />
-      {aberto ? 'Ver menos' : rotulo}
+    <button type="button" onClick={aoClicar} aria-expanded={aberto} aria-controls={aberto ? controla : undefined} className="inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-left text-sm font-medium text-destaque hover:bg-destaque-suave" data-testid={testid}>
+      <ChevronDown className={cx('h-4 w-4 shrink-0 transition-transform duration-150', aberto && 'rotate-180')} aria-hidden />
+      {aberto ? rotuloAberto : rotulo}
     </button>
   );
 }

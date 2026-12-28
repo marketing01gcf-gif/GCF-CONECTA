@@ -36,6 +36,7 @@ const Feriados = lazy(() => import('./pages/interno/Feriados').then((m) => ({ de
 const Painel = lazy(() => import('./pages/interno/Painel').then((m) => ({ default: m.Painel })));
 const VisaoGeral = lazy(() => import('./pages/interno/VisaoGeral').then((m) => ({ default: m.VisaoGeral })));
 const RotinaExecucao = lazy(() => import('./pages/interno/RotinaExecucao').then((m) => ({ default: m.RotinaExecucao })));
+const RotinaNaJanela = lazy(() => import('./pages/interno/RotinaNaJanela').then((m) => ({ default: m.RotinaNaJanela })));
 const TiposDocumento = lazy(() => import('./pages/interno/TiposDocumento').then((m) => ({ default: m.TiposDocumento })));
 const Distribuicao = lazy(() => import('./pages/interno/Distribuicao').then((m) => ({ default: m.Distribuicao })));
 const TiposEntrega = lazy(() => import('./pages/interno/TiposEntrega').then((m) => ({ default: m.TiposEntrega })));
@@ -101,6 +102,11 @@ function InicioInterno() {
 function PainelOuAtividades() {
   const perfil = useAuth().sessao?.usuario.perfilInterno;
   return perfil === 'FISCAL' || perfil === 'SUPERVISOR' ? <Redirecionar para="/interno/minha-carteira" /> : <Painel />;
+}
+
+/** D546 — o Fiscal trabalha na janela da empresa; a página completa é de quem também muda datas e reabre, e da Gestora, para consulta. */
+function RotinaDaEquipe() {
+  return useAuth().sessao?.usuario.perfilInterno === 'FISCAL' ? <RotinaNaJanela /> : <RotinaExecucao />;
 }
 
 /** Endereço antigo → novo, mantendo os filtros da URL (e acrescentando, ex.: a aba certa). */
@@ -196,7 +202,7 @@ export function App() {
             <Route path="/interno/gestao" element={<SomenteInterno><VisaoGeral /></SomenteInterno>} />
             <Route path="/interno/minha-carteira" element={<SomenteInterno cap="rotina.alterarStatus"><MinhaCarteira /></SomenteInterno>} />
             <Route path="/interno/visao-geral" element={<SomenteInterno><Redirecionar para="/interno/gestao" /></SomenteInterno>} />
-            <Route path="/interno/rotinas/:id" element={<SomenteInterno><RotinaExecucao /></SomenteInterno>} />
+            <Route path="/interno/rotinas/:id" element={<SomenteInterno><RotinaDaEquipe /></SomenteInterno>} />
             <Route path="/interno/documentos" element={<SomenteInterno cap="documento.analisar"><FilaDocumentos /></SomenteInterno>} />
             <Route path="/interno/divergencias" element={<SomenteInterno><Redirecionar para="/" /></SomenteInterno>} />
             <Route path="/interno/conferencia" element={<SomenteInterno cap="conferencia.operar"><ConferenciaTela /></SomenteInterno>} />

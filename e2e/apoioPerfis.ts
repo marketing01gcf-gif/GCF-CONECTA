@@ -1,4 +1,5 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type APIRequestContext, type Page } from '@playwright/test';
+import type { EtapaChecklist, LinhaDoTempoDaEmpresa } from '../shared/checklistEmpresa';
 
 /**
  * Apoio dos roteiros por perfil da equipe (66 a 69, D600 a D605): a regra precisa valer na TELA (o botão some) e na API
@@ -50,4 +51,39 @@ type Linha = { id: string; status: string; responsavel: { id: string; nome: stri
 /** Rotinas do Painel (todas as que a sessão enxerga), para achar uma da carteira da Ana e uma do Bruno. */
 export async function rotinasDoPainel(page: Page): Promise<Linha[]> {
   return ((await (await page.request.get('/api/interno/painel?competencia=todas&porPagina=100')).json()) as { itens: Linha[] }).itens;
+}
+
+/** D546 — a rotina na janela da empresa, na aba Documentos: a do endereço vem primeiro, quando a empresa tem mais de uma no mês. */
+export async function rotinaNaJanela(page: Page, rotinaId: string) {
+  await page.goto(`/interno/rotinas/${rotinaId}?aba=documentos`);
+  const rotina = page.getByTestId('janela-empresa').getByTestId('rotina-da-empresa').first();
+  await expect(rotina.locator('[aria-busy="true"]')).toHaveCount(0);
+  return rotina;
+}
+
+/** D546 — o "Publicar entrega" do Fiscal: "Anexar documento", sem dizer qual da lista. Devolve a janela de anexar. */
+export async function abrirAnexar(page: Page, rotinaId: string) {
+  await (await rotinaNaJanela(page, rotinaId)).getByRole('button', { name: /^Anexar (outro )?documento$/ }).click();
+  return page.getByRole('dialog', { name: 'Anexar documento' });
+}
+
+/** D544 — a linha do tempo de uma empresa no mês, pela API: o estado de partida e o de chegada dos roteiros. */
+export const linhaDoTempo = async (quem: APIRequestContext, empresaId: string, mes = '2026-11') => (await (await quem.get(`/api/interno/checklist-empresas/${empresaId}?competencia=${mes}`)).json()) as LinhaDoTempoDaEmpresa;
+
+async function noPasso(quem: APIRequestContext, metodo: 'PUT' | 'POST', caminho: string, data: object) {
+  const { csrfToken } = (await (await quem.get('/api/auth/csrf')).json()) as { csrfToken: string };
+  const r = await quem.fetch(`/api/interno/checklist-empresas/${caminho}`, { method: metodo, headers: { 'x-csrf-token': csrfToken }, data });
+  return { status: r.status(), corpo: await r.text() };
+}
+
+export const marcarPasso = (quem: APIRequestContext, empresaId: string, etapa: EtapaChecklist, extras: object = {}) =>
+  noPasso(quem, 'PUT', `${empresaId}/${etapa}`, { competencia: '2026-11', ...(etapa.startsWith('APURAR') && { apuradoEm: 'SITTAX' }), ...extras });
+
+/** Só o último passo feito, com motivo: na sessão da Supervisora ou do Administrador. */
+export const desfazerPasso = (quem: APIRequestContext, empresaId: string, etapa: EtapaChecklist, motivo = 'Roteiro de teste') => noPasso(quem, 'POST', `${empresaId}/${etapa}/desfazer`, { competencia: '2026-11', motivo });
+
+/** Desfaz do último para o primeiro, até não sobrar passo feito. */
+export async function zerarLinhaDoTempo(supervisora: APIRequestContext, empresaId: string) {
+  const feitos = (await linhaDoTempo(supervisora, empresaId)).etapas.filter((e) => e.situacao === 'FEITA').reverse();
+  for (const { etapa } of feitos) expect(await desfazerPasso(supervisora, empresaId, etapa), etapa).toMatchObject({ status: 200 });
 }

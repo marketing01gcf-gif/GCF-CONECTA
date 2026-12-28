@@ -90,9 +90,9 @@ test('D356: Fiscal — o filtro "Comprovante atrasado" da lista, só com a carte
   await totalDeRotinas(page, total);
   await print(page, '441-fiscal-comprovantes-atrasados');
 
-  // Na rotina, o bloco de pagamento diz o mesmo
-  await page.goto(`/interno/rotinas/${itens[0].id}`);
-  await expect(page.getByTestId('pagamento-guia').getByTestId('prazo-comprovante').filter({ hasText: 'Comprovante atrasado' }).first()).toBeVisible();
+  // Na janela da empresa, a guia diz o mesmo
+  await page.goto(`/interno/rotinas/${itens[0].id}?aba=documentos`);
+  await expect(page.getByTestId('documento-anexado').getByTestId('prazo-comprovante').filter({ hasText: 'Comprovante atrasado' }).first()).toBeVisible();
 });
 
 test('D356: Gestora — "Comprovantes atrasados" na Gestão, só consulta, com o número da lista do Painel', async ({ page }) => {

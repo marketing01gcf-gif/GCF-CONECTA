@@ -380,7 +380,7 @@ function DetalheDoDocumento({ id, item }: { id: string; item: ItemFila }) {
     ['Enviado em', formatarDataHora(item.ultimoEnvioEm)],
     [
       'Rotina',
-      <Link to={`/interno/rotinas/${rotina.id}`} className="link">
+      <Link to={`/interno/rotinas/${rotina.id}?aba=pedir`} className="link">
         {rotina.nome} {item.competencia}
       </Link>,
     ],

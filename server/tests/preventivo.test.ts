@@ -158,7 +158,7 @@ describe('Bloco 6 — calendário preventivo, preferências e feriados', () => {
   it('prazo interno editado à mão não é mais recalculado; salvar as datas sem mudar nada não marca como manual', async () => {
     const das = await rotina(ids.dasAlfa);
     const manual = somarDias(das.vencimentoFiscal!, -1);
-    await ana.patch(`/api/interno/rotinas/${ids.dasAlfa}`, { prazoInterno: iso(manual) });
+    await admin.patch(`/api/interno/rotinas/${ids.dasAlfa}`, { prazoInterno: iso(manual) });
     expect((await rotina(ids.dasAlfa)).prazoInternoManual).toBe(true);
     await admin.patch(`/api/interno/empresas/${ids.alfa}`, { preferenciaEntregaTipo: 'DIAS_ANTES', preferenciaEntregaValor: 8 });
     const depois = await rotina(ids.dasAlfa);
@@ -166,7 +166,7 @@ describe('Bloco 6 — calendário preventivo, preferências e feriados', () => {
     expect(depois.dataRecomendada).toEqual(calendarioDe('São Luís').diaUtilAteh(somarDias(depois.vencimentoFiscal!, -8)));
 
     const delta = await rotina(ids.dasDelta);
-    await ana.patch(`/api/interno/rotinas/${ids.dasDelta}`, { inicioPrevisto: iso(delta.inicioPrevisto!), prazoInterno: iso(delta.prazoInterno!), vencimentoFiscal: iso(delta.vencimentoFiscal!) });
+    await admin.patch(`/api/interno/rotinas/${ids.dasDelta}`, { inicioPrevisto: iso(delta.inicioPrevisto!), prazoInterno: iso(delta.prazoInterno!), vencimentoFiscal: iso(delta.vencimentoFiscal!) });
     expect((await rotina(ids.dasDelta)).prazoInternoManual).toBe(false);
   });
 
@@ -181,7 +181,7 @@ describe('Bloco 6 — calendário preventivo, preferências e feriados', () => {
 
   it('perto da data recomendada: filtro do painel e alerta ao fiscal uma única vez; disponibilizar depois registra "preferência não atendida"', async () => {
     // PGFN da Alfa com vencimento ontem → data recomendada já passou, sem documento
-    await ana.patch(`/api/interno/rotinas/${ids.pgfnAlfa}`, { vencimentoFiscal: iso(somarDias(agora, -1)) });
+    await admin.patch(`/api/interno/rotinas/${ids.pgfnAlfa}`, { vencimentoFiscal: iso(somarDias(agora, -1)) });
     const pgfn = await rotina(ids.pgfnAlfa);
     expect(pgfn.dataRecomendada!.getTime()).toBeLessThan(agora.getTime());
 
@@ -221,8 +221,8 @@ describe('Bloco 6 — calendário preventivo, preferências e feriados', () => {
   });
 
   it('só a PRIMEIRA disponibilização conta: republicar depois de um retrocesso não gera ocorrência', async () => {
-    await ana.post(`/api/interno/rotinas/${ids.dasBeta}/status`, { para: 'EM_ANDAMENTO', justificativa: 'Guia emitida com valor errado; refazer.' });
-    await ana.patch(`/api/interno/rotinas/${ids.dasBeta}`, { vencimentoFiscal: iso(somarDias(agora, -1)) });
+    await admin.post(`/api/interno/rotinas/${ids.dasBeta}/status`, { para: 'EM_ANDAMENTO', justificativa: 'Guia emitida com valor errado; refazer.' });
+    await admin.patch(`/api/interno/rotinas/${ids.dasBeta}`, { vencimentoFiscal: iso(somarDias(agora, -1)) });
     expect((await rotina(ids.dasBeta)).dataRecomendada!.getTime()).toBeLessThan(agora.getTime());
     await ana.upload(`/api/interno/rotinas/${ids.dasBeta}/entregas`, { nome: 'das2.pdf', conteudo: PDF }, { tipo: 'GUIA', titulo: 'DAS Beta (corrigida)' });
     const r = await rotina(ids.dasBeta);
@@ -263,7 +263,7 @@ describe('Bloco 6 — calendário preventivo, preferências e feriados', () => {
     // Fim de semana: Gama com vencimento num domingo
     let domingo = somarDias(agora, 10);
     while (domingo.getUTCDay() !== 0) domingo = somarDias(domingo, 1);
-    await ana.patch(`/api/interno/rotinas/${ids.dasGama}`, { vencimentoFiscal: iso(domingo) });
+    await admin.patch(`/api/interno/rotinas/${ids.dasGama}`, { vencimentoFiscal: iso(domingo) });
     expect((await admin.get(`/api/interno/rotinas/${ids.dasGama}`)).body.alertaVencimento).toMatchObject({ tipo: 'FIM_DE_SEMANA' });
 
     expect((await admin.delete(`/api/interno/feriados/${criado.body.id}`)).status).toBe(204);

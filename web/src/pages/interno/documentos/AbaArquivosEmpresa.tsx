@@ -50,7 +50,7 @@ export function AbaArquivosEmpresa({ empresaId }: { empresaId: string }) {
                   {a.referencia}
                   {a.statusSolicitacao && <div className="mt-0.5"><BadgeStatusSolicitacao status={a.statusSolicitacao} /></div>}
                 </td>
-                <td>{a.rotina ? <Link to={`/interno/rotinas/${a.rotina.id}`} className="link">{a.rotina.nome} {a.rotina.competencia}</Link> : '—'}</td>
+                <td>{a.rotina ? <Link to={`/interno/rotinas/${a.rotina.id}?aba=documentos`} className="link">{a.rotina.nome} {a.rotina.competencia}</Link> : '—'}</td>
                 <td className="text-xs whitespace-nowrap">
                   {formatarDataHora(a.criadoEm)}
                   <br />

@@ -35,7 +35,9 @@ describe('Máquina de estados (regras)', () => {
     expect(regraDaTransicao('RECEBIMENTO_CONFIRMADO', 'AGUARDANDO_CLIENTE', 'INTERNO')).toEqual({ permitida: true, exigeJustificativa: true });
     expect(regraDaTransicao('AGUARDANDO_CLIENTE', 'EM_ANDAMENTO', 'INTERNO')).toEqual({ permitida: true, exigeJustificativa: true });
     const deDisponivel = transicoesManuais('DISPONIVEL').map((t) => t.para);
-    expect(deDisponivel).toEqual(['PROGRAMADO', 'AGUARDANDO_CLIENTE', 'DOCUMENTOS_EM_ANALISE', 'EM_ANDAMENTO']);
+    // D545 — "Programado" é o de antes de começar: não se volta para ele
+    expect(regraDaTransicao('DISPONIVEL', 'PROGRAMADO', 'INTERNO').permitida).toBe(false);
+    expect(deDisponivel).toEqual(['AGUARDANDO_CLIENTE', 'DOCUMENTOS_EM_ANALISE', 'EM_ANDAMENTO']);
   });
 });
 

@@ -109,8 +109,8 @@ test.describe.serial('Bloco 3 — demandas do gestor atual e conferência', () =
     await print(page, '28-supervisora-conferencia-resolvidos');
   });
 
-  test('fiscal1: a rotina mostra a situação no gestor atual e o documento', async ({ page }) => {
-    await entrar(page, 'fiscal1@gcf.local');
+  test('supervisora: a página da rotina mostra a situação no gestor atual e o documento (D546)', async ({ page }) => {
+    await entrar(page, 'supervisor@gcf.local');
     const { itens } = (await (await page.request.get('/api/interno/painel?busca=Clínica&documentoNaoLocalizado=true')).json()) as { itens: { id: string }[] };
     await page.goto(`/interno/rotinas/${itens[0].id}`);
     await expect(page.getByText('Gestor atual: Informado pelo fiscal')).toBeVisible();

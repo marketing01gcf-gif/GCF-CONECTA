@@ -118,7 +118,7 @@ test.describe.serial(`Identidade visual — prints (${ETAPA})`, () => {
     await printVisual(page, '03-fiscal1-painel');
 
     await page.goto(`/interno/rotinas/${await rotinaAlfa(page, '2026-11')}`);
-    await expect(page.getByTestId('data-recomendada')).toBeVisible();
+    await expect(page.getByTestId('checklist-empresa')).toBeVisible(); // D546: a rotina, para o Fiscal, é a janela da empresa
     await printVisual(page, '04-fiscal1-rotina');
 
     await page.goto('/interno/calendario');

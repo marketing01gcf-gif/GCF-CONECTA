@@ -1,59 +1,65 @@
 import { expect, test, type Page } from '@playwright/test';
+import type { RespostaChecklistEmpresas } from '../shared/checklistEmpresa';
 import { pdfSemTexto } from '../prisma/seed-util';
 import { apiComo, entrar, print } from './apoio';
-import { ANA, SUPERVISORA, api, esperarTela, semRolagemLateral } from './apoioPerfis';
+import { ANA, SUPERVISORA, esperarTela, linhaDoTempo, marcarPasso, semRolagemLateral } from './apoioPerfis';
 
 /**
- * Linha do tempo (D540 e D541): o "Feito" da etapa inicia a apuração, e a verificação dos arquivos que o sistema não consegue ler é
- * concluída com justificativa pelo Supervisor, não pelo Fiscal. Dados SINTÉTICOS do seed e PDF criado aqui. Prints 580 a 584.
+ * Linha do tempo única (D540, D541 e D544), na janela da empresa: o "Feito" inicia a apuração, e a conferência dos arquivos que o sistema
+ * não consegue ler é concluída com justificativa pelo Supervisor, não pelo Fiscal. Dados SINTÉTICOS do seed e PDF criado aqui. Prints 580 a 584.
  */
 interface Linha {
   id: string;
   status: string;
   etapasApuracao: number;
   entregas: number;
+  empresa: { id: string; razaoSocial: string };
 }
 
-const ETAPAS = ['BAIXAR_NOTAS', 'IMPORTAR_NOTAS', 'APURACAO', 'DIFAL'];
-
-test.describe.serial('Início pela etapa e justificativa', () => {
+test.describe.serial('Início pelo passo e justificativa', () => {
   let rotina: Linha;
+  /** Por Minhas atividades, como a pessoa faz */
   const abrir = async (page: Page) => {
-    await page.goto(`/interno/rotinas/${rotina.id}`);
+    await page.goto(`/interno/minha-carteira?competencia=2026-11&busca=${encodeURIComponent(rotina.empresa.razaoSocial)}`);
     await esperarTela(page);
+    await page.getByTestId('linha-empresa').filter({ hasText: rotina.empresa.razaoSocial }).click();
+    await expect(page.getByTestId('janela-empresa').getByTestId('checklist-empresa')).toBeVisible();
   };
 
   test.beforeAll(async () => {
     const ana = await apiComo(ANA);
-    const { itens } = (await (await ana.get('/api/interno/painel?competencia=todas&porPagina=100')).json()) as { itens: Linha[] };
+    const { itens: empresas } = (await (await ana.get('/api/interno/checklist-empresas?competencia=2026-11')).json()) as RespostaChecklistEmpresas;
+    const { itens } = (await (await ana.get('/api/interno/painel?competencia=2026-11&porPagina=100')).json()) as { itens: Linha[] };
     await ana.dispose();
-    // Esperando o cliente, sem etapa marcada e sem guia: o caso que pede justificativa
-    rotina = itens.find((r) => r.status === 'AGUARDANDO_CLIENTE' && r.etapasApuracao === 0 && r.entregas === 0)!;
+    // Esperando o cliente, sem passo marcado, sem guia e a única da empresa: o caso que pede justificativa
+    const livres = new Set(empresas.filter((e) => e.rotinas.length === 1 && e.documentos.faltamDeOutroResponsavel === 0 && e.etapas.every((p) => p.situacao !== 'FEITA')).map((e) => e.id));
+    rotina = itens.find((r) => r.status === 'AGUARDANDO_CLIENTE' && r.entregas === 0 && livres.has(r.empresa.id))!;
     expect(rotina, 'o seed tem uma rotina da Ana esperando o cliente').toBeTruthy();
   });
 
-  test('sem "Iniciar apuração": o "Feito" pede a justificativa, porque falta documento, e a rotina entra em andamento', async ({ page }) => {
+  test('o "Feito" pede a justificativa, porque falta documento, e a rotina entra em andamento', async ({ page }) => {
     await entrar(page, ANA);
     await abrir(page);
-    await expect(page.getByRole('button', { name: 'Iniciar apuração' })).toHaveCount(0);
-    await expect(page.getByText('A apuração começa quando você marca')).toBeVisible();
     await print(page, '580-inicio-pela-etapa');
-    await page.getByTestId('feito').click();
-    const janela = page.getByRole('dialog', { name: 'Baixar ou colocar as notas (Dropbox)' });
+    const passo = page.getByTestId('passo-BAIXAR_NOTAS');
+    await passo.getByTestId('feito-passo').click();
+    const janela = page.getByRole('dialog', { name: /Baixar/ });
     await expect(janela).toContainText('Ainda falta documento do cliente');
     await expect(janela.getByRole('button', { name: 'Marcar como feito' })).toBeDisabled();
     await janela.getByLabel('Justificativa').fill('Notas recebidas por e-mail');
     await print(page, '581-inicio-com-justificativa');
     await janela.getByRole('button', { name: 'Marcar como feito' }).click();
     await expect(janela).toBeHidden();
-    await expect(page.getByTestId('progresso-da-rotina')).toHaveText('1 de 5');
-    expect(((await (await page.request.get(`/api/interno/rotinas/${rotina.id}`)).json()) as Linha).status).toBe('EM_ANDAMENTO');
-    await expect(page.getByText('A apuração começa quando você marca')).toHaveCount(0);
+    await expect(passo).toHaveAttribute('data-situacao', 'FEITA');
+    await expect.poll(async () => ((await (await page.request.get(`/api/interno/rotinas/${rotina.id}`)).json()) as Linha).status).toBe('EM_ANDAMENTO');
+    // Já iniciada, o próximo passo não pergunta de novo
+    await page.getByTestId('passo-IMPORTAR_NOTAS').getByTestId('feito-passo').click();
+    await expect(page.getByTestId('passo-IMPORTAR_NOTAS')).toHaveAttribute('data-situacao', 'FEITA');
   });
 
   test('PDF escaneado: o Fiscal vê quem pode concluir; a Supervisora conclui com justificativa', async ({ page, browser }) => {
     await entrar(page, ANA);
-    for (const etapa of ETAPAS.slice(1)) expect(await api(page, 'POST', `/api/interno/rotinas/${rotina.id}/apuracao/${etapa}/feito`)).toBe(200);
+    for (const e of (await linhaDoTempo(page.request, rotina.empresa.id)).etapas.filter((x) => x.situacao === 'A_FAZER' && x.etapa !== 'ENVIAR_ARQUIVOS')) expect(await marcarPasso(page.request, rotina.empresa.id, e.etapa), e.etapa).toMatchObject({ status: 200 });
     const { csrfToken } = (await (await page.request.get('/api/auth/csrf')).json()) as { csrfToken: string };
     const r = await page.request.post(`/api/interno/rotinas/${rotina.id}/entregas`, {
       headers: { 'x-csrf-token': csrfToken },
@@ -61,32 +67,31 @@ test.describe.serial('Início pela etapa e justificativa', () => {
     });
     expect(r.status(), await r.text()).toBe(201);
     await abrir(page);
-    const daAna = page.getByTestId('etapa-ARQUIVOS');
-    await expect(daAna).toContainText('o Supervisor ou o Administrador pode concluir com justificativa');
+    const daAna = page.getByTestId('passo-ENVIAR_ARQUIVOS');
+    await expect(daAna).toContainText('o Supervisor ou o Administrador conclui com justificativa');
     await expect(page.getByTestId('concluir-com-justificativa')).toHaveCount(0);
-    await expect(page.getByTestId('feito')).toBeDisabled();
+    await expect(daAna.getByTestId('feito-passo')).toBeDisabled();
     await print(page, '582-etapa-5-fiscal');
 
     const outra = await (await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, baseURL: 'http://localhost:3100', reducedMotion: 'reduce' })).newPage();
     await entrar(outra, SUPERVISORA);
     await abrir(outra);
-    await semRolagemLateral(outra, 'rotina 390');
+    await semRolagemLateral(outra, 'janela 390');
     const botao = outra.getByTestId('concluir-com-justificativa');
     expect((await botao.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await botao.tap();
-    const janela = outra.getByRole('dialog', { name: 'Verificação dos arquivos' });
+    const janela = outra.getByRole('dialog', { name: /Enviar arquivos/ });
     await janela.getByLabel('Justificativa').fill('Guia escaneada, conferida com o original');
     await print(outra, '583-etapa-5-justificativa-celular');
     await janela.getByRole('button', { name: 'Marcar como feito' }).tap();
-    await expect(outra.getByTestId('progresso-da-rotina')).toHaveText('5 de 5');
-    const etapa = outra.getByTestId('etapa-ARQUIVOS');
-    await expect(etapa.getByTestId('etapa-justificada')).toContainText('conferida com o original');
-    await expect(etapa).not.toContainText('Os arquivos mudaram');
+    const passo = outra.getByTestId('passo-ENVIAR_ARQUIVOS');
+    await expect(passo).toHaveAttribute('data-situacao', 'FEITA');
+    await expect(passo.getByTestId('passo-justificado')).toContainText('conferida com o original');
+    await expect(passo).not.toContainText('Os arquivos mudaram');
     await outra.context().close();
 
-    await page.reload();
-    await esperarTela(page);
-    await expect(page.getByTestId('etapa-justificada')).toBeVisible();
+    await abrir(page);
+    await expect(page.getByTestId('passo-justificado')).toBeVisible();
     await print(page, '584-etapa-5-concluida-com-justificativa');
   });
 });

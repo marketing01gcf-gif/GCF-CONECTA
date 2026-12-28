@@ -2,9 +2,11 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { prisma } from '../src/lib/prisma';
 import { garantirCatalogoPadrao } from '../src/modules/rotinas/catalogo';
 import { etapasDoMes, locaisDoMes, motivoNaoSeAplica, rotuloEtapaChecklist, type ChecklistDaEmpresa, type EtapaChecklist, type RespostaChecklistEmpresas } from '../../shared/checklistEmpresa';
-import { ClienteHttp, PDF, criarEmpresa, criarUsuario, limparBanco, logar, vincular } from './helpers';
+import { formatarCnpj } from '../../shared/cnpj';
+import { pdfDemo } from '../../prisma/seed-util';
+import { ClienteHttp, criarEmpresa, criarUsuario, limparBanco, logar, vincular } from './helpers';
 
-/** D510 a D512 — checklist da apuração por empresa e mês, em Minhas atividades. Dados sintéticos. */
+/** D510 a D512 — checklist da apuração por empresa e mês, em Minhas atividades. Desfazer e a conferência dos arquivos: linhaDoTempoApuracao. Dados sintéticos. */
 describe('Checklist por empresa', () => {
   const ids: Record<string, string> = {};
   const quem = {} as Record<'ana' | 'bruno' | 'supervisora' | 'gestora' | 'admin' | 'cliente', ClienteHttp>;
@@ -15,11 +17,15 @@ describe('Checklist por empresa', () => {
     return r.body;
   };
   const empresa = async (p: ClienteHttp, id: string, filtro = '') => (await lista(p, filtro)).itens.find((e) => e.id === id) as ChecklistDaEmpresa;
-  const marcar = (p: ClienteHttp, id: string, etapa: string, feito = true, competencia = '2026-11', apuradoEm: string | undefined = etapa.startsWith('APURAR') && feito ? 'SITTAX' : undefined) =>
-    p.put(`/api/interno/checklist-empresas/${id}/${etapa}`, { competencia, feito, apuradoEm });
+  const marcar = (p: ClienteHttp, id: string, etapa: string, competencia = '2026-11', apuradoEm: string | undefined = etapa.startsWith('APURAR') ? 'SITTAX' : undefined) =>
+    p.put(`/api/interno/checklist-empresas/${id}/${etapa}`, { competencia, apuradoEm });
+  /** D544 — só a Supervisora (ou o Administrador), e só o último passo feito */
+  const desfazer = (id: string, etapa: string) => quem.supervisora.post(`/api/interno/checklist-empresas/${id}/${etapa}/desfazer`, { competencia: '2026-11', motivo: 'Marcado por engano' });
   const situacao = (e: ChecklistDaEmpresa, etapa: EtapaChecklist) => e.etapas.find((x) => x.etapa === etapa)!.situacao;
   const publicar = async (rotina: string, tipo: string, extras: Record<string, string> = {}) => {
-    const r = await quem.ana.upload(`/api/interno/rotinas/${rotina}/entregas`, { nome: `${tipo}.pdf`, conteudo: Buffer.concat([PDF, Buffer.from(tipo)]) }, { tipo, titulo: tipo, ...extras });
+    const { empresa: e } = await prisma.rotinaCompetencia.findUniqueOrThrow({ where: { id: rotina }, select: { empresa: { select: { cnpj: true } } } });
+    const conteudo = pdfDemo(tipo, [`CNPJ: ${formatarCnpj(e.cnpj)}`, 'Competência: 11/2026']);
+    const r = await quem.ana.upload(`/api/interno/rotinas/${rotina}/entregas`, { nome: `${tipo}.pdf`, conteudo }, { tipo, titulo: tipo, ...extras });
     expect(r.status, JSON.stringify(r.body)).toBe(201);
   };
   const cancelar = async (titulo: string) => {
@@ -66,10 +72,10 @@ describe('Checklist por empresa', () => {
     expect([situacao(lucro, 'DIFAL'), situacao(lucro, 'APURAR_LUCRO')]).toEqual(['A_FAZER', 'NAO_SE_APLICA']);
     expect([alfa.total, lucro.total]).toEqual([8, 9]);
     for (const [id, etapa] of [[ids.lucro, 'APURAR_LUCRO'], [ids.lucro, 'TRANSMITIR_PGDAS'], [ids.alfa, 'DECLARACOES']]) expect((await marcar(quem.ana, id, etapa)).body).toMatchObject({ codigo: 'ETAPA_NAO_SE_APLICA' });
-    // Passo só da empresa: marca, desmarca e não mexe na rotina
+    // Passo só da empresa: marca, desfaz e não mexe na rotina
     expect((await marcar(quem.ana, ids.lucro, 'DECLARACOES')).status).toBe(200);
     expect((await empresa(quem.ana, ids.lucro)).feitas).toBe(1);
-    expect((await marcar(quem.ana, ids.lucro, 'DECLARACOES', false)).status).toBe(200);
+    expect((await desfazer(ids.lucro, 'DECLARACOES')).status).toBe(200);
     expect((await prisma.rotinaCompetencia.findUniqueOrThrow({ where: { id: ids.icms } })).etapasApuracao).toBe(0);
   });
 
@@ -102,7 +108,7 @@ describe('Checklist por empresa', () => {
     expect([locaisDoMes('2026-12').includes('APURACAO_ASSISTIDA'), locaisDoMes('2027-01').includes('APURACAO_ASSISTIDA')]).toEqual([false, true]);
   });
 
-  it('marca em qualquer ordem, guarda quem e quando, repetir não duplica e desmarcar volta; tudo na auditoria', async () => {
+  it('marca em qualquer ordem, guarda quem e quando, repetir não duplica e desfazer volta; tudo na auditoria', async () => {
     const juntas = await Promise.all([marcar(quem.ana, ids.alfa, 'APURAR'), marcar(quem.supervisora, ids.alfa, 'APURAR')]);
     expect(juntas.map((r) => r.status)).toEqual([200, 200]);
     expect(await prisma.checklistEmpresa.count()).toBe(1);
@@ -110,37 +116,25 @@ describe('Checklist por empresa', () => {
     const e = await empresa(quem.ana, ids.alfa);
     expect(e.feitas).toBe(2);
     expect(e.etapas[0]).toMatchObject({ situacao: 'FEITA', feitoPor: 'ana', feitoEm: expect.any(String) });
-    expect((await marcar(quem.ana, ids.alfa, 'APURAR', false)).status).toBe(200);
+    expect((await desfazer(ids.alfa, 'APURAR')).status).toBe(200);
     expect(situacao(await empresa(quem.ana, ids.alfa), 'APURAR')).toBe('A_FAZER');
     expect(await prisma.auditLog.count({ where: { acao: 'checklist.passo_marcado', empresaId: ids.alfa } })).toBe(2);
     expect(await prisma.auditLog.count({ where: { acao: 'checklist.passo_desmarcado', empresaId: ids.alfa } })).toBe(1);
   });
 
-  it('D540 — marcar "Baixar notas" na empresa inicia a apuração; a rotina que espera o cliente não muda de situação', async () => {
-    const status = async () => (await prisma.rotinaCompetencia.findUniqueOrThrow({ where: { id: ids.das } })).status;
-    const por = async (s: string) => {
-      expect((await marcar(quem.ana, ids.alfa, 'BAIXAR_NOTAS', false)).status).toBe(200);
-      await prisma.rotinaCompetencia.update({ where: { id: ids.das }, data: { status: s } });
-      expect((await marcar(quem.ana, ids.alfa, 'BAIXAR_NOTAS')).status).toBe(200);
-    };
-    await por('AGUARDANDO_CLIENTE');
-    expect(await status()).toBe('AGUARDANDO_CLIENTE');
-    await por('DOCUMENTOS_EM_ANALISE');
-    expect(await status()).toBe('EM_ANDAMENTO');
-  });
-
   it('permissões: outra carteira 404, Gestora e cliente 403; o "Finalizado" não pode ser marcado à mão', async () => {
     expect((await marcar(quem.bruno, ids.alfa, 'APURAR')).status).toBe(404);
     expect((await marcar(quem.ana, ids.semRotina, 'APURAR')).status).toBe(404);
-    expect((await marcar(quem.ana, ids.alfa, 'APURAR', true, '2026-10')).status).toBe(404);
+    expect((await marcar(quem.ana, ids.alfa, 'APURAR', '2026-10')).status).toBe(404);
     for (const p of [quem.gestora, quem.cliente]) {
       expect((await p.get('/api/interno/checklist-empresas')).status).toBe(403);
       expect((await marcar(p, ids.alfa, 'APURAR')).status).toBe(403);
     }
     expect((await marcar(quem.ana, ids.alfa, 'FINALIZADO')).status).toBe(400);
+    expect((await desfazer(ids.alfa, 'FINALIZADO')).status).toBe(400);
   });
 
-  it('finaliza sozinho quando o último documento fica disponível ao cliente, e volta se um for cancelado', async () => {
+  it('finaliza sozinho com o último documento disponível ao cliente e o último passo feito, e volta se um documento for cancelado (D544)', async () => {
     expect((await empresa(quem.ana, ids.alfa)).documentos).toMatchObject({ anexados: 0, total: 4 });
     for (const t of ['GUIA', 'EXTRATO', 'RECIBO']) await publicar(ids.das, t);
     // Pronto, mas o cliente ainda não vê: não finaliza
@@ -150,9 +144,11 @@ describe('Checklist por empresa', () => {
     await cancelar('DECLARACAO');
     await prisma.arquivo.updateMany({ data: { criadoEm: new Date('2026-01-01') } });
     await publicar(ids.das, 'DECLARACAO');
-    const pronta = await empresa(quem.ana, ids.alfa);
-    // Só os documentos decidem: os outros passos que ficaram por marcar continuam assim
-    expect(pronta).toMatchObject({ finalizada: true, feitas: 2, total: 8, documentos: { anexados: 4, total: 4, faltam: [] } });
+    // Os documentos já estão todos com o cliente, mas ainda há passo por fazer
+    const semPassos = await empresa(quem.ana, ids.alfa);
+    expect(semPassos).toMatchObject({ finalizada: false, feitas: 1, total: 8, documentos: { anexados: 4, total: 4, faltam: [] } });
+    for (const p of semPassos.etapas.filter((x) => x.situacao === 'A_FAZER')) expect((await marcar(quem.ana, ids.alfa, p.etapa)).status, p.etapa).toBe(200);
+    expect(await empresa(quem.ana, ids.alfa)).toMatchObject({ finalizada: true, feitas: 8, total: 8 });
     const l = await lista(quem.ana);
     expect(l.finalizadas).toBe(1);
     await cancelar('RECIBO');
@@ -197,7 +193,7 @@ describe('Checklist por empresa', () => {
     expect(daAna.some((l) => l.empresa.id === ids.beta)).toBe(false);
   });
 
-  it('D512 — marcar na empresa marca a etapa nas rotinas, na ordem delas; desmarcar desfaz só o que o checklist marcou', async () => {
+  it('D512 — marcar na empresa marca a etapa nas rotinas, na ordem delas; desfazer na empresa volta a etapa da rotina', async () => {
     const r = async () => (await prisma.rotinaCompetencia.findFirstOrThrow({ where: { empresaId: ids.beta } }));
     const rotina = (await r()).id;
     // O passo 2 antes do 1: a rotina espera, porque lá é uma etapa por vez
@@ -206,21 +202,20 @@ describe('Checklist por empresa', () => {
     await marcar(quem.bruno, ids.beta, 'BAIXAR_NOTAS');
     expect((await r()).etapasApuracao).toBe(2);
     expect(await prisma.etapaApuracao.count({ where: { rotinaCompetenciaId: rotina, desfeitaEm: null, concluidaPorId: ids.bruno } })).toBe(2);
-    expect((await marcar(quem.bruno, ids.beta, 'BAIXAR_NOTAS', false)).status).toBe(200);
-    expect((await r()).etapasApuracao).toBe(0);
-    await marcar(quem.bruno, ids.beta, 'BAIXAR_NOTAS');
-    expect((await r()).etapasApuracao).toBe(2);
-    // Marcada dentro da rotina, a única da empresa: o passo aparece feito, e só se desfaz lá (D502)
-    expect((await quem.bruno.post(`/api/interno/rotinas/${rotina}/apuracao/APURACAO/feito`)).status).toBe(200);
-    expect(situacao(await empresa(quem.bruno, ids.beta), 'APURAR')).toBe('FEITA');
-    for (const etapa of ['APURAR', 'BAIXAR_NOTAS']) expect((await marcar(quem.bruno, ids.beta, etapa, false)).body).toMatchObject({ codigo: 'MARCADO_NA_ROTINA' });
-    expect((await r()).etapasApuracao).toBe(3);
-    // O Supervisor desfaz na rotina, e o passo da empresa volta junto
-    for (const etapa of ['APURACAO', 'IMPORTAR_NOTAS']) expect((await quem.supervisora.post(`/api/interno/rotinas/${rotina}/apuracao/desfazer`, { etapa, motivo: 'Faltou nota' })).status).toBe(200);
+    expect((await desfazer(ids.beta, 'IMPORTAR_NOTAS')).status).toBe(200);
+    expect((await r()).etapasApuracao).toBe(1);
+    await marcar(quem.bruno, ids.beta, 'IMPORTAR_NOTAS');
+    // Marcadas dentro da rotina, antes da D544: os passos aparecem feitos na empresa, e o último se desfaz aqui
+    await prisma.etapaApuracao.createMany({ data: ['APURACAO', 'DIFAL'].map((etapa) => ({ rotinaCompetenciaId: rotina, etapa, concluidaPorId: ids.bruno })) });
+    await prisma.rotinaCompetencia.update({ where: { id: rotina }, data: { etapasApuracao: 4 } });
+    const daRotina = await empresa(quem.bruno, ids.beta);
+    expect([situacao(daRotina, 'DIFAL'), situacao(daRotina, 'APURAR')]).toEqual(['FEITA', 'FEITA']);
+    // Na rotina, o DIFAL vem depois da apuração; na empresa, antes: desfazer a apuração não leva o DIFAL
+    expect((await desfazer(ids.beta, 'APURAR')).status).toBe(200);
     const e = await empresa(quem.bruno, ids.beta);
-    expect([situacao(e, 'BAIXAR_NOTAS'), situacao(e, 'IMPORTAR_NOTAS'), situacao(e, 'APURAR')]).toEqual(['FEITA', 'A_FAZER', 'A_FAZER']);
-    // Os que têm etapa na rotina marcados: a verificação dos arquivos continua sendo da rotina
-    for (const etapa of ['IMPORTAR_NOTAS', 'APURAR', 'DIFAL', 'ENVIAR_ARQUIVOS']) await marcar(quem.bruno, ids.beta, etapa);
+    expect([situacao(e, 'BAIXAR_NOTAS'), situacao(e, 'IMPORTAR_NOTAS'), situacao(e, 'DIFAL'), situacao(e, 'APURAR')]).toEqual(['FEITA', 'FEITA', 'FEITA', 'A_FAZER']);
+    expect((await r()).etapasApuracao).toBe(2);
+    await marcar(quem.bruno, ids.beta, 'APURAR');
     expect((await r()).etapasApuracao).toBe(4);
   });
 
@@ -236,12 +231,12 @@ describe('Checklist por empresa', () => {
     expect(corpo.andamento).toEqual({ percentual: 25, frase: 'Apuração feita, preparando os seus documentos' });
     // Nem o passo, nem o lugar, nem quem fez
     expect(JSON.stringify(corpo)).not.toMatch(/BAIXAR_NOTAS|SITTAX|feitoPor|apuradoEm/);
-    await marcar(quem.ana, ids.alfa, 'APURAR', false);
+    await desfazer(ids.alfa, 'APURAR');
     expect((await andamento()).andamento.percentual).toBe(13);
     await publicar(ids.das, 'RECIBO');
     expect((await andamento()).andamento.percentual).toBe(100);
     await cancelar('RECIBO');
-    await marcar(quem.ana, ids.alfa, 'BAIXAR_NOTAS', false);
+    await desfazer(ids.alfa, 'BAIXAR_NOTAS');
     expect((await quem.cliente.get(`/api/cliente/empresas/${ids.beta}/dashboard`)).status).toBe(404);
   });
 
@@ -260,11 +255,11 @@ describe('Checklist por empresa', () => {
     await prisma.entrega.update({ where: { id: publicadas[0].id }, data: { disponibilizadaEm: publicadas[0].disponibilizadaEm } });
     expect(await percentual()).toBe(88);
     for (const p of publicadas) await prisma.entrega.update({ where: { id: p.id }, data: { disponibilizadaEm: p.disponibilizadaEm } });
-    for (const etapa of aFazer) await marcar(quem.ana, ids.alfa, etapa, false);
+    for (const etapa of [...aFazer].reverse()) expect((await desfazer(ids.alfa, etapa)).status, etapa).toBe(200);
   });
 
-  it('D513 — a apuração só é marcada com o lugar; trocar o lugar não muda quem marcou, e desmarcar apaga', async () => {
-    const put = (corpo: object) => quem.ana.put(`/api/interno/checklist-empresas/${ids.alfa}/APURAR`, { competencia: '2026-11', feito: true, ...corpo });
+  it('D513 — a apuração só é marcada com o lugar; trocar o lugar não muda quem marcou, e desfazer apaga', async () => {
+    const put = (corpo: object) => quem.ana.put(`/api/interno/checklist-empresas/${ids.alfa}/APURAR`, { competencia: '2026-11', ...corpo });
     const passo = async () => (await empresa(quem.ana, ids.alfa)).etapas.find((x) => x.etapa === 'APURAR')!;
     expect((await put({})).body).toMatchObject({ codigo: 'FALTA_ONDE_APUROU' });
     expect((await put({ apuradoEm: 'PLANILHA' })).status).toBe(400);
@@ -272,10 +267,10 @@ describe('Checklist por empresa', () => {
     expect((await put({ apuradoEm: 'ECAC' })).status).toBe(200);
     const antes = await passo();
     expect(antes).toMatchObject({ situacao: 'FEITA', apuradoEm: 'ECAC', feitoPor: 'ana' });
-    expect((await marcar(quem.supervisora, ids.alfa, 'APURAR', true, '2026-11', 'DOMINIO')).status).toBe(200);
+    expect((await marcar(quem.supervisora, ids.alfa, 'APURAR', '2026-11', 'DOMINIO')).status).toBe(200);
     expect(await passo()).toEqual({ ...antes, apuradoEm: 'DOMINIO' });
     expect(await prisma.auditLog.count({ where: { acao: 'checklist.local_alterado', empresaId: ids.alfa } })).toBe(1);
-    expect((await marcar(quem.ana, ids.alfa, 'APURAR', false)).status).toBe(200);
+    expect((await desfazer(ids.alfa, 'APURAR')).status).toBe(200);
     expect(await passo()).toMatchObject({ situacao: 'A_FAZER', apuradoEm: null });
   });
 
@@ -286,7 +281,7 @@ describe('Checklist por empresa', () => {
     expect(etapasApuracao).toBe(4);
     const passo = async () => (await empresa(quem.bruno, ids.beta)).etapas.find((x) => x.etapa === 'APURAR')!;
     expect(await passo()).toMatchObject({ situacao: 'FEITA', apuradoEm: null });
-    expect((await marcar(quem.bruno, ids.beta, 'APURAR', true, '2026-11', 'SEFAZ')).status).toBe(200);
+    expect((await marcar(quem.bruno, ids.beta, 'APURAR', '2026-11', 'SEFAZ')).status).toBe(200);
     expect(await passo()).toMatchObject({ situacao: 'FEITA', apuradoEm: 'SEFAZ', feitoPor: 'bruno' });
     expect((await r()).etapasApuracao).toBe(4);
   });
@@ -323,7 +318,7 @@ describe('Checklist por empresa', () => {
 
   it('o cliente não recebe nada do checklist, e a situação das rotinas não muda ao marcar', async () => {
     const antes = await prisma.rotinaCompetencia.findUniqueOrThrow({ where: { id: ids.das } });
-    await marcar(quem.ana, ids.alfa, 'ENVIAR_ARQUIVOS');
+    expect((await marcar(quem.ana, ids.alfa, 'ENVIAR_ARQUIVOS')).status).toBe(200);
     expect(await prisma.rotinaCompetencia.findUniqueOrThrow({ where: { id: ids.das } })).toEqual(antes);
     for (const url of [`rotinas/${ids.das}`, 'dashboard']) {
       const r = await quem.cliente.get(`/api/cliente/empresas/${ids.alfa}/${url}`);

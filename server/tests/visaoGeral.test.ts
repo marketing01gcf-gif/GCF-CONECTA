@@ -144,7 +144,7 @@ describe('Bloco 7 — visão geral (operação e gestão) e painel do cliente', 
     // Pedido de nova guia da Gama (cliente do Bruno)
     await prisma.pedidoCliente.create({ data: { tipo: 'NOVA_GUIA', empresaId: ids.gama, rotinaCompetenciaId: gama.id, entregaId: ids.guiaGama, mensagem: 'Preciso de uma nova guia', chaveAberta: `NOVA_GUIA:${ids.guiaGama}` } });
     // Alfa: vencimento fiscal em 10 dias (entra nos próximos prazos do cliente)
-    await ana.patch(`/api/interno/rotinas/${ids.dasAlfa}`, { vencimentoFiscal: iso(somarDias(agora, 10)) });
+    await admin.patch(`/api/interno/rotinas/${ids.dasAlfa}`, { vencimentoFiscal: iso(somarDias(agora, 10)) });
   });
 
   it('fiscal vê a operação da própria carteira e não vê a gestão; sem permissão de ver tudo, nem pedindo o escritório', async () => {
@@ -258,14 +258,14 @@ describe('Bloco 7 — visão geral (operação e gestão) e painel do cliente', 
   });
 
   it('entregas atrasadas aparecem na gestão; fiscal recebe 403 só nos indicadores', async () => {
-    await ana.patch(`/api/interno/rotinas/${ids.dasBeta}`, { prazoInterno: iso(somarDias(agora, -2)) });
+    await admin.patch(`/api/interno/rotinas/${ids.dasBeta}`, { prazoInterno: iso(somarDias(agora, -2)) });
     // Beta já foi disponibilizada: não fica atrasada. Reabre outra rotina atrasada: a da Alfa ganha um parcelamento sem documento
     const parc = await prisma.tipoRotina.findUniqueOrThrow({ where: { codigo: 'PARCELAMENTO' } });
     await admin.post(`/api/interno/empresas/${ids.alfa}/rotinas`, { tipoRotinaId: parc.id, descricao: 'PGFN' });
     await admin.post('/api/interno/competencias/abrir', { competencia });
     const pgfn = await prisma.rotinaCompetencia.findFirstOrThrow({ where: { empresaId: ids.alfa, tipoRotina: { codigo: 'PARCELAMENTO' } } });
     await ana.post(`/api/interno/rotinas/${pgfn.id}/status`, { para: 'EM_ANDAMENTO', justificativa: 'Documentos recebidos por e-mail.' });
-    await ana.patch(`/api/interno/rotinas/${pgfn.id}`, { prazoInterno: iso(somarDias(agora, -2)) });
+    await admin.patch(`/api/interno/rotinas/${pgfn.id}`, { prazoInterno: iso(somarDias(agora, -2)) });
 
     const g = (await visao(admin)).gestao;
     expect(g.entregasAtrasadas.total).toBeGreaterThanOrEqual(1);

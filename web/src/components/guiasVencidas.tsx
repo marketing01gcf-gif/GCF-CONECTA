@@ -172,7 +172,7 @@ function Linha({ guia, detalhe, children }: { guia: GuiaDaLista; detalhe: string
       <div className="min-w-0 flex-1 basis-60">
         <p className="font-medium text-texto">{guia.empresa.razaoSocial}</p>
         <p className="text-xs text-texto-secundario">
-          <Link to={`/interno/rotinas/${guia.rotina.id}`} className="link relative max-md:after:absolute max-md:after:-inset-x-1 max-md:after:-top-5 max-md:after:-bottom-3 max-md:after:content-['']">
+          <Link to={`/interno/rotinas/${guia.rotina.id}?aba=documentos`} className="link relative max-md:after:absolute max-md:after:-inset-x-1 max-md:after:-top-5 max-md:after:-bottom-3 max-md:after:content-['']">
             {guia.titulo}
           </Link>
           {guia.valorCentavos !== null && ` · ${formatarMoeda(guia.valorCentavos)}`} · {detalhe}

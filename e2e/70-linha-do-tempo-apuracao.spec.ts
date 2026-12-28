@@ -1,11 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
+import type { RespostaChecklistEmpresas } from '../shared/checklistEmpresa';
 import { pdfDasSintetico } from '../prisma/seed-util';
 import { apiComo, entrar, print } from './apoio';
-import { ANA, GESTORA, SUPERVISORA, api, esperarTela, semRolagemLateral } from './apoioPerfis';
+import { ANA, GESTORA, SUPERVISORA, api, esperarTela, linhaDoTempo, marcarPasso, semRolagemLateral, zerarLinhaDoTempo } from './apoioPerfis';
 
 /**
- * Linha do tempo da apuração (D500 a D505): 5 etapas que a equipe confirma uma por vez, a última só com os arquivos da
- * entrega conferidos pelo sistema (CNPJ e mês). Quem marca é quem trabalha na rotina; a Gestora só vê e o cliente não vê.
+ * Linha do tempo única (D544) na página da rotina: a mesma da janela da empresa. Os arquivos só com o CNPJ e o mês conferidos; desfazer,
+ * só o último passo e com motivo, pela Supervisora; a Gestora só vê, e o cliente não vê. Para o Fiscal, na janela: roteiro 96.
  * Dados SINTÉTICOS do seed e PDFs criados aqui. Prints 469 a 475.
  */
 interface Linha {
@@ -15,33 +16,33 @@ interface Linha {
   empresa: { id: string; razaoSocial: string; cnpj: string };
 }
 
-const CHAVES = ['BAIXAR_NOTAS', 'IMPORTAR_NOTAS', 'APURACAO', 'DIFAL', 'ARQUIVOS'];
-
-test.describe.serial('Linha do tempo da apuração', () => {
+test.describe.serial('Linha do tempo na página da rotina', () => {
   let rotina: Linha;
 
-  /** Uma rotina da Ana em andamento, do zero: a Supervisora desfaz as etapas e cancela os arquivos que o seed deixou, pela API. */
+  /** Uma rotina em andamento, a única da empresa no mês, do zero: a Supervisora desfaz os passos e cancela os arquivos do seed. */
   test.beforeAll(async () => {
     const supervisora = await apiComo(SUPERVISORA);
-    const daAna = ((await (await (await apiComo(ANA)).get('/api/interno/painel?status=EM_ANDAMENTO&porPagina=100')).json()) as { itens: Linha[] }).itens;
-    rotina = [...daAna].sort((a, b) => a.etapasApuracao - b.etapasApuracao)[0];
+    const ana = await apiComo(ANA);
+    const { itens: empresas } = (await (await ana.get('/api/interno/checklist-empresas?competencia=2026-11')).json()) as RespostaChecklistEmpresas;
+    const comUma = new Set(empresas.filter((e) => e.rotinas.length === 1 && e.documentos.faltamDeOutroResponsavel === 0).map((e) => e.id));
+    const { itens } = (await (await ana.get('/api/interno/painel?competencia=2026-11&status=EM_ANDAMENTO&porPagina=100')).json()) as { itens: Linha[] };
+    rotina = itens.find((r) => comUma.has(r.empresa.id))!;
+    expect(rotina, 'uma rotina em andamento, a única da empresa').toBeTruthy();
     const { csrfToken } = (await (await supervisora.get('/api/auth/csrf')).json()) as { csrfToken: string };
     const { entregas } = (await (await supervisora.get(`/api/interno/rotinas/${rotina.id}`)).json()) as { entregas: { id: string; status: string }[] };
     for (const e of entregas.filter((e) => e.status !== 'CANCELADA')) {
       const r = await supervisora.post(`/api/interno/entregas/${e.id}/cancelar`, { headers: { 'x-csrf-token': csrfToken }, data: { motivo: 'Roteiro 70: começar do zero' } });
       expect(r.status(), await r.text()).toBe(200);
     }
-    for (let n = rotina.etapasApuracao; n > 0; n--) {
-      const r = await supervisora.post(`/api/interno/rotinas/${rotina.id}/apuracao/desfazer`, { headers: { 'x-csrf-token': csrfToken }, data: { etapa: CHAVES[n - 1], motivo: 'Roteiro 70: começar do zero' } });
-      expect(r.status(), await r.text()).toBe(200);
-    }
+    await zerarLinhaDoTempo(supervisora, rotina.empresa.id);
+    await Promise.all([supervisora.dispose(), ana.dispose()]);
   });
 
   const das = (mes: number) => pdfDasSintetico({ cnpj: rotina.empresa.cnpj, razaoSocial: rotina.empresa.razaoSocial, ano: 2026, mes, vencimento: new Date('2026-12-21T00:00:00Z'), valorCentavos: 70000 + mes, numeroDocumento: '07.20.26314.5873691-2' });
-  const situacoes = (page: Page) => Promise.all(CHAVES.map((c) => page.getByTestId(`etapa-${c}`).getAttribute('data-situacao')));
   const abrirRotina = async (page: Page) => {
     await page.goto(`/interno/rotinas/${rotina.id}`);
     await esperarTela(page);
+    await expect(page.getByTestId('checklist-empresa')).toBeVisible();
   };
 
   /** Guia pronta, sem publicar: pela API, como chega da importação (a tela não guarda guia, D542). */
@@ -55,40 +56,40 @@ test.describe.serial('Linha do tempo da apuração', () => {
     await abrirRotina(page);
   }
 
-  test('o fiscal marca uma etapa por vez, e a linha do tempo muda na hora', async ({ page }) => {
-    await entrar(page, ANA);
+  test('a Supervisora marca um passo na página da rotina, e só o último feito tem "Desfazer"', async ({ page }) => {
+    await entrar(page, SUPERVISORA);
     await abrirRotina(page);
-    expect(await situacoes(page)).toEqual(['ATUAL', 'BLOQUEADA', 'BLOQUEADA', 'BLOQUEADA', 'BLOQUEADA']);
-    await expect(page.getByTestId('feito')).toHaveCount(1);
+    await expect(page.getByTestId('desfazer-passo')).toHaveCount(0);
+    // Uma linha do tempo só: a das 5 etapas saiu
+    await expect(page.getByTestId('linha-do-tempo-apuracao')).toHaveCount(0);
     await print(page, '469-linha-do-tempo-comeco');
-    for (const [i, nome] of ['Baixar ou colocar as notas (Dropbox)', 'Importar as notas para o Domínio', 'Apuração', 'Verificar DIFAL'].entries()) {
-      await page.getByRole('button', { name: `Feito: ${nome}` }).click();
-      await expect(page.getByTestId('progresso-da-rotina')).toHaveText(`${i + 1} de 5`);
-      const etapa = page.getByTestId(`etapa-${CHAVES[i]}`);
-      await expect(etapa).toHaveAttribute('data-situacao', 'CONCLUIDA');
-      await expect(etapa).toContainText(/10\/12\/2026.*Ana Fiscal/);
-      await expect(page.getByTestId(`etapa-${CHAVES[i + 1]}`)).toHaveAttribute('data-situacao', 'ATUAL');
+    for (const etapa of ['BAIXAR_NOTAS', 'IMPORTAR_NOTAS']) {
+      const passo = page.getByTestId(`passo-${etapa}`);
+      await passo.getByTestId('feito-passo').click();
+      await expect(passo).toHaveAttribute('data-situacao', 'FEITA');
+      await expect(passo.getByTestId('desfazer-passo')).toBeVisible();
+      await expect(page.getByTestId('desfazer-passo')).toHaveCount(1);
     }
-    // Desfazer é do Supervisor e do Administrador
-    await expect(page.getByTestId('desfazer-etapa')).toHaveCount(0);
-    // A etapa da rotina continua a mesma
+    // A situação da rotina continua a mesma, e as etapas dela andam junto, para os filtros do Painel
     expect(((await (await page.request.get(`/api/interno/rotinas/${rotina.id}`)).json()) as Linha).status).toBe('EM_ANDAMENTO');
   });
 
-  test('verificação dos arquivos: sem arquivo não conclui; com o mês errado mostra o motivo; com o certo, conclui', async ({ page }) => {
-    await entrar(page, ANA);
+  test('passo dos arquivos: sem arquivo não conclui; com o mês errado mostra o motivo; com o certo, conclui', async ({ page }) => {
+    await entrar(page, SUPERVISORA);
+    for (const e of (await linhaDoTempo(page.request, rotina.empresa.id)).etapas.filter((x) => x.situacao === 'A_FAZER' && x.etapa !== 'ENVIAR_ARQUIVOS')) expect(await marcarPasso(page.request, rotina.empresa.id, e.etapa), e.etapa).toMatchObject({ status: 200 });
     await abrirRotina(page);
-    const etapa = page.getByTestId('etapa-ARQUIVOS');
-    await expect(etapa).toContainText('Anexe os arquivos da entrega');
-    await expect(page.getByTestId('feito')).toBeDisabled();
+    const passo = page.getByTestId('passo-ENVIAR_ARQUIVOS');
+    await expect(passo).toContainText('Falta anexar os arquivos');
+    await expect(passo.getByTestId('feito-passo')).toBeDisabled();
 
     await prepararArquivo(page, 'Guia do mes errado', 9);
-    await expect(etapa.getByTestId('arquivo-conferido')).toHaveAttribute('data-situacao', 'NAO_CONFERE');
-    await expect(etapa).toContainText('é de 09/2026, e a rotina é de 11/2026');
-    await expect(page.getByTestId('feito')).toBeDisabled();
+    await expect(passo.getByTestId('arquivo-conferido')).toHaveAttribute('data-situacao', 'NAO_CONFERE');
+    await expect(passo).toContainText('é de 09/2026, e a rotina é de 11/2026');
+    await expect(passo.getByTestId('feito-passo')).toBeDisabled();
+    await expect(page.getByTestId('concluir-com-justificativa')).toHaveCount(0);
     await print(page, '470-linha-do-tempo-arquivo-de-outro-mes');
-    // A API também recusa
-    expect(await api(page, 'POST', `/api/interno/rotinas/${rotina.id}/apuracao/ARQUIVOS/feito`)).toBe(422);
+    // A API também recusa, até com justificativa
+    expect((await marcarPasso(page.request, rotina.empresa.id, 'ENVIAR_ARQUIVOS', { justificativa: 'Não pode passar' })).status).toBe(422);
 
     const entrega = page.getByRole('listitem').filter({ hasText: 'Guia do mes errado' }).filter({ has: page.getByRole('button', { name: 'Cancelar' }) });
     await entrega.getByRole('button', { name: 'Cancelar' }).click();
@@ -98,33 +99,34 @@ test.describe.serial('Linha do tempo da apuração', () => {
     await expect(cancelar).toBeHidden();
 
     await prepararArquivo(page, 'Guia do mes certo', 11);
-    await expect(etapa.getByTestId('arquivo-conferido')).toHaveAttribute('data-situacao', 'CONFERE');
-    await page.getByTestId('feito').click();
-    await expect(page.getByTestId('progresso-da-rotina')).toHaveText('5 de 5');
-    expect(await situacoes(page)).toEqual(Array(5).fill('CONCLUIDA'));
+    await expect(passo).toContainText('O CNPJ e o mês dos arquivos conferem');
+    await passo.getByTestId('feito-passo').click();
+    await expect(passo).toHaveAttribute('data-situacao', 'FEITA');
+    // Todos os passos feitos, mas a guia ainda não foi publicada: não está finalizado
+    await expect(page.getByTestId('passo-FINALIZADO')).toHaveAttribute('data-situacao', 'A_FAZER');
     await print(page, '471-linha-do-tempo-concluida');
   });
 
-  test('a Supervisora desfaz só a última, com motivo; a Gestora só vê', async ({ page, browser }) => {
+  test('a Supervisora desfaz o último, com motivo; a Gestora só vê', async ({ page, browser }) => {
     await entrar(page, SUPERVISORA);
     await abrirRotina(page);
-    await expect(page.getByTestId('desfazer-etapa')).toHaveCount(1);
-    await page.getByRole('button', { name: 'Desfazer: Verificação dos arquivos' }).click();
-    const janela = page.getByRole('dialog', { name: 'Desfazer a última etapa' });
-    await expect(janela.getByRole('button', { name: 'Desfazer etapa' })).toBeDisabled();
+    const passo = page.getByTestId('passo-ENVIAR_ARQUIVOS');
+    await passo.getByTestId('desfazer-passo').click();
+    const janela = page.getByRole('dialog', { name: 'Desfazer o último passo' });
+    await expect(janela.getByRole('button', { name: 'Desfazer o passo' })).toBeDisabled();
     await janela.getByLabel('Motivo').fill('Falta a guia complementar');
     await print(page, '472-linha-do-tempo-desfazer');
-    await janela.getByRole('button', { name: 'Desfazer etapa' }).click();
-    await expect(page.getByTestId('progresso-da-rotina')).toHaveText('4 de 5');
+    await janela.getByRole('button', { name: 'Desfazer o passo' }).click();
+    await expect(janela).toBeHidden();
+    await expect(passo).toHaveAttribute('data-situacao', 'A_FAZER');
 
     const outra = await (await browser.newContext()).newPage();
     await entrar(outra, GESTORA);
     await abrirRotina(outra);
-    await expect(outra.getByTestId('progresso-da-rotina')).toHaveText('4 de 5');
-    await expect(outra.getByTestId('feito')).toHaveCount(0);
-    await expect(outra.getByTestId('desfazer-etapa')).toHaveCount(0);
-    expect(await api(outra, 'POST', `/api/interno/rotinas/${rotina.id}/apuracao/ARQUIVOS/feito`)).toBe(403);
-    expect(await api(outra, 'POST', `/api/interno/rotinas/${rotina.id}/apuracao/desfazer`, { etapa: 'DIFAL', motivo: 'Não pode' })).toBe(403);
+    for (const botao of ['feito-passo', 'desfazer-passo', 'concluir-com-justificativa']) await expect(outra.getByTestId(botao)).toHaveCount(0);
+    await expect(outra.getByTestId('checklist-empresa').getByLabel('Apurado em:').first()).toBeDisabled();
+    expect((await marcarPasso(outra.request, rotina.empresa.id, 'ENVIAR_ARQUIVOS')).status).toBe(403);
+    expect(await api(outra, 'POST', `/api/interno/checklist-empresas/${rotina.empresa.id}/APURAR/desfazer`, { competencia: '2026-11', motivo: 'Não pode' })).toBe(403);
     await outra.context().close();
   });
 
@@ -140,32 +142,17 @@ test.describe.serial('Linha do tempo da apuração', () => {
     await expect(page.getByTestId('filtro-em-uso')).toContainText([/Etapa da apuração: Verificação dos arquivos/]);
     await expect(page.getByText(`${esperadas} rotina(s)`).first()).toBeVisible();
     await print(page, '473-painel-filtro-etapa-da-apuracao');
-
   });
 
-  test('celular: lista vertical e o "Feito" na barra de ações, perto do polegar', async ({ browser }) => {
-    const supervisora = await apiComo(SUPERVISORA);
-    const { csrfToken } = (await (await supervisora.get('/api/auth/csrf')).json()) as { csrfToken: string };
-    expect((await supervisora.post(`/api/interno/rotinas/${rotina.id}/apuracao/desfazer`, { headers: { 'x-csrf-token': csrfToken }, data: { etapa: 'DIFAL', motivo: 'Roteiro 70: celular' } })).status()).toBe(200);
-
+  test('celular da Supervisora: a mesma lista, com botões de 44 px e sem rolagem lateral', async ({ browser }) => {
     const contexto = await browser.newContext({ viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true, baseURL: 'http://localhost:3100', reducedMotion: 'reduce' });
     const page = await contexto.newPage();
-    await entrar(page, ANA);
+    await entrar(page, SUPERVISORA);
     await abrirRotina(page);
-    const principal = page.getByTestId('acao-principal-rotina');
-    await expect(principal).toHaveText('Feito: Verificar DIFAL');
-    // Um "Feito" só: o da barra, com 48 px, dentro da tela
-    await expect(page.getByTestId('feito')).toHaveCount(0);
-    const caixa = (await principal.boundingBox())!;
-    expect(caixa.height).toBeGreaterThanOrEqual(48);
-    expect(caixa.y + caixa.height).toBeLessThanOrEqual(780);
+    for (const b of await page.getByTestId('checklist-empresa').locator('button:visible').all()) expect.soft((await b.boundingBox())!.height, await b.innerText()).toBeGreaterThanOrEqual(44);
     await semRolagemLateral(page, 'rotina 360');
-    await page.getByTestId('linha-do-tempo-apuracao').scrollIntoViewIfNeeded();
+    await page.getByTestId('passo-ENVIAR_ARQUIVOS').scrollIntoViewIfNeeded();
     await print(page, '475-linha-do-tempo-celular');
-    await principal.tap();
-    await expect(page.getByTestId('progresso-da-rotina')).toHaveText('4 de 5');
-    // O arquivo já conferido libera a última etapa
-    await expect(principal).toHaveText('Feito: Verificar arquivos');
     await page.goto('/interno/painel');
     await esperarTela(page);
     await page.getByTestId('botao-filtros').tap();
@@ -185,7 +172,8 @@ test.describe.serial('Linha do tempo da apuração', () => {
     }
     await page.goto(`/empresas/${alfa.id}/rotinas/${painel.rotinas[0].id}`);
     await esperarTela(page);
-    await expect(page.getByText('Linha do tempo da apuração')).toHaveCount(0);
-    expect(await api(page, 'POST', `/api/interno/rotinas/${rotina.id}/apuracao/BAIXAR_NOTAS/feito`)).toBe(403);
+    await expect(page.getByText('Linha do tempo da empresa')).toHaveCount(0);
+    expect((await marcarPasso(page.request, alfa.id, 'BAIXAR_NOTAS')).status).toBe(403);
+    expect((await page.request.get(`/api/interno/checklist-empresas/${alfa.id}?competencia=2026-11`)).status()).toBe(403);
   });
 });

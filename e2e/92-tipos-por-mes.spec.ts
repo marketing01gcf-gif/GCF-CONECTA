@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { pdfDemo } from '../prisma/seed-util';
 import { apiComo, entrar, print } from './apoio';
-import { ADMIN, ANA, api, esperarTela } from './apoioPerfis';
+import { ADMIN, ANA, SUPERVISORA, abrirAnexar, api, esperarTela } from './apoioPerfis';
 
 /**
  * PIS e COFINS até 12/2026; CBS e IBS a partir de 01/2027 (D537 e D538): o período no cadastro "Tipos de entrega" e a lista oferecida ao
@@ -30,10 +30,7 @@ test.describe.serial('Tipos de entrega por mês', () => {
     return r!.id;
   };
   const abrirPublicar = async (page: Page, competencia: string) => {
-    await page.goto(`/interno/rotinas/${await rotinaDe(competencia)}`);
-    await esperarTela(page);
-    await page.getByRole('button', { name: 'Publicar entrega' }).first().click();
-    const janela = page.getByRole('dialog', { name: 'Publicar entrega' });
+    const janela = await abrirAnexar(page, await rotinaDe(competencia));
     // A sugestão vem da rotina, e "Alterar" abre os campos (D521)
     await janela.locator('input[type=file]').setInputFiles({ name: 'guia.pdf', mimeType: 'application/pdf', buffer: pdfDemo('Guia sintética', ['Roteiro 92']) });
     await janela.getByRole('button', { name: 'Alterar' }).click();
@@ -84,8 +81,8 @@ test.describe.serial('Tipos de entrega por mês', () => {
     }
   });
 
-  test('Fiscal: guia do IBS de 01/2027 já pronta, e a revisão também não oferece PIS nem COFINS', async ({ page }) => {
-    await entrar(page, ANA);
+  test('Supervisora: guia do IBS de 01/2027 já pronta, e a revisão também não oferece PIS nem COFINS', async ({ page }) => {
+    await entrar(page, SUPERVISORA); // a revisão fica na página completa (D546)
     // Guia pronta, sem publicar: pela API, como chega da importação (a tela não guarda guia, D542)
     const id = await rotinaDe('01/2027');
     const tipos = (await (await page.request.get('/api/interno/tipos-entrega')).json()) as { id: string; nome: string }[];

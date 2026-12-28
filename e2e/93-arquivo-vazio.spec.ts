@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { pdfDemo } from '../prisma/seed-util';
 import { apiComo, entrar, print } from './apoio';
-import { ANA, esperarTela } from './apoioPerfis';
+import { ANA, abrirAnexar } from './apoioPerfis';
 
 /**
  * Arquivo vazio na tela da equipe (D539): o aviso vem na escolha do arquivo, e o que o servidor recusa na leitura também aparece
@@ -14,10 +14,7 @@ test('anexar: arquivo de 0 B e PDF inválido são avisados na hora, e nada é pu
   const rotina = itens.find((r) => r.status !== 'AGUARDANDO_CLIENTE')!;
   await ana.dispose();
   await entrar(page, ANA);
-  await page.goto(`/interno/rotinas/${rotina.id}`);
-  await esperarTela(page);
-  await page.getByRole('button', { name: 'Publicar entrega' }).first().click();
-  const janela = page.getByRole('dialog', { name: 'Publicar entrega' });
+  const janela = await abrirAnexar(page, rotina.id);
   const publicar = janela.getByRole('button', { name: /^(Publicar para o cliente|Guardar até a guia sair)$/ });
   const anexar = (name: string, buffer: Buffer) => janela.locator('input[type=file]').setInputFiles({ name, mimeType: 'application/pdf', buffer });
 

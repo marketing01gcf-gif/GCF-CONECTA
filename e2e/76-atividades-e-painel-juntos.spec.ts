@@ -65,10 +65,13 @@ test('os endereços antigos do Painel abrem em Minhas atividades, com o mesmo re
     await expect(page).toHaveURL(new RegExp(`/interno/minha-carteira\\?${filtros}`));
     await expect(totalNaTela(page)).toContainText(`${totalEmpresas} empresa(s) · ${total} rotina(s)`);
   }
-  // Da janela da empresa (D519) para a rotina completa
+  // Da janela da empresa (D519) para a página completa da rotina, que é da Supervisora (D546)
+  await page.context().clearCookies();
+  await entrar(page, SUPERVISORA);
+  await page.goto('/interno/minha-carteira?competencia=2026-11');
   await page.getByTestId('linha-empresa').first().click();
-  await page.getByTestId('aba-documentos').click();
-  await page.getByTestId('rotina-da-empresa').getByTitle('Abrir a rotina completa').first().click();
+  await page.getByTestId('aba-rotina').click();
+  await page.getByRole('link', { name: /página completa/ }).first().click();
   await expect(page).toHaveURL(/\/interno\/rotinas\//);
   await expect(menu(page).getByRole('link', { name: 'Minhas atividades', exact: true })).toHaveClass(/\bativo\b/);
   await page.getByRole('main').getByRole('link', { name: 'Minhas atividades' }).click();

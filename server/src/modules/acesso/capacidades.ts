@@ -38,11 +38,14 @@ export const CAPACIDADES_INTERNAS = [
   /** Abrir competência (somente Administrador desde a D320; a abertura automática continua) */
   'competencia.abrir',
   'rotina.alterarStatus',
+  /** Voltar a rotina para uma situação anterior, com justificativa: Supervisor e Administrador (D545) */
   'rotina.reabrir',
+  /** Mudar as datas da rotina no mês: Supervisor e Administrador (D545) */
+  'rotina.editarDatas',
   'rotina.observar',
   /** D500 — marcar "Feito" na linha do tempo da apuração (o Fiscal, só na própria carteira) */
   'apuracao.marcar',
-  /** D502 — desfazer a última etapa marcada, com motivo: Supervisor e Administrador */
+  /** D502 e D544 — desfazer o último passo feito, com motivo: Supervisor e Administrador */
   'apuracao.desfazer',
   /** D541 — concluir a verificação dos arquivos com justificativa, quando o sistema não lê o CNPJ ou o mês: Supervisor e Administrador */
   'apuracao.justificar',
@@ -101,7 +104,6 @@ const OPERACAO_FISCAL: CapacidadeInterna[] = [
   'painel.visualizar',
   'empresa.visualizar',
   'rotina.alterarStatus',
-  'rotina.reabrir',
   'rotina.observar',
   'apuracao.marcar',
   'documento.analisar',
@@ -141,6 +143,9 @@ export const CAPACIDADES_POR_PERFIL_INTERNO: Record<PerfilInterno, readonly Capa
    */
   SUPERVISOR: [
     ...OPERACAO_FISCAL,
+    // D545 — eram também do Fiscal
+    'rotina.reabrir',
+    'rotina.editarDatas',
     'apuracao.desfazer',
     'apuracao.justificar',
     'entrega.publicarVencida',
