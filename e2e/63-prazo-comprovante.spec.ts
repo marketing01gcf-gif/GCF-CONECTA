@@ -112,7 +112,7 @@ test('D356: Gestora — "Comprovantes atrasados" na Gestão, só consulta, com o
   await page.goto(`/interno/rotinas/${primeira.id}`);
   const bloco = page.getByTestId('pagamento-guia').filter({ hasText: 'Comprovante atrasado' }).first();
   await expect(bloco).toBeVisible();
-  await expect(bloco.getByRole('button', { name: /Recusar|Conferir|Verificar/ })).toHaveCount(0);
+  await expect(bloco.getByRole('button', { name: /Recusar|Dar baixa|Conferir|Verificar/ })).toHaveCount(0);
 
   await page.goto('/interno/gestao');
   await abrirVerMais(page, 'comprovantes');
