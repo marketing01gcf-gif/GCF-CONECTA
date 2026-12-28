@@ -24,22 +24,25 @@ Atualizado em 18/12/2026 (críticos da auditoria corrigidos, D345–D357; "Docum
 
 | Dia | Entrega | Precisa antes |
 |---|---|---|
-| 28/12 | Núcleo de tarefas por setor. Aba Rotina: teste do T.I.; depois do ok dele, os itens do Fiscal, um por vez, e a lista do que falta no Supervisor | O T.I. dizer se "setor" é só o Fiscal ou também outros setores: hoje o sistema não separa por setor |
+| 28/12 | Núcleo de tarefas por setor. Aba Rotina: teste do T.I.; depois do ok dele, os itens do Fiscal, um por vez, e a lista do que falta no Supervisor | Setor de hoje: só o Fiscal (T.I., 28/12). Os outros entram a partir do dia 30, depois do levantamento; hoje o sistema não separa por setor |
 | 29/12 | Núcleo de arquivos (envio e download). Revisão do Gestor e do Administrador e teste completo de envio e download por perfil | — |
-| 30/12 | Demonstração interna com API | O T.I. dizer qual API vai ser mostrada |
+| 30/12 | Demonstração interna com API. Começam os outros setores | O levantamento dos outros setores, e o T.I. dizer qual API vai ser mostrada |
 | 04/01 | Tela do cliente e aviso por e-mail e WhatsApp | WhatsApp não existe no sistema: conta e número aprovados no provedor, e textos aprovados. E-mail: conta de envio; o texto é de outra pessoa |
 | 05/01 | Webapp no ar e importação dos clientes | Hospedagem, domínio e https; a lista dos clientes que vão entrar. A instalação como aplicativo é do Dev 1 |
 | 06/01 | Carga, isolamento e backup | Portal no ar |
 | 07/01 | Ajustes dos testes e a lista de detalhes visuais | — |
 | 08/01 | Lançamento e treinamento | — |
 
-**Itens do Fiscal para 28/12, na ordem nova do T.I., depois do ok dele na aba Rotina:** 21, 16, 17, 13, 15, 23, 19 e 20, e 14 (o que é cada número está na "Fila do Fiscal", acima). As **duas datas** (0b) não estão nessa lista: confirmar com o T.I. O calendário e o "Agrupar por grupo" (11) e o teste completo do Fiscal continuam para o fim. Em cada item, rodar só os testes ligados a ele; a bateria completa do navegador roda uma vez, no fim do dia.
+**Itens do Fiscal para 28/12, na ordem nova do T.I., depois do ok dele na aba Rotina:** 21, 16, 17, 13, 15, 23, 19 e 20, e 14 (o que é cada número está na "Fila do Fiscal", acima). As **duas datas** (0b) ficam para depois do 14 (T.I., 28/12). O calendário e o "Agrupar por grupo" (11) e o teste completo do Fiscal continuam para o fim. Em cada item, rodar só os testes ligados a ele; a bateria completa do navegador roda uma vez, no fim do dia.
 
 **Detalhes visuais para 07/01** (não atrapalham o uso):
 1. Página completa da rotina: guia cancelada sem motivo mostra "Cancelada:" e mais nada.
 2. Página completa da rotina: guia sem valor começa a linha com um ponto solto ("· vence 09/12").
 3. Celular do Fiscal: o botão "Publicar para o cliente" quebra em duas linhas na janela de anexar.
 4. Aba Rotina no celular: "Recado ao cliente e observação interna" ocupa duas linhas; dá para encurtar.
+5. Janela da justificativa com a guia já publicada: o texto diz "Para iniciar a apuração assim mesmo"; "Para marcar o passo assim mesmo" fica mais exato.
+
+**Teste do T.I. em 28/12, na empresa 64 (11/2026):** ok nas 4 abas, na aba Rotina, na linha do tempo sem "Desfazer", no pedido obrigatório, no envio do cliente, no aceite pela Análise e no passo dos arquivos bloqueado com o motivo. **Um erro:** com pedido obrigatório em aberto e a guia já publicada, o "Feito" não pediu justificativa. **Corrigido, D547, ramo `fiscal/justificativa-pedido-aberto`, em cima do ramo 8, sem migration, só neste PC** (vitest 674; roteiros e2e 03, 70, 74, 75, 77, 79, 80, 87, 88, 89, 92 e 94 a 96, 50 cenários). Foi feito numa cópia separada: entra na pasta do projeto quando o T.I. terminar o roteiro de 13 passos. Na ordem de juntar, é o ramo 9.
 
 **Situação em 28/12/2026.** Os ramos 4 a 8 estão gravados só neste PC, um em cima do outro, com **um teste prático só** do T.I. em andamento desde 28/12 (aba Rotina, linha do tempo única, passo dos arquivos com justificativa, justificativa para iniciar, "Guardar até a guia sair" e "Enviar comprovante"). Depois do ok dele: enviar cada ramo, mandar os links e a ordem de juntar: 4, 5, 6, 7 e 8. **Os ramos 5 e 8 têm migration** (`npx prisma migrate deploy` e `npx prisma generate`; no `dev.db` deste PC já foram aplicadas, com backup em `backups-antes-aba-rotina-23-12/`). **(8) `fiscal/aba-rotina`, D544 a D546:** uma linha do tempo só, a da empresa; o Fiscal trabalha na janela, com as abas Linha do tempo, Documentos, Pedir ao cliente e Rotina, e não tem "Desfazer"; a página completa fica com o Supervisor, o Administrador e a Gestora. Testes: 673 do servidor passaram; no navegador, 461 de 462 (o 64, linha 51, já falhava na `main`, D520); contraste e tipos ok; `npm run pacote` não foi rodado. No caminho, dois textos compridos passavam da tela no celular e foram corrigidos: o nome do arquivo em "Já pedidos" e o aviso de "enviado" (`ui.tsx`, usado também pelo cliente: avisar o Dev 1).
 

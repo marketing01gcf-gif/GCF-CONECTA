@@ -255,6 +255,33 @@ describe('Linha do tempo: início pelo passo, justificativa e mais de uma rotina
     expect([l.esperaCliente, passo(l, 'BAIXAR_NOTAS').justificativa]).toEqual([false, null]);
   });
 
+  it('com a guia já publicada, o pedido obrigatório em aberto também pede justificativa, uma vez; pedido novo pede de novo', async () => {
+    const [id, r] = [empresas[0].id, rotinas[0]];
+    const { status } = await rotina(r);
+    await prisma.rotinaCompetencia.update({ where: { id: r }, data: { status: 'DISPONIVEL' } });
+    const tipoDocumentoId = (await prisma.tipoDocumento.create({ data: { nome: 'Extratos bancários' } })).id;
+    const pedir = async (obrigatorio: boolean) => expect((await quem.ana.post(`/api/interno/rotinas/${r}/solicitacoes`, { tipoDocumentoId, obrigatorio, titulo: 'Extrato de novembro' })).status).toBe(201);
+    await pedir(false);
+    expect((await linhaDe(quem.ana, id)).esperaCliente).toBe(false);
+    await pedir(true);
+    expect([(await rotina(r)).status, (await linhaDe(quem.ana, id)).esperaCliente]).toEqual(['DISPONIVEL', true]);
+    const sem = await marcar(quem.ana, id, 'CONFERIR_NOTAS');
+    expect([sem.status, sem.body.codigo]).toEqual([422, 'FALTA_JUSTIFICATIVA']);
+    expect(passo(await linhaDe(quem.ana, id), 'CONFERIR_NOTAS').situacao).toBe('A_FAZER');
+    expect((await marcar(quem.ana, id, 'CONFERIR_NOTAS', 'O cliente manda amanhã')).status).toBe(200);
+    const log = await prisma.auditLog.findFirstOrThrow({ where: { acao: 'checklist.passo_marcado', entidadeId: id }, orderBy: { id: 'desc' } });
+    expect(JSON.parse(log.depois!)).toMatchObject({ etapa: 'CONFERIR_NOTAS', justificativa: 'O cliente manda amanhã' });
+    // Já justificado: os passos seguintes não perguntam de novo
+    expect((await linhaDe(quem.ana, id)).esperaCliente).toBe(false);
+    expect((await marcar(quem.ana, id, 'DIFAL')).status).toBe(200);
+    await pedir(true);
+    expect((await marcar(quem.ana, id, 'APURAR')).body.codigo).toBe('FALTA_JUSTIFICATIVA');
+    // Tudo aceito: não falta nada do cliente
+    await prisma.solicitacaoDocumento.updateMany({ where: { rotinaCompetenciaId: r }, data: { status: 'ACEITO' } });
+    expect((await marcar(quem.ana, id, 'APURAR')).status).toBe(200);
+    await prisma.rotinaCompetencia.update({ where: { id: r }, data: { status } });
+  });
+
   it('arquivos: sem nenhum, ou com um de outro mês, nem a justificativa do Administrador conclui', async () => {
     const [id, r] = [empresas[2].id, rotinas[2]];
     expect((await marcar(quem.supervisora, id, 'ENVIAR_ARQUIVOS', TEXTO)).body.codigo).toBe('ARQUIVOS_NAO_CONFEREM');

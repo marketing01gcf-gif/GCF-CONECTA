@@ -1,12 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { RespostaChecklistEmpresas } from '../shared/checklistEmpresa';
-import { pdfSemTexto } from '../prisma/seed-util';
+import { pdfDemo, pdfSemTexto } from '../prisma/seed-util';
 import { apiComo, entrar, print } from './apoio';
-import { ANA, SUPERVISORA, esperarTela, linhaDoTempo, marcarPasso, semRolagemLateral } from './apoioPerfis';
+import { ANA, SUPERVISORA, desfazerPasso, esperarTela, linhaDoTempo, marcarPasso, semRolagemLateral } from './apoioPerfis';
 
 /**
  * Linha do tempo única (D540, D541 e D544), na janela da empresa: o "Feito" inicia a apuração, e a conferência dos arquivos que o sistema
- * não consegue ler é concluída com justificativa pelo Supervisor, não pelo Fiscal. Dados SINTÉTICOS do seed e PDF criado aqui. Prints 580 a 584.
+ * não consegue ler é concluída com justificativa pelo Supervisor, não pelo Fiscal. Dados SINTÉTICOS do seed e PDF criado aqui. Prints 580 a 584 e 594.
  */
 interface Linha {
   id: string;
@@ -93,5 +93,35 @@ test.describe.serial('Início pelo passo e justificativa', () => {
     await abrir(page);
     await expect(page.getByTestId('passo-justificado')).toBeVisible();
     await print(page, '584-etapa-5-concluida-com-justificativa');
+  });
+
+  test('com a guia já publicada, o pedido obrigatório em aberto também pede a justificativa (D547)', async ({ page }) => {
+    await entrar(page, ANA);
+    const { csrfToken } = (await (await page.request.get('/api/auth/csrf')).json()) as { csrfToken: string };
+    const r = await page.request.post(`/api/interno/rotinas/${rotina.id}/entregas`, {
+      headers: { 'x-csrf-token': csrfToken },
+      multipart: { tipo: 'GUIA', titulo: 'Guia do roteiro 94', arquivo: { name: 'guia-94.pdf', mimeType: 'application/pdf', buffer: pdfDemo('Guia do roteiro 94', ['Documento fictício']) } },
+    });
+    expect(r.status(), await r.text()).toBe(201);
+    await page.goto(`/interno/rotinas/${rotina.id}?aba=pedir`);
+    const pedir = page.getByTestId('pedir-ao-cliente');
+    await pedir.getByLabel('Tipo de documento').selectOption({ label: 'Outro documento' });
+    await pedir.getByLabel(/^Título/).fill('Contrato do roteiro 94');
+    await pedir.getByRole('button', { name: 'Pedir ao cliente' }).click();
+    await expect(pedir.getByTestId('ja-pedidos')).toContainText('Contrato do roteiro 94');
+    expect(((await (await page.request.get(`/api/interno/rotinas/${rotina.id}`)).json()) as Linha).status).toBe('DISPONIVEL');
+    const supervisora = await apiComo(SUPERVISORA);
+    const feitos = (await linhaDoTempo(supervisora, rotina.empresa.id)).etapas.filter((e) => e.situacao === 'FEITA').slice(-2).reverse();
+    for (const { etapa } of feitos) expect(await desfazerPasso(supervisora, rotina.empresa.id, etapa), etapa).toMatchObject({ status: 200 });
+    await supervisora.dispose();
+
+    await abrir(page);
+    const passo = page.getByTestId(`passo-${feitos[1].etapa}`);
+    await passo.getByTestId('feito-passo').click();
+    const janela = page.getByRole('dialog').filter({ hasText: 'Ainda falta documento do cliente' });
+    await print(page, '594-pedido-aberto-com-guia');
+    await janela.getByLabel('Justificativa').fill('O cliente manda o contrato amanhã');
+    await janela.getByRole('button', { name: 'Marcar como feito' }).click();
+    await expect(passo).toHaveAttribute('data-situacao', 'FEITA');
   });
 });

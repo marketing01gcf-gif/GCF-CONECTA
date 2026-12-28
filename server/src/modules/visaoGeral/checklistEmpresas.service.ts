@@ -14,6 +14,7 @@ import { auditar } from '../auditoria/auditoria.service';
 import { competenciaMaisRecente } from '../rotinas/competencias.service';
 import { avisarInicio, conferirArquivosDaRotina, iniciarApuracao } from '../rotinas/apuracao.service';
 import { documentosDaRotina, termosGuardados } from '../rotinas/documentosPrevistos.service';
+import { SOLICITACAO_PENDENTE } from '../rotinas/prazoCliente';
 
 /**
  * D510 a D512 — checklist da apuração por empresa e mês (Minhas atividades).
@@ -161,11 +162,22 @@ async function rotinasDaEmpresa(req: Request, empresaId: string, { ano, mes }: C
   return { competenciaId: minha.competenciaId, carteira, quem, rotinas: await prisma.rotinaCompetencia.findMany({ where: { empresaId, competenciaId: minha.competenciaId }, select: SELECT_ROTINA }) };
 }
 
+/**
+ * D540 e D547 — falta documento do cliente: a rotina espera por ele, ou há pedido obrigatório em aberto, mesmo com a guia já
+ * publicada. A justificativa vale para os pedidos que já existiam: passo marcado depois do pedido quer dizer que ela já foi dada.
+ */
+async function faltaDocumentoDoCliente(tx: Prisma.TransactionClient, carteira: Prisma.RotinaCompetenciaWhereInput, doMes: { empresaId: string; competenciaId: string }): Promise<boolean> {
+  const ultimo = await tx.checklistEmpresa.findFirst({ where: doMes, orderBy: { feitoEm: 'desc' }, select: { feitoEm: true } });
+  const emAberto = { obrigatorio: true, status: { in: SOLICITACAO_PENDENTE }, ...(ultimo && { criadoEm: { gt: ultimo.feitoEm } }) };
+  return (await tx.rotinaCompetencia.count({ where: { AND: [carteira, doMes, { OR: [{ status: 'AGUARDANDO_CLIENTE' }, { solicitacoes: { some: emAberto } }] }] } })) > 0;
+}
+
 /** D544 — a linha do tempo de uma empresa, com o que o sistema leu nos arquivos. */
 export async function linhaDoTempoDaEmpresa(req: Request, empresaId: string, competencia: CompetenciaRef): Promise<LinhaDoTempoDaEmpresa> {
-  const { rotinas, competenciaId, quem } = await rotinasDaEmpresa(req, empresaId, competencia);
-  const marcadas = await prisma.checklistEmpresa.findMany({ where: { empresaId, competenciaId }, select: SELECT_MARCADA });
-  return { ...(await montarChecklist(rotinas, marcadas, quem)), arquivos: await conferirArquivos(rotinas, quem), esperaCliente: rotinas.some((r) => r.status === 'AGUARDANDO_CLIENTE' && podeAbrir(r, quem)) };
+  const { rotinas, competenciaId, carteira, quem } = await rotinasDaEmpresa(req, empresaId, competencia);
+  const doMes = { empresaId, competenciaId };
+  const marcadas = await prisma.checklistEmpresa.findMany({ where: doMes, select: SELECT_MARCADA });
+  return { ...(await montarChecklist(rotinas, marcadas, quem)), arquivos: await conferirArquivos(rotinas, quem), esperaCliente: await faltaDocumentoDoCliente(prisma, carteira, doMes) };
 }
 
 /** D526 — o andamento do mês para o Início do cliente. Só a porcentagem e a frase saem daqui: nada do checklist vai junto. */
@@ -307,6 +319,7 @@ export async function marcarPasso(req: Request, empresaId: string, etapa: EtapaC
 
       if (trocaDeLugar) await tx.checklistEmpresa.update({ where: { id: atual.id }, data: { apuradoEm } });
       else {
+        if (!justificativa && (await faltaDocumentoDoCliente(tx, carteira, { empresaId, competenciaId }))) throw erro.regra('Ainda falta documento do cliente. Para iniciar a apuração assim mesmo, informe a justificativa.', 'FALTA_JUSTIFICATIVA');
         await tx.checklistEmpresa.deleteMany({ where: { empresaId, competenciaId, etapa } }); // a marca de antes da conferência (D544)
         marcadas.push(
           await tx.checklistEmpresa.create({
@@ -317,7 +330,6 @@ export async function marcarPasso(req: Request, empresaId: string, etapa: EtapaC
         for (const r of minhas.filter(contaNosPassos)) {
           await avancarRotina(req, tx, r, empresaId, marcadas, naoSeAplica);
           if (!apuracaoPorIniciar(r.status)) continue;
-          if (r.status === 'AGUARDANDO_CLIENTE' && !justificativa) throw erro.regra('Ainda falta documento do cliente. Para iniciar a apuração assim mesmo, informe a justificativa.', 'FALTA_JUSTIFICATIVA');
           const de = await iniciarApuracao(tx, req, r.id, r.status, justificativa);
           if (de) iniciadas.push({ id: r.id, de });
         }
