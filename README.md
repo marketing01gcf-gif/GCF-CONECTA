@@ -430,7 +430,7 @@ Correção dos críticos B-1, GN2, GN3, GN1 e E-21 da auditoria (`docs/AUDITORIA
 
 Uma só (D544), na janela da empresa em Minhas atividades e na página da rotina. Os passos mudam conforme a tributação. O cliente não vê.
 
-- **"Feito"** marca o passo, com a data, a hora e quem fez. O primeiro também inicia a apuração (D540); com documento do cliente pendente, pede justificativa. Na apuração, escolhe-se onde foi feita (D513).
+- **"Feito"** marca o passo, com a data, a hora e quem fez. O primeiro também inicia a apuração (D540); com pedido obrigatório do cliente em aberto, mesmo depois da guia publicada, pede justificativa, uma vez por pedido (D547). Na apuração, escolhe-se onde foi feita (D513).
 - **Quem marca:** Fiscal da carteira, Supervisor e Administrador. **Quem desfaz:** Supervisor e Administrador, só o último passo feito e com motivo. A Gestora só vê.
 - **"Enviar arquivos do cliente para a plataforma"** confere o CNPJ e o mês dos PDFs de todas as rotinas da empresa no mês. Se não bate, a tela diz o motivo de cada arquivo. Quando o sistema não consegue ler, o Supervisor e o Administrador concluem com justificativa (D541).
 - **"Finalizado"** aparece sozinho: todos os passos que se aplicam feitos e as guias publicadas. Volta se um passo for desfeito.
