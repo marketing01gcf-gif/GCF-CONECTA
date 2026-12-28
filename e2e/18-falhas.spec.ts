@@ -78,8 +78,13 @@ test.describe('Bloco 9 — falhas', () => {
     // Meus envios (onde fica "Enviar outro documento")
     await page.goto(`/empresas/${alfa}/envios`);
 
-    let modal = await enviarAvulso(page, { name: 'vazio.pdf', mimeType: 'application/pdf', buffer: Buffer.alloc(0) });
-    await expect(modal.getByRole('alert').filter({ hasText: 'O arquivo está vazio.' })).toBeVisible();
+    // D539 — o arquivo vazio é avisado na escolha, e não dá para enviar
+    await page.getByRole('button', { name: 'Enviar outro documento' }).click();
+    let modal = page.getByRole('dialog', { name: 'Enviar outro documento' });
+    await modal.getByLabel('Do que se trata?').fill('Teste de envio com problema');
+    await modal.locator('input[type="file"]').setInputFiles({ name: 'vazio.pdf', mimeType: 'application/pdf', buffer: Buffer.alloc(0) });
+    await expect(modal.getByTestId('arquivo-vazio')).toContainText('O arquivo "vazio.pdf" está vazio (0 B) e não foi anexado.');
+    await expect(modal.getByRole('button', { name: 'Enviar', exact: true })).toBeDisabled();
     await print(page, '220-falha-arquivo-vazio');
     await modal.getByRole('button', { name: 'Cancelar' }).click();
 

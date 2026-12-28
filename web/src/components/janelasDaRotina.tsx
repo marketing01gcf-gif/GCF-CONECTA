@@ -3,7 +3,7 @@ import { useMutation } from '@tanstack/react-query';
 import { Send } from 'lucide-react';
 import { ROTULO_MODALIDADE, documentoDoTipo, guiasQuePodemSerTrocadas } from '@shared/documentosApuracao';
 import { ROTULO_TRIBUTACAO_ENTREGA, sugerirTipoEntrega, tiposOferecidos, tributacaoDaRotina } from '@shared/tiposEntrega';
-import { api, mensagemErro } from '../lib/api';
+import { api, ErroApi, mensagemErro } from '../lib/api';
 import { formatarData, formatarMoeda, hojeIso, parseMoeda } from '../lib/formato';
 import type { DocumentoDaApuracao } from '../lib/tiposRotinas';
 import type { DetalheInterno, Transicao } from '../pages/interno/RotinaExecucao';
@@ -129,7 +129,9 @@ export function ModalPublicar({
   const valor = f.valor ?? (ehGuia && lido.valorCentavos !== null ? (lido.valorCentavos / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : '');
   const vencimento = f.vencimento ?? (ehGuia ? (lido.vencimento ?? (vencida || rotinaVencida ? '' : vencimentoDaRotina)) : '');
   const vencimentoPassado = ehGuia && !!vencimento && vencimento < hojeIso();
-  const pronto = arquivos.length > 0 && !leitura.isPending && !cadastro.isLoading;
+  // D539 — o arquivo que o servidor já recusou na leitura (ex.: PDF corrompido) seria recusado também ao publicar
+  const recusado = leitura.error instanceof ErroApi && leitura.error.status === 400;
+  const pronto = arquivos.length > 0 && !recusado && !leitura.isPending && !cadastro.isLoading;
   const pedir = {
     tipo: alterar || !sugerido,
     valor: alterar || (ehGuia && lido.valorCentavos === null),
@@ -207,6 +209,7 @@ export function ModalPublicar({
         )}
         <AreaUpload multiplo compacto aoSelecionar={(l) => escolher([...arquivos, ...l].slice(0, 10))} texto={arquivos.length > 0 ? 'Anexar mais um arquivo' : 'Arraste o documento'} />
         <ListaArquivosSelecionados arquivos={arquivos} aoRemover={(i) => escolher(arquivos.filter((_, j) => j !== i))} />
+        {recusado && <Alerta tipo="erro">{mensagemErro(leitura.error)} Remova o arquivo e anexe outro.</Alerta>}
         {leitura.isPending && <Carregando linhas={2} />}
         {pronto && (
           <>

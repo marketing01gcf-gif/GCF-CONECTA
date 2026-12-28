@@ -23,13 +23,21 @@ export function AreaUpload({
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [arrastando, setArrastando] = useState(false);
+  const [vazios, setVazios] = useState<string[]>([]);
+
+  // D539 — arquivo de 0 B é avisado aqui, na escolha: o servidor só o recusaria no envio
+  const receber = (lista: File[]) => {
+    setVazios(lista.filter((a) => a.size === 0).map((a) => a.name));
+    const comConteudo = lista.filter((a) => a.size > 0);
+    if (comConteudo.length) aoSelecionar(comConteudo);
+  };
 
   const soltar = (e: DragEvent) => {
     e.preventDefault();
     setArrastando(false);
     if (desabilitado) return;
     const lista = Array.from(e.dataTransfer.files);
-    if (lista.length) aoSelecionar(multiplo ? lista : lista.slice(0, 1));
+    if (lista.length) receber(multiplo ? lista : lista.slice(0, 1));
   };
 
   return (
@@ -56,6 +64,11 @@ export function AreaUpload({
         Selecionar arquivo{multiplo ? 's' : ''}
       </Botao>
       <p className="text-xs text-texto-terciario">{TIPOS_DESCRICAO}</p>
+      {vazios.length > 0 && (
+        <p role="alert" className="text-sm font-medium break-words text-perigo" data-testid="arquivo-vazio">
+          {vazios.length === 1 ? `O arquivo "${vazios[0]}" está vazio (0 B) e não foi anexado.` : `${vazios.length} arquivos estão vazios (0 B) e não foram anexados: ${vazios.join(', ')}.`} Gere o arquivo de novo e anexe outra vez.
+        </p>
+      )}
       <input
         ref={input}
         type="file"
@@ -64,7 +77,7 @@ export function AreaUpload({
         accept={EXTENSOES_ACEITAS}
         onChange={(e) => {
           const lista = Array.from(e.target.files ?? []);
-          if (lista.length) aoSelecionar(lista);
+          if (lista.length) receber(lista);
           e.target.value = '';
         }}
       />
