@@ -46,8 +46,11 @@ export function BotaoReenviarGuia({ rotinaId, guia }: { rotinaId: string; guia: 
   );
 }
 
-/** Ver o comprovante e dar baixa, ou devolver ao cliente com o motivo. */
-export function BaixaDoComprovante({ guia }: { guia: { id: string; titulo: string; comprovantes: ArquivoInfo[] } }) {
+/**
+ * D548 — o pagamento, para a equipe, em dois botões: dar baixa, ou recusar e devolver ao cliente com o motivo. `semArquivo`: a tela já
+ * lista os comprovantes. `soRecusar`: informado sem comprovante (dado antigo) não recebe baixa (D348).
+ */
+export function BaixaDoComprovante({ guia, semArquivo, soRecusar }: { guia: { id: string; titulo: string; comprovantes: ArquivoInfo[] }; semArquivo?: boolean; soRecusar?: boolean }) {
   const cache = useQueryClient();
   const toast = useToast();
   const [recusando, setRecusando] = useState(false);
@@ -64,13 +67,15 @@ export function BaixaDoComprovante({ guia }: { guia: { id: string; titulo: strin
   const comprovante = guia.comprovantes[guia.comprovantes.length - 1];
   return (
     <span className="flex flex-wrap items-center gap-2 [&_button]:min-h-11 sm:[&_button]:min-h-8">
-      {comprovante && <AcoesArquivo url={`/api/interno/arquivos/${comprovante.id}`} nome={comprovante.nome} compacto />}
+      {comprovante && !semArquivo && <AcoesArquivo url={`/api/interno/arquivos/${comprovante.id}`} nome={comprovante.nome} compacto />}
       <Botao tamanho="sm" variante="secundario" icone={<XCircle className="h-3.5 w-3.5" />} disabled={m.isPending} onClick={() => setRecusando(true)} aria-label={`Recusar comprovante: ${guia.titulo}`}>
         Recusar
       </Botao>
-      <Botao tamanho="sm" variante="sucesso" icone={<BadgeCheck className="h-3.5 w-3.5" />} carregando={m.isPending && m.variables === 'confirmar'} onClick={() => m.mutate('confirmar')} aria-label={`Dar baixa: ${guia.titulo}`} data-testid="dar-baixa">
-        Dar baixa
-      </Botao>
+      {!soRecusar && (
+        <Botao tamanho="sm" variante="sucesso" icone={<BadgeCheck className="h-3.5 w-3.5" />} carregando={m.isPending && m.variables === 'confirmar'} onClick={() => m.mutate('confirmar')} aria-label={`Dar baixa: ${guia.titulo}`} data-testid="dar-baixa">
+          Dar baixa
+        </Botao>
+      )}
       <Modal
         aberto={recusando}
         aoFechar={() => setRecusando(false)}

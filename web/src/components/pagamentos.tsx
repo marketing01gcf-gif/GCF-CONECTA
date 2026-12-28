@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { BadgeCheck, CheckCircle2, FileWarning, Lock, Paperclip, XCircle } from 'lucide-react';
+import { CheckCircle2, FileWarning, Lock, Paperclip } from 'lucide-react';
 import { ROTULO_STATUS_PAGAMENTO, rotuloPagamento, type StatusPagamento } from '@shared/dominio';
 import { api, mensagemErro } from '../lib/api';
 import { formatarData, formatarDataHora, hojeIso } from '../lib/formato';
 import type { EntregaCliente, GuiaVencidaCliente } from '../lib/tiposRotinas';
 import { Alerta, Badge, Botao, Campo, CampoTexto, cx, Modal, useToast, type CorBadge, Dica } from './ui';
 import { AcoesArquivo, type ArquivoInfo } from './arquivos';
-import { BotaoReenviarGuia } from './guiasVencidas';
+import { BaixaDoComprovante, BotaoReenviarGuia } from './guiasVencidas';
 
 /** Pagamento de guias (Bloco 5): componentes do cliente e da equipe. */
 
@@ -316,24 +316,10 @@ export interface PagamentoInterno {
   pedidos: { id: string; status: string; mensagem: string | null; criadoEm: string; solicitadoPor: { nome: string } | null; resposta: string | null; atendidoEm: string | null }[];
 }
 
-/** Painel de pagamento de uma guia na rotina (equipe): conferir, confirmar, recusar; pedidos de nova guia. */
+/** Painel de pagamento de uma guia na rotina (equipe): dar baixa ou recusar (D548); pedidos de nova guia. */
 export function PagamentoGuiaInterno({ entrega, podeOperar, aoAtualizar }: { entrega: PagamentoInterno; podeOperar: boolean; aoAtualizar: () => void }) {
-  const toast = useToast();
-  const [recusar, setRecusar] = useState(false);
-  const [motivo, setMotivo] = useState('');
-  const acao = useMutation({
-    mutationFn: ({ caminho, corpo }: { caminho: string; corpo?: unknown }) => api.post(caminho, corpo),
-    onSuccess: (_r, v) => {
-      toast('sucesso', v.caminho.endsWith('conferir') ? 'Pagamento conferido.' : v.caminho.endsWith('confirmar') ? 'Pagamento verificado.' : 'Informação recusada. O cliente foi avisado.');
-      setRecusar(false);
-      setMotivo('');
-      aoAtualizar();
-    },
-    onError: (e) => toast('erro', mensagemErro(e)),
-  });
   if (entrega.tipo !== 'GUIA' || !entrega.disponibilizadaEm || entrega.canceladaEm) return null;
   const s = entrega.pagamentoStatus;
-  const base = `/interno/entregas/${entrega.id}/pagamento`;
   const reenviar = podeOperar && entrega.controlePagamento && !entrega.substituidaEm && !!entrega.vencida && s === 'NAO_INFORMADO';
 
   return (
@@ -382,27 +368,13 @@ export function PagamentoGuiaInterno({ entrega, podeOperar, aoAtualizar }: { ent
       )}
       {podeOperar && entrega.controlePagamento && !entrega.substituidaEm && (
         <div className="mt-2 flex flex-wrap gap-2">
-          {s === 'COMPROVANTE_ANEXADO' && (
-            <Botao tamanho="sm" variante="secundario" icone={<BadgeCheck className="h-4 w-4" />} carregando={acao.isPending && acao.variables?.caminho === `${base}/conferir`} onClick={() => acao.mutate({ caminho: `${base}/conferir` })}>
-              Conferir pagamento
-            </Botao>
-          )}
           {/* D348 — a baixa só acontece com o comprovante: informado sem comprovante (dado antigo) espera o cliente anexar */}
           {s === 'INFORMADO' && (
             <p className="w-full text-xs text-texto-secundario" data-testid="aguardando-comprovante">
               Aguardando o comprovante do cliente: a baixa só acontece depois de conferir o comprovante.
             </p>
           )}
-          {['INFORMADO', 'COMPROVANTE_ANEXADO', 'CONFERIDO'].includes(s) && (
-            <>
-              {s !== 'INFORMADO' && <Botao tamanho="sm" variante="sucesso" icone={<BadgeCheck className="h-4 w-4" />} carregando={acao.isPending && acao.variables?.caminho === `${base}/confirmar`} onClick={() => acao.mutate({ caminho: `${base}/confirmar` })}>
-                Verificar pagamento
-              </Botao>}
-              <Botao tamanho="sm" variante="secundario" icone={<XCircle className="h-4 w-4" />} onClick={() => setRecusar(true)}>
-                Recusar
-              </Botao>
-            </>
-          )}
+          {['INFORMADO', 'COMPROVANTE_ANEXADO', 'CONFERIDO'].includes(s) && <BaixaDoComprovante guia={entrega} semArquivo soRecusar={s === 'INFORMADO'} />}
         </div>
       )}
       <PedidosDeNovaGuia pedidos={entrega.pedidos} podeOperar={podeOperar} aoAtualizar={aoAtualizar} />
@@ -421,25 +393,6 @@ export function PagamentoGuiaInterno({ entrega, podeOperar, aoAtualizar }: { ent
           </ol>
         </details>
       )}
-
-      <Modal
-        aberto={recusar}
-        aoFechar={() => setRecusar(false)}
-        titulo="Recusar informação de pagamento"
-        rodape={
-          <>
-            <Botao variante="secundario" onClick={() => setRecusar(false)}>
-              Cancelar
-            </Botao>
-            <Botao variante="perigo" disabled={motivo.trim().length < 5} carregando={acao.isPending} onClick={() => acao.mutate({ caminho: `${base}/recusar`, corpo: { motivo } })}>
-              Recusar e avisar o cliente
-            </Botao>
-          </>
-        }
-      >
-        <p className="mb-3 text-sm text-texto-secundario">O pagamento volta para “não informado” e o cliente é notificado com o motivo.</p>
-        <CampoTexto rotulo="Motivo" obrigatorio rows={3} value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Ex.: o comprovante enviado é de outra guia." />
-      </Modal>
     </div>
   );
 }
