@@ -57,7 +57,7 @@ for (const [nome, tamanho, tema, print1, print2] of [
 test('comprovante: um botão de verdade, que mostra o arquivo escolhido e deixa trocar', async ({ page }) => {
   await page.setViewportSize(CELULAR);
   await abrir(page, 'documentos');
-  await page.getByRole('button', { name: /Informar pagamento/ }).first().click();
+  await page.getByRole('button', { name: /Enviar comprovante/ }).first().click();
   const modal = page.getByRole('dialog');
   const botao = modal.getByTestId('botao-comprovante');
   await expect(botao).toContainText('Anexar comprovante');

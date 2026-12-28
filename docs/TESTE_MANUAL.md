@@ -30,7 +30,7 @@ Marque **OK** ou **Problema**. Achou um problema? Anote o número do passo, o qu
 | 1.7 | Fiscal | **Minhas atividades** → a empresa → **Documentos** → **Anexar** na guia → escolher o PDF → **Publicar para o cliente**, com vencimento de hoje em diante | A guia fica "Disponível ao cliente" | ☐ OK ☐ Problema |
 | 1.8 | Cliente | **Documentos** → **Pagar guias** → abrir ou baixar a guia | É o mesmo arquivo. Só depois de abrir aparece **Confirmar recebimento** | ☐ OK ☐ Problema |
 | 1.9 | Cliente | **Confirmar recebimento** | Mostra quem confirmou e quando | ☐ OK ☐ Problema |
-| 1.10 | Cliente | **Informar pagamento** com o comprovante | Sem o arquivo, o botão não funciona; com ele, "Comprovante anexado" | ☐ OK ☐ Problema |
+| 1.10 | Cliente | **Enviar comprovante** na guia | Sem o arquivo, o botão não funciona; com ele, "Comprovante anexado", e o botão some | ☐ OK ☐ Problema |
 | 1.11 | Fiscal | **Minhas atividades** → "Comprovantes para dar baixa" → **Dar baixa** | Sai da lista. O cliente vê "Pagamento verificado" | ☐ OK ☐ Problema |
 
 **Quando o documento vem errado:** repita 1.2 e 1.4. No 1.5, use **Pedir complemento** e escreva o motivo. O cliente vê o motivo no Início e envia de novo.

@@ -8,7 +8,7 @@ import { Cartao, EstadoVazio } from '../ui';
 import { ArquivosEntregaCliente, GuiasVencidasCliente, PagamentoGuiaCliente } from '../pagamentos';
 
 /**
- * Guias de TODAS as competências sem pagamento informado, com ver/baixar, informar pagamento e o motivo da
+ * Guias de TODAS as competências sem pagamento informado, com ver/baixar, enviar o comprovante e o motivo da
  * recusa. Em cima, o aviso das que venceram e esperam a nova (D520). A mesma lista e o mesmo número do cartão "Guias para pagar" do Início.
  */
 export function GuiasParaPagar({ empresaId, painel }: { empresaId: string; painel: Dashboard }) {
@@ -22,10 +22,10 @@ export function GuiasParaPagar({ empresaId, painel }: { empresaId: string; paine
         }
       >
         {total === 0 ? (
-          <EstadoVazio icone={<Wallet />} titulo="Nenhuma guia para pagar" descricao="Quando o escritório publicar uma guia, ela aparece aqui até você informar o pagamento." />
+          <EstadoVazio icone={<Wallet />} titulo="Nenhuma guia para pagar" descricao="Quando o escritório publicar uma guia, ela aparece aqui até você enviar o comprovante." />
         ) : (
           <>
-            <p className="mb-3 text-sm text-texto-secundario">De todas as competências. Depois de pagar, informe o pagamento na guia.</p>
+            <p className="mb-3 text-sm text-texto-secundario">De todas as competências. Depois de pagar, envie o comprovante na própria guia.</p>
             <ul className="space-y-2">
               {guias.map((g) => (
                 <li key={g.id} className="rounded-xl border border-atencao-borda bg-superficie p-3 shadow-xs" data-testid="guia-pendente">

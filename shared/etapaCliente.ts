@@ -153,15 +153,15 @@ export function etapaDoCliente(r: EntradaEtapaDoCliente): EtapaDoClienteInfo {
       });
     const guia = r.temGuia !== false;
     const oDoc = guia ? 'a guia' : 'o documento';
-    const situacao = pagamentoPendente ? 'Você confirmou o recebimento. Falta informar o pagamento da guia.' : `${guia ? 'A guia' : 'O documento'} está disponível para você.`;
+    const situacao = pagamentoPendente ? 'Você confirmou o recebimento. Falta enviar o comprovante de pagamento da guia.' : `${guia ? 'A guia' : 'O documento'} está disponível para você.`;
     const proximoPasso = !r.veEntregas
       ? `Quem recebe as guias na empresa já pode baixar ${oDoc} no portal.`
       : r.podeConfirmar && r.podeInformarPagamento
-        ? 'Baixe a guia, confirme o recebimento e, depois de pagar, informe o pagamento.'
+        ? 'Baixe a guia, confirme o recebimento e, depois de pagar, envie o comprovante.'
         : r.podeConfirmar
           ? `Baixe ${oDoc} e confirme o recebimento.`
           : r.podeInformarPagamento
-            ? 'Pague a guia até o vencimento e informe o pagamento aqui no portal.'
+            ? 'Pague a guia até o vencimento e envie o comprovante aqui no portal.'
             : `Baixe ${oDoc}.`;
     return passo({
       etapa: 'GUIA_DISPONIVEL',
