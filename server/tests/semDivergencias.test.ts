@@ -25,7 +25,7 @@ describe('D522 — sem divergências; importar só para Administrador e Supervis
 
   it('a rotina atrasada não vira divergência, nem aviso, e a rota não existe mais', async () => {
     const r = await prisma.rotinaCompetencia.findFirstOrThrow();
-    expect((await quem.FISCAL.patch(`/api/interno/rotinas/${r.id}`, { prazoInterno: '2025-11-05' })).status).toBe(200);
+    expect((await quem.SUPERVISOR.patch(`/api/interno/rotinas/${r.id}`, { prazoInterno: '2025-11-05' })).status).toBe(200);
     expect(await prisma.divergencia.count()).toBe(0);
     expect(await prisma.notificacao.count({ where: { tipo: 'DIVERGENCIA_CRITICA' } })).toBe(0);
     for (const c of Object.values(quem)) expect((await c.get('/api/interno/divergencias')).status).toBe(404);

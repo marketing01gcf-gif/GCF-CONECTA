@@ -8,7 +8,7 @@ import { filtroCarteiraRotina } from './painel.service';
 import { auditar } from '../auditoria/auditoria.service';
 import { arquivoPublico } from '../arquivos/arquivos.service';
 import { motivoAtraso } from './atraso';
-import { transicionarAgora, transicoesManuais } from './rotinaStatus.service';
+import { ehRetrocesso, transicionarAgora, transicoesManuais } from './rotinaStatus.service';
 import { solicitacoesInternas } from '../documentos/documentos.service';
 import { emitir } from '../../lib/eventos';
 import { etapaReal } from '../../../../shared/etapa';
@@ -16,7 +16,6 @@ import { guiaVencida, paraEtapa, situacaoDoComprovante } from '../pagamentos/pag
 import { calendariosPara, recalcularDatasRecomendadas } from '../preventivo/preventivo.service';
 import { movimentoDaCompetencia } from '../movimento/semMovimento.service';
 import { leiturasClienteDaRotina } from '../notificacoes/notificacoes.service';
-import { linhaDoTempoDaRotina } from './apuracao.service';
 import { documentosDaRotina, termosGuardados } from './documentosPrevistos.service';
 
 /**
@@ -91,7 +90,7 @@ export async function detalheInterno(req: Request, id: string) {
     competenciaRotulo: rotuloCompetencia(r.competencia),
     atraso: motivoAtraso(r, hoje()),
     podeOperar,
-    transicoes: podeOperar ? transicoesManuais(r.status as StatusRotina) : [],
+    transicoes: podeOperar ? transicoesManuais(r.status as StatusRotina).filter((t) => !t.retrocesso || req.auth!.capacidades.has('rotina.reabrir')) : [],
     etapa: etapaReal({ status: r.status, entregas: r.entregas.map(paraEtapa) }),
     alertaVencimento: (await calendariosPara([r.vencimentoFiscal]))(r.empresa).alertaVencimento(r.vencimentoFiscal),
     preferenciaEntrega: descreverPreferencia(r.empresa.preferenciaEntregaTipo, r.empresa.preferenciaEntregaValor),
@@ -113,8 +112,6 @@ export async function detalheInterno(req: Request, id: string) {
     // D408 — o que o cliente deve receber nesta rotina e o que ainda falta
     documentosDaApuracao: documentosDaRotina(r, await termosGuardados(r.empresaId, [r.rotinaEmpresaId])),
     solicitacoes: await solicitacoesInternas(id),
-    // D500 — linha do tempo da apuração (só da equipe; a Gestora vê e não marca)
-    apuracao: await linhaDoTempoDaRotina(r, { podeMarcar: podeOperar && req.auth!.capacidades.has('apuracao.marcar'), podeDesfazer: podeOperar && req.auth!.capacidades.has('apuracao.desfazer'), podeJustificar: podeOperar && req.auth!.capacidades.has('apuracao.justificar') }),
     // 8.11 — sem movimento nesta competência (só interno)
     movimento: await movimentoDaCompetencia(r.empresaId, chaveCompetencia(r.competencia)),
     // Confirmação de leitura dos avisos do cliente ligados a esta rotina ("Li e estou ciente")
@@ -124,6 +121,8 @@ export async function detalheInterno(req: Request, id: string) {
 
 export async function alterarStatusManual(req: Request, id: string, para: StatusRotina, justificativa?: string | null) {
   const rc = await exigirOperacao(req, id);
+  // D545 — voltar a rotina é do Supervisor e do Administrador
+  if (ehRetrocesso(rc.status as StatusRotina, para) && !req.auth!.capacidades.has('rotina.reabrir')) throw erro.proibido('Só o Supervisor ou o Administrador volta a situação da rotina.');
   const r = await transicionarAgora({ rotinaId: id, para, ator: 'INTERNO', usuarioId: req.auth!.usuario.id, justificativa, req });
   emitir('rotina.statusAlterado', { rotinaId: id, empresaId: rc.empresaId, de: rc.status, para, ator: 'INTERNO', usuarioId: req.auth!.usuario.id });
   return r;
@@ -135,6 +134,8 @@ export async function atualizarRotina(
   dados: { observacoesInternas?: string | null; observacoesCliente?: string | null; inicioPrevisto?: Date | null; prazoInterno?: Date | null; vencimentoFiscal?: Date | null },
 ) {
   await exigirOperacao(req, id);
+  const mudaData = dados.inicioPrevisto !== undefined || dados.prazoInterno !== undefined || dados.vencimentoFiscal !== undefined;
+  if (mudaData && !req.auth!.capacidades.has('rotina.editarDatas')) throw erro.proibido('Só o Supervisor ou o Administrador muda as datas da rotina.');
   const atual = await prisma.rotinaCompetencia.findUniqueOrThrow({ where: { id } });
   // A tela envia as três datas juntas: só conta como alterada a data que mudou de fato
   const mudou = (k: 'prazoInterno' | 'vencimentoFiscal' | 'inicioPrevisto') => dados[k] !== undefined && (dados[k]?.getTime() ?? null) !== (atual[k]?.getTime() ?? null);

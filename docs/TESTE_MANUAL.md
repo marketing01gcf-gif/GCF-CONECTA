@@ -61,6 +61,7 @@ Marque **OK** ou **Problema**. Achou um problema? Anote o número do passo, o qu
 | 3.6 | Ficha de uma empresa → **Rotinas** → **Editar** uma rotina e salvar; depois voltar ao que era | Salva. Não há botão para editar o cadastro da empresa | ☐ OK ☐ Problema |
 | 3.7 | Publicar uma guia com vencimento de ontem | Pede a justificativa. Publica e avisa que o cliente não vê a guia nem foi avisado | ☐ OK ☐ Problema |
 | 3.8 | **Usuários** → **Novo fiscal** | Só cria o perfil Fiscal | ☐ OK ☐ Problema |
+| 3.9 | **Minhas atividades** → uma empresa com passos feitos → **Linha do tempo** → **Desfazer** | Só o último passo feito tem o botão, e ele pede o motivo | ☐ OK ☐ Problema |
 
 ## 4. Gestor
 
@@ -81,7 +82,8 @@ O Gestor só consulta: **nenhuma tela dele pode ter botão que grave.**
 | 5.1 | Entrar e ver o menu | Minhas atividades, Análise de documentos, Calendário e Empresas. Não tem Conferência, Importar nem Usuários | ☐ OK ☐ Problema |
 | 5.2 | **Empresas** | Aparecem **só** as empresas da carteira dele | ☐ OK ☐ Problema |
 | 5.3 | Copiar o endereço da ficha de uma empresa de outro fiscal (entrando como Supervisor) e abrir como Fiscal | Não encontra a empresa e não mostra nenhum dado dela | ☐ OK ☐ Problema |
-| 5.4 | **Minhas atividades** → uma empresa → **Linha do tempo** → **Feito** num passo; depois **Desfazer** | O passo mostra quem marcou e quando; depois volta ao que era | ☐ OK ☐ Problema |
+| 5.4 | **Minhas atividades** → uma empresa → **Linha do tempo** → **Feito** num passo | O passo mostra quem marcou e quando. Não há "Desfazer" | ☐ OK ☐ Problema |
+| 5.4a | Na mesma janela, aba **Rotina** | Vencimento, prazo interno e responsável numa linha. Não há "Editar datas" | ☐ OK ☐ Problema |
 | 5.5 | **Análise de documentos**, com documentos de mais de uma empresa | Um bloco por empresa, com número, grupo e CNPJ, que abre e fecha | ☐ OK ☐ Problema |
 | 5.6 | Publicar uma guia com vencimento de ontem | O botão fica desabilitado, com a explicação | ☐ OK ☐ Problema |
 | 5.7 | Abrir `/interno/conferencia` pelo endereço | "Você não tem acesso a esta tela" | ☐ OK ☐ Problema |

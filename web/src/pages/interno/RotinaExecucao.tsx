@@ -1,18 +1,19 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Ban, CalendarClock, Check, FilePlus2, Lock, MoreHorizontal, Play, Send, ShieldCheck, TriangleAlert, Undo2, Upload, X } from 'lucide-react';
+import { ArrowLeft, Ban, Lock, Send, ShieldCheck, TriangleAlert, Upload } from 'lucide-react';
 import { api, mensagemErro } from '../../lib/api';
 import { useAuth } from '../../auth/AuthContext';
 import { formatarCnpj, formatarData, formatarDataHora, formatarMoeda } from '../../lib/formato';
-import { ROTULO_ORIGEM_DATA_RECOMENDADA, ROTULO_STATUS_ROTINA, type AlertaVencimento, type CompetenciaRef, type StatusRotina } from '@shared/dominio';
+import { ROTULO_ORIGEM_DATA_RECOMENDADA, type AlertaVencimento, chaveCompetencia, type CompetenciaRef, type StatusRotina } from '@shared/dominio';
 import { nomeTipoEntrega, tributacaoDaRotina } from '@shared/tiposEntrega';
 import { ROTULO_ETAPA, type Etapa } from '@shared/etapa';
-import { ROTULO_CURTO_ETAPA_APURACAO, ROTULO_ETAPA_APURACAO, apuracaoPorIniciar, etapaAtualDaApuracao, type EtapaApuracao, type LinhaDoTempoApuracao } from '@shared/apuracao';
-import { Alerta, Badge, Botao, CabecalhoPagina, Campo, CampoTexto, Cartao, Carregando, cx, EstadoErro, EstadoVazio, Gaveta, ItemDefinicao, Modal, SemMoldura, TabelaResponsiva, useToast } from '../../components/ui';
+import { apuracaoPorIniciar } from '@shared/apuracao';
+import { Alerta, Badge, Botao, CabecalhoPagina, Campo, Cartao, Carregando, cx, EstadoErro, EstadoVazio, ItemDefinicao, Modal, SemMoldura, useToast } from '../../components/ui';
 import { BadgeAtrasada, BadgeEtapa, BadgeEvidencia, BadgeSituacaoGestor, BadgeStatusRotina } from '../../components/status';
 import { CartaoMovimentoRotina, type MovimentoCompetenciaInfo } from '../../components/movimento';
-import { LinhaDoTempoDaApuracao, ModalDesfazerEtapa, ModalJustificarEtapa, motivoDoBloqueio, useMarcarEtapa } from '../../components/apuracao';
+import { ChecklistDaEmpresaAberta, useLinhaDoTempo } from '../../components/checklistEmpresas';
+import { HistoricoDaRotina, Observacoes } from '../../components/dadosDaRotina';
 import { guardadosAEsperaDaGuia, LinhaDoTempoEntrega, ModalDisponibilizarEntrega, ModalDisponibilizarLote, type EntregaPronta, type GuiaValida, type RastreioEntrega } from '../../components/entregas';
 import { PagamentoGuiaInterno, type PagamentoInterno } from '../../components/pagamentos';
 import { AcoesArquivo, type ArquivoInfo } from '../../components/arquivos';
@@ -25,7 +26,7 @@ import { useCelularDaEquipe } from '../../lib/celularDaEquipe';
 import { MENSAGEM_GUIA_COM_PAGAMENTO, guiaComPagamento } from '@shared/guias';
 import type { ModalidadeParcelamento } from '@shared/documentosApuracao';
 import { DocumentosDaApuracaoEquipe, useDispensarDocumento } from '../../components/documentosDaApuracao';
-import { ModalPublicar, ModalTransicao } from '../../components/janelasDaRotina';
+import { ModalCancelarEntrega, ModalPublicar, ModalTransicao } from '../../components/janelasDaRotina';
 import type { DocumentoDaApuracao } from '../../lib/tiposRotinas';
 
 export interface Transicao {
@@ -70,8 +71,6 @@ export interface DetalheInterno {
   alertaVencimento: AlertaVencimento | null;
   preferenciaEntrega: string | null;
   alertaPreferencia: string | null;
-  /** D500 — linha do tempo da apuração (só da equipe) */
-  apuracao: LinhaDoTempoApuracao;
   /** 8.11 — sem movimento nesta competência (só interno) */
   movimento?: MovimentoCompetenciaInfo;
   /** D408 — o que o cliente deve receber nesta rotina e a situação de cada documento */
@@ -97,8 +96,6 @@ export interface DetalheInterno {
     })[];
 }
 
-const ROTULO_ATOR: Record<string, string> = { SISTEMA: 'Automático', INTERNO: 'Equipe', CLIENTE: 'Cliente' };
-
 export function RotinaExecucao() {
   const { id = '' } = useParams();
   const { tem, sessao } = useAuth();
@@ -123,24 +120,16 @@ export function RotinaExecucao() {
       : { para: '/interno/painel', rotulo: 'Painel' };
   const celular = useCelularDaEquipe();
   const [maisDados, alternarMaisDados] = useRecolhida('rotina-dados');
-  // D343 — celular do Fiscal: a folha "Ações da rotina" e o "Pedir documento" aberto por ela
-  const [acoesAbertas, setAcoesAbertas] = useState(false);
-  const [pedirDocumento, setPedirDocumento] = useState(false);
-  const [desfazerEtapa, setDesfazerEtapa] = useState<EtapaApuracao | null>(null);
-  const [justificarEtapa, setJustificarEtapa] = useState<{ etapa: EtapaApuracao; porque: string } | null>(null);
   const chaveQuery = ['interno', 'rotina', id];
   const { data: r, isLoading, error, refetch } = useQuery({ queryKey: chaveQuery, queryFn: () => api.get<DetalheInterno>(`/interno/rotinas/${id}`) });
   const equipe = useEquipe();
+  // D544 — a mesma linha do tempo da janela da empresa: vale para todas as rotinas dela no mês
+  const linha = useLinhaDoTempo(r?.empresa.id ?? '', r ? chaveCompetencia(r.competencia) : '', !!r);
 
   const atualizar = (d: DetalheInterno) => {
     qc.setQueryData(chaveQuery, d);
     qc.invalidateQueries({ queryKey: ['interno', 'painel'] });
   };
-  const etapaMarcada = (d: DetalheInterno) => {
-    atualizar(d);
-    qc.invalidateQueries({ queryKey: ['interno', 'minha-carteira'] });
-  };
-  const marcarEtapa = useMarcarEtapa<DetalheInterno>(id, { aoConcluir: etapaMarcada, aoFalhar: () => refetch() });
   const responsavel = useMutation({
     mutationFn: (responsavelId: string | null) => api.patch(`/interno/rotinas/${id}/responsavel`, { responsavelId }),
     onSuccess: () => {
@@ -171,50 +160,12 @@ export function RotinaExecucao() {
       ))}
     </div>
   );
-  const historico = (
-    <TabelaResponsiva>
-      <ul className="divide-y divide-borda text-sm">
-        {[...r.historico].reverse().map((h) => (
-          <li key={h.id} className="px-4 py-2">
-            <p className="font-medium text-texto">
-              {h.de ? `${ROTULO_STATUS_ROTINA[h.de as StatusRotina]} → ` : ''}
-              {ROTULO_STATUS_ROTINA[h.para as StatusRotina]}
-            </p>
-            <p className="text-xs text-texto-secundario">
-              {formatarDataHora(h.criadoEm)} · {ROTULO_ATOR[h.ator]}
-              {h.usuario && ` (${h.usuario.nome})`}
-            </p>
-            {h.justificativa && <p className="mt-0.5 text-xs text-texto-secundario italic">“{h.justificativa}”</p>}
-          </li>
-        ))}
-      </ul>
-    </TabelaResponsiva>
-  );
   const guiasValidas: GuiaValida[] = r.entregas.filter((e) => e.tipo === 'GUIA' && e.disponibilizadaEm && !e.canceladaEm && !e.substituidaEm);
 
-  // D343 — celular de quem trabalha na rotina (Fiscal e Administrador fora da gestão): as ações ficam numa barra presa
-  // embaixo, perto do polegar — a principal à mostra e as outras na folha "Ações da rotina", todas em botões grandes. O
-  // cartão "Andamento" sai da página (o que ele tinha está na folha).
-  const etapaAtual = etapaAtualDaApuracao(r.apuracao.feitas);
-  const etapaLiberada = r.apuracao.podeMarcar && !motivoDoBloqueio(r.apuracao) ? etapaAtual : null;
-  // D540 — o "Feito" da etapa inicia a apuração. "Iniciar apuração" só sobra na rotina reaberta sem etapa que se possa marcar
-  const avancos = podeMudarStatus ? r.transicoes.filter((t) => !t.retrocesso && !(t.para === 'EM_ANDAMENTO' && etapaLiberada)) : [];
-  const marcar = (etapa: EtapaApuracao) =>
-    r.status === 'AGUARDANDO_CLIENTE'
-      ? setJustificarEtapa({ etapa, porque: 'Ainda falta documento do cliente nesta rotina. Marcar esta etapa inicia a apuração assim mesmo.' })
-      : marcarEtapa.mutate({ etapa });
+  // D540 — o "Feito" de um passo inicia a apuração. "Iniciar apuração" só sobra na rotina reaberta sem passo que se possa marcar
+  const temPassoAMarcar = tem('apuracao.marcar') && !!linha.data?.etapas.some((e) => e.situacao === 'A_FAZER' && (e.etapa !== 'ENVIAR_ARQUIVOS' || linha.data.arquivos.ok));
+  const avancos = podeMudarStatus ? r.transicoes.filter((t) => !t.retrocesso && !(t.para === 'EM_ANDAMENTO' && temPassoAMarcar)) : [];
   const rotuloAvanco = (t: Transicao) => (t.para === 'EM_ANDAMENTO' ? 'Iniciar apuração' : `Mover para "${t.rotulo}"`);
-  const podePedirDocumento = r.podeOperar && tem('documento.solicitar');
-  const acoesNoPolegar = celular && !gestao && r.podeOperar;
-  const avancoPrincipal = avancos.find((t) => t.para === 'EM_ANDAMENTO') ?? avancos[0];
-  // D505 e D540 — o "Feito" da etapa atual é a ação principal do celular; na verificação dos arquivos, enquanto eles não
-  // conferem, "Publicar entrega": é o que falta fazer.
-  const feitoNoPolegar = acoesNoPolegar ? etapaLiberada : null;
-  const daFolha = (acao: () => void) => () => {
-    setAcoesAbertas(false);
-    acao();
-  };
-  const botaoDaFolha = 'botao-grande w-full text-base';
 
   return (
     <>
@@ -268,7 +219,7 @@ export function RotinaExecucao() {
 
       <div className="grid gap-5 lg:grid-cols-3">
         <div className="space-y-5 lg:col-span-2">
-          {!acoesNoPolegar && podeMudarStatus && avancos.length + (gestao ? 0 : retrocessos.length) > 0 && (
+          {podeMudarStatus && avancos.length + (gestao ? 0 : retrocessos.length) > 0 && (
             <Cartao titulo="Andamento">
               <div className="flex flex-wrap gap-2">
                 {avancos.map((t) => (
@@ -286,23 +237,24 @@ export function RotinaExecucao() {
               {r.status === 'AGUARDANDO_CLIENTE' && <p className="mt-3 text-xs text-texto-secundario">A rotina avança sozinha para “Documentos em análise” quando o cliente envia todos os documentos obrigatórios.</p>}
             </Cartao>
           )}
-          {!acoesNoPolegar && r.podeOperar && !r.transicoes.length && podePublicar && !gestao && (
+          {r.podeOperar && !r.transicoes.length && podePublicar && !gestao && (
             <Botao variante="sucesso" icone={<Upload className="h-4 w-4" />} onClick={() => setPublicar(true)}>
               Publicar entrega
             </Botao>
           )}
 
-          {apuracaoPorIniciar(r.status) && r.apuracao.podeMarcar && etapaLiberada && <p className="text-sm text-texto-secundario">A apuração começa quando você marca “Feito” na etapa abaixo.</p>}
-          <LinhaDoTempoDaApuracao
-            linha={r.apuracao}
-            botaoNaLista={!feitoNoPolegar}
-            marcando={marcarEtapa.isPending}
-            aoMarcar={marcar}
-            aoJustificar={() => setJustificarEtapa({ etapa: 'ARQUIVOS', porque: 'O sistema não conseguiu confirmar o CNPJ ou o mês nos arquivos. Abra e confira cada um antes de concluir.' })}
-            aoDesfazer={setDesfazerEtapa}
-          />
+          {apuracaoPorIniciar(r.status) && temPassoAMarcar && <p className="text-sm text-texto-secundario">A apuração começa quando você marca “Feito” no primeiro passo.</p>}
+          <Cartao titulo="Linha do tempo da empresa no mês">
+            {linha.error ? (
+              <EstadoErro erro={linha.error} tentarNovamente={linha.refetch} />
+            ) : linha.data ? (
+              <ChecklistDaEmpresaAberta empresa={linha.data} competencia={chaveCompetencia(r.competencia)} />
+            ) : (
+              <Carregando />
+            )}
+          </Cartao>
 
-          <SolicitacoesRotina rotina={r} pedido={{ aberto: pedirDocumento, mudar: setPedirDocumento }} />
+          <SolicitacoesRotina rotina={r} />
 
           <DocumentosDaApuracaoEquipe
             documentos={r.documentosDaApuracao}
@@ -464,7 +416,7 @@ export function RotinaExecucao() {
               </ItemDefinicao>
             </dl>
           </Cartao>
-          <Cartao titulo="Dados" acoes={r.podeOperar && <Botao tamanho="sm" variante="fantasma" onClick={() => setEditarDatas(true)}>Editar datas</Botao>}>
+          <Cartao titulo="Dados" acoes={r.podeOperar && tem('rotina.editarDatas') && <Botao tamanho="sm" variante="fantasma" onClick={() => setEditarDatas(true)}>Editar datas</Botao>}>
             <dl className="space-y-3">
               <ItemDefinicao rotulo="Responsável">
                 {tem('carteira.redistribuir') ? (
@@ -522,7 +474,7 @@ export function RotinaExecucao() {
 
           {!gestao && (
             <Cartao titulo="Histórico de status" semPadding>
-              {historico}
+              <HistoricoDaRotina historico={r.historico} />
             </Cartao>
           )}
         </div>
@@ -559,90 +511,11 @@ export function RotinaExecucao() {
             </SecaoRecolhida>
           )}
           <SecaoRecolhida id="rotina-historico" titulo="Histórico de status" total={r.historico.length}>
-            {historico}
+            <HistoricoDaRotina historico={r.historico} />
           </SecaoRecolhida>
         </GrupoDeSecoes>
       )}
 
-      {acoesNoPolegar && (
-        <div className="acoes-rotina sticky z-20 -mx-3 mt-5 flex gap-2 border-t border-borda bg-barra px-3 pt-2 sm:-mx-6 sm:px-6" data-testid="acoes-rotina">
-          {feitoNoPolegar ? (
-            <Botao
-              className="botao-grande min-w-0 flex-1 text-base"
-              icone={<Check className="h-4 w-4 shrink-0" />}
-              carregando={marcarEtapa.isPending}
-              onClick={() => marcar(feitoNoPolegar)}
-              aria-label={`Feito: ${ROTULO_ETAPA_APURACAO[feitoNoPolegar]}`}
-              data-testid="acao-principal-rotina"
-            >
-              <span className="truncate">Feito: {ROTULO_CURTO_ETAPA_APURACAO[feitoNoPolegar]}</span>
-            </Botao>
-          ) : avancoPrincipal ? (
-            <Botao className="botao-grande min-w-0 flex-1 text-base" icone={<Play className="h-4 w-4" />} onClick={() => setTransicao(avancoPrincipal)} data-testid="acao-principal-rotina">
-              {rotuloAvanco(avancoPrincipal)}
-            </Botao>
-          ) : (
-            podePublicar && (
-              <Botao variante="sucesso" className="botao-grande min-w-0 flex-1 text-base" icone={<Upload className="h-4 w-4" />} onClick={() => setPublicar(true)} data-testid="acao-principal-rotina">
-                Publicar entrega
-              </Botao>
-            )
-          )}
-          <Botao
-            variante="secundario"
-            className={cx('botao-grande text-base', avancoPrincipal || feitoNoPolegar || podePublicar ? 'shrink-0' : 'flex-1')}
-            icone={<MoreHorizontal className="h-4 w-4" />}
-            onClick={() => setAcoesAbertas(true)}
-            aria-haspopup="dialog"
-            aria-expanded={acoesAbertas}
-            data-testid="abrir-acoes-rotina"
-          >
-            Ações
-          </Botao>
-        </div>
-      )}
-      <Gaveta aberto={acoesAbertas} aoFechar={() => setAcoesAbertas(false)} rotulo="Ações da rotina" lado="baixo" testid="folha-acoes-rotina">
-        <header className="flex shrink-0 items-center justify-between gap-2 border-b border-borda py-1 pr-1.5 pl-4">
-          <h2 className="titulo-secao">Ações da rotina</h2>
-          <button type="button" onClick={() => setAcoesAbertas(false)} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-texto-secundario hover:bg-superficie-elevada hover:text-texto" aria-label="Fechar">
-            <X className="h-5 w-5" aria-hidden />
-          </button>
-        </header>
-        <div className="space-y-2 px-4 py-3">
-          {avancos.map((t) => (
-            <Botao key={t.para} className={botaoDaFolha} icone={<Play className="h-4 w-4" />} onClick={daFolha(() => setTransicao(t))}>
-              {rotuloAvanco(t)}
-            </Botao>
-          ))}
-          {podePublicar && (
-            <Botao variante="sucesso" className={botaoDaFolha} icone={<Upload className="h-4 w-4" />} onClick={daFolha(() => setPublicar(true))}>
-              Publicar entrega
-            </Botao>
-          )}
-          {podePedirDocumento && (
-            <Botao variante="secundario" className={botaoDaFolha} icone={<FilePlus2 className="h-4 w-4" />} onClick={daFolha(() => setPedirDocumento(true))}>
-              Pedir documento
-            </Botao>
-          )}
-          <Botao variante="secundario" className={botaoDaFolha} icone={<CalendarClock className="h-4 w-4" />} onClick={daFolha(() => setEditarDatas(true))}>
-            Editar datas
-          </Botao>
-          {podeMudarStatus && retrocessos.length > 0 && (
-            <div className="space-y-2 border-t border-borda pt-3" data-testid="folha-retroceder">
-              <p className="rotulo">Reabrir / retroceder (exige justificativa)</p>
-              {retrocessos.map((t) => (
-                <Botao key={t.para} variante="secundario" className={botaoDaFolha} icone={<Undo2 className="h-4 w-4" />} onClick={daFolha(() => setTransicao(t))}>
-                  {t.rotulo}
-                </Botao>
-              ))}
-            </div>
-          )}
-          {r.status === 'AGUARDANDO_CLIENTE' && <p className="text-xs text-texto-secundario">A rotina avança sozinha para “Documentos em análise” quando o cliente envia todos os documentos obrigatórios.</p>}
-        </div>
-      </Gaveta>
-
-      {justificarEtapa && <ModalJustificarEtapa<DetalheInterno> rotinaId={r.id} {...justificarEtapa} aoFechar={() => setJustificarEtapa(null)} aoConcluir={etapaMarcada} />}
-      {desfazerEtapa && <ModalDesfazerEtapa<DetalheInterno> rotinaId={r.id} etapa={desfazerEtapa} aoFechar={() => setDesfazerEtapa(null)} aoConcluir={atualizar} aoFalhar={() => refetch()} />}
       {transicao && <ModalTransicao rotinaId={r.id} transicao={transicao} aoFechar={() => setTransicao(null)} aoConcluir={atualizar} />}
       {publicar && <ModalPublicar rotina={r} documento={publicar === true ? null : publicar} guiasValidas={guiasValidas} aoFechar={() => setPublicar(false)} aoConcluir={() => refetch()} />}
       {editarDatas && <ModalDatas r={r} aoFechar={() => setEditarDatas(false)} aoConcluir={atualizar} />}
@@ -723,78 +596,5 @@ function ModalDatas({ r, aoFechar, aoConcluir }: { r: DetalheInterno; aoFechar: 
         <p className="text-xs text-texto-secundario">Altera apenas esta competência. Para mudar o padrão, edite a rotina na ficha da empresa.</p>
       </div>
     </Modal>
-  );
-}
-
-function ModalCancelarEntrega({ entregaId, guiaSubstituida, aoFechar, aoConcluir }: { entregaId: string; guiaSubstituida: string | null; aoFechar: () => void; aoConcluir: () => void }) {
-  const [motivo, setMotivo] = useState('');
-  const m = useMutation({
-    mutationFn: () => api.post(`/interno/entregas/${entregaId}/cancelar`, { motivo }),
-    onSuccess: () => {
-      aoConcluir();
-      aoFechar();
-    },
-    // D346 — a guia ganhou pagamento enquanto o modal estava aberto: a tela recarrega para mostrar o bloqueio
-    onError: () => aoConcluir(),
-  });
-  return (
-    <Modal aberto aoFechar={aoFechar} titulo="Cancelar entrega" rodape={<><Botao variante="secundario" onClick={aoFechar}>Voltar</Botao><Botao variante="perigo" carregando={m.isPending} disabled={motivo.trim().length < 5} onClick={() => m.mutate()}>Cancelar entrega</Botao></>}>
-      <div className="space-y-3">
-        {m.error && <Alerta tipo="erro">{mensagemErro(m.error)}</Alerta>}
-        <Alerta tipo="aviso">O cliente deixará de ver esta entrega. Sem outras entregas ativas, a rotina volta para “Em andamento”.</Alerta>
-        {guiaSubstituida && (
-          <p data-testid="cancelar-nao-reativa" className="text-sm text-texto-secundario">
-            Esta guia substituiu “{guiaSubstituida}”. A guia antiga continua substituída e não volta a valer: se o cliente precisar de guia, publique uma nova.
-          </p>
-        )}
-        <CampoTexto rotulo="Motivo" value={motivo} onChange={(e) => setMotivo(e.target.value)} obrigatorio />
-      </div>
-    </Modal>
-  );
-}
-
-function Observacoes({ r, aoSalvar }: { r: DetalheInterno; aoSalvar: (d: DetalheInterno) => void }) {
-  const [internas, setInternas] = useState(r.observacoesInternas ?? '');
-  const [cliente, setCliente] = useState(r.observacoesCliente ?? '');
-  const toast = useToast();
-  const m = useMutation({
-    mutationFn: () => api.patch<DetalheInterno>(`/interno/rotinas/${r.id}`, { observacoesInternas: internas || null, observacoesCliente: cliente || null }),
-    onSuccess: (d) => {
-      toast('sucesso', 'Observações salvas.');
-      aoSalvar(d);
-    },
-    onError: (e) => toast('erro', mensagemErro(e)),
-  });
-  const alterado = internas !== (r.observacoesInternas ?? '') || cliente !== (r.observacoesCliente ?? '');
-  // D601 — quem só consulta lê o texto, sem campos de escrever (nem desabilitados)
-  if (!r.podeOperar)
-    return (
-      <Cartao titulo="Observações">
-        <dl className="grid gap-3 sm:grid-cols-2">
-          <ItemDefinicao rotulo="Internas (nunca visíveis ao cliente)">
-            <span className="whitespace-pre-wrap">{r.observacoesInternas || '—'}</span>
-          </ItemDefinicao>
-          <ItemDefinicao rotulo="Recado ao cliente">
-            <span className="whitespace-pre-wrap">{r.observacoesCliente || '—'}</span>
-          </ItemDefinicao>
-        </dl>
-      </Cartao>
-    );
-  return (
-    <Cartao titulo="Observações" acoes={<Botao tamanho="sm" carregando={m.isPending} disabled={!alterado} onClick={() => m.mutate()}>Salvar</Botao>}>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <CampoTexto
-          rotulo={
-            <span className="inline-flex items-center gap-1">
-              <Lock className="h-3.5 w-3.5" /> Internas (nunca visíveis ao cliente)
-            </span>
-          }
-          rows={4}
-          value={internas}
-          onChange={(e) => setInternas(e.target.value)}
-        />
-        <CampoTexto rotulo="Recado ao cliente" rows={4} value={cliente} onChange={(e) => setCliente(e.target.value)} ajuda="Aparece no dashboard e no detalhe da rotina." />
-      </div>
-    </Cartao>
   );
 }

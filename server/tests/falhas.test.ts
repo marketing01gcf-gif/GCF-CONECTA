@@ -86,7 +86,7 @@ describe('Bloco 9 — falhas e concorrência', () => {
     const antes = await prisma.historicoStatus.count({ where: { rotinaCompetenciaId: ids.rotina } });
     const atual = (await prisma.rotinaCompetencia.findUniqueOrThrow({ where: { id: ids.rotina } })).status;
     const para = atual === 'AGUARDANDO_CLIENTE' ? 'EM_ANDAMENTO' : 'AGUARDANDO_CLIENTE';
-    const rs = await Promise.all([ana.post(`/api/interno/rotinas/${ids.rotina}/status`, { para, justificativa: 'Duplo clique' }), ana.post(`/api/interno/rotinas/${ids.rotina}/status`, { para, justificativa: 'Duplo clique' })]);
+    const rs = await Promise.all([admin.post(`/api/interno/rotinas/${ids.rotina}/status`, { para, justificativa: 'Duplo clique' }), admin.post(`/api/interno/rotinas/${ids.rotina}/status`, { para, justificativa: 'Duplo clique' })]);
     expect(rs.some((r) => r.status === 200)).toBe(true);
     expect(await prisma.historicoStatus.count({ where: { rotinaCompetenciaId: ids.rotina } })).toBe(antes + 1);
   });
@@ -114,7 +114,7 @@ describe('Bloco 9 — falhas e concorrência', () => {
     await criarUsuario({ email: 'bia@gcf.test', nome: 'Bia', tipo: 'INTERNO', perfilInterno: 'ADMIN' });
     const bia = await logar('bia@gcf.test');
     if ((await prisma.rotinaCompetencia.findUniqueOrThrow({ where: { id: ids.rotina } })).status !== 'EM_ANDAMENTO') {
-      expect((await ana.post(`/api/interno/rotinas/${ids.rotina}/status`, { para: 'EM_ANDAMENTO', justificativa: 'Voltar à apuração' })).status).toBe(200);
+      expect((await bia.post(`/api/interno/rotinas/${ids.rotina}/status`, { para: 'EM_ANDAMENTO', justificativa: 'Voltar à apuração' })).status).toBe(200);
     }
     const r = await publicar(pdfUnico(), { prontaParaEnvio: 'true', titulo: 'Recibo extra', tipo: 'RECIBO' });
     expect(r.status).toBe(201);

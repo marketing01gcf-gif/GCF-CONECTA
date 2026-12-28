@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { Router, type Request } from 'express';
 import { validar, z, zBoolQuery, zCompetencia, zId, zPaginacao } from '../../lib/validacao';
 import { requireCap } from '../../middleware/autenticacao';
 import { visaoGeral } from './visaoGeral.service';
@@ -6,7 +6,7 @@ import { reconciliacao } from './reconciliacao.service';
 import { minhaCarteira } from './minhaCarteira.service';
 import { vencimentos } from './vencimentos.service';
 import { pendenciasDoMenu } from './pendenciasMenu.service';
-import { checklistEmpresas, marcarChecklist } from './checklistEmpresas.service';
+import { checklistEmpresas, desfazerPasso, linhaDoTempoDaEmpresa, marcarPasso } from './checklistEmpresas.service';
 import { ETAPAS_CHECKLIST, LOCAIS_APURACAO } from '../../../../shared/checklistEmpresa';
 import { FAIXAS_VENCIMENTO } from '../rotinas/atraso';
 import { documentosPorTributacao } from '../documentos/documentos.service';
@@ -42,9 +42,29 @@ rotasVisaoGeral.get('/checklist-empresas', requireCap('apuracao.marcar'), async 
   res.json(await checklistEmpresas(req.auth!.usuario.id, !!todas && req.auth!.capacidades.has('carteira.visualizarTudo'), { competencia, responsavelId }));
 });
 
+/** D544 — a linha do tempo de uma empresa no mês, na janela dela e na página da rotina. A Gestora só consulta. */
+rotasVisaoGeral.get('/checklist-empresas/:empresaId', requireCap('painel.visualizar'), async (req, res) => {
+  const { empresaId, competencia } = validar(z.object({ empresaId: zId, competencia: zCompetencia }), { ...req.query, empresaId: req.params.empresaId });
+  res.json(await linhaDoTempoDaEmpresa(req, empresaId, competencia));
+});
+
+const zPasso = z.object({ empresaId: zId, etapa: z.enum(ETAPAS_CHECKLIST), competencia: zCompetencia });
+const daRota = (req: Request) => ({ ...req.body, empresaId: req.params.empresaId, etapa: req.params.etapa });
+
 rotasVisaoGeral.put('/checklist-empresas/:empresaId/:etapa', requireCap('apuracao.marcar'), async (req, res) => {
-  const d = validar(z.object({ empresaId: zId, etapa: z.enum(ETAPAS_CHECKLIST), competencia: zCompetencia, feito: z.boolean(), apuradoEm: z.enum(LOCAIS_APURACAO).optional() }), { ...req.body, empresaId: req.params.empresaId, etapa: req.params.etapa });
-  await marcarChecklist(req, d.empresaId, d.etapa, d.competencia, d.feito, d.apuradoEm);
+  const { empresaId, etapa, competencia, ...d } = validar(
+    // D540 e D541 — a justificativa: só quando falta documento do cliente ou o sistema não leu os arquivos
+    zPasso.extend({ apuradoEm: z.enum(LOCAIS_APURACAO).optional(), justificativa: z.string().trim().min(5, 'Informe a justificativa (mínimo de 5 caracteres).').max(500).optional() }),
+    daRota(req),
+  );
+  await marcarPasso(req, empresaId, etapa, competencia, d);
+  res.json({ ok: true });
+});
+
+/** D544 — só o último passo feito, com motivo; o Fiscal não desfaz. */
+rotasVisaoGeral.post('/checklist-empresas/:empresaId/:etapa/desfazer', requireCap('apuracao.desfazer'), async (req, res) => {
+  const { empresaId, etapa, competencia, motivo } = validar(zPasso.extend({ motivo: z.string().trim().min(5, 'Informe o motivo (mínimo de 5 caracteres).').max(500) }), daRota(req));
+  await desfazerPasso(req, empresaId, etapa, competencia, motivo);
   res.json({ ok: true });
 });
 

@@ -34,21 +34,28 @@ export function useTiposDocumento() {
 }
 
 /** Documentos solicitados de uma rotina (tela de execução). */
-export function SolicitacoesRotina({
-  rotina,
-  pedido,
-}: {
-  rotina: DetalheInterno & { solicitacoes?: SolicitacaoInterna[] };
-  /** D343 — quem controla a janela "Pedir documento" (no celular, ela também abre pela folha "Ações da rotina") */
-  pedido?: { aberto: boolean; mudar: (aberto: boolean) => void };
-}) {
+export function SolicitacoesRotina({ rotina }: { rotina: DetalheInterno & { solicitacoes?: SolicitacaoInterna[] } }) {
+  const { tem } = useAuth();
+  const [nova, setNova] = useState(false);
+  const sols = rotina.solicitacoes ?? [];
+  return (
+    <Cartao
+      titulo={`Documentos solicitados (${sols.filter((s) => s.status === 'ACEITO').length}/${sols.length} recebidos)`}
+      semPadding
+      acoes={rotina.podeOperar && tem('documento.solicitar') && <Botao tamanho="sm" variante="secundario" icone={<FilePlus2 className="h-4 w-4" />} onClick={() => setNova(true)}>Pedir documento</Botao>}
+    >
+      {sols.length === 0 ? <EstadoVazio titulo="Nenhum documento solicitado nesta rotina" /> : <ListaDePedidos rotina={rotina} />}
+      {nova && <ModalNovaSolicitacao rotinaId={rotina.id} aoFechar={() => setNova(false)} />}
+    </Cartao>
+  );
+}
+
+/** Cada pedido, com o que o cliente mandou e as respostas da equipe: na página da rotina e na aba "Pedir ao cliente" (D546). */
+function ListaDePedidos({ rotina }: { rotina: DetalheInterno & { solicitacoes?: SolicitacaoInterna[] } }) {
   const { tem } = useAuth();
   const qc = useQueryClient();
   const toast = useToast();
   const [complemento, setComplemento] = useState<SolicitacaoInterna | null>(null);
-  const [novaInterna, setNovaInterna] = useState(false);
-  const nova = pedido ? pedido.aberto : novaInterna;
-  const setNova = pedido ? pedido.mudar : setNovaInterna;
   // D343 — no celular da equipe, "Aceitar" e "Pedir complemento" são botões grandes, que dividem a largura do cartão
   const celular = useCelularDaEquipe();
   const sols = rotina.solicitacoes ?? [];
@@ -66,80 +73,73 @@ export function SolicitacoesRotina({
   });
 
   return (
-    <Cartao
-      titulo={`Documentos solicitados (${sols.filter((s) => s.status === 'ACEITO').length}/${sols.length} recebidos)`}
-      semPadding
-      acoes={rotina.podeOperar && tem('documento.solicitar') && <Botao tamanho="sm" variante="secundario" icone={<FilePlus2 className="h-4 w-4" />} onClick={() => setNova(true)}>Pedir documento</Botao>}
-    >
-      {sols.length === 0 ? (
-        <EstadoVazio titulo="Nenhum documento solicitado nesta rotina" />
-      ) : (
-        <ul className="divide-y divide-borda">
-          {sols.map((s) => (
-            <li key={s.id} className="px-4 py-3">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div className="min-w-0 [overflow-wrap:anywhere]">
-                  <p className="font-medium text-texto">
-                    {s.titulo} {!s.obrigatorio && <span className="text-xs font-normal text-texto-secundario">(opcional)</span>} {s.avulsa && <Badge>{s.origem === 'CLIENTE' ? 'enviado pelo cliente' : 'avulso'}</Badge>}
+    <>
+      <ul className="divide-y divide-borda">
+        {sols.map((s) => (
+          <li key={s.id} className="px-4 py-3">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="min-w-0 [overflow-wrap:anywhere]">
+                <p className="font-medium text-texto">
+                  {s.titulo} {!s.obrigatorio && <span className="text-xs font-normal text-texto-secundario">(opcional)</span>} {s.avulsa && <Badge>{s.origem === 'CLIENTE' ? 'enviado pelo cliente' : 'avulso'}</Badge>}
+                </p>
+                {s.prazo && (
+                  <p className="text-xs text-texto-secundario" data-testid="prazo-pedido">
+                    Prazo para o cliente: {formatarData(s.prazo)}
                   </p>
-                  {s.prazo && (
-                    <p className="text-xs text-texto-secundario" data-testid="prazo-pedido">
-                      Prazo para o cliente: {formatarData(s.prazo)}
-                    </p>
-                  )}
-                  {s.motivoRecusa && s.status === 'COMPLEMENTO_SOLICITADO' && <p className="text-xs text-perigo">Complemento pedido: {s.motivoRecusa}</p>}
-                  {s.analisadoPor && (
-                    <p className="text-xs text-texto-secundario">
-                      Analisado por {s.analisadoPor.nome} em {formatarDataHora(s.analisadoEm)}
-                      {s.recebidoForaPortal && ' · recebido fora do portal'}
-                    </p>
-                  )}
-                  {/* D263 — marcado pelo sistema: a empresa não recebe pedidos de documentos pelo portal */}
-                  {!s.analisadoPor && s.recebidoForaPortal && s.status === 'ACEITO' && (
-                    <p className="text-xs text-texto-secundario" data-testid="recebido-fora-do-portal">
-                      Recebido fora do portal (a empresa não recebe pedidos de documentos pelo portal)
-                    </p>
-                  )}
-                  <LeituraClienteItem itemId={s.id} leituras={rotina.leiturasCliente} />
-                </div>
-                <BadgeStatusSolicitacao status={s.status} />
+                )}
+                {s.motivoRecusa && s.status === 'COMPLEMENTO_SOLICITADO' && <p className="text-xs text-perigo">Complemento pedido: {s.motivoRecusa}</p>}
+                {s.analisadoPor && (
+                  <p className="text-xs text-texto-secundario">
+                    Analisado por {s.analisadoPor.nome} em {formatarDataHora(s.analisadoEm)}
+                    {s.recebidoForaPortal && ' · recebido fora do portal'}
+                  </p>
+                )}
+                {/* D263 — marcado pelo sistema: a empresa não recebe pedidos de documentos pelo portal */}
+                {!s.analisadoPor && s.recebidoForaPortal && s.status === 'ACEITO' && (
+                  <p className="text-xs text-texto-secundario" data-testid="recebido-fora-do-portal">
+                    Recebido fora do portal (a empresa não recebe pedidos de documentos pelo portal)
+                  </p>
+                )}
+                <LeituraClienteItem itemId={s.id} leituras={rotina.leiturasCliente} />
               </div>
-              {s.arquivos.length > 0 && (
-                <ul className="mt-1 space-y-0.5">
-                  {s.arquivos.map((a) => (
-                    <li key={a.id} className={a.substituido ? 'flex items-center gap-2 text-xs text-texto-terciario line-through' : 'flex items-center gap-2 text-xs text-texto-secundario'}>
+              <BadgeStatusSolicitacao status={s.status} />
+            </div>
+            {s.arquivos.length > 0 && (
+              <ul className="mt-1 space-y-0.5">
+                {s.arquivos.map((a) => (
+                  <li key={a.id} className={a.substituido ? 'flex items-center gap-2 text-xs text-texto-terciario line-through' : 'flex items-center gap-2 text-xs text-texto-secundario'}>
+                    <span className="min-w-0 [overflow-wrap:anywhere]">
                       {a.nome} · {a.enviadoPor} · {formatarDataHora(a.criadoEm)}
-                      {!a.removido && <AcoesArquivo url={`/api/interno/arquivos/${a.id}`} nome={a.nome} compacto />}
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {pode && (
-                <div className={cx('mt-2 flex flex-wrap gap-2', celular && '[&>button]:min-h-11 [&>button]:flex-1 [&>button]:text-sm')} data-testid="acoes-pedido">
-                  {s.status === 'EM_ANALISE' && (
-                    <Botao tamanho="sm" variante="sucesso" icone={<Check className="h-3.5 w-3.5" />} onClick={() => aceitar.mutate({ id: s.id, foraPortal: false })}>
-                      Aceitar
-                    </Botao>
-                  )}
-                  {(s.status === 'EM_ANALISE' || s.status === 'ACEITO') && (
-                    <Botao tamanho="sm" variante="secundario" icone={<MessageSquareWarning className="h-3.5 w-3.5" />} onClick={() => setComplemento(s)}>
-                      Pedir complemento
-                    </Botao>
-                  )}
-                  {(s.status === 'PENDENTE' || s.status === 'COMPLEMENTO_SOLICITADO') && (
-                    <Botao tamanho="sm" variante="fantasma" onClick={() => confirm('Marcar como recebido por outro canal (fora do portal)?') && aceitar.mutate({ id: s.id, foraPortal: true })}>
-                      Recebido fora do portal
-                    </Botao>
-                  )}
-                </div>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
+                    </span>
+                    {!a.removido && <AcoesArquivo url={`/api/interno/arquivos/${a.id}`} nome={a.nome} compacto />}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {pode && (
+              <div className={cx('mt-2 flex flex-wrap gap-2', celular && '[&>button]:min-h-11 [&>button]:flex-1 [&>button]:text-sm')} data-testid="acoes-pedido">
+                {s.status === 'EM_ANALISE' && (
+                  <Botao tamanho="sm" variante="sucesso" icone={<Check className="h-3.5 w-3.5" />} onClick={() => aceitar.mutate({ id: s.id, foraPortal: false })}>
+                    Aceitar
+                  </Botao>
+                )}
+                {(s.status === 'EM_ANALISE' || s.status === 'ACEITO') && (
+                  <Botao tamanho="sm" variante="secundario" icone={<MessageSquareWarning className="h-3.5 w-3.5" />} onClick={() => setComplemento(s)}>
+                    Pedir complemento
+                  </Botao>
+                )}
+                {(s.status === 'PENDENTE' || s.status === 'COMPLEMENTO_SOLICITADO') && (
+                  <Botao tamanho="sm" variante="fantasma" onClick={() => confirm('Marcar como recebido por outro canal (fora do portal)?') && aceitar.mutate({ id: s.id, foraPortal: true })}>
+                    Recebido fora do portal
+                  </Botao>
+                )}
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
       {complemento && <ModalComplemento solicitacaoId={complemento.id} titulo={complemento.titulo} documentoAceito={complemento.status === 'ACEITO'} aoFechar={() => setComplemento(null)} />}
-      {nova && <ModalNovaSolicitacao rotinaId={rotina.id} aoFechar={() => setNova(false)} />}
-    </Cartao>
+    </>
   );
 }
 
@@ -201,7 +201,8 @@ export function ModalNovaSolicitacao({ rotinaId, aoFechar }: { rotinaId: string;
 
 /**
  * D532 — a aba "Pedir ao cliente" da janela da empresa: escolhe a rotina (quando há mais de uma), preenche e pede, sem abrir
- * outra janela. Embaixo, o que já foi pedido naquela rotina, para ninguém pedir duas vezes.
+ * outra janela. Junto, o que já foi pedido naquela rotina: para ninguém pedir duas vezes e, desde a D546, para analisar ali mesmo.
+ * O que espera análise vem antes do pedido novo.
  */
 export function PedirAoCliente({ rotinas }: { rotinas: { id: string; nome: string }[] }) {
   const toast = useToast();
@@ -213,6 +214,15 @@ export function PedirAoCliente({ rotinas }: { rotinas: { id: string; nome: strin
   });
   const pedido = useNovoPedido(rotinaId, () => toast('sucesso', 'Pedido enviado ao cliente.'));
   const pedidos = rotina?.solicitacoes ?? [];
+  const jaPedidos = rotina && pedidos.length > 0 && (
+    <section aria-label="Já pedidos nesta rotina" data-testid="ja-pedidos">
+      <h3 className="mb-1 text-sm font-semibold text-texto">Já pedidos nesta rotina</h3>
+      <div className="rounded-xl border border-borda">
+        <ListaDePedidos rotina={rotina} />
+      </div>
+    </section>
+  );
+  const listaPrimeiro = pedidos.some((s) => s.status === 'EM_ANALISE');
   if (!rotinaId) return <EstadoVazio titulo="Nenhuma rotina para pedir documento neste mês" />;
   return (
     <div className="space-y-4" data-testid="pedir-ao-cliente">
@@ -225,6 +235,7 @@ export function PedirAoCliente({ rotinas }: { rotinas: { id: string; nome: strin
           ))}
         </CampoSelect>
       )}
+      {listaPrimeiro && jaPedidos}
       {error ? (
         <EstadoErro erro={error} tentarNovamente={refetch} />
       ) : rotina && !rotina.podeOperar ? (
@@ -239,22 +250,7 @@ export function PedirAoCliente({ rotinas }: { rotinas: { id: string; nome: strin
           </div>
         </>
       )}
-      {pedidos.length > 0 && (
-        <section aria-label="Já pedidos nesta rotina" data-testid="ja-pedidos">
-          <h3 className="mb-1 text-sm font-semibold text-texto">Já pedidos nesta rotina</h3>
-          <ul className="divide-y divide-borda rounded-xl border border-borda">
-            {pedidos.map((s) => (
-              <li key={s.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-2 text-sm">
-                <span className="min-w-0 text-texto [overflow-wrap:anywhere]">
-                  {s.titulo}
-                  {s.prazo && <span className="text-texto-secundario"> · até {formatarData(s.prazo)}</span>}
-                </span>
-                <BadgeStatusSolicitacao status={s.status} />
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      {!listaPrimeiro && jaPedidos}
     </div>
   );
 }

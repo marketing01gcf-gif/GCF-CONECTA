@@ -521,7 +521,7 @@ async function avisarEquipeRecebimento(rotinaId: string, empresaId: string, usua
     tipo: 'RECEBIMENTO_CONFIRMADO',
     titulo: `Recebimento confirmado — ${rc.empresa.razaoSocial}`,
     mensagem: `${usuario.nome} confirmou o recebimento de ${nomeRotina(rc)} (${rotuloCompetencia(rc.competencia)}).`,
-    link: `/interno/rotinas/${rc.id}`,
+    link: `/interno/rotinas/${rc.id}?aba=documentos`,
     empresaId,
   });
 }

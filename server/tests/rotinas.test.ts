@@ -145,9 +145,10 @@ describe('Rotinas, competência, publicação e confirmação', () => {
     expect(conf.ip).toBeTruthy();
   });
 
-  it('reabrir exige justificativa e fica auditado; nova publicação volta para DISPONIVEL', async () => {
-    expect((await fiscalA.post(`/api/interno/rotinas/${rotinaAlfaId}/status`, { para: 'EM_ANDAMENTO' })).status).toBe(400);
-    const ok = await fiscalA.post(`/api/interno/rotinas/${rotinaAlfaId}/status`, { para: 'EM_ANDAMENTO', justificativa: 'Guia emitida com valor errado' });
+  it('reabrir é do Supervisor e do Administrador (D545), exige justificativa e fica auditado; nova publicação volta para DISPONIVEL', async () => {
+    expect((await fiscalA.post(`/api/interno/rotinas/${rotinaAlfaId}/status`, { para: 'EM_ANDAMENTO', justificativa: 'Guia emitida com valor errado' })).status).toBe(403);
+    expect((await admin.post(`/api/interno/rotinas/${rotinaAlfaId}/status`, { para: 'EM_ANDAMENTO' })).status).toBe(400);
+    const ok = await admin.post(`/api/interno/rotinas/${rotinaAlfaId}/status`, { para: 'EM_ANDAMENTO', justificativa: 'Guia emitida com valor errado' });
     expect(ok.status).toBe(200);
     expect(await prisma.auditLog.count({ where: { acao: 'rotina.status_retrocedido', entidadeId: rotinaAlfaId } })).toBe(1);
     const ent = await prisma.entrega.findFirstOrThrow({ where: { rotinaCompetenciaId: rotinaAlfaId } });

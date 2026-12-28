@@ -1,34 +1,27 @@
 import type { Request } from 'express';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
-import { erro } from '../../lib/erros';
-import { comTrava } from '../../lib/trava';
 import { emitir } from '../../lib/eventos';
 import { ocultarCnpj } from '../../../../shared/cnpj';
 import { rotuloCompetencia } from '../../../../shared/dominio';
 import { CODIGO_PARCELAMENTO, ehDoTipo } from '../../../../shared/documentosApuracao';
 import {
   ETAPAS_APURACAO,
-  ROTULO_ETAPA_APURACAO,
   STATUS_JA_ENTREGUE,
   TOTAL_ETAPAS_APURACAO,
   apuracaoPorIniciar,
-  etapaAtualDaApuracao,
   type ArquivoConferido,
   type ConferenciaArquivos,
-  type EtapaApuracao,
   type FiltroEtapaApuracao,
-  type LinhaDoTempoApuracao,
 } from '../../../../shared/apuracao';
-import { ETAPAS_CHECKLIST, ETAPA_NA_ROTINA } from '../../../../shared/checklistEmpresa';
-import { auditar } from '../auditoria/auditoria.service';
 import { lerDocumento, type LeituraDocumento } from '../lotes/leituraDocumento';
 import { lerConteudoGuardado } from '../lotes/lotes.service';
 import { exigirOperacao } from './execucao.service';
 import { transicionar } from './rotinaStatus.service';
 
 /**
- * Linha do tempo da apuração (D500 a D504) — 5 etapas que a equipe confirma, uma por vez, dentro da rotina.
+ * Etapas da apuração de cada rotina (D500 a D504): são 5, na ordem. Desde a D544, quem as marca e desfaz é a linha do tempo da
+ * empresa (visaoGeral/checklistEmpresas.service.ts); aqui ficam a leitura dos arquivos, o início da apuração e os filtros.
  *
  * - `RotinaCompetencia.etapasApuracao` guarda quantas já foram marcadas (0 a 5); a seguinte só libera depois da anterior.
  * - `EtapaApuracao` guarda quem marcou e quando. Desfazer não apaga: o registro fica, com o motivo e quem desfez.
@@ -97,7 +90,7 @@ export async function lerParaAnexar(req: Request, rotinaId: string, arquivo: { c
 /** D503 — conclui com pelo menos um arquivo conferido (CNPJ e mês) e nenhum que contradiga a rotina. */
 export function resultadoDaConferencia(arquivos: ArquivoConferido[]): ConferenciaArquivos {
   const explicar = (a: ArquivoConferido) => `"${a.nome}": ${a.motivos.join('; ')}.`;
-  if (arquivos.length === 0) return { ok: false, justificavel: false, arquivos, motivo: 'Anexe os arquivos da entrega (botão "Publicar entrega") para o sistema conferir o CNPJ e o mês.' };
+  if (arquivos.length === 0) return { ok: false, justificavel: false, arquivos, motivo: 'Falta anexar os arquivos.' };
   const divergentes = arquivos.filter((a) => a.situacao === 'NAO_CONFERE');
   if (divergentes.length) return { ok: false, justificavel: false, arquivos, motivo: `Há arquivo que não é desta rotina. ${divergentes.map(explicar).join(' ')}` };
   if (arquivos.some((a) => a.situacao === 'CONFERE')) return { ok: true, justificavel: false, arquivos, motivo: null };
@@ -105,7 +98,7 @@ export function resultadoDaConferencia(arquivos: ArquivoConferido[]): Conferenci
 }
 
 /** Lê os arquivos das entregas que valem (canceladas e substituídas ficam de fora) e confere com a rotina. */
-async function conferirArquivosDaRotina(rotinaId: string): Promise<ConferenciaArquivos> {
+export async function conferirArquivosDaRotina(rotinaId: string): Promise<ConferenciaArquivos> {
   const rotina = await prisma.rotinaCompetencia.findUniqueOrThrow({ where: { id: rotinaId }, select: { empresa: { select: { cnpj: true } }, competencia: { select: { ano: true, mes: true } }, tipoRotina: { select: { codigo: true } } } });
   const arquivos = await prisma.arquivo.findMany({
     where: { removidoEm: null, entrega: { rotinaCompetenciaId: rotinaId, canceladaEm: null, substituidaEm: null } },
@@ -120,39 +113,7 @@ async function conferirArquivosDaRotina(rotinaId: string): Promise<ConferenciaAr
   return resultadoDaConferencia(conferidos);
 }
 
-// ─────────── Consulta ───────────
-
-/** A linha do tempo da rotina, para a equipe. `permissoes`: o que quem pede pode fazer (a Gestora só vê). */
-export async function linhaDoTempoDaRotina(rotina: { id: string; etapasApuracao: number }, permissoes: { podeMarcar: boolean; podeDesfazer: boolean; podeJustificar: boolean }): Promise<LinhaDoTempoApuracao> {
-  const registros = await prisma.etapaApuracao.findMany({
-    where: { rotinaCompetenciaId: rotina.id, desfeitaEm: null },
-    select: { etapa: true, concluidaEm: true, justificativa: true, concluidaPor: { select: { nome: true } } },
-  });
-  const porEtapa = new Map(registros.map((r) => [r.etapa, r]));
-  const feitas = rotina.etapasApuracao;
-  return {
-    feitas,
-    total: TOTAL_ETAPAS_APURACAO,
-    etapas: ETAPAS_APURACAO.map((etapa, i) => {
-      const r = i < feitas ? porEtapa.get(etapa) : undefined;
-      return {
-        etapa,
-        rotulo: ROTULO_ETAPA_APURACAO[etapa],
-        situacao: i < feitas ? 'CONCLUIDA' : i === feitas ? 'ATUAL' : 'BLOQUEADA',
-        concluidaEm: r?.concluidaEm ?? null,
-        concluidaPor: r?.concluidaPor?.nome ?? null,
-        justificativa: r?.justificativa ?? null,
-      };
-    }),
-    podeMarcar: permissoes.podeMarcar && feitas < TOTAL_ETAPAS_APURACAO,
-    podeDesfazer: permissoes.podeDesfazer && feitas > 0,
-    podeJustificar: permissoes.podeJustificar,
-    // Depois de concluída, continua conferindo: um arquivo anexado mais tarde aparece aqui se não for da rotina
-    arquivos: feitas >= TOTAL_ETAPAS_APURACAO - 1 ? await conferirArquivosDaRotina(rotina.id) : null,
-  };
-}
-
-// ─────────── Marcar e desfazer ───────────
+// ─────────── Início da apuração ───────────
 
 /**
  * D540 — marcar a etapa inicia a apuração, se ela ainda não começou. Com documento do cliente pendente, a regra da máquina de
@@ -167,85 +128,6 @@ export async function iniciarApuracao(tx: Prisma.TransactionClient, req: Request
 export const avisarInicio = (req: Request, rotinaId: string, empresaId: string, de: string | null) => {
   if (de) emitir('rotina.statusAlterado', { rotinaId, empresaId, de, para: 'EM_ANDAMENTO', ator: 'INTERNO', usuarioId: req.auth!.usuario.id });
 };
-
-/** "Feito": marca a etapa atual. Só a próxima da fila; as outras respondem com o motivo. */
-export async function marcarEtapa(req: Request, rotinaId: string, etapa: EtapaApuracao, justificativa?: string) {
-  const rc = await exigirOperacao(req, rotinaId);
-  const usuarioId = req.auth!.usuario.id;
-  const indice = ETAPAS_APURACAO.indexOf(etapa);
-  return comTrava(`apuracao:${rotinaId}`, async () => {
-    const { etapasApuracao: feitas, status } = await prisma.rotinaCompetencia.findUniqueOrThrow({ where: { id: rotinaId }, select: { etapasApuracao: true, status: true } });
-    if (indice < feitas) throw erro.conflito(await mensagemJaMarcada(rotinaId, etapa), 'ETAPA_JA_MARCADA');
-    if (indice > feitas) throw erro.regra(`Antes, marque a etapa "${ROTULO_ETAPA_APURACAO[etapaAtualDaApuracao(feitas)!]}".`, 'ETAPA_BLOQUEADA');
-
-    const conferencia = etapa === 'ARQUIVOS' ? await conferirArquivosDaRotina(rotinaId) : null;
-    // D541 — só o que o sistema não leu; arquivo de outra empresa ou de outro mês nunca passa
-    const justificada = !!conferencia?.justificavel && !!justificativa && req.auth!.capacidades.has('apuracao.justificar');
-    if (conferencia && !conferencia.ok && !justificada) {
-      await auditar({ req, acao: 'apuracao.arquivos_nao_conferem', entidade: 'RotinaCompetencia', entidadeId: rotinaId, empresaId: rc.empresaId, depois: { etapa, arquivos: conferencia.arquivos } });
-      throw erro.regra(conferencia.motivo!, 'ARQUIVOS_NAO_CONFEREM');
-    }
-
-    if (status === 'AGUARDANDO_CLIENTE' && !justificativa) throw erro.regra('Ainda falta documento do cliente. Para iniciar a apuração assim mesmo, informe a justificativa.', 'FALTA_JUSTIFICATIVA');
-
-    const de = await prisma.$transaction(async (tx) => {
-      // Condicional: com duas instâncias do servidor, só uma das duas marca
-      const r = await tx.rotinaCompetencia.updateMany({ where: { id: rotinaId, etapasApuracao: feitas }, data: { etapasApuracao: feitas + 1 } });
-      if (r.count === 0) throw erro.conflito('A linha do tempo mudou agora há pouco. Atualize a página e tente de novo.');
-      await tx.etapaApuracao.create({ data: { rotinaCompetenciaId: rotinaId, etapa, concluidaEm: new Date(), concluidaPorId: usuarioId, conferencia: conferencia ? JSON.stringify(conferencia.arquivos) : null, justificativa: justificada ? justificativa : null } });
-      const anterior = await iniciarApuracao(tx, req, rotinaId, status, justificativa);
-      await auditar(
-        {
-          req,
-          acao: 'apuracao.etapa_concluida',
-          entidade: 'RotinaCompetencia',
-          entidadeId: rotinaId,
-          empresaId: rc.empresaId,
-          antes: { etapasConcluidas: feitas },
-          depois: { etapa, etapasConcluidas: feitas + 1, ...(conferencia ? { arquivos: conferencia.arquivos } : {}), ...(justificada ? { semConferencia: true, justificativa } : {}) },
-        },
-        tx,
-      );
-      return anterior;
-    });
-    avisarInicio(req, rotinaId, rc.empresaId, de);
-  });
-}
-
-async function mensagemJaMarcada(rotinaId: string, etapa: EtapaApuracao) {
-  const r = await prisma.etapaApuracao.findFirst({ where: { rotinaCompetenciaId: rotinaId, etapa, desfeitaEm: null }, select: { concluidaPor: { select: { nome: true } } } });
-  return `A etapa "${ROTULO_ETAPA_APURACAO[etapa]}" já foi marcada${r?.concluidaPor ? ` por ${r.concluidaPor.nome}` : ''}.`;
-}
-
-/** D502 — desfaz só a última etapa marcada, com motivo. A permissão (Supervisor ou Administrador) é da rota. */
-export async function desfazerEtapa(req: Request, rotinaId: string, etapa: EtapaApuracao, motivo: string) {
-  const rc = await exigirOperacao(req, rotinaId);
-  return comTrava(`apuracao:${rotinaId}`, async () => {
-    const { etapasApuracao: feitas } = await prisma.rotinaCompetencia.findUniqueOrThrow({ where: { id: rotinaId }, select: { etapasApuracao: true } });
-    const ultima = ETAPAS_APURACAO[feitas - 1];
-    if (!ultima) throw erro.regra('Nenhuma etapa marcada para desfazer.', 'NADA_A_DESFAZER');
-    if (etapa !== ultima) throw erro.conflito(`Só dá para desfazer a última etapa marcada, que agora é "${ROTULO_ETAPA_APURACAO[ultima]}".`, 'NAO_E_A_ULTIMA');
-    await prisma.$transaction(async (tx) => {
-      const r = await tx.rotinaCompetencia.updateMany({ where: { id: rotinaId, etapasApuracao: feitas }, data: { etapasApuracao: feitas - 1 } });
-      if (r.count === 0) throw erro.conflito('A linha do tempo mudou agora há pouco. Atualize a página e tente de novo.');
-      // D512 — a empresa deixa de ter o passo feito enquanto esta rotina não o fizer de novo
-      await tx.checklistEmpresa.deleteMany({ where: { empresaId: rc.empresaId, competenciaId: rc.competenciaId, etapa: { in: ETAPAS_CHECKLIST.filter((p) => ETAPA_NA_ROTINA[p] === etapa) } } });
-      await tx.etapaApuracao.updateMany({ where: { rotinaCompetenciaId: rotinaId, etapa, desfeitaEm: null }, data: { desfeitaEm: new Date(), desfeitaPorId: req.auth!.usuario.id, motivoDesfazer: motivo } });
-      await auditar(
-        {
-          req,
-          acao: 'apuracao.etapa_desfeita',
-          entidade: 'RotinaCompetencia',
-          entidadeId: rotinaId,
-          empresaId: rc.empresaId,
-          antes: { etapa, etapasConcluidas: feitas },
-          depois: { etapasConcluidas: feitas - 1, motivo },
-        },
-        tx,
-      );
-    });
-  });
-}
 
 // ─────────── Filtros (Painel e Minhas atividades) ───────────
 

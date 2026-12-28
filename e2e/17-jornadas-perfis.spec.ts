@@ -129,7 +129,7 @@ test.describe('Bloco 9 — jornadas por perfil', () => {
     // D252: uma rotina da carteira da Ana, pela API dela (os roteiros anteriores mudam o seed: o 13 leva a Alfa para o Bruno)
     const daCarteira = ((await (await page.request.get('/api/interno/painel?competencia=2026-11&porPagina=5')).json()).itens as { id: string }[])[0].id;
     await page.goto(`/interno/rotinas/${daCarteira}`);
-    await expect(page.getByTestId('movimento-rotina')).toBeVisible();
+    await expect(page.getByTestId('janela-empresa').getByTestId('checklist-empresa')).toBeVisible(); // D546
     await print(page, '215-jornada-fiscal-rotina');
 
     // D252: Gama é da carteira do Bruno — para a Ana ela "não existe" (404), nem para olhar.

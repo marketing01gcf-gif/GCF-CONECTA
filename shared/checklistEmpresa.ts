@@ -1,4 +1,4 @@
-import type { EtapaApuracao } from './apuracao';
+import type { ArquivoConferido, EtapaApuracao } from './apuracao';
 import { ROTULO_REGIME, type CompetenciaRef, type Regime } from './dominio';
 import type { SituacaoDoPrevisto } from './documentosApuracao';
 
@@ -7,8 +7,8 @@ import type { SituacaoDoPrevisto } from './documentosApuracao';
  * o andamento (D526), sem os passos, quem fez, quando nem onde foi apurado.
  *
  * D514 — cada tributação tem a própria lista, na ordem do trabalho. Os passos são marcados pela pessoa, em qualquer ordem. O
- * último ("Finalizado") é do sistema: vale enquanto todos os documentos que o cliente recebe no mês estiverem disponíveis
- * para ele. Não muda a situação das rotinas.
+ * último ("Finalizado") é do sistema: vale enquanto todos os passos estiverem feitos e todos os documentos que o cliente recebe
+ * no mês estiverem disponíveis para ele (D544).
  */
 export const ETAPAS_CHECKLIST = [
   'BAIXAR_NOTAS',
@@ -151,6 +151,18 @@ export interface EtapaDoChecklist {
   feitoPor: string | null;
   /** Só nos passos de apuração; vazio quando a etapa foi marcada dentro das rotinas ou antes da D513 */
   apuradoEm: LocalApuracao | null;
+  /** D544 — só no passo dos arquivos: concluído sem o sistema conferir o CNPJ e o mês */
+  justificativa: string | null;
+}
+
+/** D544 — a conferência do CNPJ e do mês no passo "Enviar arquivos", juntando todas as rotinas do mês. */
+export interface ConferenciaDoPasso {
+  ok: boolean;
+  /** Nenhum arquivo é de outra empresa ou mês, só faltou ler: o Supervisor ou o Administrador conclui com justificativa */
+  justificavel: boolean;
+  /** Por que ainda não dá para concluir (nulo quando `ok`) */
+  motivo: string | null;
+  rotinas: { nome: string; ok: boolean; motivo: string | null; arquivos: ArquivoConferido[] }[];
 }
 
 export interface DocumentoQueFalta {
@@ -170,7 +182,7 @@ export interface ChecklistDaEmpresa {
   /** Passos feitos e passos que valem para a empresa, com o "Finalizado" */
   feitas: number;
   total: number;
-  /** Último passo: todos os documentos do mês já estão disponíveis ao cliente */
+  /** Último passo: todos os passos feitos e todos os documentos do mês disponíveis ao cliente (D544) */
   finalizada: boolean;
   /** D519 — as rotinas do mês que quem pede pode abrir, para anexar os documentos de cada uma */
   rotinas: { id: string; nome: string }[];
@@ -181,6 +193,13 @@ export interface ChecklistDaEmpresa {
     /** Faltam em rotinas de outro responsável (só a quantidade: o Fiscal não vê rotina de outra carteira, D252) */
     faltamDeOutroResponsavel: number;
   };
+}
+
+/** D544 — a linha do tempo de uma empresa no mês, na janela dela e na página da rotina. */
+export interface LinhaDoTempoDaEmpresa extends ChecklistDaEmpresa {
+  arquivos: ConferenciaDoPasso;
+  /** Falta documento do cliente em alguma rotina: marcar um passo pede a justificativa (D540) */
+  esperaCliente: boolean;
 }
 
 /** D526 — o que o cliente vê do checklist: a barra e uma frase na linguagem dele. */
@@ -196,10 +215,10 @@ const PASSOS_DE_APURACAO: readonly EtapaChecklist[] = ['APURAR', 'APURAR_LUCRO',
 
 /**
  * A barra do Início do cliente: passos feitos sobre os que valem para a empresa, o mesmo cálculo de Minhas atividades, até
- * `LIMITE_SEM_GUIA` enquanto nenhuma guia do mês foi publicada (`guiaPublicada`, D535). Só chega a 100% quando todos os documentos do mês estão disponíveis para ele; nesse caso, chega mesmo com passo por marcar.
+ * `LIMITE_SEM_GUIA` enquanto nenhuma guia do mês foi publicada (`guiaPublicada`, D535). Só chega a 100% quando todos os documentos do mês estão disponíveis para ele; nesse caso, chega mesmo com passo por marcar (o "Finalizado" da equipe espera os passos, D544).
  */
-export function andamentoParaCliente({ etapas, feitas, total, finalizada }: Pick<ChecklistDaEmpresa, 'etapas' | 'feitas' | 'total' | 'finalizada'>, guiaPublicada: boolean): AndamentoDoMes {
-  if (finalizada) return { percentual: 100, frase: 'Concluído: todos os documentos do mês estão disponíveis' };
+export function andamentoParaCliente({ etapas, feitas, total, documentos }: Pick<ChecklistDaEmpresa, 'etapas' | 'feitas' | 'total' | 'documentos'>, guiaPublicada: boolean): AndamentoDoMes {
+  if (documentos.anexados === documentos.total) return { percentual: 100, frase: 'Concluído: todos os documentos do mês estão disponíveis' };
   if (feitas === 0) return { percentual: 0, frase: 'A apuração ainda não começou' };
   const apurou = etapas.some((e) => e.situacao === 'FEITA' && PASSOS_DE_APURACAO.includes(e.etapa));
   const percentual = Math.round((feitas / total) * 100);

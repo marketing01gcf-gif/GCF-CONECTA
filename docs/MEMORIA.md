@@ -90,7 +90,7 @@
 | Administrador | Tudo (operar, configurar, importar, usuários, acessos) | — |
 | Gestor (gestora) | Consultar o escritório todo, **só leitura** (D601) | Gravar qualquer coisa: cadastro, carteiras, senhas, rotinas, documentos, guias |
 | Supervisor do fiscal (novo, 18/12) | O trabalho do Fiscal em todas as carteiras; configurar as rotinas das empresas; distribuir as empresas entre os fiscais (D533); ver a Gestão; adicionar usuário do perfil Fiscal (D602, D603) | Cadastrar empresas e grupos, importar, tipos de entrega (D533), criar outros perfis, configurações |
-| Fiscal | Trabalhar as rotinas da própria carteira | Outra carteira (404), cadastros, configurações, importar (D522) e a Conferência (D529) |
+| Fiscal | Trabalhar as rotinas da própria carteira, tudo na janela da empresa (D546) | Outra carteira (404), cadastros, configurações, importar (D522) e a Conferência (D529) |
 | Cliente: Admin do grupo | Tudo do cliente em todas as empresas do grupo | Empresa fora do grupo |
 | Cliente: Responsável | Tudo do cliente na empresa | — |
 | Cliente: Financeiro | Guias, confirmar recebimento, informar pagamento | Documentos |
@@ -186,7 +186,7 @@ Até a D358, todos os números já foram usados. Para assunto novo, ver as faixa
 - Ordem da análise: hoje "quem espera há mais tempo primeiro"; alternativa: por empresa.
 - Parcelamento: acompanhar parcelas?
 - Documentos da apuração (D408 a D412): publicar um documento sem a guia já passa a rotina para "Guia disponível"? PIS e COFINS em uma guia ou em duas?
-- Linha do tempo da apuração: respondido em 23/12/2026. A primeira etapa inicia a apuração (D540), publicar não exige as etapas, e guia que o sistema não lê é concluída com justificativa pelo Supervisor ou Administrador (D541).
+- Linha do tempo da apuração: respondido em 23/12/2026. A primeira etapa inicia a apuração (D540), publicar não exige as etapas, e guia que o sistema não lê é concluída com justificativa pelo Supervisor ou Administrador (D541). Desde a D544 há uma linha do tempo só, a da empresa, e só o Supervisor e o Administrador desfazem.
 - Tipos de entrega (D506 a D509): "Guia" e "Outro documento" ficam em todas as tributações, ou ISS, DIFAL e MEI terão tipos próprios? O aviso e o e-mail ao cliente devem dizer o tipo ("Guia DAS disponível")?
 - Questionário curto de 10 perguntas foi entregue para a equipe fiscal; respostas pendentes.
 - 43 achados médios e 47 baixos da auditoria: decidir quais entram antes da publicação.

@@ -126,14 +126,13 @@ test('o mesmo texto no Início, nos pedidos, na Análise de documentos e na jane
   test.setTimeout(120_000);
   const [cliente, fiscal] = [await (await browser.newContext(CELULAR)).newPage(), await (await browser.newContext(CELULAR)).newPage()];
   await entrar(fiscal, ANA);
-  await fiscal.goto(`/interno/rotinas/${rotinaId}`);
-  await fiscal.getByRole('button', { name: 'Pedir documento' }).click();
-  const pedir = fiscal.getByRole('dialog', { name: 'Pedir documento ao cliente' });
+  await fiscal.goto(`/interno/rotinas/${rotinaId}?aba=pedir`);
+  const pedir = fiscal.getByTestId('pedir-ao-cliente');
   await pedir.getByLabel('Tipo de documento').selectOption({ label: 'Outro documento' });
   await pedir.getByLabel(/^Título/).fill(LONGO);
   await pedir.getByLabel(/^Instru/).fill(LONGO);
   await pedir.getByRole('button', { name: 'Pedir ao cliente' }).click();
-  await expect(pedir).toHaveCount(0);
+  await expect(pedir.getByTestId('ja-pedidos')).toContainText(LONGO);
   await textoDentroDaTela(fiscal, 'rotina do fiscal');
 
   await entrar(cliente, 'responsavel@alfa.local');
@@ -151,6 +150,7 @@ test('o mesmo texto no Início, nos pedidos, na Análise de documentos e na jane
   await textoDentroDaTela(cliente, 'confirmar envio');
   await confirmar.getByRole('button', { name: 'Enviar', exact: true }).tap();
   await expect(confirmar).toHaveCount(0);
+  await expect(cliente.getByText(/enviado\. A equipe fiscal vai analisar/)).toBeVisible();
   await textoDentroDaTela(cliente, 'aviso de enviado');
 
   // Fiscal: Análise de documentos, aberta, e o pedido de complemento
@@ -173,7 +173,7 @@ test('o mesmo texto no Início, nos pedidos, na Análise de documentos e na jane
   await esperarTela(fiscal);
   await fiscal.getByTestId('linha-empresa').filter({ hasText: 'Empresa Alfa' }).tap();
   const janela = fiscal.getByTestId('janela-empresa');
-  await janela.getByTestId('aba-pedir').tap();
+  await janela.getByTestId('abas-no-celular').selectOption('pedir');
   const rotina = janela.getByTestId('pedir-ao-cliente').getByLabel('Rotina', { exact: true });
   if (await rotina.count()) await rotina.selectOption(rotinaId);
   await textoDentroDaTela(fiscal, 'janela da empresa, já pedidos');

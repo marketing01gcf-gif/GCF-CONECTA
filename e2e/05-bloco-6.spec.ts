@@ -66,23 +66,26 @@ test.describe.serial('Bloco 6 — calendário preventivo, preferências e feriad
     expect(dia(das.dataRecomendada)).toBe('2026-12-10');
 
     await page.goto('/interno/painel?competencia=2026-11&busca=Alfa');
-    // Na janela da empresa (D519), o alerta fica ao lado do vencimento; a data recomendada, na tela da rotina
+    // Na janela da empresa (D519), o alerta fica ao lado do vencimento; a data recomendada, na página completa, da Supervisora (D546)
     await page.getByTestId('linha-empresa').filter({ hasText: 'Empresa Alfa' }).click();
     await page.getByTestId('aba-documentos').click();
     await expect(page.getByTestId('rotina-da-empresa').filter({ hasText: 'Simples Nacional / DAS' }).getByTestId('alerta-vencimento')).toBeVisible();
     await print(page, '73-fiscal1-painel-alerta-e-recomendada');
 
+    await page.context().clearCookies();
+    await entrar(page, 'supervisor@gcf.local');
     await page.goto(`/interno/rotinas/${das.id}`);
     await expect(page.getByTestId('data-recomendada')).toHaveText('10/12/2026');
     await expect(page.getByText('(preferência da empresa)')).toBeVisible();
+    await page.getByTestId('ver-mais-rotina-dados').click();
     await expect(page.getByText('Receber até o dia 10')).toBeVisible();
     await expect(page.getByTestId('alerta-vencimento')).toContainText('Feriado municipal de teste (e2e)');
     await expect(page.getByTestId('alerta-vencimento')).toContainText('Verifique a regra de antecipação/prorrogação aplicável');
     await print(page, '74-fiscal1-rotina-data-recomendada');
   });
 
-  test('fiscal1: DAS 10/2026 da Alfa — vencimento no feriado da Consciência Negra e preferência não atendida', async ({ page }) => {
-    await entrar(page, 'fiscal1@gcf.local');
+  test('supervisora: DAS 10/2026 da Alfa — vencimento no feriado da Consciência Negra e preferência não atendida', async ({ page }) => {
+    await entrar(page, 'supervisor@gcf.local');
     const das10 = await linhaInterna(page, '2026-10', 'Empresa Alfa', 'SIMPLES_DAS');
     expect(dia(das10.vencimentoFiscal)).toBe('2026-11-20');
     await page.goto(`/interno/rotinas/${das10.id}`);

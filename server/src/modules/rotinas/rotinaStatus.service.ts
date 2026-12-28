@@ -41,9 +41,9 @@ export const TRANSICOES: Regra[] = [
 
 const ORDEM = (s: StatusRotina) => STATUS_ROTINA.indexOf(s);
 
-/** Retrocesso/reabertura pela equipe: qualquer status anterior, sempre com justificativa. */
-function ehRetrocesso(de: StatusRotina, para: StatusRotina) {
-  return ORDEM(para) < ORDEM(de) && para !== 'DISPONIVEL';
+/** Retrocesso/reabertura pela equipe: qualquer status anterior, sempre com justificativa. "Programado" ficou de fora (D545): é o de antes de começar. */
+export function ehRetrocesso(de: StatusRotina, para: StatusRotina) {
+  return ORDEM(para) < ORDEM(de) && para !== 'DISPONIVEL' && para !== 'PROGRAMADO';
 }
 
 export function regraDaTransicao(de: StatusRotina, para: StatusRotina, ator: Ator): { permitida: boolean; exigeJustificativa: boolean } {

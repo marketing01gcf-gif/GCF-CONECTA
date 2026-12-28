@@ -1,8 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
-import type { RespostaChecklistEmpresas } from '../shared/checklistEmpresa';
+import type { ChecklistDaEmpresa, RespostaChecklistEmpresas } from '../shared/checklistEmpresa';
 import { pdfDemo } from '../prisma/seed-util';
-import { entrar, print } from './apoio';
-import { ANA, SUPERVISORA, api, esperarTela, semRolagemLateral } from './apoioPerfis';
+import { apiComo, entrar, print } from './apoio';
+import { ANA, SUPERVISORA, api, desfazerPasso, esperarTela, linhaDoTempo, semRolagemLateral } from './apoioPerfis';
 
 /**
  * D519 — clicar numa empresa em Minhas atividades abre a janela dela: a linha do tempo, com um botão em cada passo, e os
@@ -34,11 +34,20 @@ async function rotinaSemGuia(page: Page) {
   throw new Error('nenhuma rotina da Alfa sem guia');
 }
 
-test('a janela só tem a linha do tempo, os documentos e o pedido ao cliente; cada passo tem o botão "Feito"', async ({ page }) => {
+test('a janela tem a linha do tempo, os documentos, o pedido ao cliente e a rotina; cada passo tem o botão "Feito"', async ({ page }) => {
   await entrar(page, ANA);
-  const empresa = (await consultar(page)).find((e) => !e.finalizada && e.etapas.some((p) => p.etapa === 'CONFERIR_NOTAS' && p.situacao === 'A_FAZER'))!;
+  // Sem documento do cliente pendente (senão o "Feito" pede justificativa, roteiro 94) e sem passo feito depois deste
+  let empresa: ChecklistDaEmpresa | undefined;
+  for (const e of await consultar(page)) {
+    const feitos = e.etapas.map((p) => p.situacao === 'FEITA');
+    const n = e.etapas.findIndex((p) => p.etapa === 'CONFERIR_NOTAS');
+    if (e.etapas[n]?.situacao !== 'A_FAZER' || feitos.lastIndexOf(true) > n || (await linhaDoTempo(page.request, e.id)).esperaCliente) continue;
+    empresa = e;
+    break;
+  }
+  if (!empresa) throw new Error('nenhuma empresa da Ana com "Conferir as notas" por fazer');
   const janela = await abrirJanela(page, empresa.razaoSocial);
-  await expect(janela.getByRole('tab')).toHaveCount(3);
+  await expect(janela.getByRole('tab')).toHaveText(['Linha do tempo', /^Documentos/, 'Pedir ao cliente', 'Rotina']);
   for (const fora of ['Movimento na competência', 'Evidência e entrega', 'Dados', 'Observações', 'Histórico de status']) await expect(janela.getByText(fora, { exact: true })).toHaveCount(0);
   await expect(janela.getByRole('checkbox')).toHaveCount(0);
 
@@ -53,8 +62,12 @@ test('a janela só tem a linha do tempo, os documentos e o pedido ao cliente; ca
   await expect(janela).toHaveCount(0);
   await expect(page.getByTestId('checklist-progresso')).toContainText(`${empresa.feitas + 1} de ${empresa.total}`);
   await page.getByTestId('abrir-empresa').click();
-  await passo.getByTestId('desfazer-passo').click();
-  await expect(passo).toHaveAttribute('data-situacao', 'A_FAZER');
+  await expect(passo).toHaveAttribute('data-situacao', 'FEITA');
+  // D544 — o Fiscal não desfaz
+  await expect(janela.getByTestId('desfazer-passo')).toHaveCount(0);
+  const supervisora = await apiComo(SUPERVISORA);
+  await desfazerPasso(supervisora, empresa.id, 'CONFERIR_NOTAS');
+  await supervisora.dispose();
 });
 
 test('a guia anexada na janela aparece na página do cliente certo, e só dele', async ({ page, browser }) => {
@@ -113,7 +126,8 @@ test('celular: a janela ocupa a tela, com botões de 44 px e sem rolagem lateral
   };
   await medir('linha do tempo');
   await page.screenshot({ path: 'e2e/prints/512-janela-celular-linha-do-tempo.png' });
-  await janela.getByTestId('aba-documentos').tap();
+  // Com quatro partes, as abas viram uma lista de escolha no celular (D338)
+  await janela.getByTestId('abas-no-celular').selectOption('documentos');
   await expect(janela.getByTestId('documento-da-apuracao').first()).toBeVisible();
   await medir('documentos');
   await semRolagemLateral(page, 'janela 360');

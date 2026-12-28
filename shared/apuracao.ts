@@ -1,7 +1,7 @@
 import type { StatusRotina } from './dominio';
 
 /**
- * D500 — Linha do tempo da apuração: as 5 etapas que a equipe confirma, uma por vez, dentro de cada rotina.
+ * D500 — As 5 etapas da apuração de cada rotina, na ordem. Quem as marca é a linha do tempo da empresa (D544).
  *
  * É só da equipe: o cliente nunca recebe nada daqui. Não muda o status da rotina (Aguardando cliente, Em andamento, Guia
  * disponível...), com uma exceção (D540): marcar uma etapa inicia a apuração, se ela ainda não começou.
@@ -55,8 +55,6 @@ export const mostrarProgressoApuracao = (r: { status: string; feitas: number }) 
 /** D540 — a apuração ainda não começou: marcar a etapa a inicia. */
 export const apuracaoPorIniciar = (status: string) => status === 'PROGRAMADO' || status === 'DOCUMENTOS_EM_ANALISE' || status === 'AGUARDANDO_CLIENTE';
 
-export type SituacaoEtapaApuracao = 'CONCLUIDA' | 'ATUAL' | 'BLOQUEADA';
-
 /** Um arquivo da entrega conferido com a rotina (sem CNPJ inteiro: os motivos já vêm mascarados). */
 export interface ArquivoConferido {
   id: string;
@@ -74,28 +72,4 @@ export interface ConferenciaArquivos {
   /** D541 — nenhum arquivo contradiz a rotina, só faltou ler o CNPJ ou o mês: dá para concluir com justificativa */
   justificavel: boolean;
   arquivos: ArquivoConferido[];
-}
-
-export interface EtapaApuracaoInfo {
-  etapa: EtapaApuracao;
-  rotulo: string;
-  situacao: SituacaoEtapaApuracao;
-  concluidaEm: string | Date | null;
-  concluidaPor: string | null;
-  /** D541 — etapa 5 concluída sem o sistema conferir os arquivos */
-  justificativa: string | null;
-}
-
-export interface LinhaDoTempoApuracao {
-  feitas: number;
-  total: number;
-  etapas: EtapaApuracaoInfo[];
-  /** Quem pede pode marcar a etapa atual (trabalha na rotina) */
-  podeMarcar: boolean;
-  /** Quem pede pode desfazer a última etapa (Supervisor ou Administrador) */
-  podeDesfazer: boolean;
-  /** D541 — quem pede pode concluir a verificação dos arquivos com justificativa (Supervisor ou Administrador) */
-  podeJustificar: boolean;
-  /** A leitura dos arquivos da entrega: só quando a rotina chega à verificação dos arquivos */
-  arquivos: ConferenciaArquivos | null;
 }

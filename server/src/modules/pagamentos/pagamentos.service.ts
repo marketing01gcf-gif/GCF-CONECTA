@@ -99,7 +99,7 @@ async function avisarComprovante(e: Awaited<ReturnType<typeof guiaDoCliente>>, n
     tipo: 'COMPROVANTE_ANEXADO',
     titulo: `Comprovante de pagamento — ${e.rotinaCompetencia.empresa.razaoSocial}`,
     mensagem: `${nome} anexou o comprovante de pagamento de "${e.titulo}" (${nomeRotina(e.rotinaCompetencia)}). Confira e confirme o pagamento.`,
-    link: `/interno/rotinas/${e.rotinaCompetenciaId}`,
+    link: `/interno/rotinas/${e.rotinaCompetenciaId}?aba=documentos`,
     empresaId: e.empresaId,
   });
 }
@@ -123,7 +123,7 @@ export async function solicitarNovaGuia(req: Request, empresaId: string, entrega
     tipo: 'PEDIDO_NOVA_GUIA',
     titulo: `Pedido de nova guia — ${e.rotinaCompetencia.empresa.razaoSocial}`,
     mensagem: `${usuario.nome} pediu uma nova guia para "${e.titulo}" (${nomeRotina(e.rotinaCompetencia)}), vencida em ${formatarData(e.vencimento)} sem pagamento.${pedido.mensagem ? `\nMensagem: ${pedido.mensagem}` : ''}`,
-    link: `/interno/rotinas/${e.rotinaCompetenciaId}`,
+    link: `/interno/rotinas/${e.rotinaCompetenciaId}?aba=documentos`,
     empresaId,
   });
   emitir('pedido.novaGuia', { pedidoId: pedido.id, entregaId: e.id, rotinaId: e.rotinaCompetenciaId, empresaId });

@@ -149,7 +149,7 @@ test.describe.serial('Blocos 1 e 2 — responsabilidade por grupo, evidência e 
     await print(page, '13-cliente7-recebimento-confirmado');
   });
 
-  test('fiscal1: a linha do tempo mostra visualizado, baixado e confirmado separados', async ({ page }) => {
+  test('fiscal1 e supervisora: visualizado, baixado e confirmado aparecem separados', async ({ page }) => {
     await entrar(page, 'fiscal1@gcf.local');
     await page.goto('/interno/painel'); // o Fiscal entra em "Minha carteira"
     const busca = caixaDeBusca(page);
@@ -159,7 +159,13 @@ test.describe.serial('Blocos 1 e 2 — responsabilidade por grupo, evidência e 
     await page.getByTestId('abrir-empresa').filter({ hasText: 'Restaurante Sabor do Reviver Ltda' }).click();
     const janela = page.getByTestId('janela-empresa');
     await janela.getByTestId('aba-documentos').click();
-    await janela.getByRole('link', { name: 'Simples Nacional / DAS' }).first().click();
+    await expect(janela.getByTestId('rastro-do-cliente').first()).toContainText(/Visto por Cliente Sabor do Reviver em .* · Baixado por Cliente Sabor do Reviver em .* · Recebimento confirmado por Cliente Sabor do Reviver em/);
+
+    // D546 — o passo a passo da entrega está na página completa, da Supervisora
+    await page.context().clearCookies();
+    await entrar(page, 'supervisor@gcf.local');
+    const { itens } = (await (await page.request.get('/api/interno/painel?competencia=2026-11&busca=Restaurante')).json()) as { itens: { id: string }[] };
+    await page.goto(`/interno/rotinas/${itens[0].id}`);
     await expect(page.getByRole('heading', { name: 'Simples Nacional / DAS' })).toBeVisible();
 
     // Passos da linha do tempo da entrega (lista ordenada dentro do item da entrega)

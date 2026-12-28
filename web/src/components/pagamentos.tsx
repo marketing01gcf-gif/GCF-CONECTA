@@ -40,7 +40,7 @@ export function BadgeGuiaVencida() {
 }
 
 /** D356 — prazo do comprovante (vencimento + 5 dias): o cliente lê até quando enviar; depois do prazo, "Comprovante atrasado". */
-function PrazoComprovante({ prazo, atrasado, daEquipe }: { prazo?: string | null; atrasado?: boolean; daEquipe?: boolean }) {
+export function PrazoComprovante({ prazo, atrasado, daEquipe }: { prazo?: string | null; atrasado?: boolean; daEquipe?: boolean }) {
   if (!prazo) return null;
   const dia = formatarData(prazo).slice(0, 5);
   return (
@@ -321,16 +321,12 @@ export function PagamentoGuiaInterno({ entrega, podeOperar, aoAtualizar }: { ent
   const toast = useToast();
   const [recusar, setRecusar] = useState(false);
   const [motivo, setMotivo] = useState('');
-  const [encerrar, setEncerrar] = useState<string | null>(null);
-  const [resposta, setResposta] = useState('');
   const acao = useMutation({
     mutationFn: ({ caminho, corpo }: { caminho: string; corpo?: unknown }) => api.post(caminho, corpo),
     onSuccess: (_r, v) => {
-      toast('sucesso', v.caminho.endsWith('conferir') ? 'Pagamento conferido.' : v.caminho.endsWith('confirmar') ? 'Pagamento verificado.' : v.caminho.endsWith('recusar') ? 'Informação recusada. O cliente foi avisado.' : 'Pedido encerrado.');
+      toast('sucesso', v.caminho.endsWith('conferir') ? 'Pagamento conferido.' : v.caminho.endsWith('confirmar') ? 'Pagamento verificado.' : 'Informação recusada. O cliente foi avisado.');
       setRecusar(false);
       setMotivo('');
-      setEncerrar(null);
-      setResposta('');
       aoAtualizar();
     },
     onError: (e) => toast('erro', mensagemErro(e)),
@@ -339,7 +335,6 @@ export function PagamentoGuiaInterno({ entrega, podeOperar, aoAtualizar }: { ent
   const s = entrega.pagamentoStatus;
   const base = `/interno/entregas/${entrega.id}/pagamento`;
   const reenviar = podeOperar && entrega.controlePagamento && !entrega.substituidaEm && !!entrega.vencida && s === 'NAO_INFORMADO';
-  const pedidosAbertos = entrega.pedidos.filter((p) => p.status === 'ABERTO');
 
   return (
     <div className="mt-2 rounded-lg border border-borda bg-superficie-elevada/60 p-3 text-sm" data-testid="pagamento-guia">
@@ -410,18 +405,7 @@ export function PagamentoGuiaInterno({ entrega, podeOperar, aoAtualizar }: { ent
           )}
         </div>
       )}
-      {pedidosAbertos.map((p) => (
-        <Alerta key={p.id} tipo="aviso" className="mt-2" titulo="Cliente pediu uma nova guia">
-          {p.solicitadoPor?.nome ?? 'Cliente'} em {formatarDataHora(p.criadoEm)}
-          {p.mensagem && <span className="block whitespace-pre-line">“{p.mensagem}”</span>}
-          <span className="mt-1 block text-xs">Publique a guia atualizada nesta rotina (marcando “Substituir a guia anterior”): o pedido é atendido automaticamente.</span>
-          {podeOperar && (
-            <Botao tamanho="sm" variante="secundario" className="mt-2" onClick={() => setEncerrar(p.id)}>
-              Encerrar sem nova guia
-            </Botao>
-          )}
-        </Alerta>
-      ))}
+      <PedidosDeNovaGuia pedidos={entrega.pedidos} podeOperar={podeOperar} aoAtualizar={aoAtualizar} />
       {entrega.historicoPagamento.length > 0 && (
         <details className="mt-2 text-xs text-texto-secundario">
           <summary className="cursor-pointer">Histórico do pagamento ({entrega.historicoPagamento.length})</summary>
@@ -456,6 +440,39 @@ export function PagamentoGuiaInterno({ entrega, podeOperar, aoAtualizar }: { ent
         <p className="mb-3 text-sm text-texto-secundario">O pagamento volta para “não informado” e o cliente é notificado com o motivo.</p>
         <CampoTexto rotulo="Motivo" obrigatorio rows={3} value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Ex.: o comprovante enviado é de outra guia." />
       </Modal>
+    </div>
+  );
+}
+
+/** O cliente pediu uma nova guia: publicar a atualizada atende o pedido; sem nova guia, encerra com uma resposta. */
+export function PedidosDeNovaGuia({ pedidos, podeOperar, aoAtualizar }: { pedidos: PagamentoInterno['pedidos']; podeOperar: boolean; aoAtualizar: () => void }) {
+  const toast = useToast();
+  const [encerrar, setEncerrar] = useState<string | null>(null);
+  const [resposta, setResposta] = useState('');
+  const m = useMutation({
+    mutationFn: () => api.post(`/interno/pedidos-cliente/${encerrar}/encerrar`, { resposta }),
+    onSuccess: () => {
+      toast('sucesso', 'Pedido encerrado.');
+      setEncerrar(null);
+      setResposta('');
+      aoAtualizar();
+    },
+    onError: (e) => toast('erro', mensagemErro(e)),
+  });
+  return (
+    <>
+      {pedidos.filter((p) => p.status === 'ABERTO').map((p) => (
+        <Alerta key={p.id} tipo="aviso" className="mt-2" titulo="Cliente pediu uma nova guia">
+          {p.solicitadoPor?.nome ?? 'Cliente'} em {formatarDataHora(p.criadoEm)}
+          {p.mensagem && <span className="block whitespace-pre-line">“{p.mensagem}”</span>}
+          <span className="mt-1 block text-xs">Publique a guia atualizada nesta rotina (marcando “Substituir a guia anterior”): o pedido é atendido automaticamente.</span>
+          {podeOperar && (
+            <Botao tamanho="sm" variante="secundario" className="mt-2" onClick={() => setEncerrar(p.id)}>
+              Encerrar sem nova guia
+            </Botao>
+          )}
+        </Alerta>
+      ))}
       <Modal
         aberto={!!encerrar}
         aoFechar={() => setEncerrar(null)}
@@ -465,7 +482,7 @@ export function PagamentoGuiaInterno({ entrega, podeOperar, aoAtualizar }: { ent
             <Botao variante="secundario" onClick={() => setEncerrar(null)}>
               Cancelar
             </Botao>
-            <Botao disabled={resposta.trim().length < 5} carregando={acao.isPending} onClick={() => acao.mutate({ caminho: `/interno/pedidos-cliente/${encerrar}/encerrar`, corpo: { resposta } })}>
+            <Botao disabled={resposta.trim().length < 5} carregando={m.isPending} onClick={() => m.mutate()}>
               Encerrar pedido
             </Botao>
           </>
@@ -473,6 +490,6 @@ export function PagamentoGuiaInterno({ entrega, podeOperar, aoAtualizar }: { ent
       >
         <CampoTexto rotulo="Resposta (registrada no pedido)" obrigatorio rows={3} value={resposta} onChange={(e) => setResposta(e.target.value)} placeholder="Ex.: guia paga no prazo; o cliente vai informar o pagamento." />
       </Modal>
-    </div>
+    </>
   );
 }

@@ -3,7 +3,7 @@ import { PrismaClient } from '@prisma/client';
 import { expect, test } from '@playwright/test';
 import { pdfDemo } from '../prisma/seed-util';
 import { abrirEmpresasDaFila, entrar, print } from './apoio';
-import { ANA, SUPERVISORA, esperarTela, semRolagemLateral } from './apoioPerfis';
+import { ANA, SUPERVISORA, abrirAnexar, esperarTela, semRolagemLateral } from './apoioPerfis';
 
 /**
  * D527 — o envio nos dois sentidos, só pelas telas: o fiscal pede, o cliente envia, o fiscal recebe na Análise e aceita; o fiscal
@@ -32,13 +32,12 @@ test.afterAll(() => db.$disconnect());
 
 test('cliente → fiscal: o fiscal pede, o cliente envia pelo Início, o fiscal baixa na Análise e aceita', async ({ page, browser }) => {
   await entrar(page, ANA);
-  await page.goto(`/interno/rotinas/${rotinaId}`);
-  await page.getByRole('button', { name: 'Pedir documento' }).click();
-  const pedir = page.getByRole('dialog', { name: 'Pedir documento ao cliente' });
+  await page.goto(`/interno/rotinas/${rotinaId}?aba=pedir`);
+  const pedir = page.getByTestId('pedir-ao-cliente');
   await pedir.getByLabel('Tipo de documento').selectOption({ label: 'Outro documento' });
   await pedir.getByLabel(/^Título/).fill(PEDIDO);
   await pedir.getByRole('button', { name: 'Pedir ao cliente' }).click();
-  await expect(pedir).toHaveCount(0);
+  await expect(pedir.getByTestId('ja-pedidos')).toContainText(PEDIDO);
 
   const cliente = await (await browser.newContext()).newPage();
   await entrar(cliente, 'responsavel@alfa.local');
@@ -87,7 +86,8 @@ test('o fiscal pede o documento pela janela da empresa, em Minhas atividades, no
   await expect(botao).toBeDisabled(); // sem o tipo, não há o que pedir
   await print(page, '565-pedir-ao-cliente-aba');
   await page.setViewportSize({ width: 360, height: 780 });
-  for (const alvo of [botao, janela.getByTestId('aba-pedir')]) {
+  // No celular, as quatro partes da janela viram uma lista de escolha (D338 e D546)
+  for (const alvo of [botao, janela.getByTestId('abas-no-celular')]) {
     await alvo.scrollIntoViewIfNeeded();
     expect((await alvo.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   }
@@ -107,9 +107,7 @@ test('o fiscal pede o documento pela janela da empresa, em Minhas atividades, no
 
 test('fiscal → cliente: guia vencida não sai; com a data certa, o cliente vê, baixa e confirma', async ({ page, browser }) => {
   await entrar(page, ANA);
-  await page.goto(`/interno/rotinas/${rotinaId}`);
-  await page.getByRole('button', { name: 'Publicar entrega' }).click();
-  const modal = page.getByRole('dialog', { name: 'Publicar entrega' });
+  const modal = await abrirAnexar(page, rotinaId);
   await modal.locator('input[type=file]').setInputFiles(pdf('guia-89.pdf'));
   // O arquivo não diz a data e a da rotina já passou: a tela pede, em vez de usar a vencida
   const vencimento = modal.getByLabel(/Vencimento/);

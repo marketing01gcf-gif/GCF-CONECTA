@@ -5,6 +5,7 @@ import { prisma } from '../src/lib/prisma';
 import { garantirCatalogoPadrao } from '../src/modules/rotinas/catalogo';
 import { garantirTiposDocumentoPadrao } from '../src/modules/documentos/catalogo';
 import { CAPACIDADES_INTERNAS, CAPACIDADES_POR_PERFIL_INTERNO, PERFIS_QUE_OPERAM } from '../src/modules/acesso/capacidades';
+import { chaveCompetencia } from '../../shared/dominio';
 import { ClienteHttp, PDF, cnpjTeste, criarEmpresa, criarUsuario, limparBanco, logar } from './helpers';
 
 /**
@@ -37,8 +38,8 @@ const SAIU_DO_GESTOR = [
   'usuario.redefinirSenha',
 ];
 /** Do que saiu, o que o Fiscal faz na própria carteira. O resto é do Administrador (D320, D601) ou do Supervisor (D522, D602). */
-// D529: a Conferência saiu também do Fiscal (é do Supervisor e do Administrador)
-const DO_FISCAL = SAIU_DO_GESTOR.slice(0, SAIU_DO_GESTOR.indexOf('lote.importar')).filter((c) => c !== 'conferencia.operar');
+// D529 e D545: a Conferência e o "voltar a situação" saíram também do Fiscal (são do Supervisor e do Administrador)
+const DO_FISCAL = SAIU_DO_GESTOR.slice(0, SAIU_DO_GESTOR.indexOf('lote.importar')).filter((c) => c !== 'conferencia.operar' && c !== 'rotina.reabrir');
 
 type Metodo = 'get' | 'post' | 'patch' | 'put' | 'delete';
 interface RotaInterna {
@@ -125,8 +126,10 @@ describe('D319 e D601 — o Gestor acompanha, não opera nem cadastra', () => {
     // Nenhuma função ficou sem dono: o Administrador tem todas, e o Fiscal manteve as dele
     expect([...CAPACIDADES_POR_PERFIL_INTERNO.ADMIN].sort()).toEqual([...CAPACIDADES_INTERNAS].sort());
     for (const c of DO_FISCAL) expect(CAPACIDADES_POR_PERFIL_INTERNO.FISCAL, c).toContain(c);
-    expect(CAPACIDADES_POR_PERFIL_INTERNO.FISCAL).not.toContain('conferencia.operar');
-    expect(CAPACIDADES_POR_PERFIL_INTERNO.SUPERVISOR).toContain('conferencia.operar');
+    for (const c of ['conferencia.operar', 'rotina.reabrir', 'rotina.editarDatas', 'apuracao.desfazer', 'apuracao.justificar']) {
+      expect(CAPACIDADES_POR_PERFIL_INTERNO.FISCAL, c).not.toContain(c);
+      expect(CAPACIDADES_POR_PERFIL_INTERNO.SUPERVISOR, c).toContain(c);
+    }
     expect([...PERFIS_QUE_OPERAM].sort()).toEqual(['ADMIN', 'FISCAL', 'SUPERVISOR']);
   });
 
@@ -241,15 +244,12 @@ describe('D319 e D601 — o Gestor acompanha, não opera nem cadastra', () => {
     const doAdmin = (await admin.get(`/api/interno/rotinas/${ids.rotina}`)).body;
     expect(doAdmin.podeOperar).toBe(true);
     expect((await ana.get(`/api/interno/rotinas/${ids.rotina}`)).body.podeOperar).toBe(true);
-    // D501 e D502 — vê a linha do tempo da apuração, sem marcar nem desfazer
-    expect(doGestor.apuracao).toMatchObject({ podeMarcar: false, podeDesfazer: false, podeJustificar: false });
-    expect(doAdmin.apuracao.podeMarcar).toBe(true);
-    // Fora isso, o que ele vê é o mesmo que o Administrador vê
-    const semAcoes = ({ podeOperar: _p, transicoes: _t, apuracao, ...resto }: Record<string, unknown>) => {
-      const { podeMarcar: _m, podeDesfazer: _d, podeJustificar: _j, ...linhaDoTempo } = apuracao as Record<string, unknown>;
-      return { ...resto, linhaDoTempo };
-    };
+    // Fora isso, o que ele vê é o mesmo que o Administrador vê, também na linha do tempo da empresa (D544)
+    const semAcoes = ({ podeOperar: _p, transicoes: _t, ...resto }: Record<string, unknown>) => resto;
     expect(semAcoes(doGestor)).toEqual(semAcoes(doAdmin));
+    const linha = async (quem: ClienteHttp) => (await quem.get(`/api/interno/checklist-empresas/${ids.alfa}?competencia=${chaveCompetencia(doGestor.competencia)}`)).body;
+    expect((await linha(gestor)).etapas.length).toBeGreaterThan(0);
+    expect(await linha(gestor)).toEqual(await linha(admin));
   });
 
   it('D322 — a Gestão traz a quantidade para conferir sem a lista, também por responsável', async () => {

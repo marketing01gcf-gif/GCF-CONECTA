@@ -935,7 +935,8 @@ export function ProvedorToast({ children }: { children: ReactNode }) {
             )}
           >
             {t.tipo === 'sucesso' ? <CheckCircle2 className="h-4 w-4 shrink-0" /> : t.tipo === 'erro' ? <AlertCircle className="h-4 w-4 shrink-0" /> : <Info className="h-4 w-4 shrink-0" />}
-            <span>{t.texto}</span>
+            {/* D534 — nome de arquivo comprido quebra dentro da tela do celular */}
+            <span className="min-w-0 [overflow-wrap:anywhere]">{t.texto}</span>
           </div>
         ))}
       </div>

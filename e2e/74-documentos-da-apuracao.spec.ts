@@ -2,7 +2,7 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
 import { pdfDemo } from '../prisma/seed-util';
 import { calcularDigitosCnpj } from '../shared/cnpj';
 import { apiComo, entrar, print } from './apoio';
-import { ADMIN, ANA, GESTORA, esperarTela, semRolagemLateral } from './apoioPerfis';
+import { ADMIN, ANA, GESTORA, SUPERVISORA, esperarTela, rotinaNaJanela, semRolagemLateral } from './apoioPerfis';
 import { empresaDaSessao } from './apoioEnvios';
 
 /**
@@ -93,7 +93,8 @@ async function dasDaAna(): Promise<Rotina> {
     if (!d.podeOperar || d.documentosDaApuracao.length !== 4 || d.documentosDaApuracao.some((x) => x.situacao !== 'A_ENVIAR')) continue;
     const headers = await csrf(ana);
     if (d.status !== 'EM_ANDAMENTO') {
-      const s = await ana.post(`/api/interno/rotinas/${r.id}/status`, { headers, data: { para: 'EM_ANDAMENTO', justificativa: 'Preparação do roteiro 74' } });
+      const supervisora = await apiComo(SUPERVISORA); // voltar a situação é dela (D545)
+      const s = await supervisora.post(`/api/interno/rotinas/${r.id}/status`, { headers: await csrf(supervisora), data: { para: 'EM_ANDAMENTO', justificativa: 'Preparação do roteiro 74' } });
       expect(s.status(), await s.text()).toBeLessThan(300);
     }
     const guia = await ana.post(`/api/interno/rotinas/${r.id}/entregas`, {
@@ -110,17 +111,17 @@ async function dasDaAna(): Promise<Rotina> {
 test('D412: o fiscal vê o que falta enviar, publica pela lista e marca o que não há no mês', async ({ page }) => {
   const rotina = await dasDaAna();
   await entrar(page, ANA);
-  await page.goto(`/interno/rotinas/${rotina.id}`);
-  await esperarTela(page);
-  await expect(page.getByTestId('documentos-da-apuracao').getByTestId('documento-da-apuracao')).toHaveCount(4);
+  const das = await rotinaNaJanela(page, rotina.id);
+  const doFiscal = (nome: string) => das.getByTestId('documento-da-apuracao').filter({ hasText: nome });
+  await expect(das.getByTestId('documento-da-apuracao')).toHaveCount(4);
 
-  await page.getByRole('button', { name: 'Não há neste mês: Recibo' }).click();
-  await expect(linha(page, 'Recibo')).toContainText('Não há neste mês');
-  await page.getByRole('button', { name: 'Desfazer: Recibo' }).click();
-  await expect(linha(page, 'Recibo')).toContainText('Falta enviar');
+  await das.getByRole('button', { name: 'Não há neste mês: Recibo' }).click();
+  await expect(doFiscal('Recibo')).toContainText('Não há neste mês');
+  await das.getByRole('button', { name: 'Desfazer: Recibo' }).click();
+  await expect(doFiscal('Recibo')).toContainText('Falta enviar');
 
-  await page.getByRole('button', { name: 'Enviar: Extrato' }).click();
-  const janela = page.getByRole('dialog', { name: 'Publicar entrega' });
+  await das.getByRole('button', { name: 'Anexar: Extrato' }).click();
+  const janela = page.getByRole('dialog', { name: 'Anexar: Extrato' });
   await janela.locator('input[type=file]').setInputFiles({ name: 'extrato.pdf', mimeType: 'application/pdf', buffer: pdfDemo('Extrato do Simples Nacional (TESTE)', ['Documento fictício do roteiro 74.']) });
   // O nome vem da linha da lista, e o extrato não tem valor nem vencimento (D521)
   await expect(janela.getByTestId('dados-do-documento')).toContainText('Extrato 11/2026');
@@ -129,8 +130,8 @@ test('D412: o fiscal vê o que falta enviar, publica pela lista e marca o que n�
   await expect(janela.getByTestId('antes-da-guia')).toContainText('vai para o cliente junto com ela');
   await janela.getByRole('button', { name: 'Guardar até a guia sair' }).click();
   await expect(janela).toBeHidden();
-  await expect(linha(page, 'Extrato')).toContainText('Guardado, sai com a guia');
-  await expect(linha(page, 'Guia DAS')).toContainText('Pronto, falta publicar');
+  await expect(doFiscal('Extrato')).toContainText('Guardado, sai com a guia');
+  await expect(doFiscal('Guia DAS')).toContainText('Pronto, falta publicar');
   await expect(page.getByTestId('publicar-prontas')).toBeVisible();
   await print(page, '492-fiscal-documentos-da-apuracao');
   await page.getByTestId('publicar-prontas').click();
@@ -138,13 +139,12 @@ test('D412: o fiscal vê o que falta enviar, publica pela lista e marca o que n�
   await expect(juntos).toContainText('um aviso só');
   await juntos.getByRole('button', { name: /^Publicar \d+ documentos$/ }).click();
   await juntos.getByRole('button', { name: 'Fechar' }).last().click();
-  for (const nome of ['Guia DAS', 'Extrato']) await expect(linha(page, nome)).toContainText('Disponível ao cliente');
+  for (const nome of ['Guia DAS', 'Extrato']) await expect(doFiscal(nome)).toContainText('Disponível ao cliente');
 
   await page.setViewportSize(CELULAR);
-  await page.reload();
-  await esperarTela(page);
+  await rotinaNaJanela(page, rotina.id);
   await semRolagemLateral(page, 'rotina do fiscal no celular');
-  for (const b of await page.getByTestId('documentos-da-apuracao').getByRole('button').all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  for (const b of await das.getByRole('button').all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await print(page, '493-fiscal-documentos-da-apuracao-celular');
 });
 

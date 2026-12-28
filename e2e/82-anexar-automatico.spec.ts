@@ -11,7 +11,11 @@ async function abrirAnexar(page: Page, empresa: string) {
   await esperarTela(page);
   await page.getByTestId('linha-empresa').first().click();
   const janela = page.getByTestId('janela-empresa');
-  await janela.getByTestId('aba-documentos').click();
+  // No celular, as quatro partes da janela viram uma lista de escolha (D338 e D546)
+  const lista = janela.getByTestId('abas-no-celular');
+  await expect(lista.or(janela.getByTestId('aba-documentos'))).toBeVisible();
+  if (await lista.count()) await lista.selectOption('documentos');
+  else await janela.getByTestId('aba-documentos').click();
   await janela.getByTestId('documento-da-apuracao').filter({ hasText: /^Guia DAS/ }).getByRole('button', { name: /^Anexar/ }).click();
   return page.getByRole('dialog', { name: 'Anexar: Guia DAS' });
 }

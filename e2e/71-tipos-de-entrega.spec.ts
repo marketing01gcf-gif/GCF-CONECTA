@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { pdfDemo } from '../prisma/seed-util';
 import { apiComo, entrar, print } from './apoio';
 import { MEDIR } from './apoioCelular';
-import { ADMIN, ANA, GESTORA, SUPERVISORA, api, conferirSemAcesso, esperarTela } from './apoioPerfis';
+import { ADMIN, ANA, GESTORA, SUPERVISORA, abrirAnexar, api, conferirSemAcesso, esperarTela } from './apoioPerfis';
 
 /**
  * Documentos que a equipe envia, por tributação (D506 a D509): o cadastro "Tipos de entrega" (Administrador e Supervisor), a
@@ -41,10 +41,7 @@ test.describe.serial('Documentos que a equipe envia, por tributação', () => {
   const tipo = (janela: Locator) => janela.getByLabel('Tipo', { exact: true });
   const opcoes = async (janela: Locator) => (await tipo(janela).locator('option').allInnerTexts()).map((t) => t.trim());
   const abrirPublicar = async (page: Page, r: Linha) => {
-    await page.goto(`/interno/rotinas/${r.id}`);
-    await esperarTela(page);
-    await page.getByRole('button', { name: 'Publicar entrega' }).first().click();
-    const janela = page.getByRole('dialog', { name: 'Publicar entrega' });
+    const janela = await abrirAnexar(page, r.id);
     // O arquivo não diz que documento é: vale a sugestão pela rotina, e "Alterar" abre os campos (D521)
     await janela.locator('input[type=file]').setInputFiles({ name: 'documento.pdf', mimeType: 'application/pdf', buffer: pdfDemo('Documento sintético', ['Roteiro 71']) });
     await janela.getByRole('button', { name: 'Alterar' }).click();
@@ -121,7 +118,7 @@ test.describe.serial('Documentos que a equipe envia, por tributação', () => {
       if (imagem) await print(page, imagem);
     }
     // Parcelamento sem pista de qual é: com o arquivo anexado, ainda falta escolher o tipo
-    const janela = page.getByRole('dialog', { name: 'Publicar entrega' });
+    const janela = page.getByRole('dialog', { name: 'Anexar documento' });
     const enviar = janela.getByRole('button', { name: /Publicar para o cliente|Guardar até a guia sair/ });
     await expect(enviar).toBeDisabled();
     await print(page, '480-publicar-parcelamento-escolher');
@@ -163,7 +160,7 @@ test.describe.serial('Documentos que a equipe envia, por tributação', () => {
 
   for (const [quem, email, abrir] of [
     ['Administrador: cadastro e janela de edição', ADMIN, 'cadastro'],
-    ['Fiscal: janela de publicar', ANA, 'publicar'],
+    ['Fiscal: janela de anexar', ANA, 'anexar'],
   ] as const) {
     test(`celular, ${quem}: sem rolagem lateral, toques de 44 px e campos de 16 px`, async ({ browser }) => {
       test.setTimeout(120_000);
@@ -171,11 +168,11 @@ test.describe.serial('Documentos que a equipe envia, por tributação', () => {
       const page = await contexto.newPage();
       await page.addInitScript(`try { localStorage.setItem('gcf:tema', 'claro') } catch (e) {}`);
       await entrar(page, email);
-      await page.goto(abrir === 'cadastro' ? '/interno/tipos-entrega' : `/interno/rotinas/${rotinas.das.id}`);
-      await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+      await page.goto(abrir === 'cadastro' ? '/interno/tipos-entrega' : `/interno/rotinas/${rotinas.das.id}?aba=documentos`);
+      await expect(abrir === 'cadastro' ? page.getByRole('heading', { level: 1 }).first() : page.getByTestId('rotina-da-empresa').first()).toBeVisible();
       for (const largura of [360, 390, 414]) {
         await page.setViewportSize({ width: largura, height: 780 });
-        const janela = page.getByRole('dialog').filter({ has: page.getByRole('button', { name: 'Cancelar' }) });
+        const janela = page.getByRole('dialog').filter({ has: page.getByRole('button', { name: 'Cancelar', exact: true }) });
         const medidas = async (onde: string) => {
           await page.waitForLoadState('networkidle').catch(() => undefined);
           const m = (await page.evaluate(MEDIR)) as Record<string, unknown>;
@@ -186,12 +183,11 @@ test.describe.serial('Documentos que a equipe envia, por tributação', () => {
           if (largura === 360) await print(page, '482-tipos-de-entrega-360');
           await page.getByTestId('tipo-entrega').first().getByRole('button', { name: /^Editar/ }).click();
         } else {
-          await page.getByTestId('abrir-acoes-rotina').click();
-          await page.getByTestId('folha-acoes-rotina').getByRole('button', { name: 'Publicar entrega' }).click();
+          await page.getByTestId('rotina-da-empresa').first().getByRole('button', { name: /^Anexar (outro )?documento$/ }).click();
         }
         await expect(janela).toBeVisible();
         await medidas('janela');
-        await janela.getByRole('button', { name: 'Cancelar' }).click();
+        await janela.getByRole('button', { name: 'Cancelar', exact: true }).click();
         await expect(janela).toBeHidden();
       }
       await contexto.close();

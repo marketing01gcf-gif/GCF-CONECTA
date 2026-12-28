@@ -80,6 +80,28 @@ test.describe.serial('Bloco 4 — importação de documentos em lote e conferên
   test('fiscal1: a guia identificada fica aguardando o Supervisor (D529); para a Supervisora, "Conferir guia" leva à Conferência, mostra os valores lidos do PDF e publica', async ({ page }) => {
     await entrar(page, 'fiscal1@gcf.local');
     // 8.8: guia importada não entra em "Pronto para envio" — fica aguardando conferência
+    await page.goto(`/interno/rotinas/${identificada.id}?aba=documentos`);
+    const janelaDaEmpresa = page.getByTestId('janela-empresa');
+    await expect(janelaDaEmpresa.getByTestId('documento-anexado').filter({ hasText: 'DAS 11/2026' }).getByTestId('rastro-do-cliente')).toHaveText('Aguarda a conferência: o cliente ainda não vê');
+    await expect(janelaDaEmpresa).toContainText('Guia importada: o Supervisor confere e publica.');
+    await expect(page.locator('a[href*="/interno/conferencia"]')).toHaveCount(0);
+    await print(page, '42-fiscal1-entrega-aguardando-conferencia');
+
+    // Se a rotina ainda aguarda o cliente, o fiscal inicia a apuração pelo passo (D540, com justificativa) antes de publicar
+    await expect(page.getByRole('button', { name: 'Iniciar apuração' })).toHaveCount(0);
+    await janelaDaEmpresa.getByTestId('aba-etapas').click();
+    await janelaDaEmpresa.getByTestId('passo-BAIXAR_NOTAS').getByTestId('feito-passo').click();
+    const motivo = page.getByRole('dialog', { name: /Baixar/ });
+    await expect(motivo.or(janelaDaEmpresa.locator('[data-testid="passo-BAIXAR_NOTAS"][data-situacao="FEITA"]'))).toBeVisible();
+    if (await motivo.count()) {
+      await motivo.getByLabel('Justificativa').fill('Guia já apurada no gestor anterior; documentos do cliente chegaram por e-mail.');
+      await motivo.getByRole('button', { name: 'Marcar como feito' }).click();
+      await expect(motivo).toHaveCount(0);
+    }
+    // Só depois de gravado: a janela fecha no clique, antes da resposta do servidor
+    await expect(janelaDaEmpresa.getByTestId('passo-BAIXAR_NOTAS')).toHaveAttribute('data-situacao', 'FEITA');
+    await page.context().clearCookies();
+    await entrar(page, 'supervisor@gcf.local');
     await page.goto(`/interno/rotinas/${identificada.id}`);
     const entrega = page.locator('li').filter({ hasText: 'DAS 11/2026' }).first();
     await expect(entrega).toContainText('Aguardando conferência (não visível ao cliente)');
@@ -88,23 +110,7 @@ test.describe.serial('Bloco 4 — importação de documentos em lote e conferên
     await expect(entrega).toContainText('Lido do documento — confirmado: CNPJ, período de apuração');
     await expect(entrega).toContainText('nº 07.20.26335.1234567-8');
     await expect(entrega.getByRole('button', { name: 'Publicar para o cliente' })).toHaveCount(0);
-    await expect(entrega.getByRole('button', { name: 'Conferir guia' })).toHaveCount(0);
-    await expect(page.locator('a[href*="/interno/conferencia"]')).toHaveCount(0);
     await expect(page.getByText('Documento: Identificado')).toBeVisible();
-    await print(page, '42-fiscal1-entrega-aguardando-conferencia');
-
-    // Se a rotina ainda aguarda o cliente, o fiscal inicia a apuração pela etapa (D540, com justificativa) antes de publicar
-    await expect(page.getByRole('button', { name: 'Iniciar apuração' })).toHaveCount(0);
-    if (await page.getByText('Aguardando cliente', { exact: true }).count()) {
-      await page.getByTestId('feito').click();
-      const janela = page.getByRole('dialog');
-      await janela.getByLabel('Justificativa').fill('Guia já apurada no gestor anterior; documentos do cliente chegaram por e-mail.');
-      await janela.getByRole('button', { name: 'Marcar como feito' }).click();
-      await expect(janela).toHaveCount(0);
-    }
-    await page.context().clearCookies();
-    await entrar(page, 'supervisor@gcf.local');
-    await page.goto(`/interno/rotinas/${identificada.id}`);
     await entrega.getByRole('button', { name: 'Conferir guia' }).click();
     await expect(page).toHaveURL(/\/interno\/conferencia\?aba=guias/);
     await expect(page.getByRole('heading', { name: 'Conferir guias importadas' })).toBeVisible();

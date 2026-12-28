@@ -80,6 +80,8 @@ test.describe.serial('Bloco 8.7 + 8.9 — GCF Conecta, vocabulário do documento
     expect(api.alertaPreferencia).toMatch(
       /^Empresa Alfa possui preferência cadastrada para recebimento das guias .+\. A guia da competência 11\/2026 ainda não foi disponibilizada\. Atenção ao prazo personalizado\.$/,
     );
+    await page.context().clearCookies();
+    await entrar(page, 'supervisor@gcf.local'); // a página completa é da Supervisora (D546)
     await page.goto(`/interno/rotinas/${id}`);
     const alerta = page.getByTestId('alerta-preferencia');
     await expect(alerta).toContainText('Prazo personalizado da empresa');

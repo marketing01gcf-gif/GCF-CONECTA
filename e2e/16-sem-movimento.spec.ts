@@ -96,15 +96,16 @@ test.describe('8.11 — empresa sem movimento', () => {
     // Rotina DAS da Delta em 11/2026: desmarcar (teve movimento) com motivo
     const painel = await page.request.get(`/api/interno/painel?competencia=2026-11&minhaCarteira=false&busca=${encodeURIComponent(delta.cnpj)}&porPagina=10`);
     const rotinaId = ((await painel.json()).itens as { id: string }[])[0].id;
-    await page.goto(`/interno/rotinas/${rotinaId}`);
-    const cartao = page.getByTestId('movimento-rotina');
-    await expect(cartao).toContainText('Empresa sem movimento há 3 meses');
+    await page.goto(`/interno/rotinas/${rotinaId}?aba=rotina`);
+    const cartao = page.getByTestId('movimento-do-mes');
+    await expect(cartao).toContainText('Sem movimento neste mês');
+    await expect(cartao).toContainText('Sem movimento há 3 competências seguidas');
     await print(page, '207-rotina-movimento');
     await cartao.getByTestId('desmarcar-sem-movimento').click();
     await page.getByLabel('Motivo').fill('Cliente enviou notas de novembro.');
     await page.getByTestId('confirmar-movimento').click();
-    await expect(cartao).toContainText('Com movimento');
-    await expect(cartao).not.toContainText('Empresa sem movimento há');
+    await expect(cartao.getByTestId('marcar-sem-movimento')).toBeVisible();
+    await expect(cartao).not.toContainText('Sem movimento há');
     await print(page, '208-rotina-desmarcada');
   });
 

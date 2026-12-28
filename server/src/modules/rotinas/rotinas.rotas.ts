@@ -3,7 +3,7 @@ import { validar, z, zBoolQuery, zCompetencia, zCompetenciaOuTodas, zDataDia, zI
 import { requireCap } from '../../middleware/autenticacao';
 import { erro } from '../../lib/erros';
 import { AJUSTES_DIA_UTIL, FILTROS_RECONCILIACAO, PERIODICIDADES, REGIMES, STATUS_ROTINA, TIPOS_ENTREGA } from '../../../../shared/dominio';
-import { ETAPAS_APURACAO, FILTROS_ETAPA_APURACAO } from '../../../../shared/apuracao';
+import { FILTROS_ETAPA_APURACAO } from '../../../../shared/apuracao';
 import { MODALIDADES_PARCELAMENTO } from '../../../../shared/documentosApuracao';
 import { exigirEmpresaVisivel, restritoACarteira } from '../acesso/acesso.service';
 import { prisma } from '../../lib/prisma';
@@ -186,21 +186,6 @@ rotasRotinasInterno.patch('/rotinas/:id/responsavel', requireCap('carteira.redis
   const d = validar(z.object({ responsavelId: zId.nullable() }), req.body);
   await execucao.alterarResponsavel(req, String(req.params.id), d.responsavelId);
   res.json({ ok: true });
-});
-
-// ─────────── Linha do tempo da apuração (D500) ───────────
-rotasRotinasInterno.post('/rotinas/:id/apuracao/:etapa/feito', requireCap('apuracao.marcar'), async (req, res) => {
-  const { etapa } = validar(z.object({ etapa: z.enum(ETAPAS_APURACAO) }), { etapa: req.params.etapa });
-  // D540 e D541 — só quando falta documento do cliente ou o sistema não leu os arquivos
-  const { justificativa } = validar(z.object({ justificativa: z.string().trim().min(5, 'Informe a justificativa (mínimo de 5 caracteres).').max(500).optional() }), req.body ?? {});
-  await apuracao.marcarEtapa(req, String(req.params.id), etapa, justificativa);
-  res.json(await execucao.detalheInterno(req, String(req.params.id)));
-});
-
-rotasRotinasInterno.post('/rotinas/:id/apuracao/desfazer', requireCap('apuracao.desfazer'), async (req, res) => {
-  const d = validar(z.object({ etapa: z.enum(ETAPAS_APURACAO), motivo: z.string().trim().min(5, 'Informe o motivo (mínimo de 5 caracteres).').max(500) }), req.body);
-  await apuracao.desfazerEtapa(req, String(req.params.id), d.etapa, d.motivo);
-  res.json(await execucao.detalheInterno(req, String(req.params.id)));
 });
 
 /** D412 — "Não há neste mês" num documento da lista da apuração (e o desfazer). */

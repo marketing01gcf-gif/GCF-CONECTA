@@ -6,11 +6,13 @@ import { MEDIR } from './apoioCelular';
 /**
  * Fiscal no celular (D341 a D343, docs/CELULAR_GESTOR.md, seção 4): as telas do Fiscal em 360, 390, 414 e 740 px (deitado),
  * com as mesmas regras da gestora (roteiro 50) — topo fixo com o título, barra de baixo, tabelas em cartões, abas em
- * "Seção" ou botões, filtros numa folha de baixo, toques de 44 px, campos com letra de 16 px e esqueleto ao carregar — e as
- * ações da rotina perto do polegar. No computador e no tablet nada muda; a carteira do Fiscal continua só dele.
+ * "Seção" ou botões, filtros numa folha de baixo, toques de 44 px, campos com letra de 16 px e esqueleto ao carregar — e a
+ * rotina na janela da empresa (D546). No computador e no tablet nada muda; a carteira do Fiscal continua só dele.
  * Dados SINTÉTICOS do seed. Prints 409 a 415 (e2e/prints/); os antes e depois de cada tela saem do roteiro 54.
  */
 const FISCAL = 'fiscal1@gcf.local';
+/** D546 — a página completa da rotina é do Supervisor e do Administrador; o Fiscal usa a janela da empresa. */
+const SUPERVISORA = 'supervisor@gcf.local';
 const TELAS_DE_PE = [
   { largura: 360, altura: 780 },
   { largura: 390, altura: 844 },
@@ -37,8 +39,7 @@ type ItemPainel = { id: string; status: string; empresa: { id: string; razaoSoci
 const csrf = async (api: APIRequestContext) => ({ 'x-csrf-token': ((await (await api.get('/api/auth/csrf')).json()) as { csrfToken: string }).csrfToken });
 
 /**
- * Rotinas da carteira do Fiscal: uma "Em andamento" (publicar), uma que ainda pode avançar (iniciar a apuração) e uma com
- * documento do cliente para analisar. Na rodada completa, os roteiros anteriores já publicaram guias e analisaram
+ * Rotinas da carteira do Fiscal: uma "Em andamento" (publicar) e uma com documento do cliente para analisar. Na rodada completa, os roteiros anteriores já publicaram guias e analisaram
  * documentos: o que faltar é preparado aqui (a Ana inicia uma apuração; o cliente da Alfa, que é dela, envia um documento).
  */
 async function escolher() {
@@ -71,8 +72,7 @@ async function escolher() {
   }
   await api.dispose();
   const emAndamento = itens.find((i) => i.status === 'EM_ANDAMENTO')!;
-  const paraAvancar = itens.find((i) => ['PROGRAMADO', 'DOCUMENTOS_EM_ANALISE', 'AGUARDANDO_CLIENTE'].includes(i.status))!;
-  return { emAndamento: emAndamento.id, paraAvancar: paraAvancar.id, comDocumento: fila[0].rotina.id, empresaId: emAndamento.empresa.id };
+  return { emAndamento: emAndamento.id, comDocumento: fila[0].rotina.id, empresaId: emAndamento.empresa.id };
 }
 
 /** D523: nas telas do menu, o título fica na página; nas abertas por outra tela, no topo, ao lado do voltar. */
@@ -110,13 +110,14 @@ test.describe('Fiscal no celular — as regras em todas as telas', () => {
         expect.soft(await page.evaluate(MEDIR), `${tela} a ${largura} px`).toEqual(TUDO_CERTO);
       }
       if (largura === DEITADO.largura) {
-        // Deitado: topo e barra de baixo com 48 px, para sobrar tela; a barra de ações da rotina fica no fim da página
-        await page.goto(`/interno/rotinas/${emAndamento}`);
-        await esperarCarregar(page);
-        expect((await page.locator('.topo-celular').boundingBox())!.height).toBeLessThanOrEqual(49);
-        expect((await page.locator('.barra-inferior').boundingBox())!.height).toBeLessThanOrEqual(49);
-        await expect(page.getByTestId('acoes-rotina')).toHaveCSS('position', 'static');
-        await printDaTela(page, '413-fiscal-celular-deitado-740');
+        // Deitado: topo e barra de baixo com 48 px, para sobrar tela
+        const supervisora = await abrirNoCelular(browser, largura, altura, SUPERVISORA);
+        await supervisora.goto(`/interno/rotinas/${emAndamento}`);
+        await esperarCarregar(supervisora);
+        expect((await supervisora.locator('.topo-celular').boundingBox())!.height).toBeLessThanOrEqual(49);
+        expect((await supervisora.locator('.barra-inferior').boundingBox())!.height).toBeLessThanOrEqual(49);
+        await printDaTela(supervisora, '413-fiscal-celular-deitado-740');
+        await supervisora.context().close();
       }
       await page.context().close();
     });
@@ -230,81 +231,39 @@ test.describe('Fiscal no celular — como um aplicativo', () => {
     await page.context().close();
   });
 
-  test('rotina: as ações perto do polegar, em botões grandes, e as janelas subindo de baixo', async ({ browser }) => {
-    const { emAndamento, paraAvancar, comDocumento } = await escolher();
+  test('rotina, na janela da empresa: anexar e aceitar em botões grandes, e as janelas subindo de baixo', async ({ browser }) => {
+    const { emAndamento, comDocumento } = await escolher();
     const page = await abrirNoCelular(browser, 390, 844);
 
-    // Em andamento: o "Feito" da etapa atual (D505) e "Ações" presos embaixo, logo acima da barra de navegação, mesmo com a
-    // página rolada. Na verificação dos arquivos, sem arquivo conferido, a ação principal é "Publicar entrega"
-    await page.goto(`/interno/rotinas/${emAndamento}`);
+    // Documentos: "Anexar outro documento" sempre à vista, na aba que o atalho pede
+    await page.goto(`/interno/rotinas/${emAndamento}?aba=documentos`);
     await esperarCarregar(page);
-    await expect(page.getByRole('heading', { name: 'Andamento' })).toHaveCount(0);
-    const acoes = page.getByTestId('acoes-rotina');
-    const principal = page.getByTestId('acao-principal-rotina');
-    await expect(principal).toHaveText(/^(Feito: .+|Publicar entrega)$/);
-    for (const y of [0, 600]) {
-      await page.evaluate(`window.scrollTo(0, ${y})`);
-      const caixaAcoes = (await acoes.boundingBox())!;
-      const caixaBarra = (await page.locator('.barra-inferior').boundingBox())!;
-      expect(Math.abs(caixaAcoes.y + caixaAcoes.height - caixaBarra.y)).toBeLessThan(2);
-      for (const b of [principal, page.getByTestId('abrir-acoes-rotina')]) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(48);
-    }
-    await printDaTela(page, '410-fiscal-celular-rotina-acoes-perto-do-polegar');
+    const empresa = page.getByTestId('janela-empresa');
+    await expect(empresa.getByTestId('abas-no-celular')).toHaveValue('documentos');
+    const anexar = empresa.getByRole('button', { name: /^Anexar (outro )?documento$/ }).first();
+    await expect(anexar).toBeVisible();
+    expect((await anexar.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await printDaTela(page, '410-fiscal-celular-rotina-documentos');
 
-    // D523: a janela de publicar sobe de baixo, com a largura toda e encostada no rodapé
-    await page.getByTestId('abrir-acoes-rotina').tap();
-    await page.getByTestId('folha-acoes-rotina').getByRole('button', { name: 'Publicar entrega', exact: true }).tap();
-    const janela = page.getByRole('dialog', { name: 'Publicar entrega' });
+    // D523: a janela de anexar sobe de baixo, com a largura toda e encostada no rodapé
+    await anexar.tap();
+    const janela = page.getByRole('dialog', { name: 'Anexar documento' });
     await expect(janela).toBeVisible();
-    const caixaJanela = (await janela.boundingBox())!;
-    expect(Math.round(caixaJanela.width)).toBe(390);
+    expect(Math.round((await janela.boundingBox())!.width)).toBe(390);
     await expect.poll(async () => { const c = (await janela.boundingBox())!; return Math.round(c.y + c.height); }).toBe(844);
+    await printDaTela(page, '411-fiscal-celular-rotina-anexar');
     await janela.getByRole('button', { name: 'Fechar' }).tap();
     await expect(janela).toBeHidden();
-
-    // "Ações": a folha com tudo em botões grandes — publicar, pedir documento, editar datas e reabrir/retroceder
-    await page.getByTestId('abrir-acoes-rotina').tap();
-    const folha = page.getByTestId('folha-acoes-rotina');
-    await expect(folha).toBeVisible();
-    for (const nome of ['Publicar entrega', 'Pedir documento', 'Editar datas']) {
-      const b = folha.getByRole('button', { name: nome, exact: true });
-      await expect(b).toBeVisible();
-      const caixaBotao = (await b.boundingBox())!;
-      expect(caixaBotao.height).toBeGreaterThanOrEqual(48);
-      expect(caixaBotao.width).toBeGreaterThan(340);
-    }
-    await expect(folha.getByTestId('folha-retroceder').getByRole('button').first()).toBeVisible();
-    await printDaTela(page, '411-fiscal-celular-rotina-folha-de-acoes');
-    // Pedir documento: a folha fecha e a janela abre
-    await folha.getByRole('button', { name: 'Pedir documento', exact: true }).tap();
-    await expect(folha).toBeHidden();
-    const pedir = page.getByRole('dialog', { name: 'Pedir documento ao cliente' });
-    await expect(pedir).toBeVisible();
-    expect(Math.round((await pedir.boundingBox())!.width)).toBe(390);
-    await pedir.getByRole('button', { name: 'Cancelar' }).tap();
-    await expect(pedir).toBeHidden();
-    // Mudar a etapa (voltar, com justificativa): a janela também sobe de baixo; cancelar não muda nada
-    await page.getByTestId('abrir-acoes-rotina').tap();
-    await folha.getByTestId('folha-retroceder').getByRole('button').first().tap();
-    const transicao = page.getByRole('dialog');
-    await expect(transicao).toBeVisible();
-    await expect.poll(async () => { const c = (await transicao.boundingBox())!; return Math.round(c.y + c.height); }).toBe(844);
-    await transicao.getByRole('button', { name: 'Fechar' }).tap();
-    await expect(transicao).toBeHidden();
-
-    // Rotina que ainda pode avançar: a ação principal é o "Feito" da etapa, que inicia a apuração (D540)
-    await page.goto(`/interno/rotinas/${paraAvancar}`);
-    await esperarCarregar(page);
-    await expect(page.getByTestId('acao-principal-rotina')).toHaveText(/^Feito: /);
+    await expect(empresa).toBeVisible();
 
     // Documento enviado pelo cliente: "Aceitar" e "Pedir complemento" grandes, dividindo a largura do cartão
-    await page.goto(`/interno/rotinas/${comDocumento}`);
+    await page.goto(`/interno/rotinas/${comDocumento}?aba=pedir`);
     await esperarCarregar(page);
     const aceitar = page.getByTestId('acoes-pedido').getByRole('button', { name: 'Aceitar' }).first();
     await expect(aceitar).toBeVisible();
     const caixaAceitar = (await aceitar.boundingBox())!;
     expect(caixaAceitar.height).toBeGreaterThanOrEqual(44);
-    expect(caixaAceitar.width).toBeGreaterThan(120);
+    expect(caixaAceitar.width).toBeGreaterThan(110);
     await page.context().close();
   });
 
@@ -351,7 +310,6 @@ test.describe('Fiscal no celular — como um aplicativo', () => {
     if (alheia) {
       // Rotina de uma empresa fora da carteira: não abre (o servidor responde 404)
       await page.goto(`/interno/rotinas/${alheia.id}`);
-      await expect(page.getByTestId('acoes-rotina')).toHaveCount(0);
       await expect(page.getByText(alheia.empresa.razaoSocial)).toHaveCount(0);
     }
     await page.context().close();
@@ -359,7 +317,7 @@ test.describe('Fiscal no celular — como um aplicativo', () => {
 });
 
 test.describe('Fiscal no celular — o resto não muda', () => {
-  test('tablet e computador: sem o topo novo, sem cartões, sem folha de filtros e com o cartão "Andamento" na rotina', async ({ browser }) => {
+  test('tablet e computador: sem o topo novo, sem cartões, sem folha de filtros e com a rotina na janela da empresa', async ({ browser }) => {
     test.setTimeout(120_000);
     const { emAndamento } = await escolher();
     for (const [largura, altura] of [
@@ -376,8 +334,7 @@ test.describe('Fiscal no celular — o resto não muda', () => {
         await expect(page.locator('[role="dialog"][data-testid="painel-filtros"]'), endereco).toHaveCount(0);
       }
       await page.goto(`/interno/rotinas/${emAndamento}`);
-      await expect(page.getByRole('heading', { name: 'Andamento' })).toBeVisible();
-      await expect(page.getByTestId('acoes-rotina')).toHaveCount(0);
+      await expect(page.getByTestId('janela-empresa').getByTestId('checklist-empresa')).toBeVisible();
       if (largura === 768) await print(page, '415-fiscal-tablet-rotina-sem-mudanca');
       await page.context().close();
     }

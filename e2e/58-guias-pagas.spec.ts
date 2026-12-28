@@ -1,5 +1,6 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
 import { abrirGuiasParaPagar, apiComo, entrar, print } from './apoio';
+import { abrirAnexar, rotinaNaJanela } from './apoioPerfis';
 import { pdfDemo } from '../prisma/seed-util';
 
 /**
@@ -31,14 +32,12 @@ async function guiaPaga(api: APIRequestContext): Promise<GuiaPaga | undefined> {
   }
 }
 
-test('D345 (B-1): em "Publicar entrega", a guia paga não é oferecida para substituir, e o motivo fica à vista', async ({ page }) => {
+test('D345 (B-1): ao anexar outro documento, a guia paga não é oferecida para substituir, e o motivo fica à vista', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 900 });
   const paga = (await guiaPaga(await apiComo(FISCAL)))!;
   expect(paga, 'o seed tem guia com pagamento informado na carteira da Ana').toBeTruthy();
   await entrar(page, FISCAL);
-  await page.goto(`/interno/rotinas/${paga.rotina.id}`);
-  await page.getByRole('button', { name: 'Publicar entrega' }).first().click();
-  const dialogo = page.getByRole('dialog', { name: 'Publicar entrega' });
+  const dialogo = await abrirAnexar(page, paga.rotina.id);
   await dialogo.locator('input[type=file]').setInputFiles({ name: 'guia.pdf', mimeType: 'application/pdf', buffer: pdfDemo('Guia', ['Roteiro 58']) });
   const opcao = dialogo.getByTestId('opcao-substituir-guia');
   await expect(opcao.getByTestId('guias-pagas-nao-substituiveis')).toContainText(`Esta guia já tem pagamento informado: “${paga.titulo}`);
@@ -53,10 +52,9 @@ test('D346 (GN2): a guia paga não se cancela — botão desabilitado com o moti
   const api = await apiComo(FISCAL);
   const paga = (await guiaPaga(api))!;
   await entrar(page, FISCAL);
-  await page.goto(`/interno/rotinas/${paga.rotina.id}`);
-  const item = page.locator('li').filter({ has: page.getByTestId('guia-paga-nao-cancela') }).filter({ hasText: paga.titulo }).first();
-  await expect(item.getByRole('button', { name: 'Cancelar' })).toBeDisabled();
-  await expect(item.getByTestId('guia-paga-nao-cancela')).toContainText('Esta guia já tem pagamento informado: não pode ser cancelada nem substituída');
+  const item = (await rotinaNaJanela(page, paga.rotina.id)).getByTestId('documento-anexado').filter({ hasText: paga.titulo }).filter({ hasText: 'não pode ser cancelada' }).first();
+  await expect(item.getByRole('button', { name: /^Cancelar/ })).toBeDisabled();
+  await expect(item).toContainText('Esta guia já tem pagamento informado: não pode ser cancelada');
   const r = await api.post(`/api/interno/entregas/${paga.id}/cancelar`, { data: { motivo: 'Tentativa pelo roteiro e2e' }, headers: await csrf(api) });
   expect(r.status()).toBe(409);
   expect(((await r.json()) as { codigo: string }).codigo).toBe('GUIA_COM_PAGAMENTO');
