@@ -191,7 +191,9 @@ rotasRotinasInterno.patch('/rotinas/:id/responsavel', requireCap('carteira.redis
 // ─────────── Linha do tempo da apuração (D500) ───────────
 rotasRotinasInterno.post('/rotinas/:id/apuracao/:etapa/feito', requireCap('apuracao.marcar'), async (req, res) => {
   const { etapa } = validar(z.object({ etapa: z.enum(ETAPAS_APURACAO) }), { etapa: req.params.etapa });
-  await apuracao.marcarEtapa(req, String(req.params.id), etapa);
+  // D540 e D541 — só quando falta documento do cliente ou o sistema não leu os arquivos
+  const { justificativa } = validar(z.object({ justificativa: z.string().trim().min(5, 'Informe a justificativa (mínimo de 5 caracteres).').max(500).optional() }), req.body ?? {});
+  await apuracao.marcarEtapa(req, String(req.params.id), etapa, justificativa);
   res.json(await execucao.detalheInterno(req, String(req.params.id)));
 });
 

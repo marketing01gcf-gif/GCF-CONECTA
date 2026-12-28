@@ -116,6 +116,19 @@ describe('Checklist por empresa', () => {
     expect(await prisma.auditLog.count({ where: { acao: 'checklist.passo_desmarcado', empresaId: ids.alfa } })).toBe(1);
   });
 
+  it('D540 — marcar "Baixar notas" na empresa inicia a apuração; a rotina que espera o cliente não muda de situação', async () => {
+    const status = async () => (await prisma.rotinaCompetencia.findUniqueOrThrow({ where: { id: ids.das } })).status;
+    const por = async (s: string) => {
+      expect((await marcar(quem.ana, ids.alfa, 'BAIXAR_NOTAS', false)).status).toBe(200);
+      await prisma.rotinaCompetencia.update({ where: { id: ids.das }, data: { status: s } });
+      expect((await marcar(quem.ana, ids.alfa, 'BAIXAR_NOTAS')).status).toBe(200);
+    };
+    await por('AGUARDANDO_CLIENTE');
+    expect(await status()).toBe('AGUARDANDO_CLIENTE');
+    await por('DOCUMENTOS_EM_ANALISE');
+    expect(await status()).toBe('EM_ANDAMENTO');
+  });
+
   it('permissões: outra carteira 404, Gestora e cliente 403; o "Finalizado" não pode ser marcado à mão', async () => {
     expect((await marcar(quem.bruno, ids.alfa, 'APURAR')).status).toBe(404);
     expect((await marcar(quem.ana, ids.semRotina, 'APURAR')).status).toBe(404);

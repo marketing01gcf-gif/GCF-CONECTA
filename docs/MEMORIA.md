@@ -186,7 +186,7 @@ Até a D358, todos os números já foram usados. Para assunto novo, ver as faixa
 - Ordem da análise: hoje "quem espera há mais tempo primeiro"; alternativa: por empresa.
 - Parcelamento: acompanhar parcelas?
 - Documentos da apuração (D408 a D412): publicar um documento sem a guia já passa a rotina para "Guia disponível"? PIS e COFINS em uma guia ou em duas?
-- Linha do tempo da apuração (D500 a D505): marcar a primeira etapa inicia a apuração? publicar exige as 5 etapas? valem para todas as rotinas? guia escaneada pode ser concluída com justificativa?
+- Linha do tempo da apuração: respondido em 23/12/2026. A primeira etapa inicia a apuração (D540), publicar não exige as etapas, e guia que o sistema não lê é concluída com justificativa pelo Supervisor ou Administrador (D541).
 - Tipos de entrega (D506 a D509): "Guia" e "Outro documento" ficam em todas as tributações, ou ISS, DIFAL e MEI terão tipos próprios? O aviso e o e-mail ao cliente devem dizer o tipo ("Guia DAS disponível")?
 - Questionário curto de 10 perguntas foi entregue para a equipe fiscal; respostas pendentes.
 - 43 achados médios e 47 baixos da auditoria: decidir quais entram antes da publicação.

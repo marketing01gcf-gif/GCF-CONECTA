@@ -426,16 +426,16 @@ Correção dos críticos B-1, GN2, GN3, GN1 e E-21 da auditoria (`docs/AUDITORIA
 - O cartão "Guia disponível em MM/AAAA" da Gestão soma os cartões "Guia disponível" e "Recebimento confirmado" do Painel, e diz quantas já foram confirmadas.
 - **Testes:** `statusPrincipal`, `etapaCliente` e `visaoGeral` (vitest); `e2e/64-nomes-da-situacao.spec.ts` (prints 444 a 450).
 
-## Linha do tempo da apuração (D500–D505)
+## Linha do tempo da apuração (D500–D505, D540 e D541)
 
 Dentro da rotina, a equipe confirma 5 etapas, uma por vez: baixar ou colocar as notas (Dropbox), importar para o Domínio, apuração, verificar DIFAL e verificação dos arquivos. O cliente não vê.
 
-- **"Feito"** marca a etapa atual e libera a seguinte, com a data, a hora e quem fez. Não muda a situação da rotina ("Aguardando cliente", "Em andamento", "Guia disponível"): são informações separadas (D500).
+- **"Feito"** marca a etapa atual e libera a seguinte, com a data, a hora e quem fez. Se a apuração ainda não começou, também a inicia (D540); com documento do cliente pendente, pede justificativa. Fora isso, não muda a situação da rotina (D500).
 - **Quem marca:** Fiscal da carteira, Supervisor e Administrador. **Quem desfaz:** Supervisor e Administrador, só a última etapa e com motivo. A Gestora só vê.
-- **Verificação dos arquivos (D503):** o sistema lê os PDFs da entrega e confere o CNPJ e o mês de apuração com os da rotina. Só conclui com pelo menos um arquivo conferido e nenhum de outra empresa ou de outro mês; se não bater, a tela diz o motivo de cada arquivo.
+- **Verificação dos arquivos (D503):** o sistema lê os PDFs da entrega e confere o CNPJ e o mês de apuração com os da rotina. Só conclui com pelo menos um arquivo conferido e nenhum de outra empresa ou de outro mês; se não bater, a tela diz o motivo de cada arquivo. Quando o sistema não consegue ler o CNPJ ou o mês, o Supervisor e o Administrador concluem com justificativa (D541).
 - **Progresso ("3 de 5")** no Painel, na rotina e em Minhas atividades (gaveta "Apurações em andamento"); no Painel, o filtro "Etapa da apuração" (`?etapaApuracao=`).
 - **No código:** `shared/apuracao.ts` (etapas e nomes), `server/src/modules/rotinas/apuracao.service.ts` (regras e conferência), `server/src/modules/lotes/leituraDocumento.ts` (leitura do PDF) e `web/src/components/apuracao.tsx`.
-- **Testes:** `linhaDoTempoApuracao` (vitest); `e2e/70-linha-do-tempo-apuracao.spec.ts` (prints 469 a 475).
+- **Testes:** `linhaDoTempoApuracao` (vitest); `e2e/70-linha-do-tempo-apuracao.spec.ts` (prints 469 a 475) e `e2e/94-inicio-e-justificativa.spec.ts` (580 a 584).
 
 ## Documentos que a equipe envia, por tributação (D506–D509)
 

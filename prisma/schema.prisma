@@ -648,6 +648,8 @@ model EtapaApuracao {
   concluidaPor        Usuario?          @relation(fields: [concluidaPorId], references: [id], onDelete: SetNull)
   /// Só em ARQUIVOS: o que foi conferido em cada arquivo (JSON, com o CNPJ mascarado)
   conferencia         String?
+  /// D541 — só em ARQUIVOS: por que concluir quando o sistema não conseguiu ler o CNPJ ou o mês
+  justificativa       String?
   desfeitaEm          DateTime?
   desfeitaPorId       String?
   motivoDesfazer      String?

@@ -114,7 +114,7 @@ export async function detalheInterno(req: Request, id: string) {
     documentosDaApuracao: documentosDaRotina(r, await termosGuardados(r.empresaId, [r.rotinaEmpresaId])),
     solicitacoes: await solicitacoesInternas(id),
     // D500 — linha do tempo da apuração (só da equipe; a Gestora vê e não marca)
-    apuracao: await linhaDoTempoDaRotina(r, { podeMarcar: podeOperar && req.auth!.capacidades.has('apuracao.marcar'), podeDesfazer: podeOperar && req.auth!.capacidades.has('apuracao.desfazer') }),
+    apuracao: await linhaDoTempoDaRotina(r, { podeMarcar: podeOperar && req.auth!.capacidades.has('apuracao.marcar'), podeDesfazer: podeOperar && req.auth!.capacidades.has('apuracao.desfazer'), podeJustificar: podeOperar && req.auth!.capacidades.has('apuracao.justificar') }),
     // 8.11 — sem movimento nesta competência (só interno)
     movimento: await movimentoDaCompetencia(r.empresaId, chaveCompetencia(r.competencia)),
     // Confirmação de leitura dos avisos do cliente ligados a esta rotina ("Li e estou ciente")

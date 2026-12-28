@@ -44,6 +44,8 @@ export const CAPACIDADES_INTERNAS = [
   'apuracao.marcar',
   /** D502 — desfazer a última etapa marcada, com motivo: Supervisor e Administrador */
   'apuracao.desfazer',
+  /** D541 — concluir a verificação dos arquivos com justificativa, quando o sistema não lê o CNPJ ou o mês: Supervisor e Administrador */
+  'apuracao.justificar',
   'documento.analisar',
   'documento.solicitar',
   'arquivo.baixar',
@@ -140,6 +142,7 @@ export const CAPACIDADES_POR_PERFIL_INTERNO: Record<PerfilInterno, readonly Capa
   SUPERVISOR: [
     ...OPERACAO_FISCAL,
     'apuracao.desfazer',
+    'apuracao.justificar',
     'entrega.publicarVencida',
     // D529 — era também do Fiscal
     'conferencia.operar',
