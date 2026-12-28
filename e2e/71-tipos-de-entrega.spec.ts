@@ -122,7 +122,7 @@ test.describe.serial('Documentos que a equipe envia, por tributação', () => {
     }
     // Parcelamento sem pista de qual é: com o arquivo anexado, ainda falta escolher o tipo
     const janela = page.getByRole('dialog', { name: 'Publicar entrega' });
-    const enviar = janela.getByRole('button', { name: /Publicar para o cliente|Guardar para publicar depois/ });
+    const enviar = janela.getByRole('button', { name: /Publicar para o cliente|Guardar até a guia sair/ });
     await expect(enviar).toBeDisabled();
     await print(page, '480-publicar-parcelamento-escolher');
     await tipo(janela).selectOption({ label: 'Parcelamento Simplificado' });

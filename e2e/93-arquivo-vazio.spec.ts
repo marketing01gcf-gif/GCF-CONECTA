@@ -18,7 +18,7 @@ test('anexar: arquivo de 0 B e PDF inválido são avisados na hora, e nada é pu
   await esperarTela(page);
   await page.getByRole('button', { name: 'Publicar entrega' }).first().click();
   const janela = page.getByRole('dialog', { name: 'Publicar entrega' });
-  const publicar = janela.getByRole('button', { name: /^(Publicar para o cliente|Guardar para publicar depois)$/ });
+  const publicar = janela.getByRole('button', { name: /^(Publicar para o cliente|Guardar até a guia sair)$/ });
   const anexar = (name: string, buffer: Buffer) => janela.locator('input[type=file]').setInputFiles({ name, mimeType: 'application/pdf', buffer });
 
   await anexar('guia-vazia.pdf', Buffer.alloc(0));

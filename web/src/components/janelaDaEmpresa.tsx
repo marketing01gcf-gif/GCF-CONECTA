@@ -12,7 +12,7 @@ import type { DetalheInterno } from '../pages/interno/RotinaExecucao';
 import { AcoesArquivo } from './arquivos';
 import { ChecklistDaEmpresaAberta, rotuloMes } from './checklistEmpresas';
 import { ListaDeDocumentosDaApuracao, useDispensarDocumento } from './documentosDaApuracao';
-import { ModalDisponibilizarLote } from './entregas';
+import { guardadosAEsperaDaGuia, ModalDisponibilizarLote } from './entregas';
 import { AvisosDasGuias } from './guiasVencidas';
 import { ModalPublicar } from './janelasDaRotina';
 import { BadgeStatusRotina } from './status';
@@ -34,6 +34,7 @@ export interface EmpresaAberta {
 type Acao = { tipo: 'anexar'; rotina: DetalheInterno; documento: DocumentoDaApuracao | null } | { tipo: 'publicar'; rotina: DetalheInterno };
 
 const prontasDa = (r: DetalheInterno) => r.entregas.filter((e) => e.prontaParaEnvio);
+const guiasValidasDa = (r: DetalheInterno) => r.entregas.filter((e) => e.tipo === 'GUIA' && e.disponibilizadaEm && !e.canceladaEm && !e.substituidaEm);
 
 export function JanelaDaEmpresa({ empresa, checklist: daLista, aoFechar }: { empresa: EmpresaAberta; checklist: RespostaChecklistEmpresas | null; aoFechar: () => void }) {
   const cache = useQueryClient();
@@ -103,7 +104,7 @@ export function JanelaDaEmpresa({ empresa, checklist: daLista, aoFechar }: { emp
         <ModalPublicar
           rotina={acao.rotina}
           documento={acao.documento}
-          guiasValidas={acao.rotina.entregas.filter((e) => e.tipo === 'GUIA' && e.disponibilizadaEm && !e.canceladaEm && !e.substituidaEm)}
+          guiasValidas={guiasValidasDa(acao.rotina)}
           titulo={acao.documento ? `Anexar: ${acao.documento.nome}` : 'Anexar documento'}
           aoFechar={fecharAcao}
           aoConcluir={atualizar}
@@ -177,6 +178,7 @@ function RotinaDaEmpresa({ id, nome, aoAgir }: { id: string; nome: string; aoAgi
           <AvisosDasGuias rotina={r} />
           <ListaDeDocumentosDaApuracao
             documentos={r.documentosDaApuracao}
+            guardados={guardadosAEsperaDaGuia(r.entregas, guiasValidasDa(r))}
             podePublicar={podePublicar}
             salvando={dispensar.isPending}
             rotuloEnviar="Anexar"

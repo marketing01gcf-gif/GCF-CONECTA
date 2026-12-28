@@ -44,15 +44,15 @@ test.describe.serial('Linha do tempo da apuração', () => {
     await esperarTela(page);
   };
 
+  /** Guia pronta, sem publicar: pela API, como chega da importação (a tela não guarda guia, D542). */
   async function prepararArquivo(page: Page, nome: string, mes: number) {
-    await page.getByRole('button', { name: 'Publicar entrega' }).first().click();
-    const janela = page.getByRole('dialog', { name: 'Publicar entrega' });
-    await janela.locator('input[type=file]').setInputFiles({ name: `${nome}.pdf`, mimeType: 'application/pdf', buffer: das(mes) });
-    await janela.getByRole('button', { name: 'Alterar' }).click();
-    await janela.getByLabel('Título').fill(nome);
-    await janela.getByText('Guardar para publicar depois').first().click();
-    await janela.getByRole('button', { name: 'Guardar para publicar depois' }).click();
-    await expect(janela).toBeHidden();
+    const { csrfToken } = (await (await page.request.get('/api/auth/csrf')).json()) as { csrfToken: string };
+    const r = await page.request.post(`/api/interno/rotinas/${rotina.id}/entregas`, {
+      headers: { 'x-csrf-token': csrfToken },
+      multipart: { tipo: 'GUIA', titulo: nome, vencimento: '2026-12-21', prontaParaEnvio: 'true', arquivo: { name: `${nome}.pdf`, mimeType: 'application/pdf', buffer: das(mes) } },
+    });
+    expect(r.status(), await r.text()).toBe(201);
+    await abrirRotina(page);
   }
 
   test('o fiscal marca uma etapa por vez, e a linha do tempo muda na hora', async ({ page }) => {

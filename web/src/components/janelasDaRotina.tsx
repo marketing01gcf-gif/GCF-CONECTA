@@ -8,9 +8,9 @@ import { formatarData, formatarMoeda, hojeIso, parseMoeda } from '../lib/formato
 import type { DocumentoDaApuracao } from '../lib/tiposRotinas';
 import type { DetalheInterno, Transicao } from '../pages/interno/RotinaExecucao';
 import { AreaUpload, ListaArquivosSelecionados } from './arquivos';
-import { GUIA_VENCIDA_PUBLICADA, guiaASubstituirPadrao, OpcaoSubstituirGuia, useGuiaVencida, type GuiaValida } from './entregas';
+import { GUIA_VENCIDA_PUBLICADA, guardadosAEsperaDaGuia, guiaASubstituirPadrao, OpcaoSubstituirGuia, useGuiaVencida, VaoJuntoComAGuia, type GuiaValida } from './entregas';
 import { OpcoesTipoEntrega, useTiposEntrega } from './tiposEntrega';
-import { Alerta, Botao, Campo, CampoSelect, CampoTexto, Carregando, Checkbox, Modal, useToast } from './ui';
+import { Alerta, Botao, Campo, CampoSelect, CampoTexto, Carregando, Modal, useToast } from './ui';
 
 /** Janelas usadas na tela da rotina e na janela da empresa em Minhas atividades (D519). */
 
@@ -141,14 +141,14 @@ export function ModalPublicar({
   const trocado = documento && lido.documento && lido.documento !== documento.tipo ? ROTULO_LIDO[lido.documento] : null;
   // D412 — o extrato, o recibo e a declaração esperam a guia: publicados antes, a rotina já passaria para "Guia disponível"
   const faltaGuia = rotina.documentosDaApuracao.some((d) => d.tipo === 'GUIA' && (d.situacao === 'A_ENVIAR' || d.situacao === 'PREPARADO'));
-  const antesDaGuia = faltaGuia && entregando !== 'GUIA';
-  const [guardarEscolhido, setGuardar] = useState<boolean | null>(null);
-  const guardar = guardarEscolhido ?? antesDaGuia;
-  // D527 — guia vencida não aparece para o cliente: publicar exige data de hoje em diante; guardar para depois, não
-  const exigeVencimento = !!vencida || (ehGuia && rotinaVencida && !guardar);
-  const faltaVencimentoNovo = (exigeVencimento && !vencimento) || (vencimentoPassado && (!!vencida || !guardar));
+  // D542 — sem escolha na tela: o que chega antes da guia fica guardado e sai junto com ela; a guia sai na hora
+  const guardar = faltaGuia && !ehGuia;
+  const vaoJunto = ehGuia ? guardadosAEsperaDaGuia(rotina.entregas, guiasValidas) : [];
+  // D527 — guia vencida não aparece para o cliente: publicar exige data de hoje em diante
+  const exigeVencimento = !!vencida || (ehGuia && rotinaVencida);
+  const faltaVencimentoNovo = (exigeVencimento && !vencimento) || vencimentoPassado;
   // D528 — quem pode, publica a vencida com justificativa; a que substitui uma guia vencida precisa mesmo da data nova
-  const publicaVencida = vencimentoPassado && !vencida && !guardar;
+  const publicaVencida = vencimentoPassado && !vencida;
   const excecao = useGuiaVencida(publicaVencida);
   const impedido = publicaVencida ? excecao.impede : faltaVencimentoNovo;
   const [erro, setErro] = useState<string | null>(null);
@@ -171,7 +171,7 @@ export function ModalPublicar({
       if (ehGuia && substitui) dados.append('substituiEntregaId', substitui);
       for (const a of arquivos) dados.append('arquivo', a);
       await api.form(`/interno/rotinas/${rotina.id}/entregas`, dados);
-      toast('sucesso', guardar ? 'Documento guardado. O cliente ainda não vê.' : publicaVencida ? GUIA_VENCIDA_PUBLICADA : 'Entrega publicada. O cliente foi notificado.');
+      toast('sucesso', guardar ? 'Documento guardado. Ele sai junto com a guia.' : publicaVencida ? GUIA_VENCIDA_PUBLICADA : 'Entrega publicada. O cliente foi notificado.');
       aoConcluir();
       aoFechar();
     } catch (e) {
@@ -193,7 +193,7 @@ export function ModalPublicar({
             Cancelar
           </Botao>
           <Botao variante="sucesso" icone={<Send className="h-4 w-4" />} carregando={enviando} disabled={!pronto || !tipo || impedido || nome.trim().length < 2} onClick={enviar}>
-            {guardar ? 'Guardar para publicar depois' : 'Publicar para o cliente'}
+            {guardar ? 'Guardar até a guia sair' : 'Publicar para o cliente'}
           </Botao>
         </>
       }
@@ -254,16 +254,12 @@ export function ModalPublicar({
             </div>
             {excecao.campo}
             {ehGuia && !reenviar && <OpcaoSubstituirGuia guias={guiasValidas} valor={substitui} aoMudar={setEscolhaSubstituir} />}
-            {(alterar || antesDaGuia) && (
-              <div>
-                <Checkbox rotulo="Guardar para publicar depois" checked={guardar} onChange={(e) => setGuardar(e.target.checked)} />
-                {antesDaGuia && (
-                  <p className="mt-1 text-xs text-texto-secundario" data-testid="antes-da-guia">
-                    {guardar ? 'A guia ainda não foi publicada. Quando ela estiver pronta, publique tudo junto: o cliente recebe um aviso só.' : 'Mesmo sem a guia, a rotina passa para "Guia disponível" e sai dos atrasos.'}
-                  </p>
-                )}
-              </div>
+            {guardar && (
+              <p className="text-sm text-texto-secundario" data-testid="antes-da-guia">
+                A guia deste mês ainda não saiu. Este documento fica guardado e vai para o cliente junto com ela, com um aviso só.
+              </p>
             )}
+            {!publicaVencida && <VaoJuntoComAGuia documentos={vaoJunto} />}
           </>
         )}
       </div>

@@ -13,7 +13,7 @@ import { Alerta, Badge, Botao, CabecalhoPagina, Campo, CampoTexto, Cartao, Carre
 import { BadgeAtrasada, BadgeEtapa, BadgeEvidencia, BadgeSituacaoGestor, BadgeStatusRotina } from '../../components/status';
 import { CartaoMovimentoRotina, type MovimentoCompetenciaInfo } from '../../components/movimento';
 import { LinhaDoTempoDaApuracao, ModalDesfazerEtapa, ModalJustificarEtapa, motivoDoBloqueio, useMarcarEtapa } from '../../components/apuracao';
-import { LinhaDoTempoEntrega, ModalDisponibilizarEntrega, ModalDisponibilizarLote, type EntregaPronta, type GuiaValida, type RastreioEntrega } from '../../components/entregas';
+import { guardadosAEsperaDaGuia, LinhaDoTempoEntrega, ModalDisponibilizarEntrega, ModalDisponibilizarLote, type EntregaPronta, type GuiaValida, type RastreioEntrega } from '../../components/entregas';
 import { PagamentoGuiaInterno, type PagamentoInterno } from '../../components/pagamentos';
 import { AcoesArquivo, type ArquivoInfo } from '../../components/arquivos';
 import { BotaoVerMais, GrupoDeSecoes, SecaoRecolhida, useGestao, usePerfilGestor, useRecolhida } from '../../components/verMais';
@@ -306,6 +306,7 @@ export function RotinaExecucao() {
 
           <DocumentosDaApuracaoEquipe
             documentos={r.documentosDaApuracao}
+            guardados={guardadosAEsperaDaGuia(r.entregas, guiasValidas)}
             podePublicar={podePublicar && !gestao}
             salvando={dispensar.isPending}
             aoPublicar={setPublicar}
@@ -670,6 +671,7 @@ export function RotinaExecucao() {
           tributacao={tributacaoDaRotina({ codigoRotina: r.tipoRotina.codigo, regime: r.empresa.regime })}
           competencia={r.competencia}
           guiasValidas={guiasValidas}
+          guardados={guardadosAEsperaDaGuia(r.entregas, guiasValidas)}
           aoFechar={() => setDisponibilizar(null)}
           aoConcluir={() => {
             refetch();

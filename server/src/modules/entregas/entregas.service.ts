@@ -69,7 +69,7 @@ const incluirRotinaNotificacao = {
 /**
  * Publica uma entrega (guia, cálculo, recibo, relatório) com 1 ou mais arquivos.
  * - Padrão (publicação manual): nasce DISPONIBILIZADA — a rotina vai para DISPONIVEL e o cliente é notificado.
- * - `prontaParaEnvio`: fica preparada, sem aparecer ao cliente (o fiscal disponibiliza depois, sozinha ou em lote).
+ * - `prontaParaEnvio`: fica preparada, sem aparecer ao cliente (sai com a guia, D542, ou o fiscal disponibiliza depois).
  */
 export interface OpcoesPublicacao {
   prontaParaEnvio?: boolean;
@@ -103,6 +103,41 @@ async function exigirPublicacaoNaoRepetida(rotinaId: string, dados: DadosEntrega
   if (repetida) throw erro.conflito('Esta entrega já foi publicada agora há pouco com o mesmo arquivo. Confira a lista de entregas da rotina antes de publicar de novo.');
 }
 
+/**
+ * D542 — publicar a guia leva junto o que estava guardado à espera dela (extrato, recibo, declaração): o cliente recebe tudo
+ * com um aviso só. Outra guia guardada, o que espera conferência e o que tem dados por confirmar ficam onde estão. Guia que sai
+ * vencida (D528) não leva nada: o cliente não a vê. Se o cliente já tinha outra guia válida, nada esperava por esta.
+ */
+async function soltarGuardadosComAGuia(tx: Tx, rotinaId: string, guiaIds: string[], usuarioId: string | null, agora: Date, req?: Request) {
+  if (guiaIds.length === 0) return [];
+  const jaTinhaGuia = await tx.entrega.count({
+    where: {
+      rotinaCompetenciaId: rotinaId,
+      tipo: 'GUIA',
+      id: { notIn: guiaIds },
+      ...ENTREGA_VISIVEL_AO_CLIENTE,
+      AND: [filtroNaoRecolhida(), { OR: [{ substituidaEm: null }, { substituidaPorId: { in: guiaIds } }] }],
+    },
+  });
+  if (jaTinhaGuia > 0) return [];
+  const candidatos = await tx.entrega.findMany({
+    where: { rotinaCompetenciaId: rotinaId, tipo: { not: 'GUIA' }, disponibilizadaEm: null, canceladaEm: null, aguardandoConferencia: false, sugestaoPendente: false },
+    orderBy: { publicadoEm: 'asc' },
+  });
+  const soltos: typeof candidatos = [];
+  for (const e of candidatos) {
+    // Cancelado no meio do caminho não sai
+    const { count } = await tx.entrega.updateMany({ where: { id: e.id, disponibilizadaEm: null, canceladaEm: null }, data: { disponibilizadaEm: agora, disponibilizadaPorId: usuarioId } });
+    if (count === 0) continue;
+    soltos.push(e);
+    await auditar({ req, usuarioId, acao: 'entrega.disponibilizada', entidade: 'Entrega', entidadeId: e.id, empresaId: e.empresaId, depois: { titulo: e.titulo, tipo: e.tipo, juntoComAGuia: true } }, tx);
+  }
+  return soltos;
+}
+
+const emitirDisponibilizada = (e: { id: string; empresaId: string; tipo: string }, rotinaId: string, automatico = false) =>
+  emitir('entrega.disponibilizada', { entregaId: e.id, rotinaId, empresaId: e.empresaId, tipo: e.tipo, automatico });
+
 /** A natureza e o nome que ficam na entrega: do tipo escolhido no cadastro ou, no formato antigo, só a natureza. */
 async function resolverTipo(rotinaId: string, d: Pick<DadosEntrega, 'tipo' | 'tipoEntregaId'>): Promise<TipoDaEntrega> {
   if (d.tipoEntregaId) return tipoOferecidoNaRotina(d.tipoEntregaId, rotinaId);
@@ -134,7 +169,7 @@ async function publicarEntregaSemTrava(req: Request, rotinaId: string, pedido: D
 
   const chavesGravadas: string[] = [];
   if (dados.substituiEntregaId && dados.tipo !== 'GUIA') throw erro.requisicao('Só uma guia pode substituir outra guia.');
-  const entrega = await prisma
+  const { entrega, juntos } = await prisma
     .$transaction(
       async (tx) => {
         if (dados.substituiEntregaId) await validarGuiaSubstituivel(tx, rc.id, dados.substituiEntregaId);
@@ -162,6 +197,7 @@ async function publicarEntregaSemTrava(req: Request, rotinaId: string, pedido: D
           await levarParaDisponivel(tx, rc.id, usuarioId, req, { iniciar: true });
           if (dados.substituiEntregaId) await substituirGuia(tx, dados.substituiEntregaId, e.id, usuarioId, req);
         }
+        const juntos = await soltarGuardadosComAGuia(tx, rc.id, !pronta && dados.tipo === 'GUIA' && !saiVencida ? [e.id] : [], usuarioId, agora, req);
         await recalcularEvidencia(tx, rc.id);
         await auditar(
           {
@@ -174,7 +210,7 @@ async function publicarEntregaSemTrava(req: Request, rotinaId: string, pedido: D
           },
           tx,
         );
-        return e;
+        return { entrega: e, juntos };
       },
       { timeout: 30_000 },
     )
@@ -189,8 +225,9 @@ async function publicarEntregaSemTrava(req: Request, rotinaId: string, pedido: D
     return entrega;
   }
   emitir('entrega.publicada', { entregaId: entrega.id, rotinaId: rc.id, empresaId: rc.empresaId, tipo: dados.tipo, valorCentavos: dados.valorCentavos ?? null });
+  for (const e of juntos) emitirDisponibilizada(e, rc.id);
   // D528 — o cliente não vê guia vencida (D520): avisá-lo levaria a uma página sem ela
-  if (!saiVencida) await notificarDisponibilizacao(rc, [{ id: entrega.id, tipo: dados.tipo, titulo: dados.titulo, vencimento: dados.vencimento ?? null }]);
+  await notificarDisponibilizacao(rc, [...(saiVencida ? [] : [{ id: entrega.id, tipo: dados.tipo, titulo: dados.titulo, vencimento: dados.vencimento ?? null }]), ...juntos]);
   return entrega;
 }
 
@@ -225,7 +262,9 @@ async function notificarDisponibilizacao(
   const destinatarios = await usuariosClienteComCapacidade(rc.empresaId, 'entrega.visualizar');
   if (destinatarios.length === 0 || entregas.length === 0) return;
   const primeira = entregas[0];
-  const venc = entregas.length === 1 && primeira.vencimento ? ` Vencimento: ${formatarData(primeira.vencimento)}.` : '';
+  // D542 — a guia que sai com outros documentos continua dizendo quando vence; com mais de uma data, cada guia diz a sua na tela
+  const comVencimento = entregas.filter((e) => e.vencimento);
+  const venc = comVencimento.length === 1 ? ` Vencimento: ${formatarData(comVencimento[0].vencimento)}.` : '';
   const titulos = entregas.map((e) => e.titulo).join(', ');
   await notificar(destinatarios, {
     tipo: 'ENTREGA_DISPONIVEL',
@@ -308,8 +347,9 @@ export async function disponibilizarEntregas(
     // Bloco 9: uma de cada vez por rotina e cada entrega "reivindicada" individualmente — o duplo clique
     // (ou duas pessoas) não disponibiliza, audita nem avisa o cliente duas vezes.
     let efetivas: typeof liberadas = [];
+    let juntos: Awaited<ReturnType<typeof soltarGuardadosComAGuia>> = [];
     try {
-      efetivas = await comTrava(`entrega:${rotinaId}`, () => disponibilizarDaRotina(rotinaId, liberadas, usuarioId, req, opcoes));
+      ({ efetivas, juntos } = await comTrava(`entrega:${rotinaId}`, () => disponibilizarDaRotina(rotinaId, liberadas, usuarioId, req, opcoes)));
     } catch (err) {
       if (!(err instanceof AppError)) console.error('[entregas] falha ao disponibilizar', err);
       const motivo = err instanceof AppError ? err.message : 'Falha ao disponibilizar. Tente novamente.';
@@ -319,8 +359,8 @@ export async function disponibilizarEntregas(
     for (const e of liberadas) if (!efetivas.includes(e)) ignorar(e, 'Entrega já disponibilizada (por outra pessoa ou por um clique duplo).');
     if (efetivas.length === 0) continue;
     resultado.disponibilizadas += efetivas.length;
-    for (const e of efetivas) emitir('entrega.disponibilizada', { entregaId: e.id, rotinaId, empresaId: e.empresaId, tipo: e.tipo, automatico: !!opcoes.automatico });
-    await notificarDisponibilizacao(rc, efetivas.filter((e) => !motivoGuiaJaVencida(e)));
+    for (const e of [...efetivas, ...juntos]) emitirDisponibilizada(e, rotinaId, !!opcoes.automatico);
+    await notificarDisponibilizacao(rc, [...efetivas.filter((e) => !motivoGuiaJaVencida(e)), ...juntos]);
   }
   return resultado;
 }
@@ -339,9 +379,11 @@ async function disponibilizarDaRotina(rotinaId: string, liberadas: EntregaCandid
         });
         if (r.count === 1) efetivas.push(e);
       }
-      if (efetivas.length === 0) return efetivas;
+      if (efetivas.length === 0) return { efetivas, juntos: [] };
       await levarParaDisponivel(tx, rotinaId, usuarioId, req ?? undefined);
       for (const e of efetivas) if (e.substituiEntregaId) await substituirGuia(tx, e.substituiEntregaId, e.id, usuarioId, req ?? undefined);
+      const guias = efetivas.filter((e) => e.tipo === 'GUIA' && !motivoGuiaJaVencida(e)).map((e) => e.id);
+      const juntos = await soltarGuardadosComAGuia(tx, rotinaId, guias, usuarioId, agora, req ?? undefined);
       await recalcularEvidencia(tx, rotinaId);
       for (const e of efetivas) {
         await auditar(
@@ -357,7 +399,7 @@ async function disponibilizarDaRotina(rotinaId: string, liberadas: EntregaCandid
           tx,
         );
       }
-      return efetivas;
+      return { efetivas, juntos };
     },
     { timeout: 30_000 },
   );

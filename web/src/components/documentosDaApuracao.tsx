@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, Clock, Undo2, Upload } from 'lucide-react';
-import { SITUACAO_PARA_CLIENTE, SITUACAO_PARA_EQUIPE, type SituacaoDoPrevisto } from '@shared/documentosApuracao';
+import { SITUACAO_PARA_CLIENTE, SITUACAO_PARA_EQUIPE, ehDoTipo, type SituacaoDoPrevisto } from '@shared/documentosApuracao';
 import type { TipoEntrega } from '@shared/dominio';
 import { api, mensagemErro } from '../lib/api';
 import { useCelularDaEquipe } from '../lib/celularDaEquipe';
@@ -97,6 +97,8 @@ const COR_EQUIPE: Record<SituacaoDoPrevisto, 'verde' | 'marca' | 'ambar' | 'verm
 
 interface ListaDaEquipe {
   documentos: DocumentoDaApuracao[];
+  /** D542 — o que sai sozinho quando a guia for publicada */
+  guardados?: DetalheInterno['entregas'];
   podePublicar: boolean;
   salvando: boolean;
   rotuloEnviar?: string;
@@ -132,8 +134,11 @@ export function useDispensarDocumento(rotinaId: string) {
   });
 }
 
-export function ListaDeDocumentosDaApuracao({ documentos, podePublicar, salvando, rotuloEnviar = 'Enviar', aoPublicar, aoDispensar }: ListaDaEquipe) {
+export function ListaDeDocumentosDaApuracao({ documentos, guardados = [], podePublicar, salvando, rotuloEnviar = 'Enviar', aoPublicar, aoDispensar }: ListaDaEquipe) {
   const celular = useCelularDaEquipe();
+  const vemGuia = documentos.some((d) => d.tipo === 'GUIA' && ['A_ENVIAR', 'PREPARADO', 'VENCIDA'].includes(d.situacao));
+  const situacao = (d: DocumentoDaApuracao) =>
+    d.situacao === 'PREPARADO' && vemGuia && guardados.some((e) => ehDoTipo(d.tipo, e)) ? 'Guardado, sai com a guia' : SITUACAO_PARA_EQUIPE[d.situacao];
   return (
     <ul className="divide-y divide-borda">
       {documentos.map((d) => {
@@ -143,7 +148,7 @@ export function ListaDeDocumentosDaApuracao({ documentos, podePublicar, salvando
           <li key={d.tipo} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2" data-testid="documento-da-apuracao">
             <span className="flex flex-wrap items-center gap-2 text-sm font-medium text-texto">
               {d.nome}
-              <Badge cor={COR_EQUIPE[d.situacao]}>{SITUACAO_PARA_EQUIPE[d.situacao]}</Badge>
+              <Badge cor={COR_EQUIPE[d.situacao]}>{situacao(d)}</Badge>
             </span>
             {podePublicar && semDocumento && (
               <span className={celular ? 'flex w-full gap-2 [&>button]:min-h-11 [&>button]:flex-1' : 'flex gap-1'}>
