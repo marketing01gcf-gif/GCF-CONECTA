@@ -10,7 +10,9 @@ Atualizado em 18/12/2026 (críticos da auditoria corrigidos, D345–D357; "Docum
 
 **Uma janela só para a rotina (D549): pronta no ramo `fiscal/janela-unica-da-rotina`, só neste PC, à espera do teste do T.I.** Ele aprovou a tabela do que ia para onde em 29/12. Supervisor, Administrador e Gestor usam a janela da empresa do Fiscal; a página completa (`RotinaExecucao.tsx`) foi apagada. Sem migration, e nada muda para o cliente. Fora da tabela, ficou só "Conferida por <nome>" na linha da guia importada, que a página completa mostrava: avisar o T.I.
 
-**A regra do git corrigida** (um ramo por item, com pull request) está no GitHub, no ramo `comum/regra-do-git-29-12`. Falta o T.I. juntar. **Ordem de juntar:** regra do git e, depois, a janela única.
+**Ordem das empresas pelo número (D550): pronta no ramo `gestao/ordem-das-empresas`, em cima do ramo da janela única, só neste PC, à espera do teste do T.I.** Para quem vê todas as empresas, 2 vem antes de 10 e G2 antes de G10, em todas as listas e seletores de empresa e de grupo. O Fiscal continua com a mais urgente primeiro. Sem migration, e nada muda para o cliente. O calendário não mostra o número da empresa: ver isso junto com o item 11.
+
+**A regra do git corrigida** (um ramo por item, com pull request) está no GitHub, no ramo `comum/regra-do-git-29-12`. Falta o T.I. juntar. **Ordem de juntar:** regra do git, janela única e ordem das empresas.
 
 **Depois do ok do T.I., nesta ordem, um por vez, cada um com o teste dele:**
 
