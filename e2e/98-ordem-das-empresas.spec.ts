@@ -30,8 +30,8 @@ test.afterAll(async () => {
 });
 
 const crescente = (numeros: number[]) => [...numeros].sort((a, b) => a - b);
-/** Os números à mostra, de cima para baixo; "—" (sem número) vale como o último. */
-const numerosDe = async (celulas: Locator) => (await celulas.allInnerTexts()).map((t) => Number(/\d+/.exec(t)?.[0] ?? Infinity));
+/** Os números à mostra, de cima para baixo. Sem número, a linha começa pelo nome (ou por "—") e vale como a última. */
+const numerosDe = async (celulas: Locator) => (await celulas.allInnerTexts()).map((t) => Number(/^\s*G?(\d+)/.exec(t)?.[1] ?? Infinity));
 async function conferirCrescente(celulas: Locator, onde: string) {
   await expect(celulas.nth(1), onde).toBeVisible();
   const numeros = await numerosDe(celulas);
