@@ -41,7 +41,7 @@ export function detalhesDaRotina(l: LinhaPainel): string[] {
   const d: string[] = [`Status: ${ROTULO_STATUS_ROTINA[l.status as StatusRotina] ?? l.status}`];
   if (l.responsavel) d.push(`Responsável pela rotina: ${l.responsavel.nome}`);
   if (l.etapa) d.push(`Etapa: ${ROTULO_ETAPA[l.etapa as Etapa] ?? l.etapa}`);
-  if (mostrarProgressoApuracao({ status: l.status, feitas: l.etapasApuracao })) d.push(`Linha do tempo da apuração: ${rotuloProgressoApuracao(l.etapasApuracao)}`);
+  if (mostrarProgressoApuracao({ status: l.status, feitas: l.etapasApuracao })) d.push(`Linha do tempo da apuração: ${rotuloProgressoApuracao({ codigo: l.rotina.codigo, feitas: l.etapasApuracao })}`);
   if (l.atraso) d.push(l.atraso === 'CLIENTE' ? 'Atrasada por documentação do cliente' : 'Atrasada internamente');
   const opcionais = l.documentosOpcionaisPendentes ?? 0;
   const faltam = textoFaltamPedidos({ obrigatorios: (l.documentosPendentes ?? 0) - opcionais, opcionais });
@@ -258,7 +258,7 @@ function RotinasDaEmpresa({ rotinas, selecao, mostrarCompetencia }: { rotinas: L
               </Link>
               {mostrarCompetencia && <span className="text-xs text-texto-secundario"> · {l.competencia}</span>}
               <span className="block">
-                <ProgressoApuracao feitas={l.etapasApuracao} status={l.status} />
+                <ProgressoApuracao codigo={l.rotina.codigo} feitas={l.etapasApuracao} status={l.status} />
               </span>
             </td>
             <td data-rotulo="Prazo interno" className="whitespace-nowrap">
@@ -518,7 +518,7 @@ export function CelulasRotinaSimples({ l, mostrarResponsavel, mostrarCompetencia
         {l.rotina.nome}
         {mostrarCompetencia && <span className="text-xs text-texto-secundario"> · {l.competencia}</span>}
         <span className="block">
-          <ProgressoApuracao feitas={l.etapasApuracao} status={l.status} />
+          <ProgressoApuracao codigo={l.rotina.codigo} feitas={l.etapasApuracao} status={l.status} />
         </span>
       </td>
       {mostrarResponsavel && <td>{l.responsavel?.nome ?? <span className="text-texto-terciario">—</span>}</td>}

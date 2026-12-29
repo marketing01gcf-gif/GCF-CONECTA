@@ -5,7 +5,7 @@ import { erro } from '../../lib/erros';
 import { comTrava } from '../../lib/trava';
 import { chaveCompetencia, type CompetenciaRef, type StatusRotina } from '../../../../shared/dominio';
 import { CODIGO_PARCELAMENTO } from '../../../../shared/documentosApuracao';
-import { ETAPAS_APURACAO, STATUS_JA_ENTREGUE, apuracaoPorIniciar, mostrarProgressoApuracao } from '../../../../shared/apuracao';
+import { ETAPAS_APURACAO, STATUS_JA_ENTREGUE, apuracaoPorIniciar, etapasDaRotina, mostrarProgressoApuracao } from '../../../../shared/apuracao';
 import { andamentoParaCliente, ETAPA_NA_ROTINA, ETAPAS_CHECKLIST, etapasDoMes, motivoNaoSeAplica, pedeLocal, rotuloEtapaChecklist, type AndamentoDoMes, type ChecklistDaEmpresa, type ConferenciaDoPasso, type DocumentoQueFalta, type EtapaChecklist, type EtapaDoChecklist, type LinhaDoTempoDaEmpresa, type LocalApuracao, type NoPrazo, type RespostaChecklistEmpresas, type ResumoDasAtividades } from '../../../../shared/checklistEmpresa';
 import { hoje, somarMeses } from '../../lib/datas';
 import { filtroCarteiraRotina, filtroResponsavelRotina } from '../acesso/acesso.service';
@@ -73,10 +73,13 @@ const indiceNaRotina = (etapa: EtapaChecklist) => (ETAPA_NA_ROTINA[etapa] ? ETAP
 /** O passo da empresa marcado que corresponde à etapa N da rotina. */
 const marcadaDaRotina = <T extends { etapa: string }>(marcadas: T[], n: number) => marcadas.find((m) => indiceNaRotina(m.etapa as EtapaChecklist) === n);
 
-/** D512 — o passo já está feito em todas as rotinas da empresa no mês, marcado dentro de cada uma. */
-function feitoNasRotinas(rotinas: { status: string; etapasApuracao: number }[], etapa: EtapaChecklist) {
+/** D555 — a etapa N existe no tipo desta rotina (o Parcelamento só tem a dos arquivos; o ISS não tem DIFAL). */
+const valeNaRotina = (r: { tipoRotina: { codigo: string } }, n: number) => etapasDaRotina(r.tipoRotina.codigo).includes(ETAPAS_APURACAO[n]);
+
+/** D512 — o passo já está feito em todas as rotinas da empresa no mês que têm essa etapa, marcado dentro de cada uma. */
+function feitoNasRotinas(rotinas: RotinaDoPasso[], etapa: EtapaChecklist) {
   const indice = indiceNaRotina(etapa);
-  const contam = rotinas.filter(contaNosPassos);
+  const contam = rotinas.filter((r) => contaNosPassos(r) && valeNaRotina(r, indice));
   return indice >= 0 && contam.length > 0 && contam.every((r) => r.etapasApuracao > indice);
 }
 
@@ -280,7 +283,8 @@ export async function checklistEmpresas(usuarioId: string, todas: boolean, f: { 
 }
 
 type PassoMarcado = { id: string; etapa: string; feitoEm: Date; feitoPorId: string | null; conferencia: string | null; justificativa: string | null };
-type RotinaDoPasso = { id: string; status: string; etapasApuracao: number };
+type RotinaDoPasso = { id: string; status: string; etapasApuracao: number; tipoRotina: { codigo: string } };
+const SELECT_DO_PASSO = { id: true, status: true, etapasApuracao: true, tipoRotina: { select: { codigo: true } } } satisfies Prisma.RotinaCompetenciaSelect;
 
 /**
  * Marca um passo, menos o "Finalizado". Repetir o mesmo pedido não muda nada: vale quem marcou primeiro.
@@ -311,7 +315,7 @@ export async function marcarPasso(req: Request, empresaId: string, etapa: EtapaC
       const gravadas = await tx.checklistEmpresa.findMany({ where: { empresaId, competenciaId } });
       const marcadas: PassoMarcado[] = gravadas.filter(vale);
       const atual = gravadas.find((m) => m.etapa === etapa && vale(m));
-      const rotinas = await tx.rotinaCompetencia.findMany({ where: { empresaId, competenciaId }, select: { id: true, status: true, etapasApuracao: true } });
+      const rotinas = await tx.rotinaCompetencia.findMany({ where: { empresaId, competenciaId }, select: SELECT_DO_PASSO });
       const trocaDeLugar = !!apuradoEm && !!atual && atual.apuradoEm !== apuradoEm;
       // Marcada só dentro das rotinas, a apuração ainda não tem lugar: a escolha entra aqui
       const faltaLugar = !!apuradoEm && !atual;
@@ -326,7 +330,7 @@ export async function marcarPasso(req: Request, empresaId: string, etapa: EtapaC
             data: { empresaId, competenciaId, etapa, apuradoEm, feitoPorId: quem.usuarioId, conferencia: conferencia && JSON.stringify(conferencia.rotinas), justificativa: justificada ? justificativa : null },
           }),
         );
-        const minhas = await tx.rotinaCompetencia.findMany({ where: { AND: [carteira, { empresaId, competenciaId }] }, select: { id: true, status: true, etapasApuracao: true } });
+        const minhas = await tx.rotinaCompetencia.findMany({ where: { AND: [carteira, { empresaId, competenciaId }] }, select: SELECT_DO_PASSO });
         for (const r of minhas.filter(contaNosPassos)) {
           await avancarRotina(req, tx, r, empresaId, marcadas, naoSeAplica);
           if (!apuracaoPorIniciar(r.status)) continue;
@@ -359,12 +363,13 @@ async function gravarEtapas(tx: Prisma.TransactionClient, r: RotinaDoPasso, feit
 
 /**
  * D512 — leva a rotina até onde a linha do tempo da empresa já chegou, na ordem dela, passando pelas etapas que não se aplicam à
- * empresa (D544). O registro usa a hora e a pessoa do passo.
+ * empresa (D544) e pelas que o tipo da rotina não tem (D555). O registro usa a hora e a pessoa do passo.
  */
 async function avancarRotina(req: Request, tx: Prisma.TransactionClient, r: RotinaDoPasso, empresaId: string, marcadas: PassoMarcado[], naoSeAplica: (n: number) => boolean) {
   const novas: { n: number; passo: PassoMarcado }[] = [];
   let feitas = r.etapasApuracao;
   for (; feitas < ETAPAS_APURACAO.length; feitas++) {
+    if (!valeNaRotina(r, feitas)) continue;
     const passo = marcadaDaRotina(marcadas, feitas);
     if (passo) novas.push({ n: feitas, passo });
     else if (!naoSeAplica(feitas)) break;

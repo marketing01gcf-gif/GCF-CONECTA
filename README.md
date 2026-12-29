@@ -428,15 +428,15 @@ Correção dos críticos B-1, GN2, GN3, GN1 e E-21 da auditoria (`docs/AUDITORIA
 
 ## Linha do tempo da empresa no mês (D510 a D514, D540, D541 e D544)
 
-Uma só (D544), na janela da empresa. Os passos mudam conforme a tributação. O cliente não vê.
+Uma só (D544), na janela da empresa. Os passos mudam conforme a tributação e o tipo das rotinas do mês (D555): só com ISS, sem "Verificar DIFAL"; só com parcelamento, apenas o envio dos arquivos. O cliente não vê.
 
 - **"Feito"** marca o passo, com a data, a hora e quem fez. O primeiro também inicia a apuração (D540); com pedido obrigatório do cliente em aberto, mesmo depois da guia publicada, pede justificativa, uma vez por pedido (D547). Na apuração, escolhe-se onde foi feita (D513).
 - **Quem marca:** Fiscal da carteira, Supervisor e Administrador. **Quem desfaz:** Supervisor e Administrador, só o último passo feito e com motivo. A Gestora só vê.
 - **"Enviar arquivos do cliente para a plataforma"** confere o CNPJ e o mês dos PDFs de todas as rotinas da empresa no mês. Se não bate, a tela diz o motivo de cada arquivo. Quando o sistema não consegue ler, o Supervisor e o Administrador concluem com justificativa (D541).
 - **"Finalizado"** aparece sozinho: todos os passos que se aplicam feitos e as guias publicadas. Volta se um passo for desfeito.
-- **Progresso por rotina ("3 de 5")** no Painel e em Minhas atividades (gaveta "Apurações em andamento"): anda sozinho com os passos da empresa. No Painel, o filtro "Etapa da apuração" (`?etapaApuracao=`).
+- **Progresso por rotina ("3 de 5"; no ISS, de 4; no Parcelamento, de 1)** no Painel e em Minhas atividades (gaveta "Apurações em andamento"): anda sozinho com os passos da empresa. No Painel, o filtro "Etapa da apuração" (`?etapaApuracao=`).
 - **No código:** `shared/checklistEmpresa.ts` (passos e regras), `server/src/modules/visaoGeral/checklistEmpresas.service.ts` (marcar e desfazer), `server/src/modules/rotinas/apuracao.service.ts` (início e conferência), `server/src/modules/lotes/leituraDocumento.ts` (leitura do PDF) e `web/src/components/checklistEmpresas.tsx`.
-- **Testes:** `linhaDoTempoApuracao` e `checklistEmpresas` (vitest); `e2e/70`, `e2e/75` e `e2e/94`.
+- **Testes:** `linhaDoTempoApuracao` e `checklistEmpresas` (vitest); `e2e/70`, `e2e/75`, `e2e/94` e `e2e/99`.
 
 ## Janela da empresa: o trabalho da equipe (D519, D532, D546 e D549)
 
