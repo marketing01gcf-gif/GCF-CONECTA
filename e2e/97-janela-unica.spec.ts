@@ -28,7 +28,7 @@ test.afterAll(() => db.$disconnect());
 
 const janelaDe = (page: Page) => page.getByTestId('janela-empresa');
 const doDas = (page: Page) => janelaDe(page).getByRole('region', { name: /DAS/ });
-const fechar = (page: Page) => janelaDe(page).getByRole('button', { name: 'Fechar' }).click();
+const fechar = (page: Page) => janelaDe(page).getByRole('button', { name: 'Fechar', exact: true }).click();
 
 test('Supervisora, aba Rotina: edita as datas, troca o responsável e volta a etapa sem sair da janela', async ({ page }) => {
   await entrar(page, SUPERVISORA);
@@ -78,11 +78,18 @@ test('Supervisora, aba Documentos: confere o valor da guia guardada antes de pub
   const { csrfToken } = (await (await page.request.get('/api/auth/csrf')).json()) as { csrfToken: string };
   const tipos = (await (await page.request.get('/api/interno/tipos-entrega')).json()) as { id: string; nome: string }[];
   const { cnpj, razaoSocial } = await db.empresa.findUniqueOrThrow({ where: { id: empresaId } });
-  const r = await page.request.post(`/api/interno/rotinas/${rotinaId}/entregas`, {
-    headers: { 'x-csrf-token': csrfToken },
-    multipart: { tipoEntregaId: tipos.find((t) => t.nome === 'Guia DAS')!.id, titulo: 'DAS roteiro 97', prontaParaEnvio: 'true', arquivo: { name: 'das-97.pdf', mimeType: 'application/pdf', buffer: pdfDasSintetico({ cnpj, razaoSocial, ano: 2026, mes: 11, vencimento: new Date('2026-12-21T00:00:00Z'), valorCentavos: 154321, numeroDocumento: '07.20.26335.0000097-1' }) } },
-  });
-  expect(r.status(), await r.text()).toBe(201);
+  const guardar = async (titulo: string) => {
+    const r = await page.request.post(`/api/interno/rotinas/${rotinaId}/entregas`, {
+      headers: { 'x-csrf-token': csrfToken },
+      multipart: { tipoEntregaId: tipos.find((t) => t.nome === 'Guia DAS')!.id, titulo, prontaParaEnvio: 'true', arquivo: { name: 'das-97.pdf', mimeType: 'application/pdf', buffer: pdfDasSintetico({ cnpj, razaoSocial, ano: 2026, mes: 11, vencimento: new Date('2026-12-21T00:00:00Z'), valorCentavos: 154321, numeroDocumento: '07.20.26335.0000097-1' }) } },
+    });
+    expect(r.status(), await r.text()).toBe(201);
+    return ((await r.json()) as { id: string }).id;
+  };
+  const errada = await guardar('DAS errado do roteiro 97');
+  const c = await page.request.post(`/api/interno/entregas/${errada}/cancelar`, { headers: { 'x-csrf-token': csrfToken }, data: { motivo: 'Guia de outro mês' } });
+  expect(c.status(), await c.text()).toBe(200);
+  await guardar('DAS roteiro 97');
 
   const rotina = await rotinaNaJanela(page, rotinaId);
   const guia = rotina.getByTestId('documento-anexado').filter({ hasText: 'DAS roteiro 97' });
@@ -99,7 +106,7 @@ test('Supervisora, aba Documentos: confere o valor da guia guardada antes de pub
 
   await expect(rotina.getByTestId('canceladas-e-substituidas')).toHaveCount(0);
   await rotina.getByTestId('ver-canceladas').click();
-  await expect(rotina.getByTestId('canceladas-e-substituidas')).toContainText('Cancelada em');
+  await expect(rotina.getByTestId('canceladas-e-substituidas')).toContainText('Guia de outro mês');
   await print(page, '598-janela-unica-canceladas');
 });
 
@@ -108,7 +115,8 @@ test('a janela abre por cima da tela de antes, na aba do atalho, e fechar volta 
   await page.goto('/interno/calendario?mes=2026-12');
   await esperarTela(page);
   await page.getByRole('button', { name: 'Lista' }).click();
-  const evento = (tipo: string) => page.getByTestId('evento-calendario').filter({ hasText: tipo }).filter({ hasText: 'Empresa Alfa Comércio Ltda — Simples Nacional / DAS' }).first();
+  // Qualquer empresa: o calendário só mostra o que está pendente, e a guia do cenário anterior já saiu
+  const evento = (tipo: string) => page.getByTestId('evento-calendario').filter({ hasText: tipo }).first();
   for (const [tipo, aba] of [
     ['Vencimento fiscal', 'documentos'],
     ['Prazo interno', 'etapas'],
