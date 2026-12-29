@@ -7,7 +7,7 @@ import { ANA, GESTORA, SUPERVISORA, emCadaAba, esperarTela, rotinaNaJanela, semB
 /**
  * D549 — a rotina abre na mesma janela da empresa para a equipe toda, por cima da tela de onde a pessoa veio. O Supervisor e o
  * Administrador têm os botões a mais no lugar em que fazem sentido (datas, responsável e volta de etapa em Rotina; conferir a guia
- * guardada e ver as canceladas em Documentos); o Gestor vê tudo sem nenhum botão de ação. Dados sintéticos. Prints 595 a 601.
+ * guardada e ver as canceladas em Documentos); o Gestor vê tudo sem nenhum botão de ação. Dados sintéticos. Prints 595 a 601; 620 e 621 (D558 e D559).
  */
 test.describe.configure({ mode: 'serial' });
 
@@ -78,10 +78,10 @@ test('Supervisora, aba Documentos: confere o valor da guia guardada antes de pub
   const { csrfToken } = (await (await page.request.get('/api/auth/csrf')).json()) as { csrfToken: string };
   const tipos = (await (await page.request.get('/api/interno/tipos-entrega')).json()) as { id: string; nome: string }[];
   const { cnpj, razaoSocial } = await db.empresa.findUniqueOrThrow({ where: { id: empresaId } });
-  const guardar = async (titulo: string) => {
+  const guardar = async (titulo: string, tipo = 'Guia DAS') => {
     const r = await page.request.post(`/api/interno/rotinas/${rotinaId}/entregas`, {
       headers: { 'x-csrf-token': csrfToken },
-      multipart: { tipoEntregaId: tipos.find((t) => t.nome === 'Guia DAS')!.id, titulo, prontaParaEnvio: 'true', arquivo: { name: 'das-97.pdf', mimeType: 'application/pdf', buffer: pdfDasSintetico({ cnpj, razaoSocial, ano: 2026, mes: 11, vencimento: new Date('2026-12-21T00:00:00Z'), valorCentavos: 154321, numeroDocumento: '07.20.26335.0000097-1' }) } },
+      multipart: { tipoEntregaId: tipos.find((t) => t.nome === tipo)!.id, titulo, prontaParaEnvio: 'true', arquivo: { name: 'das-97.pdf', mimeType: 'application/pdf', buffer: pdfDasSintetico({ cnpj, razaoSocial, ano: 2026, mes: 11, vencimento: new Date('2026-12-21T00:00:00Z'), valorCentavos: 154321, numeroDocumento: '07.20.26335.0000097-1' }) } },
     });
     expect(r.status(), await r.text()).toBe(201);
     return ((await r.json()) as { id: string }).id;
@@ -90,11 +90,31 @@ test('Supervisora, aba Documentos: confere o valor da guia guardada antes de pub
   const c = await page.request.post(`/api/interno/entregas/${errada}/cancelar`, { headers: { 'x-csrf-token': csrfToken }, data: { motivo: 'Guia de outro mês' } });
   expect(c.status(), await c.text()).toBe(200);
   await guardar('DAS roteiro 97');
+  await guardar('Extrato roteiro 97', 'Extrato');
 
   const rotina = await rotinaNaJanela(page, rotinaId);
   const guia = rotina.getByTestId('documento-anexado').filter({ hasText: 'DAS roteiro 97' });
   await expect(guia.getByTestId('rastro-do-cliente')).toHaveText('Guardado: o cliente ainda não vê');
-  await guia.getByRole('button', { name: /^Revisar e publicar/ }).click();
+  // D559 — a aba conta o que o cliente já vê: guardado ainda não é publicado
+  const publicados = async () => {
+    const [, feitos, total] = /\((\d+) de (\d+) publicados?\)/.exec((await janelaDe(page).getByTestId('aba-documentos').textContent()) ?? '') ?? [];
+    return { feitos: Number(feitos), total: Number(total) };
+  };
+  const antes = await publicados();
+  expect(antes.total).toBeGreaterThan(antes.feitos);
+  // D558 — um botão só para publicar, na rotina; a revisão abre por dentro dele
+  await expect(rotina.getByRole('button', { name: /publicar/i })).toHaveCount(1);
+  await expect(rotina.getByTestId('publicar-prontas')).toHaveText('Publicar os 2 prontos');
+  await rotina.getByTestId('publicar-prontas').click();
+  const lista = page.getByRole('dialog', { name: 'Publicar para o cliente' });
+  await expect(lista.getByTestId('documentos-a-publicar').getByRole('listitem')).toHaveCount(2);
+  await page.setViewportSize({ width: 360, height: 780 });
+  await semRolagemLateral(page, 'lista do que vai ser publicado, 360');
+  for (const b of await lista.getByRole('button').all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
+  await print(page, '620-publicar-um-botao-so-celular');
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await lista.getByRole('button', { name: 'Revisar: DAS roteiro 97' }).click();
+  await expect(lista).toHaveCount(0);
   const revisao = page.getByRole('dialog', { name: 'Revisar e publicar' });
   await revisao.getByLabel(/^Valor/).fill('1600,00');
   await revisao.getByLabel(/^Vencimento/).fill('2026-12-21');
@@ -103,6 +123,10 @@ test('Supervisora, aba Documentos: confere o valor da guia guardada antes de pub
   await expect(revisao).toHaveCount(0);
   await expect(guia).toContainText(/1\.600,00/);
   await expect(guia.getByTestId('rastro-do-cliente')).toHaveText('O cliente ainda não viu');
+  // A guia levou o extrato junto (D542): os dois contam, e não sobra botão de publicar
+  await expect.poll(publicados).toEqual({ feitos: antes.feitos + 2, total: antes.total });
+  await expect(rotina.getByRole('button', { name: /publicar/i })).toHaveCount(0);
+  await print(page, '621-aba-documentos-publicados');
 
   await expect(rotina.getByTestId('canceladas-e-substituidas')).toHaveCount(0);
   await rotina.getByTestId('ver-canceladas').click();
@@ -141,7 +165,7 @@ test('a janela abre por cima da tela de antes, na aba do atalho, e fechar volta 
 test('Fiscal: os outros dados e os avisos estão na aba Rotina, sem os botões do Supervisor', async ({ page }) => {
   await entrar(page, ANA);
   const rotina = await rotinaNaJanela(page, rotinaId);
-  await expect(rotina.getByRole('button', { name: /^Revisar e publicar/ })).toHaveCount(0);
+  await expect(rotina.getByRole('button', { name: /^Revisar/ })).toHaveCount(0);
   await expect(rotina.getByTestId('ver-canceladas')).toHaveCount(0);
   await expect(janelaDe(page).getByRole('link', { name: 'Ficha da empresa' })).toHaveCount(0);
   await janelaDe(page).getByTestId('aba-rotina').click();

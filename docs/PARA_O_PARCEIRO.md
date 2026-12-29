@@ -1,6 +1,6 @@
 # Para o parceiro: o que mudou e como continuar
 
-Escrito em 28/12/2026 e atualizado em 29/12. Seu último envio foi em 22/12, com as decisões até a **D526**. Este arquivo conta o que entrou depois, da **D527 à D557**, e a **D607**. O texto completo de cada decisão está em [`DECISOES.md`](../DECISOES.md).
+Escrito em 28/12/2026 e atualizado em 29/12. Seu último envio foi em 22/12, com as decisões até a **D526**. Este arquivo conta o que entrou depois, da **D527 à D559**, e a **D607**. O texto completo de cada decisão está em [`DECISOES.md`](../DECISOES.md).
 
 ## Aviso para 29/12: evite mexer nestes arquivos
 
@@ -68,7 +68,7 @@ Esta é a divisão que vale. O [`DIVISAO.md`](DIVISAO.md) ainda fala em três pe
 - **Git:** tudo por ramo e pull request, um ramo por item. Quem juntar na `main` avisa o outro. Nunca envie direto para a `main`: o `CLAUDE.md` dizia o contrário e foi corrigido em 29/12.
 - **E-mail:** o repositório é público. Use o e-mail anônimo nos commits e deixe marcada, no GitHub, a opção "Keep my email addresses private" (Settings → Emails). Ela também vale para o pull request juntado pelo site.
 
-**Números livres para você:** decisões a partir da **D413**. O último roteiro e2e é o 101, e o último print, o 619.
+**Números livres para você:** decisões a partir da **D413**. O último roteiro e2e é o 101, e o último print, o 621.
 
 ## 3. O que mudou nas suas telas
 
@@ -96,7 +96,7 @@ Mexemos só no necessário. Vale abrir cada uma e conferir.
 
 **Rotas `/api/cliente`:** nenhum campo saiu nem mudou de nome desde o seu último envio.
 
-## 4. Decisões, da D527 à D557, e a D607
+## 4. Decisões, da D527 à D559, e a D607
 
 | Decisão | Resumo |
 |---|---|
@@ -131,6 +131,8 @@ Mexemos só no necessário. Vale abrir cada uma e conferir.
 | D555 | As etapas seguem o tipo da rotina: ISS sem "Verificar DIFAL"; Parcelamento só com o envio dos arquivos |
 | D556 | Empresa sem fiscal: o que o cliente envia avisa o Supervisor, só no sino |
 | D557 | Justificativas prontas em toda janela da equipe que pede motivo; "Outro motivo" abre o texto. Janela nova usa o `CampoMotivo` e as frases de `shared/motivos.ts`. O cliente continua lendo só o texto escolhido |
+| D558 | Janela da empresa: um botão só para publicar em cada rotina; a revisão abre por dentro dele. Só a parte da equipe |
+| D559 | Aba Documentos da janela da empresa: "X de Y publicados". Só a parte da equipe |
 | D607 | O menu do Administrador só tem o cadastro e o que é técnico; ele entra por Empresas. Em emergência, abre a janela do mês pela ficha da empresa. Nenhuma tela do cliente mudou |
 
 A linha do tempo da empresa, que você fez, é a base da D544. As etapas de dentro da rotina continuam no banco e andam sozinhas.

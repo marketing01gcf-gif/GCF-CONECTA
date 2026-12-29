@@ -471,7 +471,7 @@ Conforme a tributação, a empresa já nasce com as rotinas dela, e cada apuraç
 | Com parcelamento | uma rotina por modalidade | guia da parcela, extrato e termo |
 
 - **Cliente:** "Documentos desta apuração" dentro da rotina e "O que ainda vai chegar" em Documentos › Guias. Sem palavras internas: "Disponível" ou "O escritório ainda vai enviar".
-- **Fiscal:** na rotina, o que falta enviar, com "Enviar" e "Não há neste mês". O que chega antes da guia fica guardado e sai junto quando ela é publicada, com um aviso só (D542). "Publicar os N juntos" manda o que já está pronto.
+- **Fiscal:** na rotina, o que falta enviar, com "Enviar" e "Não há neste mês". O que chega antes da guia fica guardado e sai junto quando ela é publicada, com um aviso só (D542). O que já está pronto sai por um botão só, na rotina; o Supervisor e o Administrador revisam o valor e o vencimento por dentro dele (D558).
 - **Administrador e Supervisor:** "Rotinas da tributação", na ficha da empresa; no cadastro e na importação, entram sozinhas.
 - **Datas** conferidas nas fontes oficiais: `docs/DOCUMENTOS_POR_TRIBUTACAO.md`. Num banco que já existe, a migration acerta só o que ainda estava no padrão antigo; o que o Administrador mudou e as rotinas já abertas não mudam.
 - **No código:** `shared/documentosApuracao.ts` (regras), `server/src/modules/rotinas/documentosPrevistos.service.ts`, `server/src/modules/rotinas/tributacao.service.ts` e `web/src/components/documentosDaApuracao.tsx`.

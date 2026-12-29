@@ -20,7 +20,7 @@ import { AvisosDasGuias } from './guiasVencidas';
 import { ModalCancelarEntrega, ModalPublicar } from './janelasDaRotina';
 import { BadgePagamento, HistoricoDoPagamento, PedidosDeNovaGuia, PrazoComprovante } from './pagamentos';
 import { BadgeStatusRotina } from './status';
-import { Abas, Botao, Carregando, cx, Dica, EstadoErro, EstadoVazio, Modal } from './ui';
+import { Abas, Botao, Carregando, Dica, EstadoErro, EstadoVazio, Modal } from './ui';
 import { BotaoVerMais, useGestao } from './verMais';
 
 /**
@@ -45,6 +45,9 @@ type Acao =
   | { tipo: 'publicar'; rotina: DetalheInterno }
   | { tipo: 'revisar'; rotina: DetalheInterno; entrega: Entrega }
   | { tipo: 'cancelar'; rotina: DetalheInterno; entregaId: string };
+
+/** D559 — "2 de 4 publicados": o que o cliente já vê, entre os documentos que ele deve receber no mês */
+const publicadosDe = ({ anexados, total }: ChecklistDaEmpresa['documentos']) => `${anexados} de ${total} publicado${total === 1 ? '' : 's'}`;
 
 const prontasDa = (r: DetalheInterno) => r.entregas.filter((e) => e.prontaParaEnvio);
 const guiasValidasDa = (r: DetalheInterno) => r.entregas.filter((e) => e.tipo === 'GUIA' && e.disponibilizadaEm && !e.canceladaEm && !e.substituidaEm);
@@ -76,7 +79,6 @@ export function JanelaDaEmpresa({
   const semRotina = consulta.error instanceof ErroApi && consulta.error.status === 404;
   const checklist = consulta.data ?? (daLista?.competencia === mes && !consulta.error ? daLista.itens.find((e) => e.id === empresa.id) : undefined);
   const rotinas = [...(checklist?.rotinas ?? [])].sort((a, b) => Number(b.id === rotinaId) - Number(a.id === rotinaId));
-  const faltam = checklist ? checklist.documentos.total - checklist.documentos.anexados : 0;
   // Publicar mexe na lista, no resumo, no menu e na própria rotina
   const atualizar = () => cache.invalidateQueries({ queryKey: ['interno'] });
   const fecharAcao = () => setAcao(null);
@@ -113,7 +115,7 @@ export function JanelaDaEmpresa({
           aoMudar={setAba}
           abas={[
             { id: 'etapas', rotulo: 'Linha do tempo', testid: 'aba-etapas' },
-            { id: 'documentos', rotulo: faltam > 0 ? `Documentos (falta${faltam === 1 ? '' : 'm'} ${faltam})` : 'Documentos', testid: 'aba-documentos' },
+            { id: 'documentos', rotulo: checklist?.documentos.total ? `Documentos (${publicadosDe(checklist.documentos)})` : 'Documentos', testid: 'aba-documentos' },
             // D532 — o pedido fica à vista, e não mais no rodapé de cada rotina. Quem não pede (o Gestor) só acompanha os pedidos
             { id: 'pedir', rotulo: tem('documento.solicitar') ? 'Pedir ao cliente' : 'Pedidos ao cliente', testid: 'aba-pedir' },
             { id: 'rotina', rotulo: 'Rotina', testid: 'aba-rotina' },
@@ -150,6 +152,14 @@ export function JanelaDaEmpresa({
         <ModalDisponibilizarLote
           rotinaIds={[acao.rotina.id]}
           documentos={prontasDa(acao.rotina).map((e) => ({ id: e.id, titulo: e.titulo, sugestaoPendente: e.sugestaoPendente }))}
+          aoRevisar={
+            tem('conferencia.operar')
+              ? (entregaId) => {
+                  const entrega = prontasDa(acao.rotina).find((e) => e.id === entregaId);
+                  if (entrega) setAcao({ tipo: 'revisar', rotina: acao.rotina, entrega });
+                }
+              : undefined
+          }
           aoFechar={fecharAcao}
           aoConcluir={atualizar}
         />
@@ -246,8 +256,6 @@ function RotinaDaEmpresa({ id, nome, aoAgir }: { id: string; nome: string; aoAgi
                   entrega={e}
                   podeOperar={r.podeOperar && tem('pagamento.conferir')}
                   aoCancelar={r.podeOperar && tem('entrega.cancelar') ? () => aoAgir({ tipo: 'cancelar', rotina: r, entregaId: e.id }) : undefined}
-                  // Conferir o valor e o vencimento antes de publicar é de quem opera a Conferência (D529)
-                  aoRevisar={publicarProntas && e.prontaParaEnvio && podePublicar && tem('conferencia.operar') ? () => aoAgir({ tipo: 'revisar', rotina: r, entrega: e }) : undefined}
                   aoAtualizar={() => cache.invalidateQueries({ queryKey: ['interno'] })}
                 />
               ))}
@@ -267,9 +275,10 @@ function RotinaDaEmpresa({ id, nome, aoAgir }: { id: string; nome: string; aoAgi
               <Botao tamanho="sm" variante="fantasma" icone={<Upload className="h-3.5 w-3.5" />} onClick={() => aoAgir({ tipo: 'anexar', rotina: r, documento: null })}>
                 {r.documentosDaApuracao.length > 0 ? 'Anexar outro documento' : 'Anexar documento'}
               </Botao>
-              {/* Enquanto a rotina espera o cliente, o que está guardado sai junto com a guia: anexá-la inicia a apuração (D521) */}
+              {/* D558 — um botão só para publicar. Quem opera a Conferência (D529) revisa o valor e o vencimento por dentro dele.
+                  Enquanto a rotina espera o cliente, o que está guardado sai junto com a guia: anexá-la inicia a apuração (D521) */}
               {publicarProntas && (
-                <Botao tamanho="sm" variante="sucesso" icone={<Send className="h-3.5 w-3.5" />} onClick={() => aoAgir({ tipo: 'publicar', rotina: r })} data-testid="publicar-prontas">
+                <Botao tamanho="sm" variante="sucesso" icone={<Send className="h-3.5 w-3.5" />} onClick={() => aoAgir(prontas.length === 1 && tem('conferencia.operar') ? { tipo: 'revisar', rotina: r, entrega: prontas[0] } : { tipo: 'publicar', rotina: r })} data-testid="publicar-prontas">
                   Publicar {prontas.length === 1 ? 'o documento pronto' : `os ${prontas.length} prontos`}
                 </Botao>
               )}
@@ -342,7 +351,7 @@ function ForaDeUso({ entregas }: { entregas: Entrega[] }) {
 }
 
 /** D546 — um documento já anexado: o arquivo, quem viu ou baixou, o pagamento e o "Cancelar". */
-function DocumentoAnexado({ entrega: e, podeOperar, aoRevisar, aoCancelar, aoAtualizar }: { entrega: Entrega; podeOperar: boolean; aoRevisar?: () => void; aoCancelar?: () => void; aoAtualizar: () => void }) {
+function DocumentoAnexado({ entrega: e, podeOperar, aoCancelar, aoAtualizar }: { entrega: Entrega; podeOperar: boolean; aoCancelar?: () => void; aoAtualizar: () => void }) {
   const paga = guiaComPagamento(e);
   return (
     <li className="px-4 py-2 text-sm" data-testid="documento-anexado">
@@ -354,16 +363,11 @@ function DocumentoAnexado({ entrega: e, podeOperar, aoRevisar, aoCancelar, aoAtu
             <PrazoComprovante prazo={e.prazoComprovante} atrasado={e.comprovanteAtrasado} daEquipe />
           </>
         )}
-        {aoRevisar && (
-          <Botao tamanho="sm" variante="secundario" className="ml-auto min-h-11 sm:min-h-8" onClick={aoRevisar} aria-label={`Revisar e publicar: ${e.titulo}`}>
-            Revisar e publicar
-          </Botao>
-        )}
         {aoCancelar && (
           <Botao
             tamanho="sm"
             variante="fantasma"
-            className={cx('min-h-11 sm:min-h-8', !aoRevisar && 'ml-auto')}
+            className="ml-auto min-h-11 sm:min-h-8"
             icone={paga ? <Lock className="h-3.5 w-3.5" /> : <Ban className="h-3.5 w-3.5" />}
             disabled={paga}
             aria-describedby={paga ? `anexado-pago-${e.id}` : undefined}
