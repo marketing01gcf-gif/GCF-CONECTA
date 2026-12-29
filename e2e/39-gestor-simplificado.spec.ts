@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { abrirFiltros, abrirVerMais, apiComo, buscarEmpresa, entrar, escolherResponsavel, print } from './apoio';
+import { emCadaAba } from './apoioPerfis';
 
 /**
  * Área do gestor simplificada (D296–D307), com os dados SINTÉTICOS do seed:
@@ -57,6 +58,11 @@ test.describe('Gestor — telas simplificadas', () => {
         await page.goto(endereco);
         await esperarTela(page);
         expect.soft(await sobraLateral(page), `${endereco}: rolagem lateral`).toBeLessThanOrEqual(0);
+        if (endereco.startsWith('/interno/rotinas/')) {
+          // D549 — a rotina é a janela da empresa, por cima da tela de trás
+          await emCadaAba(page, async (aba) => expect.soft(await sobraLateral(page), `${endereco}, aba ${aba}: rolagem lateral`).toBeLessThanOrEqual(0));
+          continue;
+        }
         await abrirTudo(page);
         expect.soft(await sobraLateral(page), `${endereco}, com tudo aberto: rolagem lateral`).toBeLessThanOrEqual(0);
       }
@@ -148,9 +154,9 @@ test.describe('Gestor — telas simplificadas', () => {
     await page.getByTestId('abrir-empresa').first().click();
     await expect(page.getByTestId('detalhe-empresa')).toHaveCount(0);
 
-    await page.goto(`/interno/rotinas/${rotinaId}`);
-    await abrirVerMais(page, 'rotina-historico');
-    await expect(page.getByTestId('ver-mais-painel-rotina-historico')).toBeVisible();
+    // D549 — a rotina é a janela da empresa: o histórico só abre ao clicar
+    await page.goto(`/interno/rotinas/${rotinaId}?aba=rotina`);
+    await page.getByTestId('janela-empresa').getByTestId('ver-historico').first().click();
     await print(page, '345-gestor-rotina-historico-aberto');
 
     await page.goto(`/interno/empresas/${empresaId}`);

@@ -61,7 +61,7 @@ test('D352: na rotina, "Aceitar" depois do complemento pedido pela Ana não vale
   const titulo = 'Comprovante de aluguel (D352 rotina)';
   const envio = await enviarAvulso(cliente, alfaId, titulo);
   await entrar(page, EQUIPE);
-  await page.goto(`/interno/rotinas/${envio.rotina.id}`);
+  await page.goto(`/interno/rotinas/${envio.rotina.id}?aba=pedir`);
   const linha = page.locator('li').filter({ hasText: titulo }).filter({ has: page.getByTestId('acoes-pedido') });
   const botao = linha.getByRole('button', { name: 'Aceitar' });
   await botao.scrollIntoViewIfNeeded();
@@ -83,7 +83,7 @@ test('D352: documento já aceito continua podendo receber pedido de complemento,
   const envio = await enviarAvulso(cliente, alfaId, titulo);
   await aceitar(ana, envio.id);
   await entrar(page, EQUIPE);
-  await page.goto(`/interno/rotinas/${envio.rotina.id}`);
+  await page.goto(`/interno/rotinas/${envio.rotina.id}?aba=pedir`);
   const linha = page.locator('li').filter({ hasText: titulo }).filter({ has: page.getByTestId('acoes-pedido') });
   await linha.getByRole('button', { name: 'Pedir complemento' }).click();
   const janela = page.getByRole('dialog', { name: `Pedir complemento — ${titulo}` });
