@@ -24,6 +24,16 @@ Atualizado em 18/12/2026 (críticos da auditoria corrigidos, D345–D357; "Docum
 
 **Também para 29/12, pelo cronograma:** a lista do que falta no Supervisor, que ficou de 28/12; a revisão do Gestor e do Administrador; e o teste completo de envio e download por perfil.
 
+**O que falta no Supervisor (levantado em 29/12, só leitura do código; o T.I. decide item por item):**
+
+1. **Empresa sem fiscal:** quando o cliente envia documento, comprovante ou pedido de nova guia, o aviso vai para o fiscal da empresa ou da rotina. Sem fiscal, ninguém é avisado; só aparece a bolinha no menu. Proposta: nesse caso, avisar o Supervisor.
+2. **Fiscal ausente** (férias, atestado): só trocando as empresas de fiscal na Distribuição, e depois voltando. Não há substituto por período.
+3. **Conta do fiscal:** ele adiciona, mas não redefine a senha nem bloqueia (D603). Hoje é só o Administrador.
+4. **Dividir um grupo entre fiscais:** só o Administrador (D533).
+5. **Pedido de acesso de cliente:** só o Administrador vê e aprova.
+6. **Gestão:** pedidos de nova guia, pagamentos a conferir e comprovantes atrasados não mostram o número da empresa.
+7. **Teste manual completo** com a conta dele, como o do Fiscal.
+
 > **GitHub desde 18/12/2026**
 > - O repositório oficial é `marketing01gcf-gif/GCF-CONECTA`, **público**. A equipe trabalha nele: veja `docs/DIVISAO.md` e a seção "GitHub" do `CLAUDE.md`.
 > - Os códigos dos commits mudaram no envio, e os documentos já trazem os novos. Quem tem a cópia antiga deve baixar o projeto de novo do GitHub, sem juntar as duas.
