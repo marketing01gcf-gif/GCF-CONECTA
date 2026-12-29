@@ -8,8 +8,11 @@ import { REGIMES, chaveCompetencia, parseCompetencia, rotuloCompetencia, type Co
 import {
   ROTULO_TRIBUTACAO_ENTREGA,
   TRIBUTACOES_ENTREGA,
+  ehTipoGeral,
   ordenarTiposEntrega,
   rotuloVigencia,
+  sugerirTipoEntrega,
+  tiposOferecidos,
   tributacaoDaRotina,
   valeNaCompetencia,
   type TipoDocumentoEntrega,
@@ -25,11 +28,14 @@ import { PADROES_INICIAIS } from '../lotes/padroes.service';
  */
 
 const LUCRO: TributacaoEntrega[] = ['LUCRO_PRESUMIDO', 'LUCRO_REAL'];
+/** O MEI paga o ISS dentro do DAS e não recolhe DIFAL */
+const MENOS_MEI: TributacaoEntrega[] = ['SIMPLES_NACIONAL', ...LUCRO];
 
 /**
  * Lista de PARTIDA (pedido do T.I. de 18/12/2026), criada só quando o cadastro está vazio: o que for renomeado ou inativado
- * na tela não volta ao reiniciar. Depois disso, quem manda é o cadastro. "Guia" e "Outro documento" servem às tributações
- * sem lista própria (MEI) e aos impostos que a lista do pedido não cita (ISS, DIFAL).
+ * na tela não volta ao reiniciar. Depois disso, quem manda é o cadastro. "Guia" e "Outro documento" servem ao que não tem nome próprio.
+ * D553 — o ISS, o DIFAL e o DAS do MEI ganharam nome; o banco que já tinha a lista recebeu os três pela migration
+ * `20261229200000_nomes_das_guias`.
  * D538 — PIS e COFINS acabam na competência 12/2026; CBS e IBS começam na 01/2027 (LC 214/2025). O banco que já tinha a lista
  * recebeu os períodos pela migration `20261223150000_competencia_dos_tipos_de_entrega`.
  */
@@ -45,6 +51,9 @@ export const TIPOS_ENTREGA_INICIAIS: { nome: string; natureza: TipoEntrega; trib
   { nome: 'Recibo', natureza: 'RECIBO', tributacoes: ['SIMPLES_NACIONAL'] },
   { nome: 'Comprovante de declaração', natureza: 'DECLARACAO', tributacoes: ['SIMPLES_NACIONAL'] },
   { nome: 'Extrato', natureza: 'EXTRATO', tributacoes: ['SIMPLES_NACIONAL'] },
+  { nome: 'Guia ISS (DAM)', natureza: 'GUIA', tributacoes: MENOS_MEI }, // D553
+  { nome: 'Guia DIFAL (DARE)', natureza: 'GUIA', tributacoes: MENOS_MEI },
+  { nome: 'DAS-MEI', natureza: 'GUIA', tributacoes: ['MEI'] },
   { nome: 'Parcelamento SEFAZ', natureza: 'GUIA', tributacoes: ['PARCELAMENTO'] },
   { nome: 'Parcelamento PGFN', natureza: 'GUIA', tributacoes: ['PARCELAMENTO'] },
   { nome: 'Parcelamento Simplificado', natureza: 'GUIA', tributacoes: ['PARCELAMENTO'] },
@@ -178,5 +187,22 @@ export type TipoDoPadraoDeNome = Pick<TipoDb, 'id' | 'nome' | 'natureza' | 'ativ
 export function tipoDoPadrao(p: { tipoEntrega: string; tipoCadastrado?: TipoDoPadraoDeNome | null }, competencia: CompetenciaRef): TipoDaEntrega {
   const t = p.tipoCadastrado;
   return t?.ativo && valeNaCompetencia(t, competencia) ? { tipo: t.natureza as TipoEntrega, tipoEntregaId: t.id, tipoNome: t.nome } : { tipo: p.tipoEntrega as TipoEntrega, tipoEntregaId: null, tipoNome: null };
+}
+
+/**
+ * D553 — o tipo que a importação grava nesta rotina. O padrão de nome não sabe a tributação: SN_DAS diz "Guia DAS", e numa empresa
+ * MEI a guia é a "DAS-MEI". Só troca quando a tributação tem uma guia com o nome da rotina; senão, vale o padrão.
+ */
+export async function tipoDaImportacao(p: Parameters<typeof tipoDoPadrao>[0], rotinaId: string): Promise<TipoDaEntrega> {
+  const rotina = await prisma.rotinaCompetencia.findUniqueOrThrow({
+    where: { id: rotinaId },
+    select: { competencia: { select: { ano: true, mes: true } }, tipoRotina: { select: { codigo: true, nome: true } }, empresa: { select: { regime: true } } },
+  });
+  const doPadrao = tipoDoPadrao(p, rotina.competencia);
+  if (doPadrao.tipo !== 'GUIA' || !doPadrao.tipoEntregaId) return doPadrao;
+  const oferecidos = tiposOferecidos(await listarTiposEntrega(), tributacaoDaRotina({ codigoRotina: rotina.tipoRotina.codigo, regime: rotina.empresa.regime }), rotina.competencia);
+  if (oferecidos.some((t) => t.id === doPadrao.tipoEntregaId)) return doPadrao;
+  const daTributacao = sugerirTipoEntrega(oferecidos, rotina.tipoRotina.nome);
+  return daTributacao && !ehTipoGeral(daTributacao) ? { tipo: daTributacao.natureza, tipoEntregaId: daTributacao.id, tipoNome: daTributacao.nome } : doPadrao;
 }
 

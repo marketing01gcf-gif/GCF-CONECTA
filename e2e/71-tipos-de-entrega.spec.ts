@@ -17,7 +17,8 @@ interface Linha {
 }
 
 const GERAIS = ['Guia', 'Outro documento'];
-const LUCRO = ['Guia ICMS', 'Guia PIS', 'Guia COFINS', 'Guia IRPJ', 'Guia CSLL', ...GERAIS];
+const ISS_E_DIFAL = ['Guia ISS (DAM)', 'Guia DIFAL (DARE)']; // D553
+const LUCRO = ['Guia ICMS', 'Guia PIS', 'Guia COFINS', 'Guia IRPJ', 'Guia CSLL', ...ISS_E_DIFAL, ...GERAIS];
 const PARCELAMENTOS = ['SEFAZ', 'PGFN', 'Simplificado', 'Simples Nacional', 'ISS', 'RELP'].map((x) => `Parcelamento ${x}`).concat('Extrato do parcelamento', 'Termo do parcelamento');
 const SEM_ESCOLHA = '— Escolha o tipo —';
 
@@ -54,7 +55,7 @@ test.describe.serial('Documentos que a equipe envia, por tributação', () => {
     await page.getByTestId('menu-principal').getByRole('link', { name: 'Tipos de entrega' }).click();
     await esperarTela(page);
     const linhas = page.getByTestId('tipo-entrega');
-    await expect(linhas).toHaveCount(21);
+    await expect(linhas).toHaveCount(24);
     await print(page, '476-tipos-de-entrega');
     const filtro = page.getByLabel('Tributação', { exact: true });
     await filtro.selectOption('PARCELAMENTO');
@@ -105,9 +106,9 @@ test.describe.serial('Documentos que a equipe envia, por tributação', () => {
     test.setTimeout(90_000);
     await entrar(page, ANA);
     const casos = [
-      { rotina: rotinas.das, escolhido: 'Guia DAS', lista: ['Guia DAS', 'Recibo', 'Comprovante de declaração', 'Extrato', ...GERAIS], imagem: '478-publicar-simples-nacional' },
+      { rotina: rotinas.das, escolhido: 'Guia DAS', lista: ['Guia DAS', 'Recibo', 'Comprovante de declaração', 'Extrato', ...ISS_E_DIFAL, ...GERAIS], imagem: '478-publicar-simples-nacional' },
       { rotina: rotinas.icms, escolhido: 'Guia ICMS', lista: LUCRO, imagem: '479-publicar-lucro-presumido' },
-      { rotina: rotinas.iss, escolhido: 'Guia', lista: LUCRO },
+      { rotina: rotinas.iss, escolhido: 'Guia ISS (DAM)', lista: LUCRO },
       { rotina: rotinas.pgfn, escolhido: 'Parcelamento PGFN', lista: PARCELAMENTOS },
       { rotina: rotinas.receita, escolhido: SEM_ESCOLHA, lista: [SEM_ESCOLHA, ...PARCELAMENTOS] },
     ];

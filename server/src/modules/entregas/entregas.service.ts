@@ -4,6 +4,7 @@ import { prisma, type Tx } from '../../lib/prisma';
 import { AppError, erro } from '../../lib/erros';
 import { formatarData } from '../../lib/datas';
 import { ROTULO_TIPO_ENTREGA, rotuloCompetencia, type TipoEntrega } from '../../../../shared/dominio';
+import { nomeTipoEntrega } from '../../../../shared/tiposEntrega';
 import { auditar, dadosDaRequisicao } from '../auditoria/auditoria.service';
 import { gravarArquivo } from '../arquivos/arquivos.service';
 import { storage } from '../arquivos/storage.service';
@@ -227,7 +228,7 @@ async function publicarEntregaSemTrava(req: Request, rotinaId: string, pedido: D
   emitir('entrega.publicada', { entregaId: entrega.id, rotinaId: rc.id, empresaId: rc.empresaId, tipo: dados.tipo, valorCentavos: dados.valorCentavos ?? null });
   for (const e of juntos) emitirDisponibilizada(e, rc.id);
   // D528 — o cliente não vê guia vencida (D520): avisá-lo levaria a uma página sem ela
-  await notificarDisponibilizacao(rc, [...(saiVencida ? [] : [{ id: entrega.id, tipo: dados.tipo, titulo: dados.titulo, vencimento: dados.vencimento ?? null }]), ...juntos]);
+  await notificarDisponibilizacao(rc, [...(saiVencida ? [] : [entrega]), ...juntos]);
   return entrega;
 }
 
@@ -254,10 +255,20 @@ async function levarParaDisponivel(tx: Tx, rotinaId: string, usuarioId: string |
   }
 }
 
+/** D553 — o que chegou, do jeito que o aviso diz: "Guia DAS", "Guia DAS e Extrato", "Guia DAS e mais 3 documentos". A guia vem primeiro. */
+function nomesDoAviso(entregas: { tipo: string; tipoNome: string | null }[]): string {
+  const [primeiro, ...outros] = [...entregas]
+    .sort((a, b) => Number(b.tipo === 'GUIA') - Number(a.tipo === 'GUIA'))
+    .map((e) => (e.tipo === 'OUTRO' && (!e.tipoNome || e.tipoNome === 'Outro documento') ? 'Documento' : nomeTipoEntrega(e)));
+  if (outros.length === 0) return primeiro;
+  if (outros.length === 1 && outros[0] !== primeiro) return `${primeiro} e ${outros[0]}`;
+  return `${primeiro} e mais ${outros.length} documento${outros.length === 1 ? '' : 's'}`;
+}
+
 /** Notifica o cliente (um aviso por rotina) e marca as entregas como notificadas. */
 async function notificarDisponibilizacao(
   rc: { id: string; empresaId: string; tipoRotina: { nome: string }; rotinaEmpresa: { descricao: string | null }; competencia: { ano: number; mes: number }; empresa: { razaoSocial: string } },
-  entregas: { id: string; tipo: string; titulo: string; vencimento: Date | null }[],
+  entregas: { id: string; tipo: string; tipoNome: string | null; titulo: string; vencimento: Date | null }[],
 ) {
   const destinatarios = await usuariosClienteComCapacidade(rc.empresaId, 'entrega.visualizar');
   if (destinatarios.length === 0 || entregas.length === 0) return;
@@ -266,9 +277,11 @@ async function notificarDisponibilizacao(
   const comVencimento = entregas.filter((e) => e.vencimento);
   const venc = comVencimento.length === 1 ? ` Vencimento: ${formatarData(comVencimento[0].vencimento)}.` : '';
   const titulos = entregas.map((e) => e.titulo).join(', ');
+  const deOnde = `${entregas.length === 1 ? 'disponível' : 'disponíveis'} — ${nomeRotina(rc)} ${rotuloCompetencia(rc.competencia)}`;
   await notificar(destinatarios, {
     tipo: 'ENTREGA_DISPONIVEL',
-    titulo: `${entregas.length === 1 ? ROTULO_TIPO_ENTREGA[primeira.tipo as TipoEntrega] : 'Documentos'} disponíve${entregas.length === 1 ? 'l' : 'is'} — ${nomeRotina(rc)} ${rotuloCompetencia(rc.competencia)}`,
+    titulo: `${entregas.length === 1 ? ROTULO_TIPO_ENTREGA[primeira.tipo as TipoEntrega] : 'Documentos'} ${deOnde}`,
+    tituloNoPortal: `${nomesDoAviso(entregas)} ${deOnde}`,
     mensagem: `${titulos} (${rc.empresa.razaoSocial}) ${entregas.length === 1 ? 'está disponível' : 'estão disponíveis'} para download.${venc} Após baixar, confirme o recebimento no portal.`,
     link: `/empresas/${rc.empresaId}/rotinas/${rc.id}`,
     empresaId: rc.empresaId,

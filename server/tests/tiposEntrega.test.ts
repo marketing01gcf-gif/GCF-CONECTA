@@ -63,11 +63,11 @@ describe('Tipos de entrega, por tributação', () => {
   // ─────────── A lista de cada tributação ───────────
 
   it('a lista de partida é a do pedido; "Guia" e "Outro documento" ficam no fim e não entram no parcelamento', async () => {
-    const lucro = ['Guia ICMS', 'Guia PIS', 'Guia COFINS', 'Guia IRPJ', 'Guia CSLL', 'Guia', 'Outro documento'];
+    const lucro = ['Guia ICMS', 'Guia PIS', 'Guia COFINS', 'Guia IRPJ', 'Guia CSLL', 'Guia ISS (DAM)', 'Guia DIFAL (DARE)', 'Guia', 'Outro documento']; // D553
     expect(await nomes('LUCRO_PRESUMIDO')).toEqual(lucro);
     expect(await nomes('LUCRO_REAL')).toEqual(lucro);
-    expect(await nomes('SIMPLES_NACIONAL')).toEqual(['Guia DAS', 'Recibo', 'Comprovante de declaração', 'Extrato', 'Guia', 'Outro documento']);
-    expect(await nomes('MEI')).toEqual(['Guia', 'Outro documento']);
+    expect(await nomes('SIMPLES_NACIONAL')).toEqual(['Guia DAS', 'Recibo', 'Comprovante de declaração', 'Extrato', 'Guia ISS (DAM)', 'Guia DIFAL (DARE)', 'Guia', 'Outro documento']);
+    expect(await nomes('MEI')).toEqual(['DAS-MEI', 'Guia', 'Outro documento']);
     expect(await nomes('PARCELAMENTO')).toEqual(['SEFAZ', 'PGFN', 'Simplificado', 'Simples Nacional', 'ISS', 'RELP'].map((x) => `Parcelamento ${x}`).concat('Extrato do parcelamento', 'Termo do parcelamento')); // D411
   });
 
@@ -80,10 +80,12 @@ describe('Tipos de entrega, por tributação', () => {
     const sugestao = async (t: TributacaoEntrega, rotina: string) => sugerirTipoEntrega(await oferecidos(t), rotina)?.nome ?? null;
     expect(await sugestao('SIMPLES_NACIONAL', 'Simples Nacional / DAS')).toBe('Guia DAS');
     expect(await sugestao('LUCRO_PRESUMIDO', 'ICMS')).toBe('Guia ICMS');
-    expect(await sugestao('LUCRO_PRESUMIDO', 'ISS')).toBe('Guia');
-    expect(await sugestao('LUCRO_REAL', 'DIFAL')).toBe('Guia');
+    for (const t of ['SIMPLES_NACIONAL', 'LUCRO_PRESUMIDO', 'LUCRO_REAL'] as const) {
+      expect(await sugestao(t, 'ISS'), t).toBe('Guia ISS (DAM)');
+      expect(await sugestao(t, 'DIFAL'), t).toBe('Guia DIFAL (DARE)');
+    }
     expect(await sugestao('SIMPLES_NACIONAL', 'Guia mensal')).toBe('Guia');
-    expect(await sugestao('MEI', 'Simples Nacional / DAS')).toBe('Guia');
+    expect(await sugestao('MEI', 'Simples Nacional / DAS')).toBe('DAS-MEI');
     expect(await sugestao('PARCELAMENTO', 'Parcelamento PGFN')).toBe('Parcelamento PGFN');
     expect(await sugestao('PARCELAMENTO', 'Parcelamento Simples Nacional')).toBe('Parcelamento Simples Nacional');
     expect(await sugestao('PARCELAMENTO', 'Parcelamento Receita Federal')).toBeNull();
@@ -94,14 +96,14 @@ describe('Tipos de entrega, por tributação', () => {
 
   it('toda a equipe lê a lista; só o Administrador edita (D533); o cliente não chega nela', async () => {
     const corpo = { nome: 'Guia de teste', natureza: 'GUIA', tributacoes: ['MEI'] };
-    for (const quem of [admin, supervisora, gestora, ana]) expect((await quem.get('/api/interno/tipos-entrega')).body).toHaveLength(21);
+    for (const quem of [admin, supervisora, gestora, ana]) expect((await quem.get('/api/interno/tipos-entrega')).body).toHaveLength(24);
     for (const quem of [supervisora, gestora, ana]) {
       expect((await quem.post('/api/interno/tipos-entrega', corpo)).status).toBe(403);
       expect((await quem.patch(`/api/interno/tipos-entrega/${tipos.Guia}`, { nome: 'Outra' })).status).toBe(403);
     }
     expect((await cliente.get('/api/interno/tipos-entrega')).status).toBe(403);
     expect((await cliente.post('/api/interno/tipos-entrega', corpo)).status).toBe(403);
-    expect(await prisma.tipoDocumentoEntrega.count()).toBe(21);
+    expect(await prisma.tipoDocumentoEntrega.count()).toBe(24);
   });
 
   it('criar e alterar deixa registro de quem fez; nome repetido é recusado, com ou sem acento e maiúscula', async () => {
@@ -109,7 +111,7 @@ describe('Tipos de entrega, por tributação', () => {
     expect(criado.status).toBe(201);
     // Guardado na ordem das tributações, e o tipo novo entra depois dos que já existiam, antes dos gerais
     expect(criado.body).toMatchObject({ nome: 'Guia INSS', natureza: 'GUIA', ativo: true });
-    expect((await nomes('LUCRO_REAL')).slice(4)).toEqual(['Guia CSLL', 'Guia INSS', 'Guia', 'Outro documento']);
+    expect((await nomes('LUCRO_REAL')).slice(4)).toEqual(['Guia CSLL', 'Guia ISS (DAM)', 'Guia DIFAL (DARE)', 'Guia INSS', 'Guia', 'Outro documento']);
     const alterado = await admin.patch(`/api/interno/tipos-entrega/${criado.body.id}`, { tributacoes: ['LUCRO_REAL'] });
     expect(alterado.body).toMatchObject({ nome: 'Guia INSS', tributacoes: ['LUCRO_REAL'] });
     expect(await nomes('LUCRO_PRESUMIDO')).not.toContain('Guia INSS');
@@ -124,6 +126,7 @@ describe('Tipos de entrega, por tributação', () => {
 
   it('nenhuma tributação fica sem tipo para publicar, nem com duas pessoas inativando ao mesmo tempo', async () => {
     const inativar = (quem: ClienteHttp, nome: string) => quem.patch(`/api/interno/tipos-entrega/${tipos[nome]}`, { ativo: false });
+    expect((await inativar(admin, 'DAS-MEI')).status).toBe(200); // o MEI fica só com os gerais
     const juntas = await Promise.all([inativar(admin, 'Guia'), inativar(beatriz, 'Outro documento')]);
     expect(juntas.map((r) => r.status).sort()).toEqual([200, 422]);
     expect(juntas.find((r) => r.status === 422)!.body).toMatchObject({ codigo: 'TRIBUTACAO_SEM_TIPO', erro: expect.stringContaining('MEI') });
@@ -134,7 +137,7 @@ describe('Tipos de entrega, por tributação', () => {
   it('reiniciar o servidor não recria nem desfaz o que foi mudado na tela', async () => {
     await beatriz.patch(`/api/interno/tipos-entrega/${tipos['Guia CSLL']}`, { nome: 'Guia CSLL trimestral', ativo: false });
     await garantirTiposEntregaIniciais();
-    expect(await prisma.tipoDocumentoEntrega.count()).toBe(22);
+    expect(await prisma.tipoDocumentoEntrega.count()).toBe(25);
     expect(await prisma.tipoDocumentoEntrega.findUnique({ where: { id: tipos['Guia CSLL'] } })).toMatchObject({ nome: 'Guia CSLL trimestral', ativo: false });
     expect(await nomes('LUCRO_REAL')).not.toContain('Guia CSLL trimestral');
   });
@@ -233,7 +236,7 @@ describe('Tipos de entrega, por tributação', () => {
   it('a guia importada entra com o tipo do padrão de nome; com o tipo inativo, só com a natureza', async () => {
     const padroes = async () => Object.fromEntries(((await admin.get('/api/interno/padroes-documento')).body as { id: string; prefixo: string; tipoCadastrado: { nome: string } | null }[]).map((p) => [p.prefixo, p]));
     expect(Object.entries(await padroes()).map(([prefixo, p]) => [prefixo, p.tipoCadastrado?.nome ?? null])).toEqual(
-      expect.arrayContaining([['SN_DAS', 'Guia DAS'], ['SN_EXTRATO', 'Extrato'], ['SN_RECIBO', 'Recibo'], ['ICMS_GUIA', 'Guia ICMS'], ['PARC_GUIA', null], ['ISS_GUIA', null], ['DIFAL_GUIA', null]]),
+      expect.arrayContaining([['SN_DAS', 'Guia DAS'], ['SN_EXTRATO', 'Extrato'], ['SN_RECIBO', 'Recibo'], ['ICMS_GUIA', 'Guia ICMS'], ['PARC_GUIA', null], ['ISS_GUIA', 'Guia ISS (DAM)'], ['DIFAL_GUIA', 'Guia DIFAL (DARE)']]),
     );
     const importar = async (valorCentavos: number) => {
       const { cnpj } = empresas.doBruno;
@@ -247,6 +250,10 @@ describe('Tipos de entrega, por tributação', () => {
     await beatriz.patch(`/api/interno/tipos-entrega/${tipos['Guia DAS']}`, { ativo: false });
     expect(await importar(23456)).toMatchObject({ tipo: 'GUIA', tipoEntregaId: null, tipoNome: null, titulo: 'DAS 11/2026' });
     await beatriz.patch(`/api/interno/tipos-entrega/${tipos['Guia DAS']}`, { ativo: true });
+    // D553 — o mesmo SN_DAS numa empresa MEI: a guia dela é a "DAS-MEI"
+    await prisma.empresa.update({ where: { id: empresas.doBruno.id }, data: { regime: 'MEI' } });
+    expect(await importar(34567)).toMatchObject({ tipo: 'GUIA', tipoEntregaId: tipos['DAS-MEI'], tipoNome: 'DAS-MEI', titulo: 'DAS 11/2026' });
+    await prisma.empresa.update({ where: { id: empresas.doBruno.id }, data: { regime: 'SIMPLES_NACIONAL' } });
 
     // O padrão aceita o tipo do cadastro, e a natureza acompanha
     const { SN_DAS } = await padroes();
@@ -299,7 +306,7 @@ describe('Tipos de entrega: primeiro início do servidor', () => {
     expect(await prisma.tipoDocumentoEntrega.count()).toBe(0);
 
     await garantirTiposEntregaIniciais();
-    expect(await listarTiposEntrega()).toHaveLength(21);
+    expect(await listarTiposEntrega()).toHaveLength(24);
     const das = await prisma.padraoNomeDocumento.findFirstOrThrow({ where: { prefixo: 'SN_DAS' }, include: { tipoCadastrado: true } });
     expect(das.tipoCadastrado?.nome).toBe('Guia DAS');
   });

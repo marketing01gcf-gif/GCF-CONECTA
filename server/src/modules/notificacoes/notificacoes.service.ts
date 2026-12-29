@@ -10,6 +10,8 @@ import { calcularAcessosExternos, capacidadesInternas } from '../acesso/acesso.s
 export interface NovaNotificacao {
   tipo: TipoNotificacao;
   titulo: string;
+  /** D553 — título só dentro do portal (sino e Notificações); o e-mail continua com `titulo` */
+  tituloNoPortal?: string;
   mensagem: string;
   link?: string | null;
   empresaId?: string | null;
@@ -66,13 +68,13 @@ export async function notificar(usuarioIds: string[], n: NovaNotificacao): Promi
   }
   if (usuarios.length === 0) return;
   const empresa = n.empresaId ? await prisma.empresa.findUnique({ where: { id: n.empresaId }, select: { razaoSocial: true } }) : null;
-  const titulo = empresa && !n.titulo.includes(empresa.razaoSocial) ? `${n.titulo} — ${empresa.razaoSocial}` : n.titulo;
+  const comEmpresa = (t: string) => (empresa && !t.includes(empresa.razaoSocial) ? `${t} — ${empresa.razaoSocial}` : t);
 
   await prisma.notificacao.createMany({
     data: usuarios.map((u) => ({
       usuarioId: u.id,
       tipo: n.tipo,
-      titulo,
+      titulo: comEmpresa(n.tituloNoPortal ?? n.titulo),
       mensagem: n.mensagem,
       link: n.link ?? null,
       empresaId: n.empresaId ?? null,
@@ -83,7 +85,7 @@ export async function notificar(usuarioIds: string[], n: NovaNotificacao): Promi
 
   const canaisAtivos = canais.filter((c) => c.ativo());
   if (canaisAtivos.length === 0) return;
-  const msg: MensagemCanal = { tipo: n.tipo, titulo, mensagem: n.mensagem, link: n.link };
+  const msg: MensagemCanal = { tipo: n.tipo, titulo: comEmpresa(n.titulo), mensagem: n.mensagem, link: n.link };
   // Não bloqueia a requisição: entrega externa é "melhor esforço" e é registrada em log.
   void (async () => {
     for (const u of usuarios) {

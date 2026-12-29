@@ -89,7 +89,7 @@ test.describe.serial('Blocos 1 e 2 — responsabilidade por grupo, evidência e 
     await print(page, '07-cliente7-detalhe-sem-guia');
     await page.goto('/notificacoes');
     await expect(page.getByRole('heading', { name: 'Notificações' })).toBeVisible();
-    await expect(page.getByText(/Guia disponível/)).toHaveCount(0);
+    await expect(page.getByText(/Guia (DAS )?disponível/)).toHaveCount(0);
   });
 
   test('fiscal1: a situação "Pronto para publicar" mostra 3 na carteira; disponibilizar em lote funciona', async ({ page }) => {
@@ -124,7 +124,7 @@ test.describe.serial('Blocos 1 e 2 — responsabilidade por grupo, evidência e 
   test('cliente7: depois de disponibilizar, recebe a notificação; abre, baixa e confirma', async ({ page }) => {
     await entrar(page, 'cliente7@cliente.local');
     await page.goto('/notificacoes');
-    await expect(page.getByText('Guia disponível — Simples Nacional / DAS 11/2026')).toBeVisible();
+    await expect(page.getByText('Guia DAS disponível — Simples Nacional / DAS 11/2026')).toBeVisible();
     await print(page, '11-cliente7-notificacao');
 
     await page.goto('/');

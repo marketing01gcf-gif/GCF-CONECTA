@@ -201,7 +201,7 @@ test.describe.serial('8.8 — guias da automação: aguardando conferência, "J�
     const entrega = page.getByTestId('documento-anexado').filter({ hasText: 'DAS 11/2026' }).first();
     await expect(entrega.getByTestId('rastro-do-cliente')).toContainText('Conferida por Administrador GCF');
     await expect(entrega.getByTestId('rastro-do-cliente')).toContainText('O cliente ainda não viu');
-    await expect(page.getByTestId('documento-da-apuracao').filter({ hasText: 'Guia DAS' }).first()).toContainText('Disponível ao cliente');
+    await expect(page.getByTestId('documento-da-apuracao').filter({ hasText: /Guia DAS|DAS-MEI/ }).first()).toContainText('Disponível ao cliente');
   });
 
   test('cliente: depois da conferência vê a guia e recebe o aviso', async ({ page }) => {
@@ -209,7 +209,7 @@ test.describe.serial('8.8 — guias da automação: aguardando conferência, "J�
     const disp = await page.request.get(`/api/cliente/empresas/${alvos[0].empresa.id}/documentos/disponibilizados?competencia=2026-11`);
     expect(((await disp.json()).entregas as { valorCentavos: number | null }[]).some((e) => e.valorCentavos === alvos[0].valor)).toBe(true);
     await page.goto('/notificacoes');
-    await expect(page.getByText('Guia disponível — Simples Nacional / DAS 11/2026').first()).toBeVisible();
+    await expect(page.getByText(/(Guia DAS|DAS-MEI) disponível — Simples Nacional \/ DAS 11\/2026/).first()).toBeVisible();
     // Documentos, aba "Guias do escritório"
     await page.goto(`/empresas/${alvos[0].empresa.id}/documentos?competencia=2026-11&aba=guias`);
     await expect(page.getByText(alvos[0].rotulo).first()).toBeVisible();
