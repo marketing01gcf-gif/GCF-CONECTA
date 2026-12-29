@@ -59,7 +59,7 @@ test('Supervisora, Empresas: agrupada, os grupos e as empresas de cada um pelo n
   await esperarTela(page);
   const siglas = page.getByTestId('nome-grupo');
   await expect(siglas.nth(1)).toBeVisible();
-  expect((await siglas.allInnerTexts()).slice(0, 3)).toEqual(['G2', 'G10', 'G12']);
+  expect((await numerosDe(siglas)).slice(0, 3)).toEqual([2, 10, 12]);
   await print(page, '603-ordem-empresas-por-grupo');
   await page.getByTestId('agrupar-por-grupo').uncheck();
   await expect(siglas).toHaveCount(0);
