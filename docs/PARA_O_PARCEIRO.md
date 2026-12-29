@@ -1,13 +1,13 @@
 # Para o parceiro: o que mudou e como continuar
 
-Escrito em 28/12/2026. Seu último envio foi em 22/12, com as decisões até a **D526**. Este arquivo conta o que entrou depois, da **D527 à D548**. O texto completo de cada decisão está em [`DECISOES.md`](../DECISOES.md).
+Escrito em 28/12/2026 e atualizado em 29/12. Seu último envio foi em 22/12, com as decisões até a **D526**. Este arquivo conta o que entrou depois, da **D527 à D549**. O texto completo de cada decisão está em [`DECISOES.md`](../DECISOES.md).
 
 ## Aviso para 29/12: evite mexer nestes arquivos
 
 Amanhã, 29/12, o T.I. mexe na janela da empresa da equipe (abas Linha do tempo, Documentos, Pedir ao cliente e Rotina) e acaba com a página completa da rotina. Para não dar conflito, não mexa nestes arquivos nesse dia:
 
 - **Em `web/src/components/`:** `janelaDaEmpresa.tsx`, `checklistEmpresas.tsx`, `dadosDaRotina.tsx`, `documentosDaApuracao.tsx`, `janelasDaRotina.tsx`, `entregas.tsx`, `guiasVencidas.tsx` e `pagamentos.tsx`.
-- **Em `web/src/pages/interno/`:** `RotinaExecucao.tsx` (a página completa), `RotinaNaJanela.tsx`, `MinhaCarteira.tsx` e `documentos/SolicitacoesRotina.tsx`.
+- **Em `web/src/pages/interno/`:** `RotinaExecucao.tsx` (a página completa, que foi apagada na D549), `RotinaNaJanela.tsx`, `MinhaCarteira.tsx` e `documentos/SolicitacoesRotina.tsx`.
 - **Também:** `web/src/App.tsx` (os endereços das telas) e `shared/checklistEmpresa.ts`.
 
 O `documentosDaApuracao.tsx` e o `pagamentos.tsx` também aparecem nas telas do cliente. Se precisar mexer num deles amanhã, combine antes com o T.I.
@@ -67,7 +67,7 @@ Esta é a divisão que vale. O [`DIVISAO.md`](DIVISAO.md) ainda fala em três pe
 - **Git:** tudo por ramo e pull request, um ramo por item. Quem juntar na `main` avisa o outro. Nunca envie direto para a `main`: o `CLAUDE.md` dizia o contrário e foi corrigido em 29/12.
 - **E-mail:** o repositório é público. Use o e-mail anônimo nos commits e deixe marcada, no GitHub, a opção "Keep my email addresses private" (Settings → Emails). Ela também vale para o pull request juntado pelo site.
 
-**Números livres para você:** decisões a partir da **D413**. O último roteiro e2e é o 96, e o último print, o 594.
+**Números livres para você:** decisões a partir da **D413**. O último roteiro e2e é o 97, e o último print, o 601.
 
 ## 3. O que mudou nas suas telas
 
@@ -91,7 +91,7 @@ Mexemos só no necessário. Vale abrir cada uma e conferir.
 
 **Rotas `/api/cliente`:** nenhum campo saiu nem mudou de nome desde o seu último envio.
 
-## 4. Decisões, da D527 à D548
+## 4. Decisões, da D527 à D549
 
 | Decisão | Resumo |
 |---|---|
@@ -117,6 +117,7 @@ Mexemos só no necessário. Vale abrir cada uma e conferir.
 | D546 | O Fiscal faz tudo na janela da empresa, em quatro abas: Linha do tempo, Documentos, Pedir ao cliente e Rotina |
 | D547 | Pedido obrigatório em aberto pede justificativa para marcar o passo, uma vez por pedido |
 | D548 | Pagamento, para a equipe: só "Dar baixa" e "Recusar" |
+| D549 | Uma janela só para a rotina, para a equipe toda; a página completa acabou. O endereço `/interno/rotinas/:id` continua, e abre a janela por cima da tela de trás |
 
 A linha do tempo da empresa, que você fez, é a base da D544. As etapas de dentro da rotina continuam no banco e andam sozinhas.
 
