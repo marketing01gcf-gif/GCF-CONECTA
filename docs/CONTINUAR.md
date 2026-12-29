@@ -16,14 +16,19 @@ Atualizado em 18/12/2026 (críticos da auditoria corrigidos, D345–D357; "Docum
 - **Itens 19 e 20 (D558): pronto.** Um botão só para publicar em cada rotina; a revisão de valor e vencimento abre por dentro dele.
 - **Aba Documentos (D559): pronto.** "X de Y publicados", no lugar de "faltam N".
 - **Testes:** tipos, contraste e 701 testes do servidor sem falha; no navegador, os 17 roteiros ligados aos botões de publicar, 86 cenários, todos passaram. Prints novos: 620 e 621. Numa rodada, com o PC carregado, `tiposPorMes.test.ts` falhou uma vez na limpeza do banco de teste ("FOREIGN KEY constraint failed", em `limparBanco`); não se repetiu em três rodadas do arquivo nem na bateria seguinte do servidor. Se voltar, olhar `server/tests/helpers.ts`.
-- **Falta:** o teste manual do T.I. e ele juntar o pull request.
+- **Na `main`** (pull request 19). **Falta** o teste manual do T.I.
 
 **Plano de 30/12, na ordem do T.I.**
-1. **Bateria completa do navegador** (`npm run e2e`), com tudo o que está na `main` e o ramo acima. Não rodou desde a D557. Falha conhecida: o 64, linha 51, que é do parceiro.
+1. **Bateria completa do navegador** (`npm run e2e`), com tudo o que está na `main`. Não rodou desde a D557. Falha conhecida: o 64, linha 51, que é do parceiro.
 2. **Terminar o que faltou de 29/12:** nada ficou pela metade. Falta o teste manual da D558 e da D559, com a empresa 64 em 12/2026: (a) Fiscal, aba Documentos, em CSLL, "Anexar outro documento", tipo "Outro documento", "Guardar até a guia sair"; (b) Supervisor, na mesma aba, um botão só, "Publicar o documento pronto", que abre a revisão (cancelar); (c) guardar mais um: o botão vira "Publicar os 2 prontos" e abre a lista, com "Revisar" em cada um; (d) a aba diz "X de Y publicados", e guardar não aumenta o X.
-3. **Os 7 pontos do Supervisor** (2 a 8 da lista abaixo). O T.I. decide item por item antes de programar.
-4. **Se der tempo:** o **14** (pedido único do mesmo documento, só a parte da equipe) e as **duas datas** (0b da "Fila do Fiscal"). No 14 e nas duas datas, dizer ao T.I. o que mudaria na tela do cliente.
-5. **À tarde:** preparar o sistema para **vários setores** e começar o **2º setor**. Precisa antes: o levantamento do setor (rotinas, prazos, documentos, quem trabalha). Hoje o sistema não separa por setor: as rotinas e as carteiras são só do Fiscal. Mostrar a proposta ao T.I. antes de mexer no banco; migration só aditiva, e uma pessoa por vez.
+3. **Item rápido: esconder o MEI** (T.I., 29/12: o GCF não atende MEI). Tirar a opção do cadastro de empresa e dos filtros de tributação, sem apagar nada do banco.
+   - **Onde aparece:** cadastro e filtros em `Empresas.tsx`; filtros em `FilaDocumentos.tsx`, `Painel.tsx`, `Competencias.tsx` e `ConfigRotinas.tsx` (todos em `web/src/pages/interno/`).
+   - **Caminho sugerido:** uma lista só para as telas em `shared/dominio.ts`, sem o MEI (por exemplo, `REGIMES_ATENDIDOS`). **Não tirar o MEI de `REGIMES`:** o servidor, os nomes, a linha do tempo e os tipos "para todas as tributações" (`ehTipoGeral`) usam a lista inteira. Se um dia houver empresa MEI, a edição dela continua mostrando a tributação atual.
+   - **Roteiros que citam o MEI:** 14, 23, 35, 65, 69 e 71.
+   - **Perguntar ao T.I.:** esconder também em Tipos de entrega (a "DAS-MEI" e a caixa "MEI")? E a importação deve recusar MEI? Hoje ela aceita, e a planilha poderia criar uma empresa MEI.
+4. **Os 7 pontos do Supervisor** (2 a 8 da lista abaixo). O T.I. decide item por item antes de programar.
+5. **Se der tempo:** o **14** (pedido único do mesmo documento, só a parte da equipe) e as **duas datas** (0b da "Fila do Fiscal"). No 14 e nas duas datas, dizer ao T.I. o que mudaria na tela do cliente.
+6. **À tarde:** preparar o sistema para **vários setores** e começar o **2º setor**. Precisa antes: o levantamento do setor (rotinas, prazos, documentos, quem trabalha). Hoje o sistema não separa por setor: as rotinas e as carteiras são só do Fiscal. Mostrar a proposta ao T.I. antes de mexer no banco; migration só aditiva, e uma pessoa por vez.
 
 Do dia 30, pelo cronograma, também a demonstração interna com API. Seguem para depois: a revisão do Gestor, o teste completo de envio e download por perfil e, no fim do Fiscal, o 11 (calendário e "Agrupar por grupo").
 
@@ -34,7 +39,7 @@ Do dia 30, pelo cronograma, também a demonstração interna com API. Seguem par
 4. **Git:** nome "Equipe GCF" e o e-mail anônimo, só nesta pasta: `git config user.name "Equipe GCF"` e `git config user.email autor@gcf.local`. Conferir com `git log --format=%ae origin/main..HEAD` antes de enviar.
 5. **O que não vai junto:** a conversa e a memória do Claude Code. O que vale está no `CLAUDE.md`, em `DECISOES.md` e aqui. Ao voltar, levar de volta o `dev.db` e a `storage/`, se mudaram.
 
-**MEI (levantado em 29/12, só leitura):** nenhuma empresa importada está como MEI. A regra existe: o MEI usa a rotina do DAS do Simples (abre dia 5, prazo interno dia 15, vence dia 20 e passa para o dia útil seguinte), o cliente recebe só a "DAS-MEI", e a linha do tempo tem 3 passos. A decidir com o T.I.: hoje o DAS pede ao cliente extratos bancários (obrigatório) e relatório de faturamento (opcional), e o MEI herdaria os dois.
+**MEI (levantado em 29/12, só leitura):** nenhuma empresa importada está como MEI, e o GCF não atende MEI (T.I., 29/12). A regra fica no sistema, sem uso: a rotina é a do DAS do Simples, o cliente recebe só a "DAS-MEI", e a linha do tempo tem 3 passos. Se um dia for usado, rever os pedidos ao cliente: o MEI herdaria os do Simples (extratos bancários, obrigatório, e relatório de faturamento, opcional).
 
 **Testes da D607 (29/12):** tipos, contraste e 699 testes do servidor sem falha. Na bateria completa do navegador, 480 de 482 cenários passaram. O 48 esperava a barra antiga do Administrador: corrigido. O 64 falha também na `main` e é do parceiro. Prints novos: 611 a 615.
 
