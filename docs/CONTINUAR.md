@@ -8,26 +8,37 @@ Atualizado em 18/12/2026 (críticos da auditoria corrigidos, D345–D357; "Docum
 
 ## 0. Ponto de parada (29/12/2026)
 
-**Já na `main`:** a regra do git, a janela única da rotina (D549) e a ordem das empresas (D550). "Conferida por <nome>" na linha da guia fica (T.I., 29/12).
+**Parada de 29/12, às 17h30. Em 30/12 o trabalho continua no PC do parceiro:** ler antes "Para continuar em outro PC", logo abaixo.
 
-**No GitHub, com o "ok" do T.I. no teste dos 10 passos de 29/12, à espera de ele juntar, um ramo em cima do outro, nesta ordem:**
+**Já na `main` (T.I., 29/12, pull requests 14 a 18):** a regra do git, a janela única (D549), a ordem das empresas (D550) e os oito ramos seguintes: "Sair" (D551), item 23 (D552), item 17 (D553), item 15 (D554), item 16 (D555), aviso ao Supervisor (D556), menu do Administrador (D607) e justificativas prontas (item 13, D557). As frases da D557, menos as do pedido do cliente em aberto, são sugestão: o T.I. revisa; mudar uma frase é mexer só em `shared/motivos.ts`. A D553 tem migration, só de dados (`npx prisma migrate deploy`). **Avisar o parceiro:** a `main` andou, a D553 tem migration e a D551 mexe no login.
 
-| Ordem | Ramo | O quê |
-|---|---|---|
-| 1 | `comum/sair-sem-aviso-falso` | "Sair" com a tela ainda carregando não cai mais no login do cliente (D551). **Login é parte comum: avisar o parceiro** |
-| 2 | `fiscal/pedir-ao-cliente-em-tudo` | Item 23: "Pedir ao cliente" em todas as telas da equipe (D552) |
-| 3 | `fiscal/nomes-das-guias` | Item 17: "Guia ISS (DAM)", "Guia DIFAL (DARE)", "DAS-MEI" e o tipo no aviso do sino (D553). **Tem migration**, só de dados: `npx prisma migrate deploy` |
-| 4 | `fiscal/faltam-n-obrigatorios` | Item 15: "Faltam N obrigatórios (e N opcionais)", só na parte da equipe (D554) |
-| 5 | `fiscal/etapas-por-tipo-de-rotina` | Item 16: ISS sem "Verificar DIFAL" e Parcelamento só com o envio dos arquivos (D555) |
-| 6 | `gestao/aviso-empresa-sem-fiscal` | Empresa sem fiscal: o que o cliente envia avisa o Supervisor no sininho (D556) |
+**Ramo de 29/12, à tarde: `fiscal/botoes-de-publicar`**, a partir da `main`, sem migration. Só telas da equipe; servidor e telas do cliente não mudaram.
+- **Itens 19 e 20 (D558): pronto.** Um botão só para publicar em cada rotina; a revisão de valor e vencimento abre por dentro dele.
+- **Aba Documentos (D559): pronto.** "X de Y publicados", no lugar de "faltam N".
+- **Testes:** tipos, contraste e 701 testes do servidor sem falha; no navegador, os 17 roteiros ligados aos botões de publicar, 86 cenários, todos passaram. Prints novos: 620 e 621. Numa rodada, com o PC carregado, `tiposPorMes.test.ts` falhou uma vez na limpeza do banco de teste ("FOREIGN KEY constraint failed", em `limparBanco`); não se repetiu em três rodadas do arquivo nem na bateria seguinte do servidor. Se voltar, olhar `server/tests/helpers.ts`.
+- **Falta:** o teste manual do T.I. e ele juntar o pull request.
 
-**No GitHub, com o "ok" do T.I. em 29/12, à espera de ele juntar depois dos seis (7º):** `gestao/menu-do-administrador` (D607), em cima do ramo 6. O menu do Administrador fica com o cadastro e o que é técnico, ele entra por Empresas, e a ficha da empresa ganha "Abrir a janela do mês", para emergência. Sem migration, e nada muda para o cliente, o Fiscal, o Supervisor e o Gestor.
+**Plano de 30/12, na ordem do T.I.**
+1. **Bateria completa do navegador** (`npm run e2e`), com tudo o que está na `main` e o ramo acima. Não rodou desde a D557. Falha conhecida: o 64, linha 51, que é do parceiro.
+2. **Terminar o que faltou de 29/12:** nada ficou pela metade. Falta o teste manual da D558 e da D559, com a empresa 64 em 12/2026: (a) Fiscal, aba Documentos, em CSLL, "Anexar outro documento", tipo "Outro documento", "Guardar até a guia sair"; (b) Supervisor, na mesma aba, um botão só, "Publicar o documento pronto", que abre a revisão (cancelar); (c) guardar mais um: o botão vira "Publicar os 2 prontos" e abre a lista, com "Revisar" em cada um; (d) a aba diz "X de Y publicados", e guardar não aumenta o X.
+3. **Os 7 pontos do Supervisor** (2 a 8 da lista abaixo). O T.I. decide item por item antes de programar.
+4. **Se der tempo:** o **14** (pedido único do mesmo documento, só a parte da equipe) e as **duas datas** (0b da "Fila do Fiscal"). No 14 e nas duas datas, dizer ao T.I. o que mudaria na tela do cliente.
+5. **À tarde:** preparar o sistema para **vários setores** e começar o **2º setor**. Precisa antes: o levantamento do setor (rotinas, prazos, documentos, quem trabalha). Hoje o sistema não separa por setor: as rotinas e as carteiras são só do Fiscal. Mostrar a proposta ao T.I. antes de mexer no banco; migration só aditiva, e uma pessoa por vez.
+
+Do dia 30, pelo cronograma, também a demonstração interna com API. Seguem para depois: a revisão do Gestor, o teste completo de envio e download por perfil e, no fim do Fiscal, o 11 (calendário e "Agrupar por grupo").
+
+**Para continuar em outro PC**
+1. **Usar uma pasta nova**, com uma cópia nova do GitHub (`git clone`). Não trabalhar na pasta do parceiro nem trocar o banco dele: pode haver trabalho dele ainda não enviado. O portal de uma pasta e o da outra usam as mesmas portas (3000 e 5173): fechar um antes de abrir o outro.
+2. **Levar do PC antigo, por pen drive**, com o portal fechado: `prisma/dev.db`, a pasta `storage/` (os arquivos enviados; sem ela os documentos aparecem na lista mas não abrem) e o `.env`. Têm dado real de cliente ou segredo: nunca por e-mail, nuvem ou GitHub. O arquivo com os acessos de teste fica em `backups-empresas-reais/`, também fora do git.
+3. **Na pasta nova:** `npm ci`, `npx prisma generate`, `npx prisma migrate deploy` e `npm run dev`.
+4. **Git:** nome "Equipe GCF" e o e-mail anônimo, só nesta pasta: `git config user.name "Equipe GCF"` e `git config user.email autor@gcf.local`. Conferir com `git log --format=%ae origin/main..HEAD` antes de enviar.
+5. **O que não vai junto:** a conversa e a memória do Claude Code. O que vale está no `CLAUDE.md`, em `DECISOES.md` e aqui. Ao voltar, levar de volta o `dev.db` e a `storage/`, se mudaram.
+
+**MEI (levantado em 29/12, só leitura):** nenhuma empresa importada está como MEI. A regra existe: o MEI usa a rotina do DAS do Simples (abre dia 5, prazo interno dia 15, vence dia 20 e passa para o dia útil seguinte), o cliente recebe só a "DAS-MEI", e a linha do tempo tem 3 passos. A decidir com o T.I.: hoje o DAS pede ao cliente extratos bancários (obrigatório) e relatório de faturamento (opcional), e o MEI herdaria os dois.
 
 **Testes da D607 (29/12):** tipos, contraste e 699 testes do servidor sem falha. Na bateria completa do navegador, 480 de 482 cenários passaram. O 48 esperava a barra antiga do Administrador: corrigido. O 64 falha também na `main` e é do parceiro. Prints novos: 611 a 615.
 
-**No GitHub, com o mesmo "ok", o último a juntar (8º):** `fiscal/justificativas-prontas` (item 13, D557), em cima do ramo do menu do Administrador. Sem migration, e nenhuma tela do cliente mudou. As frases de cada janela, menos as do pedido do cliente em aberto, foram sugeridas na programação: o T.I. revisa. Mudar uma frase é mexer só em `shared/motivos.ts`.
-
-**Testes da D557 (29/12):** tipos, contraste, 701 testes do servidor e pacote de publicação sem falha. No navegador rodaram os 21 roteiros que passam por uma janela com motivo ou pelo menu do Administrador, e todos passaram; três só na repetição (o 91 escrevia no campo antigo e foi corrigido; o 03 e o 13 dependem do 01, que tinha rodado em outra cópia). A bateria completa não foi repetida depois deste item: rodar antes do próximo lote. Prints novos: 616 a 619.
+**Testes da D557 (29/12):** tipos, contraste, 701 testes do servidor e pacote de publicação sem falha. No navegador rodaram os 21 roteiros que passam por uma janela com motivo ou pelo menu do Administrador, e todos passaram; três só na repetição (o 91 escrevia no campo antigo e foi corrigido; o 03 e o 13 dependem do 01, que tinha rodado em outra cópia). A bateria completa não foi repetida depois deste item. Prints novos: 616 a 619.
 
 **No `dev.db` deste PC (29/12, backup em `backups-antes-parcelamento-29-12/`):** a migration do item 17 foi aplicada, e a empresa 34 ganhou o Parcelamento PGFN, com a rotina de 12/2026 aberta sem o DAS, para a linha do tempo mostrar um passo só. O DAS dela em 12/2026 é criado quando a competência for aberta de novo; aí voltam todos os passos.
 
@@ -38,10 +49,6 @@ Atualizado em 18/12/2026 (críticos da auditoria corrigidos, D345–D357; "Docum
 **Item 15, o que mudaria na tela do cliente (é do parceiro; não foi feito):** a rotina já conta só os obrigatórios. O aviso do Início ("Você tem 3 documentos para enviar") junta obrigatórios e opcionais; passaria a dizer "Você tem 2 documentos para enviar (e 1 opcional)".
 
 **Para a demonstração com API do dia 30:** o `dev.db` deste PC é mais antigo que alguns padrões de nome de arquivo (extrato e termo do parcelamento, declaração do Simples, e guias de PIS/Cofins, IRPJ, CSLL, CBS e IBS): a importação automática pelo nome não os reconhece aqui. O banco novo, do dia 05, já nasce com todos.
-
-**Para 30/12, na ordem do T.I. (29/12, à tarde):** **19 e 20** (um "Anexar" por documento e um botão só para publicar), os **7 pontos do Supervisor** (2 a 8 da lista abaixo) e, se der tempo, o **14** (pedido único) e as **duas datas** (0b). O que é cada um está na "Fila do Fiscal", abaixo.
-
-**Também para 29/12, pelo cronograma:** a revisão do Gestor (a do Administrador é a D607); e o teste completo de envio e download por perfil.
 
 **O que falta no Supervisor (levantado em 29/12, só leitura do código; o T.I. decide item por item):**
 
@@ -87,7 +94,6 @@ Atualizado em 18/12/2026 (críticos da auditoria corrigidos, D345–D357; "Docum
 1. Celular do Fiscal: o botão "Publicar para o cliente" quebra em duas linhas na janela de anexar.
 2. Aba Rotina no celular: "Recado ao cliente e observação interna" ocupa duas linhas; dá para encurtar.
 3. Ficha da empresa no celular (360 px): o título "Preferência de recebimento" quebra em quatro linhas.
-4. Aba "Documentos (faltam 2)": o número é de todas as rotinas do mês, e isso não fica claro. Dizer quais faltam, ou "1 de 3 publicados".
 
 **Teste do T.I. em 28/12, na empresa 64 (11/2026):** ok nas 4 abas, na aba Rotina, na linha do tempo sem "Desfazer", no pedido obrigatório, no envio do cliente, no aceite pela Análise e no passo dos arquivos bloqueado com o motivo. **Um erro:** com pedido obrigatório em aberto e a guia já publicada, o "Feito" não pediu justificativa. **Corrigido, D547, ramo `fiscal/justificativa-pedido-aberto`, em cima do ramo 8, sem migration, só neste PC** (vitest 674; roteiros e2e 03, 70, 74, 75, 77, 79, 80, 87, 88, 89, 92 e 94 a 96, 50 cenários). Na ordem de juntar, é o ramo 9.
 
