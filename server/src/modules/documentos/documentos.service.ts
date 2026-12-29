@@ -9,7 +9,7 @@ import { auditar } from '../auditoria/auditoria.service';
 import { arquivoPublico, gravarArquivo } from '../arquivos/arquivos.service';
 import { storage } from '../arquivos/storage.service';
 import type { ArquivoValidado } from '../arquivos/upload';
-import { notificar, usuariosClienteComCapacidade } from '../notificacoes/notificacoes.service';
+import { avisarEquipeDaRotina, notificar, usuariosClienteComCapacidade } from '../notificacoes/notificacoes.service';
 import { transicionar } from '../rotinas/rotinaStatus.service';
 import { exigirOperacao } from '../rotinas/execucao.service';
 import { filtroCarteiraRotina } from '../rotinas/painel.service';
@@ -245,7 +245,7 @@ async function enviarParaSolicitacaoSemTrava(
     });
 
   emitir('documento.enviado', { solicitacaoId: sol.id, arquivoId: salvo.id, empresaId, rotinaId: sol.rotinaCompetenciaId, avulso: false });
-  await notificar([rc.responsavelId, rc.empresa.responsavelFiscalId].filter((x): x is string => !!x), {
+  await avisarEquipeDaRotina(rc, {
     tipo: 'ARQUIVO_RECEBIDO',
     titulo: `Novo documento — ${rc.empresa.razaoSocial}`,
     mensagem: `${usuario.nome} enviou "${salvo.nomeOriginal}" para ${sol.titulo} (${nomeRotina(rc)} ${rotuloCompetencia(rc.competencia)}).`,
@@ -320,7 +320,7 @@ async function enviarAvulsoSemTrava(
       throw e;
     });
   emitir('documento.enviado', { solicitacaoId: salvo.solicitacaoId!, arquivoId: salvo.id, empresaId, rotinaId: rc.id, avulso: true });
-  await notificar([rc.responsavelId, rc.empresa.responsavelFiscalId].filter((x): x is string => !!x), {
+  await avisarEquipeDaRotina(rc, {
     tipo: 'ARQUIVO_RECEBIDO',
     titulo: `Documento avulso — ${rc.empresa.razaoSocial}`,
     mensagem: `${usuario.nome} enviou "${salvo.nomeOriginal}" (${descricao}) para ${nomeRotina(rc)} ${rotuloCompetencia(rc.competencia)}.`,

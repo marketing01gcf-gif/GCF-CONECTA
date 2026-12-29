@@ -9,7 +9,7 @@ import { auditar, dadosDaRequisicao } from '../auditoria/auditoria.service';
 import { gravarArquivo } from '../arquivos/arquivos.service';
 import { storage } from '../arquivos/storage.service';
 import type { ArquivoValidado } from '../arquivos/upload';
-import { notificar, usuariosClienteComCapacidade } from '../notificacoes/notificacoes.service';
+import { avisarEquipeDaRotina, notificar, usuariosClienteComCapacidade } from '../notificacoes/notificacoes.service';
 import { transicionar } from '../rotinas/rotinaStatus.service';
 import { carregarRotinaInterna, exigirOperacao } from '../rotinas/execucao.service';
 import { recalcularEvidencia } from '../evidencia/evidencia.service';
@@ -522,15 +522,14 @@ export async function confirmarRecebimento(req: Request, empresaId: string, roti
   return { jaConfirmada: false };
 }
 
-/** Rotina com recebimento confirmado: evento e aviso ao responsável da rotina e ao responsável fiscal da empresa. */
+/** Rotina com recebimento confirmado: evento e aviso à equipe. */
 async function avisarEquipeRecebimento(rotinaId: string, empresaId: string, usuario: { id: string; nome: string }) {
   const rc = await prisma.rotinaCompetencia.findUniqueOrThrow({
     where: { id: rotinaId },
     include: { tipoRotina: { select: { nome: true } }, rotinaEmpresa: { select: { descricao: true } }, competencia: true, empresa: { select: { razaoSocial: true, responsavelFiscalId: true } } },
   });
   emitir('entrega.recebimentoConfirmado', { rotinaId: rc.id, empresaId, usuarioId: usuario.id });
-  const equipe = [rc.responsavelId, rc.empresa.responsavelFiscalId].filter((x): x is string => !!x);
-  await notificar(equipe, {
+  await avisarEquipeDaRotina(rc, {
     tipo: 'RECEBIMENTO_CONFIRMADO',
     titulo: `Recebimento confirmado — ${rc.empresa.razaoSocial}`,
     mensagem: `${usuario.nome} confirmou o recebimento de ${nomeRotina(rc)} (${rotuloCompetencia(rc.competencia)}).`,

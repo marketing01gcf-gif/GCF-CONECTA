@@ -7,7 +7,7 @@ import { ROTULO_STATUS_PAGAMENTO, rotuloCompetencia, type StatusPagamento } from
 import { auditar } from '../auditoria/auditoria.service';
 import { gravarArquivo } from '../arquivos/arquivos.service';
 import type { ArquivoValidado } from '../arquivos/upload';
-import { notificar, usuariosClienteComCapacidade } from '../notificacoes/notificacoes.service';
+import { avisarEquipeDaRotina, notificar, usuariosClienteComCapacidade } from '../notificacoes/notificacoes.service';
 import { exigirOperacao, carregarRotinaInterna } from '../rotinas/execucao.service';
 import { filtroCarteiraRotina } from '../rotinas/painel.service';
 import { emitir } from '../../lib/eventos';
@@ -95,7 +95,7 @@ export async function anexarComprovante(req: Request, empresaId: string, entrega
 }
 
 async function avisarComprovante(e: Awaited<ReturnType<typeof guiaDoCliente>>, nome: string) {
-  await notificar(equipeDa(e.rotinaCompetencia), {
+  await avisarEquipeDaRotina(e.rotinaCompetencia, {
     tipo: 'COMPROVANTE_ANEXADO',
     titulo: `Comprovante de pagamento — ${e.rotinaCompetencia.empresa.razaoSocial}`,
     mensagem: `${nome} anexou o comprovante de pagamento de "${e.titulo}" (${nomeRotina(e.rotinaCompetencia)}). Confira e confirme o pagamento.`,
@@ -119,7 +119,7 @@ export async function solicitarNovaGuia(req: Request, empresaId: string, entrega
     return { pedido: await prisma.pedidoCliente.findUniqueOrThrow({ where: { chaveAberta: `NOVA_GUIA:${e.id}` } }), jaExistia: true };
   }
   await auditar({ req, acao: 'pedido.nova_guia', entidade: 'PedidoCliente', entidadeId: pedido.id, empresaId, depois: { entregaId: e.id, titulo: e.titulo, mensagem: pedido.mensagem } });
-  await notificar(equipeDa(e.rotinaCompetencia), {
+  await avisarEquipeDaRotina(e.rotinaCompetencia, {
     tipo: 'PEDIDO_NOVA_GUIA',
     titulo: `Pedido de nova guia — ${e.rotinaCompetencia.empresa.razaoSocial}`,
     mensagem: `${usuario.nome} pediu uma nova guia para "${e.titulo}" (${nomeRotina(e.rotinaCompetencia)}), vencida em ${formatarData(e.vencimento)} sem pagamento.${pedido.mensagem ? `\nMensagem: ${pedido.mensagem}` : ''}`,

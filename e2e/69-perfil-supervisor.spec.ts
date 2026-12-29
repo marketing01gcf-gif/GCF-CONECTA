@@ -1,11 +1,16 @@
+import { PrismaClient } from '@prisma/client';
 import { expect, test } from '@playwright/test';
-import { entrar, print } from './apoio';
+import { calcularDigitosCnpj } from '../shared/cnpj';
+import { apiComo, entrar, print } from './apoio';
 import { SUPERVISORA, api, conferirSemAcesso, esperarTela, rotinasDoPainel, semRolagemLateral, type Metodo } from './apoioPerfis';
 
 /**
  * Perfil do Supervisor do fiscal (D600, D602, D603): o trabalho do Fiscal em TODAS as carteiras, as rotinas das empresas,
- * a Gestão do escritório, a distribuição das empresas (D533) e usuários novos só do perfil Fiscal. Não cadastra empresas nem grupos. Prints 463 a 468.
+ * a Gestão do escritório, a distribuição das empresas (D533) e usuários novos só do perfil Fiscal. Não cadastra empresas nem grupos. Prints 463 a 468 e 610.
  */
+const db = new PrismaClient({ datasources: { db: { url: 'file:./e2e.db' } } });
+test.afterAll(() => db.$disconnect());
+
 test.describe.serial('Perfil do Supervisor do fiscal', () => {
   test('entra na Gestão; o menu tem o trabalho do Fiscal e a Gestão; dos cadastros, só a distribuição', async ({ page }) => {
     await entrar(page, SUPERVISORA);
@@ -102,6 +107,41 @@ test.describe.serial('Perfil do Supervisor do fiscal', () => {
       ['POST', '/api/interno/tipos-entrega', { nome: 'Tentativa', natureza: 'GUIA', tributacoes: ['MEI'] }],
     ];
     for (const [metodo, caminho, corpo] of proibidas) expect(await api(page, metodo, caminho, corpo), `${metodo} ${caminho}`).toBe(403);
+  });
+
+  test('D556 — empresa sem fiscal: o que o cliente envia aparece no sininho do Supervisor, e o aviso leva à Análise', async ({ page }) => {
+    // Uma empresa só deste cenário, sem fiscal, com o cliente da Alfa (removida no fim, com o que foi enviado)
+    const base = '990000030001';
+    const razaoSocial = 'Sem Fiscal do Roteiro 69';
+    const cliente = await db.usuario.findUniqueOrThrow({ where: { email: 'responsavel@alfa.local' } });
+    const competencia = await db.competencia.findFirstOrThrow({ where: { ano: 2026, mes: 11 } });
+    const das = await db.tipoRotina.findUniqueOrThrow({ where: { codigo: 'SIMPLES_DAS' } });
+    const cnpj = base + calcularDigitosCnpj(base);
+    const empresa = await db.empresa.create({ data: { razaoSocial, cnpj, regime: 'SIMPLES_NACIONAL', uf: 'MA', municipio: 'São Luís', busca: razaoSocial.toLowerCase() } });
+    try {
+      await db.vinculoUsuarioEmpresa.create({ data: { usuarioId: cliente.id, empresaId: empresa.id, cnpj, perfil: 'RESPONSAVEL', status: 'APROVADO', origem: 'ESCRITORIO' } });
+      const re = await db.rotinaEmpresa.create({ data: { empresaId: empresa.id, tipoRotinaId: das.id } });
+      const rc = await db.rotinaCompetencia.create({ data: { rotinaEmpresaId: re.id, empresaId: empresa.id, tipoRotinaId: das.id, competenciaId: competencia.id, status: 'EM_ANDAMENTO' } });
+      const doCliente = await apiComo('responsavel@alfa.local');
+      const { csrfToken } = (await (await doCliente.get('/api/auth/csrf')).json()) as { csrfToken: string };
+      const envio = await doCliente.post(`/api/cliente/empresas/${empresa.id}/documentos/avulso`, {
+        headers: { 'x-csrf-token': csrfToken },
+        multipart: { descricao: 'Contrato novo', rotinaCompetenciaId: rc.id, arquivo: { name: 'contrato.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 sintetico do roteiro 69') } },
+      });
+      expect(envio.status(), await envio.text()).toBe(201);
+
+      await entrar(page, SUPERVISORA);
+      await page.getByTestId('sino-notificacoes').click();
+      const aviso = page.getByRole('listitem').filter({ hasText: `Documento avulso — ${razaoSocial}` });
+      await expect(aviso).toContainText('Esta empresa está sem fiscal. Para escolher um, abra "Distribuição".');
+      await print(page, '610-aviso-empresa-sem-fiscal');
+      await aviso.getByText('Documento avulso').click();
+      await expect(page).toHaveURL(/\/interno\/documentos/);
+      await expect(page.getByText(razaoSocial).first()).toBeVisible();
+    } finally {
+      await db.notificacao.deleteMany({ where: { empresaId: empresa.id } });
+      await db.empresa.delete({ where: { id: empresa.id } });
+    }
   });
 
   test('390 px: barra de baixo própria e nenhuma tela com rolagem lateral', async ({ page }) => {

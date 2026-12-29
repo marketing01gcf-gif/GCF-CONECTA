@@ -24,6 +24,8 @@ export interface NovaNotificacao {
   rotinaIds?: string[];
   /** Itens ligados (Entrega ou SolicitacaoDocumento). */
   itensIds?: string[];
+  /** D556 — só no sino e em Notificações, sem e-mail. */
+  soNoPortal?: boolean;
 }
 
 function jsonIds(ids?: string[]): string | null {
@@ -84,7 +86,7 @@ export async function notificar(usuarioIds: string[], n: NovaNotificacao): Promi
   });
 
   const canaisAtivos = canais.filter((c) => c.ativo());
-  if (canaisAtivos.length === 0) return;
+  if (canaisAtivos.length === 0 || n.soNoPortal) return;
   const msg: MensagemCanal = { tipo: n.tipo, titulo: comEmpresa(n.titulo), mensagem: n.mensagem, link: n.link };
   // Não bloqueia a requisição: entrega externa é "melhor esforço" e é registrada em log.
   void (async () => {
@@ -98,6 +100,22 @@ export async function notificar(usuarioIds: string[], n: NovaNotificacao): Promi
       }
     }
   })();
+}
+
+/**
+ * Avisa a equipe do que o cliente fez numa rotina: o responsável por ela e o fiscal da empresa. Empresa sem fiscal ativo (D556): o
+ * aviso vai também para o sino dos Supervisores, que veem todas as carteiras e podem dar a empresa a um fiscal.
+ */
+export async function avisarEquipeDaRotina(rotina: { responsavelId: string | null; empresa: { responsavelFiscalId: string | null } }, n: NovaNotificacao): Promise<void> {
+  const fiscalId = rotina.empresa.responsavelFiscalId;
+  const ids = [rotina.responsavelId, fiscalId].filter((x): x is string => !!x);
+  await notificar(ids, n);
+  if (fiscalId && (await prisma.usuario.count({ where: { id: fiscalId, status: 'ATIVO' } })) > 0) return;
+  const supervisores = await prisma.usuario.findMany({ where: { tipo: 'INTERNO', perfilInterno: 'SUPERVISOR', status: 'ATIVO', id: { notIn: ids } }, select: { id: true } });
+  await notificar(
+    supervisores.map((s) => s.id),
+    { ...n, mensagem: `${n.mensagem}\nEsta empresa está sem fiscal. Para escolher um, abra "Distribuição".`, soNoPortal: true },
+  );
 }
 
 /**
