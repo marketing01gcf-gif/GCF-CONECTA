@@ -3,7 +3,7 @@ import { hoje } from '../../lib/datas';
 
 /**
  * D351 (A-9 da auditoria) — o prazo de envio de documentos QUE VALE PARA O CLIENTE, numa regra só:
- * - vale o prazo do PEDIDO (o que a equipe escolheu em "Pedir documento");
+ * - vale o prazo do PEDIDO (o que a equipe escolheu em "Pedir ao cliente");
  * - pedido sem prazo segue a data da rotina ("Início previsto"), enquanto a rotina ainda espera esse documento;
  * - a rotina mostra o prazo mais próximo entre os obrigatórios que faltam.
  * Usada no Início, na rotina, em Documentos, em Meus envios, no calendário e no lembrete diário: nenhuma tela do

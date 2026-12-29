@@ -388,7 +388,7 @@ Correção dos críticos B-1, GN2, GN3, GN1 e E-21 da auditoria (`docs/AUDITORIA
 
 ## Um prazo só para o cliente (D351)
 
-- O prazo de envio que o cliente vê é o do **pedido** ("Prazo para o cliente", em "Pedir documento"); pedido sem prazo segue a data da rotina. Com vários documentos obrigatórios faltando, a rotina mostra o prazo mais próximo.
+- O prazo de envio que o cliente vê é o do **pedido** ("Prazo para o cliente", em "Pedir ao cliente"); pedido sem prazo segue a data da rotina. Com vários documentos obrigatórios faltando, a rotina mostra o prazo mais próximo.
 - A regra fica só em `server/src/modules/rotinas/prazoCliente.ts` e vale no Início, na rotina, em Documentos, em Meus envios, no calendário e no lembrete diário. Na API do cliente o campo é `prazoEnvio`.
 - **Testes:** `prazoCliente` (vitest); `e2e/59-prazo-cliente.spec.ts` (prints 427 a 429).
 

@@ -204,7 +204,7 @@ test.describe('Perfil do Gestor', () => {
     await esperarTela(page);
     // D549 — a mesma janela da equipe, por cima da Gestão, sem nenhum botão de ação em nenhuma aba
     await emCadaAba(page, async (aba) => {
-      for (const botao of [/Publicar/, /Pedir documento/, /Aceitar/, /complemento/i, 'Resolver', 'Cancelar', 'Salvar', 'Editar datas', 'Trocar responsável', /Conferir/, /Reabrir/, /Feito|Desfazer/, /Dar baixa/]) {
+      for (const botao of [/Publicar/, /Pedir ao cliente/, /Aceitar/, /complemento/i, 'Resolver', 'Cancelar', 'Salvar', 'Editar datas', 'Trocar responsável', /Conferir/, /Reabrir/, /Feito|Desfazer/, /Dar baixa/]) {
         await expect(page.getByTestId('janela-empresa').getByRole('button', { name: botao }), `${aba}: ${botao}`).toHaveCount(0);
       }
       await semGravarEm(page, `rotina, aba ${aba}`, 'dialog');

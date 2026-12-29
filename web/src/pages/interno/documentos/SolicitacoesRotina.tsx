@@ -199,7 +199,7 @@ export function PedirAoCliente({ rotinas }: { rotinas: { id: string; nome: strin
   );
   const soConsulta = !tem('documento.solicitar');
   const listaPrimeiro = soConsulta || pedidos.some((s) => s.status === 'EM_ANALISE');
-  if (!rotinaId) return <EstadoVazio titulo="Nenhuma rotina para pedir documento neste mês" />;
+  if (!rotinaId) return <EstadoVazio titulo="Nenhuma rotina neste mês para pedir ao cliente" />;
   return (
     <div className="space-y-4" data-testid="pedir-ao-cliente">
       {rotinas.length > 1 && (
