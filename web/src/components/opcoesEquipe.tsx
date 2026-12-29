@@ -1,6 +1,14 @@
+import { useQuery } from '@tanstack/react-query';
+import { api } from '../lib/api';
+
 interface Pessoa {
   id: string;
   nome: string;
+}
+
+/** Quem pode responder por uma rotina ou empresa. */
+export function useEquipe() {
+  return useQuery({ queryKey: ['interno', 'equipe'], queryFn: () => api.get<Pessoa[]>('/interno/equipe'), staleTime: 300_000 });
 }
 
 /**

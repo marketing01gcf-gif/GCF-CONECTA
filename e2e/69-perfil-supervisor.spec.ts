@@ -31,7 +31,7 @@ test.describe.serial('Perfil do Supervisor do fiscal', () => {
       const r = linhas.find((l) => l.responsavel?.nome === fiscal)!;
       await page.goto(`/interno/rotinas/${r.id}`);
       await esperarTela(page);
-      await expect(page.getByTestId('rotina-consulta'), fiscal).toHaveCount(0);
+      await expect(page.getByTestId('janela-empresa').getByTestId('checklist-empresa'), fiscal).toBeVisible();
       expect(((await (await page.request.get(`/api/interno/rotinas/${r.id}`)).json()) as { podeOperar: boolean }).podeOperar, fiscal).toBe(true);
     }
   });

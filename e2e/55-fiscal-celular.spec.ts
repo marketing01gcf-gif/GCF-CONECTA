@@ -11,8 +11,6 @@ import { MEDIR } from './apoioCelular';
  * Dados SINTÉTICOS do seed. Prints 409 a 415 (e2e/prints/); os antes e depois de cada tela saem do roteiro 54.
  */
 const FISCAL = 'fiscal1@gcf.local';
-/** D546 — a página completa da rotina é do Supervisor e do Administrador; o Fiscal usa a janela da empresa. */
-const SUPERVISORA = 'supervisor@gcf.local';
 const TELAS_DE_PE = [
   { largura: 360, altura: 780 },
   { largura: 390, altura: 844 },
@@ -111,13 +109,11 @@ test.describe('Fiscal no celular — as regras em todas as telas', () => {
       }
       if (largura === DEITADO.largura) {
         // Deitado: topo e barra de baixo com 48 px, para sobrar tela
-        const supervisora = await abrirNoCelular(browser, largura, altura, SUPERVISORA);
-        await supervisora.goto(`/interno/rotinas/${emAndamento}`);
-        await esperarCarregar(supervisora);
-        expect((await supervisora.locator('.topo-celular').boundingBox())!.height).toBeLessThanOrEqual(49);
-        expect((await supervisora.locator('.barra-inferior').boundingBox())!.height).toBeLessThanOrEqual(49);
-        await printDaTela(supervisora, '413-fiscal-celular-deitado-740');
-        await supervisora.context().close();
+        await page.goto('/interno/minha-carteira');
+        await esperarCarregar(page);
+        expect((await page.locator('.topo-celular').boundingBox())!.height).toBeLessThanOrEqual(49);
+        expect((await page.locator('.barra-inferior').boundingBox())!.height).toBeLessThanOrEqual(49);
+        await printDaTela(page, '413-fiscal-celular-deitado-740');
       }
       await page.context().close();
     });

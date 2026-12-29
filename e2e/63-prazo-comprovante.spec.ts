@@ -109,8 +109,8 @@ test('D356: Gestora — "Comprovantes atrasados" na Gestão, só consulta, com o
   await print(page, '442-gestao-comprovantes-atrasados');
   // Só consulta: na rotina, a Gestora vê o atraso e não tem botão de pagamento
   const [primeira] = operacao.comprovantesAtrasados;
-  await page.goto(`/interno/rotinas/${primeira.id}`);
-  const bloco = page.getByTestId('pagamento-guia').filter({ hasText: 'Comprovante atrasado' }).first();
+  await page.goto(`/interno/rotinas/${primeira.id}?aba=documentos`);
+  const bloco = page.getByTestId('documento-anexado').filter({ hasText: 'Comprovante atrasado' }).first();
   await expect(bloco).toBeVisible();
   await expect(bloco.getByRole('button', { name: /Recusar|Dar baixa|Conferir|Verificar/ })).toHaveCount(0);
 

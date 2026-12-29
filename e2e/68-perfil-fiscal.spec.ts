@@ -14,7 +14,7 @@ test.describe('Perfil do Fiscal', () => {
     const aberta = linhas.find((r) => r.status === 'EM_ANDAMENTO') ?? linhas[0];
     await page.goto(`/interno/rotinas/${aberta.id}`);
     await esperarTela(page);
-    await expect(page.getByTestId('rotina-consulta')).toHaveCount(0);
+    await expect(page.getByTestId('janela-empresa').getByTestId('checklist-empresa')).toBeVisible();
     expect(((await (await page.request.get(`/api/interno/rotinas/${aberta.id}`)).json()) as { podeOperar: boolean }).podeOperar).toBe(true);
     for (const tela of ['/interno/minha-carteira', '/interno/documentos']) {
       await page.goto(tela);

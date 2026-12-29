@@ -7,7 +7,6 @@ import { formatarData, formatarDataHora, hojeIso } from '../lib/formato';
 import type { EntregaCliente, GuiaVencidaCliente } from '../lib/tiposRotinas';
 import { Alerta, Badge, Botao, Campo, CampoTexto, cx, Modal, useToast, type CorBadge, Dica } from './ui';
 import { AcoesArquivo, type ArquivoInfo } from './arquivos';
-import { BaixaDoComprovante, BotaoReenviarGuia } from './guiasVencidas';
 
 /** Pagamento de guias (Bloco 5): componentes do cliente e da equipe. */
 
@@ -316,84 +315,24 @@ export interface PagamentoInterno {
   pedidos: { id: string; status: string; mensagem: string | null; criadoEm: string; solicitadoPor: { nome: string } | null; resposta: string | null; atendidoEm: string | null }[];
 }
 
-/** Painel de pagamento de uma guia na rotina (equipe): dar baixa ou recusar (D548); pedidos de nova guia. */
-export function PagamentoGuiaInterno({ entrega, podeOperar, aoAtualizar }: { entrega: PagamentoInterno; podeOperar: boolean; aoAtualizar: () => void }) {
-  if (entrega.tipo !== 'GUIA' || !entrega.disponibilizadaEm || entrega.canceladaEm) return null;
-  const s = entrega.pagamentoStatus;
-  const reenviar = podeOperar && entrega.controlePagamento && !entrega.substituidaEm && !!entrega.vencida && s === 'NAO_INFORMADO';
-
+/** D549 — na janela da empresa, fechado até clicar: os comprovantes e quem informou, recusou ou deu baixa. */
+export function HistoricoDoPagamento({ entrega: e }: { entrega: Pick<PagamentoInterno, 'controlePagamento' | 'comprovantes' | 'historicoPagamento'> }) {
+  if (!e.controlePagamento || (e.comprovantes.length === 0 && e.historicoPagamento.length === 0)) return null;
   return (
-    <div className="mt-2 rounded-lg border border-borda bg-superficie-elevada/60 p-3 text-sm" data-testid="pagamento-guia">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="rotulo">Pagamento</span>
-        {entrega.substituidaEm ? (
-          <Badge cor="cinza">Substituída em {formatarData(entrega.substituidaEm)}</Badge>
-        ) : !entrega.controlePagamento ? (
-          <span className="text-xs text-texto-secundario">Sem controle de pagamento (guia anterior ao controle).</span>
-        ) : (
-          <>
-            <BadgePagamento status={s} vencida={entrega.vencida} />
-            <PrazoComprovante prazo={entrega.prazoComprovante} atrasado={entrega.comprovanteAtrasado} daEquipe />
-          </>
-        )}
-        {reenviar && <BotaoReenviarGuia rotinaId={entrega.rotinaCompetenciaId} guia={entrega} />}
-      </div>
-      {entrega.controlePagamento && (
-        <dl className="mt-2 grid gap-x-4 gap-y-1 text-xs text-texto-secundario sm:grid-cols-2">
-          {entrega.pagamentoData && (
-            <div>
-              Pago em <strong>{formatarData(entrega.pagamentoData)}</strong>
-              {entrega.pagamentoInformadoPor && ` · informado por ${entrega.pagamentoInformadoPor.nome}`}
-            </div>
-          )}
-          {entrega.pagamentoConferidoEm && (
-            <div>
-              Conferido em {formatarDataHora(entrega.pagamentoConferidoEm)}
-              {entrega.pagamentoConferidoPor && ` por ${entrega.pagamentoConferidoPor.nome}`}
-            </div>
-          )}
-          {entrega.pagamentoConfirmadoEm && (
-            <div>
-              Confirmado em {formatarDataHora(entrega.pagamentoConfirmadoEm)}
-              {entrega.pagamentoConfirmadoPor && ` por ${entrega.pagamentoConfirmadoPor.nome}`}
-            </div>
-          )}
-          {s === 'NAO_INFORMADO' && entrega.pagamentoRecusaMotivo && <div className="text-atencao">Última recusa: {entrega.pagamentoRecusaMotivo}</div>}
-        </dl>
-      )}
-      {entrega.comprovantes.length > 0 && (
-        <div className="mt-2">
-          <ListaComprovantes arquivos={entrega.comprovantes} url={(a) => `/api/interno/arquivos/${a.id}`} />
-        </div>
-      )}
-      {podeOperar && entrega.controlePagamento && !entrega.substituidaEm && (
-        <div className="mt-2 flex flex-wrap gap-2">
-          {/* D348 — a baixa só acontece com o comprovante: informado sem comprovante (dado antigo) espera o cliente anexar */}
-          {s === 'INFORMADO' && (
-            <p className="w-full text-xs text-texto-secundario" data-testid="aguardando-comprovante">
-              Aguardando o comprovante do cliente: a baixa só acontece depois de conferir o comprovante.
-            </p>
-          )}
-          {['INFORMADO', 'COMPROVANTE_ANEXADO', 'CONFERIDO'].includes(s) && <BaixaDoComprovante guia={entrega} semArquivo soRecusar={s === 'INFORMADO'} />}
-        </div>
-      )}
-      <PedidosDeNovaGuia pedidos={entrega.pedidos} podeOperar={podeOperar} aoAtualizar={aoAtualizar} />
-      {entrega.historicoPagamento.length > 0 && (
-        <details className="mt-2 text-xs text-texto-secundario">
-          <summary className="cursor-pointer">Histórico do pagamento ({entrega.historicoPagamento.length})</summary>
-          <ol className="mt-1 space-y-0.5">
-            {entrega.historicoPagamento.map((h) => (
-              <li key={h.id}>
-                {formatarDataHora(h.criadoEm)} — {ROTULO_STATUS_PAGAMENTO[h.para as StatusPagamento] ?? h.para}
-                {h.usuario && ` · ${h.usuario.nome}`}
-                {h.dataPagamento && ` · pago em ${formatarData(h.dataPagamento)}`}
-                {h.motivo && ` · motivo: ${h.motivo}`}
-              </li>
-            ))}
-          </ol>
-        </details>
-      )}
-    </div>
+    <details className="text-xs text-texto-secundario" data-testid="historico-pagamento">
+      <summary className="inline-flex min-h-11 cursor-pointer items-center text-destaque sm:min-h-8">{e.comprovantes.length > 0 ? 'Comprovante e histórico do pagamento' : 'Histórico do pagamento'}</summary>
+      <ListaComprovantes arquivos={e.comprovantes} url={(a) => `/api/interno/arquivos/${a.id}`} />
+      <ol className="mt-1 space-y-0.5 pb-1">
+        {e.historicoPagamento.map((h) => (
+          <li key={h.id}>
+            {formatarDataHora(h.criadoEm)}: {ROTULO_STATUS_PAGAMENTO[h.para as StatusPagamento] ?? h.para}
+            {h.usuario && ` · ${h.usuario.nome}`}
+            {h.dataPagamento && ` · pago em ${formatarData(h.dataPagamento)}`}
+            {h.motivo && ` · motivo: ${h.motivo}`}
+          </li>
+        ))}
+      </ol>
+    </details>
   );
 }
 

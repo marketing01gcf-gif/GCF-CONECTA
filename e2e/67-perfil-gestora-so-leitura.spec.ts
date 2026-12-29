@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { abrirVerMais, entrar, print } from './apoio';
-import { GESTORA, api, conferirSemAcesso, esperarTela, rotinasDoPainel, semBotoesQueGravam, semRolagemLateral, type Metodo } from './apoioPerfis';
+import { GESTORA, api, conferirSemAcesso, emCadaAba, esperarTela, rotinasDoPainel, semBotoesQueGravam, semRolagemLateral, type Metodo } from './apoioPerfis';
 
 /**
  * Perfil da Gestora (D601): SÓ LEITURA em tudo. Nenhum botão que grave em nenhuma tela, aba ou janela dela, e 403 na API
@@ -51,15 +51,15 @@ test.describe('Perfil da Gestora — só leitura', () => {
     await print(page, '460-perfil-gestora-usuario-so-consulta');
   });
 
-  test('rotina aberta, com o histórico: nada para operar', async ({ page }) => {
+  test('rotina aberta, nas quatro abas da janela: nada para operar', async ({ page }) => {
     await entrar(page, GESTORA);
     const rotina = (await rotinasDoPainel(page)).find((r) => r.status !== 'DISPONIVEL')!;
     await page.goto(`/interno/rotinas/${rotina.id}`);
     await esperarTela(page);
-    await expect(page.getByTestId('rotina-consulta')).toContainText('Para consulta');
-    await abrirVerMais(page, 'rotina-historico');
-    await semBotoesQueGravam(page, 'rotina');
-    await expect(page.getByRole('main').locator('textarea, input[type=file]')).toHaveCount(0);
+    await emCadaAba(page, async (aba) => {
+      await semBotoesQueGravam(page, `rotina, aba ${aba}`, 'dialog');
+      await expect(page.getByTestId('janela-empresa').locator('textarea, input'), aba).toHaveCount(0);
+    });
   });
 
   test('importações e configurações: "sem acesso" com o caminho para a Gestão', async ({ page }) => {

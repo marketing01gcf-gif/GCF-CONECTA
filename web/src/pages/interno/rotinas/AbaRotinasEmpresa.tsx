@@ -8,8 +8,7 @@ import { useAuth } from '../../../auth/AuthContext';
 import type { TipoRotina } from '../../../lib/tiposRotinas';
 import { Alerta, Badge, Botao, Campo, CampoSelect, Cartao, Carregando, Checkbox, EstadoVazio, Modal, TabelaResponsiva, useToast } from '../../../components/ui';
 import { EscolhaDaTributacao, useNomesDasRotinas } from '../../../components/rotinasDaTributacao';
-import { OpcoesEquipe } from '../../../components/opcoesEquipe';
-import { useEquipe } from '../Empresas';
+import { OpcoesEquipe, useEquipe } from '../../../components/opcoesEquipe';
 import { useTiposRotina } from './ConfigRotinas';
 import { DocumentosExigidos } from '../documentos/DocumentosExigidos';
 

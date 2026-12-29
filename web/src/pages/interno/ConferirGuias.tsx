@@ -305,7 +305,7 @@ export function ConferirGuias() {
                       Publicar para o cliente
                     </Botao>
                   )}
-                  <Link to={`/interno/rotinas/${atual.rotina.id}`}>
+                  <Link to={`/interno/rotinas/${atual.rotina.id}?aba=documentos`}>
                     <Botao variante="secundario">Abrir a rotina</Botao>
                   </Link>
                   {atual.arquivos[0] && (

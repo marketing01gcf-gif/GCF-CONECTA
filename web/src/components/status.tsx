@@ -2,7 +2,6 @@ import { AlarmClock } from 'lucide-react';
 import {
   ROTULO_EVIDENCIA,
   ROTULO_SITUACAO_DOCUMENTO_CLIENTE,
-  ROTULO_SITUACAO_GESTOR,
   ROTULO_STATUS_ROTINA,
   ROTULO_STATUS_SOLICITACAO,
   ROTULO_STATUS_VINCULO,
@@ -10,7 +9,6 @@ import {
   type StatusSolicitacao,
   type StatusVinculo,
   type Evidencia,
-  type SituacaoGestor,
 } from '@shared/dominio';
 import { ROTULO_ETAPA, ROTULO_ETAPA_CLIENTE, type Etapa, type EtapaCliente } from '@shared/etapa';
 import { ROTULO_ETAPA_DO_CLIENTE, type EtapaDoCliente } from '@shared/etapaCliente';
@@ -87,12 +85,6 @@ export function BadgeEvidencia({ evidencia }: { evidencia?: string | null }) {
   return <Badge cor={COR_EVIDENCIA[evidencia as Evidencia] ?? 'cinza'}>Documento: {ROTULO_EVIDENCIA[evidencia as Evidencia] ?? evidencia}</Badge>;
 }
 
-const COR_SITUACAO_GESTOR: Record<SituacaoGestor, CorBadge> = { NAO_INFORMADO: 'cinza', PENDENTE: 'ambar', CONCLUIDO_INFORMADO: 'azul' };
-
-export function BadgeSituacaoGestor({ situacao }: { situacao?: string | null }) {
-  if (!situacao) return null;
-  return <Badge cor={COR_SITUACAO_GESTOR[situacao as SituacaoGestor] ?? 'cinza'}>Gestor atual: {ROTULO_SITUACAO_GESTOR[situacao as SituacaoGestor] ?? situacao}</Badge>;
-}
 
 export function BadgeAtrasada({ motivo }: { motivo?: 'CLIENTE' | 'INTERNO' | null }) {
   if (!motivo) return null;

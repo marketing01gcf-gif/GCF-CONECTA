@@ -9,8 +9,8 @@ import { formatarDataHora } from '../lib/formato';
 import { Alerta, Badge, Botao, CampoTexto, cx, Modal, useToast } from './ui';
 
 /**
- * D510 e D544 — a linha do tempo de cada empresa no mês: na janela dela (D519) e na página da rotina, sempre a mesma. Os passos vêm da
- * tributação (D514) e são marcados por quem trabalha na carteira; o último é do sistema. O cliente não vê nada disto.
+ * D510 e D544 — a linha do tempo de cada empresa no mês, na janela dela (D519). Os passos vêm da tributação (D514) e são marcados por
+ * quem trabalha na carteira; o último é do sistema. O cliente não vê nada disto.
  */
 
 /** "2026-11" → "11/2026" */
@@ -179,7 +179,8 @@ function Passo({ numero, empresa, passo, competencia, proximo, ultimoFeito }: { 
           ) : (
             <p className="mt-1 text-xs text-texto-secundario">Se o arquivo estiver certo, o Supervisor ou o Administrador conclui com justificativa.</p>
           ))}
-        {comLocal && (
+        {comLocal && !podeMarcar && local && <p className="text-xs text-texto-secundario">Apurado em: {ROTULO_LOCAL_APURACAO[local]}</p>}
+        {comLocal && podeMarcar && (
           <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
             <label htmlFor={idLocal} className="text-sm text-texto">
               Apurado em:
@@ -190,7 +191,7 @@ function Passo({ numero, empresa, passo, competencia, proximo, ultimoFeito }: { 
               className="campo-input min-h-11 w-60 max-w-full"
               data-testid="apurado-em"
               value={local}
-              disabled={pedido !== null || !podeMarcar || !empresa.arquivos}
+              disabled={pedido !== null || !empresa.arquivos}
               aria-describedby={pedirLocal ? `${idLocal}-aviso` : undefined}
               // Passo já feito: trocar o lugar grava na hora, e continua quem marcou e quando
               onChange={(ev) => {

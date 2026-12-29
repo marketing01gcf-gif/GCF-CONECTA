@@ -6,8 +6,7 @@ import { formatarCnpj } from '../../../lib/formato';
 import { AJUSTES_DIA_UTIL, PERIODICIDADES, REGIMES, ROTULO_AJUSTE_DIA_UTIL, ROTULO_PERIODICIDADE, ROTULO_REGIME, nomeComNumero, type Regime } from '@shared/dominio';
 import type { TipoRotina } from '../../../lib/tiposRotinas';
 import { Abas, Alerta, Badge, Botao, CabecalhoPagina, Campo, CampoSelect, CampoTexto, Cartao, Carregando, Checkbox, EstadoErro, Modal, TabelaResponsiva, useToast } from '../../../components/ui';
-import { OpcoesEquipe } from '../../../components/opcoesEquipe';
-import { useEquipe } from '../Empresas';
+import { OpcoesEquipe, useEquipe } from '../../../components/opcoesEquipe';
 import { DocumentosPadrao } from '../documentos/DocumentosPadrao';
 
 export function useTiposRotina() {

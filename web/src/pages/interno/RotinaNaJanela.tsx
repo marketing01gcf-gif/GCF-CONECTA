@@ -1,35 +1,32 @@
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { chaveCompetencia } from '@shared/dominio';
-import { EstadoErro } from '../../components/ui';
+import { EstadoErro, Modal } from '../../components/ui';
 import { ABAS_DA_JANELA, JanelaDaEmpresa } from '../../components/janelaDaEmpresa';
 import { api } from '../../lib/api';
-import { MinhaCarteira } from './MinhaCarteira';
-import type { DetalheInterno } from './RotinaExecucao';
+import type { DetalheInterno } from '../../lib/detalheInterno';
 
 /**
- * D546 — o endereço da rotina, para o Fiscal: Minhas atividades com a janela da empresa aberta no mês e na aba certa (`?aba=`). Todos os
- * atalhos passam por aqui, inclusive os dos avisos antigos. Fechar volta para a tela de onde a pessoa veio.
+ * D546 e D549 — o endereço da rotina, para a equipe toda: a janela da empresa aberta no mês e na aba certa (`?aba=`), por cima da tela de
+ * onde a pessoa veio. Todos os atalhos passam por aqui, inclusive os dos avisos antigos. Fechar volta para essa tela.
  */
-export function RotinaNaJanela() {
-  const { id = '' } = useParams();
-  const [sp] = useSearchParams();
+export function RotinaNaJanela({ id, aba, telaInicial }: { id: string; aba: string | null; telaInicial: string }) {
   const navegar = useNavigate();
   const { data: r, error, refetch } = useQuery({ queryKey: ['interno', 'rotina', id], queryFn: () => api.get<DetalheInterno>(`/interno/rotinas/${id}`) });
-  if (error) return <EstadoErro erro={error} tentarNovamente={refetch} />;
-  const fechar = () => ((window.history.state?.idx ?? 0) > 0 ? navegar(-1) : navegar('/interno/minha-carteira', { replace: true }));
+  const fechar = () => ((window.history.state?.idx ?? 0) > 0 ? navegar(-1) : navegar(telaInicial, { replace: true }));
+  if (error)
+    return (
+      <Modal aberto aoFechar={fechar} titulo="Rotina">
+        <EstadoErro erro={error} tentarNovamente={refetch} />
+      </Modal>
+    );
+  if (!r) return null;
   return (
-    <>
-      <MinhaCarteira />
-      {r && (
-        <JanelaDaEmpresa
-          key={id}
-          empresa={{ id: r.empresa.id, razaoSocial: r.empresa.razaoSocial, cnpj: r.empresa.cnpj, meses: [chaveCompetencia(r.competencia)] }}
-          rotinaId={id}
-          abaInicial={ABAS_DA_JANELA.find((a) => a === sp.get('aba'))}
-          aoFechar={fechar}
-        />
-      )}
-    </>
+    <JanelaDaEmpresa
+      empresa={{ id: r.empresa.id, razaoSocial: r.empresa.razaoSocial, cnpj: r.empresa.cnpj, meses: [chaveCompetencia(r.competencia)] }}
+      rotinaId={id}
+      abaInicial={ABAS_DA_JANELA.find((a) => a === aba)}
+      aoFechar={fechar}
+    />
   );
 }

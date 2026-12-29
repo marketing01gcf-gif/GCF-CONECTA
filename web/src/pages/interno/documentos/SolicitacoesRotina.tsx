@@ -1,15 +1,15 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, FilePlus2, MessageSquareWarning } from 'lucide-react';
+import { Check, MessageSquareWarning } from 'lucide-react';
 import { api, documentoJaAnalisado, mensagemErro } from '../../../lib/api';
 import { useAuth } from '../../../auth/AuthContext';
 import { formatarData, formatarDataHora } from '../../../lib/formato';
-import { Alerta, Badge, Botao, Campo, CampoSelect, CampoTexto, Cartao, Checkbox, cx, EstadoErro, EstadoVazio, Modal, useToast } from '../../../components/ui';
+import { Alerta, Badge, Botao, Campo, CampoSelect, CampoTexto, Checkbox, cx, EstadoErro, EstadoVazio, useToast } from '../../../components/ui';
 import { useCelularDaEquipe } from '../../../lib/celularDaEquipe';
 import { BadgeStatusSolicitacao } from '../../../components/status';
 import { AcoesArquivo, type ArquivoInfo } from '../../../components/arquivos';
 import { LeituraClienteItem } from '../../../components/leituraCliente';
-import type { DetalheInterno } from '../RotinaExecucao';
+import type { DetalheInterno } from '../../../lib/detalheInterno';
 import { ModalComplemento } from './FilaDocumentos';
 
 export interface SolicitacaoInterna {
@@ -33,24 +33,7 @@ export function useTiposDocumento() {
   return useQuery({ queryKey: ['interno', 'tipos-documento'], queryFn: () => api.get<{ id: string; nome: string; descricao: string | null; ativo: boolean; sistema: boolean }[]>('/interno/tipos-documento'), staleTime: 300_000 });
 }
 
-/** Documentos solicitados de uma rotina (tela de execução). */
-export function SolicitacoesRotina({ rotina }: { rotina: DetalheInterno & { solicitacoes?: SolicitacaoInterna[] } }) {
-  const { tem } = useAuth();
-  const [nova, setNova] = useState(false);
-  const sols = rotina.solicitacoes ?? [];
-  return (
-    <Cartao
-      titulo={`Documentos solicitados (${sols.filter((s) => s.status === 'ACEITO').length}/${sols.length} recebidos)`}
-      semPadding
-      acoes={rotina.podeOperar && tem('documento.solicitar') && <Botao tamanho="sm" variante="secundario" icone={<FilePlus2 className="h-4 w-4" />} onClick={() => setNova(true)}>Pedir documento</Botao>}
-    >
-      {sols.length === 0 ? <EstadoVazio titulo="Nenhum documento solicitado nesta rotina" /> : <ListaDePedidos rotina={rotina} />}
-      {nova && <ModalNovaSolicitacao rotinaId={rotina.id} aoFechar={() => setNova(false)} />}
-    </Cartao>
-  );
-}
-
-/** Cada pedido, com o que o cliente mandou e as respostas da equipe: na página da rotina e na aba "Pedir ao cliente" (D546). */
+/** Cada pedido, com o que o cliente mandou e as respostas da equipe, na aba "Pedir ao cliente" (D546). */
 function ListaDePedidos({ rotina }: { rotina: DetalheInterno & { solicitacoes?: SolicitacaoInterna[] } }) {
   const { tem } = useAuth();
   const qc = useQueryClient();
@@ -145,7 +128,7 @@ function ListaDePedidos({ rotina }: { rotina: DetalheInterno & { solicitacoes?: 
 
 const PEDIDO_VAZIO = { tipoDocumentoId: '', titulo: '', instrucoes: '', obrigatorio: true, prazo: '' };
 
-/** O pedido ao cliente, igual na janela da rotina e na aba "Pedir ao cliente" da janela da empresa (D532). */
+/** O pedido ao cliente, na aba "Pedir ao cliente" da janela da empresa (D532). */
 function useNovoPedido(rotinaId: string, aoConcluir: () => void) {
   const [f, setF] = useState(PEDIDO_VAZIO);
   const qc = useQueryClient();
@@ -190,21 +173,13 @@ function CamposDoPedido({ pedido: { f, setF, m } }: { pedido: ReturnType<typeof 
   );
 }
 
-export function ModalNovaSolicitacao({ rotinaId, aoFechar }: { rotinaId: string; aoFechar: () => void }) {
-  const pedido = useNovoPedido(rotinaId, aoFechar);
-  return (
-    <Modal aberto aoFechar={aoFechar} titulo="Pedir documento ao cliente" rodape={<><Botao variante="secundario" onClick={aoFechar}>Cancelar</Botao><Botao carregando={pedido.m.isPending} disabled={!pedido.f.tipoDocumentoId} onClick={() => pedido.m.mutate()}>Pedir ao cliente</Botao></>}>
-      <CamposDoPedido pedido={pedido} />
-    </Modal>
-  );
-}
-
 /**
  * D532 — a aba "Pedir ao cliente" da janela da empresa: escolhe a rotina (quando há mais de uma), preenche e pede, sem abrir
  * outra janela. Junto, o que já foi pedido naquela rotina: para ninguém pedir duas vezes e, desde a D546, para analisar ali mesmo.
- * O que espera análise vem antes do pedido novo.
+ * O que espera análise vem antes do pedido novo. Quem só consulta (o Gestor, D549) vê a lista, sem o formulário.
  */
 export function PedirAoCliente({ rotinas }: { rotinas: { id: string; nome: string }[] }) {
+  const { tem } = useAuth();
   const toast = useToast();
   const [rotinaId, setRotinaId] = useState(rotinas[0]?.id ?? '');
   const { data: rotina, error, refetch } = useQuery({
@@ -222,7 +197,8 @@ export function PedirAoCliente({ rotinas }: { rotinas: { id: string; nome: strin
       </div>
     </section>
   );
-  const listaPrimeiro = pedidos.some((s) => s.status === 'EM_ANALISE');
+  const soConsulta = !tem('documento.solicitar');
+  const listaPrimeiro = soConsulta || pedidos.some((s) => s.status === 'EM_ANALISE');
   if (!rotinaId) return <EstadoVazio titulo="Nenhuma rotina para pedir documento neste mês" />;
   return (
     <div className="space-y-4" data-testid="pedir-ao-cliente">
@@ -238,6 +214,8 @@ export function PedirAoCliente({ rotinas }: { rotinas: { id: string; nome: strin
       {listaPrimeiro && jaPedidos}
       {error ? (
         <EstadoErro erro={error} tentarNovamente={refetch} />
+      ) : soConsulta ? (
+        rotina && pedidos.length === 0 && <EstadoVazio titulo="Nenhum documento pedido nesta rotina" />
       ) : rotina && !rotina.podeOperar ? (
         <p className="text-sm text-texto-secundario">Esta rotina é de outro responsável.</p>
       ) : (

@@ -16,8 +16,7 @@ import {
   type ItemHistoricoResponsabilidade,
   type ResolucaoConflito,
 } from '../../components/responsabilidade';
-import { OpcoesEquipe } from '../../components/opcoesEquipe';
-import { useEquipe } from './Empresas';
+import { OpcoesEquipe, useEquipe } from '../../components/opcoesEquipe';
 
 interface FichaGrupo {
   id: string;

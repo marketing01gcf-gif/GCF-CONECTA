@@ -14,7 +14,7 @@ import type { Paginado } from '../../lib/tipos';
 import type { LinhaPainel } from '../../lib/tiposRotinas';
 import { ListaEmpresas, type EmpresaDaLista } from '../../components/listaEmpresas';
 import { Alerta, Badge, Botao, cx, CabecalhoPagina, Campo, CampoSelect, CampoTexto, Carregando, Checkbox, EstadoErro, EstadoVazio, MenuMaisAcoes, Modal, Paginacao, PainelFiltros, TabelaResponsiva, useToast } from '../../components/ui';
-import { OpcoesEquipe } from '../../components/opcoesEquipe';
+import { OpcoesEquipe, useEquipe } from '../../components/opcoesEquipe';
 import { useGestao } from '../../components/verMais';
 import { BuscaEmpresas } from '../../components/busca';
 import { SiglaGrupo } from '../../components/grupo';
@@ -72,17 +72,6 @@ export interface ResumoGrupo {
   responsaveis: { id: string | null; nome: string; empresas: number }[];
   dividido: boolean;
   excecoes: number;
-}
-
-export interface MembroEquipe {
-  id: string;
-  nome: string;
-  email: string;
-  perfilInterno: string;
-}
-
-export function useEquipe() {
-  return useQuery({ queryKey: ['interno', 'equipe'], queryFn: () => api.get<MembroEquipe[]>('/interno/equipe'), staleTime: 300_000 });
 }
 
 export function useGrupos() {

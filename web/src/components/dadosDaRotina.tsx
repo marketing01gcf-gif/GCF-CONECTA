@@ -1,19 +1,20 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ExternalLink, Lock } from 'lucide-react';
-import { ROTULO_STATUS_ROTINA, type StatusRotina } from '@shared/dominio';
+import { Lock, TriangleAlert } from 'lucide-react';
+import { ROTULO_ORIGEM_DATA_RECOMENDADA, ROTULO_STATUS_ROTINA, type StatusRotina } from '@shared/dominio';
 import { useAuth } from '../auth/AuthContext';
 import { api, mensagemErro } from '../lib/api';
 import { formatarData, formatarDataHora } from '../lib/formato';
-import type { DetalheInterno } from '../pages/interno/RotinaExecucao';
+import type { DetalheInterno } from '../lib/detalheInterno';
+import { ModalDatas, ModalResponsavel, ModalVoltarEtapa } from './janelasDaRotina';
+import { AvisosAoCliente } from './leituraCliente';
 import { MovimentoDoMes } from './movimento';
 import { Botao, CampoTexto, Carregando, Cartao, EstadoErro, ItemDefinicao, SemMoldura, TabelaResponsiva, useToast } from './ui';
 import { BotaoVerMais } from './verMais';
 
 const ROTULO_ATOR: Record<string, string> = { SISTEMA: 'Automático', INTERNO: 'Equipe', CLIENTE: 'Cliente' };
 
-export function HistoricoDaRotina({ historico }: { historico: DetalheInterno['historico'] }) {
+function HistoricoDaRotina({ historico }: { historico: DetalheInterno['historico'] }) {
   return (
     <TabelaResponsiva>
       <ul className="divide-y divide-borda text-sm">
@@ -35,8 +36,8 @@ export function HistoricoDaRotina({ historico }: { historico: DetalheInterno['hi
   );
 }
 
-/** Recado ao cliente e observação interna: na página da rotina e na aba Rotina da janela da empresa. */
-export function Observacoes({ r, aoSalvar }: { r: DetalheInterno; aoSalvar: (d: DetalheInterno) => void }) {
+/** Recado ao cliente e observação interna. */
+function Observacoes({ r, aoSalvar }: { r: DetalheInterno; aoSalvar: (d: DetalheInterno) => void }) {
   const [internas, setInternas] = useState(r.observacoesInternas ?? '');
   const [cliente, setCliente] = useState(r.observacoesCliente ?? '');
   const toast = useToast();
@@ -84,7 +85,7 @@ export function Observacoes({ r, aoSalvar }: { r: DetalheInterno; aoSalvar: (d: 
 
 /**
  * D546 — a aba Rotina da janela da empresa: as datas e o responsável de cada rotina do mês, numa linha, e o "Sem movimento", que
- * vale para a empresa no mês inteiro. O recado, a observação e o histórico ficam fechados até o clique.
+ * vale para a empresa no mês inteiro. O recado, o histórico, os outros dados e os avisos ficam fechados até o clique (D549).
  */
 export function AbaRotina({ rotinas }: { rotinas: { id: string; nome: string }[] }) {
   return (
@@ -98,41 +99,104 @@ export function AbaRotina({ rotinas }: { rotinas: { id: string; nome: string }[]
 
 const dia = (data: string | null) => (data ? formatarData(data).slice(0, 5) : 'sem data');
 
+type Janela = 'datas' | 'responsavel' | 'voltar';
+
 function DadosDaRotina({ id, nome, comMovimento }: { id: string; nome: string; comMovimento: boolean }) {
-  const { tem, sessao } = useAuth();
+  const { tem } = useAuth();
   const cache = useQueryClient();
-  const [recado, setRecado] = useState(false);
-  const [historico, setHistorico] = useState(false);
+  const [aberto, setAberto] = useState({ recado: false, historico: false, dados: false, avisos: false });
+  const [janela, setJanela] = useState<Janela | null>(null);
   const { data: r, error, refetch } = useQuery({ queryKey: ['interno', 'rotina', id], queryFn: () => api.get<DetalheInterno>(`/interno/rotinas/${id}`) });
   if (error) return <EstadoErro erro={error} tentarNovamente={refetch} />;
   if (!r) return <Carregando linhas={2} />;
+  const alternar = (o: keyof typeof aberto) => () => setAberto((a) => ({ ...a, [o]: !a[o] }));
+  const retrocessos = r.transicoes.filter((t) => t.retrocesso);
+  const avisos = r.leiturasCliente ?? [];
+  // D545 e D549 — só o Supervisor e o Administrador
+  const acoes: [Janela, string, boolean][] = [
+    ['datas', 'Editar datas', r.podeOperar && tem('rotina.editarDatas')],
+    ['responsavel', 'Trocar responsável', tem('carteira.redistribuir')],
+    ['voltar', 'Reabrir / voltar etapa', retrocessos.length > 0],
+  ];
+  const permitidas = acoes.filter(([, , pode]) => pode);
+  const fechar = () => setJanela(null);
+  // A data e a situação mudam também a lista, o calendário e os avisos do menu
+  const atualizar = () => cache.invalidateQueries({ queryKey: ['interno'] });
   return (
     <>
       <section className="rounded-xl border border-borda px-4 py-3" aria-label={nome} data-testid="dados-da-rotina">
-        <div className="flex flex-wrap items-center justify-between gap-x-3">
-          <h3 className="text-sm font-semibold text-texto">{nome}</h3>
-          {/* O Fiscal faz tudo aqui: a página completa é do Supervisor e do Administrador */}
-          {sessao?.usuario.perfilInterno !== 'FISCAL' && (
-            <Link to={`/interno/rotinas/${id}`} className="link inline-flex min-h-11 items-center gap-1 text-sm sm:min-h-8">
-              Abrir a página completa <ExternalLink className="h-3.5 w-3.5" aria-hidden />
-            </Link>
-          )}
-        </div>
+        <h3 className="text-sm font-semibold text-texto">{nome}</h3>
         <p className="text-sm text-texto-secundario" data-testid="linha-da-rotina">
           Vence {dia(r.vencimentoFiscal)} · Prazo interno {dia(r.prazoInterno)} · Responsável: {r.responsavel?.nome ?? r.empresa.responsavelFiscal?.nome ?? 'sem responsável'}
         </p>
+        {r.alertaPreferencia && (
+          <p className="mt-1 flex items-start gap-1.5 text-sm text-atencao" data-testid="alerta-preferencia">
+            <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /> {r.alertaPreferencia}
+          </p>
+        )}
+        {permitidas.length > 0 && (
+          <div className="mt-2 flex flex-wrap gap-2 [&_button]:min-h-11 sm:[&_button]:min-h-8">
+            {permitidas.map(([qual, rotulo]) => (
+              <Botao key={qual} tamanho="sm" variante="secundario" onClick={() => setJanela(qual)}>
+                {rotulo}
+              </Botao>
+            ))}
+          </div>
+        )}
         <div className="mt-1 -ml-2 flex flex-wrap gap-x-2">
-          <BotaoVerMais rotuloAberto="Fechar recado e observação" aberto={recado} aoClicar={() => setRecado(!recado)} rotulo={r.observacoesCliente || r.observacoesInternas ? 'Recado e observação (com anotação)' : 'Recado ao cliente e observação interna'} testid="ver-recado" />
-          <BotaoVerMais aberto={historico} aoClicar={() => setHistorico(!historico)} rotulo="Ver histórico" rotuloAberto="Fechar histórico" testid="ver-historico" />
+          <BotaoVerMais rotuloAberto="Fechar recado e observação" aberto={aberto.recado} aoClicar={alternar('recado')} rotulo={r.observacoesCliente || r.observacoesInternas ? 'Recado e observação (com anotação)' : 'Recado ao cliente e observação interna'} testid="ver-recado" />
+          <BotaoVerMais aberto={aberto.historico} aoClicar={alternar('historico')} rotulo="Ver histórico" rotuloAberto="Fechar histórico" testid="ver-historico" />
+          <BotaoVerMais aberto={aberto.dados} aoClicar={alternar('dados')} rotulo="Ver mais dados" rotuloAberto="Fechar mais dados" testid="ver-mais-dados" />
+          {avisos.length > 0 && (
+            <BotaoVerMais
+              aberto={aberto.avisos}
+              aoClicar={alternar('avisos')}
+              rotulo={`Avisos ao cliente (${avisos.filter((l) => l.leituraConfirmadaEm).length} de ${avisos.length} lido${avisos.length === 1 ? '' : 's'})`}
+              rotuloAberto="Fechar avisos ao cliente"
+              testid="ver-avisos"
+            />
+          )}
         </div>
-        {recado && (
+        {aberto.recado && (
           <SemMoldura>
             <Observacoes r={r} aoSalvar={(d) => cache.setQueryData(['interno', 'rotina', id], d)} />
           </SemMoldura>
         )}
-        {historico && <HistoricoDaRotina historico={r.historico} />}
+        {aberto.historico && <HistoricoDaRotina historico={r.historico} />}
+        {aberto.dados && <MaisDados r={r} />}
+        {aberto.avisos && (
+          <SemMoldura>
+            <AvisosAoCliente leituras={avisos} />
+          </SemMoldura>
+        )}
       </section>
       {comMovimento && r.movimento && <MovimentoDoMes rotinaId={id} movimento={r.movimento} podeAlterar={r.podeOperar && tem('rotina.alterarStatus')} />}
+      {janela === 'datas' && <ModalDatas rotina={r} aoFechar={fechar} aoConcluir={atualizar} />}
+      {janela === 'responsavel' && <ModalResponsavel rotina={r} aoFechar={fechar} aoConcluir={atualizar} />}
+      {janela === 'voltar' && <ModalVoltarEtapa rotinaId={id} opcoes={retrocessos} aoFechar={fechar} aoConcluir={atualizar} />}
     </>
+  );
+}
+
+/** D549 — o que se consulta de vez em quando: as datas internas, a preferência da empresa e quando a guia chegou ao cliente. */
+function MaisDados({ r }: { r: DetalheInterno }) {
+  return (
+    <dl className="grid gap-3 pt-2 pb-1 sm:grid-cols-2" data-testid="mais-dados-da-rotina">
+      <ItemDefinicao rotulo="Prazo do cliente para os documentos">{formatarData(r.inicioPrevisto)}</ItemDefinicao>
+      <ItemDefinicao rotulo="Data recomendada de entrega">
+        <span data-testid="data-recomendada">{formatarData(r.dataRecomendada)}</span>
+        {r.dataRecomendadaOrigem && <span className="text-texto-secundario"> ({ROTULO_ORIGEM_DATA_RECOMENDADA[r.dataRecomendadaOrigem]})</span>}
+        {r.recomendadaNaoAtendidaEm && <span className="block text-atencao">Preferência não atendida: saiu em {formatarDataHora(r.recomendadaNaoAtendidaEm)}</span>}
+      </ItemDefinicao>
+      {r.prazoInternoManual && <ItemDefinicao rotulo="Prazo interno">{formatarData(r.prazoInterno)} (mudado pela equipe)</ItemDefinicao>}
+      {(r.preferenciaEntrega || r.empresa.preferenciaEntregaObservacao) && (
+        <ItemDefinicao rotulo="Preferência da empresa">
+          {r.preferenciaEntrega ? `Receber ${r.preferenciaEntrega}` : 'Sem preferência'}
+          {r.empresa.preferenciaEntregaObservacao && <span className="block text-texto-secundario">{r.empresa.preferenciaEntregaObservacao}</span>}
+        </ItemDefinicao>
+      )}
+      {r.disponibilizadoEm && <ItemDefinicao rotulo="Guia disponível em">{formatarDataHora(r.disponibilizadoEm)}</ItemDefinicao>}
+      {r.confirmadoEm && <ItemDefinicao rotulo="Recebimento confirmado em">{formatarDataHora(r.confirmadoEm)}</ItemDefinicao>}
+    </dl>
   );
 }

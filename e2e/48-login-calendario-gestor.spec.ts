@@ -186,10 +186,10 @@ test.describe('D334 — o dia do calendário abre num cartão preso a ele', () =
     await celulaDe(page, dia).click();
     const linha = page.getByTestId('evento-do-dia').first();
     const destino = (await linha.getByRole('link').getAttribute('href'))!;
-    expect(eventos.map((e) => `/interno/rotinas/${e.rotinaId}`)).toContain(destino);
+    expect(eventos.map((e) => `/interno/rotinas/${e.rotinaId}`)).toContain(destino.split('?')[0]); // o vencimento abre na aba Documentos (D549)
     await linha.click({ position: { x: 4, y: 12 } }); // a linha inteira é o alvo, não só o nome
-    await expect(page).toHaveURL(new RegExp(`${destino}$`));
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(page).toHaveURL((url) => url.pathname + url.search === destino);
+    await expect(page.getByTestId('janela-empresa')).toBeVisible();
   });
 
   test('cabe na tela em qualquer dia, no tablet e no computador, sem rolagem lateral', async ({ page }) => {
@@ -296,14 +296,16 @@ test.describe('D335 — o menu da gestora sem o Painel, que abre por dentro da G
     await expect(marcado(page)).toHaveText('Gestão do escritório');
     await print(page, '390-gestora-painel-pela-gestao');
 
-    // Na rotina também; e o caminho de volta é a Gestão, com o mesmo responsável
+    // O caminho de volta é a Gestão, com o mesmo responsável; a rotina abre por cima dela (D549)
     await page.getByTestId('voltar-gestao').click();
     await expect(page).toHaveURL(new RegExp(`/interno/gestao\\?responsavelId=${responsavel.id}$`));
     await page.getByTestId('abrir-todas-empresas').or(page.getByTestId('nada-vencendo')).first().waitFor();
     const rotina = (await (await page.request.get('/api/interno/painel?porPagina=1')).json()) as { itens: { id: string }[] };
     await page.goto(`/interno/rotinas/${rotina.itens[0].id}`);
     await expect(marcado(page)).toHaveText('Gestão do escritório');
-    await expect(page.getByRole('main').getByRole('link', { name: 'Gestão do escritório' })).toHaveAttribute('href', '/interno/gestao');
+    await page.getByTestId('janela-empresa').getByRole('button', { name: 'Fechar' }).click();
+    await expect(page.getByTestId('janela-empresa')).toHaveCount(0);
+    await expect(page).toHaveURL(/\/interno\/gestao/);
   });
 
   test('o nome do responsável e o número de concluídas continuam levando ao Painel filtrado', async ({ page }) => {

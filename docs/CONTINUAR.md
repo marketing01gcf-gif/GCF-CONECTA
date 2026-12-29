@@ -6,18 +6,21 @@ Atualizado em 18/12/2026 (críticos da auditoria corrigidos, D345–D357; "Docum
 
 ---
 
-## 0. Ponto de parada (28/12/2026)
+## 0. Ponto de parada (29/12/2026)
 
-**Parado em 28/12/2026, no fim do dia.** Os ramos 4 a 9 (D539 a D547) estão na `main`: o T.I. juntou os pull requests 6 a 11. O **item 21** (D548) teve o ok dele (recusar com motivo, reenvio do cliente e baixa) e foi para o GitHub no ramo `fiscal/pagamento-dois-botoes`, junto com o [`PARA_O_PARCEIRO.md`](PARA_O_PARCEIRO.md), que resume da D527 à D548 para o parceiro. Falta o T.I. juntar.
+**Uma janela só para a rotina (D549): pronta no ramo `fiscal/janela-unica-da-rotina`, só neste PC, à espera do teste do T.I.** Ele aprovou a tabela do que ia para onde em 29/12. Supervisor, Administrador e Gestor usam a janela da empresa do Fiscal; a página completa (`RotinaExecucao.tsx`) foi apagada. Sem migration, e nada muda para o cliente. Fora da tabela, ficou só "Conferida por <nome>" na linha da guia importada, que a página completa mostrava: avisar o T.I.
 
-**Amanhã, 29/12, nesta ordem, um por vez, cada um com o teste e o ok do T.I.:**
+**A regra do git corrigida** (um ramo por item, com pull request) está no GitHub, no ramo `comum/regra-do-git-29-12`. Falta o T.I. juntar. **Ordem de juntar:** regra do git e, depois, a janela única.
 
-1. **Acabar com a "página completa" da rotina.** Vem antes de tudo. O T.I. mandou o pedido em 29/12: Supervisor, Administrador e Gestor passam a usar a mesma janela da empresa do Fiscal (o Gestor sem botões de ação). **Antes de programar, ele aprova a tabela** do que vai para onde. Muda a D546. Quem ainda usa a página: Supervisor, Administrador e Gestora (só consulta). O que hoje só se faz nela: "Editar datas", trocar o responsável da rotina e "Reabrir ou voltar etapa". Também abrem nela os links do Painel, da Gestão, do calendário, da ficha da empresa e de alguns avisos (`/interno/rotinas/:id`, `RotinaExecucao.tsx`).
-2. **Item 16:** etapas por tipo de rotina.
-3. **17**, **13**, **15**, **23**, **19 e 20** e **14**, nesta ordem. O que é cada um está na "Fila do Fiscal", abaixo.
-4. Depois do 14, as **duas datas** (0b).
+**Depois do ok do T.I., nesta ordem, um por vez, cada um com o teste dele:**
 
-**Também para 29/12, pelo cronograma:** a lista do que falta no Supervisor, que ficou de 28/12; a revisão do Gestor e do Administrador; e o teste completo de envio e download por perfil. A bateria completa do navegador não rodou em 28/12 depois do item 21: rodar no fim do dia 29.
+1. **Item 16:** etapas por tipo de rotina. Para o teste, o T.I. autorizou ligar um Parcelamento PGFN na empresa 34 do `dev.db` (backup antes).
+2. **17**, **13**, **15**, **23**, **19 e 20** e **14**, nesta ordem. O que é cada um está na "Fila do Fiscal", abaixo.
+3. Depois do 14, as **duas datas** (0b).
+
+**Achado em 29/12, já existia, ainda não corrigido:** quem clica em "Sair" com a tela ainda carregando pode cair no login do cliente, com o aviso "Sua sessão expirou". Um pedido antigo volta com 401 depois da saída, e o portal trata como sessão expirada (`ObservadorSessao`, em `App.tsx`, e `aoExpirar`, em `AuthContext.tsx`: ignorar o aviso quando não há sessão aberta). O login é parte comum: ramo próprio, com o ok do T.I., avisando o parceiro. Apareceu no roteiro 09.
+
+**Também para 29/12, pelo cronograma:** a lista do que falta no Supervisor, que ficou de 28/12; a revisão do Gestor e do Administrador; e o teste completo de envio e download por perfil.
 
 > **GitHub desde 18/12/2026**
 > - O repositório oficial é `marketing01gcf-gif/GCF-CONECTA`, **público**. A equipe trabalha nele: veja `docs/DIVISAO.md` e a seção "GitHub" do `CLAUDE.md`.
@@ -39,7 +42,7 @@ Atualizado em 18/12/2026 (críticos da auditoria corrigidos, D345–D357; "Docum
 | 29/12 | Núcleo de arquivos (envio e download). Revisão do Gestor e do Administrador e teste completo de envio e download por perfil | — |
 | 30/12 | Demonstração interna com API. Começam os outros setores | O levantamento dos outros setores, e o T.I. dizer qual API vai ser mostrada |
 | 04/01 | Tela do cliente e aviso por e-mail e WhatsApp | WhatsApp não existe no sistema: conta e número aprovados no provedor, e textos aprovados. E-mail: conta de envio; o texto é de outra pessoa |
-| 05/01 | Webapp no ar e importação dos clientes | Hospedagem, domínio e https; a lista dos clientes que vão entrar. A instalação como aplicativo é do Dev 1 |
+| 05/01 | Webapp no ar e importação dos clientes | Hospedagem, domínio e https; a lista dos clientes que vão entrar. **A planilha de importação precisa de uma coluna de parcelamentos** (os tipos que a empresa tem), para não marcar empresa por empresa (T.I., 29/12): hoje ela não traz. A instalação como aplicativo é do Dev 1 |
 | 06/01 | Carga, isolamento e backup | Portal no ar |
 | 07/01 | Ajustes dos testes e a lista de detalhes visuais | — |
 | 08/01 | Lançamento e treinamento | — |
@@ -48,13 +51,11 @@ Atualizado em 18/12/2026 (críticos da auditoria corrigidos, D345–D357; "Docum
 
 **Item 21 (pagamento só com "Dar baixa" e "Recusar"): pronto, D548, com o ok do T.I. em 28/12.** Ele testou recusar com motivo, o reenvio do cliente e a baixa do Fiscal. Testes: 51 do servidor e 42 cenários do navegador ligados ao pagamento.
 
-**Detalhes visuais para 07/01** (não atrapalham o uso; todos de telas da equipe, nenhum da área do cliente até 28/12; o 1 e o 2 somem se a página completa acabar):
-1. Página completa da rotina: guia cancelada sem motivo mostra "Cancelada:" e mais nada.
-2. Página completa da rotina: guia sem valor começa a linha com um ponto solto ("· vence 09/12").
-3. Celular do Fiscal: o botão "Publicar para o cliente" quebra em duas linhas na janela de anexar.
-4. Aba Rotina no celular: "Recado ao cliente e observação interna" ocupa duas linhas; dá para encurtar.
-5. Janela da justificativa com a guia já publicada: o texto diz "Para iniciar a apuração assim mesmo"; "Para marcar o passo assim mesmo" fica mais exato.
-6. Aba "Documentos (faltam 2)": o número é de todas as rotinas do mês, e isso não fica claro. Dizer quais faltam, ou "1 de 3 publicados".
+**Detalhes visuais para 07/01** (não atrapalham o uso; todos de telas da equipe, nenhum da área do cliente até 28/12; os dois da página completa saíram com ela, D549):
+1. Celular do Fiscal: o botão "Publicar para o cliente" quebra em duas linhas na janela de anexar.
+2. Aba Rotina no celular: "Recado ao cliente e observação interna" ocupa duas linhas; dá para encurtar.
+3. Janela da justificativa com a guia já publicada: o texto diz "Para iniciar a apuração assim mesmo"; "Para marcar o passo assim mesmo" fica mais exato.
+4. Aba "Documentos (faltam 2)": o número é de todas as rotinas do mês, e isso não fica claro. Dizer quais faltam, ou "1 de 3 publicados".
 
 **Teste do T.I. em 28/12, na empresa 64 (11/2026):** ok nas 4 abas, na aba Rotina, na linha do tempo sem "Desfazer", no pedido obrigatório, no envio do cliente, no aceite pela Análise e no passo dos arquivos bloqueado com o motivo. **Um erro:** com pedido obrigatório em aberto e a guia já publicada, o "Feito" não pediu justificativa. **Corrigido, D547, ramo `fiscal/justificativa-pedido-aberto`, em cima do ramo 8, sem migration, só neste PC** (vitest 674; roteiros e2e 03, 70, 74, 75, 77, 79, 80, 87, 88, 89, 92 e 94 a 96, 50 cenários). Na ordem de juntar, é o ramo 9.
 

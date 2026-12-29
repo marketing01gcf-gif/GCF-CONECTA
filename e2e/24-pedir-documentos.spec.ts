@@ -86,7 +86,7 @@ test.describe.serial('Pedir documentos ao cliente pelo portal (liga/desliga)', (
       }
     }
     expect(comDocumento, 'uma rotina da Construtora Lençóis com documento recebido fora do portal').toBeTruthy();
-    await page.goto(`/interno/rotinas/${comDocumento}`);
+    await page.goto(`/interno/rotinas/${comDocumento}?aba=pedir`);
     await expect(page.getByTestId('recebido-fora-do-portal').first()).toBeVisible();
     await print(page, '304-rotina-documento-recebido-fora-do-portal');
   });
