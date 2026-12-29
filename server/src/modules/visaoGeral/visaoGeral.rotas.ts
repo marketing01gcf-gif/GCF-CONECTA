@@ -42,7 +42,7 @@ rotasVisaoGeral.get('/checklist-empresas', requireCap('apuracao.marcar'), async 
   res.json(await checklistEmpresas(req.auth!.usuario.id, !!todas && req.auth!.capacidades.has('carteira.visualizarTudo'), { competencia, responsavelId }));
 });
 
-/** D544 — a linha do tempo de uma empresa no mês, na janela dela e na página da rotina. A Gestora só consulta. */
+/** D544 — a linha do tempo de uma empresa no mês, na janela dela. A Gestora só consulta. */
 rotasVisaoGeral.get('/checklist-empresas/:empresaId', requireCap('painel.visualizar'), async (req, res) => {
   const { empresaId, competencia } = validar(z.object({ empresaId: zId, competencia: zCompetencia }), { ...req.query, empresaId: req.params.empresaId });
   res.json(await linhaDoTempoDaEmpresa(req, empresaId, competencia));

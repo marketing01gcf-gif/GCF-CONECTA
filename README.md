@@ -395,7 +395,7 @@ Correção dos críticos B-1, GN2, GN3, GN1 e E-21 da auditoria (`docs/AUDITORIA
 ## Uma análise só por documento (D352)
 
 - Se duas pessoas analisam o mesmo documento, vale a primeira. A segunda lê "Este documento já foi analisado por <nome>", nada é gravado nem avisado ao cliente, e a tela recarrega com a situação atual. Clique duplo não repete nada.
-- Pedir complemento de um documento já aceito continua possível pela tela da rotina (`documentoAceito: true` na API).
+- Pedir complemento de um documento já aceito continua possível na janela da empresa, em "Pedir ao cliente" (`documentoAceito: true` na API).
 - **Testes:** `analiseConcorrente` (vitest); `e2e/60-analise-concorrente.spec.ts` (prints 430 e 431).
 
 ## Empresa e grupo: quem passa a ver (D354)
@@ -428,7 +428,7 @@ Correção dos críticos B-1, GN2, GN3, GN1 e E-21 da auditoria (`docs/AUDITORIA
 
 ## Linha do tempo da empresa no mês (D510 a D514, D540, D541 e D544)
 
-Uma só (D544), na janela da empresa em Minhas atividades e na página da rotina. Os passos mudam conforme a tributação. O cliente não vê.
+Uma só (D544), na janela da empresa. Os passos mudam conforme a tributação. O cliente não vê.
 
 - **"Feito"** marca o passo, com a data, a hora e quem fez. O primeiro também inicia a apuração (D540); com pedido obrigatório do cliente em aberto, mesmo depois da guia publicada, pede justificativa, uma vez por pedido (D547). Na apuração, escolhe-se onde foi feita (D513).
 - **Quem marca:** Fiscal da carteira, Supervisor e Administrador. **Quem desfaz:** Supervisor e Administrador, só o último passo feito e com motivo. A Gestora só vê.

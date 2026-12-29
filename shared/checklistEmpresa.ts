@@ -195,7 +195,7 @@ export interface ChecklistDaEmpresa {
   };
 }
 
-/** D544 — a linha do tempo de uma empresa no mês, na janela dela e na página da rotina. */
+/** D544 — a linha do tempo de uma empresa no mês, na janela dela. */
 export interface LinhaDoTempoDaEmpresa extends ChecklistDaEmpresa {
   arquivos: ConferenciaDoPasso;
   /** Falta documento do cliente em alguma rotina: marcar um passo pede a justificativa (D540) */
