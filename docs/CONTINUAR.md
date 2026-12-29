@@ -14,6 +14,8 @@ Atualizado em 18/12/2026 (críticos da auditoria corrigidos, D345–D357; "Docum
 
 **A regra do git corrigida** (um ramo por item, com pull request) está no GitHub, no ramo `comum/regra-do-git-29-12`. Falta o T.I. juntar. **Ordem de juntar:** regra do git, janela única e ordem das empresas.
 
+**Testes de 29/12, com os dois ramos juntos:** tipos, contraste, 681 testes do servidor e pacote de publicação sem falha. Na bateria completa do navegador, 11 roteiros falharam (04, 09, 14, 21, 64, 70, 74, 92, 95, 97 e 98). Nove esperavam a tela, a ordem ou os dados de antes e foram corrigidos. O 09 e o 64 não mudaram: passaram na repetição, mas podem falhar de novo na bateria completa (09: o achado do "Sair", abaixo; 64: falha também na `main`, é do parceiro). Repetidos, os 11 passaram.
+
 **Depois do ok do T.I., nesta ordem, um por vez, cada um com o teste dele:**
 
 1. **Item 16:** etapas por tipo de rotina. Para o teste, o T.I. autorizou ligar um Parcelamento PGFN na empresa 34 do `dev.db` (backup antes).
