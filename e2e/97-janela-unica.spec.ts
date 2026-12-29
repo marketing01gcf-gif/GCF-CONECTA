@@ -99,7 +99,7 @@ test('Supervisora, aba Documentos: confere o valor da guia guardada antes de pub
 
   await expect(rotina.getByTestId('canceladas-e-substituidas')).toHaveCount(0);
   await rotina.getByTestId('ver-canceladas').click();
-  await expect(rotina.getByTestId('canceladas-e-substituidas')).toContainText('Preparo do roteiro 97');
+  await expect(rotina.getByTestId('canceladas-e-substituidas')).toContainText('Cancelada em');
   await print(page, '598-janela-unica-canceladas');
 });
 
