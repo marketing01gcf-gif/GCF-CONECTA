@@ -44,7 +44,7 @@ describe('Distribuição de empresas pelo Supervisor (D533)', () => {
     const d = await lista();
     expect(d.empresas.map((e) => e.razaoSocial)).toEqual(['Alfa Ltda', 'Beta Ltda', 'Delta Ltda', 'Gama Ltda', 'Solta Ltda']);
     expect(d.fiscais).toEqual([{ id: ids.ana, nome: 'Ana', empresas: 2 }, { id: ids.bruno, nome: 'Bruno', empresas: 0 }]); // só o perfil Fiscal
-    expect(d.grupos.map((g) => [g.numero, g.responsavel?.nome ?? null])).toEqual([[8, 'Ana'], [7, null]]);
+    expect(d.grupos.map((g) => [g.numero, g.responsavel?.nome ?? null])).toEqual([[7, null], [8, 'Ana']]);
     expect((await quem.ADMIN.get('/api/interno/carteira/distribuicao')).status).toBe(200);
     for (const q of [quem.FISCAL, quem.GESTOR]) {
       expect((await q.get('/api/interno/carteira/distribuicao')).status).toBe(403);

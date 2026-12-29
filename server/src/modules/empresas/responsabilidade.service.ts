@@ -1,6 +1,7 @@
 import type { Request } from 'express';
 import { prisma, type Tx } from '../../lib/prisma';
 import { AppError, erro } from '../../lib/erros';
+import { compararGrupos } from '../../../../shared/ordem';
 import { auditar } from '../auditoria/auditoria.service';
 import { exigirResponsavelValido, filtroCarteira } from '../acesso/acesso.service';
 
@@ -616,8 +617,8 @@ export async function resumoGrupos(f: { divididos?: boolean; somenteCarteiraDe?:
       responsavelFiscal: { select: { id: true, nome: true } },
       empresas: { where: daCarteira, select: { ativa: true, responsavelExcecao: true, responsavelFiscal: { select: { id: true, nome: true } } } },
     },
-    orderBy: { nome: 'asc' },
   });
+  grupos.sort(compararGrupos);
   if (eu) {
     const proprio = await prisma.usuario.findUnique({ where: { id: eu }, select: { id: true, nome: true } });
     return grupos.map((g) => {

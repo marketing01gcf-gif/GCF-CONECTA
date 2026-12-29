@@ -5,6 +5,7 @@ import { erro } from '../../lib/erros';
 import { MENSAGEM_NUMERO_EMPRESA, PREFERENCIAS_ENTREGA, REGEX_NUMERO_EMPRESA, REGIMES, UFS, normalizarNumeroEmpresa } from '../../../../shared/dominio';
 import { MENSAGEM_TELEFONE, normalizarTelefone, telefoneValido } from '../../../../shared/telefone';
 import { MENSAGEM_NUMERO_GRUPO, NUMERO_GRUPO_MAXIMO } from '../../../../shared/grupo';
+import { compararEmpresas } from '../../../../shared/ordem';
 import { exigirEmpresaVisivel, podeOperarEmpresa, restritoACarteira } from '../acesso/acesso.service';
 import { prisma } from '../../lib/prisma';
 import * as empresas from './empresas.service';
@@ -102,7 +103,7 @@ rotasEmpresasInterno.get('/empresas', requireCap('empresa.visualizar'), async (r
       /** Agrupa por grupo empresarial (grupos em ordem alfabética, "Sem grupo" por último) */
       agrupar: zBoolQuery,
       /** D328 — 'urgencia': atrasadas primeiro, depois o vencimento mais próximo (a ordem padrão da tela) */
-      ordenar: z.enum(['empresa', 'urgencia']).optional(),
+      ordenar: z.enum(['numero', 'empresa', 'urgencia']).optional(),
       /** D328 — traz em `situacao` as rotinas em aberto de cada empresa da página */
       comSituacao: zBoolQuery,
     }),
@@ -224,6 +225,7 @@ rotasEmpresasInterno.get('/grupos/:id', requireCap('empresa.visualizar'), async 
       empresas: {
         select: {
           id: true,
+          numero: true,
           razaoSocial: true,
           cnpj: true,
           ativa: true,
@@ -232,11 +234,11 @@ rotasEmpresasInterno.get('/grupos/:id', requireCap('empresa.visualizar'), async 
           responsavelExcecaoEm: true,
           responsavelFiscal: { select: { id: true, nome: true } },
         },
-        orderBy: { razaoSocial: 'asc' },
       },
     },
   });
   if (!g) throw erro.naoEncontrado('Grupo não encontrado.');
+  g.empresas.sort(compararEmpresas);
   if (restritoACarteira(req)) {
     // D252: o Fiscal só vê o grupo se tiver empresa dele no grupo — e, no grupo, só as empresas e o histórico da carteira dele
     const eu = req.auth!.usuario.id;

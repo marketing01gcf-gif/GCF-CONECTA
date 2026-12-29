@@ -10,7 +10,11 @@ Atualizado em 18/12/2026 (críticos da auditoria corrigidos, D345–D357; "Docum
 
 **Uma janela só para a rotina (D549): pronta no ramo `fiscal/janela-unica-da-rotina`, só neste PC, à espera do teste do T.I.** Ele aprovou a tabela do que ia para onde em 29/12. Supervisor, Administrador e Gestor usam a janela da empresa do Fiscal; a página completa (`RotinaExecucao.tsx`) foi apagada. Sem migration, e nada muda para o cliente. Fora da tabela, ficou só "Conferida por <nome>" na linha da guia importada, que a página completa mostrava: avisar o T.I.
 
-**A regra do git corrigida** (um ramo por item, com pull request) está no GitHub, no ramo `comum/regra-do-git-29-12`. Falta o T.I. juntar. **Ordem de juntar:** regra do git e, depois, a janela única.
+**Ordem das empresas pelo número (D550): pronta no ramo `gestao/ordem-das-empresas`, em cima do ramo da janela única, só neste PC, à espera do teste do T.I.** Para quem vê todas as empresas, 2 vem antes de 10 e G2 antes de G10, em todas as listas e seletores de empresa e de grupo. O Fiscal continua com a mais urgente primeiro. Sem migration, e nada muda para o cliente. O calendário não mostra o número da empresa: ver isso junto com o item 11.
+
+**A regra do git corrigida** (um ramo por item, com pull request) está no GitHub, no ramo `comum/regra-do-git-29-12`. Falta o T.I. juntar. **Ordem de juntar:** regra do git, janela única e ordem das empresas.
+
+**Testes de 29/12, com os dois ramos juntos:** tipos, contraste, 681 testes do servidor e pacote de publicação sem falha. Na bateria completa do navegador, 11 roteiros falharam (04, 09, 14, 21, 64, 70, 74, 92, 95, 97 e 98). Nove esperavam a tela, a ordem ou os dados de antes e foram corrigidos. O 09 e o 64 não mudaram: passaram na repetição, mas podem falhar de novo na bateria completa (09: o achado do "Sair", abaixo; 64: falha também na `main`, é do parceiro). Repetidos, os 11 passaram.
 
 **Depois do ok do T.I., nesta ordem, um por vez, cada um com o teste dele:**
 
@@ -21,6 +25,16 @@ Atualizado em 18/12/2026 (críticos da auditoria corrigidos, D345–D357; "Docum
 **Achado em 29/12, já existia, ainda não corrigido:** quem clica em "Sair" com a tela ainda carregando pode cair no login do cliente, com o aviso "Sua sessão expirou". Um pedido antigo volta com 401 depois da saída, e o portal trata como sessão expirada (`ObservadorSessao`, em `App.tsx`, e `aoExpirar`, em `AuthContext.tsx`: ignorar o aviso quando não há sessão aberta). O login é parte comum: ramo próprio, com o ok do T.I., avisando o parceiro. Apareceu no roteiro 09.
 
 **Também para 29/12, pelo cronograma:** a lista do que falta no Supervisor, que ficou de 28/12; a revisão do Gestor e do Administrador; e o teste completo de envio e download por perfil.
+
+**O que falta no Supervisor (levantado em 29/12, só leitura do código; o T.I. decide item por item):**
+
+1. **Empresa sem fiscal:** quando o cliente envia documento, comprovante ou pedido de nova guia, o aviso vai para o fiscal da empresa ou da rotina. Sem fiscal, ninguém é avisado; só aparece a bolinha no menu. Proposta: nesse caso, avisar o Supervisor.
+2. **Fiscal ausente** (férias, atestado): só trocando as empresas de fiscal na Distribuição, e depois voltando. Não há substituto por período.
+3. **Conta do fiscal:** ele adiciona, mas não redefine a senha nem bloqueia (D603). Hoje é só o Administrador.
+4. **Dividir um grupo entre fiscais:** só o Administrador (D533).
+5. **Pedido de acesso de cliente:** só o Administrador vê e aprova.
+6. **Gestão:** pedidos de nova guia, pagamentos a conferir e comprovantes atrasados não mostram o número da empresa.
+7. **Teste manual completo** com a conta dele, como o do Fiscal.
 
 > **GitHub desde 18/12/2026**
 > - O repositório oficial é `marketing01gcf-gif/GCF-CONECTA`, **público**. A equipe trabalha nele: veja `docs/DIVISAO.md` e a seção "GitHub" do `CLAUDE.md`.

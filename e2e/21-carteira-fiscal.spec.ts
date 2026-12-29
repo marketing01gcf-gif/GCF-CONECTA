@@ -9,7 +9,8 @@ type LinhaPainel = { id: string; empresa: { id: string; razaoSocial: string } };
  */
 async function empresasDeTeste(page: Page) {
   const daAna = ((await (await page.request.get('/api/interno/painel?competencia=2026-11&porPagina=200')).json()) as { itens: LinhaPainel[] }).itens;
-  const idsAna = new Set(daAna.map((l) => l.empresa.id));
+  // Em todos os meses: a rotina que ela terminou continua com ela quando a empresa muda de fiscal (D606)
+  const idsAna = new Set(((await (await page.request.get('/api/interno/painel?competencia=todas&porPagina=200')).json()) as { itens: LinhaPainel[] }).itens.map((l) => l.empresa.id));
   const gestor = await apiComo('gestor@gcf.local');
   const todas = ((await (await gestor.get('/api/interno/painel?competencia=2026-11&porPagina=200')).json()) as { itens: LinhaPainel[] }).itens;
   await gestor.dispose();

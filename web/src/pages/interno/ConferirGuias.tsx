@@ -5,7 +5,7 @@ import { ExternalLink, FileCheck2, ShieldAlert, ShieldCheck } from 'lucide-react
 import { api, mensagemErro, qs } from '../../lib/api';
 import { useAuth } from '../../auth/AuthContext';
 import { formatarData, formatarDataHora, formatarMoeda } from '../../lib/formato';
-import type { TipoEntrega } from '@shared/dominio';
+import { nomeComNumero, type TipoEntrega } from '@shared/dominio';
 import { nomeTipoEntrega } from '@shared/tiposEntrega';
 import { MENSAGEM_GUIA_COM_PAGAMENTO } from '@shared/guias';
 import { Alerta, Badge, Botao, CabecalhoPagina, Carregando, EstadoErro, EstadoVazio, Modal, cx, useToast } from '../../components/ui';
@@ -17,7 +17,7 @@ export interface GuiaAguardando {
   titulo: string;
   tipo: TipoEntrega;
   tipoNome?: string | null;
-  empresa: { id: string; razaoSocial: string; cnpj: string };
+  empresa: { id: string; numero: string | null; razaoSocial: string; cnpj: string };
   cnpjGuia: string | null;
   situacaoCnpj: 'CONFERE' | 'OUTRO_CNPJ' | 'SEM_CNPJ';
   competencia: string;
@@ -228,7 +228,7 @@ export function ConferirGuias() {
                       />
                     </label>
                     <button type="button" className="min-w-0 flex-1 text-left" onClick={() => setAtualId(g.id)}>
-                      <p className="font-medium text-texto">{g.empresa.razaoSocial}</p>
+                      <p className="font-medium text-texto">{nomeComNumero(g.empresa)}</p>
                       <p className="text-xs text-texto-secundario">
                         {g.titulo} · competência {g.competencia}
                       </p>

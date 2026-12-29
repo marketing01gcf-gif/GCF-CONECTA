@@ -146,7 +146,7 @@ rotasRotinasInterno.get('/painel', requireCap('painel.visualizar'), async (req, 
       etapaApuracao: z.enum(FILTROS_ETAPA_APURACAO).optional(),
       busca: z.string().trim().max(120).optional(),
       /** D328 — 'urgencia': atrasadas primeiro, depois o vencimento mais próximo (a ordem padrão das telas) */
-      ordenar: z.enum(['urgencia', 'empresa', 'prazo', 'vencimento']).optional(),
+      ordenar: z.enum(['numero', 'urgencia', 'empresa', 'prazo', 'vencimento']).optional(),
       agrupar: zBoolQuery,
     }),
     req.query,

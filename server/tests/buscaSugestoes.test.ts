@@ -50,8 +50,8 @@ describe('D313 — sugestões da busca de empresas', () => {
     cliente = await logar('cliente@x.test');
   });
 
-  it('sugere por nome (sem acento), CNPJ com pontuação e número; quem começa com o texto vem antes e a inativa por último', async () => {
-    expect((await sugerir(gestor, 'padaria')).empresas.map((e) => e.id)).toEqual([ids.doBruno, ids.padaria, ids.casa, ids.inativa]);
+  it('sugere por nome (sem acento), CNPJ com pontuação e número; quem começa com o texto vem antes, na ordem do número (D550), e a inativa por último', async () => {
+    expect((await sugerir(gestor, 'padaria')).empresas.map((e) => e.id)).toEqual([ids.padaria, ids.doBruno, ids.casa, ids.inativa]);
     expect((await sugerir(gestor, 'sao jose')).empresas.map((e) => e.id)).toEqual([ids.padaria]);
     expect((await sugerir(gestor, formatarCnpj(cnpjs.casa))).empresas.map((e) => e.id)).toEqual([ids.casa]);
     expect((await sugerir(gestor, '10')).empresas[0].id).toBe(ids.padaria);

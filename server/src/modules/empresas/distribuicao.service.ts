@@ -2,6 +2,7 @@ import type { Request } from 'express';
 import { prisma } from '../../lib/prisma';
 import { erro } from '../../lib/erros';
 import type { RespostaDistribuicao } from '../../../../shared/distribuicao';
+import { compararEmpresas, compararGrupos } from '../../../../shared/ordem';
 import { exigirResponsavelValido } from '../acesso/acesso.service';
 import { redistribuirCarteira } from './empresas.service';
 import { definirResponsavelGrupo, type PedidoDivisao } from './responsabilidade.service';
@@ -13,19 +14,18 @@ export async function listarDistribuicao(): Promise<RespostaDistribuicao> {
     prisma.empresa.findMany({
       where: { ativa: true },
       select: { id: true, numero: true, razaoSocial: true, cnpj: true, grupoId: true, responsavelFiscal: pessoa },
-      orderBy: { razaoSocial: 'asc' },
     }),
     prisma.grupoEmpresarial.findMany({
       where: { empresas: { some: { ativa: true } } },
       select: { id: true, numero: true, nome: true, responsavelFiscal: pessoa },
-      orderBy: { nome: 'asc' },
     }),
     prisma.usuario.findMany({ where: { tipo: 'INTERNO', status: 'ATIVO', perfilInterno: 'FISCAL' }, ...pessoa, orderBy: { nome: 'asc' } }),
   ]);
   return {
     fiscais: fiscais.map((f) => ({ ...f, empresas: empresas.filter((e) => e.responsavelFiscal?.id === f.id).length })),
-    grupos: grupos.map(({ responsavelFiscal, ...g }) => ({ ...g, responsavel: responsavelFiscal })),
-    empresas: empresas.map(({ responsavelFiscal, ...e }) => ({ ...e, responsavel: responsavelFiscal })),
+    // D550 — a tela só separa os grupos das empresas sem grupo; a ordem é esta
+    grupos: grupos.sort(compararGrupos).map(({ responsavelFiscal, ...g }) => ({ ...g, responsavel: responsavelFiscal })),
+    empresas: empresas.sort(compararEmpresas).map(({ responsavelFiscal, ...e }) => ({ ...e, responsavel: responsavelFiscal })),
   };
 }
 

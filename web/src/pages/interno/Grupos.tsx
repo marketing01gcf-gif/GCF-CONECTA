@@ -32,7 +32,7 @@ export function Grupos() {
   });
 
   // D314 — na ordem do número (G12, G54…); os que ainda não têm número vêm depois, pelo nome
-  const lista = (grupos.data ?? []).filter((g) => !somenteDivididos || g.dividido).sort((a, b) => (a.numero ?? Infinity) - (b.numero ?? Infinity) || a.nome.localeCompare(b.nome, 'pt-BR'));
+  const lista = (grupos.data ?? []).filter((g) => !somenteDivididos || g.dividido);
   const semNumero = (grupos.data ?? []).filter((g) => !g.numero).length;
   const divididos = (grupos.data ?? []).filter((g) => g.dividido).length;
 

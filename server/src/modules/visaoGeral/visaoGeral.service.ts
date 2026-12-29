@@ -3,6 +3,7 @@ import { prisma } from '../../lib/prisma';
 import { hoje } from '../../lib/datas';
 import { chaveCompetencia, rotuloCompetencia, STATUS_CONCLUIDOS } from '../../../../shared/dominio';
 import { etapaReal } from '../../../../shared/etapa';
+import { compararEmpresas } from '../../../../shared/ordem';
 import { filtroCarteira, filtroResponsavelRotina } from '../acesso/acesso.service';
 import { obterConfig } from '../config/config.service';
 import { filtroCarteiraRotina, filtroParaConferir, filtroProntoParaEnvio } from '../rotinas/painel.service';
@@ -356,14 +357,16 @@ async function resumoSemMovimento(daEmpresa: Prisma.EmpresaWhereInput) {
   const [meses, alertas] = await Promise.all([mesesParaAlerta(), empresasComAlerta()]);
   const empresas = await prisma.empresa.findMany({
     where: { id: { in: [...alertas.keys()] }, ...daEmpresa },
-    select: { id: true, razaoSocial: true, responsavelFiscal: { select: { nome: true } } },
+    select: { id: true, numero: true, razaoSocial: true, responsavelFiscal: { select: { nome: true } } },
   });
   return {
     meses,
     total: empresas.length,
     empresas: empresas
-      .map((e) => ({ id: e.id, razaoSocial: e.razaoSocial, responsavel: e.responsavelFiscal?.nome ?? null, ...alertas.get(e.id)!, competencias: undefined }))
-      .sort((a, b) => b.meses - a.meses || a.razaoSocial.localeCompare(b.razaoSocial))
-      .slice(0, 20),
+      .map((e) => ({ id: e.id, numero: e.numero, razaoSocial: e.razaoSocial, responsavel: e.responsavelFiscal?.nome ?? null, ...alertas.get(e.id)!, competencias: undefined }))
+      // Ficam as 20 há mais tempo sem movimento, mostradas na ordem do número (D550)
+      .sort((a, b) => b.meses - a.meses || compararEmpresas(a, b))
+      .slice(0, 20)
+      .sort(compararEmpresas),
   };
 }

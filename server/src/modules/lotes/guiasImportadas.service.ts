@@ -7,6 +7,7 @@ import { ocultarCnpj } from '../../../../shared/cnpj';
 import { rotuloCompetencia } from '../../../../shared/dominio';
 import { nomeTipoEntrega } from '../../../../shared/tiposEntrega';
 import { guiaComPagamento } from '../../../../shared/guias';
+import { compararEmpresas } from '../../../../shared/ordem';
 import { auditar } from '../auditoria/auditoria.service';
 import { disponibilizarEntregas } from '../entregas/entregas.service';
 import { exigirCnpjDaEmpresa } from '../isolamento/cnpjDocumento';
@@ -71,14 +72,15 @@ export async function listarGuiasAguardando(req: Request, f: FiltrosGuiasImporta
       ...doResponsavel(req, f.responsavelId),
     }),
     include: {
-      empresa: { select: { id: true, razaoSocial: true, cnpj: true } },
+      empresa: { select: { id: true, numero: true, razaoSocial: true, cnpj: true } },
       rotinaCompetencia: { select: { id: true, status: true, responsavelId: true, tipoRotina: { select: { nome: true } }, competencia: { select: { ano: true, mes: true } } } },
       arquivos: { select: { id: true, nomeOriginal: true, mime: true } },
       lote: { select: { id: true, nome: true, criadoEm: true } },
     },
-    orderBy: [{ empresa: { razaoSocial: 'asc' } }, { publicadoEm: 'asc' }],
+    orderBy: { publicadoEm: 'asc' },
     take: 500,
   });
+  entregas.sort((a, b) => compararEmpresas(a.empresa, b.empresa));
   const usuario = req.auth!.usuario;
   // D345 — guias válidas das rotinas da lista: o que a guia importada vai substituir e as guias já pagas, que ficam
   // guardadas (a importada entra ao lado delas, como complementar)
@@ -98,7 +100,7 @@ export async function listarGuiasAguardando(req: Request, f: FiltrosGuiasImporta
       titulo: e.titulo,
       tipo: e.tipo,
       tipoNome: nomeTipoEntrega(e),
-      empresa: { id: e.empresa.id, razaoSocial: e.empresa.razaoSocial, cnpj: ocultarCnpj(e.empresa.cnpj) },
+      empresa: { id: e.empresa.id, numero: e.empresa.numero, razaoSocial: e.empresa.razaoSocial, cnpj: ocultarCnpj(e.empresa.cnpj) },
       cnpjGuia: cnpjGuia ? ocultarCnpj(cnpjGuia) : null,
       situacaoCnpj,
       competencia: rotuloCompetencia(e.rotinaCompetencia.competencia),

@@ -1,6 +1,6 @@
 # Para o parceiro: o que mudou e como continuar
 
-Escrito em 28/12/2026 e atualizado em 29/12. Seu último envio foi em 22/12, com as decisões até a **D526**. Este arquivo conta o que entrou depois, da **D527 à D549**. O texto completo de cada decisão está em [`DECISOES.md`](../DECISOES.md).
+Escrito em 28/12/2026 e atualizado em 29/12. Seu último envio foi em 22/12, com as decisões até a **D526**. Este arquivo conta o que entrou depois, da **D527 à D550**. O texto completo de cada decisão está em [`DECISOES.md`](../DECISOES.md).
 
 ## Aviso para 29/12: evite mexer nestes arquivos
 
@@ -67,7 +67,7 @@ Esta é a divisão que vale. O [`DIVISAO.md`](DIVISAO.md) ainda fala em três pe
 - **Git:** tudo por ramo e pull request, um ramo por item. Quem juntar na `main` avisa o outro. Nunca envie direto para a `main`: o `CLAUDE.md` dizia o contrário e foi corrigido em 29/12.
 - **E-mail:** o repositório é público. Use o e-mail anônimo nos commits e deixe marcada, no GitHub, a opção "Keep my email addresses private" (Settings → Emails). Ela também vale para o pull request juntado pelo site.
 
-**Números livres para você:** decisões a partir da **D413**. O último roteiro e2e é o 97, e o último print, o 601.
+**Números livres para você:** decisões a partir da **D413**. O último roteiro e2e é o 98, e o último print, o 605.
 
 ## 3. O que mudou nas suas telas
 
@@ -91,7 +91,7 @@ Mexemos só no necessário. Vale abrir cada uma e conferir.
 
 **Rotas `/api/cliente`:** nenhum campo saiu nem mudou de nome desde o seu último envio.
 
-## 4. Decisões, da D527 à D549
+## 4. Decisões, da D527 à D550
 
 | Decisão | Resumo |
 |---|---|
@@ -118,6 +118,7 @@ Mexemos só no necessário. Vale abrir cada uma e conferir.
 | D547 | Pedido obrigatório em aberto pede justificativa para marcar o passo, uma vez por pedido |
 | D548 | Pagamento, para a equipe: só "Dar baixa" e "Recusar" |
 | D549 | Uma janela só para a rotina, para a equipe toda; a página completa acabou. O endereço `/interno/rotinas/:id` continua, e abre a janela por cima da tela de trás |
+| D550 | Empresas e grupos sempre na ordem do número (2 antes de 10, G2 antes de G10) para quem vê todas as empresas. A regra é uma só, em `shared/ordem.ts`: use-a em lista nova. O Fiscal e as telas do cliente não mudam |
 
 A linha do tempo da empresa, que você fez, é a base da D544. As etapas de dentro da rotina continuam no banco e andam sozinhas.
 

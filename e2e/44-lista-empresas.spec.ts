@@ -4,7 +4,7 @@ import { apiComo, entrar, print } from './apoio';
 /**
  * Visual azul (D326 a D329), dados SINTÉTICOS do seed:
  *  - a lista de empresas é a mesma no Painel, na Gestão, em Minhas atividades e em Empresas (D328): colunas que batem com
- *    o cabeçalho, etiquetas com ícone e número, o mais urgente primeiro e a seta que abre as rotinas;
+ *    o cabeçalho, etiquetas com ícone e número, a ordem do número (D550) e a seta que abre as rotinas;
  *  - no celular, cada empresa é um cartão empilhado;
  *  - fonte embutida e indicadores neutros com faixa fina (D326 e D327);
  *  - nenhuma tela rola para o lado a 390 px, nos dois temas e em todos os perfis.
@@ -73,15 +73,15 @@ test.describe('Lista de empresas (D328)', () => {
     }
   });
 
-  test('gestor: o mais urgente vem primeiro no Painel e em Empresas; dá para voltar à ordem por nome', async ({ page }) => {
+  test('gestor: "mais urgente primeiro", à escolha, no Painel e em Empresas; dá para mudar para a ordem por nome', async ({ page }) => {
     await entrar(page, GESTOR);
-    await page.goto('/interno/painel?competencia=2026-11');
+    await page.goto('/interno/painel?competencia=2026-11&ordenar=urgencia');
     const linhas = page.getByTestId('linha-empresa');
     await expect(linhas.first()).toBeVisible();
     conferirOrdem(await urgencias(linhas));
     await print(page, '373-painel-mais-urgente-primeiro');
 
-    await page.goto('/interno/empresas');
+    await page.goto('/interno/empresas?ordenar=urgencia');
     await page.getByTestId('agrupar-por-grupo').uncheck();
     await expect(page.getByTestId('cabecalho-grupo')).toHaveCount(0);
     await expect(linhas.first()).toBeVisible();
