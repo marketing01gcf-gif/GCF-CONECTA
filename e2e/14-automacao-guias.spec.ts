@@ -197,10 +197,10 @@ test.describe.serial('8.8 — guias da automação: aguardando conferência, "J�
     for (const a of alvos) await expect(lista.filter({ hasText: a.empresa.razaoSocial })).toHaveCount(0);
     await print(page, '176-admin-guias-conferidas-e-publicadas');
 
-    await page.goto(`/interno/rotinas/${alvos[0].rotinaId}`);
-    const entrega = page.locator('li').filter({ hasText: 'DAS 11/2026' }).first();
+    await page.goto(`/interno/rotinas/${alvos[0].rotinaId}?aba=documentos`);
+    const entrega = page.getByTestId('documento-anexado').filter({ hasText: 'DAS 11/2026' }).first();
     await expect(entrega).toContainText('Disponível ao cliente');
-    await expect(entrega).toContainText('Conferida por Administrador GCF');
+    await expect(entrega.getByTestId('rastro-do-cliente')).toContainText('Conferida por Administrador GCF');
   });
 
   test('cliente: depois da conferência vê a guia e recebe o aviso', async ({ page }) => {
