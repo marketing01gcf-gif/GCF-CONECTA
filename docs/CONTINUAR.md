@@ -18,6 +18,8 @@ Atualizado em 18/12/2026 (críticos da auditoria corrigidos, D345–D357; "Docum
 2. **17**, **13**, **15**, **23**, **19 e 20** e **14**, nesta ordem. O que é cada um está na "Fila do Fiscal", abaixo.
 3. Depois do 14, as **duas datas** (0b).
 
+**Achado em 29/12, já existia, ainda não corrigido:** quem clica em "Sair" com a tela ainda carregando pode cair no login do cliente, com o aviso "Sua sessão expirou". Um pedido antigo volta com 401 depois da saída, e o portal trata como sessão expirada (`ObservadorSessao`, em `App.tsx`, e `aoExpirar`, em `AuthContext.tsx`: ignorar o aviso quando não há sessão aberta). O login é parte comum: ramo próprio, com o ok do T.I., avisando o parceiro. Apareceu no roteiro 09.
+
 **Também para 29/12, pelo cronograma:** a lista do que falta no Supervisor, que ficou de 28/12; a revisão do Gestor e do Administrador; e o teste completo de envio e download por perfil.
 
 > **GitHub desde 18/12/2026**
