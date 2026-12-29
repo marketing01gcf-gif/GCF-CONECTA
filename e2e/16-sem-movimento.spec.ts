@@ -69,6 +69,7 @@ test.describe('8.11 — empresa sem movimento', () => {
 
     await page.getByTestId('confirmar-sem-movimento').click();
     await expect(page.getByTestId('resultado-sem-movimento')).toContainText('3 competência(s) marcada(s) sem movimento');
+    await expect(page.getByTestId('quem-acompanha')).toContainText('o Supervisor e o Gestor, na Gestão do escritório'); // D607
     await print(page, '203-importar-sem-movimento-resultado');
 
     // De novo: tudo "Já importado", nada a confirmar

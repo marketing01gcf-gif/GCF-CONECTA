@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Building2, CalendarCheck, CalendarDays, ClipboardCheck, FileStack, Gauge, House, LayoutDashboard, LineChart, Menu } from 'lucide-react';
+import { Building2, CalendarCheck, CalendarDays, ClipboardCheck, FileStack, FolderUp, House, KeyRound, LayoutDashboard, LineChart, Menu, Users } from 'lucide-react';
 import { useAuth } from '../../auth/AuthContext';
 import { api, qs } from '../../lib/api';
+import { abasImportarPermitidas } from '../../pages/interno/abasImportar';
 import { cx } from '../ui';
 import type { PendenciasDoMenu } from '@shared/dominio';
 
@@ -63,8 +64,8 @@ interface ItemBarra {
  *
  * D523 — como no sistema de ponto, a barra da equipe tem cinco itens, com o do meio em destaque. As notificações saíram dela
  * (ficam no sino do topo, sempre à vista). Fiscal: Hoje · Empresas · Documentos · Calendário · Menu (D529); Supervisor: Hoje ·
- * Gestão · Documentos · Calendário · Menu; Administrador: Gestão · Painel · Documentos · Empresas · Menu. A do cliente segue
- * com quatro itens, sem o do meio (D295).
+ * Gestão · Documentos · Calendário · Menu; Administrador: Empresas · Usuários · Acessos · Importar · Menu (D607). A do cliente
+ * segue com quatro itens, sem o do meio (D295).
  *
  * Gestor (D335): os itens do menu dele, Gestão · Empresas · Calendário · Indicadores · Menu. As notificações ficam no sino,
  * e o Painel abre por dentro da Gestão.
@@ -99,8 +100,13 @@ export function BarraInferior({
   const empresas: ItemBarra = { id: 'empresas', para: '/interno/empresas', rotulo: 'Empresas', icone: <Building2 className={i} />, ativo: em(/^\/interno\/(empresas|grupos)(\/|$)/) };
   const calendario: ItemBarra = { id: 'calendario', para: '/interno/calendario', rotulo: 'Calendário', icone: <CalendarDays className={i} />, ativo: em(/^\/interno\/calendario/) };
   // Cliente: as telas que só se abrem pela folha do "Menu" deixam o "Menu" destacado (Minhas empresas, com uma empresa aberta)
-  // Gestor: a Administração e "Meu perfil" também só abrem pela folha
-  const naFolhaDoMenu = perfilInterno === 'GESTOR' ? em(/^\/(perfil|interno\/(usuarios|vinculos|auditoria))(\/|$)/) : !interno && (pathname === '/perfil' || pathname === '/solicitar-acesso' || (!!empresaId && pathname === '/empresas'));
+  // Gestor e Administrador: o que não está na barra e "Meu perfil" também só abrem pela folha
+  const naFolhaDoMenu =
+    perfilInterno === 'GESTOR'
+      ? em(/^\/(perfil|interno\/(usuarios|vinculos|auditoria))(\/|$)/)
+      : perfilInterno === 'ADMIN'
+        ? em(/^\/(perfil|saude|interno\/(rotinas|tipos-documento|tipos-entrega|competencias|auditoria|configuracoes|feriados|padroes-documento))\/?$/)
+        : !interno && (pathname === '/perfil' || pathname === '/solicitar-acesso' || (!!empresaId && pathname === '/empresas'));
 
   const itens: ItemBarra[] = [];
   if (!interno) {
@@ -132,10 +138,11 @@ export function BarraInferior({
     if (tem('documento.analisar')) itens.push(analise);
     if (tem('calendario.visualizar')) itens.push(calendario);
   } else {
-    if (tem('painel.visualizar')) itens.push({ id: 'gestao', para: '/interno/gestao', rotulo: 'Gestão', icone: <LayoutDashboard className={i} />, ativo: em(/^\/interno\/gestao/) });
-    if (tem('painel.visualizar')) itens.push({ id: 'painel', para: '/interno/painel', rotulo: 'Painel', icone: <Gauge className={i} />, ativo: em(/^\/interno\/(painel)/) });
-    if (tem('documento.analisar')) itens.push(analise);
+    // D607 — Administrador: o cadastro e os acessos, sem as telas do dia a dia
     if (tem('empresa.visualizar')) itens.push(empresas);
+    if (tem('usuario.visualizar')) itens.push({ id: 'usuarios', para: '/interno/usuarios', rotulo: 'Usuários', icone: <Users className={i} />, ativo: em(/^\/interno\/usuarios/) });
+    if (tem('vinculo.visualizar')) itens.push({ id: 'acessos', para: '/interno/vinculos', rotulo: 'Acessos', icone: <KeyRound className={i} />, ativo: em(/^\/interno\/vinculos/), contador: p?.acessos, contando: 'para aprovar', meio: true });
+    if (abasImportarPermitidas(tem).length > 0) itens.push({ id: 'importar', para: '/interno/importar', rotulo: 'Importar', icone: <FolderUp className={i} />, ativo: em(/^\/interno\/importar/) });
   }
 
   return (

@@ -53,7 +53,7 @@ test.describe('D523 — visual do sistema de ponto', () => {
       [ANA, ['barra-hoje', 'barra-empresas', 'barra-analise', 'barra-calendario', 'barra-menu'], 'barra-analise'],
       [SUPERVISORA, ['barra-hoje', 'barra-gestao', 'barra-analise', 'barra-calendario', 'barra-menu'], 'barra-analise'],
       [GESTORA, ['barra-gestao', 'barra-empresas', 'barra-calendario', 'barra-indicadores', 'barra-menu'], 'barra-calendario'],
-      [ADMIN, ['barra-gestao', 'barra-painel', 'barra-analise', 'barra-empresas', 'barra-menu'], 'barra-analise'],
+      [ADMIN, ['barra-empresas', 'barra-usuarios', 'barra-acessos', 'barra-importar', 'barra-menu'], 'barra-acessos'],
       [CLIENTE, ['barra-inicio', 'barra-documentos', 'barra-calendario', 'barra-menu'], null],
     ];
     for (const [n, [email, itens, meio]] of casos.entries()) {

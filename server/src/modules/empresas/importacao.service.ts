@@ -8,7 +8,7 @@ import { cnpjValido, formatarCnpj, normalizarCnpj } from '../../../../shared/cnp
 import { MENSAGEM_NUMERO_EMPRESA, REGEX_NUMERO_EMPRESA, REGIMES, UFS, normalizarNumeroEmpresa, type Regime } from '../../../../shared/dominio';
 import { normalizarTelefone, telefoneValido } from '../../../../shared/telefone';
 import { grupoPorExtenso, lerGrupoDaPlanilha } from '../../../../shared/grupo';
-import { PERFIS_QUE_OPERAM } from '../acesso/capacidades';
+import { perfilQueNaoResponde } from '../acesso/capacidades';
 import { auditar } from '../auditoria/auditoria.service';
 import { montarBusca } from './empresas.service';
 import { vincularSolicitacoesOrfas } from '../vinculos/vinculos.service';
@@ -325,9 +325,10 @@ export async function validarLinhas(linhas: LinhaBruta[], ctx: ContextoImportaca
     const email = (l.responsavelEmail ?? '').trim().toLowerCase();
     if (email) {
       const pessoa = porEmail.get(email);
-      // D324 — o Gestor não responde por carteira: a linha entra, e o responsável fica como está
+      const recusado = pessoa ? perfilQueNaoResponde(pessoa.perfilInterno) : null;
+      // D324 e D607 — o Gestor e o Administrador não respondem por carteira: a linha entra, e o responsável fica como está
       if (!pessoa) avisos.push(`Responsável "${email}" não encontrado na equipe — ficará sem responsável`);
-      else if (!(PERFIS_QUE_OPERAM as string[]).includes(pessoa.perfilInterno ?? '')) avisos.push(`"${email}" é do perfil Gestor e não pode ser responsável: informe um Fiscal`);
+      else if (recusado) avisos.push(`"${email}" é do perfil ${recusado} e não pode ser responsável: informe um Fiscal`);
       else responsavelFiscalId = pessoa.id;
     }
     const ativaTexto = normalizarBusca(l.ativa ?? '');

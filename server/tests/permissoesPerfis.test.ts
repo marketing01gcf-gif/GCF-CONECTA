@@ -91,7 +91,8 @@ describe('Perfis e permissões da equipe (D600 a D605)', () => {
 
   it('os perfis: Administrador com tudo, Supervisor novo e ninguém sem dono', () => {
     expect([...PERFIS_INTERNOS].sort()).toEqual(['ADMIN', 'FISCAL', 'GESTOR', 'SUPERVISOR']);
-    expect([...CAPACIDADES_POR_PERFIL_INTERNO.ADMIN].sort()).toEqual([...CAPACIDADES_INTERNAS].sort());
+    // D607 — só os avisos do escritório não vão para o Administrador
+    expect([...CAPACIDADES_POR_PERFIL_INTERNO.ADMIN, 'aviso.escritorio'].sort()).toEqual([...CAPACIDADES_INTERNAS].sort());
     expect([...PERFIS_QUE_OPERAM].sort()).toEqual(['ADMIN', 'FISCAL', 'SUPERVISOR']);
     // Tudo o que o Fiscal faz, o Supervisor faz
     for (const c of CAPACIDADES_POR_PERFIL_INTERNO.FISCAL) expect(CAPACIDADES_POR_PERFIL_INTERNO.SUPERVISOR, c).toContain(c);
@@ -157,8 +158,8 @@ describe('Perfis e permissões da equipe (D600 a D605)', () => {
     expect((await g.post('/api/notificacoes/ler-todas')).status).toBe(200);
   });
 
-  it('o aviso consolidado do escritório continua chegando à Gestora e ao Administrador, e chega ao Supervisor', async () => {
-    expect((await usuariosInternosComCapacidade('aviso.escritorio')).sort()).toEqual([ids.admin, ids.gestora, ids.supervisor].sort());
+  it('o aviso consolidado do escritório chega à Gestora e ao Supervisor, e não ao Administrador (D607)', async () => {
+    expect((await usuariosInternosComCapacidade('aviso.escritorio')).sort()).toEqual([ids.gestora, ids.supervisor].sort());
   });
 
   it('Supervisor: trabalha nas rotinas de qualquer carteira', async () => {

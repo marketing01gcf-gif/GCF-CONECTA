@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useRef, type ReactNode } from 'react';
 import { Link, Navigate, Route, Routes, useLocation, useNavigate, useSearchParams, type Location } from 'react-router-dom';
 import { useAuth } from './auth/AuthContext';
 import { EVENTO_SESSAO_EXPIRADA } from './lib/api';
-import { destinoAposLogin, rotaLoginPara } from '@shared/dominio';
+import { destinoAposLogin, rotaLoginPara, type PerfilInterno } from '@shared/dominio';
 import { PaginaErro, TelaCarregamento } from './components/TelasSistema';
 import { SemAcesso } from './components/SemAcesso';
 import { Layout } from './components/layout/Layout';
@@ -90,11 +90,20 @@ function SomenteCliente({ children }: { children: ReactNode }) {
  * Tela inicial da equipe: o Fiscal começa por "Minhas atividades"; Gestor, Supervisor e Administrador, por "Gestão do escritório".
  * Endereço antigo do painel com filtros (/interno?competencia=…, inclusive em notificações já enviadas) → /interno/painel.
  */
+/** Por onde cada perfil da equipe começa. O Administrador cuida do cadastro e do sistema: começa por Empresas (D607). */
+const TELA_INICIAL: Record<PerfilInterno, string> = {
+  ADMIN: '/interno/empresas',
+  GESTOR: '/interno/gestao',
+  SUPERVISOR: '/interno/gestao',
+  FISCAL: '/interno/minha-carteira',
+};
+const telaInicialDe = (perfil: string | null | undefined) => TELA_INICIAL[perfil as PerfilInterno] ?? '/interno/gestao';
+
 function InicioInterno() {
   const { sessao } = useAuth();
   const local = useLocation();
   if (local.search) return <Navigate to={`/interno/painel${local.search}`} replace />;
-  return <Navigate to={sessao?.usuario.perfilInterno === 'FISCAL' ? '/interno/minha-carteira' : '/interno/gestao'} replace />;
+  return <Navigate to={telaInicialDe(sessao?.usuario.perfilInterno)} replace />;
 }
 
 /** D515 — o Fiscal e o Supervisor têm o Painel dentro de Minhas atividades: o endereço abre lá, com os mesmos filtros. */
@@ -121,7 +130,8 @@ function useJanelaDaRotina() {
   else if (!id && TELA_QUE_FICA_ATRAS.test(local.pathname)) anterior.current = local;
   if (!id || !liberada || sessao.usuario.tipo !== 'INTERNO') return { atras: local, janela: null };
   const perfil = sessao.usuario.perfilInterno;
-  const telaInicial = perfil === 'FISCAL' || perfil === 'SUPERVISOR' ? '/interno/minha-carteira' : '/interno/gestao';
+  // A rotina é trabalho do dia: atrás da janela do Supervisor ficam as atividades, e não a Gestão
+  const telaInicial = perfil === 'SUPERVISOR' ? '/interno/minha-carteira' : telaInicialDe(perfil);
   return {
     atras: anterior.current ?? { ...local, pathname: telaInicial, search: '' },
     janela: <RotinaNaJanela key={local.key} id={id} aba={new URLSearchParams(local.search).get('aba')} telaInicial={telaInicial} />,

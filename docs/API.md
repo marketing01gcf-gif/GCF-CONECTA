@@ -106,7 +106,7 @@ Cliente (usuário externo): todas as rotas aceitam `?empresaId=` — a **empresa
 ### Usuários
 | Método | Rota | Capability |
 |---|---|---|
-| GET | `/equipe` | (interno) lista simples para seleção de responsável: só quem trabalha nas rotinas e está ativo: Fiscais, Supervisores e Administradores (D324, D602) |
+| GET | `/equipe` | (interno) lista simples para seleção de responsável: só quem responde por carteira e está ativo: Fiscais e Supervisores (D324, D602). O Administrador saiu na D607: pôr uma carteira no nome dele responde 400 |
 | GET | `/usuarios?tipo=&status=&busca=` | `usuario.visualizar` |
 | GET | `/usuarios/:id` | `usuario.visualizar` |
 | POST | `/usuarios` | `usuario.gerenciar` ou `usuario.criarFiscal`: `{ nome, email, telefone?, perfilInterno }` → link de definição de senha. Com `usuario.criarFiscal` (Supervisor), `perfilInterno` diferente de `FISCAL` → **403** (D603) |

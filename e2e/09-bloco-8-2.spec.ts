@@ -169,17 +169,17 @@ test.describe.serial('Bloco 8.2 — login separado: cliente × equipe', () => {
     expect(r.ok()).toBeTruthy();
     const id = ((await r.json()).itens as { id: string }[])[0].id;
     await page.goto(`/interno/rotinas/${id}`);
-    // D549 — sem tela anterior, a janela abre por cima da Gestão
+    // D549 e D607 — sem tela anterior, a janela abre por cima de Empresas, a tela inicial do Administrador
     const janela = page.getByTestId('janela-empresa');
     await expect(janela).toBeVisible();
     await expect(itemMenu(page, /^Rotinas$/)).not.toHaveClass(/\bativo\b/);
-    await expect(itemMenu(page, /^Gestão do escritório/)).toHaveClass(/\bativo\b/);
+    await expect(itemMenu(page, /^Empresas$/)).toHaveClass(/\bativo\b/);
     await print(page, '114-admin-rotina-menu');
     await janela.getByRole('button', { name: 'Fechar' }).click();
 
     // A própria tela de configuração continua marcada
     await itemMenu(page, /^Rotinas$/).click();
     await expect(itemMenu(page, /^Rotinas$/)).toHaveClass(/\bativo\b/);
-    await expect(itemMenu(page, /^Gestão do escritório/)).not.toHaveClass(/\bativo\b/);
+    await expect(itemMenu(page, /^Empresas$/)).not.toHaveClass(/\bativo\b/);
   });
 });

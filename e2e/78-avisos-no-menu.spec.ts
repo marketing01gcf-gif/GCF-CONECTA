@@ -38,16 +38,19 @@ for (const [perfil, email] of [['Fiscal', ANA], ['Supervisor', SUPERVISORA]] as 
     if (perfil === 'Fiscal') await print(page, '507-menu-com-avisos');
   });
 
-test('a Gestora, que só consulta, não tem bolinha; o Administrador tem', async ({ page }) => {
+test('a Gestora, que só consulta, não tem bolinha; o Administrador, só nos pedidos de acesso (D607)', async ({ page }) => {
   await entrar(page, GESTORA);
   await page.goto('/interno/gestao');
   await esperarTela(page);
   await expect(page.getByTestId('atencao-no-menu')).toHaveCount(0);
   await page.context().clearCookies();
   await entrar(page, ADMIN);
-  await page.goto('/interno/painel');
   await esperarTela(page);
-  await expect(page.getByTestId('menu-lateral').getByRole('link', { name: 'Painel de apuração', exact: true }).getByTestId('atencao-no-menu')).toBeVisible();
+  const { acessos } = (await (await page.request.get('/api/interno/pendencias-menu')).json()) as { acessos: number };
+  expect(acessos).toBeGreaterThan(0);
+  const bolinhas = page.getByTestId('menu-lateral').getByTestId('atencao-no-menu');
+  await expect(bolinhas).toHaveCount(1);
+  await expect(page.getByTestId('menu-lateral').getByRole('link', { name: 'Acessos de clientes', exact: true }).getByTestId('atencao-no-menu')).toHaveText(String(acessos));
 });
 
 test('celular: o contador fica no item da barra de baixo (D523), sem bolinha repetida no "Menu"', async ({ browser }) => {

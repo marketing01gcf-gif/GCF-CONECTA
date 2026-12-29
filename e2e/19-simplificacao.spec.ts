@@ -31,7 +31,7 @@ async function printMenu(page: Page, nome: string) {
 }
 
 test.describe.serial('Simplificação — perfis, menu, telas únicas e redefinir senha', () => {
-  test('Gestora: menu curto (acompanhamento e, depois, Administração) e cabeçalho com nome e perfil; o Administrador com as seções completas', async ({ page }) => {
+  test('Gestora: menu curto (acompanhamento e, depois, Administração) e cabeçalho com nome e perfil; o do Administrador, só com cadastro e sistema (D607)', async ({ page }) => {
     await entrar(page, 'gestor@gcf.local');
     await expect(page.getByRole('heading', { name: 'Gestão do escritório', exact: true })).toBeVisible();
     await expect(page.getByTestId('menu-lateral').getByTestId('menu-usuario')).toContainText('Gabriela');
@@ -52,12 +52,12 @@ test.describe.serial('Simplificação — perfis, menu, telas únicas e redefini
     await printMenu(page, '240-menu-gestora');
     await print(page, '240b-gestora-gestao-do-escritorio');
 
-    // Administrador: as quatro seções, com tudo
+    // Administrador: o cadastro e a Administração (o menu inteiro está no roteiro 100)
     await page.context().clearCookies();
     await entrar(page, 'admin@gcf.local');
-    await expect(page.getByRole('heading', { name: 'Gestão do escritório', exact: true })).toBeVisible();
-    expect((await secoesDoMenu(page)).map((t) => t.toUpperCase())).toEqual(['DIA A DIA', 'ACOMPANHAMENTO', 'ADMINISTRAÇÃO']);
-    for (const item of ['Gestão do escritório', 'Painel de apuração', 'Conferência', 'Análise de documentos', 'Calendário', 'Empresas', 'Rotinas', 'Competências', 'Importar', 'Usuários', 'Acessos de clientes', 'Auditoria', 'Configurações', 'Saúde do sistema'])
+    await expect(page.getByRole('heading', { name: 'Empresas', exact: true })).toBeVisible();
+    expect((await secoesDoMenu(page)).map((t) => t.toUpperCase())).toEqual(['ADMINISTRAÇÃO']);
+    for (const item of ['Empresas', 'Rotinas', 'Competências', 'Importar', 'Usuários', 'Acessos de clientes', 'Auditoria', 'Configurações', 'Saúde do sistema'])
       await expect(menu.getByRole('link', { name: item, exact: true })).toBeVisible();
   });
 
@@ -107,7 +107,7 @@ test.describe.serial('Simplificação — perfis, menu, telas únicas e redefini
 
   test('Conferência: uma tela com as abas "Guias para publicar" e "Documentos não identificados"', async ({ page }) => {
     await entrar(page, 'admin@gcf.local');
-    await page.getByTestId('menu-principal').getByRole('link', { name: 'Conferência', exact: true }).click();
+    await page.goto('/interno/conferencia'); // D607: fora do menu do Administrador
     await expect(page.getByRole('heading', { name: 'Conferência', exact: true })).toBeVisible();
     await expect(page.getByTestId('aba-conferencia-guias')).toContainText(/^Guias para publicar \(\d+\)$/);
     await expect(page.getByTestId('aba-conferencia-documentos')).toContainText(/^Documentos não identificados \(\d+\)$/);

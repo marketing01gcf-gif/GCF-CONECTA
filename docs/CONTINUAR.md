@@ -8,18 +8,22 @@ Atualizado em 18/12/2026 (críticos da auditoria corrigidos, D345–D357; "Docum
 
 ## 0. Ponto de parada (29/12/2026)
 
-**No GitHub, com o "ok" do T.I. em 29/12, à espera de ele juntar, nesta ordem:** `fiscal/janela-unica-da-rotina` (uma janela só para a rotina, D549) e `gestao/ordem-das-empresas` (empresas pelo número, D550). Sem migration, e nada muda para o cliente. "Conferida por <nome>" na linha da guia fica (T.I., 29/12). A regra do git já está na `main`.
+**Já na `main`:** a regra do git, a janela única da rotina (D549) e a ordem das empresas (D550). "Conferida por <nome>" na linha da guia fica (T.I., 29/12).
 
-**Prontos e só neste PC, à espera de um teste manual só do T.I., um ramo em cima do outro. Ordem de juntar:**
+**No GitHub, com o "ok" do T.I. no teste dos 10 passos de 29/12, à espera de ele juntar, um ramo em cima do outro, nesta ordem:**
 
 | Ordem | Ramo | O quê |
 |---|---|---|
-| 3 | `comum/sair-sem-aviso-falso` | "Sair" com a tela ainda carregando não cai mais no login do cliente (D551). **Login é parte comum: avisar o parceiro** |
-| 4 | `fiscal/pedir-ao-cliente-em-tudo` | Item 23: "Pedir ao cliente" em todas as telas da equipe (D552) |
-| 5 | `fiscal/nomes-das-guias` | Item 17: "Guia ISS (DAM)", "Guia DIFAL (DARE)", "DAS-MEI" e o tipo no aviso do sino (D553). **Tem migration**, só de dados: `npx prisma migrate deploy` |
-| 6 | `fiscal/faltam-n-obrigatorios` | Item 15: "Faltam N obrigatórios (e N opcionais)", só na parte da equipe (D554) |
-| 7 | `fiscal/etapas-por-tipo-de-rotina` | Item 16: ISS sem "Verificar DIFAL" e Parcelamento só com o envio dos arquivos (D555) |
-| 8 | `gestao/aviso-empresa-sem-fiscal` | Empresa sem fiscal: o que o cliente envia avisa o Supervisor no sininho (D556) |
+| 1 | `comum/sair-sem-aviso-falso` | "Sair" com a tela ainda carregando não cai mais no login do cliente (D551). **Login é parte comum: avisar o parceiro** |
+| 2 | `fiscal/pedir-ao-cliente-em-tudo` | Item 23: "Pedir ao cliente" em todas as telas da equipe (D552) |
+| 3 | `fiscal/nomes-das-guias` | Item 17: "Guia ISS (DAM)", "Guia DIFAL (DARE)", "DAS-MEI" e o tipo no aviso do sino (D553). **Tem migration**, só de dados: `npx prisma migrate deploy` |
+| 4 | `fiscal/faltam-n-obrigatorios` | Item 15: "Faltam N obrigatórios (e N opcionais)", só na parte da equipe (D554) |
+| 5 | `fiscal/etapas-por-tipo-de-rotina` | Item 16: ISS sem "Verificar DIFAL" e Parcelamento só com o envio dos arquivos (D555) |
+| 6 | `gestao/aviso-empresa-sem-fiscal` | Empresa sem fiscal: o que o cliente envia avisa o Supervisor no sininho (D556) |
+
+**Pronto e só neste PC, à espera do teste do T.I.:** `gestao/menu-do-administrador` (D607), em cima do ramo 6; entra por último. O menu do Administrador fica com o cadastro e o que é técnico, ele entra por Empresas, e a ficha da empresa ganha "Abrir a janela do mês", para emergência. Sem migration, e nada muda para o cliente, o Fiscal, o Supervisor e o Gestor. Para enviar: o "ok" dele, a conferência de sempre e `git push origin gestao/menu-do-administrador`.
+
+**Testes da D607 (29/12):** tipos, contraste e 699 testes do servidor sem falha. Na bateria completa do navegador, 480 de 482 cenários passaram. O 48 esperava a barra antiga do Administrador: corrigido. O 64 falha também na `main` e é do parceiro. Prints novos: 611 a 615.
 
 **No `dev.db` deste PC (29/12, backup em `backups-antes-parcelamento-29-12/`):** a migration do item 17 foi aplicada, e a empresa 34 ganhou o Parcelamento PGFN, com a rotina de 12/2026 aberta sem o DAS, para a linha do tempo mostrar um passo só. O DAS dela em 12/2026 é criado quando a competência for aberta de novo; aí voltam todos os passos.
 
@@ -33,7 +37,7 @@ Atualizado em 18/12/2026 (críticos da auditoria corrigidos, D345–D357; "Docum
 
 **Depois do ok do T.I., nesta ordem, um por vez:** **13** (justificativas prontas), **19 e 20** (um "Anexar" por documento e um botão só para publicar) e **14** (pedido único); depois, as **duas datas** (0b). O que é cada um está na "Fila do Fiscal", abaixo.
 
-**Também para 29/12, pelo cronograma:** a revisão do Gestor e do Administrador; e o teste completo de envio e download por perfil.
+**Também para 29/12, pelo cronograma:** a revisão do Gestor (a do Administrador é a D607); e o teste completo de envio e download por perfil.
 
 **O que falta no Supervisor (levantado em 29/12, só leitura do código; o T.I. decide item por item):**
 

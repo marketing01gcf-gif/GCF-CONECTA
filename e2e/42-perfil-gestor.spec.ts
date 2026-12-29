@@ -101,10 +101,10 @@ test.describe('Perfil do Gestor', () => {
     await page.context().clearCookies();
     await entrar(page, ADMIN);
     const doAdmin = page.getByTestId('menu-lateral').getByTestId('menu-principal');
-    for (const nome of ['Painel de apuração', 'Conferência', 'Análise de documentos', 'Importar', 'Rotinas', 'Tipos de documento', 'Competências', 'Indicadores', 'Configurações']) {
+    // D607 — o dia a dia é do Supervisor e do Fiscal; o menu inteiro do Administrador está no roteiro 100
+    for (const nome of ['Importar', 'Rotinas', 'Tipos de documento', 'Competências', 'Configurações']) {
       await expect(doAdmin.getByRole('link', { name: nome, exact: true })).toHaveCount(1);
     }
-    await expect(doAdmin.getByTestId('menu-em-breve')).toHaveText('Em breve (2)');
   });
 
   test('celular (390 px): a barra e a folha do "Menu" também não têm os itens que saíram', async ({ page }) => {
@@ -285,6 +285,6 @@ test.describe('Perfil do Gestor', () => {
     await expect(page.getByTestId('aba-conferencia-documentos')).toBeVisible();
     await page.goto('/interno/empresas');
     await page.getByTestId('botao-filtros').click();
-    await expect(page.getByText('Somente minha carteira')).toBeVisible();
+    await expect(page.getByText('Somente minha carteira')).toHaveCount(0); // D607: ele não responde por carteira
   });
 });

@@ -101,7 +101,7 @@ const ORDENS = { numero: 'número da empresa', urgencia: 'mais urgente primeiro'
 const ehOrdem = (v: string | null): v is keyof typeof ORDENS => !!v && v in ORDENS;
 
 export function Empresas() {
-  const { tem } = useAuth();
+  const { tem, sessao } = useAuth();
   const veTudo = tem('carteira.visualizarTudo');
   // Item 4 — os filtros moram na URL (?regime=, ?grupoId=, ?semGrupo=, ?ativa=, ?responsavelId=, ?minhaCarteira=): um link abre a lista
   // já filtrada. D261 — "Grupo": '' = todos; SEM_GRUPO = só as sem grupo; senão, o id do grupo.
@@ -111,8 +111,8 @@ export function Empresas() {
   const grupo = sp.get('semGrupo') === 'true' ? SEM_GRUPO : (sp.get('grupoId') ?? '');
   const ativaUrl = sp.get('ativa');
   const ativa = ativaUrl === 'false' ? 'false' : ativaUrl === 'todas' || ativaUrl === '' ? 'todas' : 'true';
-  // D252: o Fiscal já vê só a carteira dele; o Gestor não tem carteira própria (D324): o filtro é do Administrador
-  const temCarteira = veTudo && tem('rotina.alterarStatus');
+  // D252: o Fiscal já vê só a carteira dele; o Gestor e o Administrador não têm carteira própria (D324, D607): o filtro é do Supervisor
+  const temCarteira = veTudo && tem('rotina.alterarStatus') && sessao?.usuario.perfilInterno !== 'ADMIN';
   const minhaCarteira = temCarteira && sp.get('minhaCarteira') === 'true';
   // D317 — um responsável ou "sem" (empresas sem responsável fiscal)
   const responsavelId = veTudo ? (sp.get('responsavelId') ?? '') : '';

@@ -111,6 +111,7 @@ test.describe.serial('8.8 — guias da automação: aguardando conferência, "J�
     await expect(resumo).toContainText('2 identificado(s) aguardando conferência');
     await expect(resumo).toContainText('0 já importado(s)');
     await expect(resumo).toContainText('1 sem empresa cadastrada');
+    await expect(page.getByTestId('quem-confere')).toHaveText('Quem confere e publica é o Supervisor, em Conferência.'); // D607
     await expect(page.getByText('Relatório da importação: empresas não cadastradas')).toBeVisible();
     const linha = (texto: string) => page.getByRole('row').filter({ hasText: texto });
     await expect(linha(`SN_DAS_${alvos[0].empresa.cnpj}_2026-11.pdf`)).toContainText('Identificado — aguardando conferência');
@@ -148,7 +149,7 @@ test.describe.serial('8.8 — guias da automação: aguardando conferência, "J�
     test.setTimeout(180_000);
     await entrar(page, 'admin@gcf.local');
     // "Conferência" é uma tela só, com as abas "Guias para publicar" e "Documentos não identificados"
-    await page.getByTestId('menu-principal').getByRole('link', { name: 'Conferência' }).click();
+    await page.goto('/interno/conferencia'); // D607: fora do menu do Administrador
     await page.getByTestId('aba-conferencia-guias').click();
     await expect(page).toHaveURL(/aba=guias/);
     await expect(page.getByRole('heading', { name: 'Conferir guias importadas' })).toBeVisible();

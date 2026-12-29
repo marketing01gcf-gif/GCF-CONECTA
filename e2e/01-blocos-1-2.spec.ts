@@ -9,9 +9,8 @@ import { abrirFichaEmpresa, abrirVerMais, caixaDeBusca, entrar, print } from './
 test.describe.serial('Blocos 1 e 2 — responsabilidade por grupo, evidência e rastreio', () => {
   test('admin: o grupo de exemplo aparece como "Dividido"', async ({ page }) => {
     await entrar(page, 'admin@gcf.local');
-    // Administrador entra na "Gestão do escritório"; o painel abre vendo todo o escritório
-    await expect(page.getByRole('heading', { name: 'Gestão do escritório' })).toBeVisible();
-    await page.getByTestId('menu-principal').getByRole('link', { name: 'Painel de apuração' }).click();
+    // D607: o Painel saiu do menu do Administrador; pelo endereço, abre vendo todo o escritório
+    await page.goto('/interno/painel');
     await expect(page.getByRole('heading', { name: 'Painel de apuração fiscal' })).toBeVisible();
     await expect(page.getByLabel('Somente minha carteira')).not.toBeChecked();
     // 8.8: as guias do lote de demonstração aguardam conferência e não contam como "prontas para envio"

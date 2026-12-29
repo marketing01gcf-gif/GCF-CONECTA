@@ -280,15 +280,9 @@ export function ImportacaoDocumentos() {
               <span data-testid="resumo-lote">
                 {lote.totalArquivos} arquivo(s): {lote.identificados} identificado(s) aguardando conferência, {lote.jaImportados} já importado(s), {lote.semEmpresa} sem empresa cadastrada, {lote.conferencia} na conferência, {lote.duplicados} duplicado(s) em conflito, {lote.invalidos} inválido(s), {lote.ignorados} ignorado(s).
               </span>
-              <span className="mt-1 flex flex-wrap gap-3">
-                {lote.identificados > 0 && (
-                  <Link to={`/interno/conferencia?aba=guias&lote=${lote.id}`} className="link">
-                    Conferir as guias deste lote
-                  </Link>
-                )}
-                <Link to="/interno/conferencia?aba=documentos&origem=DOCUMENTO" className="link">
-                  Abrir a conferência
-                </Link>
+              {/* D607 — quem importa é o Administrador, e a Conferência é do dia a dia do Supervisor */}
+              <span className="mt-1 block" data-testid="quem-confere">
+                Quem confere e publica é o Supervisor, em Conferência.
               </span>
             </Alerta>
           )}
@@ -296,7 +290,7 @@ export function ImportacaoDocumentos() {
             <>
               {conta('SEM_EMPRESA') > 0 && (
                 <Alerta tipo="aviso" titulo="Relatório da importação: empresas não cadastradas">
-                  {conta('SEM_EMPRESA')} arquivo(s) de empresa(s) que não existe(m) no portal. Nada foi cadastrado automaticamente: cadastre a empresa (se for do escritório) e use “Reprocessar” na Conferência.
+                  {conta('SEM_EMPRESA')} arquivo(s) de empresa(s) que não existe(m) no portal. Nada foi cadastrado automaticamente: cadastre a empresa (se for do escritório) e peça ao Supervisor para usar “Reprocessar” na Conferência.
                 </Alerta>
               )}
               {/* D304 — gestão: só os resultados que aconteceram neste lote */}

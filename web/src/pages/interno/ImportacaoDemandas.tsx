@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Download, FileSpreadsheet } from 'lucide-react';
 import { api, mensagemErro } from '../../lib/api';
@@ -138,11 +137,11 @@ export function ImportacaoDemandas() {
           {resultado && (
             <Alerta tipo="sucesso" titulo="Importação concluída">
               {resultado.resultado.atualizadas} rotina(s) atualizada(s), {resultado.resultado.semMudanca} sem mudança, {resultado.resultado.conferencia} linha(s) na conferência ({resultado.resultado.novasNaConferencia} nova(s)), {resultado.resultado.erros} com erro.
-              <span className="mt-1 flex gap-3">
-                <Link to="/interno/conferencia?aba=documentos&origem=DEMANDA" className="link">
-                  Ver conferência
-                </Link>
-              </span>
+              {resultado.resultado.conferencia > 0 && (
+                <span className="mt-1 block" data-testid="quem-confere">
+                  Quem resolve essas linhas é o Supervisor, em Conferência.
+                </span>
+              )}
             </Alerta>
           )}
           {previa && r && (

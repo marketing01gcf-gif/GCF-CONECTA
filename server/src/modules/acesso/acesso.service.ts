@@ -9,6 +9,7 @@ import {
   capacidadesDoPerfilExterno,
   capacidadesDoPerfilInterno,
   PERFIS_QUE_OPERAM,
+  perfilQueNaoResponde,
 } from './capacidades';
 
 export interface AcessoEmpresa {
@@ -87,13 +88,14 @@ const perfilOpera = (u: UsuarioInterno) => (PERFIS_QUE_OPERAM as string[]).inclu
 const perfilVeTudo = (u: UsuarioInterno) => capacidadesDoPerfilInterno(u.perfilInterno).includes('carteira.visualizarTudo');
 
 /**
- * D324 — quem pode responder por empresa, grupo ou rotina: gente ativa da equipe que trabalha nas rotinas (Fiscal,
- * Supervisor ou Administrador). O Gestor não opera, então uma carteira no nome dele ficaria sem ninguém para tocar.
+ * D324 e D607 — quem pode responder por empresa, grupo ou rotina: Fiscal ou Supervisor, ativos. O Gestor só consulta e o
+ * Administrador cuida do cadastro: uma carteira no nome deles ficaria sem ninguém para tocar.
  */
 export async function exigirResponsavelValido(id: string): Promise<{ id: string; nome: string }> {
   const u = await prisma.usuario.findFirst({ where: { id, tipo: 'INTERNO', status: 'ATIVO' }, select: { id: true, nome: true, perfilInterno: true } });
   if (!u) throw erro.requisicao('Responsável inválido.');
-  if (!(PERFIS_QUE_OPERAM as string[]).includes(u.perfilInterno ?? '')) throw erro.requisicao(`${u.nome} é do perfil Gestor e não pode ser responsável por carteira. Escolha um Fiscal.`);
+  const recusado = perfilQueNaoResponde(u.perfilInterno);
+  if (recusado) throw erro.requisicao(`${u.nome} é do perfil ${recusado} e não pode ser responsável por carteira. Escolha um Fiscal.`);
   return { id: u.id, nome: u.nome };
 }
 

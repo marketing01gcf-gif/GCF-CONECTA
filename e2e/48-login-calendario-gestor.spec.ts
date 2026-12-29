@@ -320,7 +320,7 @@ test.describe('D335 — o menu da gestora sem o Painel, que abre por dentro da G
     await expect(page.getByTestId('filtros-em-uso')).toContainText('Responsável:');
   });
 
-  test('celular: a barra e o "Menu" dela, com o item atual marcado; o administrador não muda', async ({ page }) => {
+  test('celular: a barra e o "Menu" dela, com o item atual marcado; a do Administrador é a do cadastro (D607)', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await entrar(page, 'gestor@gcf.local');
     const barra = page.getByTestId('barra-inferior');
@@ -337,11 +337,10 @@ test.describe('D335 — o menu da gestora sem o Painel, que abre por dentro da G
 
     await page.context().clearCookies();
     await entrar(page, 'admin@gcf.local');
-    // D523: cinco itens, com Documentos no meio; o contador da fila pode vir junto do nome
-    await expect(barra.locator('[data-testid^="barra-"]')).toHaveText(['Gestão', /^(\d+\+?)?Painel$/, /^(\d+\+?)?Documentos$/, 'Empresas', 'Menu']);
+    // D523 e D607: cinco itens, com Acessos no meio; o contador dos pedidos pode vir junto do nome
+    await expect(barra.locator('[data-testid^="barra-"]')).toHaveText(['Empresas', 'Usuários', /^(\d+\+?)?Acessos$/, 'Importar', 'Menu']);
     await page.setViewportSize({ width: 1366, height: 900 });
     await page.goto('/interno/gestao');
-    await expect(menuDela(page).getByRole('link', { name: 'Painel de apuração' })).toBeVisible();
     await expect(page.getByTestId('abrir-todas-no-painel')).toHaveCount(0);
     await expect(page.getByTestId('abrir-todas-empresas')).toHaveText('Abrir todas');
   });

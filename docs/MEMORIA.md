@@ -87,7 +87,7 @@
 
 | Perfil | Pode | Não pode |
 |---|---|---|
-| Administrador | Tudo (operar, configurar, importar, usuários, acessos) | — |
+| Administrador | Cadastro e o que é técnico: empresas, grupos, catálogos, importar, usuários, acessos, configurações (D607). Em emergência, abre a janela da empresa pela ficha | Responder por carteira; o dia a dia não está no menu dele |
 | Gestor (gestora) | Consultar o escritório todo, **só leitura** (D601) | Gravar qualquer coisa: cadastro, carteiras, senhas, rotinas, documentos, guias |
 | Supervisor do fiscal (novo, 18/12) | O trabalho do Fiscal em todas as carteiras; configurar as rotinas das empresas; distribuir as empresas entre os fiscais (D533); ver a Gestão; adicionar usuário do perfil Fiscal (D602, D603) | Cadastrar empresas e grupos, importar, tipos de entrega (D533), criar outros perfis, configurações |
 | Fiscal | Trabalhar as rotinas da própria carteira, tudo na janela da empresa (D546), que desde a D549 é a mesma para a equipe toda | Outra carteira (404), cadastros, configurações, importar (D522) e a Conferência (D529) |
