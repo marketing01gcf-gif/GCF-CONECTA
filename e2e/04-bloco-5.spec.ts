@@ -189,8 +189,9 @@ test.describe.serial('Bloco 5 — pagamento de guias e guia vencida', () => {
     await print(page, '62-fiscal2-pedido-gama');
     await page.context().clearCookies();
     await entrar(page, 'supervisor@gcf.local');
-    await page.goto(`/interno/rotinas/${await rotinaInterna(page, '2026-10', 'Empresa Delta', 'SIMPLES_DAS')}`);
-    await expect(page.getByText('Substituída por guia atualizada')).toBeVisible();
+    await page.goto(`/interno/rotinas/${await rotinaInterna(page, '2026-10', 'Empresa Delta', 'SIMPLES_DAS')}?aba=documentos`);
+    await page.getByTestId('ver-canceladas').first().click();
+    await expect(page.getByTestId('canceladas-e-substituidas').getByText('Substituída por guia atualizada')).toBeVisible();
     await print(page, '63-fiscal2-delta-substituida');
   });
 
