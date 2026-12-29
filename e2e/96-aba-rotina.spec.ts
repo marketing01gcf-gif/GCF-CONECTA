@@ -1,7 +1,7 @@
 import { PrismaClient } from '@prisma/client';
 import { expect, test, type Page } from '@playwright/test';
 import { pdfDasSintetico, pdfDemo } from '../prisma/seed-util';
-import { entrar, print } from './apoio';
+import { darMotivo, entrar, print } from './apoio';
 import { ANA, api, esperarTela, semRolagemLateral } from './apoioPerfis';
 
 /**
@@ -71,7 +71,7 @@ test('"Sem movimento neste mês" pede o motivo e pode ser desmarcado', async ({ 
   for (const [botao, texto] of [['marcar-sem-movimento', 'Sem movimento neste mês'], ['desmarcar-sem-movimento', 'A empresa não teve movimento no mês?']]) {
     await janelaDe(page).getByTestId(botao).click();
     const motivo = page.getByRole('dialog', { name: /11\/2026/ });
-    await motivo.getByLabel('Motivo').fill('Informado pelo cliente no roteiro 96');
+    await darMotivo(motivo, 'Informado pelo cliente no roteiro 96');
     await motivo.getByRole('button', { name: 'Confirmar' }).click();
     await expect(motivo).toBeHidden();
     await expect(situacao).toContainText(texto);
@@ -105,7 +105,7 @@ test('Documentos: "Anexar outro documento" sempre à vista; publicado, mostra qu
 
   await anexado.getByRole('button', { name: /^Cancelar/ }).click();
   const cancelar = page.getByRole('dialog', { name: 'Cancelar entrega' });
-  await cancelar.getByLabel('Motivo').fill('Roteiro 96: guia trocada');
+  await darMotivo(cancelar, 'Roteiro 96: guia trocada');
   await cancelar.getByRole('button', { name: 'Cancelar entrega' }).click();
   await expect(cancelar).toBeHidden();
   await expect(janelaDe(page)).toBeVisible();

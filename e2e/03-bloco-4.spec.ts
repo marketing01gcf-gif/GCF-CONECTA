@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { pdfDasSintetico } from '../prisma/seed-util';
-import { abrirFiltros, abrirVerMais, entrar, print } from './apoio';
+import { abrirFiltros, abrirVerMais, darMotivo, entrar, print } from './apoio';
 
 /**
  * Roteiro de revisão do Bloco 4 — importação de documentos em lote (pasta), identificação pelo
@@ -94,7 +94,7 @@ test.describe.serial('Bloco 4 — importação de documentos em lote e conferên
     const motivo = page.getByRole('dialog', { name: /Baixar/ });
     await expect(motivo.or(janelaDaEmpresa.locator('[data-testid="passo-BAIXAR_NOTAS"][data-situacao="FEITA"]'))).toBeVisible();
     if (await motivo.count()) {
-      await motivo.getByLabel('Justificativa').fill('Guia já apurada no gestor anterior; documentos do cliente chegaram por e-mail.');
+      await darMotivo(motivo, 'Guia já apurada no gestor anterior; documentos do cliente chegaram por e-mail.');
       await motivo.getByRole('button', { name: 'Marcar como feito' }).click();
       await expect(motivo).toHaveCount(0);
     }
@@ -154,7 +154,7 @@ test.describe.serial('Bloco 4 — importação de documentos em lote e conferên
     await expect(itemSemPadrao).toHaveCount(0);
 
     await itemIncompativel.getByRole('button', { name: 'Descartar' }).click();
-    await page.getByRole('dialog').getByLabel('Motivo do descarte').fill('Guia de outubro salva na pasta de novembro; a de novembro será gerada de novo');
+    await darMotivo(page.getByRole('dialog'), 'Guia de outubro salva na pasta de novembro; a de novembro será gerada de novo');
     await page.getByRole('dialog').getByRole('button', { name: 'Descartar' }).click();
     await expect(itemIncompativel).toHaveCount(0);
 

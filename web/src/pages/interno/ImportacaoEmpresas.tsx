@@ -2,8 +2,10 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Download, FileSpreadsheet } from 'lucide-react';
+import { MOTIVOS } from '@shared/motivos';
 import { api, mensagemErro } from '../../lib/api';
-import { Alerta, Badge, Botao, CabecalhoPagina, CampoTexto, Cartao, Checkbox, TabelaResponsiva } from '../../components/ui';
+import { CampoMotivo } from '../../components/motivo';
+import { Alerta, Badge, Botao, CabecalhoPagina, Cartao, Checkbox, TabelaResponsiva } from '../../components/ui';
 import { SecaoRecolhida } from '../../components/verMais';
 import { CartaoIndicador } from '../../components/indicador';
 
@@ -147,7 +149,7 @@ export function ImportacaoEmpresas() {
                     <div className="mt-1 space-y-2">
                       <p>Essas empresas pertencem a grupos com responsável definido e a planilha atribui outro fiscal. Sem confirmação, essas linhas são ignoradas.</p>
                       <Checkbox rotulo="Confirmo a divisão desses grupos entre responsáveis (exceções autorizadas)" checked={confirmarDivisao} onChange={(e) => setConfirmarDivisao(e.target.checked)} />
-                      {confirmarDivisao && <CampoTexto rotulo="Motivo da divisão" obrigatorio value={motivoDivisao} onChange={(e) => setMotivoDivisao(e.target.value)} ajuda="Mínimo de 10 caracteres." maxLength={500} />}
+                      {confirmarDivisao && <CampoMotivo rotulo="Motivo da divisão" opcoes={MOTIVOS.TROCAR_FISCAL_DO_GRUPO} valor={motivoDivisao} aoMudar={setMotivoDivisao} exemplo="Pelo menos 10 letras" />}
                     </div>
                   ) : (
                     <p>Essas linhas não serão importadas: somente o Administrador pode confirmar a divisão de um grupo entre responsáveis.</p>

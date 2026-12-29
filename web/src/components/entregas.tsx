@@ -6,9 +6,11 @@ import { api, mensagemErro } from '../lib/api';
 import { hojeIso, formatarData, formatarMoeda, parseMoeda } from '../lib/formato';
 import type { CompetenciaRef, TipoEntrega } from '@shared/dominio';
 import { MENSAGEM_GUIA_COM_PAGAMENTO, guiaComPagamento } from '@shared/guias';
+import { MOTIVOS } from '@shared/motivos';
 import { ROTULO_TRIBUTACAO_ENTREGA, nomeTipoEntrega, tiposOferecidos, type TributacaoEntrega } from '@shared/tiposEntrega';
 import { OpcoesTipoEntrega, useTiposEntrega } from './tiposEntrega';
-import { Alerta, Botao, Campo, CampoSelect, CampoTexto, Checkbox, Modal, cx, useToast } from './ui';
+import { CampoMotivo } from './motivo';
+import { Alerta, Botao, Campo, CampoSelect, Checkbox, Modal, cx, useToast } from './ui';
 
 export interface ResultadoDisponibilizacao {
   disponibilizadas: number;
@@ -224,15 +226,9 @@ export function useGuiaVencida(passou: boolean) {
     justificativa,
     impede: passou && justificativa.length < 5,
     campo: pede && (
-      <CampoTexto
-        rotulo="Justificativa para publicar vencida"
-        value={texto}
-        maxLength={500}
-        onChange={(e) => setTexto(e.target.value)}
-        ajuda="O cliente não vê a guia e não é avisado. O motivo fica na auditoria."
-        obrigatorio
-        data-testid="justificativa-vencida"
-      />
+      <div data-testid="justificativa-vencida">
+        <CampoMotivo rotulo="Justificativa para publicar vencida" opcoes={MOTIVOS.GUIA_VENCIDA} valor={texto} aoMudar={setTexto} ajuda="O cliente não vê a guia e não é avisado. O motivo fica na auditoria." />
+      </div>
     ),
   };
 }

@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { MOTIVOS } from '@shared/motivos';
 import { api, mensagemErro } from '../lib/api';
 import { formatarDataHora } from '../lib/formato';
-import { Alerta, Badge, Botao, Cartao, CampoTexto, Carregando, Modal, TabelaResponsiva } from './ui';
+import { CampoMotivo } from './motivo';
+import { Alerta, Badge, Botao, Cartao, Carregando, Modal, TabelaResponsiva } from './ui';
 
 /**
  * 8.11 — Empresa sem movimento (SÓ equipe interna; nada disto aparece para o cliente).
@@ -98,7 +100,7 @@ function ModalMovimento({ rotinaId, semMovimento, competencia, aoFechar }: { rot
         <p className="text-sm text-texto-secundario">
           Vale para a empresa nesta competência (todas as rotinas). A marcação da equipe prevalece sobre o arquivo da automação e fica na auditoria.
         </p>
-        <CampoTexto rotulo="Motivo" value={motivo} onChange={(e) => setMotivo(e.target.value)} obrigatorio maxLength={500} ajuda="Ex.: cliente informou que não faturou no mês." />
+        <CampoMotivo opcoes={semMovimento ? MOTIVOS.MARCAR_SEM_MOVIMENTO : MOTIVOS.DESMARCAR_SEM_MOVIMENTO} valor={motivo} aoMudar={setMotivo} />
       </div>
     </Modal>
   );

@@ -2,12 +2,14 @@ import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BadgeCheck, RefreshCw, XCircle } from 'lucide-react';
+import { MOTIVOS } from '@shared/motivos';
 import { api, mensagemErro } from '../lib/api';
 import { formatarData, formatarMoeda } from '../lib/formato';
 import type { DetalheInterno } from '../lib/detalheInterno';
 import { AcoesArquivo, type ArquivoInfo } from './arquivos';
 import { ModalPublicar } from './janelasDaRotina';
-import { Botao, CampoTexto, Carregando, Cartao, EstadoErro, Modal, useToast } from './ui';
+import { CampoMotivo } from './motivo';
+import { Botao, Carregando, Cartao, EstadoErro, Modal, useToast } from './ui';
 
 /**
  * D520 — o ciclo da guia, do lado da equipe: a que venceu sem pagamento volta para o fiscal reenviar com juros e novo
@@ -92,7 +94,7 @@ export function BaixaDoComprovante({ guia, soRecusar }: { guia: { id: string; ti
           </>
         }
       >
-        <CampoTexto rotulo="Motivo" obrigatorio rows={3} value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Ex.: o comprovante enviado é de outra guia." />
+        <CampoMotivo opcoes={MOTIVOS.RECUSAR_COMPROVANTE} valor={motivo} aoMudar={setMotivo} ajuda="O cliente verá este motivo." maxLength={1000} />
       </Modal>
     </span>
   );

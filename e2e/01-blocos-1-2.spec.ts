@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { abrirFichaEmpresa, abrirVerMais, caixaDeBusca, entrar, print } from './apoio';
+import { abrirFichaEmpresa, abrirVerMais, caixaDeBusca, darMotivo, entrar, print } from './apoio';
 
 /**
  * Roteiro de revisão dos Blocos 1 e 2 (dados do seed de demonstração).
@@ -57,7 +57,7 @@ test.describe.serial('Blocos 1 e 2 — responsabilidade por grupo, evidência e 
     await modal.getByRole('radio', { name: /Continuar mesmo assim/ }).check();
     const confirmar = modal.getByRole('button', { name: 'Continuar mesmo assim' });
     await expect(confirmar).toBeDisabled();
-    await modal.getByLabel('Motivo da divisão').fill(motivo);
+    await darMotivo(modal, motivo);
     await expect(confirmar).toBeEnabled();
     await print(page, '04-admin-alerta-com-motivo');
     await confirmar.click();

@@ -33,7 +33,7 @@ Marque **OK** ou **Problema**. Achou um problema? Anote o número do passo, o qu
 | 1.10 | Cliente | **Enviar comprovante** na guia | Sem o arquivo, o botão não funciona; com ele, "Comprovante anexado", e o botão some | ☐ OK ☐ Problema |
 | 1.11 | Fiscal | **Minhas atividades** → "Comprovantes para dar baixa" → **Dar baixa** | Sai da lista. O cliente vê "Pagamento verificado" | ☐ OK ☐ Problema |
 
-**Quando o documento vem errado:** repita 1.2 e 1.4. No 1.5, use **Pedir complemento** e escreva o motivo. O cliente vê o motivo no Início e envia de novo.
+**Quando o documento vem errado:** repita 1.2 e 1.4. No 1.5, use **Pedir complemento** e escolha o motivo na lista (ou "Outro motivo", para escrever). O cliente vê o motivo no Início e envia de novo.
 
 ---
 

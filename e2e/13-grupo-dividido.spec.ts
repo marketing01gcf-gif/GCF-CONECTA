@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { abrirFichaEmpresa, abrirVerMais, apiComo, entrar, print } from './apoio';
+import { abrirFichaEmpresa, abrirVerMais, apiComo, darMotivo, entrar, print } from './apoio';
 
 /**
  * 8.5 — Grupo dividido: as três saídas do alerta de conflito de responsabilidade.
@@ -53,7 +53,7 @@ test.describe.serial('8.5 — Grupo dividido: manter, reorganizar ou continuar m
     await expect(modal.getByTestId('saida-reorganizar')).toContainText('As 3 exceções autorizadas deixam de existir.');
     const botao = modal.getByRole('button', { name: 'Reorganizar o grupo' });
     await expect(botao).toBeDisabled();
-    await modal.getByLabel('Motivo da reorganização').fill(motivo);
+    await darMotivo(modal, motivo);
     await expect(botao).toBeEnabled();
     await print(page, '162-grupo-dividido-reorganizar-com-motivo');
     await botao.click();

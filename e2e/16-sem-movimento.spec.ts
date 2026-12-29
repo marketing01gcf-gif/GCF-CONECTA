@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { calcularDigitosCnpj } from '../shared/cnpj';
-import { abrirFiltros, abrirVerMais, entrar, print } from './apoio';
+import { abrirFiltros, abrirVerMais, darMotivo, entrar, print } from './apoio';
 
 /**
  * 8.11 — Alerta de empresa sem movimento (dados SINTÉTICOS). Arquivo da automação: UTF-8 com BOM, ";",
@@ -103,7 +103,7 @@ test.describe('8.11 — empresa sem movimento', () => {
     await expect(cartao).toContainText('Sem movimento há 3 competências seguidas');
     await print(page, '207-rotina-movimento');
     await cartao.getByTestId('desmarcar-sem-movimento').click();
-    await page.getByLabel('Motivo').fill('Cliente enviou notas de novembro.');
+    await darMotivo(page, 'Cliente enviou notas de novembro.');
     await page.getByTestId('confirmar-movimento').click();
     await expect(cartao.getByTestId('marcar-sem-movimento')).toBeVisible();
     await expect(cartao).not.toContainText('Sem movimento há');
