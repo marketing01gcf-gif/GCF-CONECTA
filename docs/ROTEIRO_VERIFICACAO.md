@@ -133,7 +133,7 @@ Legenda: ☐ OK · ☐ Problema — risque o que **não** se aplica.
 | 4.8 | Tentar abrir Configurações, Saúde do sistema (`/saude`), Usuários (`/interno/usuarios`) ou Acessos de clientes (`/interno/vinculos`) | Não aparecem no menu; pelo endereço, Usuários e Acessos de clientes voltam para "Minhas atividades" e as outras mostram que não há permissão. Em **Importar** só existe a aba **Documentos** | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
 | 4.8a | Abrir a ficha de uma empresa da carteira → aba de usuários | Vê quem acessa a empresa, **sem** botões de aprovar, revogar ou redefinir senha | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
 | 4.9a | Ficha de uma empresa → **Rotinas**; depois abrir `/interno/usuarios` e `/interno/configuracoes` pelo endereço | A aba só consulta: quem configura é o Supervisor ou o Administrador. Não há botão de cadastrar nem de editar empresa. Pelo endereço, **"Você não tem acesso a esta tela"**, com o botão **Ir para Minhas atividades** (D604) | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
-| 4.9 | Sair | Volta para o login da equipe | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
+| 4.9 | Atualizar a página e, com ela ainda carregando, clicar em **Sair** | Volta para o login da equipe, sem o aviso "Sua sessão expirou" (D551) | ☐ OK ☐ Problema | ☐ OK ☐ Problema | |
 
 ## 5. Equipe — Gestor (`gestor@gcf.local`)
 
