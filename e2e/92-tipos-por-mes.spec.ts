@@ -92,6 +92,9 @@ test.describe.serial('Tipos de entrega por mês', () => {
       multipart: { tipoEntregaId: tipos.find((t) => t.nome === 'Guia IBS')!.id, titulo: 'IBS 01/2027 (roteiro 92)', prontaParaEnvio: 'true', arquivo: { name: 'guia.pdf', mimeType: 'application/pdf', buffer: pdfDemo('Guia sintética', ['Roteiro 92']) } },
     });
     expect(r.status(), await r.text()).toBe(201);
+    // Aguardando o cliente, a guia não sai: a revisão só aparece com a apuração iniciada
+    const inicio = await page.request.post(`/api/interno/rotinas/${id}/status`, { headers: { 'x-csrf-token': csrfToken }, data: { para: 'EM_ANDAMENTO', justificativa: 'Roteiro 92: apuração feita fora do portal.' } });
+    expect(inicio.status(), await inicio.text()).toBe(200);
     const entrega = (await rotinaNaJanela(page, id)).getByTestId('documento-anexado').filter({ hasText: 'IBS 01/2027 (roteiro 92)' });
     await expect(entrega).toContainText('(Guia IBS)');
     await entrega.getByRole('button', { name: /^Revisar e publicar/ }).click();
