@@ -88,6 +88,9 @@ describe('Documentos: solicitação, envio, análise e efeitos na rotina', () =>
     expect((await prisma.rotinaCompetencia.findUniqueOrThrow({ where: { id: rotinaId } })).status).toBe('AGUARDANDO_CLIENTE');
     const d = await resp.get(`/api/cliente/empresas/${alfa.id}/dashboard`);
     expect(d.body.rotinas[0].documentosPendentes).toBe(2); // relatório (obrigatório) + faturamento (opcional)
+    // D554 — a equipe sabe quantos dos dois são opcionais
+    const painel = (await fiscal.get('/api/interno/painel?competencia=2026-11')).body.itens as { id: string }[];
+    expect(painel.find((l) => l.id === rotinaId)).toMatchObject({ documentosPendentes: 2, documentosOpcionaisPendentes: 1, documentosEmAnalise: 1 });
     const det = await resp.get(`/api/cliente/empresas/${alfa.id}/rotinas/${rotinaId}`);
     expect(det.body.solicitacoes.find((s: { id: string }) => s.id === solRelatorio).status).toBe('PENDENTE');
     // A equipe foi avisada do novo arquivo

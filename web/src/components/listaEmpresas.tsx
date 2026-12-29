@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { AlarmClock, ChevronDown, ChevronRight, CircleCheck, CirclePause, Clock, Info, TriangleAlert, UserRound } from 'lucide-react';
 import { ROTULO_REGIME, ROTULO_STATUS_ROTINA, type Regime, type StatusRotina } from '@shared/dominio';
 import { ROTULO_ETAPA, type Etapa } from '@shared/etapa';
+import { textoFaltamPedidos } from '@shared/etapaCliente';
 import { mostrarProgressoApuracao, rotuloProgressoApuracao } from '@shared/apuracao';
 import type { GrupoComNumero } from '@shared/grupo';
 import { resumoEmpresa, statusPrincipal, type ResumoEmpresa } from '@shared/statusPrincipal';
@@ -42,7 +43,9 @@ export function detalhesDaRotina(l: LinhaPainel): string[] {
   if (l.etapa) d.push(`Etapa: ${ROTULO_ETAPA[l.etapa as Etapa] ?? l.etapa}`);
   if (mostrarProgressoApuracao({ status: l.status, feitas: l.etapasApuracao })) d.push(`Linha do tempo da apuração: ${rotuloProgressoApuracao(l.etapasApuracao)}`);
   if (l.atraso) d.push(l.atraso === 'CLIENTE' ? 'Atrasada por documentação do cliente' : 'Atrasada internamente');
-  if (l.documentosPendentes) d.push(`${l.documentosPendentes} documento(s) pendente(s) do cliente`);
+  const opcionais = l.documentosOpcionaisPendentes ?? 0;
+  const faltam = textoFaltamPedidos({ obrigatorios: (l.documentosPendentes ?? 0) - opcionais, opcionais });
+  if (faltam) d.push(`Documentos do cliente: ${faltam.toLowerCase()}`);
   if (l.documentosEmAnalise) d.push(`${l.documentosEmAnalise} documento(s) para analisar`);
   if (l.aguardandoConferencia) d.push('Guia importada aguardando conferência');
   if (l.prontasParaEnvio > 0) d.push(`${l.prontasParaEnvio} documento(s) pronto(s) para publicar`);

@@ -99,6 +99,14 @@ export function listarTitulos(titulos: readonly string[], maximo = 3): string {
   return `${titulos.slice(0, -1).join(', ')} e ${titulos[titulos.length - 1]}`;
 }
 
+/** D554 — quanto falta do cliente, para a equipe: "Faltam 2 obrigatórios (e 1 opcional)". Vazio quando não falta nada. */
+export function textoFaltamPedidos({ obrigatorios, opcionais }: { obrigatorios: number; opcionais: number }): string {
+  const falta = (n: number) => (n === 1 ? 'Falta' : 'Faltam');
+  const rotuloOpcionais = `${opcionais} ${opcionais === 1 ? 'opcional' : 'opcionais'}`;
+  if (obrigatorios === 0) return opcionais === 0 ? '' : `${falta(opcionais)} só ${rotuloOpcionais}`;
+  return `${falta(obrigatorios)} ${obrigatorios} ${obrigatorios === 1 ? 'obrigatório' : 'obrigatórios'}${opcionais > 0 ? ` (e ${rotuloOpcionais})` : ''}`;
+}
+
 /** "Falta 1 documento: Extratos bancários." / "Faltam 2 documentos: Extratos bancários e Notas fiscais." */
 export function textoFaltamDocumentos(titulos: readonly string[]): string {
   if (titulos.length === 0) return '';

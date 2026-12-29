@@ -3,7 +3,7 @@ import { prisma } from '../src/lib/prisma';
 import { garantirCatalogoPadrao } from '../src/modules/rotinas/catalogo';
 import { garantirTiposDocumentoPadrao } from '../src/modules/documentos/catalogo';
 import { DESCRICAO_STATUS_ROTINA, ROTULO_STATUS_ROTINA } from '../../shared/dominio';
-import { ETAPAS_DO_CLIENTE } from '../../shared/etapaCliente';
+import { ETAPAS_DO_CLIENTE, textoFaltamPedidos } from '../../shared/etapaCliente';
 import { ClienteHttp, PDF, abrirEntregasDaRotina, criarEmpresa, criarUsuario, limparBanco, logar, vincular } from './helpers';
 
 /**
@@ -191,5 +191,18 @@ describe('Etapa do cliente (4 passos) e inscrições da empresa', () => {
 
     expect((await resp.get(`/api/cliente/empresas/${alfa.id}`)).body.regime).toBe('SIMPLES_NACIONAL');
     expect((await resp.get('/api/cliente/empresas')).body.empresas[0].regime).toBe('SIMPLES_NACIONAL');
+  });
+
+  it('D554 — para a equipe, o que falta do cliente separa os obrigatórios dos opcionais', () => {
+    const texto = (obrigatorios: number, opcionais: number) => textoFaltamPedidos({ obrigatorios, opcionais });
+    expect([texto(0, 0), texto(1, 0), texto(2, 0), texto(1, 1), texto(2, 3), texto(0, 1), texto(0, 2)]).toEqual([
+      '',
+      'Falta 1 obrigatório',
+      'Faltam 2 obrigatórios',
+      'Falta 1 obrigatório (e 1 opcional)',
+      'Faltam 2 obrigatórios (e 3 opcionais)',
+      'Falta só 1 opcional',
+      'Faltam só 2 opcionais',
+    ]);
   });
 });
