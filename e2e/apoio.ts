@@ -1,6 +1,6 @@
 import { createRequire } from 'node:module';
 import path from 'node:path';
-import { expect, request, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, request, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 
 /** D330 — o mesmo "hoje" do servidor, dentro do navegador (as telas mostram "em 2 dias", "Próximos 3 dias"...). */
 const { scriptDoNavegador } = createRequire(path.join(process.cwd(), 'package.json'))('./e2e/relogio.cjs') as { scriptDoNavegador: string };
@@ -113,4 +113,10 @@ export async function abrirEmpresasDaFila(page: Page) {
   await expect(page.getByTestId('empresa-fila').first()).toBeVisible();
   const fechadas = page.locator('[data-testid="abrir-empresa-fila"][aria-expanded="false"]');
   while (await fechadas.count()) await fechadas.first().click();
+}
+
+/** D557 — o motivo escrito: "Outro motivo" na lista e o texto. `onde` é a janela que o pede (ou a página). */
+export async function darMotivo(onde: Page | Locator, texto: string) {
+  await onde.getByTestId('motivo-lista').selectOption('Outro motivo');
+  await onde.getByTestId('motivo-texto').fill(texto);
 }

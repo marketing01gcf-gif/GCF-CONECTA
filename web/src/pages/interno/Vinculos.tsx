@@ -8,8 +8,10 @@ import { BuscaEmpresas } from '../../components/busca';
 import { useAuth } from '../../auth/AuthContext';
 import { formatarCnpj, formatarDataHora } from '../../lib/formato';
 import { PERFIS_EXTERNOS, ROTULO_ORIGEM_VINCULO, ROTULO_PERFIL_EXTERNO, type OrigemVinculo, type PerfilExterno } from '@shared/dominio';
+import { MOTIVOS } from '@shared/motivos';
 import type { Paginado } from '../../lib/tipos';
-import { Abas, Alerta, Badge, Botao, CabecalhoPagina, Campo, CampoSelect, CampoTexto, Carregando, EstadoErro, EstadoVazio, Modal, Paginacao, TabelaResponsiva, useToast } from '../../components/ui';
+import { CampoMotivo } from '../../components/motivo';
+import { Abas, Alerta, Badge, Botao, CabecalhoPagina, Campo, CampoSelect, Carregando, EstadoErro, EstadoVazio, Modal, Paginacao, TabelaResponsiva, useToast } from '../../components/ui';
 import { BadgeStatusVinculo } from '../../components/status';
 import { BotaoRedefinirSenha } from '../../components/redefinirSenha';
 
@@ -247,7 +249,12 @@ export function ModalAcaoVinculo({ acao, aoFechar }: { acao: { tipo: 'aprovar' |
             ))}
           </CampoSelect>
         ) : (
-          <CampoTexto rotulo="Motivo" value={motivo} onChange={(e) => setMotivo(e.target.value)} obrigatorio ajuda={acao.tipo === 'recusar' ? 'O cliente verá este motivo.' : 'O acesso é removido imediatamente.'} />
+          <CampoMotivo
+            opcoes={acao.tipo === 'recusar' ? MOTIVOS.RECUSAR_ACESSO : MOTIVOS.REVOGAR_ACESSO}
+            valor={motivo}
+            aoMudar={setMotivo}
+            ajuda={acao.tipo === 'recusar' ? 'O cliente verá este motivo.' : 'O acesso é removido imediatamente, e a pessoa verá este motivo.'}
+          />
         )}
         {acao.tipo === 'aprovar' && perfil === 'ADMIN_GRUPO' && (
           <Alerta tipo="aviso">O Administrador do grupo terá acesso a TODAS as empresas do grupo empresarial desta empresa.</Alerta>

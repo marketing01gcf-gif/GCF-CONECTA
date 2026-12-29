@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
-import { abrirEmpresasDaFila, apiComo, entrar, print } from './apoio';
+import { abrirEmpresasDaFila, apiComo, darMotivo, entrar, print } from './apoio';
 import { aceitar, central, CLIENTE, empresaDaSessao, enviarAvulso, EQUIPE, pedirComplemento } from './apoioEnvios';
 
 /**
@@ -41,7 +41,7 @@ test('D352: na Análise, o complemento pedido depois do aceite da Ana não vale 
   await item.click();
   await page.getByTestId('acoes-documento').getByRole('button', { name: 'Pedir complemento' }).click();
   const janela = page.getByRole('dialog', { name: `Pedir complemento — ${titulo}` });
-  await janela.getByLabel(/Motivo/).fill(MOTIVO);
+  await darMotivo(janela, MOTIVO);
 
   // Enquanto o Administrador escreve, a Ana aceita
   await aceitar(ana, envio.id);
@@ -87,7 +87,7 @@ test('D352: documento já aceito continua podendo receber pedido de complemento,
   const linha = page.locator('li').filter({ hasText: titulo }).filter({ has: page.getByTestId('acoes-pedido') });
   await linha.getByRole('button', { name: 'Pedir complemento' }).click();
   const janela = page.getByRole('dialog', { name: `Pedir complemento — ${titulo}` });
-  await janela.getByLabel(/Motivo/).fill(MOTIVO);
+  await darMotivo(janela, MOTIVO);
   await janela.getByRole('button', { name: 'Enviar ao cliente' }).click();
   await expect(page.getByText('Complemento solicitado. O cliente foi avisado.')).toBeVisible();
   await expect(linha).toContainText(`Complemento pedido: ${MOTIVO}`);

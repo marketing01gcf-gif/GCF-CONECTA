@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { pdfDemo } from '../prisma/seed-util';
-import { abrirGuiasParaPagar, apiComo, entrar, print } from './apoio';
+import { abrirGuiasParaPagar, apiComo, darMotivo, entrar, print } from './apoio';
 
 /**
  * Roteiro de revisão do Bloco 5 — pagamento de guias e guia vencida:
@@ -121,7 +121,7 @@ test.describe.serial('Bloco 5 — pagamento de guias e guia vencida', () => {
     const faixa = janela.getByTestId('comprovante-da-rotina').filter({ hasText: informada.titulo });
     await faixa.getByRole('button', { name: /^Recusar/ }).click();
     const modal = page.getByRole('dialog').filter({ has: page.getByRole('button', { name: 'Recusar e avisar o cliente' }) });
-    await modal.getByLabel(/Motivo/).fill('O comprovante enviado é de outra guia.');
+    await darMotivo(modal, 'O comprovante enviado é de outra guia.');
     await modal.getByRole('button', { name: 'Recusar e avisar o cliente' }).click();
     await expect(modal).toHaveCount(0);
     await expect(faixa).toHaveCount(0);

@@ -1,7 +1,7 @@
 import { PrismaClient } from '@prisma/client';
 import { expect, test, type Page } from '@playwright/test';
 import { pdfDasSintetico } from '../prisma/seed-util';
-import { entrar, print } from './apoio';
+import { darMotivo, entrar, print } from './apoio';
 import { ANA, GESTORA, SUPERVISORA, emCadaAba, esperarTela, rotinaNaJanela, semBotoesQueGravam, semRolagemLateral } from './apoioPerfis';
 
 /**
@@ -60,7 +60,7 @@ test('Supervisora, aba Rotina: edita as datas, troca o responsável e volta a et
   const confirmar = volta.getByRole('button', { name: 'Confirmar' });
   await volta.getByLabel('Voltar para').selectOption('AGUARDANDO_CLIENTE');
   await expect(confirmar).toBeDisabled(); // sem o motivo, não volta
-  await volta.getByLabel(/Motivo/).fill('Faltou um extrato do cliente');
+  await darMotivo(volta, 'Faltou um extrato do cliente');
   await print(page, '596-janela-unica-voltar-etapa');
   await confirmar.click();
   await expect(volta).toHaveCount(0);

@@ -1,7 +1,7 @@
 import { PrismaClient } from '@prisma/client';
 import { expect, test, type Page } from '@playwright/test';
 import { pdfDemo } from '../prisma/seed-util';
-import { abrirGuiasParaPagar, apiComo, entrar, print } from './apoio';
+import { abrirGuiasParaPagar, apiComo, darMotivo, entrar, print } from './apoio';
 import { ANA, esperarTela, semRolagemLateral } from './apoioPerfis';
 
 /**
@@ -95,7 +95,7 @@ test('o comprovante chega sozinho para o fiscal; recusado volta ao cliente, acei
   await print(page, '518-fiscal-comprovantes-para-baixa');
   await linha.getByRole('button', { name: /^Recusar/ }).click();
   const modal = page.getByRole('dialog', { name: 'Recusar comprovante' });
-  await modal.getByLabel(/Motivo/).fill('O comprovante é de outra guia.');
+  await darMotivo(modal, 'O comprovante é de outra guia.');
   await modal.getByRole('button', { name: 'Recusar e avisar o cliente' }).click();
   await expect(linha).toHaveCount(0);
 

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { Send } from 'lucide-react';
 import { ROTULO_MODALIDADE, documentoDoTipo, guiasQuePodemSerTrocadas } from '@shared/documentosApuracao';
+import { MOTIVOS } from '@shared/motivos';
 import { ROTULO_TRIBUTACAO_ENTREGA, sugerirTipoEntrega, tiposOferecidos, tributacaoDaRotina } from '@shared/tiposEntrega';
 import { api, ErroApi, mensagemErro } from '../lib/api';
 import { formatarData, formatarMoeda, hojeIso, parseMoeda } from '../lib/formato';
@@ -11,7 +12,8 @@ import { AreaUpload, ListaArquivosSelecionados } from './arquivos';
 import { GUIA_VENCIDA_PUBLICADA, guardadosAEsperaDaGuia, guiaASubstituirPadrao, OpcaoSubstituirGuia, useGuiaVencida, VaoJuntoComAGuia, type GuiaValida } from './entregas';
 import { OpcoesEquipe, useEquipe } from './opcoesEquipe';
 import { OpcoesTipoEntrega, useTiposEntrega } from './tiposEntrega';
-import { Alerta, Botao, Campo, CampoSelect, CampoTexto, Carregando, Modal, useToast } from './ui';
+import { CampoMotivo } from './motivo';
+import { Alerta, Botao, Campo, CampoSelect, Carregando, Modal, useToast } from './ui';
 
 /** Janelas da rotina, abertas de dentro da janela da empresa (D519 e D549). */
 
@@ -54,7 +56,7 @@ export function ModalVoltarEtapa({ rotinaId, opcoes, aoFechar, aoConcluir }: { r
             </option>
           ))}
         </CampoSelect>
-        <CampoTexto rotulo="Motivo" value={justificativa} onChange={(e) => setJustificativa(e.target.value)} obrigatorio maxLength={500} ajuda="Mínimo de 5 caracteres. Fica no histórico e na auditoria, e o cliente não vê." />
+        <CampoMotivo opcoes={MOTIVOS.VOLTAR_ETAPA} valor={justificativa} aoMudar={setJustificativa} ajuda="Fica no histórico e na auditoria, e o cliente não vê." />
       </div>
     </Modal>
   );
@@ -377,7 +379,7 @@ export function ModalCancelarEntrega({ entregaId, guiaSubstituida, aoFechar, aoC
             Esta guia substituiu “{guiaSubstituida}”. A guia antiga continua substituída e não volta a valer: se o cliente precisar de guia, publique uma nova.
           </p>
         )}
-        <CampoTexto rotulo="Motivo" value={motivo} onChange={(e) => setMotivo(e.target.value)} obrigatorio />
+        <CampoMotivo opcoes={MOTIVOS.CANCELAR_ENTREGA} valor={motivo} aoMudar={setMotivo} ajuda="Fica no histórico e na auditoria, e o cliente não vê." />
       </div>
     </Modal>
   );

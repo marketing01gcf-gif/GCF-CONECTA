@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, ChevronDown, ClipboardCheck, Download, Eye, MessageSquareWarning } from 'lucide-react';
 import { REGIMES, ROTULO_REGIME } from '@shared/dominio';
 import { grupoPorExtenso, siglaGrupo, type GrupoComNumero } from '@shared/grupo';
+import { MOTIVOS } from '@shared/motivos';
 import { api, documentoJaAnalisado, mensagemErro, qs } from '../../../lib/api';
 import { useBuscaNaUrl } from '../../../lib/buscaNaUrl';
 import { useAtraso } from '../../../lib/useAtraso';
@@ -11,7 +12,8 @@ import { BuscaEmpresas } from '../../../components/busca';
 import { formatarCnpj, formatarDataHora, formatarHaQuanto, formatarTamanho } from '../../../lib/formato';
 import type { Paginado } from '../../../lib/tipos';
 import { competenciaDaUrl, rotuloDeChave, useCompetencias } from '../../../lib/competencias';
-import { Alerta, Badge, Botao, CabecalhoPagina, CampoTexto, Carregando, Checkbox, classeBotao, cx, EstadoErro, EstadoVazio, Modal, Paginacao, PainelFiltros, useToast } from '../../../components/ui';
+import { CampoMotivo } from '../../../components/motivo';
+import { Alerta, Badge, Botao, CabecalhoPagina, Carregando, Checkbox, classeBotao, cx, EstadoErro, EstadoVazio, Modal, Paginacao, PainelFiltros, useToast } from '../../../components/ui';
 import { OpcoesCompetencia } from '../../../components/situacaoCompetencia';
 import { AcoesArquivo, type ArquivoInfo } from '../../../components/arquivos';
 import { useGestao } from '../../../components/verMais';
@@ -498,7 +500,7 @@ export function ModalComplemento({ solicitacaoId, titulo, documentoAceito = fals
     >
       <div className="space-y-3">
         {m.error && <Alerta tipo="erro">{mensagemErro(m.error)}</Alerta>}
-        <CampoTexto rotulo="Motivo (o cliente verá este texto)" rows={4} value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="ex.: Falta o extrato da conta poupança de outubro." obrigatorio />
+        <CampoMotivo opcoes={MOTIVOS.PEDIR_COMPLEMENTO} valor={motivo} aoMudar={setMotivo} ajuda="O cliente verá este motivo." exemplo="Ex.: falta o extrato da conta poupança de outubro" maxLength={1000} />
         <p className="text-xs text-texto-secundario">Se o documento for obrigatório, a rotina volta para “Aguardando cliente”.</p>
       </div>
     </Modal>

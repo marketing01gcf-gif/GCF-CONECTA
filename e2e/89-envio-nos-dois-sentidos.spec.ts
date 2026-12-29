@@ -3,7 +3,7 @@ import { PrismaClient } from '@prisma/client';
 import { expect, test } from '@playwright/test';
 import { pdfDemo } from '../prisma/seed-util';
 import { textoFaltamPedidos } from '../shared/etapaCliente';
-import { abrirEmpresasDaFila, entrar, print } from './apoio';
+import { abrirEmpresasDaFila, darMotivo, entrar, print } from './apoio';
 import { ANA, SUPERVISORA, abrirAnexar, esperarTela, semRolagemLateral } from './apoioPerfis';
 
 /**
@@ -166,7 +166,7 @@ test('D528 — o Supervisor publica a guia vencida só com justificativa, e o cl
   await modal.getByLabel(/Vencimento/).fill('2026-12-09');
   const publicar = modal.getByRole('button', { name: 'Publicar para o cliente' });
   await expect(publicar).toBeDisabled();
-  await modal.getByTestId('justificativa-vencida').fill('Registro da guia paga no banco');
+  await darMotivo(modal.getByTestId('justificativa-vencida'), 'Registro da guia paga no banco');
   await print(page, '562-supervisor-justifica-guia-vencida');
   await publicar.click();
   await expect(page.getByText('Guia vencida publicada. O cliente não a vê e não foi avisado.')).toBeVisible();

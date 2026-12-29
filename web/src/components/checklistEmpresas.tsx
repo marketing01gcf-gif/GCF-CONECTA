@@ -3,10 +3,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, CheckCircle2, CircleAlert, CircleX, ListChecks, Paperclip, Undo2 } from 'lucide-react';
 import type { ArquivoConferido } from '@shared/apuracao';
 import { locaisDoMes, ROTULO_LOCAL_APURACAO, pedeLocal, type ChecklistDaEmpresa, type ConferenciaDoPasso, type LinhaDoTempoDaEmpresa, type LocalApuracao } from '@shared/checklistEmpresa';
+import { MOTIVOS } from '@shared/motivos';
 import { useAuth } from '../auth/AuthContext';
 import { api, mensagemErro, qs } from '../lib/api';
 import { formatarDataHora } from '../lib/formato';
-import { Alerta, Badge, Botao, CampoTexto, cx, Modal, useToast } from './ui';
+import { CampoMotivo } from './motivo';
+import { Alerta, Badge, Botao, cx, Modal, useToast } from './ui';
 
 /**
  * D510 e D544 — a linha do tempo de cada empresa no mês, na janela dela (D519). Os passos vêm da tributação (D514) e são marcados por
@@ -223,6 +225,7 @@ function Passo({ numero, empresa, passo, competencia, proximo, ultimoFeito }: { 
           titulo="Desfazer o último passo"
           texto={`“${passo.rotulo}” volta a ficar por fazer. Quem desfez, quando e o motivo ficam na auditoria.`}
           rotulo="Motivo"
+          opcoes={MOTIVOS.DESFAZER_PASSO}
           botao="Desfazer o passo"
           enviando={desfazer.isPending}
           erro={desfazer.error}
@@ -238,10 +241,11 @@ function Passo({ numero, empresa, passo, competencia, proximo, ultimoFeito }: { 
             titulo={passo.rotulo}
             texto={
               porque.tipo === 'cliente'
-                ? 'Ainda falta documento do cliente. Para iniciar a apuração assim mesmo, escreva o motivo.'
+                ? 'Ainda falta documento do cliente. Para marcar o passo assim mesmo, escolha o motivo.'
                 : 'O sistema não conseguiu confirmar o CNPJ ou o mês nos arquivos. Abra e confira cada um antes de concluir.'
             }
             rotulo="Justificativa"
+            opcoes={porque.tipo === 'cliente' ? MOTIVOS.FALTA_DO_CLIENTE : MOTIVOS.ARQUIVO_NAO_LIDO}
             botao="Marcar como feito"
             aoEnviar={(justificativa) => {
               setPorque(null);
@@ -255,7 +259,7 @@ function Passo({ numero, empresa, passo, competencia, proximo, ultimoFeito }: { 
   );
 }
 
-function JanelaDoTexto({ titulo, texto, rotulo, botao, enviando, erro, aoEnviar, aoFechar }: { titulo: string; texto: string; rotulo: string; botao: string; enviando?: boolean; erro?: unknown; aoEnviar: (texto: string) => void; aoFechar: () => void }) {
+function JanelaDoTexto({ titulo, texto, rotulo, opcoes, botao, enviando, erro, aoEnviar, aoFechar }: { titulo: string; texto: string; rotulo: string; opcoes: readonly string[]; botao: string; enviando?: boolean; erro?: unknown; aoEnviar: (texto: string) => void; aoFechar: () => void }) {
   const [valor, setValor] = useState('');
   return (
     <Modal
@@ -276,7 +280,7 @@ function JanelaDoTexto({ titulo, texto, rotulo, botao, enviando, erro, aoEnviar,
       <div className="space-y-3">
         {!!erro && <Alerta tipo="erro">{mensagemErro(erro)}</Alerta>}
         <p className="text-sm text-texto-secundario">{texto}</p>
-        <CampoTexto rotulo={rotulo} value={valor} onChange={(ev) => setValor(ev.target.value)} obrigatorio maxLength={500} ajuda="Mínimo de 5 caracteres. Fica na auditoria, e o cliente não vê." />
+        <CampoMotivo rotulo={rotulo} opcoes={opcoes} valor={valor} aoMudar={setValor} ajuda="Fica na auditoria, e o cliente não vê." />
       </div>
     </Modal>
   );

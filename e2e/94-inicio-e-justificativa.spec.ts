@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { RespostaChecklistEmpresas } from '../shared/checklistEmpresa';
 import { pdfDemo, pdfSemTexto } from '../prisma/seed-util';
-import { apiComo, entrar, print } from './apoio';
+import { apiComo, darMotivo, entrar, print } from './apoio';
 import { ANA, SUPERVISORA, desfazerPasso, esperarTela, linhaDoTempo, marcarPasso, semRolagemLateral } from './apoioPerfis';
 
 /**
@@ -46,7 +46,7 @@ test.describe.serial('Início pelo passo e justificativa', () => {
     const janela = page.getByRole('dialog', { name: /Baixar/ });
     await expect(janela).toContainText('Ainda falta documento do cliente');
     await expect(janela.getByRole('button', { name: 'Marcar como feito' })).toBeDisabled();
-    await janela.getByLabel('Justificativa').fill('Notas recebidas por e-mail');
+    await janela.getByTestId('motivo-lista').selectOption('Recebido por outro canal'); // D557
     await print(page, '581-inicio-com-justificativa');
     await janela.getByRole('button', { name: 'Marcar como feito' }).click();
     await expect(janela).toBeHidden();
@@ -81,7 +81,7 @@ test.describe.serial('Início pelo passo e justificativa', () => {
     expect((await botao.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await botao.tap();
     const janela = outra.getByRole('dialog', { name: /Enviar arquivos/ });
-    await janela.getByLabel('Justificativa').fill('Guia escaneada, conferida com o original');
+    await darMotivo(janela, 'Guia escaneada, conferida com o original');
     await print(outra, '583-etapa-5-justificativa-celular');
     await janela.getByRole('button', { name: 'Marcar como feito' }).tap();
     const passo = outra.getByTestId('passo-ENVIAR_ARQUIVOS');
@@ -120,7 +120,7 @@ test.describe.serial('Início pelo passo e justificativa', () => {
     await passo.getByTestId('feito-passo').click();
     const janela = page.getByRole('dialog').filter({ hasText: 'Ainda falta documento do cliente' });
     await print(page, '594-pedido-aberto-com-guia');
-    await janela.getByLabel('Justificativa').fill('O cliente manda o contrato amanhã');
+    await darMotivo(janela, 'O cliente manda o contrato amanhã');
     await janela.getByRole('button', { name: 'Marcar como feito' }).click();
     await expect(passo).toHaveAttribute('data-situacao', 'FEITA');
   });

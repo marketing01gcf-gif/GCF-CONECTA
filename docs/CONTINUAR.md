@@ -25,6 +25,10 @@ Atualizado em 18/12/2026 (críticos da auditoria corrigidos, D345–D357; "Docum
 
 **Testes da D607 (29/12):** tipos, contraste e 699 testes do servidor sem falha. Na bateria completa do navegador, 480 de 482 cenários passaram. O 48 esperava a barra antiga do Administrador: corrigido. O 64 falha também na `main` e é do parceiro. Prints novos: 611 a 615.
 
+**Pronto e só neste PC, à espera do mesmo teste do T.I.:** `fiscal/justificativas-prontas` (item 13, D557), em cima do ramo do menu do Administrador; entra depois dele. Sem migration, e nenhuma tela do cliente mudou. As frases de cada janela, menos as do pedido do cliente em aberto, foram sugeridas na programação: o T.I. revisa. Mudar uma frase é mexer só em `shared/motivos.ts`.
+
+**Testes da D557 (29/12):** tipos, contraste, 701 testes do servidor e pacote de publicação sem falha. No navegador rodaram os 21 roteiros que passam por uma janela com motivo ou pelo menu do Administrador, e todos passaram; três só na repetição (o 91 escrevia no campo antigo e foi corrigido; o 03 e o 13 dependem do 01, que tinha rodado em outra cópia). A bateria completa não foi repetida depois deste item: rodar antes do próximo lote. Prints novos: 616 a 619.
+
 **No `dev.db` deste PC (29/12, backup em `backups-antes-parcelamento-29-12/`):** a migration do item 17 foi aplicada, e a empresa 34 ganhou o Parcelamento PGFN, com a rotina de 12/2026 aberta sem o DAS, para a linha do tempo mostrar um passo só. O DAS dela em 12/2026 é criado quando a competência for aberta de novo; aí voltam todos os passos.
 
 **Testes de 29/12, com os oito ramos juntos:** tipos, contraste, 694 testes do servidor e pacote de publicação sem falha. Na bateria completa do navegador, 472 de 478 cenários passaram de primeira. Três roteiros esperavam os nomes antigos das guias ou a conta errada (14, 92 e 99): corrigidos, passaram na repetição. O 64 falha também na `main` e é do parceiro. Prints novos: 606 a 610.
@@ -35,7 +39,7 @@ Atualizado em 18/12/2026 (críticos da auditoria corrigidos, D345–D357; "Docum
 
 **Para a demonstração com API do dia 30:** o `dev.db` deste PC é mais antigo que alguns padrões de nome de arquivo (extrato e termo do parcelamento, declaração do Simples, e guias de PIS/Cofins, IRPJ, CSLL, CBS e IBS): a importação automática pelo nome não os reconhece aqui. O banco novo, do dia 05, já nasce com todos.
 
-**Depois do ok do T.I., nesta ordem, um por vez:** **13** (justificativas prontas), **19 e 20** (um "Anexar" por documento e um botão só para publicar) e **14** (pedido único); depois, as **duas datas** (0b). O que é cada um está na "Fila do Fiscal", abaixo.
+**Para 30/12, na ordem do T.I. (29/12, à tarde):** **19 e 20** (um "Anexar" por documento e um botão só para publicar), os **7 pontos do Supervisor** (2 a 8 da lista abaixo) e, se der tempo, o **14** (pedido único) e as **duas datas** (0b). O que é cada um está na "Fila do Fiscal", abaixo.
 
 **Também para 29/12, pelo cronograma:** a revisão do Gestor (a do Administrador é a D607); e o teste completo de envio e download por perfil.
 
@@ -82,7 +86,7 @@ Atualizado em 18/12/2026 (críticos da auditoria corrigidos, D345–D357; "Docum
 **Detalhes visuais para 07/01** (não atrapalham o uso; todos de telas da equipe, nenhum da área do cliente até 28/12; os dois da página completa saíram com ela, D549):
 1. Celular do Fiscal: o botão "Publicar para o cliente" quebra em duas linhas na janela de anexar.
 2. Aba Rotina no celular: "Recado ao cliente e observação interna" ocupa duas linhas; dá para encurtar.
-3. Janela da justificativa com a guia já publicada: o texto diz "Para iniciar a apuração assim mesmo"; "Para marcar o passo assim mesmo" fica mais exato.
+3. Ficha da empresa no celular (360 px): o título "Preferência de recebimento" quebra em quatro linhas.
 4. Aba "Documentos (faltam 2)": o número é de todas as rotinas do mês, e isso não fica claro. Dizer quais faltam, ou "1 de 3 publicados".
 
 **Teste do T.I. em 28/12, na empresa 64 (11/2026):** ok nas 4 abas, na aba Rotina, na linha do tempo sem "Desfazer", no pedido obrigatório, no envio do cliente, no aceite pela Análise e no passo dos arquivos bloqueado com o motivo. **Um erro:** com pedido obrigatório em aberto e a guia já publicada, o "Feito" não pediu justificativa. **Corrigido, D547, ramo `fiscal/justificativa-pedido-aberto`, em cima do ramo 8, sem migration, só neste PC** (vitest 674; roteiros e2e 03, 70, 74, 75, 77, 79, 80, 87, 88, 89, 92 e 94 a 96, 50 cenários). Na ordem de juntar, é o ramo 9.

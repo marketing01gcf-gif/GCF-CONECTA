@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { progressoDaApuracao } from '../shared/apuracao';
 import type { RespostaChecklistEmpresas } from '../shared/checklistEmpresa';
 import { pdfDasSintetico } from '../prisma/seed-util';
-import { apiComo, entrar, print } from './apoio';
+import { apiComo, darMotivo, entrar, print } from './apoio';
 import { ANA, GESTORA, SUPERVISORA, api, esperarTela, linhaDoTempo, marcarPasso, semRolagemLateral, zerarLinhaDoTempo } from './apoioPerfis';
 
 /**
@@ -95,7 +95,7 @@ test.describe.serial('Linha do tempo na página da rotina', () => {
     await page.getByTestId('aba-documentos').click();
     await page.getByRole('button', { name: 'Cancelar: Guia do mes errado' }).click();
     const cancelar = page.getByRole('dialog', { name: 'Cancelar entrega' });
-    await cancelar.getByLabel('Motivo').fill('Guia do mês errado');
+    await darMotivo(cancelar, 'Guia do mês errado');
     await cancelar.getByRole('button', { name: 'Cancelar entrega' }).click();
     await expect(cancelar).toBeHidden();
     await page.getByTestId('aba-etapas').click();
@@ -116,7 +116,7 @@ test.describe.serial('Linha do tempo na página da rotina', () => {
     await passo.getByTestId('desfazer-passo').click();
     const janela = page.getByRole('dialog', { name: 'Desfazer o último passo' });
     await expect(janela.getByRole('button', { name: 'Desfazer o passo' })).toBeDisabled();
-    await janela.getByLabel('Motivo').fill('Falta a guia complementar');
+    await darMotivo(janela, 'Falta a guia complementar');
     await print(page, '472-linha-do-tempo-desfazer');
     await janela.getByRole('button', { name: 'Desfazer o passo' }).click();
     await expect(janela).toBeHidden();

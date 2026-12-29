@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { calcularDigitosCnpj, formatarCnpj } from '../shared/cnpj';
-import { entrar, print } from './apoio';
+import { darMotivo, entrar, print } from './apoio';
 
 /**
  * Roteiro de revisão do Bloco 3 — demandas do gestor atual e área de conferência.
@@ -81,7 +81,7 @@ test.describe.serial('Bloco 3 — demandas do gestor atual e conferência', () =
     const desconhecida = page.getByRole('row').filter({ hasText: '98.765.432/0001-98' });
     await desconhecida.getByRole('button', { name: 'Descartar' }).click();
     const modal = page.getByRole('dialog');
-    await modal.getByLabel('Motivo do descarte').fill('CNPJ de empresa que não é cliente do escritório');
+    await darMotivo(modal, 'CNPJ de empresa que não é cliente do escritório');
     await modal.getByRole('button', { name: 'Descartar' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.getByText('Empresa não cadastrada no portal (CNPJ 98.765.432/0001-98).')).toHaveCount(0);

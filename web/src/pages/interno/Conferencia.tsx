@@ -6,10 +6,12 @@ import { api, mensagemErro, qs } from '../../lib/api';
 import { useAuth } from '../../auth/AuthContext';
 import { formatarCnpj, formatarData, formatarDataHora, formatarMoeda, normalizarCnpj } from '../../lib/formato';
 import { MOTIVOS_CONFERENCIA, ORIGENS_CONFERENCIA, ROTULO_MOTIVO_CONFERENCIA, ROTULO_ORIGEM_CONFERENCIA, ROTULO_STATUS_CONFERENCIA, nomeComNumero, parseCompetencia, type MotivoConferencia, type OrigemConferencia, type StatusConferencia } from '@shared/dominio';
+import { MOTIVOS } from '@shared/motivos';
 import { ROTULO_TRIBUTACAO_ENTREGA, sugerirTipoEntrega, tiposOferecidos, type TributacaoEntrega } from '@shared/tiposEntrega';
 import { useCompetencias, chave } from '../../lib/competencias';
 import type { Paginado } from '../../lib/tipos';
-import { Abas, Alerta, Badge, Botao, CabecalhoPagina, Campo, CampoSelect, CampoTexto, Carregando, Checkbox, EstadoErro, EstadoVazio, Modal, Paginacao, PainelFiltros, TabelaResponsiva, useToast } from '../../components/ui';
+import { CampoMotivo } from '../../components/motivo';
+import { Abas, Alerta, Badge, Botao, CabecalhoPagina, Campo, CampoSelect, Carregando, Checkbox, EstadoErro, EstadoVazio, Modal, Paginacao, PainelFiltros, TabelaResponsiva, useToast } from '../../components/ui';
 import { OpcoesTipoEntrega, useTiposEntrega } from '../../components/tiposEntrega';
 import { useGestao } from '../../components/verMais';
 import { FiltrosEmFolha, FiltrosEmUso, ItemDaFolha } from '../../components/filtros';
@@ -350,7 +352,7 @@ function ModalDescartar({ item, aoFechar, aoConcluir }: { item: ItemConferencia;
         {m.error && <Alerta tipo="erro">{mensagemErro(m.error)}</Alerta>}
         <p className="text-sm font-medium text-texto">{item.titulo}</p>
         <p className="text-sm text-texto-secundario">{item.mensagem}</p>
-        <CampoTexto rotulo="Motivo do descarte" obrigatorio value={motivo} onChange={(e) => setMotivo(e.target.value)} ajuda="Fica registrado na auditoria. Se a mesma linha vier de novo numa importação, ela aparece como descartada." maxLength={1000} />
+        <CampoMotivo rotulo="Motivo do descarte" opcoes={MOTIVOS.DESCARTAR_ITEM} valor={motivo} aoMudar={setMotivo} ajuda="Fica registrado na auditoria. Se a mesma linha vier de novo numa importação, ela aparece como descartada." maxLength={1000} />
       </div>
     </Modal>
   );

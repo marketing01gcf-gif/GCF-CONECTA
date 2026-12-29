@@ -2,7 +2,7 @@ import path from 'node:path';
 import { PrismaClient } from '@prisma/client';
 import { expect, test, type Page } from '@playwright/test';
 import { pdfDemo } from '../prisma/seed-util';
-import { abrirEmpresasDaFila, entrar, print } from './apoio';
+import { abrirEmpresasDaFila, darMotivo, entrar, print } from './apoio';
 import { ANA, esperarTela, semRolagemLateral } from './apoioPerfis';
 
 /**
@@ -164,7 +164,7 @@ test('o mesmo texto no Início, nos pedidos, na Análise de documentos e na jane
   await fiscal.screenshot({ path: 'e2e/prints/571-analise-texto-longo-celular.png' });
   await fiscal.getByRole('button', { name: 'Pedir complemento' }).tap();
   const complemento = fiscal.getByRole('dialog');
-  await complemento.getByRole('textbox').fill(LONGO);
+  await darMotivo(complemento, LONGO);
   await textoDentroDaTela(fiscal, 'janela do complemento');
   await complemento.getByRole('button', { name: /Pedir complemento|Enviar|Solicitar/ }).tap();
   await expect(complemento).toHaveCount(0);

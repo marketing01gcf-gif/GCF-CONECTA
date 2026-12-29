@@ -1,8 +1,10 @@
 import { useState, type ReactNode } from 'react';
 import { ShieldAlert } from 'lucide-react';
+import { MOTIVOS } from '@shared/motivos';
 import { ErroApi } from '../lib/api';
 import { formatarDataHora } from '../lib/formato';
-import { Alerta, Badge, Botao, CampoTexto, cx, EstadoVazio, Modal, TabelaResponsiva } from './ui';
+import { CampoMotivo } from './motivo';
+import { Alerta, Badge, Botao, cx, EstadoVazio, Modal, TabelaResponsiva } from './ui';
 
 type Pessoa = { id: string; nome: string };
 
@@ -239,13 +241,13 @@ export function ModalConflitoResponsabilidade({
           />
         </fieldset>
         {precisaMotivo && (
-          <CampoTexto
+          <CampoMotivo
             rotulo={escolha === 'REORGANIZAR' ? 'Motivo da reorganização' : 'Motivo da divisão'}
-            obrigatorio
-            value={motivo}
-            onChange={(e) => setMotivo(e.target.value)}
-            ajuda="Mínimo de 10 caracteres. Fica no histórico de responsabilidade e na auditoria."
-            maxLength={500}
+            opcoes={MOTIVOS.TROCAR_FISCAL_DO_GRUPO}
+            valor={motivo}
+            aoMudar={setMotivo}
+            ajuda="Fica no histórico de responsabilidade e na auditoria."
+            exemplo="Pelo menos 10 letras"
           />
         )}
         {erro && <Alerta tipo="erro">{erro}</Alerta>}
