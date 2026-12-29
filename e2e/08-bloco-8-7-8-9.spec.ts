@@ -80,13 +80,8 @@ test.describe.serial('Bloco 8.7 + 8.9 — GCF Conecta, vocabulário do documento
     expect(api.alertaPreferencia).toMatch(
       /^Empresa Alfa possui preferência cadastrada para recebimento das guias .+\. A guia da competência 11\/2026 ainda não foi disponibilizada\. Atenção ao prazo personalizado\.$/,
     );
-    await page.context().clearCookies();
-    await entrar(page, 'supervisor@gcf.local'); // a página completa é da Supervisora (D546)
-    await page.goto(`/interno/rotinas/${id}`);
-    const alerta = page.getByTestId('alerta-preferencia');
-    await expect(alerta).toContainText('Prazo personalizado da empresa');
-    await expect(alerta).toContainText(api.alertaPreferencia);
-    await expect(page.getByText(/^Documento: (Não localizado|Em conferência|Identificado|Não confere)/).first()).toBeVisible();
+    await page.goto(`/interno/rotinas/${id}?aba=rotina`);
+    await expect(page.getByTestId('dados-da-rotina').first().getByTestId('alerta-preferencia')).toContainText(api.alertaPreferencia);
     await print(page, '103-fiscal1-alerta-preferencia');
   });
 
@@ -105,8 +100,8 @@ test.describe.serial('Bloco 8.7 + 8.9 — GCF Conecta, vocabulário do documento
     await print(page, '104-gestor-vencidas-sem-informacao');
 
     // Gama: guia vencida sem nenhuma informação de pagamento (com pedido de nova guia aberto)
-    await page.goto(`/interno/rotinas/${await rotinaInterna(page, '2026-10', 'Empresa Gama', 'ICMS')}`);
-    await expect(page.getByTestId('pagamento-guia').filter({ hasText: 'Vencido sem informação' }).first()).toBeVisible();
+    await page.goto(`/interno/rotinas/${await rotinaInterna(page, '2026-10', 'Empresa Gama', 'ICMS')}?aba=documentos`);
+    await expect(page.getByTestId('documento-anexado').filter({ hasText: 'Vencido sem informação' }).first()).toBeVisible();
     await print(page, '105-gestor-vencido-sem-informacao');
   });
 });

@@ -54,7 +54,7 @@ for (const [perfil, email, nome] of [
     await expect(page.getByLabel('Responsável', { exact: true })).toHaveCount(perfil === 'Fiscal' ? 0 : 1);
   });
 
-test('os endereços antigos do Painel abrem em Minhas atividades, com o mesmo resultado; da rotina, volta para lá', async ({ page }) => {
+test('os endereços antigos do Painel abrem em Minhas atividades, com o mesmo resultado; ao fechar a rotina, a pessoa fica lá', async ({ page }) => {
   await entrar(page, ANA);
   for (const [endereco, filtros] of [
     ['/interno/painel?competencia=todas&aguardandoCliente=true', 'competencia=todas&aguardandoCliente=true'],
@@ -65,17 +65,14 @@ test('os endereços antigos do Painel abrem em Minhas atividades, com o mesmo re
     await expect(page).toHaveURL(new RegExp(`/interno/minha-carteira\\?${filtros}`));
     await expect(totalNaTela(page)).toContainText(`${totalEmpresas} empresa(s) · ${total} rotina(s)`);
   }
-  // Da janela da empresa (D519) para a página completa da rotina, que é da Supervisora (D546)
-  await page.context().clearCookies();
-  await entrar(page, SUPERVISORA);
-  await page.goto('/interno/minha-carteira?competencia=2026-11');
-  await page.getByTestId('linha-empresa').first().click();
-  await page.getByTestId('aba-rotina').click();
-  await page.getByRole('link', { name: /página completa/ }).first().click();
-  await expect(page).toHaveURL(/\/interno\/rotinas\//);
+  // D549 — sem tela anterior (como pelo e-mail), a rotina abre por cima de Minhas atividades, e fechar deixa a pessoa lá
+  const { itens } = (await (await page.request.get('/api/interno/painel?competencia=2026-11')).json()) as { itens: { id: string }[] };
+  await page.goto(`/interno/rotinas/${itens[0].id}`);
+  await expect(page.getByTestId('janela-empresa')).toBeVisible();
   await expect(menu(page).getByRole('link', { name: 'Minhas atividades', exact: true })).toHaveClass(/\bativo\b/);
-  await page.getByRole('main').getByRole('link', { name: 'Minhas atividades' }).click();
-  await expect(page).toHaveURL(/\/interno\/minha-carteira$/);
+  await page.getByTestId('janela-empresa').getByRole('button', { name: 'Fechar' }).click();
+  await expect(page.getByTestId('janela-empresa')).toHaveCount(0);
+  await expect(page).toHaveURL(/\/interno\/minha-carteira/);
 });
 
 test('várias guias são publicadas na mesma lista, e os totais mudam na hora', async ({ page }) => {

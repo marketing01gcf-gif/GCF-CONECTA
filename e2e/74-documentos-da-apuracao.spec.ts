@@ -152,10 +152,9 @@ test('D412: a Gestora vê a lista da rotina, sem botões', async ({ page }) => {
   await entrar(page, GESTORA);
   const { itens } = await corpo<{ itens: Rotina[] }>(page.request, '/api/interno/painel?competencia=2026-11&porPagina=100');
   const rotina = itens.find((x) => x.rotina.codigo === 'SIMPLES_DAS')!;
-  await page.goto(`/interno/rotinas/${rotina.id}`);
-  await esperarTela(page);
-  await expect(page.getByTestId('documentos-da-apuracao')).toBeVisible();
-  await expect(page.getByTestId('documentos-da-apuracao').getByRole('button')).toHaveCount(0);
+  const lista = (await rotinaNaJanela(page, rotina.id)).getByTestId('documentos-da-apuracao');
+  await expect(lista).toBeVisible();
+  await expect(lista.getByRole('button')).toHaveCount(0);
 });
 
 test('D408: o cliente vê o que recebe na apuração e o que ainda vai chegar', async ({ page }) => {

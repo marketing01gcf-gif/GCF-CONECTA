@@ -2,12 +2,12 @@ import { PrismaClient } from '@prisma/client';
 import { expect, test, type Page } from '@playwright/test';
 import { pdfDasSintetico, pdfDemo } from '../prisma/seed-util';
 import { entrar, print } from './apoio';
-import { ANA, SUPERVISORA, api, esperarTela, semRolagemLateral } from './apoioPerfis';
+import { ANA, api, esperarTela, semRolagemLateral } from './apoioPerfis';
 
 /**
  * D545 e D546 — o Fiscal faz tudo na janela da empresa: as datas e o histórico na aba Rotina; quem viu ou baixou cada documento, e o
  * "Cancelar", em Documentos; a análise do que o cliente mandou em "Pedir ao cliente". Os atalhos de rotina abrem a janela na aba certa.
- * Mudar datas e voltar a situação são do Supervisor e do Administrador, na página completa. Dados sintéticos. Prints 588 a 593.
+ * Mudar datas e voltar a situação são do Supervisor e do Administrador, na mesma janela (roteiro 97). Dados sintéticos. Prints 588 a 593.
  */
 test.describe.configure({ mode: 'serial' });
 
@@ -47,7 +47,6 @@ test('aba Rotina: datas e responsável numa linha; recado e histórico só ao cl
   const das = doDas(page);
   await expect(das.getByTestId('linha-da-rotina')).toHaveText('Vence 21/12 · Prazo interno 15/12 · Responsável: Ana Fiscal');
   await expect(janelaDe(page).getByRole('button', { name: 'Editar datas' })).toHaveCount(0);
-  await expect(janelaDe(page).getByRole('link', { name: /página completa/ })).toHaveCount(0);
   await expect(das.getByLabel('Recado ao cliente')).toHaveCount(0);
   await expect(janelaDe(page).getByTestId('marcar-sem-movimento')).toHaveCount(1); // vale para a empresa: um botão só
   await print(page, '588-aba-rotina');
@@ -154,20 +153,6 @@ test('atalho de rotina: abre na linha do tempo; de outra carteira não abre; sem
   await page.goto(`/interno/rotinas/${rotinaDoBruno}`);
   await expect(page.getByText(/não encontrad/i).first()).toBeVisible();
   await expect(janelaDe(page)).toHaveCount(0);
-});
-
-test('a Supervisora tem a página completa, com "Editar datas" e a volta da situação, sem "Programado"', async ({ page }) => {
-  await entrar(page, SUPERVISORA);
-  await page.goto('/interno/minha-carteira?competencia=2026-11&busca=Empresa%20Alfa');
-  await esperarTela(page);
-  await page.getByTestId('linha-empresa').filter({ hasText: 'Empresa Alfa' }).click();
-  await janelaDe(page).getByTestId('aba-rotina').click();
-  await doDas(page).getByRole('link', { name: /página completa/ }).click();
-  await expect(janelaDe(page)).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Editar datas' })).toBeVisible();
-  const { transicoes } = (await (await page.request.get(`/api/interno/rotinas/${rotinaId}`)).json()) as { transicoes: { para: string }[] };
-  expect(transicoes.map((t) => t.para)).not.toContain('PROGRAMADO');
-  await print(page, '592-pagina-completa-supervisor');
 });
 
 test('celular do Fiscal: as quatro abas sem rolagem lateral e com botões de 44 px', async ({ browser }) => {

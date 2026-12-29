@@ -149,7 +149,7 @@ test.describe.serial('Blocos 1 e 2 — responsabilidade por grupo, evidência e 
     await print(page, '13-cliente7-recebimento-confirmado');
   });
 
-  test('fiscal1 e supervisora: visualizado, baixado e confirmado aparecem separados', async ({ page }) => {
+  test('fiscal1: visualizado, baixado e confirmado aparecem separados, na janela da empresa', async ({ page }) => {
     await entrar(page, 'fiscal1@gcf.local');
     await page.goto('/interno/painel'); // o Fiscal entra em "Minha carteira"
     const busca = caixaDeBusca(page);
@@ -160,24 +160,6 @@ test.describe.serial('Blocos 1 e 2 — responsabilidade por grupo, evidência e 
     const janela = page.getByTestId('janela-empresa');
     await janela.getByTestId('aba-documentos').click();
     await expect(janela.getByTestId('rastro-do-cliente').first()).toContainText(/Visto por Cliente Sabor do Reviver em .* · Baixado por Cliente Sabor do Reviver em .* · Recebimento confirmado por Cliente Sabor do Reviver em/);
-
-    // D546 — o passo a passo da entrega está na página completa, da Supervisora
-    await page.context().clearCookies();
-    await entrar(page, 'supervisor@gcf.local');
-    const { itens } = (await (await page.request.get('/api/interno/painel?competencia=2026-11&busca=Restaurante')).json()) as { itens: { id: string }[] };
-    await page.goto(`/interno/rotinas/${itens[0].id}`);
-    await expect(page.getByRole('heading', { name: 'Simples Nacional / DAS' })).toBeVisible();
-
-    // Passos da linha do tempo da entrega (lista ordenada dentro do item da entrega)
-    const passo = (rotulo: string) => page.locator('ol > li', { has: page.getByText(rotulo, { exact: true }) });
-    for (const rotulo of ['Disponibilizada ao cliente', 'Cliente notificado', 'Visualizada pelo cliente', 'Baixada pelo cliente', 'Recebimento confirmado']) {
-      await expect(passo(rotulo)).toContainText(/\d{2}\/\d{2}\/\d{4}/);
-      await expect(passo(rotulo)).not.toContainText('ainda não');
-    }
-    await expect(passo('Visualizada pelo cliente')).toContainText('Cliente Sabor do Reviver');
-    await expect(passo('Baixada pelo cliente')).toContainText('1 download(s)');
-    await expect(passo('Recebimento confirmado')).toContainText('Cliente Sabor do Reviver');
-    await expect(page.getByText('Recebido').first()).toBeVisible();
     await print(page, '14-fiscal1-linha-do-tempo-da-entrega');
   });
 });

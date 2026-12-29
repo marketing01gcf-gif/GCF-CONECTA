@@ -246,7 +246,7 @@ function PreferenciaEntregaEmpresa({ empresa: e, podeEditar, aoEditar }: { empre
         <ul className="divide-y divide-borda rounded-lg border border-borda" data-testid="preferencias-nao-atendidas">
           {e.preferenciasNaoAtendidas.map((p) => (
             <li key={p.rotinaId} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
-              <Link to={`/interno/rotinas/${p.rotinaId}`} className="link">
+              <Link to={`/interno/rotinas/${p.rotinaId}?aba=rotina`} className="link">
                 {p.rotina}
               </Link>
               <span className="text-xs text-texto-secundario">

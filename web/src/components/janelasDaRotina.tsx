@@ -6,21 +6,24 @@ import { ROTULO_TRIBUTACAO_ENTREGA, sugerirTipoEntrega, tiposOferecidos, tributa
 import { api, ErroApi, mensagemErro } from '../lib/api';
 import { formatarData, formatarMoeda, hojeIso, parseMoeda } from '../lib/formato';
 import type { DocumentoDaApuracao } from '../lib/tiposRotinas';
-import type { DetalheInterno, Transicao } from '../pages/interno/RotinaExecucao';
+import type { DetalheInterno, Transicao } from '../lib/detalheInterno';
 import { AreaUpload, ListaArquivosSelecionados } from './arquivos';
 import { GUIA_VENCIDA_PUBLICADA, guardadosAEsperaDaGuia, guiaASubstituirPadrao, OpcaoSubstituirGuia, useGuiaVencida, VaoJuntoComAGuia, type GuiaValida } from './entregas';
+import { OpcoesEquipe, useEquipe } from './opcoesEquipe';
 import { OpcoesTipoEntrega, useTiposEntrega } from './tiposEntrega';
 import { Alerta, Botao, Campo, CampoSelect, CampoTexto, Carregando, Modal, useToast } from './ui';
 
-/** Janelas usadas na tela da rotina e na janela da empresa em Minhas atividades (D519). */
+/** Janelas da rotina, abertas de dentro da janela da empresa (D519 e D549). */
 
-export function ModalTransicao({ rotinaId, transicao, aoFechar, aoConcluir }: { rotinaId: string; transicao: Transicao; aoFechar: () => void; aoConcluir: (d: DetalheInterno) => void }) {
+/** Reabrir ou voltar etapa, com o motivo: Supervisor e Administrador (D545). */
+export function ModalVoltarEtapa({ rotinaId, opcoes, aoFechar, aoConcluir }: { rotinaId: string; opcoes: Transicao[]; aoFechar: () => void; aoConcluir: (d: DetalheInterno) => void }) {
+  const [para, setPara] = useState(opcoes.length === 1 ? opcoes[0].para : '');
   const [justificativa, setJustificativa] = useState('');
   const toast = useToast();
   const m = useMutation({
-    mutationFn: () => api.post<DetalheInterno>(`/interno/rotinas/${rotinaId}/status`, { para: transicao.para, justificativa: justificativa || null }),
+    mutationFn: () => api.post<DetalheInterno>(`/interno/rotinas/${rotinaId}/status`, { para, justificativa }),
     onSuccess: (d) => {
-      toast('sucesso', `Status alterado para "${transicao.rotulo}".`);
+      toast('sucesso', `A rotina voltou para "${opcoes.find((t) => t.para === para)?.rotulo}".`);
       aoConcluir(d);
       aoFechar();
     },
@@ -29,13 +32,13 @@ export function ModalTransicao({ rotinaId, transicao, aoFechar, aoConcluir }: { 
     <Modal
       aberto
       aoFechar={aoFechar}
-      titulo={`Mover para "${transicao.rotulo}"`}
+      titulo="Reabrir ou voltar etapa"
       rodape={
         <>
           <Botao variante="secundario" onClick={aoFechar}>
             Cancelar
           </Botao>
-          <Botao carregando={m.isPending} disabled={transicao.exigeJustificativa && justificativa.trim().length < 5} onClick={() => m.mutate()}>
+          <Botao carregando={m.isPending} disabled={!para || justificativa.trim().length < 5} onClick={() => m.mutate()}>
             Confirmar
           </Botao>
         </>
@@ -43,12 +46,95 @@ export function ModalTransicao({ rotinaId, transicao, aoFechar, aoConcluir }: { 
     >
       <div className="space-y-3">
         {m.error && <Alerta tipo="erro">{mensagemErro(m.error)}</Alerta>}
-        {transicao.retrocesso && <Alerta tipo="aviso">Esta ação reabre/retrocede a rotina e ficará registrada na auditoria.</Alerta>}
-        {transicao.exigeJustificativa ? (
-          <CampoTexto rotulo="Justificativa (interna)" value={justificativa} onChange={(e) => setJustificativa(e.target.value)} obrigatorio ajuda="Mínimo de 5 caracteres. Não é exibida ao cliente." />
-        ) : (
-          <p className="text-sm text-texto-secundario">Confirma a mudança de status?</p>
-        )}
+        <CampoSelect rotulo="Voltar para" value={para} onChange={(e) => setPara(e.target.value as Transicao['para'])}>
+          {opcoes.length > 1 && <option value="">Selecione...</option>}
+          {opcoes.map((t) => (
+            <option key={t.para} value={t.para}>
+              {t.rotulo}
+            </option>
+          ))}
+        </CampoSelect>
+        <CampoTexto rotulo="Motivo" value={justificativa} onChange={(e) => setJustificativa(e.target.value)} obrigatorio maxLength={500} ajuda="Mínimo de 5 caracteres. Fica no histórico e na auditoria, e o cliente não vê." />
+      </div>
+    </Modal>
+  );
+}
+
+/** As datas da rotina neste mês: Supervisor e Administrador (D545). */
+export function ModalDatas({ rotina: r, aoFechar, aoConcluir }: { rotina: DetalheInterno; aoFechar: () => void; aoConcluir: (d: DetalheInterno) => void }) {
+  const [f, setF] = useState({ inicioPrevisto: r.inicioPrevisto?.slice(0, 10) ?? '', prazoInterno: r.prazoInterno?.slice(0, 10) ?? '', vencimentoFiscal: r.vencimentoFiscal?.slice(0, 10) ?? '' });
+  const toast = useToast();
+  const m = useMutation({
+    mutationFn: () => api.patch<DetalheInterno>(`/interno/rotinas/${r.id}`, { inicioPrevisto: f.inicioPrevisto || null, prazoInterno: f.prazoInterno || null, vencimentoFiscal: f.vencimentoFiscal || null }),
+    onSuccess: (d) => {
+      toast('sucesso', 'Datas atualizadas.');
+      aoConcluir(d);
+      aoFechar();
+    },
+  });
+  return (
+    <Modal
+      aberto
+      aoFechar={aoFechar}
+      titulo="Editar datas deste mês"
+      rodape={
+        <>
+          <Botao variante="secundario" onClick={aoFechar}>
+            Cancelar
+          </Botao>
+          <Botao carregando={m.isPending} onClick={() => m.mutate()}>
+            Salvar
+          </Botao>
+        </>
+      }
+    >
+      <div className="space-y-3">
+        {m.error && <Alerta tipo="erro">{mensagemErro(m.error)}</Alerta>}
+        <Campo rotulo="Prazo para o cliente enviar os documentos" type="date" value={f.inicioPrevisto} onChange={(e) => setF({ ...f, inicioPrevisto: e.target.value })} />
+        <Campo rotulo="Prazo interno" type="date" value={f.prazoInterno} onChange={(e) => setF({ ...f, prazoInterno: e.target.value })} />
+        <Campo rotulo="Vencimento" type="date" value={f.vencimentoFiscal} onChange={(e) => setF({ ...f, vencimentoFiscal: e.target.value })} />
+        <p className="text-xs text-texto-secundario">Muda só este mês. Para mudar sempre, edite a rotina na ficha da empresa.</p>
+      </div>
+    </Modal>
+  );
+}
+
+/** Quem responde pela rotina neste mês: Supervisor e Administrador (D533). */
+export function ModalResponsavel({ rotina: r, aoFechar, aoConcluir }: { rotina: DetalheInterno; aoFechar: () => void; aoConcluir: () => void }) {
+  const equipe = useEquipe();
+  const toast = useToast();
+  const [responsavelId, setResponsavelId] = useState(r.responsavel?.id ?? '');
+  const m = useMutation({
+    mutationFn: () => api.patch(`/interno/rotinas/${r.id}/responsavel`, { responsavelId: responsavelId || null }),
+    onSuccess: () => {
+      toast('sucesso', 'Responsável atualizado.');
+      aoConcluir();
+      aoFechar();
+    },
+  });
+  return (
+    <Modal
+      aberto
+      aoFechar={aoFechar}
+      titulo="Trocar responsável da rotina"
+      rodape={
+        <>
+          <Botao variante="secundario" onClick={aoFechar}>
+            Cancelar
+          </Botao>
+          <Botao carregando={m.isPending} disabled={responsavelId === (r.responsavel?.id ?? '')} onClick={() => m.mutate()}>
+            Salvar
+          </Botao>
+        </>
+      }
+    >
+      <div className="space-y-3">
+        {m.error && <Alerta tipo="erro">{mensagemErro(m.error)}</Alerta>}
+        <CampoSelect rotulo="Responsável" value={responsavelId} onChange={(e) => setResponsavelId(e.target.value)}>
+          <option value="">{r.empresa.responsavelFiscal ? `O da empresa (${r.empresa.responsavelFiscal.nome})` : 'Sem responsável'}</option>
+          <OpcoesEquipe equipe={equipe.data} atual={r.responsavel} />
+        </CampoSelect>
+        <p className="text-xs text-texto-secundario">Muda só esta rotina, neste mês. Para passar a empresa inteira, use a Distribuição.</p>
       </div>
     </Modal>
   );
@@ -269,7 +355,7 @@ export function ModalPublicar({
 
 const ROTULO_LIDO: Record<string, string> = { GUIA: 'uma guia', RECIBO: 'um recibo', EXTRATO: 'um extrato', DECLARACAO: 'uma declaração' };
 
-/** Cancelar uma entrega, com motivo: na página da rotina e na aba Documentos da janela da empresa (D546). */
+/** Cancelar uma entrega, com motivo: na aba Documentos da janela da empresa (D546). */
 export function ModalCancelarEntrega({ entregaId, guiaSubstituida, aoFechar, aoConcluir }: { entregaId: string; guiaSubstituida: string | null; aoFechar: () => void; aoConcluir: () => void }) {
   const [motivo, setMotivo] = useState('');
   const m = useMutation({

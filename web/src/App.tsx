@@ -1,5 +1,5 @@
-import { lazy, Suspense, useEffect, type ReactNode } from 'react';
-import { Link, Navigate, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { lazy, Suspense, useEffect, useRef, type ReactNode } from 'react';
+import { Link, Navigate, Route, Routes, useLocation, useNavigate, useSearchParams, type Location } from 'react-router-dom';
 import { useAuth } from './auth/AuthContext';
 import { EVENTO_SESSAO_EXPIRADA } from './lib/api';
 import { destinoAposLogin, rotaLoginPara } from '@shared/dominio';
@@ -35,7 +35,6 @@ const Configuracoes = lazy(() => import('./pages/interno/Configuracoes').then((m
 const Feriados = lazy(() => import('./pages/interno/Feriados').then((m) => ({ default: m.Feriados })));
 const Painel = lazy(() => import('./pages/interno/Painel').then((m) => ({ default: m.Painel })));
 const VisaoGeral = lazy(() => import('./pages/interno/VisaoGeral').then((m) => ({ default: m.VisaoGeral })));
-const RotinaExecucao = lazy(() => import('./pages/interno/RotinaExecucao').then((m) => ({ default: m.RotinaExecucao })));
 const RotinaNaJanela = lazy(() => import('./pages/interno/RotinaNaJanela').then((m) => ({ default: m.RotinaNaJanela })));
 const TiposDocumento = lazy(() => import('./pages/interno/TiposDocumento').then((m) => ({ default: m.TiposDocumento })));
 const Distribuicao = lazy(() => import('./pages/interno/Distribuicao').then((m) => ({ default: m.Distribuicao })));
@@ -104,9 +103,29 @@ function PainelOuAtividades() {
   return perfil === 'FISCAL' || perfil === 'SUPERVISOR' ? <Redirecionar para="/interno/minha-carteira" /> : <Painel />;
 }
 
-/** D546 — o Fiscal trabalha na janela da empresa; a página completa é de quem também muda datas e reabre, e da Gestora, para consulta. */
-function RotinaDaEquipe() {
-  return useAuth().sessao?.usuario.perfilInterno === 'FISCAL' ? <RotinaNaJanela /> : <RotinaExecucao />;
+const ENDERECO_DA_ROTINA = /^\/interno\/rotinas\/([^/]+)\/?$/;
+const TELA_QUE_FICA_ATRAS = /^\/(interno\/|notificacoes)/;
+
+/**
+ * D549 — a rotina abre na janela da empresa, por cima da tela de onde a pessoa veio, que continua como estava. Pelo e-mail ou com a
+ * página atualizada não há tela anterior: fica atrás a inicial do perfil.
+ */
+function useJanelaDaRotina() {
+  const local = useLocation();
+  const { sessao } = useAuth();
+  const anterior = useRef<Location | null>(null);
+  const [, id] = ENDERECO_DA_ROTINA.exec(local.pathname) ?? [];
+  // Com senha a trocar, código ou termo pendente, primeiro a pessoa passa por essas telas
+  const liberada = !!sessao && !sessao.mfaPendente && !sessao.trocaSenhaObrigatoria && !sessao.mfaConfiguracaoObrigatoria && sessao.termoAtualizado;
+  if (!sessao) anterior.current = null;
+  else if (!id && TELA_QUE_FICA_ATRAS.test(local.pathname)) anterior.current = local;
+  if (!id || !liberada || sessao.usuario.tipo !== 'INTERNO') return { atras: local, janela: null };
+  const perfil = sessao.usuario.perfilInterno;
+  const telaInicial = perfil === 'FISCAL' || perfil === 'SUPERVISOR' ? '/interno/minha-carteira' : '/interno/gestao';
+  return {
+    atras: anterior.current ?? { ...local, pathname: telaInicial, search: '' },
+    janela: <RotinaNaJanela key={local.key} id={id} aba={new URLSearchParams(local.search).get('aba')} telaInicial={telaInicial} />,
+  };
 }
 
 /** Endereço antigo → novo, mantendo os filtros da URL (e acrescentando, ex.: a aba certa). */
@@ -165,11 +184,12 @@ function ObservadorSessao() {
 }
 
 export function App() {
+  const { atras, janela } = useJanelaDaRotina();
   return (
     <>
       <ObservadorSessao />
       <Suspense fallback={<TelaCarregamento />}>
-        <Routes>
+        <Routes location={atras}>
           <Route path="/login" element={<Publica><Login key="cliente" contexto="CLIENTE" /></Publica>} />
           <Route path="/equipe/login" element={<Publica><Login key="equipe" contexto="EQUIPE" /></Publica>} />
           <Route path="/cadastro" element={<Publica><Cadastro /></Publica>} />
@@ -181,7 +201,7 @@ export function App() {
           <Route path="/termos" element={<Termos />} />
           <Route path="/trocar-senha" element={<TrocarSenhaObrigatoria />} />
 
-          <Route element={<Privada><Layout /></Privada>}>
+          <Route element={<Privada><Layout janela={janela} /></Privada>}>
             <Route index element={<Inicio />} />
             <Route path="/notificacoes" element={<Notificacoes />} />
             <Route path="/perfil" element={<Perfil />} />
@@ -202,7 +222,7 @@ export function App() {
             <Route path="/interno/gestao" element={<SomenteInterno><VisaoGeral /></SomenteInterno>} />
             <Route path="/interno/minha-carteira" element={<SomenteInterno cap="rotina.alterarStatus"><MinhaCarteira /></SomenteInterno>} />
             <Route path="/interno/visao-geral" element={<SomenteInterno><Redirecionar para="/interno/gestao" /></SomenteInterno>} />
-            <Route path="/interno/rotinas/:id" element={<SomenteInterno><RotinaDaEquipe /></SomenteInterno>} />
+            <Route path="/interno/rotinas/:id" element={<SomenteInterno>{null}</SomenteInterno>} />
             <Route path="/interno/documentos" element={<SomenteInterno cap="documento.analisar"><FilaDocumentos /></SomenteInterno>} />
             <Route path="/interno/divergencias" element={<SomenteInterno><Redirecionar para="/" /></SomenteInterno>} />
             <Route path="/interno/conferencia" element={<SomenteInterno cap="conferencia.operar"><ConferenciaTela /></SomenteInterno>} />

@@ -53,6 +53,20 @@ export async function rotinasDoPainel(page: Page): Promise<Linha[]> {
   return ((await (await page.request.get('/api/interno/painel?competencia=todas&porPagina=100')).json()) as { itens: Linha[] }).itens;
 }
 
+/** D549 — passa pelas quatro abas da janela da empresa aberta (no celular, a lista de escolha), com o que está fechado até o clique aberto. */
+export async function emCadaAba(page: Page, conferir: (aba: string) => Promise<void>) {
+  const janela = page.getByTestId('janela-empresa');
+  for (const aba of ['etapas', 'documentos', 'pedir', 'rotina']) {
+    const lista = janela.getByTestId('abas-no-celular');
+    await expect(janela.getByTestId(`aba-${aba}`).or(lista)).toBeVisible();
+    if (await lista.count()) await lista.selectOption(aba);
+    else await janela.getByTestId(`aba-${aba}`).click();
+    await expect(janela.locator('[aria-busy="true"]')).toHaveCount(0);
+    for (const ver of await janela.locator('[data-testid^="ver-"][aria-expanded="false"]').all().then((l) => l.reverse())) await ver.click();
+    await conferir(aba);
+  }
+}
+
 /** D546 — a rotina na janela da empresa, na aba Documentos: a do endereço vem primeiro, quando a empresa tem mais de uma no mês. */
 export async function rotinaNaJanela(page: Page, rotinaId: string) {
   await page.goto(`/interno/rotinas/${rotinaId}?aba=documentos`);

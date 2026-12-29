@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { abrirVerMais, apiComo, entrar, escolherResponsavel, print } from './apoio';
+import { emCadaAba, semBotoesQueGravam as semGravarEm } from './apoioPerfis';
 
 /**
  * O perfil do Gestor (D319–D325 e D601), com os dados SINTÉTICOS do seed: ele acompanha a equipe e o escritório, SÓ PARA
@@ -201,16 +202,15 @@ test.describe('Perfil do Gestor', () => {
 
     await page.goto(`/interno/rotinas/${alvo.id}`);
     await esperarTela(page);
-    await expect(page.getByTestId('rotina-consulta')).toContainText('Para consulta');
-    await expect(page.getByTestId('rotina-consulta')).toContainText(`Quem trabalha nesta rotina é ${alvo.responsavel!.nome}`);
-    await abrirTudo(page);
-    for (const botao of [/Publicar/, /Pedir documento/, /Aceitar/, /complemento/i, 'Resolver', 'Cancelar', 'Salvar', 'Editar datas', /Iniciar apuração|Mover para/, /Conferir/, /Reabrir/]) {
-      await expect(page.getByRole('main').getByRole('button', { name: botao }), String(botao)).toHaveCount(0);
-    }
+    // D549 — a mesma janela da equipe, por cima da Gestão, sem nenhum botão de ação em nenhuma aba
+    await emCadaAba(page, async (aba) => {
+      for (const botao of [/Publicar/, /Pedir documento/, /Aceitar/, /complemento/i, 'Resolver', 'Cancelar', 'Salvar', 'Editar datas', 'Trocar responsável', /Conferir/, /Reabrir/, /Feito|Desfazer/, /Dar baixa/]) {
+        await expect(page.getByTestId('janela-empresa').getByRole('button', { name: botao }), `${aba}: ${botao}`).toHaveCount(0);
+      }
+      await semGravarEm(page, `rotina, aba ${aba}`, 'dialog');
+      if (aba === 'rotina') await expect(page.getByTestId('linha-da-rotina').first()).toContainText(`Responsável: ${alvo.responsavel!.nome}`);
+    });
     expect((await linksDaPagina(page)).filter(levaAOperacao)).toEqual([]);
-    // D605: distribuir as rotinas é do Administrador; aqui aparece só o nome de quem responde
-    await expect(page.locator('select').filter({ has: page.locator('option', { hasText: '— Sem responsável —' }) })).toHaveCount(0);
-    await semBotoesQueGravam(page, 'rotina');
     await print(page, '369-perfil-gestor-rotina-consulta');
   });
 
@@ -264,7 +264,8 @@ test.describe('Perfil do Gestor', () => {
       await page.goto(endereco);
       await esperarTela(page);
       expect.soft(await sobraLateral(page), `${endereco}: rolagem lateral`).toBeLessThanOrEqual(0);
-      await abrirTudo(page);
+      if (endereco.includes('/rotinas/')) await emCadaAba(page, async (aba) => expect.soft(await sobraLateral(page), `rotina, aba ${aba}: rolagem lateral`).toBeLessThanOrEqual(0));
+      else await abrirTudo(page);
       expect.soft(await sobraLateral(page), `${endereco}, com tudo aberto: rolagem lateral`).toBeLessThanOrEqual(0);
       expect.soft((await linksDaPagina(page)).filter(levaAOperacao), `${endereco}: links de operação`).toEqual([]);
       await semBotoesQueGravam(page, endereco);

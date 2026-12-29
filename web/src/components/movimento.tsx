@@ -38,59 +38,12 @@ export function textoSequencia(s: SequenciaSemMovimento) {
 
 const ROTULO_ORIGEM: Record<string, string> = { IMPORTACAO: 'arquivo da automação', MANUAL: 'marcado pela equipe' };
 
-export function CartaoMovimentoRotina({ rotinaId, movimento, podeAlterar, aoAlterar }: { rotinaId: string; movimento: MovimentoCompetenciaInfo; podeAlterar: boolean; aoAlterar: () => void }) {
-  const [modal, setModal] = useState<boolean | null>(null);
-  const m = movimento;
-  return (
-    <Cartao titulo="Movimento na competência">
-      <div className="space-y-3 text-sm" data-testid="movimento-rotina">
-        {m.alerta && (
-          <Alerta tipo="aviso" titulo={`Empresa sem movimento há ${m.alerta.meses} meses`}>
-            {textoSequencia(m.alerta)}. Aviso só da equipe: o cliente não vê.
-          </Alerta>
-        )}
-        <div>
-          {m.semMovimento === true ? (
-            <Badge cor="ambar">Sem movimento</Badge>
-          ) : m.semMovimento === false ? (
-            <Badge cor="verde">Com movimento</Badge>
-          ) : (
-            <Badge>Sem informação</Badge>
-          )}
-          {m.origem && <span className="ml-2 text-xs text-texto-secundario">{ROTULO_ORIGEM[m.origem] ?? m.origem}</span>}
-          {m.origem === 'MANUAL' && (
-            <p className="mt-1 text-xs text-texto-secundario">
-              {m.alteradoPor && `${m.alteradoPor} · `}
-              {m.atualizadoEm && formatarDataHora(m.atualizadoEm)}
-              {m.motivo && ` — ${m.motivo}`}
-            </p>
-          )}
-          {m.semMovimento === null && <p className="mt-1 text-xs text-texto-secundario">Sem marcação: conta como competência com movimento.</p>}
-        </div>
-        {podeAlterar && (
-          <div className="flex flex-wrap gap-2">
-            {m.semMovimento !== true && (
-              <Botao tamanho="sm" variante="secundario" onClick={() => setModal(true)} data-testid="marcar-sem-movimento">
-                Marcar sem movimento
-              </Botao>
-            )}
-            {m.semMovimento === true && (
-              <Botao tamanho="sm" variante="secundario" onClick={() => setModal(false)} data-testid="desmarcar-sem-movimento">
-                Desmarcar (teve movimento)
-              </Botao>
-            )}
-          </div>
-        )}
-      </div>
-      {modal !== null && <ModalMovimento rotinaId={rotinaId} semMovimento={modal} competencia={m.competencia} aoFechar={() => setModal(null)} aoConcluir={aoAlterar} />}
-    </Cartao>
-  );
-}
-
 /** D546 — na aba Rotina da janela da empresa: só a situação e o botão. Vale para a empresa no mês inteiro. */
 export function MovimentoDoMes({ rotinaId, movimento: m, podeAlterar }: { rotinaId: string; movimento: MovimentoCompetenciaInfo; podeAlterar: boolean }) {
   const [modal, setModal] = useState(false);
   const semMovimento = m.semMovimento === true;
+  // D549 — quem só consulta não lê a pergunta: aparece o que foi marcado, ou nada
+  if (!podeAlterar && !semMovimento && !m.alerta) return null;
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 px-1" data-testid="movimento-do-mes">
       <p className="min-w-0 flex-1 basis-56 text-sm text-texto-secundario">
@@ -100,7 +53,7 @@ export function MovimentoDoMes({ rotinaId, movimento: m, podeAlterar }: { rotina
             {m.motivo && `: ${m.motivo}`}
           </>
         ) : (
-          'A empresa não teve movimento no mês?'
+          podeAlterar && 'A empresa não teve movimento no mês?'
         )}
         {m.alerta && <span className="block text-atencao">Sem movimento há {textoSequencia(m.alerta)}.</span>}
       </p>
@@ -109,19 +62,18 @@ export function MovimentoDoMes({ rotinaId, movimento: m, podeAlterar }: { rotina
           {semMovimento ? 'Desmarcar (teve movimento)' : 'Sem movimento neste mês'}
         </Botao>
       )}
-      {modal && <ModalMovimento rotinaId={rotinaId} semMovimento={!semMovimento} competencia={m.competencia} aoFechar={() => setModal(false)} aoConcluir={() => undefined} />}
+      {modal && <ModalMovimento rotinaId={rotinaId} semMovimento={!semMovimento} competencia={m.competencia} aoFechar={() => setModal(false)} />}
     </div>
   );
 }
 
-function ModalMovimento({ rotinaId, semMovimento, competencia, aoFechar, aoConcluir }: { rotinaId: string; semMovimento: boolean; competencia: string; aoFechar: () => void; aoConcluir: () => void }) {
+function ModalMovimento({ rotinaId, semMovimento, competencia, aoFechar }: { rotinaId: string; semMovimento: boolean; competencia: string; aoFechar: () => void }) {
   const [motivo, setMotivo] = useState('');
   const qc = useQueryClient();
   const mut = useMutation({
     mutationFn: () => api.post(`/interno/rotinas/${rotinaId}/movimento`, { semMovimento, motivo }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['interno'] });
-      aoConcluir();
       aoFechar();
     },
   });

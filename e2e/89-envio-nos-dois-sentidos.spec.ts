@@ -145,9 +145,7 @@ test('fiscal → cliente: guia vencida não sai; com a data certa, o cliente vê
 
 test('D528 — o Supervisor publica a guia vencida só com justificativa, e o cliente não a vê', async ({ page, browser }) => {
   await entrar(page, SUPERVISORA);
-  await page.goto(`/interno/rotinas/${rotinaId}`);
-  await page.getByRole('button', { name: 'Publicar entrega' }).click();
-  const modal = page.getByRole('dialog', { name: 'Publicar entrega' });
+  const modal = await abrirAnexar(page, rotinaId);
   await modal.locator('input[type=file]').setInputFiles(pdf('guia-89-vencida.pdf'));
   await modal.getByRole('button', { name: 'Alterar' }).click();
   await modal.getByLabel(/Título/).fill('Guia vencida 89');

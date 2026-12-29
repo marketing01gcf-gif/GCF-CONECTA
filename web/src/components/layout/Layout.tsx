@@ -100,7 +100,8 @@ function useIsolarCacheDaEmpresa(empresaId: string | null) {
   }, [empresaId, qc]);
 }
 
-export function Layout() {
+/** `janela`: o que abre por cima da tela pelo endereço (a rotina, D549). */
+export function Layout({ janela }: { janela?: ReactNode }) {
   const { sessao, sair, tem } = useAuth();
   const local = useLocation();
   const [menuAberto, setMenuAberto] = useState(false);
@@ -176,7 +177,7 @@ export function Layout() {
   } else if (interno) {
     // Tela inicial de cada perfil: o Fiscal começa pela própria carteira; o Administrador (como o Gestor), pelo escritório todo
     const inicio: ItemMenu[] = [];
-    const atividades: ItemMenu = { para: '/interno/minha-carteira', rotulo: 'Minhas atividades', icone: <Briefcase className={i} />, ativoEm: /^\/interno\/rotinas\/[^/]+/, atencao: atencaoDasAtividades };
+    const atividades: ItemMenu = { para: '/interno/minha-carteira', rotulo: 'Minhas atividades', icone: <Briefcase className={i} />, atencao: atencaoDasAtividades };
     if (perfilInterno === 'FISCAL') inicio.push(atividades);
     else if (tem('painel.visualizar')) inicio.push({ para: '/interno/gestao', rotulo: 'Gestão do escritório', icone: <LayoutDashboard className={i} /> });
     // D602 — o Supervisor trabalha em todas as carteiras: as atividades dele juntam as de todos os fiscais
@@ -185,7 +186,7 @@ export function Layout() {
 
     const diaADia: ItemMenu[] = [];
     // D515 — o Fiscal e o Supervisor têm o Painel dentro de Minhas atividades
-    if (tem('painel.visualizar') && perfilInterno !== 'FISCAL' && perfilInterno !== 'SUPERVISOR') diaADia.push({ para: '/interno/painel', rotulo: 'Painel de apuração', icone: <Gauge className={i} />, ativoEm: /^\/interno\/rotinas\/[^/]+/, atencao: aviso('atrasadas', 'rotina atrasada', 'rotinas atrasadas') });
+    if (tem('painel.visualizar') && perfilInterno !== 'FISCAL' && perfilInterno !== 'SUPERVISOR') diaADia.push({ para: '/interno/painel', rotulo: 'Painel de apuração', icone: <Gauge className={i} />, atencao: aviso('atrasadas', 'rotina atrasada', 'rotinas atrasadas') });
     // Uma tela só, com as abas "Guias para publicar" e "Documentos não identificados"
     if (tem('conferencia.operar')) diaADia.push({ para: '/interno/conferencia', rotulo: 'Conferência', icone: <Inbox className={i} />, atencao: aviso('conferencia', 'item para conferir', 'itens para conferir') });
     if (tem('documento.analisar')) diaADia.push({ para: '/interno/documentos', rotulo: 'Análise de documentos', icone: <ClipboardCheck className={i} />, fim: true, atencao: aviso('documentos', 'documento para analisar', 'documentos para analisar') });
@@ -485,6 +486,7 @@ export function Layout() {
             <CelularDaEquipe.Provider value={celularDaEquipe}>
               <TopoDaTela.Provider value={celularDaEquipe ? topo : null}>
                 <Outlet />
+                <Suspense fallback={null}>{janela}</Suspense>
               </TopoDaTela.Provider>
             </CelularDaEquipe.Provider>
           </Suspense>

@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { pdfDemo } from '../prisma/seed-util';
 import { apiComo, entrar, print } from './apoio';
-import { ADMIN, ANA, SUPERVISORA, abrirAnexar, api, esperarTela } from './apoioPerfis';
+import { ADMIN, ANA, SUPERVISORA, abrirAnexar, api, esperarTela, rotinaNaJanela } from './apoioPerfis';
 
 /**
  * PIS e COFINS até 12/2026; CBS e IBS a partir de 01/2027 (D537 e D538): o período no cadastro "Tipos de entrega" e a lista oferecida ao
@@ -82,7 +82,7 @@ test.describe.serial('Tipos de entrega por mês', () => {
   });
 
   test('Supervisora: guia do IBS de 01/2027 já pronta, e a revisão também não oferece PIS nem COFINS', async ({ page }) => {
-    await entrar(page, SUPERVISORA); // a revisão fica na página completa (D546)
+    await entrar(page, SUPERVISORA); // a revisão, na janela, é de quem opera a Conferência (D549)
     // Guia pronta, sem publicar: pela API, como chega da importação (a tela não guarda guia, D542)
     const id = await rotinaDe('01/2027');
     const tipos = (await (await page.request.get('/api/interno/tipos-entrega')).json()) as { id: string; nome: string }[];
@@ -92,12 +92,10 @@ test.describe.serial('Tipos de entrega por mês', () => {
       multipart: { tipoEntregaId: tipos.find((t) => t.nome === 'Guia IBS')!.id, titulo: 'IBS 01/2027 (roteiro 92)', prontaParaEnvio: 'true', arquivo: { name: 'guia.pdf', mimeType: 'application/pdf', buffer: pdfDemo('Guia sintética', ['Roteiro 92']) } },
     });
     expect(r.status(), await r.text()).toBe(201);
-    await page.goto(`/interno/rotinas/${id}`);
-    await esperarTela(page);
-    const entrega = page.getByRole('listitem').filter({ hasText: 'IBS 01/2027 (roteiro 92)' }).first();
+    const entrega = (await rotinaNaJanela(page, id)).getByTestId('documento-anexado').filter({ hasText: 'IBS 01/2027 (roteiro 92)' });
     await expect(entrega).toContainText('(Guia IBS)');
-    await entrega.getByRole('button', { name: 'Publicar para o cliente' }).click();
-    const revisao = page.getByRole('dialog', { name: 'Revisar e disponibilizar' });
+    await entrega.getByRole('button', { name: /^Revisar e publicar/ }).click();
+    const revisao = page.getByRole('dialog', { name: 'Revisar e publicar' });
     await expect(tipo(revisao).locator('option:checked')).toHaveText('Guia IBS');
     expect(await opcoes(revisao)).toEqual(DEPOIS);
     await print(page, '578-revisar-guia-ibs');

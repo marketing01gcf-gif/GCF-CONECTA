@@ -213,7 +213,7 @@ export function VisaoGeral() {
           <ul className="divide-y divide-borda">
             {o.pedidos.map((p) => (
               <li key={p.id} className="px-4 py-3" data-testid="pedido-cliente">
-                <Link to={`/interno/rotinas/${p.rotina.id}`} className="font-medium text-texto hover:text-destaque-hover">
+                <Link to={`/interno/rotinas/${p.rotina.id}?aba=documentos`} className="font-medium text-texto hover:text-destaque-hover">
                   {p.empresa.razaoSocial}
                 </Link>
                 <p className="text-xs text-texto-secundario">
@@ -231,7 +231,7 @@ export function VisaoGeral() {
           <ul className="divide-y divide-borda">
             {o.pagamentosAConferir.map((p) => (
               <li key={p.id} className="px-4 py-3" data-testid="pagamento-a-conferir">
-                <Link to={`/interno/rotinas/${p.rotina.id}`} className="font-medium text-texto hover:text-destaque-hover">
+                <Link to={`/interno/rotinas/${p.rotina.id}?aba=documentos`} className="font-medium text-texto hover:text-destaque-hover">
                   {p.empresa.razaoSocial}
                 </Link>
                 <p className="text-xs text-texto-secundario">
@@ -254,7 +254,7 @@ export function VisaoGeral() {
           <ul className="divide-y divide-borda">
             {o.comprovantesAtrasados.map((r) => (
               <li key={r.id} className="px-4 py-3" data-testid="comprovante-atrasado">
-                <Link to={`/interno/rotinas/${r.id}`} className="font-medium text-texto hover:text-destaque-hover">
+                <Link to={`/interno/rotinas/${r.id}?aba=documentos`} className="font-medium text-texto hover:text-destaque-hover">
                   {r.empresa.razaoSocial}
                 </Link>
                 <p className="text-xs text-texto-secundario">

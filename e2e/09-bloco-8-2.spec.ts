@@ -114,20 +114,23 @@ test.describe.serial('Bloco 8.2 — login separado: cliente × equipe', () => {
     await expect(page.getByTestId('login-cliente')).toBeVisible();
   });
 
-  test('menu: a rotina aberta marca o Painel de apuração, e não "Rotinas" (configuração, em Cadastros)', async ({ page }) => {
+  test('menu: a rotina aberta marca a tela que ficou atrás, e não "Rotinas" (configuração, em Cadastros)', async ({ page }) => {
     await entrar(page, 'admin@gcf.local');
     const r = await page.request.get('/api/interno/painel?competencia=2026-11&porPagina=1');
     expect(r.ok()).toBeTruthy();
     const id = ((await r.json()).itens as { id: string }[])[0].id;
     await page.goto(`/interno/rotinas/${id}`);
-    await expect(page.getByRole('link', { name: 'Painel', exact: true })).toBeVisible();
+    // D549 — sem tela anterior, a janela abre por cima da Gestão
+    const janela = page.getByTestId('janela-empresa');
+    await expect(janela).toBeVisible();
     await expect(itemMenu(page, /^Rotinas$/)).not.toHaveClass(/\bativo\b/);
-    await expect(itemMenu(page, /^Painel de apuração/)).toHaveClass(/\bativo\b/);
+    await expect(itemMenu(page, /^Gestão do escritório/)).toHaveClass(/\bativo\b/);
     await print(page, '114-admin-rotina-menu');
+    await janela.getByRole('button', { name: 'Fechar' }).click();
 
     // A própria tela de configuração continua marcada
     await itemMenu(page, /^Rotinas$/).click();
     await expect(itemMenu(page, /^Rotinas$/)).toHaveClass(/\bativo\b/);
-    await expect(itemMenu(page, /^Painel de apuração/)).not.toHaveClass(/\bativo\b/);
+    await expect(itemMenu(page, /^Gestão do escritório/)).not.toHaveClass(/\bativo\b/);
   });
 });

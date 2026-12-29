@@ -363,7 +363,7 @@ As telas do Fiscal ganharam o que a gestora tem no celular (até 767 px): Minhas
 - **Celular da equipe:** o contexto virou `CelularDaEquipe` (`web/src/lib/celularDaEquipe.ts`) e vale para Gestor, Administrador e Fiscal. O `Layout` marca a equipe com `data-equipe`, e as regras de celular do `index.css` usam esse atributo; as de tela da gestão (D300) continuam com `data-area="gestao"`. A classe dos cartões é `.cartoes-celular`.
 - **Com isso, sem mudar as telas:** topo fixo com voltar, título, sino e iniciais; tabelas em cartões; abas em "Seção" ou botões; janelas em tela cheia; campos de 16 px; toques de 44 px; deitado, topo e barra de 48 px; o "Menu" sem o que está na barra e com o tema antes do "Sair".
 - **Filtros numa folha:** também em Análise de documentos, e Conferência (documentos não identificados), além de Painel e Empresas.
-- **Rotina:** desde a D546, é a janela da empresa, na tela toda; as quatro abas viram uma lista de escolha, e "Aceitar" e "Pedir complemento" ficam grandes. A barra de ações presa embaixo (D343 e D505) era só do Fiscal, na página completa, e saiu.
+- **Rotina:** desde a D546, é a janela da empresa, na tela toda; as quatro abas viram uma lista de escolha, e "Aceitar" e "Pedir complemento" ficam grandes. A barra de ações presa embaixo (D343 e D505) saiu.
 - **Painel e Minhas atividades:** as situações do Painel como na gestão (6 e "Ver mais situações"); em Minhas atividades, os três números em duas linhas e um esqueleto do tamanho do conteúdo.
 - **Testes:** `e2e/55-fiscal-celular.spec.ts` (as regras em 13 telas, de 360 a 740 px, os filtros, a rotina na janela da empresa, o esqueleto, a carteira e o tablet e o computador sem mudança) e `e2e/54-fiscal-celular-prints.spec.ts`, que grava os prints e as medidas de antes e depois em `e2e/prints-ui/fiscal-celular/` (`PRINTS_UI=antes` grava em "antes").
 
@@ -438,12 +438,12 @@ Uma só (D544), na janela da empresa em Minhas atividades e na página da rotina
 - **No código:** `shared/checklistEmpresa.ts` (passos e regras), `server/src/modules/visaoGeral/checklistEmpresas.service.ts` (marcar e desfazer), `server/src/modules/rotinas/apuracao.service.ts` (início e conferência), `server/src/modules/lotes/leituraDocumento.ts` (leitura do PDF) e `web/src/components/checklistEmpresas.tsx`.
 - **Testes:** `linhaDoTempoApuracao` e `checklistEmpresas` (vitest); `e2e/70`, `e2e/75` e `e2e/94`.
 
-## Janela da empresa: o trabalho do Fiscal (D519, D532 e D546)
+## Janela da empresa: o trabalho da equipe (D519, D532, D546 e D549)
 
-O Fiscal faz tudo numa janela, com quatro abas: **Linha do tempo**, **Documentos**, **Pedir ao cliente** e **Rotina** (datas, responsável, "Sem movimento neste mês", recado, observação e histórico). Os atalhos do calendário, dos avisos e da Análise abrem a janela na aba certa (`?aba=etapas|documentos|pedir|rotina`). A página completa da rotina é do Supervisor, do Administrador e da Gestora; só os dois primeiros mudam datas e voltam a situação (D545).
+A equipe toda faz tudo numa janela, com quatro abas: **Linha do tempo**, **Documentos**, **Pedir ao cliente** e **Rotina** (datas, responsável, "Sem movimento neste mês", recado, observação, histórico e avisos ao cliente). A permissão decide os botões: só o Supervisor e o Administrador editam datas, trocam o responsável, voltam etapa e conferem a guia guardada antes de publicar; o Gestor vê tudo, sem nenhum botão de ação. Todo atalho de rotina (`/interno/rotinas/:id?aba=etapas|documentos|pedir|rotina`) abre a janela por cima da tela de onde a pessoa veio, e fechar volta para ela.
 
-- **No código:** `web/src/components/janelaDaEmpresa.tsx`, `web/src/components/dadosDaRotina.tsx` e `web/src/pages/interno/RotinaNaJanela.tsx`.
-- **Testes:** `e2e/80-janela-da-empresa.spec.ts` e `e2e/96-aba-rotina.spec.ts` (prints 588 a 593).
+- **No código:** `web/src/components/janelaDaEmpresa.tsx`, `web/src/components/dadosDaRotina.tsx`, `web/src/components/janelasDaRotina.tsx`, `web/src/pages/interno/RotinaNaJanela.tsx` e `useJanelaDaRotina`, em `web/src/App.tsx`.
+- **Testes:** `e2e/80-janela-da-empresa.spec.ts`, `e2e/96-aba-rotina.spec.ts` (prints 588 a 593) e `e2e/97-janela-unica.spec.ts` (prints 595 a 601).
 
 ## Documentos que a equipe envia, por tributação (D506–D509)
 

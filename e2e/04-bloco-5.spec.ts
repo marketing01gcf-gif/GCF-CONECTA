@@ -98,15 +98,20 @@ test.describe.serial('Bloco 5 — pagamento de guias e guia vencida', () => {
 
   test('supervisora: dá baixa no pagamento da Beta com um botão só (D548); fiscal1: recusa a informação da Alfa com motivo, na janela', async ({ page }) => {
     await entrar(page, 'supervisor@gcf.local');
-    await page.goto(`/interno/rotinas/${await rotinaInterna(page, '2026-10', 'Empresa Beta', 'SIMPLES_DAS')}`);
-    const pagamento = page.getByTestId('pagamento-guia').filter({ hasText: 'Comprovante anexado' }).first();
-    await expect(pagamento).toContainText('comprovante-pagamento.pdf');
+    await page.goto(`/interno/rotinas/${await rotinaInterna(page, '2026-10', 'Empresa Beta', 'SIMPLES_DAS')}?aba=documentos`);
+    const pagamento = page.getByTestId('comprovante-da-rotina').first();
+    await expect(pagamento.getByTitle(/comprovante-pagamento\.pdf/).first()).toBeVisible();
     await print(page, '54-fiscal1-comprovante-anexado');
     // Dois botões, os mesmos da janela do Fiscal
     await expect(pagamento.getByRole('button', { name: /Conferir|Verificar/ })).toHaveCount(0);
     await expect(pagamento.getByRole('button', { name: /^Recusar/ })).toBeVisible();
     await pagamento.getByRole('button', { name: /^Dar baixa/ }).click();
-    await expect(page.getByTestId('pagamento-guia').first()).toContainText('Pagamento verificado');
+    await expect(pagamento).toHaveCount(0);
+    // D549 — depois da baixa, o comprovante e quem fez o quê ficam no histórico do pagamento
+    const paga = page.getByTestId('documento-anexado').filter({ hasText: 'Pagamento verificado' }).first();
+    await paga.getByTestId('historico-pagamento').locator('summary').click();
+    await expect(paga.getByTestId('historico-pagamento')).toContainText('comprovante-pagamento.pdf');
+    await expect(paga.getByTestId('historico-pagamento')).toContainText('Pagamento verificado · Sílvia');
     await print(page, '55-fiscal1-pagamento-confirmado');
 
     await page.context().clearCookies();
@@ -147,14 +152,15 @@ test.describe.serial('Bloco 5 — pagamento de guias e guia vencida', () => {
     await publicar.click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(linha).toHaveCount(0);
-    // D546 — a guia substituída sai da janela do Fiscal; a página completa, da Supervisora, guarda as duas
+    // D549 — a guia substituída sai da janela do Fiscal; para a Supervisora, fica recolhida em "Canceladas e substituídas"
     await page.goto(`/interno/rotinas/${vencida.rotina.id}?aba=documentos`);
     await expect(page.getByTestId('documento-anexado').filter({ hasText: vencida.titulo })).toHaveCount(1);
     await expect(page.getByTestId('documento-anexado').filter({ hasText: vencida.titulo })).toContainText('(atualizada)');
     await page.context().clearCookies();
     await entrar(page, 'supervisor@gcf.local');
-    await page.goto(`/interno/rotinas/${vencida.rotina.id}`);
-    await expect(page.getByText('Substituída por guia atualizada')).toBeVisible();
+    await page.goto(`/interno/rotinas/${vencida.rotina.id}?aba=documentos`);
+    await page.getByTestId('ver-canceladas').first().click();
+    await expect(page.getByTestId('canceladas-e-substituidas').getByText('Substituída por guia atualizada')).toBeVisible();
     await print(page, '59-fiscal1-guia-substituida');
   });
 

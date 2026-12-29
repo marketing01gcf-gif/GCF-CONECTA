@@ -64,17 +64,16 @@ test.describe.serial('Cliente confirma a leitura; a equipe vê "Lido pelo client
     await cli.dispose();
     await ana.dispose();
 
-    // Na janela da Fiscal, o pedido diz que o cliente ainda não leu; os avisos por pessoa estão na página completa (D546)
+    // Na janela da Fiscal, o pedido diz que o cliente ainda não leu; os avisos por pessoa ficam na aba Rotina, fechados até clicar (D549)
     await entrar(page, 'fiscal1@gcf.local');
     await page.goto(`/interno/rotinas/${rotinaId}?aba=pedir`);
     await expect(page.getByTestId('ja-pedidos').getByRole('listitem').filter({ hasText: TITULO }).first().getByTestId('leitura-cliente-item')).toHaveText('Ainda não lido pelo cliente');
     await page.context().clearCookies();
     await entrar(page, 'supervisor@gcf.local');
-    await page.goto(`/interno/rotinas/${rotinaId}`);
-    await page.getByTestId('ver-mais-rotina-avisos').click();
+    await page.goto(`/interno/rotinas/${rotinaId}?aba=rotina`);
+    await page.getByTestId('dados-da-rotina').first().getByTestId('ver-avisos').click();
     const aviso = page.getByTestId('avisos-ao-cliente').locator('li', { hasText: TITULO });
     await expect(aviso.getByTestId('leitura-cliente').filter({ hasText: `Ainda não lido pelo cliente (${clienteNome})` })).toBeVisible();
-    await expect(page.locator('li', { hasText: TITULO }).getByTestId('leitura-cliente-item')).toHaveText('Ainda não lido pelo cliente');
   });
 
   test('o cliente abre o aviso na janela flutuante, lê o texto completo e confirma', async ({ page }) => {
@@ -125,14 +124,12 @@ test.describe.serial('Cliente confirma a leitura; a equipe vê "Lido pelo client
     await expect(page.getByTestId('ja-pedidos').getByRole('listitem').filter({ hasText: TITULO }).first().getByTestId('leitura-cliente-item')).toContainText(`Lido pelo cliente: ${clienteNome}`);
     await page.context().clearCookies();
     await entrar(page, 'supervisor@gcf.local');
-    await page.goto(`/interno/rotinas/${rotinaId}`);
-    await page.getByTestId('ver-mais-rotina-avisos').click();
+    await page.goto(`/interno/rotinas/${rotinaId}?aba=rotina`);
+    await page.getByTestId('dados-da-rotina').first().getByTestId('ver-avisos').click();
     const aviso = page.getByTestId('avisos-ao-cliente').locator('li', { hasText: TITULO });
     const linha = aviso.getByTestId('leitura-cliente').filter({ hasText: `Lido pelo cliente: ${clienteNome} · ` });
     await expect(linha).toBeVisible();
     await expect(linha).toContainText(/\d{2}\/\d{2}\/\d{4}/);
-    const doItem = page.locator('li', { hasText: TITULO }).getByTestId('leitura-cliente-item');
-    await expect(doItem).toContainText(`Lido pelo cliente: ${clienteNome}`);
     await linha.scrollIntoViewIfNeeded();
     await print(page, '323-fiscal-ve-lido-pelo-cliente');
   });

@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BadgeCheck, RefreshCw, XCircle } from 'lucide-react';
 import { api, mensagemErro } from '../lib/api';
 import { formatarData, formatarMoeda } from '../lib/formato';
-import type { DetalheInterno } from '../pages/interno/RotinaExecucao';
+import type { DetalheInterno } from '../lib/detalheInterno';
 import { AcoesArquivo, type ArquivoInfo } from './arquivos';
 import { ModalPublicar } from './janelasDaRotina';
 import { Botao, CampoTexto, Carregando, Cartao, EstadoErro, Modal, useToast } from './ui';
@@ -18,6 +18,7 @@ type Guia = DetalheInterno['entregas'][number];
 
 const publicada = (e: Guia) => e.tipo === 'GUIA' && e.controlePagamento && !!e.disponibilizadaEm && !e.canceladaEm && !e.substituidaEm;
 export const esperaReenvio = (e: Guia) => publicada(e) && !!e.vencida && e.pagamentoStatus === 'NAO_INFORMADO';
+const informadaSemComprovante = (e: Guia) => publicada(e) && e.pagamentoStatus === 'INFORMADO';
 export const esperaBaixa = (e: Guia) => publicada(e) && (e.pagamentoStatus === 'COMPROVANTE_ANEXADO' || e.pagamentoStatus === 'CONFERIDO');
 
 /** A janela de publicar, já no lugar da guia que venceu. */
@@ -47,10 +48,10 @@ export function BotaoReenviarGuia({ rotinaId, guia }: { rotinaId: string; guia: 
 }
 
 /**
- * D548 — o pagamento, para a equipe, em dois botões: dar baixa, ou recusar e devolver ao cliente com o motivo. `semArquivo`: a tela já
- * lista os comprovantes. `soRecusar`: informado sem comprovante (dado antigo) não recebe baixa (D348).
+ * D548 — o pagamento, para a equipe, em dois botões: dar baixa, ou recusar e devolver ao cliente com o motivo. `soRecusar`:
+ * informado sem comprovante (dado antigo) não recebe baixa (D348).
  */
-export function BaixaDoComprovante({ guia, semArquivo, soRecusar }: { guia: { id: string; titulo: string; comprovantes: ArquivoInfo[] }; semArquivo?: boolean; soRecusar?: boolean }) {
+export function BaixaDoComprovante({ guia, soRecusar }: { guia: { id: string; titulo: string; comprovantes: ArquivoInfo[] }; soRecusar?: boolean }) {
   const cache = useQueryClient();
   const toast = useToast();
   const [recusando, setRecusando] = useState(false);
@@ -67,7 +68,7 @@ export function BaixaDoComprovante({ guia, semArquivo, soRecusar }: { guia: { id
   const comprovante = guia.comprovantes[guia.comprovantes.length - 1];
   return (
     <span className="flex flex-wrap items-center gap-2 [&_button]:min-h-11 sm:[&_button]:min-h-8">
-      {comprovante && !semArquivo && <AcoesArquivo url={`/api/interno/arquivos/${comprovante.id}`} nome={comprovante.nome} compacto />}
+      {comprovante && <AcoesArquivo url={`/api/interno/arquivos/${comprovante.id}`} nome={comprovante.nome} compacto />}
       <Botao tamanho="sm" variante="secundario" icone={<XCircle className="h-3.5 w-3.5" />} disabled={m.isPending} onClick={() => setRecusando(true)} aria-label={`Recusar comprovante: ${guia.titulo}`}>
         Recusar
       </Botao>
@@ -110,6 +111,11 @@ export function AvisosDasGuias({ rotina }: { rotina: DetalheInterno }) {
       {rotina.entregas.filter(esperaBaixa).map((g) => (
         <Faixa key={g.id} testid="comprovante-da-rotina" texto={`${g.titulo}: o cliente enviou o comprovante.`}>
           <BaixaDoComprovante guia={g} />
+        </Faixa>
+      ))}
+      {rotina.entregas.filter(informadaSemComprovante).map((g) => (
+        <Faixa key={g.id} testid="aguardando-comprovante" texto={`${g.titulo}: o cliente informou o pagamento, mas falta o comprovante. A baixa só acontece depois dele.`}>
+          <BaixaDoComprovante guia={g} soRecusar />
         </Faixa>
       ))}
     </>

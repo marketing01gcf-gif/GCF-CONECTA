@@ -39,7 +39,7 @@ Atualizado em 18/12/2026 (críticos da auditoria corrigidos, D345–D357; "Docum
 | 29/12 | Núcleo de arquivos (envio e download). Revisão do Gestor e do Administrador e teste completo de envio e download por perfil | — |
 | 30/12 | Demonstração interna com API. Começam os outros setores | O levantamento dos outros setores, e o T.I. dizer qual API vai ser mostrada |
 | 04/01 | Tela do cliente e aviso por e-mail e WhatsApp | WhatsApp não existe no sistema: conta e número aprovados no provedor, e textos aprovados. E-mail: conta de envio; o texto é de outra pessoa |
-| 05/01 | Webapp no ar e importação dos clientes | Hospedagem, domínio e https; a lista dos clientes que vão entrar. A instalação como aplicativo é do Dev 1 |
+| 05/01 | Webapp no ar e importação dos clientes | Hospedagem, domínio e https; a lista dos clientes que vão entrar. **A planilha de importação precisa de uma coluna de parcelamentos** (os tipos que a empresa tem), para não marcar empresa por empresa (T.I., 29/12): hoje ela não traz. A instalação como aplicativo é do Dev 1 |
 | 06/01 | Carga, isolamento e backup | Portal no ar |
 | 07/01 | Ajustes dos testes e a lista de detalhes visuais | — |
 | 08/01 | Lançamento e treinamento | — |

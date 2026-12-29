@@ -36,7 +36,7 @@ export function usePendenciasDoMenu(ligado: boolean) {
 export const PontoDeAtencao = () => <span className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-perigo-solido ring-2 ring-barra" data-testid="ponto-do-menu" aria-hidden />;
 
 /** D335 — telas que o Gestor abre por dentro da Gestão: o Painel e a rotina deixam a Gestão marcada no menu e na barra. */
-export const TELAS_DA_GESTAO = /^\/interno\/(gestao|painel|rotinas)(\/|$)/;
+export const TELAS_DA_GESTAO = /^\/interno\/(gestao|painel)(\/|$)/;
 
 interface ItemBarra {
   id: string;
@@ -94,7 +94,7 @@ export function BarraInferior({
   const i = 'h-5 w-5';
   const em = (re: RegExp) => re.test(pathname);
   const p = pendencias;
-  const hoje: ItemBarra = { id: 'hoje', para: '/interno/minha-carteira', rotulo: 'Hoje', icone: <CalendarCheck className={i} />, ativo: em(/^\/interno\/(minha-carteira|rotinas\/[^/]+)/), contador: p && p.atrasadas + p.guiasVencidas + p.comprovantes, contando: 'pedem atenção' };
+  const hoje: ItemBarra = { id: 'hoje', para: '/interno/minha-carteira', rotulo: 'Hoje', icone: <CalendarCheck className={i} />, ativo: em(/^\/interno\/minha-carteira/), contador: p && p.atrasadas + p.guiasVencidas + p.comprovantes, contando: 'pedem atenção' };
   const analise: ItemBarra = { id: 'analise', para: '/interno/documentos', rotulo: 'Documentos', icone: <ClipboardCheck className={i} />, ativo: em(/^\/interno\/documentos/), contador: p?.documentos, contando: 'para analisar', meio: true };
   const empresas: ItemBarra = { id: 'empresas', para: '/interno/empresas', rotulo: 'Empresas', icone: <Building2 className={i} />, ativo: em(/^\/interno\/(empresas|grupos)(\/|$)/) };
   const calendario: ItemBarra = { id: 'calendario', para: '/interno/calendario', rotulo: 'Calendário', icone: <CalendarDays className={i} />, ativo: em(/^\/interno\/calendario/) };
@@ -133,7 +133,7 @@ export function BarraInferior({
     if (tem('calendario.visualizar')) itens.push(calendario);
   } else {
     if (tem('painel.visualizar')) itens.push({ id: 'gestao', para: '/interno/gestao', rotulo: 'Gestão', icone: <LayoutDashboard className={i} />, ativo: em(/^\/interno\/gestao/) });
-    if (tem('painel.visualizar')) itens.push({ id: 'painel', para: '/interno/painel', rotulo: 'Painel', icone: <Gauge className={i} />, ativo: em(/^\/interno\/(painel|rotinas\/[^/]+)/) });
+    if (tem('painel.visualizar')) itens.push({ id: 'painel', para: '/interno/painel', rotulo: 'Painel', icone: <Gauge className={i} />, ativo: em(/^\/interno\/(painel)/) });
     if (tem('documento.analisar')) itens.push(analise);
     if (tem('empresa.visualizar')) itens.push(empresas);
   }

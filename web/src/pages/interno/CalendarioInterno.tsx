@@ -96,7 +96,8 @@ export function CalendarioInterno() {
           aoHoje={m.hoje}
           tiposVisiveis={['PRAZO_INTERNO', 'DATA_RECOMENDADA', 'VENCIMENTO']}
           listaCurta={veTudo}
-          linkDoEvento={(e) => `/interno/rotinas/${e.rotinaId}`}
+          // D549 — o vencimento abre nos documentos (a guia); os prazos, na linha do tempo
+          linkDoEvento={(e) => `/interno/rotinas/${e.rotinaId}${e.tipo === 'VENCIMENTO' ? '?aba=documentos' : ''}`}
           extraCabecalho={filtros}
         />
       )}

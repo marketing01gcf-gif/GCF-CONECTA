@@ -6,7 +6,7 @@ import type { TipoEntrega } from '@shared/dominio';
 import { api, mensagemErro } from '../lib/api';
 import { useCelularDaEquipe } from '../lib/celularDaEquipe';
 import type { DocumentoDaApuracao } from '../lib/tiposRotinas';
-import type { DetalheInterno } from '../pages/interno/RotinaExecucao';
+import type { DetalheInterno } from '../lib/detalheInterno';
 import { formatarData } from '../lib/formato';
 import { Badge, Botao, Cartao, cx, useToast } from './ui';
 
@@ -104,20 +104,6 @@ interface ListaDaEquipe {
   rotuloEnviar?: string;
   aoPublicar: (d: DocumentoDaApuracao) => void;
   aoDispensar: (d: DocumentoDaApuracao, dispensado: boolean) => void;
-}
-
-/** D412 — a equipe vê o que falta enviar, publica cada documento e marca o que não há neste mês. */
-export function DocumentosDaApuracaoEquipe(props: ListaDaEquipe) {
-  const { documentos } = props;
-  if (documentos.length === 0) return null;
-  const faltam = documentos.filter((d) => ['A_ENVIAR', 'PREPARADO', 'VENCIDA'].includes(d.situacao)).length;
-  return (
-    <div data-testid="documentos-da-apuracao">
-      <Cartao titulo="Documentos da apuração" semPadding acoes={<span className="text-sm text-texto-secundario">{faltam === 0 ? 'Nada pendente' : `Falta${faltam === 1 ? '' : 'm'} ${faltam} de ${documentos.length}`}</span>}>
-        <ListaDeDocumentosDaApuracao {...props} />
-      </Cartao>
-    </div>
-  );
 }
 
 /** Marca ou desmarca "Não há neste mês" em um documento da rotina. */

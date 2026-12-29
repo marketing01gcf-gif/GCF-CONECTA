@@ -91,12 +91,13 @@ test.describe.serial('Linha do tempo na página da rotina', () => {
     // A API também recusa, até com justificativa
     expect((await marcarPasso(page.request, rotina.empresa.id, 'ENVIAR_ARQUIVOS', { justificativa: 'Não pode passar' })).status).toBe(422);
 
-    const entrega = page.getByRole('listitem').filter({ hasText: 'Guia do mes errado' }).filter({ has: page.getByRole('button', { name: 'Cancelar' }) });
-    await entrega.getByRole('button', { name: 'Cancelar' }).click();
+    await page.getByTestId('aba-documentos').click();
+    await page.getByRole('button', { name: 'Cancelar: Guia do mes errado' }).click();
     const cancelar = page.getByRole('dialog', { name: 'Cancelar entrega' });
     await cancelar.getByLabel('Motivo').fill('Guia do mês errado');
     await cancelar.getByRole('button', { name: 'Cancelar entrega' }).click();
     await expect(cancelar).toBeHidden();
+    await page.getByTestId('aba-etapas').click();
 
     await prepararArquivo(page, 'Guia do mes certo', 11);
     await expect(passo).toContainText('O CNPJ e o mês dos arquivos conferem');

@@ -102,16 +102,11 @@ test.describe.serial('Bloco 4 — importação de documentos em lote e conferên
     await expect(janelaDaEmpresa.getByTestId('passo-BAIXAR_NOTAS')).toHaveAttribute('data-situacao', 'FEITA');
     await page.context().clearCookies();
     await entrar(page, 'supervisor@gcf.local');
-    await page.goto(`/interno/rotinas/${identificada.id}`);
-    const entrega = page.locator('li').filter({ hasText: 'DAS 11/2026' }).first();
-    await expect(entrega).toContainText('Aguardando conferência (não visível ao cliente)');
-    await expect(entrega).toContainText('Conferido pelo conteúdo');
-    await expect(entrega).toContainText('Valor/vencimento sugeridos — confirmar');
-    await expect(entrega).toContainText('Lido do documento — confirmado: CNPJ, período de apuração');
-    await expect(entrega).toContainText('nº 07.20.26335.1234567-8');
-    await expect(entrega.getByRole('button', { name: 'Publicar para o cliente' })).toHaveCount(0);
-    await expect(page.getByText('Documento: Identificado')).toBeVisible();
-    await entrega.getByRole('button', { name: 'Conferir guia' }).click();
+    await page.goto(`/interno/rotinas/${identificada.id}?aba=documentos`);
+    const entrega = janelaDaEmpresa.getByTestId('documento-anexado').filter({ hasText: 'DAS 11/2026' }).first();
+    await expect(entrega).toContainText('Aguarda a conferência: o cliente ainda não vê');
+    await expect(entrega.getByRole('button', { name: /publicar/i })).toHaveCount(0);
+    await janelaDaEmpresa.getByRole('link', { name: 'Conferir a guia importada' }).click();
     await expect(page).toHaveURL(/\/interno\/conferencia\?aba=guias/);
     await expect(page.getByRole('heading', { name: 'Conferir guias importadas' })).toBeVisible();
     const detalhe = page.getByTestId('detalhe-guia');
@@ -126,9 +121,8 @@ test.describe.serial('Bloco 4 — importação de documentos em lote e conferên
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.getByText('Nenhuma guia aguardando conferência')).toBeVisible();
 
-    await page.goto(`/interno/rotinas/${identificada.id}`);
-    await expect(entrega).toContainText('Disponível ao cliente');
-    await expect(entrega).toContainText('Conferida por Sílvia Supervisora');
+    await page.goto(`/interno/rotinas/${identificada.id}?aba=documentos`);
+    await expect(entrega.getByTestId('rastro-do-cliente')).toHaveText(/^Conferida por Sílvia Supervisora em .+ · O cliente ainda não viu$/);
     await print(page, '44-supervisora-guia-conferida-e-publicada');
   });
 

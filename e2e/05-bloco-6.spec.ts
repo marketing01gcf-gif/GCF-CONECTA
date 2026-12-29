@@ -66,7 +66,7 @@ test.describe.serial('Bloco 6 — calendário preventivo, preferências e feriad
     expect(dia(das.dataRecomendada)).toBe('2026-12-10');
 
     await page.goto('/interno/painel?competencia=2026-11&busca=Alfa');
-    // Na janela da empresa (D519), o alerta fica ao lado do vencimento; a data recomendada, na página completa, da Supervisora (D546)
+    // Na janela da empresa (D519), o alerta fica ao lado do vencimento; a data recomendada, em "Ver mais dados" da aba Rotina (D549)
     await page.getByTestId('linha-empresa').filter({ hasText: 'Empresa Alfa' }).click();
     await page.getByTestId('aba-documentos').click();
     await expect(page.getByTestId('rotina-da-empresa').filter({ hasText: 'Simples Nacional / DAS' }).getByTestId('alerta-vencimento')).toBeVisible();
@@ -74,13 +74,16 @@ test.describe.serial('Bloco 6 — calendário preventivo, preferências e feriad
 
     await page.context().clearCookies();
     await entrar(page, 'supervisor@gcf.local');
-    await page.goto(`/interno/rotinas/${das.id}`);
-    await expect(page.getByTestId('data-recomendada')).toHaveText('10/12/2026');
-    await expect(page.getByText('(preferência da empresa)')).toBeVisible();
-    await page.getByTestId('ver-mais-rotina-dados').click();
-    await expect(page.getByText('Receber até o dia 10')).toBeVisible();
-    await expect(page.getByTestId('alerta-vencimento')).toContainText('Feriado municipal de teste (e2e)');
-    await expect(page.getByTestId('alerta-vencimento')).toContainText('Verifique a regra de antecipação/prorrogação aplicável');
+    await page.goto(`/interno/rotinas/${das.id}?aba=documentos`);
+    const alerta = page.getByTestId('rotina-da-empresa').first().getByTestId('alerta-vencimento').getByRole('button');
+    await expect(alerta).toHaveAccessibleName(/Feriado municipal de teste \(e2e\)/);
+    await expect(alerta).toHaveAccessibleName(/Verifique a regra de antecipação\/prorrogação aplicável/);
+    await page.goto(`/interno/rotinas/${das.id}?aba=rotina`);
+    const dados = page.getByTestId('dados-da-rotina').first();
+    await dados.getByTestId('ver-mais-dados').click();
+    await expect(dados.getByTestId('data-recomendada')).toHaveText('10/12/2026');
+    await expect(dados.getByText('(preferência da empresa)')).toBeVisible();
+    await expect(dados.getByText('Receber até o dia 10')).toBeVisible();
     await print(page, '74-fiscal1-rotina-data-recomendada');
   });
 
@@ -88,9 +91,11 @@ test.describe.serial('Bloco 6 — calendário preventivo, preferências e feriad
     await entrar(page, 'supervisor@gcf.local');
     const das10 = await linhaInterna(page, '2026-10', 'Empresa Alfa', 'SIMPLES_DAS');
     expect(dia(das10.vencimentoFiscal)).toBe('2026-11-20');
-    await page.goto(`/interno/rotinas/${das10.id}`);
-    await expect(page.getByTestId('alerta-vencimento')).toContainText('Consciência Negra');
-    await expect(page.getByText('Preferência não atendida').first()).toBeVisible();
+    await page.goto(`/interno/rotinas/${das10.id}?aba=documentos`);
+    await expect(page.getByTestId('rotina-da-empresa').first().getByTestId('alerta-vencimento').getByRole('button')).toHaveAccessibleName(/Consciência Negra/);
+    await page.goto(`/interno/rotinas/${das10.id}?aba=rotina`);
+    await page.getByTestId('dados-da-rotina').first().getByTestId('ver-mais-dados').click();
+    await expect(page.getByTestId('mais-dados-da-rotina').getByText(/^Preferência não atendida: saiu em/)).toBeVisible();
     await print(page, '75-fiscal1-preferencia-nao-atendida');
   });
 
