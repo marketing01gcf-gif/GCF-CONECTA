@@ -64,7 +64,7 @@ Esta é a divisão que vale. O [`DIVISAO.md`](DIVISAO.md) ainda fala em três pe
 - **Rotas `/api/cliente`:** ficam no servidor, com o T.I. Precisou de um campo novo, peça. Se o formato de uma resposta mudar, ele avisa você.
 - **Peças usadas pelos dois lados** (`shared/`, `web/src/components/ui.tsx`, `arquivos.tsx`, `pagamentos.tsx`, cores): combinem antes de mudar.
 - **Banco:** uma pessoa por vez cria migration, e sempre só acrescentando.
-- **Git:** tudo por ramo e pull request, um ramo por item. Quem juntar na `main` avisa o outro. Não envie direto para a `main`, mesmo que o `CLAUDE.md` ainda diga isso.
+- **Git:** tudo por ramo e pull request, um ramo por item. Quem juntar na `main` avisa o outro. Nunca envie direto para a `main`: o `CLAUDE.md` dizia o contrário e foi corrigido em 29/12.
 - **E-mail:** o repositório é público. Use o e-mail anônimo nos commits e deixe marcada, no GitHub, a opção "Keep my email addresses private" (Settings → Emails). Ela também vale para o pull request juntado pelo site.
 
 **Números livres para você:** decisões a partir da **D413**. O último roteiro e2e é o 96, e o último print, o 594.

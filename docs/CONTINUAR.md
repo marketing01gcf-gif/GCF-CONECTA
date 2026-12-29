@@ -12,7 +12,7 @@ Atualizado em 18/12/2026 (críticos da auditoria corrigidos, D345–D357; "Docum
 
 **Amanhã, 29/12, nesta ordem, um por vez, cada um com o teste e o ok do T.I.:**
 
-1. **Acabar com a "página completa" da rotina.** Vem antes de tudo. O T.I. vai mandar o prompt: não começar sem ele. Muda a D546. Quem ainda usa a página: Supervisor, Administrador e Gestora (só consulta). O que hoje só se faz nela: "Editar datas", trocar o responsável da rotina e "Reabrir ou voltar etapa". Também abrem nela os links do Painel, da Gestão, do calendário, da ficha da empresa e de alguns avisos (`/interno/rotinas/:id`, `RotinaExecucao.tsx`).
+1. **Acabar com a "página completa" da rotina.** Vem antes de tudo. O T.I. mandou o pedido em 29/12: Supervisor, Administrador e Gestor passam a usar a mesma janela da empresa do Fiscal (o Gestor sem botões de ação). **Antes de programar, ele aprova a tabela** do que vai para onde. Muda a D546. Quem ainda usa a página: Supervisor, Administrador e Gestora (só consulta). O que hoje só se faz nela: "Editar datas", trocar o responsável da rotina e "Reabrir ou voltar etapa". Também abrem nela os links do Painel, da Gestão, do calendário, da ficha da empresa e de alguns avisos (`/interno/rotinas/:id`, `RotinaExecucao.tsx`).
 2. **Item 16:** etapas por tipo de rotina.
 3. **17**, **13**, **15**, **23**, **19 e 20** e **14**, nesta ordem. O que é cada um está na "Fila do Fiscal", abaixo.
 4. Depois do 14, as **duas datas** (0b).
