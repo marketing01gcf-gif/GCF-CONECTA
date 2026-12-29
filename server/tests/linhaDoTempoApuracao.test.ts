@@ -3,8 +3,8 @@ import { prisma } from '../src/lib/prisma';
 import { garantirCatalogoPadrao } from '../src/modules/rotinas/catalogo';
 import { conferirComRotina, resultadoDaConferencia } from '../src/modules/rotinas/apuracao.service';
 import { lerDocumento } from '../src/modules/lotes/leituraDocumento';
-import { ETAPAS_APURACAO, mostrarProgressoApuracao } from '../../shared/apuracao';
-import type { EtapaChecklist, LinhaDoTempoDaEmpresa } from '../../shared/checklistEmpresa';
+import { ETAPAS_APURACAO, mostrarProgressoApuracao, progressoDaApuracao } from '../../shared/apuracao';
+import { ETAPAS_POR_REGIME, etapasDoMes, motivoNaoSeAplica, type EtapaChecklist, type LinhaDoTempoDaEmpresa } from '../../shared/checklistEmpresa';
 import { formatarCnpj, ocultarCnpj } from '../../shared/cnpj';
 import { pdfDasSintetico, pdfDemo, pdfSemTexto } from '../../prisma/seed-util';
 import { ClienteHttp, criarEmpresa, criarUsuario, limparBanco, logar, vincular } from './helpers';
@@ -201,6 +201,94 @@ describe('Linha do tempo única', () => {
     expect(mostrarProgressoApuracao({ status: 'PROGRAMADO', feitas: 0 })).toBe(true);
     await prisma.rotinaCompetencia.update({ where: { id: ids.rotinaBeta }, data: { status: 'RECEBIMENTO_CONFIRMADO', etapasApuracao: 0 } });
     expect((await supervisora.get('/api/interno/painel?competencia=todas&etapaApuracao=BAIXAR_NOTAS')).body.total).toBe(0);
+  });
+});
+
+/** D555 — o ISS não tem "Verificar DIFAL", o Parcelamento só tem o envio dos arquivos, e o resto continua com tudo. */
+describe('Etapas por tipo de rotina', () => {
+  const NOV = { ano: 2026, mes: 11 };
+  let supervisora: ClienteHttp;
+  let ana: ClienteHttp;
+  const empresas: Record<string, { id: string; cnpj: string }> = {};
+  const rotina = (nome: string, codigo: string) => prisma.rotinaCompetencia.findFirstOrThrow({ where: { empresaId: empresas[nome].id, tipoRotina: { codigo } }, select: { id: true, etapasApuracao: true } });
+  const painel = async (etapa: string) => (await supervisora.get(`/api/interno/painel?competencia=${MES}&etapaApuracao=${etapa}`)).body;
+  const naEtapa = async (etapa: string) => ((await painel(etapa)).itens as { empresa: { razaoSocial: string }; rotina: { codigo: string } }[]).map((l) => `${l.empresa.razaoSocial}: ${l.rotina.codigo}`).sort();
+
+  beforeAll(async () => {
+    await limparBanco();
+    await garantirCatalogoPadrao();
+    const fiscal = await criarUsuario({ email: 'ana@gcf.test', nome: 'Ana Fiscal', tipo: 'INTERNO', perfilInterno: 'FISCAL' });
+    await criarUsuario({ email: 'supervisora@gcf.test', nome: 'Sílvia', tipo: 'INTERNO', perfilInterno: 'SUPERVISOR' });
+    await criarUsuario({ email: 'admin@gcf.test', nome: 'Admin', tipo: 'INTERNO', perfilInterno: 'ADMIN' });
+    const admin = await logar('admin@gcf.test');
+    [ana, supervisora] = [await logar('ana@gcf.test'), await logar('supervisora@gcf.test')];
+    for (const [nome, regime] of [['Prestadora', 'SIMPLES_NACIONAL'], ['Parcelada', 'LUCRO_REAL'], ['Completa', 'SIMPLES_NACIONAL']]) empresas[nome] = await criarEmpresa({ razaoSocial: nome, regime, responsavelFiscalId: fiscal.id });
+    for (const [codigo, nomes] of [['ISS', ['Prestadora']], ['PARCELAMENTO', ['Parcelada', 'Completa']], ['SIMPLES_DAS', ['Completa']]] as const) {
+      const tipo = await prisma.tipoRotina.findUniqueOrThrow({ where: { codigo } });
+      await admin.post('/api/interno/rotinas-empresa/lote', { tipoRotinaId: tipo.id, empresaIds: nomes.map((n) => empresas[n].id) });
+    }
+    await admin.post('/api/interno/competencias/abrir', { competencia: MES });
+    await prisma.rotinaCompetencia.updateMany({ data: { status: 'EM_ANDAMENTO' } });
+  });
+
+  it('na linha do tempo: só ISS, sem o DIFAL; só parcelamento, um passo e o "Finalizado"; com o DAS, todos', async () => {
+    const iss = await linhaDe(ana, empresas.Prestadora.id);
+    expect(iss.etapas.filter((e) => e.situacao === 'NAO_SE_APLICA')).toMatchObject([{ etapa: 'DIFAL', motivo: 'Não se aplica: neste mês a empresa só tem ISS' }]);
+    expect((await marcar(ana, empresas.Prestadora.id, 'DIFAL')).body).toMatchObject({ codigo: 'ETAPA_NAO_SE_APLICA' });
+
+    const parcelada = await linhaDe(ana, empresas.Parcelada.id);
+    expect(parcelada).toMatchObject({ feitas: 0, total: 2, etapas: [{ etapa: 'ENVIAR_ARQUIVOS', situacao: 'A_FAZER' }] });
+    expect(parcelada.etapas).toHaveLength(1);
+    const r = await marcar(ana, empresas.Parcelada.id, 'BAIXAR_NOTAS');
+    expect(r.status).toBe(422);
+    expect(r.body.erro).toBe('Não se aplica: neste mês a empresa só tem parcelamento.');
+
+    const completa = await linhaDe(ana, empresas.Completa.id);
+    expect(completa.etapas.every((e) => e.situacao === 'A_FAZER')).toBe(true);
+    expect(completa.etapas.map((e) => e.etapa)).toEqual(ETAPAS_POR_REGIME.SIMPLES_NACIONAL.filter((e) => e !== 'SALDO_CBS_IBS'));
+  });
+
+  it('vale em todas as tributações, e outra rotina junto devolve a lista inteira', () => {
+    for (const regime of ['SIMPLES_NACIONAL', 'LUCRO_PRESUMIDO', 'LUCRO_REAL', 'MEI']) expect(etapasDoMes(regime, NOV, ['PARCELAMENTO', 'PARCELAMENTO']), regime).toEqual(['ENVIAR_ARQUIVOS']);
+    for (const rotinas of [['ISS'], ['ISS', 'PARCELAMENTO']]) expect(motivoNaoSeAplica('DIFAL', 'SIMPLES_NACIONAL', NOV, rotinas)).toMatch(/só tem ISS/);
+    for (const rotinas of [['SIMPLES_DAS'], ['SIMPLES_DAS', 'ISS'], ['SIMPLES_DAS', 'PARCELAMENTO']]) expect(motivoNaoSeAplica('DIFAL', 'SIMPLES_NACIONAL', NOV, rotinas), rotinas.join()).toBeNull();
+    for (const regime of ['LUCRO_PRESUMIDO', 'LUCRO_REAL']) expect(motivoNaoSeAplica('DIFAL', regime, NOV, ['ISS', 'ICMS']), regime).toBeNull();
+  });
+
+  it('no Painel, cada rotina anda só pelas etapas dela, e o número das opções é o da lista', async () => {
+    expect(await naEtapa('BAIXAR_NOTAS')).toEqual(['Completa: SIMPLES_DAS', 'Prestadora: ISS']);
+    expect(await naEtapa('ARQUIVOS')).toEqual(['Completa: PARCELAMENTO', 'Parcelada: PARCELAMENTO']);
+    for (const etapa of ['BAIXAR_NOTAS', 'IMPORTAR_NOTAS', 'APURAR'] as const) for (const nome of ['Prestadora', 'Completa']) expect((await marcar(ana, empresas[nome].id, etapa)).status, `${nome} ${etapa}`).toBe(200);
+    // O ISS pula o DIFAL e já espera os arquivos; o DAS para nele
+    expect(await naEtapa('DIFAL')).toEqual(['Completa: SIMPLES_DAS']);
+    expect(await naEtapa('ARQUIVOS')).toEqual(['Completa: PARCELAMENTO', 'Parcelada: PARCELAMENTO', 'Prestadora: ISS']);
+    const { porEtapaApuracao } = (await supervisora.get(`/api/interno/painel?competencia=${MES}`)).body.resumo;
+    for (const etapa of [...ETAPAS_APURACAO, 'CONCLUIDA', 'EM_CURSO'] as const) expect((await painel(etapa)).total, etapa).toBe(porEtapaApuracao[etapa]);
+    const iss = progressoDaApuracao({ codigo: 'ISS', feitas: (await rotina('Prestadora', 'ISS')).etapasApuracao });
+    expect(iss).toEqual({ feitas: 3, total: 4, atual: 'ARQUIVOS' });
+    expect(progressoDaApuracao({ codigo: 'PARCELAMENTO', feitas: (await rotina('Completa', 'PARCELAMENTO')).etapasApuracao })).toEqual({ feitas: 0, total: 1, atual: 'ARQUIVOS' });
+    expect(progressoDaApuracao({ codigo: 'SIMPLES_DAS', feitas: 5 })).toEqual({ feitas: 5, total: 5, atual: null });
+  });
+
+  it('parcelamento do começo ao fim: publica a parcela, marca o único passo (o que inicia a apuração) e a rotina fica com 1 de 1', async () => {
+    const { id, etapasApuracao } = await rotina('Parcelada', 'PARCELAMENTO');
+    expect(etapasApuracao).toBe(0);
+    await prisma.rotinaCompetencia.update({ where: { id }, data: { status: 'PROGRAMADO' } });
+    expect((await marcar(ana, empresas.Parcelada.id, 'ENVIAR_ARQUIVOS')).body.erro).toMatch(/Falta anexar/);
+    const r = await ana.upload(`/api/interno/rotinas/${id}/entregas`, { nome: 'parcela.pdf', conteudo: await guiaDas(empresas.Parcelada.cnpj) }, { tipo: 'GUIA', titulo: 'Guia da parcela', prontaParaEnvio: 'true', vencimento: '2026-12-31' });
+    expect(r.status, JSON.stringify(r.body)).toBe(201);
+    expect((await marcar(ana, empresas.Parcelada.id, 'ENVIAR_ARQUIVOS')).status).toBe(200);
+    expect((await linhaDe(ana, empresas.Parcelada.id)).etapas).toMatchObject([{ etapa: 'ENVIAR_ARQUIVOS', situacao: 'FEITA' }]);
+    const feitas = (await rotina('Parcelada', 'PARCELAMENTO')).etapasApuracao;
+    expect(progressoDaApuracao({ codigo: 'PARCELAMENTO', feitas })).toEqual({ feitas: 1, total: 1, atual: null });
+    expect(await naEtapa('CONCLUIDA')).toEqual(['Parcelada: PARCELAMENTO']);
+  });
+
+  it('desfazer o último passo volta a rotina para a etapa dela', async () => {
+    expect((await desfazer(supervisora, empresas.Prestadora.id, 'APURAR')).status).toBe(200);
+    expect(progressoDaApuracao({ codigo: 'ISS', feitas: (await rotina('Prestadora', 'ISS')).etapasApuracao })).toEqual({ feitas: 2, total: 4, atual: 'APURACAO' });
+    expect((await desfazer(supervisora, empresas.Completa.id, 'APURAR')).status).toBe(200);
+    expect(progressoDaApuracao({ codigo: 'PARCELAMENTO', feitas: (await rotina('Completa', 'PARCELAMENTO')).etapasApuracao })).toEqual({ feitas: 0, total: 1, atual: 'ARQUIVOS' });
   });
 });
 

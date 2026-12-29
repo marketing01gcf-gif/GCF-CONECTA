@@ -114,23 +114,72 @@ test.describe.serial('Bloco 8.2 — login separado: cliente × equipe', () => {
     await expect(page.getByTestId('login-cliente')).toBeVisible();
   });
 
+  test('Sair com a tela ainda carregando: a resposta atrasada não troca de login nem diz que a sessão expirou (D551)', async ({ page }) => {
+    await entrar(page, 'gestor@gcf.local');
+    let soltar = () => {};
+    const saiu = new Promise<void>((r) => (soltar = r));
+    let presos = 0;
+    await page.route('**/api/interno/calendario?*', async (rota) => {
+      presos += 1;
+      await saiu;
+      await rota.continue();
+    });
+    await page.goto('/interno/calendario');
+    await expect.poll(() => presos).toBeGreaterThan(0);
+    await page.getByRole('button', { name: 'Sair' }).click();
+    await expect(page).toHaveURL(/\/equipe\/login$/);
+    const atrasada = page.waitForResponse((r) => r.url().includes('/api/interno/calendario?'));
+    soltar();
+    expect((await atrasada).status()).toBe(401);
+    await page.waitForTimeout(500);
+    await expect(page).toHaveURL(/\/equipe\/login$/);
+    await expect(page.getByTestId('login-equipe')).toBeVisible();
+    await expect(page.getByText('Sua sessão expirou')).toHaveCount(0);
+    // Entrar de novo funciona, e a sessão que acaba sozinha continua avisando
+    await page.unrouteAll();
+    await preencher(page, 'gestor@gcf.local');
+    await expect(page.getByRole('heading', { name: 'Gestão do escritório', exact: true })).toBeVisible();
+  });
+
+  test('sessão da equipe expirada com vários pedidos ao mesmo tempo: login da equipe, com o aviso, e não o do cliente (D551)', async ({ page }) => {
+    await entrar(page, 'gestor@gcf.local');
+    await page.goto('/interno/calendario');
+    await expect(page.getByRole('heading', { name: 'Calendário interno' })).toBeVisible();
+    // As respostas chegam uma depois da outra, como numa conexão lenta
+    const respostas: number[] = [];
+    let ordem = 0;
+    await page.route('**/api/interno/**', async (rota) => {
+      const espera = 200 * (ordem += 1);
+      await new Promise((r) => setTimeout(r, espera));
+      await rota.continue().catch(() => undefined);
+    });
+    page.on('response', (r) => r.url().includes('/api/interno/') && respostas.push(r.status()));
+    await page.context().clearCookies();
+    await itemMenu(page, /^Gestão do escritório/).click();
+    await expect.poll(() => respostas.filter((s) => s === 401).length, { timeout: 15_000 }).toBeGreaterThan(1);
+    await page.waitForTimeout(500);
+    await expect(page).toHaveURL(/\/equipe\/login\?expirada=1&voltar=%2Finterno%2Fgestao/);
+    await expect(page.getByText('Sua sessão expirou por inatividade. Entre novamente.')).toBeVisible();
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+  });
+
   test('menu: a rotina aberta marca a tela que ficou atrás, e não "Rotinas" (configuração, em Cadastros)', async ({ page }) => {
     await entrar(page, 'admin@gcf.local');
     const r = await page.request.get('/api/interno/painel?competencia=2026-11&porPagina=1');
     expect(r.ok()).toBeTruthy();
     const id = ((await r.json()).itens as { id: string }[])[0].id;
     await page.goto(`/interno/rotinas/${id}`);
-    // D549 — sem tela anterior, a janela abre por cima da Gestão
+    // D549 e D607 — sem tela anterior, a janela abre por cima de Empresas, a tela inicial do Administrador
     const janela = page.getByTestId('janela-empresa');
     await expect(janela).toBeVisible();
     await expect(itemMenu(page, /^Rotinas$/)).not.toHaveClass(/\bativo\b/);
-    await expect(itemMenu(page, /^Gestão do escritório/)).toHaveClass(/\bativo\b/);
+    await expect(itemMenu(page, /^Empresas$/)).toHaveClass(/\bativo\b/);
     await print(page, '114-admin-rotina-menu');
     await janela.getByRole('button', { name: 'Fechar' }).click();
 
     // A própria tela de configuração continua marcada
     await itemMenu(page, /^Rotinas$/).click();
     await expect(itemMenu(page, /^Rotinas$/)).toHaveClass(/\bativo\b/);
-    await expect(itemMenu(page, /^Gestão do escritório/)).not.toHaveClass(/\bativo\b/);
+    await expect(itemMenu(page, /^Empresas$/)).not.toHaveClass(/\bativo\b/);
   });
 });

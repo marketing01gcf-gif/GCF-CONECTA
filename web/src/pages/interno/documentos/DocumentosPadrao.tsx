@@ -86,7 +86,7 @@ function FormTipoDocumento({ tipo, aoFechar }: { tipo?: TipoDoc; aoFechar: () =>
         {m.error && <Alerta tipo="erro">{mensagemErro(m.error)}</Alerta>}
         <Campo rotulo="Nome" value={f.nome} onChange={(e) => setF({ ...f, nome: e.target.value })} obrigatorio disabled={protegido} />
         <CampoTexto rotulo="Descrição / orientação padrão ao cliente" value={f.descricao} onChange={(e) => setF({ ...f, descricao: e.target.value })} />
-        <Checkbox rotulo="Ativo (aparece na lista ao pedir documento)" checked={f.ativo} onChange={(e) => setF({ ...f, ativo: e.target.checked })} disabled={protegido} />
+        <Checkbox rotulo="Ativo (aparece em “Pedir ao cliente”)" checked={f.ativo} onChange={(e) => setF({ ...f, ativo: e.target.checked })} disabled={protegido} />
         {protegido && <p className="text-xs text-texto-secundario">Este tipo é usado quando o cliente envia um documento por conta própria: só a descrição pode mudar.</p>}
       </div>
     </Modal>

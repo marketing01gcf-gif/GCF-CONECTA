@@ -8,7 +8,7 @@ import { env } from '../../config/env';
 import { cnpjValido, normalizarCnpj, ocultarCnpj } from '../../../../shared/cnpj';
 import { TIPOS_ENTREGA, rotuloCompetencia, type MotivoConferencia, type TipoEntrega } from '../../../../shared/dominio';
 import { nomeTipoEntrega } from '../../../../shared/tiposEntrega';
-import { tipoDoPadrao, tipoOferecidoNaRotina, type TipoDaEntrega, type TipoDoPadraoDeNome } from '../entregas/tiposEntrega.service';
+import { tipoDaImportacao, tipoOferecidoNaRotina, type TipoDaEntrega, type TipoDoPadraoDeNome } from '../entregas/tiposEntrega.service';
 import { auditar } from '../auditoria/auditoria.service';
 import { emitir } from '../../lib/eventos';
 import { storage } from '../arquivos/storage.service';
@@ -511,7 +511,7 @@ export async function processarArquivo(ctx: ContextoLote, arq: ArquivoDoLote): P
   const arquivo: ArquivoPreparado = { nome, extensao: tipo.extensao, mime: tipo.mime, tamanho: arq.conteudo.length, sha256: hash, conteudo: arq.conteudo };
 
   if (decisao.tipo === 'ENTREGA') {
-    const tipoDaEntrega = tipoDoPadrao(decisao.padrao, decisao.rotina.competencia);
+    const tipoDaEntrega = await tipoDaImportacao(decisao.padrao, decisao.rotina.id);
     const titulo = tituloDaEntrega(decisao.padrao, tipoDaEntrega, decisao.padrao.tipoRotina.nome, decisao.rotina.competencia);
     const r = await criarEntregaPronta({ rotina: decisao.rotina, tipo: tipoDaEntrega, titulo, leitura, conferencia: decisao.conferencia, origem: 'LOTE', loteId: ctx.loteId, usuarioId: ctx.usuarioId, req: ctx.req, arquivo });
     await contar(ctx.loteId, 'identificados');
@@ -815,7 +815,7 @@ registrarTratadorConferencia('DOCUMENTO', {
     if (decisao.tipo !== 'ENTREGA') {
       return { resolvido: false, mensagem: decisao.mensagem };
     }
-    const tipo = tipoDoPadrao(decisao.padrao, decisao.rotina.competencia);
+    const tipo = await tipoDaImportacao(decisao.padrao, decisao.rotina.id);
     const titulo = tituloDaEntrega(decisao.padrao, tipo, decisao.padrao.tipoRotina.nome, decisao.rotina.competencia);
     await criarEntregaPronta({
       rotina: decisao.rotina,

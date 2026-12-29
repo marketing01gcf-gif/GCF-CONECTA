@@ -379,7 +379,7 @@ describe('Isolamento entre empresas', () => {
     // "E-mail" (canal): mesmos destinatários, título com a empresa, só aviso + link (sem anexo)
     const emailsX = enviados.filter((e) => e.msg.tipo === 'ENTREGA_DISPONIVEL' && e.msg.titulo.includes(ids.x.razaoSocial));
     expect(emailsX.map((e) => e.usuarioId).sort()).toEqual([usuario.soX, usuario.ambos, usuario.removido].sort());
-    for (const e of enviados) expect(Object.keys(e.msg).sort()).toEqual(['link', 'mensagem', 'tipo', 'titulo']);
+    for (const e of enviados) expect(Object.keys(e.msg).sort()).toEqual(['link', 'mensagem', 'tipo', 'titulo']); // o título do portal (D553) não vai no e-mail
     expect(enviados.filter((e) => e.usuarioId === usuario.soY && JSON.stringify(e.msg).includes(ids.x.razaoSocial))).toEqual([]);
   });
 

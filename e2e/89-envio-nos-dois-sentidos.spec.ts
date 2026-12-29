@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import { PrismaClient } from '@prisma/client';
 import { expect, test } from '@playwright/test';
 import { pdfDemo } from '../prisma/seed-util';
+import { textoFaltamPedidos } from '../shared/etapaCliente';
 import { abrirEmpresasDaFila, entrar, print } from './apoio';
 import { ANA, SUPERVISORA, abrirAnexar, esperarTela, semRolagemLateral } from './apoioPerfis';
 
@@ -30,6 +31,13 @@ test.beforeAll(async () => {
 });
 test.afterAll(() => db.$disconnect());
 
+/** D554 — o texto que a aba deve mostrar, pelo que está no banco */
+const faltam = async () => {
+  const pendentes = await db.solicitacaoDocumento.findMany({ where: { rotinaCompetenciaId: rotinaId, status: { in: ['PENDENTE', 'COMPLEMENTO_SOLICITADO'] } } });
+  const obrigatorios = pendentes.filter((s) => s.obrigatorio).length;
+  return textoFaltamPedidos({ obrigatorios, opcionais: pendentes.length - obrigatorios }) || 'Nenhum documento faltando';
+};
+
 test('cliente → fiscal: o fiscal pede, o cliente envia pelo Início, o fiscal baixa na Análise e aceita', async ({ page, browser }) => {
   await entrar(page, ANA);
   await page.goto(`/interno/rotinas/${rotinaId}?aba=pedir`);
@@ -38,6 +46,7 @@ test('cliente → fiscal: o fiscal pede, o cliente envia pelo Início, o fiscal 
   await pedir.getByLabel(/^Título/).fill(PEDIDO);
   await pedir.getByRole('button', { name: 'Pedir ao cliente' }).click();
   await expect(pedir.getByTestId('ja-pedidos')).toContainText(PEDIDO);
+  await expect(pedir.getByTestId('faltam-pedidos')).toHaveText(await faltam());
 
   const cliente = await (await browser.newContext()).newPage();
   await entrar(cliente, 'responsavel@alfa.local');
@@ -100,6 +109,11 @@ test('o fiscal pede o documento pela janela da empresa, em Minhas atividades, no
   await botao.click();
   await expect(page.getByText('Pedido enviado ao cliente.')).toBeVisible();
   await expect(pedir.getByTestId('ja-pedidos')).toContainText('Pedido pela janela 89');
+  // D554 — o opcional entra separado do obrigatório
+  await expect(pedir.getByTestId('faltam-pedidos')).toHaveText(await faltam());
+  await expect(pedir.getByTestId('faltam-pedidos')).toHaveText(/opciona(l|is)/);
+  await pedir.getByTestId('faltam-pedidos').scrollIntoViewIfNeeded();
+  await print(page, '606-faltam-obrigatorios-e-opcionais');
   await expect(pedir.getByLabel(/^Título/)).toHaveValue(''); // pronto para outro pedido
   await expect(janela).toBeVisible(); // continua na empresa
   expect(await db.solicitacaoDocumento.count({ where: { rotinaCompetenciaId: rotinaId, titulo: 'Pedido pela janela 89', status: 'PENDENTE' } })).toBe(1);

@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { FolderInput } from 'lucide-react';
 import { api, mensagemErro } from '../../../lib/api';
@@ -92,9 +91,7 @@ export function Competencias() {
                     {comps.data.map((c) => (
                       <tr key={c.id} data-testid="linha-competencia">
                         <td className={cx('border-l-[3px]', ESTILO_SITUACAO_COMPETENCIA[c.situacao].borda)}>
-                          <Link to={`/interno/painel?competencia=${chave(c)}`} className="link font-medium">
-                            {c.rotulo}
-                          </Link>
+                          <span className="font-medium">{c.rotulo}</span>
                         </td>
                         <td>
                           <SeloSituacaoCompetencia situacao={c.situacao} />

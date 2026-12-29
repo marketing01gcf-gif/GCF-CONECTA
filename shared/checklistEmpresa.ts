@@ -1,6 +1,7 @@
 import type { ArquivoConferido, EtapaApuracao } from './apuracao';
 import { ROTULO_REGIME, type CompetenciaRef, type Regime } from './dominio';
 import type { SituacaoDoPrevisto } from './documentosApuracao';
+import { CODIGO_ROTINA_PARCELAMENTO } from './tiposEntrega';
 
 /**
  * D510 — Checklist da apuração por empresa e mês, em Minhas atividades. Só da equipe: o cliente recebe apenas
@@ -72,9 +73,16 @@ const temCbsIbs = (rotinas: readonly string[]) => rotinas.some((c) => PAGA_CBS_I
 const SALDO_DEFINITIVO_2027 = ['31/03/2027', '30/04/2027', '31/05/2027', '30/06/2027', '30/07/2027', '13/08/2027', '15/09/2027', '15/10/2027', '12/11/2027', '15/12/2027'];
 export const saldoDefinitivoAte = ({ ano, mes }: CompetenciaRef): string | null => (ano === 2027 ? (SALDO_DEFINITIVO_2027[mes - 1] ?? null) : null);
 
-/** Os passos da empresa no mês. O do saldo definitivo só aparece quando existe: fora disso, seria uma linha a mais sem uso. */
+/** D555 — a empresa só tem parcelamento no mês: não há nota nem apuração, só a parcela e os documentos dela para enviar. */
+const soParcelamento = (rotinas: readonly string[]) => rotinas.length > 0 && rotinas.every((c) => c === CODIGO_ROTINA_PARCELAMENTO);
+/** D555 — só ISS (e, se houver, parcelamento): empresa que só presta serviço não tem DIFAL a verificar. */
+const soIss = (rotinas: readonly string[]) => rotinas.includes('ISS') && rotinas.every((c) => c === 'ISS' || c === CODIGO_ROTINA_PARCELAMENTO);
+
+/** Os passos da empresa no mês. Os que só existem às vezes (saldo definitivo, mês só com parcelamento) somem: seriam linhas a mais sem uso. */
 export const etapasDoMes = (regime: string, competencia: CompetenciaRef, rotinas: readonly string[]): readonly EtapaChecklist[] =>
-  (ETAPAS_POR_REGIME[regime as Regime] ?? []).filter((e) => e !== 'SALDO_CBS_IBS' || (!!saldoDefinitivoAte(competencia) && temCbsIbs(rotinas)));
+  (ETAPAS_POR_REGIME[regime as Regime] ?? []).filter((e) =>
+    soParcelamento(rotinas) ? e === 'ENVIAR_ARQUIVOS' : e !== 'SALDO_CBS_IBS' || (!!saldoDefinitivoAte(competencia) && temCbsIbs(rotinas)),
+  );
 
 /** A CBS e o IBS entram no lugar do PIS e da Cofins a partir da competência 01/2027 (docs/DOCUMENTOS_POR_TRIBUTACAO.md). */
 export function rotuloEtapaChecklist(etapa: EtapaChecklist, regime: string, competencia: CompetenciaRef, rotinas: readonly string[] = []): string {
@@ -109,8 +117,9 @@ const ROTINAS_DO_LUCRO = ['IRPJ', 'CSLL', 'IRPJ_ESTIMATIVA', 'CSLL_ESTIMATIVA'];
 export function motivoNaoSeAplica(etapa: EtapaChecklist, regime: string, competencia: CompetenciaRef, rotinas: readonly string[]): string | null {
   const { mes } = competencia;
   if (!ETAPAS_POR_REGIME[regime as Regime]?.includes(etapa)) return `Não se aplica a esta empresa (${ROTULO_REGIME[regime as Regime] ?? regime})`;
+  if (soParcelamento(rotinas) && etapa !== 'ENVIAR_ARQUIVOS') return 'Não se aplica: neste mês a empresa só tem parcelamento';
   if (etapa === 'SALDO_CBS_IBS' && !etapasDoMes(regime, competencia, rotinas).includes(etapa)) return 'Não se aplica: sem saldo definitivo de CBS e IBS neste mês';
-  if (regime === 'SIMPLES_NACIONAL') return null;
+  if (regime === 'SIMPLES_NACIONAL') return etapa === 'DIFAL' && soIss(rotinas) ? 'Não se aplica: neste mês a empresa só tem ISS' : null;
   if (etapa === 'DIFAL' && !rotinas.some((c) => ROTINAS_COM_ICMS.includes(c))) return 'Não se aplica: empresa sem rotina de ICMS neste mês';
   // Trimestral no Presumido e no Real por trimestre; todo mês no Real por estimativa, que tem a rotina
   if (etapa === 'APURAR_LUCRO' && mes % 3 !== 0 && !rotinas.some((c) => ROTINAS_DO_LUCRO.includes(c))) return 'Não se aplica: só no último mês do trimestre';

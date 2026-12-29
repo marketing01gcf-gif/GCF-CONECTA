@@ -52,7 +52,7 @@ export function rotuloVigencia({ competenciaDe, competenciaAte }: Vigencia): str
 export const tributacaoDaRotina = (r: { codigoRotina: string; regime: string }): TributacaoEntrega =>
   r.codigoRotina === CODIGO_ROTINA_PARCELAMENTO ? 'PARCELAMENTO' : (r.regime as Regime);
 
-/** Serve a todas as tributações (ex.: a guia de ISS e a de DIFAL): fica no fim da lista, em "Outros". */
+/** Serve a todas as tributações ("Guia" e "Outro documento"): fica no fim da lista, em "Outros". */
 export const ehTipoGeral = (t: Pick<TipoDocumentoEntrega, 'tributacoes'>) => REGIMES.every((r) => t.tributacoes.includes(r));
 
 const compararTipos = (a: TipoDocumentoEntrega, b: TipoDocumentoEntrega) => Number(ehTipoGeral(a)) - Number(ehTipoGeral(b)) || a.ordem - b.ordem || a.nome.localeCompare(b.nome, 'pt-BR');

@@ -1,4 +1,5 @@
 import type { StatusRotina } from './dominio';
+import { CODIGO_ROTINA_PARCELAMENTO } from './tiposEntrega';
 
 /**
  * D500 — As 5 etapas da apuração de cada rotina, na ordem. Quem as marca é a linha do tempo da empresa (D544).
@@ -10,6 +11,16 @@ export const ETAPAS_APURACAO = ['BAIXAR_NOTAS', 'IMPORTAR_NOTAS', 'APURACAO', 'D
 export type EtapaApuracao = (typeof ETAPAS_APURACAO)[number];
 
 export const TOTAL_ETAPAS_APURACAO = ETAPAS_APURACAO.length;
+
+/**
+ * D555 — os tipos de rotina que não têm todas as etapas: a parcela de um parcelamento só é enviada, e o ISS não tem DIFAL. Os outros
+ * têm as cinco. O número gravado na rotina continua sendo a posição na lista completa (0 a 5): as que não valem são puladas.
+ */
+export const ETAPAS_POR_TIPO_DE_ROTINA: Readonly<Record<string, readonly EtapaApuracao[]>> = {
+  [CODIGO_ROTINA_PARCELAMENTO]: ['ARQUIVOS'],
+  ISS: ETAPAS_APURACAO.filter((e) => e !== 'DIFAL'),
+};
+export const etapasDaRotina = (codigo: string): readonly EtapaApuracao[] => ETAPAS_POR_TIPO_DE_ROTINA[codigo] ?? ETAPAS_APURACAO;
 
 export const ROTULO_ETAPA_APURACAO: Record<EtapaApuracao, string> = {
   BAIXAR_NOTAS: 'Baixar ou colocar as notas (Dropbox)',
@@ -29,7 +40,7 @@ export const ROTULO_CURTO_ETAPA_APURACAO: Record<EtapaApuracao, string> = {
 };
 
 /**
- * Filtro "Etapa da apuração" do Painel: a etapa em que a rotina está (a próxima a marcar), as que já terminaram as cinco e
+ * Filtro "Etapa da apuração" do Painel: a etapa em que a rotina está (a próxima a marcar), as que já terminaram todas e
  * EM_CURSO, que é a lista "Apurações em andamento" de Minhas atividades.
  */
 export const FILTROS_ETAPA_APURACAO = [...ETAPAS_APURACAO, 'CONCLUIDA', 'EM_CURSO'] as const;
@@ -37,14 +48,21 @@ export type FiltroEtapaApuracao = (typeof FILTROS_ETAPA_APURACAO)[number];
 
 export const ROTULO_FILTRO_ETAPA_APURACAO: Record<FiltroEtapaApuracao, string> = {
   ...ROTULO_ETAPA_APURACAO,
-  CONCLUIDA: 'As 5 etapas feitas',
+  CONCLUIDA: 'Todas as etapas feitas',
   EM_CURSO: 'Apurações em andamento',
 };
 
-/** A etapa a marcar agora; null quando as cinco já foram marcadas. */
-export const etapaAtualDaApuracao = (feitas: number): EtapaApuracao | null => ETAPAS_APURACAO[feitas] ?? null;
+/** Quantas etapas do tipo da rotina já foram marcadas, de quantas ela tem, e a etapa de agora (null quando já foram todas). */
+export function progressoDaApuracao({ codigo, feitas }: { codigo: string; feitas: number }): { feitas: number; total: number; atual: EtapaApuracao | null } {
+  const etapas = etapasDaRotina(codigo);
+  const porFazer = etapas.filter((e) => ETAPAS_APURACAO.indexOf(e) >= feitas);
+  return { feitas: etapas.length - porFazer.length, total: etapas.length, atual: porFazer[0] ?? null };
+}
 
-export const rotuloProgressoApuracao = (feitas: number) => `${feitas} de ${TOTAL_ETAPAS_APURACAO}`;
+export const rotuloProgressoApuracao = (r: { codigo: string; feitas: number }) => {
+  const { feitas, total } = progressoDaApuracao(r);
+  return `${feitas} de ${total}`;
+};
 
 /** Rotinas já entregues ao cliente: sem nenhuma etapa marcada, são anteriores à linha do tempo (ou não a usaram). */
 export const STATUS_JA_ENTREGUE: readonly StatusRotina[] = ['DISPONIVEL', 'RECEBIMENTO_CONFIRMADO'];

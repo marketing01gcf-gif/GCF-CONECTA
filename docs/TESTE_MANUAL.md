@@ -41,12 +41,12 @@ Marque **OK** ou **Problema**. Achou um problema? Anote o número do passo, o qu
 
 | # | O que fazer | O que deve acontecer | Resultado |
 |---|---|---|---|
-| 2.1 | Entrar e ver o menu | Tem tudo da equipe, com **Importar**, **Tipos de entrega**, **Conferência** e **Configurações**. Não tem "Distribuição" | ☐ OK ☐ Problema |
+| 2.1 | Entrar e ver o menu | Entra em **Empresas**. O menu só tem o cadastro e o que é técnico, com **Importar**, **Tipos de entrega** e **Configurações**. Não tem Gestão, Conferência, Análise de documentos, Calendário nem "Distribuição" (D607) | ☐ OK ☐ Problema |
 | 2.2 | Abrir `/interno/distribuicao` pelo endereço | A tela abre: ele continua com acesso | ☐ OK ☐ Problema |
 | 2.3 | **Empresas** → abrir uma ficha → **Editar** → mudar o telefone e salvar; depois voltar ao que era | Salva e mostra a mudança | ☐ OK ☐ Problema |
 | 2.4 | **Tipos de entrega** → escolher uma tributação | A lista mostra só os tipos dela | ☐ OK ☐ Problema |
 | 2.5 | **Usuários** → criar uma pessoa de teste, com e-mail de teste; depois, bloquear | Aparece o link para definir a senha. Bloqueada, a pessoa não entra | ☐ OK ☐ Problema |
-| 2.6 | **Conferência** | Abre com as guias para publicar e os documentos não identificados | ☐ OK ☐ Problema |
+| 2.6 | **Empresas** → abrir uma ficha → **Abrir a janela do mês** | A janela da equipe abre por cima da ficha, para agir numa emergência; fechar volta à ficha (D607) | ☐ OK ☐ Problema |
 | 2.7 | **Auditoria** | Mostra quem fez cada ação do caminho completo, com data e hora | ☐ OK ☐ Problema |
 
 ## 3. Supervisor

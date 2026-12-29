@@ -111,6 +111,7 @@ test.describe.serial('8.8 — guias da automação: aguardando conferência, "J�
     await expect(resumo).toContainText('2 identificado(s) aguardando conferência');
     await expect(resumo).toContainText('0 já importado(s)');
     await expect(resumo).toContainText('1 sem empresa cadastrada');
+    await expect(page.getByTestId('quem-confere')).toHaveText('Quem confere e publica é o Supervisor, em Conferência.'); // D607
     await expect(page.getByText('Relatório da importação: empresas não cadastradas')).toBeVisible();
     const linha = (texto: string) => page.getByRole('row').filter({ hasText: texto });
     await expect(linha(`SN_DAS_${alvos[0].empresa.cnpj}_2026-11.pdf`)).toContainText('Identificado — aguardando conferência');
@@ -148,7 +149,7 @@ test.describe.serial('8.8 — guias da automação: aguardando conferência, "J�
     test.setTimeout(180_000);
     await entrar(page, 'admin@gcf.local');
     // "Conferência" é uma tela só, com as abas "Guias para publicar" e "Documentos não identificados"
-    await page.getByTestId('menu-principal').getByRole('link', { name: 'Conferência' }).click();
+    await page.goto('/interno/conferencia'); // D607: fora do menu do Administrador
     await page.getByTestId('aba-conferencia-guias').click();
     await expect(page).toHaveURL(/aba=guias/);
     await expect(page.getByRole('heading', { name: 'Conferir guias importadas' })).toBeVisible();
@@ -201,7 +202,7 @@ test.describe.serial('8.8 — guias da automação: aguardando conferência, "J�
     const entrega = page.getByTestId('documento-anexado').filter({ hasText: 'DAS 11/2026' }).first();
     await expect(entrega.getByTestId('rastro-do-cliente')).toContainText('Conferida por Administrador GCF');
     await expect(entrega.getByTestId('rastro-do-cliente')).toContainText('O cliente ainda não viu');
-    await expect(page.getByTestId('documento-da-apuracao').filter({ hasText: 'Guia DAS' }).first()).toContainText('Disponível ao cliente');
+    await expect(page.getByTestId('documento-da-apuracao').filter({ hasText: /Guia DAS|DAS-MEI/ }).first()).toContainText('Disponível ao cliente');
   });
 
   test('cliente: depois da conferência vê a guia e recebe o aviso', async ({ page }) => {
@@ -209,7 +210,7 @@ test.describe.serial('8.8 — guias da automação: aguardando conferência, "J�
     const disp = await page.request.get(`/api/cliente/empresas/${alvos[0].empresa.id}/documentos/disponibilizados?competencia=2026-11`);
     expect(((await disp.json()).entregas as { valorCentavos: number | null }[]).some((e) => e.valorCentavos === alvos[0].valor)).toBe(true);
     await page.goto('/notificacoes');
-    await expect(page.getByText('Guia disponível — Simples Nacional / DAS 11/2026').first()).toBeVisible();
+    await expect(page.getByText(/(Guia DAS|DAS-MEI) disponível — Simples Nacional \/ DAS 11\/2026/).first()).toBeVisible();
     // Documentos, aba "Guias do escritório"
     await page.goto(`/empresas/${alvos[0].empresa.id}/documentos?competencia=2026-11&aba=guias`);
     await expect(page.getByText(alvos[0].rotulo).first()).toBeVisible();

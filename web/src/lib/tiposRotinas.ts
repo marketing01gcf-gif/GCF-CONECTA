@@ -199,6 +199,8 @@ export interface LinhaPainel {
   evidencia: string;
   situacaoGestor: string;
   documentosPendentes?: number;
+  /** D554 — dos pendentes, quantos são opcionais */
+  documentosOpcionaisPendentes?: number;
   documentosEmAnalise?: number;
 }
 

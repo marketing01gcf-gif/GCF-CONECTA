@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { progressoDaApuracao } from '../shared/apuracao';
 import type { RespostaChecklistEmpresas } from '../shared/checklistEmpresa';
 import { pdfDasSintetico } from '../prisma/seed-util';
 import { apiComo, entrar, print } from './apoio';
@@ -136,9 +137,9 @@ test.describe.serial('Linha do tempo na página da rotina', () => {
   test('progresso e filtro por etapa na lista; "Apurações em andamento" em Minhas atividades', async ({ page }) => {
     await entrar(page, ANA);
     // D515: em Minhas atividades, o filtro por etapa vem do link e aparece em "Filtros em uso"
-    const { total: esperadas, itens } = (await (await page.request.get('/api/interno/painel?competencia=todas&etapaApuracao=ARQUIVOS&porPagina=100')).json()) as { total: number; itens: { etapasApuracao: number }[] };
+    const { total: esperadas, itens } = (await (await page.request.get('/api/interno/painel?competencia=todas&etapaApuracao=ARQUIVOS&porPagina=100')).json()) as { total: number; itens: { rotina: { codigo: string }; etapasApuracao: number }[] };
     expect(esperadas).toBeGreaterThan(0);
-    for (const r of itens) expect(r.etapasApuracao).toBe(4);
+    for (const r of itens) expect(progressoDaApuracao({ codigo: r.rotina.codigo, feitas: r.etapasApuracao }).atual).toBe('ARQUIVOS'); // D555
     await page.goto('/interno/painel?competencia=todas&etapaApuracao=ARQUIVOS');
     await esperarTela(page);
     await expect(page).toHaveURL(/etapaApuracao=ARQUIVOS/);

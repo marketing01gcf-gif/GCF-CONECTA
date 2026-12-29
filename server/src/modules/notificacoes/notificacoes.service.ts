@@ -10,6 +10,8 @@ import { calcularAcessosExternos, capacidadesInternas } from '../acesso/acesso.s
 export interface NovaNotificacao {
   tipo: TipoNotificacao;
   titulo: string;
+  /** D553 — título só dentro do portal (sino e Notificações); o e-mail continua com `titulo` */
+  tituloNoPortal?: string;
   mensagem: string;
   link?: string | null;
   empresaId?: string | null;
@@ -22,6 +24,8 @@ export interface NovaNotificacao {
   rotinaIds?: string[];
   /** Itens ligados (Entrega ou SolicitacaoDocumento). */
   itensIds?: string[];
+  /** D556 — só no sino e em Notificações, sem e-mail. */
+  soNoPortal?: boolean;
 }
 
 function jsonIds(ids?: string[]): string | null {
@@ -66,13 +70,13 @@ export async function notificar(usuarioIds: string[], n: NovaNotificacao): Promi
   }
   if (usuarios.length === 0) return;
   const empresa = n.empresaId ? await prisma.empresa.findUnique({ where: { id: n.empresaId }, select: { razaoSocial: true } }) : null;
-  const titulo = empresa && !n.titulo.includes(empresa.razaoSocial) ? `${n.titulo} — ${empresa.razaoSocial}` : n.titulo;
+  const comEmpresa = (t: string) => (empresa && !t.includes(empresa.razaoSocial) ? `${t} — ${empresa.razaoSocial}` : t);
 
   await prisma.notificacao.createMany({
     data: usuarios.map((u) => ({
       usuarioId: u.id,
       tipo: n.tipo,
-      titulo,
+      titulo: comEmpresa(n.tituloNoPortal ?? n.titulo),
       mensagem: n.mensagem,
       link: n.link ?? null,
       empresaId: n.empresaId ?? null,
@@ -82,8 +86,8 @@ export async function notificar(usuarioIds: string[], n: NovaNotificacao): Promi
   });
 
   const canaisAtivos = canais.filter((c) => c.ativo());
-  if (canaisAtivos.length === 0) return;
-  const msg: MensagemCanal = { tipo: n.tipo, titulo, mensagem: n.mensagem, link: n.link };
+  if (canaisAtivos.length === 0 || n.soNoPortal) return;
+  const msg: MensagemCanal = { tipo: n.tipo, titulo: comEmpresa(n.titulo), mensagem: n.mensagem, link: n.link };
   // Não bloqueia a requisição: entrega externa é "melhor esforço" e é registrada em log.
   void (async () => {
     for (const u of usuarios) {
@@ -96,6 +100,22 @@ export async function notificar(usuarioIds: string[], n: NovaNotificacao): Promi
       }
     }
   })();
+}
+
+/**
+ * Avisa a equipe do que o cliente fez numa rotina: o responsável por ela e o fiscal da empresa. Empresa sem fiscal ativo (D556): o
+ * aviso vai também para o sino dos Supervisores, que veem todas as carteiras e podem dar a empresa a um fiscal.
+ */
+export async function avisarEquipeDaRotina(rotina: { responsavelId: string | null; empresa: { responsavelFiscalId: string | null } }, n: NovaNotificacao): Promise<void> {
+  const fiscalId = rotina.empresa.responsavelFiscalId;
+  const ids = [rotina.responsavelId, fiscalId].filter((x): x is string => !!x);
+  await notificar(ids, n);
+  if (fiscalId && (await prisma.usuario.count({ where: { id: fiscalId, status: 'ATIVO' } })) > 0) return;
+  const supervisores = await prisma.usuario.findMany({ where: { tipo: 'INTERNO', perfilInterno: 'SUPERVISOR', status: 'ATIVO', id: { notIn: ids } }, select: { id: true } });
+  await notificar(
+    supervisores.map((s) => s.id),
+    { ...n, mensagem: `${n.mensagem}\nEsta empresa está sem fiscal. Para escolher um, abra "Distribuição".`, soNoPortal: true },
+  );
 }
 
 /**

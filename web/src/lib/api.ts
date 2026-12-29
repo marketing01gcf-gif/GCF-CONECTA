@@ -68,14 +68,28 @@ async function executar<T>(caminho: string, op: Opcoes, tentativa = 0): Promise<
   return corpo as T;
 }
 
-/** 401 de sessão expirada fora das telas de login → leva ao login (inclusive no meio de um envio de arquivo). */
 /** D352 — o documento já foi analisado (por outra pessoa ou em outra aba): a tela está desatualizada e precisa recarregar. */
 export const documentoJaAnalisado = (e: unknown) => e instanceof ErroApi && e.codigo === 'DOCUMENTO_JA_ANALISADO';
 
+/**
+ * D551 — há uma sessão aberta nesta aba? O aviso de sessão expirada sai uma vez só por sessão: a resposta de um pedido feito
+ * antes de "Sair" (ou o segundo 401 da mesma expiração) chega quando a pessoa já está no login, e não pode levá-la a outro.
+ */
+let sessaoAberta = false;
+export function marcarSessao(aberta: boolean) {
+  sessaoAberta = aberta;
+}
+
+/** A sessão acabou sozinha: leva ao login com o aviso. */
+export function avisarFimDaSessao(codigo?: string) {
+  if (!sessaoAberta) return;
+  sessaoAberta = false;
+  window.dispatchEvent(new CustomEvent(EVENTO_SESSAO_EXPIRADA, { detail: codigo }));
+}
+
+/** 401 de sessão expirada fora das telas de login → leva ao login (inclusive no meio de um envio de arquivo). */
 function avisarSessaoExpirada(status: number, codigo: string | undefined, caminho: string) {
-  if (status === 401 && ['SESSAO_EXPIRADA', 'NAO_AUTENTICADO'].includes(codigo ?? '') && !caminho.startsWith('/auth/')) {
-    window.dispatchEvent(new CustomEvent(EVENTO_SESSAO_EXPIRADA, { detail: codigo }));
-  }
+  if (status === 401 && ['SESSAO_EXPIRADA', 'NAO_AUTENTICADO'].includes(codigo ?? '') && !caminho.startsWith('/auth/')) avisarFimDaSessao(codigo);
 }
 
 /** Mensagem em português quando a resposta não trouxe uma (ex.: proxy fora do ar, página HTML de erro). */

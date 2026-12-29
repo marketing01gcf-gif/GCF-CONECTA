@@ -1,6 +1,6 @@
 # Para o parceiro: o que mudou e como continuar
 
-Escrito em 28/12/2026 e atualizado em 29/12. Seu último envio foi em 22/12, com as decisões até a **D526**. Este arquivo conta o que entrou depois, da **D527 à D550**. O texto completo de cada decisão está em [`DECISOES.md`](../DECISOES.md).
+Escrito em 28/12/2026 e atualizado em 29/12. Seu último envio foi em 22/12, com as decisões até a **D526**. Este arquivo conta o que entrou depois, da **D527 à D556**, e a **D607**. O texto completo de cada decisão está em [`DECISOES.md`](../DECISOES.md).
 
 ## Aviso para 29/12: evite mexer nestes arquivos
 
@@ -14,7 +14,7 @@ O `documentosDaApuracao.tsx` e o `pagamentos.tsx` também aparecem nas telas do 
 
 ## 1. Atualizar o seu computador
 
-O banco mudou: são 3 migrations novas, e elas só acrescentam colunas. Nenhum pacote novo para instalar.
+O banco mudou: são 4 migrations novas. Três só acrescentam colunas; a última só acrescenta nomes ao cadastro "Tipos de entrega". Nenhum pacote novo para instalar.
 
 1. Feche o `npm run dev`. Aberto, ele trava o `prisma generate`.
 2. Guarde uma cópia do `prisma/dev.db` numa pasta `backups-*` (ela não vai para o git).
@@ -48,6 +48,7 @@ Nunca use `prisma migrate reset` nem `npm run db:reset`: eles apagam o banco.
 | `20261223150000_competencia_dos_tipos_de_entrega` | Os meses em que cada tipo de entrega vale (D537 e D538) |
 | `20261223170000_etapa_com_justificativa` | A justificativa na etapa dos arquivos (D541) |
 | `20261223190000_passo_dos_arquivos_conferido` | O que o sistema conferiu no passo dos arquivos (D544) |
+| `20261229200000_nomes_das_guias` | Os tipos "Guia ISS (DAM)", "Guia DIFAL (DARE)" e "DAS-MEI", e o extrato e o termo do parcelamento nos bancos que não os tinham (D553) |
 
 Depois de atualizar, o passo "Enviar arquivos do cliente para a plataforma" que já estava marcado volta a "a fazer", porque agora ele confere o CNPJ e o mês.
 
@@ -67,7 +68,7 @@ Esta é a divisão que vale. O [`DIVISAO.md`](DIVISAO.md) ainda fala em três pe
 - **Git:** tudo por ramo e pull request, um ramo por item. Quem juntar na `main` avisa o outro. Nunca envie direto para a `main`: o `CLAUDE.md` dizia o contrário e foi corrigido em 29/12.
 - **E-mail:** o repositório é público. Use o e-mail anônimo nos commits e deixe marcada, no GitHub, a opção "Keep my email addresses private" (Settings → Emails). Ela também vale para o pull request juntado pelo site.
 
-**Números livres para você:** decisões a partir da **D413**. O último roteiro e2e é o 98, e o último print, o 605.
+**Números livres para você:** decisões a partir da **D413**. O último roteiro e2e é o 100, e o último print, o 615.
 
 ## 3. O que mudou nas suas telas
 
@@ -87,11 +88,15 @@ Mexemos só no necessário. Vale abrir cada uma e conferir.
 
 - o extrato, o recibo e a declaração prontos antes da guia saem junto com ela, com um aviso só (D542);
 - guia já vencida não chega mais "publicada" sem ele conseguir ver (D527);
-- de 01/2027 em diante, os nomes são "Guia CBS" e "Guia IBS", no lugar de PIS e COFINS (D538).
+- de 01/2027 em diante, os nomes são "Guia CBS" e "Guia IBS", no lugar de PIS e COFINS (D538);
+- o aviso no sino e em Notificações diz o tipo ("Guia DAS disponível", "Guia DAS e Extrato disponíveis"); o e-mail continua igual (D553);
+- as guias de ISS, de DIFAL e do MEI têm nome próprio: "Guia ISS (DAM)", "Guia DIFAL (DARE)" e "DAS-MEI" (D553).
+
+**Login e saída, que são dos dois lados (D551):** quem clicava em "Sair" com a tela ainda carregando podia cair no login do cliente, com o aviso "Sua sessão expirou". Agora o aviso só aparece quando havia uma sessão aberta. A correção está em `web/src/lib/api.ts` e `web/src/auth/AuthContext.tsx`. Se você mexe nesses dois arquivos, avise antes.
 
 **Rotas `/api/cliente`:** nenhum campo saiu nem mudou de nome desde o seu último envio.
 
-## 4. Decisões, da D527 à D550
+## 4. Decisões, da D527 à D556, e a D607
 
 | Decisão | Resumo |
 |---|---|
@@ -119,6 +124,13 @@ Mexemos só no necessário. Vale abrir cada uma e conferir.
 | D548 | Pagamento, para a equipe: só "Dar baixa" e "Recusar" |
 | D549 | Uma janela só para a rotina, para a equipe toda; a página completa acabou. O endereço `/interno/rotinas/:id` continua, e abre a janela por cima da tela de trás |
 | D550 | Empresas e grupos sempre na ordem do número (2 antes de 10, G2 antes de G10) para quem vê todas as empresas. A regra é uma só, em `shared/ordem.ts`: use-a em lista nova. O Fiscal e as telas do cliente não mudam |
+| D551 | "Sair" com a tela carregando não mostra mais "Sua sessão expirou". Login: parte comum |
+| D552 | "Pedir documento" vira "Pedir ao cliente" em todas as telas da equipe |
+| D553 | "Guia ISS (DAM)", "Guia DIFAL (DARE)" e "DAS-MEI"; o aviso do portal diz o tipo, e o e-mail não muda |
+| D554 | A equipe lê "Faltam N obrigatórios (e N opcionais)" |
+| D555 | As etapas seguem o tipo da rotina: ISS sem "Verificar DIFAL"; Parcelamento só com o envio dos arquivos |
+| D556 | Empresa sem fiscal: o que o cliente envia avisa o Supervisor, só no sino |
+| D607 | O menu do Administrador só tem o cadastro e o que é técnico; ele entra por Empresas. Em emergência, abre a janela do mês pela ficha da empresa. Nenhuma tela do cliente mudou |
 
 A linha do tempo da empresa, que você fez, é a base da D544. As etapas de dentro da rotina continuam no banco e andam sozinhas.
 
@@ -132,12 +144,11 @@ A linha do tempo da empresa, que você fez, é a base da D544. As etapas de dent
 2. **04/01, tela do cliente.** No mesmo dia entram os avisos por e-mail e WhatsApp.
 3. **05/01, portal no ar.** O aplicativo instalável (manifest, ícones e tela sem internet) é seu e, pelo que está anotado, ainda não começou. O aviso no celular com o portal fechado depende dele e do https.
 
-**O que vem da equipe e vai encostar nas suas telas.** Nada disso está feito; o T.I. combina com você antes:
+**O que vem da equipe e vai encostar nas suas telas.** A parte da equipe do item 15 está pronta; o resto não começou. O T.I. combina com você antes:
 
 | Item | O que mudaria para o cliente |
 |---|---|
-| 17 | Nomes "Guia ISS (DAM)", "Guia DIFAL (DARE)" e "DAS-MEI", e o tipo da guia no aviso do sino. O texto do e-mail não muda |
-| 15 | "Faltam N obrigatórios (e N opcionais)" também no Início |
+| 15 | O aviso do Início junta obrigatórios e opcionais ("Você tem 3 documentos para enviar"). Passaria a dizer "Você tem 2 documentos para enviar (e 1 opcional)". A função pronta é `textoFaltamPedidos`, em `shared/etapaCliente.ts` |
 | 14 | Um pedido só quando duas rotinas pedem o mesmo documento |
 | Duas datas | O cliente vê só "Vence em", com a data que está na guia |
 

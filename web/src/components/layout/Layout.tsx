@@ -2,7 +2,6 @@ import { Suspense, useCallback, useEffect, useRef, useState, type ReactNode } fr
 import { Link, NavLink, Outlet, useLocation, useMatch, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Activity,
   Bell,
   Briefcase,
   Building2,
@@ -13,11 +12,9 @@ import {
   FileText,
   FolderInput,
   FolderUp,
-  Gauge,
   House,
   Inbox,
   KeyRound,
-  Landmark,
   LayoutDashboard,
   LineChart,
   ListChecks,
@@ -49,7 +46,6 @@ import { OpcoesTema, SeletorTema } from '../seletorTema';
 import { useGestao } from '../verMais';
 import { consultaDeOutraEmpresa, escolherEmpresaAtual, salvarEmpresaAtual } from '../../lib/empresaAtual';
 import type { EmpresaAcesso } from '../../lib/tipos';
-import { podeVerEmBreve } from '../../pages/interno/EmBreve';
 import { abasImportarPermitidas } from '../../pages/interno/abasImportar';
 import { NOME_SISTEMA, ROTA_LOGIN, ROTULO_PERFIL_EXTERNO, type PendenciasDoMenu, type PerfilExterno, type PerfilInterno } from '@shared/dominio';
 
@@ -58,7 +54,6 @@ interface ItemMenu {
   rotulo: string;
   icone: ReactNode;
   fim?: boolean;
-  emBreve?: boolean;
   /** Outros endereços em que o item também fica marcado (ex.: a rotina aberta marca o Painel de apuração). */
   ativoEm?: RegExp;
   /** D517 — bolinha vermelha com quantas coisas pedem atenção na tela, e a explicação ao passar o mouse */
@@ -146,7 +141,6 @@ export function Layout({ janela }: { janela?: ReactNode }) {
   // D336 / D341 — celular da equipe toda (Gestor, Administrador e Fiscal); o cliente não muda
   const celularDaEquipe = useCelular() && interno;
   const [topo, setTopo] = useState<HTMLElement | null>(null);
-  const [emBreveAberto, setEmBreveAberto] = useState(false);
   const perfilInterno = sessao?.usuario.perfilInterno ?? null;
   // D517 — só para quem trabalha nas telas; o Gestor consulta e o cliente tem os avisos dele
   const pendencias = usePendenciasDoMenu(interno && perfilInterno !== 'GESTOR');
@@ -175,23 +169,25 @@ export function Layout({ janela }: { janela?: ReactNode }) {
     if (tem('auditoria.visualizar')) pessoas.push({ para: '/interno/auditoria', rotulo: 'Auditoria', icone: <ShieldCheck className={i} /> });
     secoes.push({ titulo: 'Administração', itens: pessoas });
   } else if (interno) {
-    // Tela inicial de cada perfil: o Fiscal começa pela própria carteira; o Administrador (como o Gestor), pelo escritório todo
+    // D607 — o Administrador só tem o cadastro e o que é técnico. O dia a dia é do Fiscal e do Supervisor; em emergência, ele abre a
+    // janela da empresa pela ficha. As permissões dele não mudaram: as telas continuam abrindo pelo endereço.
+    const doDiaADia = perfilInterno !== 'ADMIN';
+    // Tela inicial de cada perfil: o Fiscal começa pela própria carteira; o Supervisor, pelo escritório todo
     const inicio: ItemMenu[] = [];
     const atividades: ItemMenu = { para: '/interno/minha-carteira', rotulo: 'Minhas atividades', icone: <Briefcase className={i} />, atencao: atencaoDasAtividades };
     if (perfilInterno === 'FISCAL') inicio.push(atividades);
-    else if (tem('painel.visualizar')) inicio.push({ para: '/interno/gestao', rotulo: 'Gestão do escritório', icone: <LayoutDashboard className={i} /> });
+    else if (doDiaADia && tem('painel.visualizar')) inicio.push({ para: '/interno/gestao', rotulo: 'Gestão do escritório', icone: <LayoutDashboard className={i} /> });
     // D602 — o Supervisor trabalha em todas as carteiras: as atividades dele juntam as de todos os fiscais
     if (perfilInterno === 'SUPERVISOR') inicio.push(atividades);
     secoes.push({ itens: inicio });
 
     const diaADia: ItemMenu[] = [];
-    // D515 — o Fiscal e o Supervisor têm o Painel dentro de Minhas atividades
-    if (tem('painel.visualizar') && perfilInterno !== 'FISCAL' && perfilInterno !== 'SUPERVISOR') diaADia.push({ para: '/interno/painel', rotulo: 'Painel de apuração', icone: <Gauge className={i} />, atencao: aviso('atrasadas', 'rotina atrasada', 'rotinas atrasadas') });
+    // D515 — o Painel não tem item: para o Fiscal e o Supervisor, ele fica dentro de Minhas atividades
     // Uma tela só, com as abas "Guias para publicar" e "Documentos não identificados"
     if (tem('conferencia.operar')) diaADia.push({ para: '/interno/conferencia', rotulo: 'Conferência', icone: <Inbox className={i} />, atencao: aviso('conferencia', 'item para conferir', 'itens para conferir') });
     if (tem('documento.analisar')) diaADia.push({ para: '/interno/documentos', rotulo: 'Análise de documentos', icone: <ClipboardCheck className={i} />, fim: true, atencao: aviso('documentos', 'documento para analisar', 'documentos para analisar') });
     if (tem('calendario.visualizar')) diaADia.push({ para: '/interno/calendario', rotulo: 'Calendário', icone: <CalendarDays className={i} /> });
-    secoes.push({ titulo: 'Dia a dia', itens: diaADia });
+    if (doDiaADia) secoes.push({ titulo: 'Dia a dia', itens: diaADia });
 
     const cadastros: ItemMenu[] = [];
     if (tem('empresa.visualizar')) cadastros.push({ para: '/interno/empresas', rotulo: 'Empresas', icone: <Building2 className={i} />, ativoEm: /^\/interno\/grupos(\/|$)/ });
@@ -207,12 +203,7 @@ export function Layout({ janela }: { janela?: ReactNode }) {
     secoes.push({ itens: cadastros });
 
     const acompanhamento: ItemMenu[] = [];
-    if (tem('indicadores.visualizar')) acompanhamento.push({ para: '/interno/indicadores', rotulo: 'Indicadores', icone: <LineChart className={i} /> });
-    // Módulos "Em breve" (8.9): só Administrador (D320)
-    if (podeVerEmBreve(perfilInterno)) {
-      acompanhamento.push({ para: '/interno/parcelamentos', rotulo: 'Parcelamentos', icone: <Landmark className={i} />, emBreve: true });
-      acompanhamento.push({ para: '/interno/monitor-consistencia', rotulo: 'Monitor de consistência', icone: <Activity className={i} />, emBreve: true });
-    }
+    if (doDiaADia && tem('indicadores.visualizar')) acompanhamento.push({ para: '/interno/indicadores', rotulo: 'Indicadores', icone: <LineChart className={i} /> });
     secoes.push({ titulo: 'Acompanhamento', itens: acompanhamento });
 
     const administracao: ItemMenu[] = [];
@@ -259,7 +250,6 @@ export function Layout({ janela }: { janela?: ReactNode }) {
           {item.atencao.n > 99 ? '99+' : item.atencao.n}
         </span>
       )}
-      {item.emBreve && <span className="rotulo-menu ml-auto shrink-0 rounded-full px-2 py-0.5 whitespace-nowrap text-xs font-medium ring-1 ring-current ring-inset">Em breve</span>}
     </NavLink>
   );
 
@@ -295,30 +285,6 @@ export function Layout({ janela }: { janela?: ReactNode }) {
     </button>
   );
 
-  // D299 — os módulos "Em breve" ficam recolhidos no fim da seção (abertos quando a tela deles está aberta)
-  const itensDaSecao = (s: SecaoMenu) => {
-    const emBreve = s.itens.filter((x) => x.emBreve);
-    if (emBreve.length === 0) return s.itens.map(link);
-    const aberto = emBreveAberto || emBreve.some((x) => local.pathname.startsWith(x.para));
-    return (
-      <>
-        {s.itens.filter((x) => !x.emBreve).map(link)}
-        <button
-          type="button"
-          onClick={() => setEmBreveAberto(!aberto)}
-          aria-expanded={aberto}
-          className="item-menu"
-          title="Em breve"
-          data-testid="menu-em-breve"
-        >
-          <ChevronDown className={cx(i, 'shrink-0 transition-transform', !aberto && '-rotate-90')} aria-hidden />
-          <span className="rotulo-menu">Em breve ({emBreve.length})</span>
-        </button>
-        {aberto && emBreve.map(link)}
-      </>
-    );
-  };
-
   // Rolagem própria do menu (altura da tela): rola até o último item e não "empurra" a página quando chega ao fim
   const montarMenu = (lista: SecaoMenu[], antesDeSair?: ReactNode, cartaoNoPe = true) => (
     <nav className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain p-3" aria-label="Menu principal" data-testid="menu-principal">
@@ -327,7 +293,7 @@ export function Layout({ janela }: { janela?: ReactNode }) {
         .map((s, n) => (
           <div key={s.titulo ?? `secao-${n}`} className={cx('relative flex flex-col gap-0.5', n > 0 && 'mt-4', n > 0 && (!s.titulo || recolhido) && 'border-t border-menu-borda pt-3')} data-testid="menu-secao">
             {s.titulo && <p className="titulo-secao-menu">{s.titulo}</p>}
-            {itensDaSecao(s)}
+            {s.itens.map(link)}
           </div>
         ))}
       <div className={cx('mt-auto flex flex-col gap-0.5 border-t border-menu-borda pt-3', cartaoNoPe && 'pe-do-menu')} data-testid="menu-conta">
@@ -356,7 +322,7 @@ export function Layout({ janela }: { janela?: ReactNode }) {
         ? ['/interno/minha-carteira', '/interno/empresas', '/interno/documentos', '/interno/calendario']
         : perfilInterno === 'SUPERVISOR'
           ? ['/interno/minha-carteira', '/interno/gestao', '/interno/documentos', '/interno/calendario']
-          : ['/interno/gestao', '/interno/painel', '/interno/documentos', '/interno/empresas'];
+          : ['/interno/empresas', '/interno/usuarios', '/interno/vinculos', '/interno/importar'];
   const algumPedeAtencao = secoes.some((s) => s.itens.some((x) => x.atencao));
   const menuDaFolha = interno
     ? montarMenu(

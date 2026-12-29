@@ -7,11 +7,14 @@ import { rotuloCompetencia } from '../../../../shared/dominio';
 import { CODIGO_PARCELAMENTO, ehDoTipo } from '../../../../shared/documentosApuracao';
 import {
   ETAPAS_APURACAO,
+  ETAPAS_POR_TIPO_DE_ROTINA,
   STATUS_JA_ENTREGUE,
   TOTAL_ETAPAS_APURACAO,
   apuracaoPorIniciar,
+  progressoDaApuracao,
   type ArquivoConferido,
   type ConferenciaArquivos,
+  type EtapaApuracao,
   type FiltroEtapaApuracao,
 } from '../../../../shared/apuracao';
 import { lerDocumento, type LeituraDocumento } from '../lotes/leituraDocumento';
@@ -24,6 +27,7 @@ import { transicionar } from './rotinaStatus.service';
  * empresa (visaoGeral/checklistEmpresas.service.ts); aqui ficam a leitura dos arquivos, o início da apuração e os filtros.
  *
  * - `RotinaCompetencia.etapasApuracao` guarda quantas já foram marcadas (0 a 5); a seguinte só libera depois da anterior.
+ *   O Parcelamento e o ISS pulam as que não valem para eles (D555).
  * - `EtapaApuracao` guarda quem marcou e quando. Desfazer não apaga: o registro fica, com o motivo e quem desfez.
  * - Marcar inicia a apuração, se ela ainda não começou (D540). Fora isso, não muda o status da rotina.
  * - Nunca sai nas respostas do cliente.
@@ -139,15 +143,32 @@ export function filtroEtapaApuracao(f: FiltroEtapaApuracao): Prisma.RotinaCompet
   if (f === 'CONCLUIDA') return { etapasApuracao: TOTAL_ETAPAS_APURACAO };
   // Iniciada (status "Em andamento" ou alguma etapa marcada) e com etapa por marcar
   if (f === 'EM_CURSO') return { etapasApuracao: { lt: TOTAL_ETAPAS_APURACAO }, OR: [{ status: 'EM_ANDAMENTO' }, { etapasApuracao: { gt: 0 } }] };
-  return { AND: [{ etapasApuracao: ETAPAS_APURACAO.indexOf(f) }, COM_PROGRESSO] };
+  return { AND: [estaNaEtapa(f), COM_PROGRESSO] };
+}
+
+/** D555 — a rotina está na etapa: a posição dela na lista completa ou, no tipo que pula etapas, também as posições das puladas antes. */
+function estaNaEtapa(etapa: EtapaApuracao): Prisma.RotinaCompetenciaWhereInput {
+  const posicao = (e: EtapaApuracao) => ETAPAS_APURACAO.indexOf(e);
+  const comLista = Object.entries(ETAPAS_POR_TIPO_DE_ROTINA).flatMap(([codigo, etapas]) => {
+    if (!etapas.includes(etapa)) return [];
+    const anterior = etapas[etapas.indexOf(etapa) - 1];
+    return [{ tipoRotina: { codigo }, etapasApuracao: { gte: anterior ? posicao(anterior) + 1 : 0, lte: posicao(etapa) } }];
+  });
+  return { OR: [{ tipoRotina: { codigo: { notIn: Object.keys(ETAPAS_POR_TIPO_DE_ROTINA) } }, etapasApuracao: posicao(etapa) }, ...comLista] };
 }
 
 /** Quantas rotinas do recorte estão em cada etapa, para as opções do filtro do Painel. */
 export async function contarPorEtapaApuracao(base: Prisma.RotinaCompetenciaWhereInput): Promise<Partial<Record<FiltroEtapaApuracao, number>>> {
-  const [grupos, emCurso] = await Promise.all([
-    prisma.rotinaCompetencia.groupBy({ by: ['etapasApuracao'], where: { AND: [base, COM_PROGRESSO] }, _count: { _all: true } }),
+  const [grupos, tipos, emCurso] = await Promise.all([
+    prisma.rotinaCompetencia.groupBy({ by: ['tipoRotinaId', 'etapasApuracao'], where: { AND: [base, COM_PROGRESSO] }, _count: { _all: true } }),
+    prisma.tipoRotina.findMany({ select: { id: true, codigo: true } }),
     prisma.rotinaCompetencia.count({ where: { AND: [base, filtroEtapaApuracao('EM_CURSO')] } }),
   ]);
-  const quantas = (feitas: number) => grupos.find((g) => g.etapasApuracao === feitas)?._count._all ?? 0;
-  return { ...Object.fromEntries(ETAPAS_APURACAO.map((e, i) => [e, quantas(i)])), CONCLUIDA: quantas(TOTAL_ETAPAS_APURACAO), EM_CURSO: emCurso };
+  const codigoDe = new Map(tipos.map((t) => [t.id, t.codigo]));
+  const quantas: Partial<Record<FiltroEtapaApuracao, number>> = { ...Object.fromEntries(ETAPAS_APURACAO.map((e) => [e, 0])), CONCLUIDA: 0, EM_CURSO: emCurso };
+  for (const g of grupos) {
+    const { atual } = progressoDaApuracao({ codigo: codigoDe.get(g.tipoRotinaId) ?? '', feitas: g.etapasApuracao });
+    quantas[atual ?? 'CONCLUIDA']! += g._count._all;
+  }
+  return quantas;
 }

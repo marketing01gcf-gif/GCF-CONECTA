@@ -23,6 +23,7 @@ import { rotinasComAvisoNaoLido } from '../notificacoes/notificacoes.service';
 import { ENTREGA_NAO_CONFIRMADA } from '../entregas/entregas.service';
 import type { FiltroEtapaApuracao } from '../../../../shared/apuracao';
 import { contarPorEtapaApuracao, filtroEtapaApuracao } from './apuracao.service';
+import { SOLICITACAO_PENDENTE } from './prazoCliente';
 
 export { filtroCarteiraRotina };
 
@@ -283,7 +284,7 @@ export const incluirLinhaPainel = {
   rotinaEmpresa: { select: { descricao: true } },
   responsavel: { select: { id: true, nome: true } },
   competencia: true,
-  solicitacoes: { select: { status: true } },
+  solicitacoes: { select: { status: true, obrigatorio: true } },
   entregas: { where: { canceladaEm: null }, select: { tipo: true, aguardandoConferencia: true, disponibilizadaEm: true, visualizadaEm: true, baixadaEm: true, canceladaEm: true, substituidaEm: true, vencimento: true, pagamentoStatus: true, controlePagamento: true } },
 } satisfies Prisma.RotinaCompetenciaInclude;
 
@@ -320,7 +321,9 @@ export function linhaPainel(r: LinhaBruta, dataHoje: Date, calendario?: (local: 
     etapasApuracao: r.etapasApuracao,
     evidencia: r.evidencia,
     situacaoGestor: r.situacaoGestor,
-    documentosPendentes: r.solicitacoes.filter((s) => s.status === 'PENDENTE' || s.status === 'COMPLEMENTO_SOLICITADO').length,
+    documentosPendentes: r.solicitacoes.filter((s) => SOLICITACAO_PENDENTE.includes(s.status)).length,
+    /** D554 — dos pendentes, quantos são opcionais */
+    documentosOpcionaisPendentes: r.solicitacoes.filter((s) => SOLICITACAO_PENDENTE.includes(s.status) && !s.obrigatorio).length,
     documentosEmAnalise: r.solicitacoes.filter((s) => s.status === 'EM_ANALISE').length,
   };
 }

@@ -124,7 +124,7 @@ describe('D319 e D601 — o Gestor acompanha, não opera nem cadastra', () => {
     );
     for (const c of SAIU_DO_GESTOR) expect(doGestor, c).not.toContain(c);
     // Nenhuma função ficou sem dono: o Administrador tem todas, e o Fiscal manteve as dele
-    expect([...CAPACIDADES_POR_PERFIL_INTERNO.ADMIN].sort()).toEqual([...CAPACIDADES_INTERNAS].sort());
+    expect([...CAPACIDADES_POR_PERFIL_INTERNO.ADMIN, 'aviso.escritorio'].sort()).toEqual([...CAPACIDADES_INTERNAS].sort()); // D607
     for (const c of DO_FISCAL) expect(CAPACIDADES_POR_PERFIL_INTERNO.FISCAL, c).toContain(c);
     for (const c of ['conferencia.operar', 'rotina.reabrir', 'rotina.editarDatas', 'apuracao.desfazer', 'apuracao.justificar']) {
       expect(CAPACIDADES_POR_PERFIL_INTERNO.FISCAL, c).not.toContain(c);
@@ -311,8 +311,8 @@ describe('D319 e D601 — o Gestor acompanha, não opera nem cadastra', () => {
       expect(r.body.erro, nome).toContain('perfil Gestor');
     }
     expect((await prisma.empresa.findUniqueOrThrow({ where: { id: ids.alfa } })).responsavelFiscalId).toBe(ids.ana);
-    // A lista para escolher o responsável já vem sem ele
-    expect((await gestor.get('/api/interno/equipe')).body.map((u: { id: string }) => u.id).sort()).toEqual([ids.admin, ids.ana, ids.bruno].sort());
+    // A lista para escolher o responsável já vem sem ele (nem o Administrador, D607)
+    expect((await gestor.get('/api/interno/equipe')).body.map((u: { id: string }) => u.id).sort()).toEqual([ids.ana, ids.bruno].sort());
 
     // Planilha: a linha entra com um aviso, e o responsável fica como estava
     const alfa = await prisma.empresa.findUniqueOrThrow({ where: { id: ids.alfa } });

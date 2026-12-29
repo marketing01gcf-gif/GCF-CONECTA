@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Pencil, Ticket } from 'lucide-react';
+import { ArrowLeft, PanelTopOpen, Pencil, Ticket } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useAuth } from '../../auth/AuthContext';
 import { formatarCnpj, formatarData, formatarDataHora, formatarTelefone } from '../../lib/formato';
@@ -9,11 +9,13 @@ import { descreverPreferencia, ROTULO_ORIGEM_DATA_RECOMENDADA, ROTULO_PERFIL_EXT
 import { Abas, Alerta, Badge, Botao, CabecalhoPagina, Cartao, Carregando, EstadoErro, EstadoVazio, ItemDefinicao, SemMoldura, TabelaResponsiva, useToast } from '../../components/ui';
 import { BadgeStatusVinculo } from '../../components/status';
 import { SiglaGrupo } from '../../components/grupo';
+import { mesDoRotulo } from '../../components/checklistEmpresas';
+import { JanelaDaEmpresa } from '../../components/janelaDaEmpresa';
 import { FormEmpresa, type EmpresaInterna } from './Empresas';
 import { ModalAcaoVinculo, ModalConvite, type VinculoInterno } from './Vinculos';
 import { Auditoria } from './Auditoria';
 import { AbaRotinasEmpresa } from './rotinas/AbaRotinasEmpresa';
-import { AbaHistoricoEmpresa } from './rotinas/AbaHistoricoEmpresa';
+import { AbaHistoricoEmpresa, useHistoricoDaEmpresa } from './rotinas/AbaHistoricoEmpresa';
 import { AbaArquivosEmpresa } from './documentos/AbaArquivosEmpresa';
 import { CartaoMovimentoEmpresa, useMovimentoEmpresa } from '../../components/movimento';
 import { SecaoRecolhida, useGestao } from '../../components/verMais';
@@ -30,9 +32,35 @@ interface Ficha extends EmpresaInterna {
 
 type Aba = 'dados' | 'usuarios' | 'rotinas' | 'historico' | 'arquivos' | 'auditoria';
 
+/**
+ * D607 — o Administrador não tem as telas do dia a dia no menu: em emergência, abre daqui a janela da empresa, com tudo o que o
+ * Supervisor faz nela. Começa no mês mais recente, como Minhas atividades, e deixa trocar para os outros.
+ */
+function AbrirJanelaDoMes({ empresa: { id, razaoSocial, cnpj } }: { empresa: Ficha }) {
+  const [aberta, setAberta] = useState(false);
+  const { data } = useHistoricoDaEmpresa(id);
+  const meses = [...new Set((data ?? []).map((h) => mesDoRotulo(h.competencia)))];
+  return (
+    <>
+      <Botao
+        variante="secundario"
+        icone={<PanelTopOpen className="h-4 w-4" />}
+        disabled={meses.length === 0}
+        title={data?.length === 0 ? 'Esta empresa ainda não tem rotinas abertas' : undefined}
+        onClick={() => setAberta(true)}
+        data-testid="abrir-janela-do-mes"
+      >
+        Abrir a janela do mês
+      </Botao>
+      {aberta && <JanelaDaEmpresa empresa={{ id, razaoSocial, cnpj, meses }} aoFechar={() => setAberta(false)} />}
+    </>
+  );
+}
+
 export function EmpresaFicha() {
   const { id } = useParams();
-  const { tem } = useAuth();
+  const { tem, sessao } = useAuth();
+  const perfil = sessao?.usuario.perfilInterno;
   const gestao = useGestao();
   const [aba, setAba] = useState<Aba>('dados');
   const [editando, setEditando] = useState(false);
@@ -75,9 +103,12 @@ export function EmpresaFicha() {
         }
         acoes={
           tem('empresa.gerenciar') && (
-            <Botao variante="secundario" icone={<Pencil className="h-4 w-4" />} onClick={() => setEditando(true)}>
-              Editar
-            </Botao>
+            <>
+              {e.ativa && perfil === 'ADMIN' && <AbrirJanelaDoMes empresa={e} />}
+              <Botao variante="secundario" icone={<Pencil className="h-4 w-4" />} onClick={() => setEditando(true)}>
+                Editar
+              </Botao>
+            </>
           )
         }
       />

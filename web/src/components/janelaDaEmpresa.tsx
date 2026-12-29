@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Ban, Lock, Send, TriangleAlert, Upload } from 'lucide-react';
 import type { ChecklistDaEmpresa, RespostaChecklistEmpresas } from '@shared/checklistEmpresa';
@@ -67,6 +67,8 @@ export function JanelaDaEmpresa({
   const cache = useQueryClient();
   const { tem } = useAuth();
   const gestao = useGestao();
+  const ficha = `/interno/empresas/${empresa.id}`;
+  const naFicha = useLocation().pathname === ficha; // D607 — aberta pela própria ficha, o atalho não levaria a lugar nenhum
   const [aba, setAba] = useState<AbaDaJanela>(abaInicial);
   const [mes, setMes] = useState(empresa.meses[0]);
   const [acao, setAcao] = useState<Acao | null>(null);
@@ -86,10 +88,10 @@ export function JanelaDaEmpresa({
           <span>
             <span className="whitespace-nowrap">{formatarCnpj(empresa.cnpj)}</span>
             {empresa.meses.length === 1 && ` · ${rotuloMes(mes)}`}
-            {gestao && (
+            {gestao && !naFicha && (
               <>
                 {' · '}
-                <Link to={`/interno/empresas/${empresa.id}`} className="link inline-flex min-h-11 items-center sm:min-h-0">
+                <Link to={ficha} className="link inline-flex min-h-11 items-center sm:min-h-0">
                   Ficha da empresa
                 </Link>
               </>

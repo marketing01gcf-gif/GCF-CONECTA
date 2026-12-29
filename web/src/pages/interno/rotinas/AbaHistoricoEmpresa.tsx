@@ -19,8 +19,12 @@ interface ItemHistorico {
   atraso: 'CLIENTE' | 'INTERNO' | null;
 }
 
+/** As rotinas da empresa em todos os meses, do mais recente para o mais antigo. */
+export const useHistoricoDaEmpresa = (empresaId: string) =>
+  useQuery({ queryKey: ['interno', 'empresa', empresaId, 'historico'], queryFn: () => api.get<ItemHistorico[]>(`/interno/empresas/${empresaId}/historico`) });
+
 export function AbaHistoricoEmpresa({ empresaId }: { empresaId: string }) {
-  const { data, isLoading } = useQuery({ queryKey: ['interno', 'empresa', empresaId, 'historico'], queryFn: () => api.get<ItemHistorico[]>(`/interno/empresas/${empresaId}/historico`) });
+  const { data, isLoading } = useHistoricoDaEmpresa(empresaId);
   if (isLoading) return <Carregando />;
   if (!data?.length) return <EstadoVazio titulo="Sem histórico" descricao="As rotinas aparecem aqui depois que a competência é aberta." />;
   return (

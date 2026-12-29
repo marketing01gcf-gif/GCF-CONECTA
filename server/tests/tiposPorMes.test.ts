@@ -14,8 +14,8 @@ import { ClienteHttp, criarEmpresa, criarUsuario, limparBanco, logar, vincular }
  * D537 e D538 — até a competência 12/2026, "Guia PIS" e "Guia COFINS"; a partir de 01/2027, "Guia CBS" e "Guia IBS". Vale a competência da rotina, não o dia de hoje (nos testes, sempre 10/12/2026) nem o vencimento da guia.
  * Dados e PDFs sintéticos.
  */
-const ANTES = ['Guia ICMS', 'Guia PIS', 'Guia COFINS', 'Guia IRPJ', 'Guia CSLL', 'Guia', 'Outro documento'];
-const DEPOIS = ['Guia ICMS', 'Guia CBS', 'Guia IBS', 'Guia IRPJ', 'Guia CSLL', 'Guia', 'Outro documento'];
+const ANTES = ['Guia ICMS', 'Guia PIS', 'Guia COFINS', 'Guia IRPJ', 'Guia CSLL', 'Guia ISS (DAM)', 'Guia DIFAL (DARE)', 'Guia', 'Outro documento'];
+const DEPOIS = ['Guia ICMS', 'Guia CBS', 'Guia IBS', 'Guia IRPJ', 'Guia CSLL', 'Guia ISS (DAM)', 'Guia DIFAL (DARE)', 'Guia', 'Outro documento'];
 
 describe('PIS e COFINS até 12/2026; CBS e IBS a partir de 01/2027', () => {
   const ids: Record<string, string> = {};
@@ -172,13 +172,62 @@ describe('PIS e COFINS até 12/2026; CBS e IBS a partir de 01/2027', () => {
   it('nenhuma tributação fica sem tipo em nenhuma competência', async () => {
     const mudar = (nome: string, dados: object) => admin.patch(`/api/interno/tipos-entrega/${tipos[nome]}`, dados);
     expect((await mudar('Outro documento', { competenciaAte: '2026-12' })).status).toBe(200);
+    expect((await mudar('DAS-MEI', { ativo: false })).status).toBe(200);
     // Até 12/2026 o MEI ainda teria "Outro documento"; de 01/2027 em diante, só "Guia"
     const r = await mudar('Guia', { ativo: false });
     expect(r.status).toBe(422);
     expect(r.body).toMatchObject({ codigo: 'TRIBUTACAO_SEM_TIPO', erro: expect.stringContaining('MEI') });
     expect(r.body.erro).toContain('01/2027');
     expect((await mudar('Guia', { competenciaAte: '2027-03' })).body.erro).toContain('04/2027');
-    expect((await mudar('Outro documento', { competenciaAte: null })).status).toBe(200);
+    for (const [nome, dados] of [['Outro documento', { competenciaAte: null }], ['DAS-MEI', { ativo: true }]] as const) expect((await mudar(nome, dados)).status).toBe(200);
+  });
+});
+
+describe('Nomes das guias (D553): banco que já tinha o cadastro', () => {
+  const NOVOS = ['Guia ISS (DAM)', 'Guia DIFAL (DARE)', 'DAS-MEI', 'Extrato do parcelamento', 'Termo do parcelamento'];
+  const atualizar = async () => {
+    const pasta = path.resolve(__dirname, '../../prisma/migrations');
+    const nome = fs.readdirSync(pasta).find((p) => p.endsWith('_nomes_das_guias'))!;
+    const comandos = fs.readFileSync(path.join(pasta, nome, 'migration.sql'), 'utf8').replace(/^--.*$/gm, '').split(';').map((c) => c.trim()).filter(Boolean);
+    // Só dados, e só acrescentar: nenhuma tabela muda
+    expect(comandos.map((c) => c.split(' ')[0])).toEqual([...Array(5).fill('INSERT'), 'UPDATE', 'UPDATE']);
+    for (const c of comandos) await prisma.$executeRawUnsafe(c);
+  };
+  const padrao = async (prefixo: string) => (await prisma.padraoNomeDocumento.findFirstOrThrow({ where: { prefixo }, include: { tipoCadastrado: true } })).tipoCadastrado?.nome ?? null;
+  const cadastroAntigo = async () => {
+    await limparBanco();
+    await garantirCatalogoPadrao();
+    await garantirPadroesIniciais();
+    await garantirTiposEntregaIniciais();
+    await prisma.tipoDocumentoEntrega.deleteMany({ where: { nome: { in: NOVOS } } });
+  };
+  const nomesDe = async (t: 'SIMPLES_NACIONAL' | 'LUCRO_REAL' | 'MEI' | 'PARCELAMENTO') => tiposOferecidos(await listarTiposEntrega(), t, { ano: 2026, mes: 12 }).map((x) => x.nome);
+
+  it('os nomes entram uma vez só, no mesmo lugar da lista de partida, e a importação passa a usá-los', async () => {
+    await limparBanco();
+    await garantirTiposEntregaIniciais();
+    const partida = { simples: await nomesDe('SIMPLES_NACIONAL'), real: await nomesDe('LUCRO_REAL'), mei: await nomesDe('MEI'), parcelamento: await nomesDe('PARCELAMENTO') };
+    await cadastroAntigo();
+    expect(await nomesDe('MEI')).toEqual(['Guia', 'Outro documento']);
+    expect([await padrao('ISS_GUIA'), await padrao('DIFAL_GUIA')]).toEqual([null, null]);
+    for (let vez = 1; vez <= 2; vez++) {
+      await atualizar();
+      expect({ simples: await nomesDe('SIMPLES_NACIONAL'), real: await nomesDe('LUCRO_REAL'), mei: await nomesDe('MEI'), parcelamento: await nomesDe('PARCELAMENTO') }).toEqual(partida);
+    }
+    expect([await padrao('ISS_GUIA'), await padrao('DIFAL_GUIA')]).toEqual(['Guia ISS (DAM)', 'Guia DIFAL (DARE)']);
+  });
+
+  it('o que alguém já escolheu fica como está, e banco novo fica para a lista de partida', async () => {
+    await cadastroAntigo();
+    await prisma.tipoDocumentoEntrega.create({ data: { nome: 'Guia ISS (DAM)', natureza: 'GUIA', tributacoes: '["LUCRO_REAL"]', ordem: 500, ativo: false } });
+    await prisma.padraoNomeDocumento.updateMany({ where: { prefixo: 'DIFAL_GUIA' }, data: { tipoEntregaId: (await prisma.tipoDocumentoEntrega.findUniqueOrThrow({ where: { nome: 'Guia' } })).id } });
+    await atualizar();
+    expect(await prisma.tipoDocumentoEntrega.findUnique({ where: { nome: 'Guia ISS (DAM)' } })).toMatchObject({ ativo: false, ordem: 500, tributacoes: '["LUCRO_REAL"]' });
+    expect(await padrao('DIFAL_GUIA')).toBe('Guia');
+    await prisma.padraoNomeDocumento.updateMany({ data: { tipoEntregaId: null } });
+    await prisma.tipoDocumentoEntrega.deleteMany();
+    await atualizar();
+    expect(await prisma.tipoDocumentoEntrega.count()).toBe(0);
   });
 });
 

@@ -134,8 +134,8 @@ const GUIAS: Record<string, string> = {
   IRPJ_ESTIMATIVA: 'Guia IRPJ',
   CSLL_ESTIMATIVA: 'Guia CSLL',
   ICMS: 'Guia ICMS',
-  ISS: 'Guia ISS',
-  DIFAL: 'Guia DIFAL',
+  ISS: 'Guia ISS (DAM)',
+  DIFAL: 'Guia DIFAL (DARE)',
 };
 
 const naApuracao = (tipo: TipoEntrega, nome: string): DocumentoPrevisto => ({ tipo, nome, momento: 'NA_APURACAO' });
@@ -147,10 +147,9 @@ const PRIMEIRA_COMPETENCIA: CompetenciaRef = { ano: 2026, mes: 11 };
 export function documentosPrevistos(r: { codigo: string; regime: string; modalidade?: string | null; competencia: CompetenciaRef }): DocumentoPrevisto[] {
   if (numeroDaCompetencia(r.competencia) < numeroDaCompetencia(PRIMEIRA_COMPETENCIA)) return [];
   if (r.codigo === 'SIMPLES_DAS') {
-    const guia = naApuracao('GUIA', 'Guia DAS');
     // O MEI paga valor fixo e não entrega a declaração mensal do Simples
-    if (r.regime === 'MEI') return [guia];
-    return [guia, naApuracao('EXTRATO', 'Extrato'), naApuracao('RECIBO', 'Recibo'), naApuracao('DECLARACAO', 'Comprovante de declaração')];
+    if (r.regime === 'MEI') return [naApuracao('GUIA', 'DAS-MEI')];
+    return [naApuracao('GUIA', 'Guia DAS'), naApuracao('EXTRATO', 'Extrato'), naApuracao('RECIBO', 'Recibo'), naApuracao('DECLARACAO', 'Comprovante de declaração')];
   }
   if (r.codigo === CODIGO_PARCELAMENTO) {
     // No Simples e no RELP, o portal da Receita só mostra o extrato da parcela depois de paga

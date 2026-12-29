@@ -116,7 +116,8 @@ const OPERACAO_FISCAL: CapacidadeInterna[] = [
 ];
 
 export const CAPACIDADES_POR_PERFIL_INTERNO: Record<PerfilInterno, readonly CapacidadeInterna[]> = {
-  ADMIN: [...CAPACIDADES_INTERNAS],
+  /** D607 — pode tudo, para agir em emergência. Só não recebe os avisos do dia a dia do escritório: são do Supervisor e do Gestor. */
+  ADMIN: CAPACIDADES_INTERNAS.filter((c) => c !== 'aviso.escritorio'),
   /**
    * D601 — a Gestora só consulta: vê o escritório todo (inclusive os arquivos) e não grava nada. Cadastro, carteiras,
    * senhas e acessos de clientes, que eram dela desde a D319, são só do Administrador. Nada aqui pode liberar escrita:
@@ -163,8 +164,20 @@ export const CAPACIDADES_POR_PERFIL_INTERNO: Record<PerfilInterno, readonly Capa
   FISCAL: OPERACAO_FISCAL,
 };
 
-/** D319 — quem trabalha nas rotinas e, por isso, pode responder por uma carteira (D324): Fiscal, Supervisor e Administrador. */
+/** D319 — quem pode trabalhar nas rotinas: Fiscal, Supervisor e Administrador. */
 export const PERFIS_QUE_OPERAM = (Object.keys(CAPACIDADES_POR_PERFIL_INTERNO) as PerfilInterno[]).filter((p) => CAPACIDADES_POR_PERFIL_INTERNO[p].includes('rotina.alterarStatus'));
+
+/**
+ * D324 e D607 — quem pode responder por empresa, grupo ou rotina: Fiscal e Supervisor. O Gestor só consulta, e o Administrador não tem
+ * as telas do dia a dia no menu: a carteira no nome de um deles ficaria sem ninguém para tocar.
+ */
+export const PERFIS_QUE_RESPONDEM: PerfilInterno[] = PERFIS_QUE_OPERAM.filter((p) => p !== 'ADMIN');
+
+/** O perfil, na frase que recusa a escolha (null: pode responder). */
+export function perfilQueNaoResponde(perfil: string | null): 'Gestor' | 'Administrador' | null {
+  if ((PERFIS_QUE_RESPONDEM as string[]).includes(perfil ?? '')) return null;
+  return perfil === 'ADMIN' ? 'Administrador' : 'Gestor';
+}
 
 export function capacidadesDoPerfilExterno(perfil: string): readonly CapacidadeExterna[] {
   return CAPACIDADES_POR_PERFIL_EXTERNO[perfil as PerfilExterno] ?? [];

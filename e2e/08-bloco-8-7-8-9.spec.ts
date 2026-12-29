@@ -6,7 +6,7 @@ import { abrirVerMais, entrar, print } from './apoio';
  * - nome oficial "GCF Conecta" (título da aba, telas públicas, menu, rodapé e termo de uso);
  * - vocabulário do documento (documento identificado/não localizado, "Vencido sem informação",
  *   guias vencidas sem informação de pagamento, alerta de preferência da empresa);
- * - módulos "Em breve" (Parcelamentos e Monitor de consistência), só para Administrador e Gestor.
+ * - módulos "Em breve" (Parcelamentos e Monitor de consistência): só pelo endereço, e só para o Administrador (D607).
  */
 
 async function rotinaInterna(page: Page, competencia: string, empresa: string, codigo: string): Promise<string> {
@@ -33,21 +33,14 @@ test.describe.serial('Bloco 8.7 + 8.9 — GCF Conecta, vocabulário do documento
     await expect(page.getByText(/Portal de Acompanhamento Fiscal|Portal Fiscal/)).toHaveCount(0);
   });
 
-  test('administrador: marca no menu, itens "Em breve" e as telas de Parcelamentos e Monitor de consistência', async ({ page }) => {
+  test('administrador: marca no menu, sem os itens "Em breve" (D607), e as telas de Parcelamentos e Monitor de consistência', async ({ page }) => {
     await entrar(page, 'admin@gcf.local');
     await expect(page.getByRole('link', { name: 'GCF Conecta — início' }).filter({ visible: true })).toHaveCount(1);
     await expect(page.locator('footer')).toContainText('Termo de uso e privacidade');
     await expect(page).toHaveTitle(/GCF Conecta$/);
 
-    // D299: os módulos que ainda não existem ficam recolhidos em "Em breve (N)"
-    await expect(menu(page).getByRole('link', { name: /^Parcelamentos/ })).toHaveCount(0);
-    await page.getByTestId('menu-principal').getByTestId('menu-em-breve').first().click();
-    const parcelamentos = menu(page).getByRole('link', { name: /^Parcelamentos/ });
-    const monitor = menu(page).getByRole('link', { name: /^Monitor de consistência/ });
-    await expect(parcelamentos).toContainText('Em breve');
-    await expect(monitor).toContainText('Em breve');
-
-    await parcelamentos.click();
+    await expect(menu(page).getByRole('link', { name: /^(Parcelamentos|Monitor de consistência)/ })).toHaveCount(0);
+    await page.goto('/interno/parcelamentos');
     await expect(page.getByRole('heading', { name: 'Parcelamentos', exact: true })).toBeVisible();
     await expect(page).toHaveURL(/\/interno\/parcelamentos$/);
     const tela = page.getByTestId('tela-em-breve');
@@ -56,7 +49,7 @@ test.describe.serial('Bloco 8.7 + 8.9 — GCF Conecta, vocabulário do documento
     await expect(tela.locator('li')).toHaveCount(4);
     await print(page, '101-admin-parcelamentos-em-breve');
 
-    await monitor.click();
+    await page.goto('/interno/monitor-consistencia');
     await expect(page.getByRole('heading', { name: 'Monitor de consistência', exact: true })).toBeVisible();
     await expect(page.getByTestId('tela-em-breve').locator('li')).toHaveCount(3);
     await print(page, '102-admin-monitor-em-breve');

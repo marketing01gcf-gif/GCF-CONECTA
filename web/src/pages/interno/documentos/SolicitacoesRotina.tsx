@@ -10,6 +10,7 @@ import { BadgeStatusSolicitacao } from '../../../components/status';
 import { AcoesArquivo, type ArquivoInfo } from '../../../components/arquivos';
 import { LeituraClienteItem } from '../../../components/leituraCliente';
 import type { DetalheInterno } from '../../../lib/detalheInterno';
+import { textoFaltamPedidos } from '@shared/etapaCliente';
 import { ModalComplemento } from './FilaDocumentos';
 
 export interface SolicitacaoInterna {
@@ -189,9 +190,17 @@ export function PedirAoCliente({ rotinas }: { rotinas: { id: string; nome: strin
   });
   const pedido = useNovoPedido(rotinaId, () => toast('sucesso', 'Pedido enviado ao cliente.'));
   const pedidos = rotina?.solicitacoes ?? [];
+  // D554 — o que falta do cliente, sem misturar o obrigatório com o opcional
+  const pendentes = pedidos.filter((s) => s.status === 'PENDENTE' || s.status === 'COMPLEMENTO_SOLICITADO');
+  const obrigatorios = pendentes.filter((s) => s.obrigatorio).length;
   const jaPedidos = rotina && pedidos.length > 0 && (
     <section aria-label="Já pedidos nesta rotina" data-testid="ja-pedidos">
-      <h3 className="mb-1 text-sm font-semibold text-texto">Já pedidos nesta rotina</h3>
+      <div className="mb-1 flex flex-wrap items-baseline justify-between gap-x-3">
+        <h3 className="text-sm font-semibold text-texto">Já pedidos nesta rotina</h3>
+        <p className={cx('text-sm', obrigatorios > 0 ? 'font-medium text-atencao' : 'text-texto-secundario')} data-testid="faltam-pedidos">
+          {textoFaltamPedidos({ obrigatorios, opcionais: pendentes.length - obrigatorios }) || 'Nenhum documento faltando'}
+        </p>
+      </div>
       <div className="rounded-xl border border-borda">
         <ListaDePedidos rotina={rotina} />
       </div>
@@ -199,7 +208,7 @@ export function PedirAoCliente({ rotinas }: { rotinas: { id: string; nome: strin
   );
   const soConsulta = !tem('documento.solicitar');
   const listaPrimeiro = soConsulta || pedidos.some((s) => s.status === 'EM_ANALISE');
-  if (!rotinaId) return <EstadoVazio titulo="Nenhuma rotina para pedir documento neste mês" />;
+  if (!rotinaId) return <EstadoVazio titulo="Nenhuma rotina neste mês para pedir ao cliente" />;
   return (
     <div className="space-y-4" data-testid="pedir-ao-cliente">
       {rotinas.length > 1 && (

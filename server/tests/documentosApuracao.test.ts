@@ -3,6 +3,7 @@ import { prisma } from '../src/lib/prisma';
 import { garantirCatalogoPadrao } from '../src/modules/rotinas/catalogo';
 import { calcularDatas } from '../src/modules/rotinas/datasRotina';
 import { garantirTiposEntregaIniciais } from '../src/modules/entregas/tiposEntrega.service';
+import { canais, type CanalNotificacao } from '../src/modules/notificacoes/canais';
 import { garantirFeriadosNacionais } from '../src/modules/preventivo/preventivo.service';
 import { CalendarioUtil, feriadosNacionais } from '../src/modules/preventivo/regras';
 import { pdfDemo } from '../../prisma/seed-util';
@@ -294,6 +295,52 @@ describe('a lista de documentos (D408, D411 e D412)', () => {
     expect((await ana.post(`/api/interno/entregas/${guia.id}/disponibilizar`, {})).status).toBe(200);
     expect((await prisma.entrega.findMany({ where: { disponibilizadaEm: { not: null } }, orderBy: { titulo: 'asc' } })).map((e) => e.titulo)).toEqual(['DAS pronto', 'Extrato 11/2026']);
     expect(await prisma.notificacao.count({ where: { tipo: 'ENTREGA_DISPONIVEL', usuario: { email: 'alfa@cliente.test' } } })).toBe(1);
+  });
+
+  it('D553 — o aviso do portal diz o tipo do documento; o assunto do e-mail continua o de antes', async () => {
+    await garantirTiposEntregaIniciais();
+    const tipos = Object.fromEntries((await prisma.tipoDocumentoEntrega.findMany()).map((t) => [t.nome, t.id]));
+    const emails: string[] = [];
+    const canal: CanalNotificacao = { nome: 'teste', ativo: () => true, enviar: async (d, msg) => void (d.email === 'alfa@cliente.test' && msg.tipo === 'ENTREGA_DISPONIVEL' && emails.push(msg.titulo)) };
+    canais.push(canal);
+    try {
+      const das = await rotinaDe(alfa.id, 'SIMPLES_DAS');
+      const publicar = async (nome: string, mais: Record<string, string> = {}) => {
+        const r = await ana.upload(`/api/interno/rotinas/${das.id}/entregas`, { nome: 'documento.pdf', conteudo: Buffer.concat([PDF, Buffer.from(nome + JSON.stringify(mais))]) }, { tipoEntregaId: tipos[nome], titulo: `${nome} 11/2026`, ...mais });
+        expect(r.status, JSON.stringify(r.body)).toBe(201);
+      };
+      /** O que o sino e o e-mail disseram desde a última olhada, sem a rotina e a empresa */
+      let vistos = 0;
+      const ultimo = async () => {
+        await expect.poll(() => emails.length).toBe(vistos + 1);
+        const avisos = await prisma.notificacao.findMany({ where: { tipo: 'ENTREGA_DISPONIVEL', usuario: { email: 'alfa@cliente.test' } }, orderBy: { criadoEm: 'asc' } });
+        expect(avisos).toHaveLength(++vistos);
+        const fim = / — Simples Nacional \/ DAS 11\/2026 — .+$/;
+        for (const t of [avisos[vistos - 1].titulo, emails[vistos - 1]]) expect(t).toMatch(fim);
+        return { sino: avisos[vistos - 1].titulo.replace(fim, ''), email: emails[vistos - 1].replace(fim, '') };
+      };
+      await ana.post(`/api/interno/rotinas/${das.id}/status`, { para: 'EM_ANDAMENTO', justificativa: 'Teste do aviso com o tipo' });
+      await publicar('Extrato', { prontaParaEnvio: 'true' });
+      await publicar('Guia DAS', { vencimento: '2026-12-21' });
+      expect(await ultimo()).toEqual({ sino: 'Guia DAS e Extrato disponíveis', email: 'Documentos disponíveis' });
+      await publicar('Comprovante de declaração');
+      expect(await ultimo()).toEqual({ sino: 'Comprovante de declaração disponível', email: 'Declaração disponível' });
+      await publicar('Outro documento');
+      expect(await ultimo()).toEqual({ sino: 'Documento disponível', email: 'Outro disponível' });
+      await publicar('Guia DAS', { vencimento: '2026-12-22', titulo: 'DAS complementar' });
+      expect(await ultimo()).toEqual({ sino: 'Guia DAS disponível', email: 'Guia disponível' });
+
+      // Três ou mais no mesmo aviso: a guia e quantos vieram com ela
+      const prontas: string[] = [];
+      for (const nome of ['Recibo', 'Extrato', 'Guia ISS (DAM)']) {
+        await publicar(nome, { prontaParaEnvio: 'true', titulo: `${nome} para o lote`, vencimento: '2026-12-21' });
+        prontas.push((await prisma.entrega.findFirstOrThrow({ where: { titulo: `${nome} para o lote` } })).id);
+      }
+      expect((await ana.post('/api/interno/entregas/disponibilizar', { entregaIds: prontas })).status).toBe(200);
+      expect(await ultimo()).toEqual({ sino: 'Guia ISS (DAM) e mais 2 documentos disponíveis', email: 'Documentos disponíveis' });
+    } finally {
+      canais.splice(canais.indexOf(canal), 1);
+    }
   });
 
   it('os tipos do cadastro "Tipos de entrega" (D506) completam a lista, e o cliente lê o nome deles', async () => {

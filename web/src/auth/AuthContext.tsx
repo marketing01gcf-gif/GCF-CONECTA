@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, ErroApi, EVENTO_SESSAO_EXPIRADA } from '../lib/api';
+import { api, avisarFimDaSessao, ErroApi, EVENTO_SESSAO_EXPIRADA, marcarSessao } from '../lib/api';
 import type { Sessao } from '../lib/tipos';
 import { esquecerAvisosAoEntrar } from '../components/avisosAoEntrar';
 
@@ -34,11 +34,13 @@ export function ProvedorAuth({ children }: { children: ReactNode }) {
       // Com a sessão já aberta é só uma conferência: não conta como uso do portal (a sessão parada continua expirando)
       const passiva = !!qc.getQueryData(CHAVE_SESSAO);
       try {
-        return await api.get<Sessao>('/auth/me', { passiva });
+        const s = await api.get<Sessao>('/auth/me', { passiva });
+        if (!passiva) marcarSessao(true); // só ao entrar: a conferência no meio de uma saída não reabre
+        return s;
       } catch (e) {
         if (e instanceof ErroApi && e.status === 401) {
           // Expirou com a tela aberta: vai ao login com o aviso de sessão expirada, como nas outras consultas
-          if (qc.getQueryData(CHAVE_SESSAO)) window.dispatchEvent(new CustomEvent(EVENTO_SESSAO_EXPIRADA, { detail: e.codigo }));
+          avisarFimDaSessao(e.codigo);
           return null;
         }
         throw e;
@@ -77,6 +79,7 @@ export function ProvedorAuth({ children }: { children: ReactNode }) {
 
   const [destinoSaida, setDestinoSaida] = useState<string | null>(null);
   const sair = useCallback(async (destino?: string) => {
+    marcarSessao(false); // D551 — o que ainda estiver carregando vai voltar com 401, e isso não é sessão expirada
     await api.post('/auth/logout').catch(() => undefined);
     // Uma conferência da sessão ainda em andamento não pode trazer de volta a sessão encerrada
     await qc.cancelQueries({ queryKey: CHAVE_SESSAO });

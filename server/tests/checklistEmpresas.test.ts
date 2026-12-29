@@ -168,7 +168,7 @@ describe('Checklist por empresa', () => {
     expect(vistaDaAna.rotinas).toHaveLength(1);
     expect((await empresa(quem.supervisora, ids.lucro, '&todas=true')).rotinas).toHaveLength(2);
     expect(vistaDaAna.documentos).toMatchObject({ total: 2, faltam: [{ documento: 'Guia ICMS' }], faltamDeOutroResponsavel: 1 });
-    expect((await empresa(quem.supervisora, ids.lucro, '&todas=true')).documentos).toMatchObject({ faltam: expect.arrayContaining([expect.objectContaining({ documento: 'Guia ISS' })]), faltamDeOutroResponsavel: 0 });
+    expect((await empresa(quem.supervisora, ids.lucro, '&todas=true')).documentos).toMatchObject({ faltam: expect.arrayContaining([expect.objectContaining({ documento: 'Guia ISS (DAM)' })]), faltamDeOutroResponsavel: 0 });
   });
 
   it('D515 — a lista de Minhas atividades traz as empresas do mês e o que está atrasado em outros; com faixa, busca ou mês, só o recorte', async () => {

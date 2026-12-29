@@ -14,8 +14,8 @@ interface Linha {
   rotina: { codigo: string };
 }
 
-const ANTES = ['Guia ICMS', 'Guia PIS', 'Guia COFINS', 'Guia IRPJ', 'Guia CSLL', 'Guia', 'Outro documento'];
-const DEPOIS = ['Guia ICMS', 'Guia CBS', 'Guia IBS', 'Guia IRPJ', 'Guia CSLL', 'Guia', 'Outro documento'];
+const ANTES = ['Guia ICMS', 'Guia PIS', 'Guia COFINS', 'Guia IRPJ', 'Guia CSLL', 'Guia ISS (DAM)', 'Guia DIFAL (DARE)', 'Guia', 'Outro documento'];
+const DEPOIS = ['Guia ICMS', 'Guia CBS', 'Guia IBS', 'Guia IRPJ', 'Guia CSLL', 'Guia ISS (DAM)', 'Guia DIFAL (DARE)', 'Guia', 'Outro documento'];
 
 test.describe.serial('Tipos de entrega por mês', () => {
   const tipo = (janela: Locator) => janela.getByLabel('Tipo', { exact: true });

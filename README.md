@@ -16,7 +16,7 @@ O cliente **nunca** altera status internos. O portal **não** calcula impostos n
 6. calendário preventivo: data recomendada, preferência de recebimento da empresa e feriados;
 7. painéis e indicadores: visão geral da equipe (Fiscal × Administrador/Gestor), indicadores do processo e painel do cliente.
 
-Fora do escopo desta atualização: PWA, envio por WhatsApp, integração direta com o gestor/Domínio, parcelamentos detalhados (ver a recomendação no fim do `DECISOES.md`) e monitor de consistência fiscal (os dois aparecem no menu do Administrador como "Em breve", D144), ISS municipal com credenciais e rotinas de Lucro Presumido/Real.
+Fora do escopo desta atualização: PWA, envio por WhatsApp, integração direta com o gestor/Domínio, parcelamentos detalhados (ver a recomendação no fim do `DECISOES.md`) e monitor de consistência fiscal (os dois têm uma tela "Em breve", só pelo endereço e só para o Administrador, D144 e D607), ISS municipal com credenciais e rotinas de Lucro Presumido/Real.
 
 Depois vieram o Bloco 8 (identidade visual, responsividade, isolamento entre empresas, grupo dividido, guias da automação com conferência, e-mails de contato e alerta de empresa sem movimento) e o Bloco 9 (garantia antes da entrega: chave de e-mails, Saúde do sistema, backup, testes de falha, volume e roteiro de verificação).
 
@@ -63,7 +63,7 @@ O que cada bloco da atualização deixa pronto para ver nas telas (todos os dado
 | 5. Pagamentos | Rotina (equipe) e painel do cliente | Pagamento informado, comprovante a conferir, guia vencida sem pagamento, reenvio com juros |
 | 6. Calendário preventivo | Configurações → Feriados, Painel, Calendário, ficha da empresa | Preferências (Alfa: até o dia 10; Beta: 7 dias antes; Padaria: primeiro dia útil), feriados nacionais 2026–2027, DAS 10/2026 da Alfa vencendo em 20/11 (Consciência Negra) e "preferência não atendida" |
 | 7. Painéis e indicadores | Gestão do escritório, Minhas atividades (Fiscal), Indicadores, painel do cliente | Tudo acima alimenta os cartões; um envio avulso da Alfa (extrato da maquininha) aparece no painel do cliente e na fila da equipe |
-| 8.3 Reconciliação | Gestão do escritório › Ver mais (Administrador e Gestor) | Simples Nacional 11/2026: empresas esperadas divididas em aguardando documento, identificados e sem evidência; cada número abre o painel filtrado (D149–D152) |
+| 8.3 Reconciliação | Gestão do escritório › Ver mais (Gestor e Supervisor) | Simples Nacional 11/2026: empresas esperadas divididas em aguardando documento, identificados e sem evidência; cada número abre o painel filtrado (D149–D152) |
 | 8.6 Documentos novos | Painel do cliente, rotina, Central de documentos | A Parcelamento 11/2026 da Alfa disponibilizada e ainda não aberta: contador no cabeçalho, selo "Novo" e a seção "Disponibilizados pelo escritório" (D153–D154) |
 | 8.8 Guias da automação | Conferência › Guias para publicar | As guias do lote de demonstração (carteira do Bruno) "Aguardando conferência", invisíveis ao cliente até a conferência (D177–D184) |
 | 8.4 E-mails de contato | Acessos de clientes, ficha da Gama | Pedido do Nelson (`novo@cliente.local`) com "E-mail confere com o cadastro"; e-mails de contato da Alfa e da Gama (D185–D189) |
@@ -200,7 +200,7 @@ Testes de ponta a ponta (Playwright, `npm run e2e`): 20 roteiros e 111 cenários
 - **Avisos e e-mails** só para quem tem, na hora do envio, vínculo ativo com a empresa do evento e a permissão do perfil; um aviso por empresa, com o nome dela; e-mail só com o aviso e o link (que exige login), sem anexo. A lista e o sino do cliente mostram a empresa aberta.
 - **Trocar de empresa** limpa do cache da tela as consultas da anterior: nada dela reaparece na nova, nem enquanto carrega.
 - **Entrada de documentos.** A equipe não consegue publicar para a X um PDF com o CNPJ de outra empresa (publicação bloqueada, com os dois CNPJs ocultos na mensagem). O cliente vê a empresa em destaque, confirma "Enviar para <empresa> – CNPJ <oculto>?" e, se o PDF trouxer o CNPJ de outra empresa (ex.: nota de fornecedor), confirma de novo; nada é bloqueado. Tudo vai para a auditoria.
-- Gestor e Administrador veem todas as empresas, com o filtro "Responsável". O Administrador tem também "Somente minha carteira".
+- Gestor e Administrador veem todas as empresas, com o filtro "Responsável". O Supervisor tem também "Somente minha carteira".
 
 ## Carteira do Fiscal (D252–D256)
 
@@ -208,7 +208,7 @@ O **Fiscal vê e opera somente a própria carteira**, em todas as telas e na API
 - **Empresa** da carteira: o Fiscal responde por ela ou por alguma rotina dela. **Rotina** da carteira: ele responde por ela ou pela empresa dela. Responder por outra rotina da mesma empresa não abre a rotina do colega.
 - **Recurso de outra carteira → 404**, como no isolamento entre empresas: rotina, empresa e ficha, arquivo, guia e pagamento, pedido de documento, item da conferência, grupo e pedido do cliente. As ações em lote respondem "não encontrada", sem título nem empresa.
 - **Listas**: Painel, Minha carteira, Calendário, Análise de documentos, Empresas, Grupos, Visão geral, vencimentos, contagens e buscas só trazem a carteira. Pedir `responsavelId` ou `minhaCarteira=false` não muda nada para o Fiscal.
-- **Telas do Fiscal** sem "Todos os responsáveis"/"Responsável", sem "Minha carteira" e sem o selo "Fora da sua carteira". O Administrador continua com esses filtros; o Gestor, com o "Responsável" (D324).
+- **Telas do Fiscal** sem "Todos os responsáveis"/"Responsável", sem "Minha carteira" e sem o selo "Fora da sua carteira". O Supervisor continua com esses filtros; o Gestor, com o "Responsável" (D324). O Administrador não responde por carteira (D607).
 - **Conferência**: não é do Fiscal (D529). Quem publica as guias da automação e resolve os documentos não identificados é o Supervisor ou o Administrador.
 - A configuração "carteira.fiscalVisualizaTodas" saiu das Configurações (o registro antigo no banco é ignorado).
 
@@ -243,8 +243,8 @@ No cadastro e na edição da empresa, em "Documentos do cliente", vem **ligado**
 
 | | Administrador | Gestor | Supervisor do fiscal | Fiscal |
 |---|---|---|---|---|
-| Ver o escritório todo e a Gestão | sim | sim | sim | só a própria carteira |
-| Trabalhar nas rotinas (documentos, guias, conferência) | sim | não | sim, em todas as carteiras | sim, na própria carteira |
+| Ver o escritório todo e a Gestão | sim, pelo endereço (D607) | sim | sim | só a própria carteira |
+| Trabalhar nas rotinas (documentos, guias, conferência) | só em emergência, pela ficha da empresa (D607) | não | sim, em todas as carteiras | sim, na própria carteira |
 | Marcar as etapas da apuração (D501) | sim | não (vê) | sim, em todas as carteiras | sim, na própria carteira |
 | Desfazer a última etapa da apuração, com motivo (D502) | sim | não | sim | não |
 | Configurar as rotinas e os documentos exigidos de uma empresa | sim | não | sim | não |
@@ -258,12 +258,13 @@ No cadastro e na edição da empresa, em "Documentos do cliente", vem **ligado**
 
 - **A regra vale na tela (o botão some) e na API (403).** O teste `permissoesPerfis` lê todas as rotas do código e chama cada uma com cada perfil: rota nova entra sozinha na conferência.
 - **Pela URL**, uma tela de outro perfil mostra "Você não tem acesso a esta tela", com o caminho de volta.
+- **Menu do Administrador (D607):** só o cadastro e o que é técnico. Ele entra por Empresas: Empresas (com Grupos), Rotinas, Tipos de documento, Tipos de entrega, Competências, Importar, Usuários, Acessos de clientes, Auditoria, Configurações e Saúde do sistema. O dia a dia é do Fiscal e do Supervisor. Em emergência, a ficha da empresa tem "Abrir a janela do mês", só para ele, e as telas que saíram do menu abrem pelo endereço. Ele não aparece na lista de responsáveis nem recebe os avisos do escritório.
 - **As permissões** ficam em `server/src/modules/acesso/capacidades.ts`. O perfil novo não precisou de migration: o perfil é um texto validado no código.
-- Testes: `permissoesPerfis` (vitest) e um roteiro e2e por perfil, `66` a `69` (prints 457 a 468).
+- Testes: `permissoesPerfis` (vitest) e um roteiro e2e por perfil, `66` a `69` (prints 457 a 468); do menu do Administrador, `perfilAdministrador` (vitest) e o roteiro `100` (prints 611 a 615).
 
 ## Perfil do Gestor: só acompanhar (D319–D325, D335, D601)
 
-O **Gestor** acompanha a equipe e o escritório, **só para leitura**. Quem trabalha nas rotinas é o **Fiscal** e o **Supervisor**; o **Administrador** faz tudo.
+O **Gestor** acompanha a equipe e o escritório, **só para leitura**. Quem trabalha nas rotinas é o **Fiscal** e o **Supervisor**; o **Administrador** cuida do cadastro e do que é técnico (D607).
 
 | | Gestor |
 |---|---|
@@ -280,7 +281,7 @@ A tabela completa do que fica, do que sai e do que passou para o Administrador: 
 
 ## Telas enxutas da gestão (D296–D307)
 
-Vale para o **Gestor e o Administrador**; as telas de operação, só para o Administrador (D320). O Fiscal e o cliente continuam com as telas deles.
+Vale para o **Gestor e o Supervisor**; o Administrador abre estas telas só pelo endereço (D607). O Fiscal e o cliente continuam com as telas deles.
 - **Gestão do escritório:** 6 indicadores no topo, a lista do que está atrasado ou vence em até 3 dias, "Para resolver" ("Pendências da equipe", para o Gestor) e, em **"Ver mais"**, os quadros de acompanhamento.
 - **"Ver mais"** começa fechado e guarda no navegador o que ficou aberto. Também está na Rotina, na ficha da empresa, em Importar e em Indicadores.
 - **Filtros:** os principais ficam à vista e o resto em **"Mais filtros"**. Todos ficam na URL, inclusive a busca de Empresas e da Análise de documentos.
@@ -388,7 +389,7 @@ Correção dos críticos B-1, GN2, GN3, GN1 e E-21 da auditoria (`docs/AUDITORIA
 
 ## Um prazo só para o cliente (D351)
 
-- O prazo de envio que o cliente vê é o do **pedido** ("Prazo para o cliente", em "Pedir documento"); pedido sem prazo segue a data da rotina. Com vários documentos obrigatórios faltando, a rotina mostra o prazo mais próximo.
+- O prazo de envio que o cliente vê é o do **pedido** ("Prazo para o cliente", em "Pedir ao cliente"); pedido sem prazo segue a data da rotina. Com vários documentos obrigatórios faltando, a rotina mostra o prazo mais próximo.
 - A regra fica só em `server/src/modules/rotinas/prazoCliente.ts` e vale no Início, na rotina, em Documentos, em Meus envios, no calendário e no lembrete diário. Na API do cliente o campo é `prazoEnvio`.
 - **Testes:** `prazoCliente` (vitest); `e2e/59-prazo-cliente.spec.ts` (prints 427 a 429).
 
@@ -428,15 +429,15 @@ Correção dos críticos B-1, GN2, GN3, GN1 e E-21 da auditoria (`docs/AUDITORIA
 
 ## Linha do tempo da empresa no mês (D510 a D514, D540, D541 e D544)
 
-Uma só (D544), na janela da empresa. Os passos mudam conforme a tributação. O cliente não vê.
+Uma só (D544), na janela da empresa. Os passos mudam conforme a tributação e o tipo das rotinas do mês (D555): só com ISS, sem "Verificar DIFAL"; só com parcelamento, apenas o envio dos arquivos. O cliente não vê.
 
 - **"Feito"** marca o passo, com a data, a hora e quem fez. O primeiro também inicia a apuração (D540); com pedido obrigatório do cliente em aberto, mesmo depois da guia publicada, pede justificativa, uma vez por pedido (D547). Na apuração, escolhe-se onde foi feita (D513).
 - **Quem marca:** Fiscal da carteira, Supervisor e Administrador. **Quem desfaz:** Supervisor e Administrador, só o último passo feito e com motivo. A Gestora só vê.
 - **"Enviar arquivos do cliente para a plataforma"** confere o CNPJ e o mês dos PDFs de todas as rotinas da empresa no mês. Se não bate, a tela diz o motivo de cada arquivo. Quando o sistema não consegue ler, o Supervisor e o Administrador concluem com justificativa (D541).
 - **"Finalizado"** aparece sozinho: todos os passos que se aplicam feitos e as guias publicadas. Volta se um passo for desfeito.
-- **Progresso por rotina ("3 de 5")** no Painel e em Minhas atividades (gaveta "Apurações em andamento"): anda sozinho com os passos da empresa. No Painel, o filtro "Etapa da apuração" (`?etapaApuracao=`).
+- **Progresso por rotina ("3 de 5"; no ISS, de 4; no Parcelamento, de 1)** no Painel e em Minhas atividades (gaveta "Apurações em andamento"): anda sozinho com os passos da empresa. No Painel, o filtro "Etapa da apuração" (`?etapaApuracao=`).
 - **No código:** `shared/checklistEmpresa.ts` (passos e regras), `server/src/modules/visaoGeral/checklistEmpresas.service.ts` (marcar e desfazer), `server/src/modules/rotinas/apuracao.service.ts` (início e conferência), `server/src/modules/lotes/leituraDocumento.ts` (leitura do PDF) e `web/src/components/checklistEmpresas.tsx`.
-- **Testes:** `linhaDoTempoApuracao` e `checklistEmpresas` (vitest); `e2e/70`, `e2e/75` e `e2e/94`.
+- **Testes:** `linhaDoTempoApuracao` e `checklistEmpresas` (vitest); `e2e/70`, `e2e/75`, `e2e/94` e `e2e/99`.
 
 ## Janela da empresa: o trabalho da equipe (D519, D532, D546 e D549)
 
@@ -449,7 +450,7 @@ A equipe toda faz tudo numa janela, com quatro abas: **Linha do tempo**, **Docum
 
 Ao publicar uma entrega, o campo "Tipo" oferece só o que vale para a tributação da empresa, e o cliente lê esse nome ("Guia DAS", "Extrato") na guia.
 
-- **Cadastro:** Cadastros › Tipos de entrega, só do Administrador (D533). Cada tipo diz em quais tributações aparece se é guia de pagamento e, quando preciso, em que meses vale (D537: PIS e COFINS até 12/2026; CBS e IBS de 01/2027 em diante). Nada é apagado, só inativado.
+- **Cadastro:** Cadastros › Tipos de entrega, só do Administrador (D533). Cada tipo diz em quais tributações aparece se é guia de pagamento e, quando preciso, em que meses vale (D537: PIS e COFINS até 12/2026; CBS e IBS de 01/2027 em diante). O ISS, o DIFAL e o DAS do MEI têm nome próprio (D553): "Guia ISS (DAM)", "Guia DIFAL (DARE)" e "DAS-MEI". Nada é apagado, só inativado.
 - **Rotina de Parcelamento:** usa a lista própria (SEFAZ, PGFN, Simplificado, Simples Nacional, ISS e RELP, mais o extrato e o termo), em qualquer tributação.
 - **O tipo já vem marcado** quando o nome da rotina diz qual é. No parcelamento sem essa pista, o fiscal escolhe antes de enviar.
 - **Entregas já feitas não mudam:** cada uma guarda o nome que o tipo tinha no dia, e as anteriores continuam com o tipo antigo ("Guia", "Recibo").
@@ -477,7 +478,7 @@ Conforme a tributação, a empresa já nasce com as rotinas dela, e cada apuraç
 
 ## Minhas atividades com o Painel dentro (D515)
 
-O Fiscal e o Supervisor têm uma tela só: os contadores de prazo, uma linha de filtros (a situação leva os totais), a lista de empresas com o checklist e a publicação de várias guias. O Painel separado continua para a Gestora e o Administrador; para os outros dois perfis, o endereço dele abre Minhas atividades com os mesmos filtros.
+O Fiscal e o Supervisor têm uma tela só: os contadores de prazo, uma linha de filtros (a situação leva os totais), a lista de empresas com o checklist e a publicação de várias guias. O Painel separado continua para a Gestora, por dentro da Gestão, e para o Administrador, pelo endereço (D607); para os outros dois perfis, o endereço dele abre Minhas atividades com os mesmos filtros.
 
 - **Código:** `web/src/pages/interno/Painel.tsx` (com `atividades`), usado em `MinhaCarteira.tsx`; `comUrgentes` em `painel.service.ts`.
 - **Testes:** `checklistEmpresas` (vitest); `e2e/76-atividades-e-painel-juntos.spec.ts` (prints 499 a 503). Resumo do alto (D516): `resumoAtividades.tsx`, `e2e/77-resumo-atividades.spec.ts` (prints 504 a 506).
