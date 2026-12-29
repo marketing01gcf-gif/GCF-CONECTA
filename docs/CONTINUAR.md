@@ -21,11 +21,11 @@ Atualizado em 18/12/2026 (críticos da auditoria corrigidos, D345–D357; "Docum
 | 5 | `fiscal/etapas-por-tipo-de-rotina` | Item 16: ISS sem "Verificar DIFAL" e Parcelamento só com o envio dos arquivos (D555) |
 | 6 | `gestao/aviso-empresa-sem-fiscal` | Empresa sem fiscal: o que o cliente envia avisa o Supervisor no sininho (D556) |
 
-**Pronto e só neste PC, à espera do teste do T.I.:** `gestao/menu-do-administrador` (D607), em cima do ramo 6; entra por último. O menu do Administrador fica com o cadastro e o que é técnico, ele entra por Empresas, e a ficha da empresa ganha "Abrir a janela do mês", para emergência. Sem migration, e nada muda para o cliente, o Fiscal, o Supervisor e o Gestor. Para enviar: o "ok" dele, a conferência de sempre e `git push origin gestao/menu-do-administrador`.
+**No GitHub, com o "ok" do T.I. em 29/12, à espera de ele juntar depois dos seis (7º):** `gestao/menu-do-administrador` (D607), em cima do ramo 6. O menu do Administrador fica com o cadastro e o que é técnico, ele entra por Empresas, e a ficha da empresa ganha "Abrir a janela do mês", para emergência. Sem migration, e nada muda para o cliente, o Fiscal, o Supervisor e o Gestor.
 
 **Testes da D607 (29/12):** tipos, contraste e 699 testes do servidor sem falha. Na bateria completa do navegador, 480 de 482 cenários passaram. O 48 esperava a barra antiga do Administrador: corrigido. O 64 falha também na `main` e é do parceiro. Prints novos: 611 a 615.
 
-**Pronto e só neste PC, à espera do mesmo teste do T.I.:** `fiscal/justificativas-prontas` (item 13, D557), em cima do ramo do menu do Administrador; entra depois dele. Sem migration, e nenhuma tela do cliente mudou. As frases de cada janela, menos as do pedido do cliente em aberto, foram sugeridas na programação: o T.I. revisa. Mudar uma frase é mexer só em `shared/motivos.ts`.
+**No GitHub, com o mesmo "ok", o último a juntar (8º):** `fiscal/justificativas-prontas` (item 13, D557), em cima do ramo do menu do Administrador. Sem migration, e nenhuma tela do cliente mudou. As frases de cada janela, menos as do pedido do cliente em aberto, foram sugeridas na programação: o T.I. revisa. Mudar uma frase é mexer só em `shared/motivos.ts`.
 
 **Testes da D557 (29/12):** tipos, contraste, 701 testes do servidor e pacote de publicação sem falha. No navegador rodaram os 21 roteiros que passam por uma janela com motivo ou pelo menu do Administrador, e todos passaram; três só na repetição (o 91 escrevia no campo antigo e foi corrigido; o 03 e o 13 dependem do 01, que tinha rodado em outra cópia). A bateria completa não foi repetida depois deste item: rodar antes do próximo lote. Prints novos: 616 a 619.
 
