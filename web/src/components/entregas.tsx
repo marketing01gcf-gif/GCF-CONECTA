@@ -39,11 +39,14 @@ function ListaIgnoradas({ r }: { r: ResultadoDisponibilizacao }) {
 export function ModalDisponibilizarLote({
   rotinaIds,
   documentos,
+  aoRevisar,
   aoFechar,
   aoConcluir,
 }: {
   rotinaIds: string[];
   documentos?: { id: string; titulo: string; sugestaoPendente: boolean }[];
+  /** D558 — abre a revisão de um dos documentos da lista (tipo, valor e vencimento), para quem opera a Conferência */
+  aoRevisar?: (id: string) => void;
   aoFechar: () => void;
   aoConcluir: () => void;
 }) {
@@ -91,9 +94,16 @@ export function ModalDisponibilizarLote({
             {documentos ? (
               <div className="text-sm text-texto">
                 <p>{documentos.length > 1 ? 'O cliente passa a ver estes documentos e recebe um aviso só:' : 'O cliente passa a ver este documento e recebe um aviso:'}</p>
-                <ul className="mt-1 list-disc pl-5">
+                <ul className="mt-1 divide-y divide-borda" data-testid="documentos-a-publicar">
                   {documentos.map((d) => (
-                    <li key={d.id}>{d.titulo}</li>
+                    <li key={d.id} className="flex min-h-11 items-center justify-between gap-3 py-1">
+                      <span className="min-w-0 [overflow-wrap:anywhere]">{d.titulo}</span>
+                      {aoRevisar && (
+                        <Botao tamanho="sm" variante="secundario" className="min-h-11 shrink-0 sm:min-h-8" onClick={() => aoRevisar(d.id)} aria-label={`Revisar: ${d.titulo}`}>
+                          Revisar
+                        </Botao>
+                      )}
+                    </li>
                   ))}
                 </ul>
               </div>

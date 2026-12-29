@@ -95,9 +95,12 @@ test.describe.serial('Tipos de entrega por mês', () => {
     // Aguardando o cliente, a guia não sai: a revisão só aparece com a apuração iniciada
     const inicio = await page.request.post(`/api/interno/rotinas/${id}/status`, { headers: { 'x-csrf-token': csrfToken }, data: { para: 'EM_ANDAMENTO', justificativa: 'Roteiro 92: apuração feita fora do portal.' } });
     expect(inicio.status(), await inicio.text()).toBe(200);
-    const entrega = (await rotinaNaJanela(page, id)).getByTestId('documento-anexado').filter({ hasText: 'IBS 01/2027 (roteiro 92)' });
+    const rotina = await rotinaNaJanela(page, id);
+    const entrega = rotina.getByTestId('documento-anexado').filter({ hasText: 'IBS 01/2027 (roteiro 92)' });
     await expect(entrega).toContainText('(Guia IBS)');
-    await entrega.getByRole('button', { name: /^Revisar e publicar/ }).click();
+    // D558 — um documento pronto: o botão de publicar da rotina já abre a revisão
+    await expect(rotina.getByTestId('publicar-prontas')).toHaveText('Publicar o documento pronto');
+    await rotina.getByTestId('publicar-prontas').click();
     const revisao = page.getByRole('dialog', { name: 'Revisar e publicar' });
     await expect(tipo(revisao).locator('option:checked')).toHaveText('Guia IBS');
     expect(await opcoes(revisao)).toEqual(DEPOIS);
