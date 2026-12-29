@@ -33,15 +33,17 @@ Antes de começar, leia:
 9. **Na dúvida, escolher a opção mais segura** e registrar em `DECISOES.md`.
 10. E-mails e dados pessoais de quem trabalha no projeto são privados: não vão para serviços externos.
 11. **Este repositório é público.** Commit, pull request, issue e print ficam visíveis para qualquer pessoa, e o histórico guarda mesmo depois de apagar. Conferir o `git diff` antes de cada envio e usar no git o e-mail anônimo do GitHub.
-12. **Um item por vez, na `main`, sempre com pull antes e push depois** (seção "GitHub"). Nunca usar `git push --force`.
+12. **Um ramo por item, com pull request; nunca direto na `main`** (seção "GitHub"). Nunca usar `git push --force`.
 
-## GitHub (regra do T.I., 18/12/2026; vale para sempre)
+## GitHub (regra do T.I., corrigida em 29/12/2026)
 
 O repositório oficial é `https://github.com/marketing01gcf-gif/GCF-CONECTA`, usado pelo T.I. e pela equipe.
 
 - **Conferir o endereço:** `git remote -v` tem de mostrar esse `origin`.
-- **Antes de começar cada tarefa:** `git pull --rebase origin main`.
-- **Depois de cada commit pronto e testado:** `git push origin main`. Se o push for recusado porque alguém subiu antes, `git pull --rebase origin main`, rodar de novo os testes afetados e tentar outra vez.
+- **Antes de começar cada item:** `git fetch origin` e um ramo novo a partir da `main` atualizada, com a área no nome: `git switch --no-track -c fiscal/assunto origin/main`.
+- **Item pronto e testado:** `git push origin <ramo>` e um pull request para a `main`, com um resumo em português simples.
+- **A `main` só muda por pull request.** Nunca `git push origin main`. Quem juntar avisa o outro.
+- **Se a `main` andou enquanto o ramo estava aberto:** `git merge origin/main` no ramo e rodar de novo os testes afetados.
 - **Nunca** `git push --force`.
 - **Nunca subir** `.env`, `*.db`, `storage*`, `backups-*`, `pacote/`, prints, `.vscode/`, `amostras-das/` nem `referencia-layout/`. Na dúvida, conferir o `.gitignore`.
 - **Conflito com o código de outra pessoa:** não escolher sozinho. Parar e explicar em português simples.
