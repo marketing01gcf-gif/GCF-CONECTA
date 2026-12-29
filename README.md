@@ -308,10 +308,10 @@ No calendário do cliente há só o mês: o dia com algo fica preenchido e abre 
 Painel, Gestão, Minhas atividades e Empresas usam o mesmo componente (`web/src/components/listaEmpresas.tsx`).
 - **Colunas:** Empresa (número, nome, CNPJ · regime e grupo), Situação, Responsável e Próximo vencimento. O Fiscal não vê a coluna Responsável no Painel nem em Minhas atividades.
 - **Situação** em etiquetas com ícone e número: "2 atrasadas", "1 do cliente", "N no prazo" ou "Tudo concluído".
-- **Ordem:** o mais urgente primeiro. Com "Agrupar por grupo", os grupos seguem o número, e a urgência vale dentro de cada um. Em "Ordenar por" dá para voltar à ordem por nome.
+- **Ordem (D550):** para quem vê todas as empresas, a do número (2 antes de 10); com "Agrupar por grupo", os grupos também seguem o número (G2 antes de G10), e "Sem grupo" fica no fim. Para o Fiscal, a mais urgente primeiro. Em "Ordenar por" dá para trocar entre número, urgência e nome.
 - **A seta**, ou um toque na linha, abre as rotinas: Rotina, Prazo interno, Vencimento e Status.
 - **No celular**, cada empresa é um cartão empilhado.
-- **No código:** a regra da urgência está em `shared/urgencia.ts`; a ordenação e a paginação são do servidor (`ordenar=urgencia`). Testes: `server/tests/painelVencimentos.test.ts` e `e2e/44-lista-empresas.spec.ts`.
+- **No código:** a ordem do número está em `shared/ordem.ts`, e a da urgência, em `shared/urgencia.ts`; a ordenação e a paginação são do servidor (`ordenar=numero|urgencia|empresa`). Testes: `server/tests/ordemEmpresas.test.ts`, `server/tests/painelVencimentos.test.ts`, `e2e/44-lista-empresas.spec.ts` e `e2e/98-ordem-das-empresas.spec.ts`.
 
 ## Celular da gestora, como um aplicativo (D336–D338)
 

@@ -9,6 +9,7 @@ import {
   type CategoriaReconciliacao,
   type FiltroReconciliacao,
   type StatusPagamento,
+  nomeComNumero,
 } from '@shared/dominio';
 import { TODAS_COMPETENCIAS } from '@shared/competencia';
 import { DIAS_PRAZO_COMPROVANTE } from '@shared/guias';
@@ -72,7 +73,7 @@ interface Resposta {
     cargaPorFiscal: { usuario: { id: string; nome: string; perfil: string | null } | null; empresas: number; rotinas: number; pendentes: number; atrasadas: number; etapaDocumentoPronto: number }[];
     gruposDivididos: { id: string; nome: string; numero: number | null; empresas: number; responsaveis: { id: string | null; nome: string; empresas: number }[]; excecoes: number }[];
     /** 8.11 — empresas sem movimento há N+ competências seguidas (só equipe) */
-    semMovimento?: { meses: number; total: number; empresas: { id: string; razaoSocial: string; responsavel: string | null; meses: number; desde: string; ate: string }[] };
+    semMovimento?: { meses: number; total: number; empresas: { id: string; numero: string | null; razaoSocial: string; responsavel: string | null; meses: number; desde: string; ate: string }[] };
   };
 }
 
@@ -429,7 +430,7 @@ function VerMais({ g, o, rotinaReconciliacao, definir, competencias, responsavel
               <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3" data-testid="empresa-sem-movimento">
                 <div className="min-w-0">
                   <Link to={`/interno/empresas/${e.id}`} className="font-medium text-texto hover:text-destaque-hover">
-                    {e.razaoSocial}
+                    {nomeComNumero(e)}
                   </Link>
                   <p className="text-xs text-texto-secundario">
                     {rotuloAAAAMM(e.desde)} a {rotuloAAAAMM(e.ate)}
@@ -501,7 +502,7 @@ interface RespostaReconciliacao {
   classificadas: number;
   fecha: boolean;
   naoClassificadas: {
-    empresa: { id: string; razaoSocial: string; cnpj: string };
+    empresa: { id: string; numero: string | null; razaoSocial: string; cnpj: string };
     rotinas: { id: string; nome: string; status: string; evidencia: string; responsavel: string | null; motivo: string }[];
   }[];
 }
@@ -581,7 +582,7 @@ function Reconciliacao({ competencia, rotina, responsavelId, definir }: { compet
                   {data.naoClassificadas.map((e) => (
                     <li key={e.empresa.id} className="px-4 py-3" data-testid="nao-classificada">
                       <p className="font-medium text-texto">
-                        {e.empresa.razaoSocial} <span className="dado-empresa">{formatarCnpj(e.empresa.cnpj)}</span>
+                        {nomeComNumero(e.empresa)} <span className="dado-empresa">{formatarCnpj(e.empresa.cnpj)}</span>
                       </p>
                       {e.rotinas.map((r) => (
                         <p key={r.id} className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-texto-secundario">

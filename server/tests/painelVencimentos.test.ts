@@ -159,8 +159,8 @@ describe('Painel agrupado por empresa e faixa de vencimento', () => {
     await prisma.empresa.update({ where: { id: ids.beta }, data: { razaoSocial: 'Beta Ltda' } });
   });
 
-  it('a lista de vencimentos segue a mesma ordem', async () => {
-    expect(nomes((await gestor.get('/api/interno/vencimentos')).body.itens)).toEqual(['Gama Ltda', 'Alfa Ltda', 'Beta Ltda']);
+  it('a lista de vencimentos segue o número da empresa e, sem número, o nome (D550)', async () => {
+    expect(nomes((await gestor.get('/api/interno/vencimentos')).body.itens)).toEqual(['Alfa Ltda', 'Beta Ltda', 'Gama Ltda']);
   });
 
   it('Empresas: ordem de urgência e a situação de cada empresa (só quando a tela pede)', async () => {

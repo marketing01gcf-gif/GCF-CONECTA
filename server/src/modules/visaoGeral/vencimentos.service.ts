@@ -4,6 +4,7 @@ import { hoje } from '../../lib/datas';
 import { DIAS_PROXIMOS, FAIXAS_VENCIMENTO, filtroDaFaixa, filtrosFaixas, type FaixaVencimento } from '../rotinas/atraso';
 import { filtroCarteiraRotina, linhaPainel, paginarPorEmpresa } from '../rotinas/painel.service';
 import { filtroResponsavelRotina } from '../acesso/acesso.service';
+import { ordemPadraoDasEmpresas } from '../../../../shared/ordem';
 import { calendariosPara } from '../preventivo/preventivo.service';
 import { empresasComAlerta } from '../movimento/semMovimento.service';
 
@@ -29,8 +30,8 @@ export async function vencimentos(
   const [atrasadas, vencemHoje, proximos] = await Promise.all(FAIXAS_VENCIMENTO.map((k) => prisma.rotinaCompetencia.count({ where: { AND: [doEscopo, faixas[k]] } })));
   // Lista: a faixa escolhida, ou as três juntas
   const where: Prisma.RotinaCompetenciaWhereInput = { AND: [doEscopo, filtroDaFaixa(f.faixa ?? 'TODAS', dataHoje)] };
-  // D328 — primeiro o mais urgente, como no Painel e em Empresas
-  const pagina = await paginarPorEmpresa(where, f.pagina, f.porPagina, 'urgencia');
+  // A mesma ordem de partida do Painel e de Empresas (D550)
+  const pagina = await paginarPorEmpresa(where, f.pagina, f.porPagina, ordemPadraoDasEmpresas(escopo === 'escritorio'));
   const calendario = await calendariosPara(pagina.itens.map((r) => r.vencimentoFiscal));
   const semMovimento = await empresasComAlerta();
   return {

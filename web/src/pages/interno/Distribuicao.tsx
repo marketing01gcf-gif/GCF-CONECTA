@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronDown, Users2 } from 'lucide-react';
 import type { EmpresaDaDistribuicao, RespostaDistribuicao } from '@shared/distribuicao';
 import { numeroDoGrupoNaBusca, siglaGrupo } from '@shared/grupo';
+import { compararEmpresas, compararGrupos } from '@shared/ordem';
 import { SiglaGrupo } from '../../components/grupo';
 import { ModalConflitoResponsabilidade, corpoResolucao, extrairConflito, type DadosConflito, type ResolucaoConflito } from '../../components/responsabilidade';
 import { Botao, CabecalhoPagina, CampoSelect, Carregando, cx, EstadoErro, EstadoVazio, useToast } from '../../components/ui';
@@ -59,10 +60,8 @@ export function Distribuicao() {
       bloco.empresas.push(e);
       m.set(chave, bloco);
     }
-    // Os grupos primeiro, na ordem do número; depois as empresas sem grupo, pelo nome
-    return [...m.values()].sort((a, b) =>
-      a.grupo && b.grupo ? (a.grupo.numero ?? Infinity) - (b.grupo.numero ?? Infinity) || a.grupo.nome.localeCompare(b.grupo.nome, 'pt-BR') : Number(!a.grupo) - Number(!b.grupo) || a.empresas[0].razaoSocial.localeCompare(b.empresas[0].razaoSocial, 'pt-BR'),
-    );
+    // D550 — os grupos primeiro e depois as empresas sem grupo, sempre na ordem do número
+    return [...m.values()].sort((a, b) => (a.grupo && b.grupo ? compararGrupos(a.grupo, b.grupo) : Number(!a.grupo) - Number(!b.grupo) || compararEmpresas(a.empresas[0], b.empresas[0])));
   }, [data, grupos, busca, mostrar]);
 
   const marcar = (ids: string[], sim: boolean) =>

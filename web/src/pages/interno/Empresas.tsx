@@ -9,6 +9,7 @@ import { cnpjValido, formatarCnpj, formatarTelefone, mascararCnpj, mascararTelef
 import { useAtraso } from '../../lib/useAtraso';
 import { MENSAGEM_TELEFONE, normalizarTelefone, telefoneValido } from '@shared/telefone';
 import { grupoPorExtenso, MENSAGEM_NUMERO_GRUPO, siglaGrupo } from '@shared/grupo';
+import { ordemPadraoDasEmpresas } from '@shared/ordem';
 import { MENSAGEM_NUMERO_EMPRESA, PREFERENCIAS_ENTREGA, REGEX_NUMERO_EMPRESA, REGIMES, ROTULO_PREFERENCIA_ENTREGA, ROTULO_REGIME, UFS, normalizarNumeroEmpresa, type PreferenciaEntrega, type Regime } from '@shared/dominio';
 import type { Paginado } from '../../lib/tipos';
 import type { LinhaPainel } from '../../lib/tiposRotinas';
@@ -96,6 +97,9 @@ export function regimeDaUrl(valor: string | null): Regime | '' {
   return valor && (REGIMES as readonly string[]).includes(valor) ? (valor as Regime) : '';
 }
 
+const ORDENS = { numero: 'número da empresa', urgencia: 'mais urgente primeiro', empresa: 'nome da empresa' } as const;
+const ehOrdem = (v: string | null): v is keyof typeof ORDENS => !!v && v in ORDENS;
+
 export function Empresas() {
   const { tem } = useAuth();
   const veTudo = tem('carteira.visualizarTudo');
@@ -120,8 +124,11 @@ export function Empresas() {
   const [agrupar, setAgrupar] = useState(() => localStorage.getItem(CHAVE_AGRUPAR) !== 'nao');
   // D313 — a consulta espera a pessoa parar de digitar
   const buscaFeita = useAtraso(busca);
-  // D328 — sem escolha, o mais urgente primeiro; ?ordenar=empresa segue a razão social
-  const ordenar = sp.get('ordenar') === 'empresa' ? 'empresa' : 'urgencia';
+  // D550 — sem escolha, quem vê todas as empresas segue o número; o Fiscal, o mais urgente (D328)
+  const ordemPadrao = ordemPadraoDasEmpresas(veTudo);
+  const ordenarUrl = sp.get('ordenar');
+  const ordenar = ehOrdem(ordenarUrl) ? ordenarUrl : ordemPadrao;
+  const naUrl = (ordem: string) => (ordem === ordemPadrao ? '' : ordem);
   const f = { busca: buscaFeita, regime, ativa, grupo, responsavelId, minhaCarteira, agrupar, ordenar };
   const [pagina, setPagina] = useState(1);
   const [nova, setNova] = useState(false);
@@ -250,7 +257,7 @@ export function Empresas() {
   const folha = (
     <FiltrosEmFolha
       valores={valoresDaFolha}
-      vazio={{ grupo: '', regime: '', responsavelId: '', ativa: 'true', ordenar: 'urgencia', minhaCarteira: '', agrupar: valoresDaFolha.agrupar }}
+      vazio={{ grupo: '', regime: '', responsavelId: '', ativa: 'true', ordenar: ordemPadrao, minhaCarteira: '', agrupar: valoresDaFolha.agrupar }}
       ativos={filtrosEmUso.filter((x) => x.chave !== 'busca').length}
       aoAplicar={(v) => {
         if ((v.agrupar === 'sim') !== agrupar) mudarAgrupar(v.agrupar === 'sim');
@@ -260,7 +267,7 @@ export function Empresas() {
           regime: v.regime,
           responsavelId: v.responsavelId,
           ativa: v.ativa === 'true' ? '' : v.ativa,
-          ordenar: v.ordenar === 'empresa' ? 'empresa' : '',
+          ordenar: naUrl(v.ordenar),
           minhaCarteira: v.minhaCarteira,
         });
       }}
@@ -304,8 +311,11 @@ export function Empresas() {
           </ItemDaFolha>
           <ItemDaFolha rotulo="Ordenar por">
             <select className="campo-input" value={v.ordenar} onChange={(e) => mudar({ ordenar: e.target.value })}>
-              <option value="urgencia">Mais urgente primeiro</option>
-              <option value="empresa">Nome da empresa</option>
+              {Object.entries(ORDENS).map(([valor, nome]) => (
+                <option key={valor} value={valor}>
+                  {nome[0].toUpperCase() + nome.slice(1)}
+                </option>
+              ))}
             </select>
           </ItemDaFolha>
           <div className="flex flex-col border-t border-borda pt-1">
@@ -386,9 +396,12 @@ export function Empresas() {
             <option value="false">Empresas inativas</option>
             <option value="todas">Ativas e inativas</option>
           </CampoSelect>
-          <CampoSelect aria-label="Ordenar por" value={ordenar} onChange={(e) => definir({ ordenar: e.target.value === 'empresa' ? 'empresa' : '' })}>
-            <option value="urgencia">Ordem: mais urgente primeiro</option>
-            <option value="empresa">Ordem: nome da empresa</option>
+          <CampoSelect aria-label="Ordenar por" value={ordenar} onChange={(e) => definir({ ordenar: naUrl(e.target.value) })}>
+            {Object.entries(ORDENS).map(([valor, nome]) => (
+              <option key={valor} value={valor}>
+                Ordem: {nome}
+              </option>
+            ))}
           </CampoSelect>
         </div>
         {/* D252/D324: o Fiscal já vê só a carteira dele, e o Gestor não tem carteira; o filtro é do Administrador */}

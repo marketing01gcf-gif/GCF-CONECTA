@@ -12,6 +12,7 @@ import {
   type CategoriaReconciliacao,
   type FiltroReconciliacao,
 } from '../../../../shared/dominio';
+import { compararEmpresas } from '../../../../shared/ordem';
 import { filtroResponsavelRotina } from '../acesso/acesso.service';
 import { competenciaMaisRecente } from '../rotinas/competencias.service';
 
@@ -43,14 +44,14 @@ async function rotinasClassificadas(competenciaId: string, tipoRotinaId: string,
       empresaId: true,
       status: true,
       evidencia: true,
-      empresa: { select: { id: true, razaoSocial: true, cnpj: true } },
+      empresa: { select: { id: true, numero: true, razaoSocial: true, cnpj: true } },
       tipoRotina: { select: { nome: true } },
       rotinaEmpresa: { select: { descricao: true } },
       responsavel: { select: { nome: true } },
       _count: { select: { solicitacoes: { where: DOCUMENTO_CLIENTE_PENDENTE } } },
     },
-    orderBy: [{ empresa: { razaoSocial: 'asc' } }],
   });
+  rotinas.sort((a, b) => compararEmpresas(a.empresa, b.empresa));
   return rotinas.map((r) => {
     const dados = { status: r.status, evidencia: r.evidencia, documentosPendentes: r._count.solicitacoes };
     return { ...r, dados, categoria: classificarRotinaReconciliacao(dados) };

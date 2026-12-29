@@ -5,6 +5,7 @@ import { ArrowLeft, Pencil, UserCog } from 'lucide-react';
 import { api, mensagemErro } from '../../lib/api';
 import { useAuth } from '../../auth/AuthContext';
 import { formatarCnpj, formatarData } from '../../lib/formato';
+import { nomeComNumero } from '@shared/dominio';
 import { MENSAGEM_NUMERO_GRUPO, grupoPorExtenso } from '@shared/grupo';
 import { Alerta, Badge, Botao, CabecalhoPagina, Campo, CampoSelect, Cartao, Carregando, Checkbox, EstadoErro, Modal, TabelaResponsiva, useToast } from '../../components/ui';
 import {
@@ -28,6 +29,7 @@ interface FichaGrupo {
   responsaveis: { id: string | null; nome: string; empresas: number }[];
   empresas: {
     id: string;
+    numero: string | null;
     razaoSocial: string;
     cnpj: string;
     ativa: boolean;
@@ -98,7 +100,7 @@ export function GrupoFicha() {
                     <tr key={e.id}>
                       <td>
                         <Link to={`/interno/empresas/${e.id}`} className="link link-do-cartao">
-                          {e.razaoSocial}
+                          {nomeComNumero(e)}
                         </Link>
                         {!e.ativa && <Badge className="ml-1">Inativa</Badge>}
                       </td>

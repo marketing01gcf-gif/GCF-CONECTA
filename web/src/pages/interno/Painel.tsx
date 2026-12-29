@@ -7,6 +7,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { DESCRICAO_RECONCILIACAO, FILTROS_RECONCILIACAO, REGIMES, ROTULO_RECONCILIACAO, ROTULO_REGIME, ROTULO_STATUS_ROTINA, type FiltroReconciliacao, type Regime, type StatusRotina } from '@shared/dominio';
 import { TODAS_COMPETENCIAS } from '@shared/competencia';
 import { DIAS_PRAZO_COMPROVANTE } from '@shared/guias';
+import { ordemPadraoDasEmpresas } from '@shared/ordem';
 import { ETAPAS_APURACAO, ROTULO_FILTRO_ETAPA_APURACAO, type FiltroEtapaApuracao } from '@shared/apuracao';
 import type { LinhaPainel, TipoRotina } from '../../lib/tiposRotinas';
 import { useCompetencias, chave } from '../../lib/competencias';
@@ -41,6 +42,14 @@ interface RespostaPainel {
 const CHAVE_AGRUPAR = 'gcf:painel:agrupar';
 /** D266 — painel de filtros aberto ou fechado (começa fechado) */
 const CHAVE_FILTROS = 'gcf:painel:filtros';
+
+const ORDENS = [
+  ['numero', 'Número da empresa'],
+  ['urgencia', 'Mais urgente'],
+  ['empresa', 'Nome da empresa'],
+  ['prazo', 'Prazo interno'],
+  ['vencimento', 'Vencimento'],
+] as const;
 
 /** D337 / D341 — o que fica na folha de filtros do celular da equipe (a busca e os cartões de situação ficam na tela) */
 const NA_FOLHA = ['responsavelId', 'tipoRotinaId', 'regime', 'etapaApuracao', 'atrasadas', 'minhaCarteira', 'documentoNaoLocalizado', 'proximasDaRecomendada', 'naoLidasCliente', 'comprovanteAtrasado', 'semMovimento', 'prazoDias', 'ordenar'] as const;
@@ -153,6 +162,8 @@ export function Painel({ atividades = false, aposResumo }: { atividades?: boolea
   // Administrador e Gestor veem tudo; só o Administrador pode restringir à carteira dele (o Gestor não tem carteira, D324).
   const veTudo = tem('carteira.visualizarTudo');
   const temCarteira = veTudo && tem('rotina.alterarStatus');
+  // D550 — sem escolha, quem vê todas as empresas segue o número; o Fiscal, o mais urgente (D328)
+  const ordemPadrao = ordemPadraoDasEmpresas(veTudo);
   const minhaCarteira = temCarteira && f.minhaCarteira === 'true';
   const competencias = useCompetencias();
   const porResponsavel = useEmpresasPorResponsavel('true', veTudo);
@@ -188,8 +199,7 @@ export function Painel({ atividades = false, aposResumo }: { atividades?: boolea
     // Minhas atividades espera saber o mês do checklist, para a lista não chegar pela metade e mudar de lugar
     enabled: !atividades || !consultaChecklist.isLoading,
     queryKey: ['interno', 'painel', f, minhaCarteira, pagina, agrupar, porPagina, comUrgentes, competenciaDaLista],
-    // D328 — sem escolha, o mais urgente vem primeiro
-    queryFn: () => api.get<RespostaPainel>(`/interno/painel${qs({ ...f, competencia: competenciaDaLista, comUrgentes: comUrgentes ? 'true' : '', ordenar: f.ordenar || 'urgencia', minhaCarteira: minhaCarteira ? 'true' : '', agrupar: agrupar ? 'true' : '', pagina, porPagina })}`),
+    queryFn: () => api.get<RespostaPainel>(`/interno/painel${qs({ ...f, competencia: competenciaDaLista, comUrgentes: comUrgentes ? 'true' : '', ordenar: f.ordenar || ordemPadrao, minhaCarteira: minhaCarteira ? 'true' : '', agrupar: agrupar ? 'true' : '', pagina, porPagina })}`),
     placeholderData: (anterior) => anterior,
   });
   const alternarSelecao = (id: string) =>
@@ -300,6 +310,11 @@ export function Painel({ atividades = false, aposResumo }: { atividades?: boolea
       ))}
     </>
   );
+  const opcoesDeOrdem = ORDENS.map(([valor, nome]) => (
+    <option key={valor} value={valor === ordemPadrao ? '' : valor}>
+      {nome}
+    </option>
+  ));
   const seletorResponsavel = veTudo && <FiltroResponsavel valor={f.responsavelId} aoMudar={(id) => definir({ responsavelId: id })} />;
 
   // D337 / D341 — celular da equipe: a busca e "Filtros (n)" na mesma linha; o resto numa folha que sobe de baixo e só vale no
@@ -378,10 +393,7 @@ export function Painel({ atividades = false, aposResumo }: { atividades?: boolea
           </ItemDaFolha>
           <ItemDaFolha rotulo="Ordenar por">
             <select className="campo-input" value={v.ordenar} onChange={(e) => mudar({ ordenar: e.target.value })}>
-              <option value="">Mais urgente</option>
-              <option value="empresa">Empresa</option>
-              <option value="prazo">Prazo interno</option>
-              <option value="vencimento">Vencimento</option>
+              {opcoesDeOrdem}
             </select>
           </ItemDaFolha>
           <fieldset className="flex flex-col">
@@ -695,11 +707,8 @@ export function Painel({ atividades = false, aposResumo }: { atividades?: boolea
           </label>
           <label className="inline-flex items-center gap-2 text-sm text-texto">
             Ordenar por
-            <select className="campo-input w-36 py-1" value={f.ordenar} onChange={(e) => definir({ ordenar: e.target.value })}>
-              <option value="">Mais urgente</option>
-              <option value="empresa">Empresa</option>
-              <option value="prazo">Prazo interno</option>
-              <option value="vencimento">Vencimento</option>
+            <select className="campo-input w-48 py-1" value={f.ordenar} onChange={(e) => definir({ ordenar: e.target.value })}>
+              {opcoesDeOrdem}
             </select>
           </label>
           {isFetching && <span className="text-xs text-texto-terciario">atualizando...</span>}
