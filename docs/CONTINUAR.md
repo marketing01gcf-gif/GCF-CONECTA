@@ -8,33 +8,43 @@ Atualizado em 18/12/2026 (críticos da auditoria corrigidos, D345–D357; "Docum
 
 ## 0. Ponto de parada (29/12/2026)
 
-**Uma janela só para a rotina (D549): pronta no ramo `fiscal/janela-unica-da-rotina`, só neste PC, à espera do teste do T.I.** Ele aprovou a tabela do que ia para onde em 29/12. Supervisor, Administrador e Gestor usam a janela da empresa do Fiscal; a página completa (`RotinaExecucao.tsx`) foi apagada. Sem migration, e nada muda para o cliente. Fora da tabela, ficou só "Conferida por <nome>" na linha da guia importada, que a página completa mostrava: avisar o T.I.
+**No GitHub, com o "ok" do T.I. em 29/12, à espera de ele juntar, nesta ordem:** `fiscal/janela-unica-da-rotina` (uma janela só para a rotina, D549) e `gestao/ordem-das-empresas` (empresas pelo número, D550). Sem migration, e nada muda para o cliente. "Conferida por <nome>" na linha da guia fica (T.I., 29/12). A regra do git já está na `main`.
 
-**Ordem das empresas pelo número (D550): pronta no ramo `gestao/ordem-das-empresas`, em cima do ramo da janela única, só neste PC, à espera do teste do T.I.** Para quem vê todas as empresas, 2 vem antes de 10 e G2 antes de G10, em todas as listas e seletores de empresa e de grupo. O Fiscal continua com a mais urgente primeiro. Sem migration, e nada muda para o cliente. O calendário não mostra o número da empresa: ver isso junto com o item 11.
+**Prontos e só neste PC, à espera de um teste manual só do T.I., um ramo em cima do outro. Ordem de juntar:**
 
-**A regra do git corrigida** (um ramo por item, com pull request) está no GitHub, no ramo `comum/regra-do-git-29-12`. Falta o T.I. juntar. **Ordem de juntar:** regra do git, janela única e ordem das empresas.
+| Ordem | Ramo | O quê |
+|---|---|---|
+| 3 | `comum/sair-sem-aviso-falso` | "Sair" com a tela ainda carregando não cai mais no login do cliente (D551). **Login é parte comum: avisar o parceiro** |
+| 4 | `fiscal/pedir-ao-cliente-em-tudo` | Item 23: "Pedir ao cliente" em todas as telas da equipe (D552) |
+| 5 | `fiscal/nomes-das-guias` | Item 17: "Guia ISS (DAM)", "Guia DIFAL (DARE)", "DAS-MEI" e o tipo no aviso do sino (D553). **Tem migration**, só de dados: `npx prisma migrate deploy` |
+| 6 | `fiscal/faltam-n-obrigatorios` | Item 15: "Faltam N obrigatórios (e N opcionais)", só na parte da equipe (D554) |
+| 7 | `fiscal/etapas-por-tipo-de-rotina` | Item 16: ISS sem "Verificar DIFAL" e Parcelamento só com o envio dos arquivos (D555) |
+| 8 | `gestao/aviso-empresa-sem-fiscal` | Empresa sem fiscal: o que o cliente envia avisa o Supervisor no sininho (D556) |
 
-**Testes de 29/12, com os dois ramos juntos:** tipos, contraste, 681 testes do servidor e pacote de publicação sem falha. Na bateria completa do navegador, 11 roteiros falharam (04, 09, 14, 21, 64, 70, 74, 92, 95, 97 e 98). Nove esperavam a tela, a ordem ou os dados de antes e foram corrigidos. O 09 e o 64 não mudaram: passaram na repetição, mas podem falhar de novo na bateria completa (09: o achado do "Sair", abaixo; 64: falha também na `main`, é do parceiro). Repetidos, os 11 passaram.
+**No `dev.db` deste PC (29/12, backup em `backups-antes-parcelamento-29-12/`):** a migration do item 17 foi aplicada, e a empresa 34 ganhou o Parcelamento PGFN, com a rotina de 12/2026 aberta sem o DAS, para a linha do tempo mostrar um passo só. O DAS dela em 12/2026 é criado quando a competência for aberta de novo; aí voltam todos os passos.
 
-**Depois do ok do T.I., nesta ordem, um por vez, cada um com o teste dele:**
+**Testes de 29/12, com os oito ramos juntos:** tipos, contraste, 694 testes do servidor e pacote de publicação sem falha. Na bateria completa do navegador, 472 de 478 cenários passaram de primeira. Três roteiros esperavam os nomes antigos das guias ou a conta errada (14, 92 e 99): corrigidos, passaram na repetição. O 64 falha também na `main` e é do parceiro. Prints novos: 606 a 610.
 
-1. **Item 16:** etapas por tipo de rotina. Para o teste, o T.I. autorizou ligar um Parcelamento PGFN na empresa 34 do `dev.db` (backup antes).
-2. **17**, **13**, **15**, **23**, **19 e 20** e **14**, nesta ordem. O que é cada um está na "Fila do Fiscal", abaixo.
-3. Depois do 14, as **duas datas** (0b).
+**Para ver com o T.I. no teste do Parcelamento:** o passo dos arquivos confere o CNPJ e o mês da guia (D503), e guia de outro mês nunca passa (D541). A guia de uma parcela pode trazer o mês do pagamento, e não o da competência. Se acontecer com uma guia de verdade, a proposta é conferir só o CNPJ no parcelamento, como já é com o termo e o extrato (D411).
 
-**Achado em 29/12, já existia, ainda não corrigido:** quem clica em "Sair" com a tela ainda carregando pode cair no login do cliente, com o aviso "Sua sessão expirou". Um pedido antigo volta com 401 depois da saída, e o portal trata como sessão expirada (`ObservadorSessao`, em `App.tsx`, e `aoExpirar`, em `AuthContext.tsx`: ignorar o aviso quando não há sessão aberta). O login é parte comum: ramo próprio, com o ok do T.I., avisando o parceiro. Apareceu no roteiro 09.
+**Item 15, o que mudaria na tela do cliente (é do parceiro; não foi feito):** a rotina já conta só os obrigatórios. O aviso do Início ("Você tem 3 documentos para enviar") junta obrigatórios e opcionais; passaria a dizer "Você tem 2 documentos para enviar (e 1 opcional)".
 
-**Também para 29/12, pelo cronograma:** a lista do que falta no Supervisor, que ficou de 28/12; a revisão do Gestor e do Administrador; e o teste completo de envio e download por perfil.
+**Para a demonstração com API do dia 30:** o `dev.db` deste PC é mais antigo que alguns padrões de nome de arquivo (extrato e termo do parcelamento, declaração do Simples, e guias de PIS/Cofins, IRPJ, CSLL, CBS e IBS): a importação automática pelo nome não os reconhece aqui. O banco novo, do dia 05, já nasce com todos.
+
+**Depois do ok do T.I., nesta ordem, um por vez:** **13** (justificativas prontas), **19 e 20** (um "Anexar" por documento e um botão só para publicar) e **14** (pedido único); depois, as **duas datas** (0b). O que é cada um está na "Fila do Fiscal", abaixo.
+
+**Também para 29/12, pelo cronograma:** a revisão do Gestor e do Administrador; e o teste completo de envio e download por perfil.
 
 **O que falta no Supervisor (levantado em 29/12, só leitura do código; o T.I. decide item por item):**
 
-1. **Empresa sem fiscal:** quando o cliente envia documento, comprovante ou pedido de nova guia, o aviso vai para o fiscal da empresa ou da rotina. Sem fiscal, ninguém é avisado; só aparece a bolinha no menu. Proposta: nesse caso, avisar o Supervisor.
+1. **Empresa sem fiscal:** feito (D556). Os lembretes diários de prazo e de atraso continuam só para o fiscal.
 2. **Fiscal ausente** (férias, atestado): só trocando as empresas de fiscal na Distribuição, e depois voltando. Não há substituto por período.
 3. **Conta do fiscal:** ele adiciona, mas não redefine a senha nem bloqueia (D603). Hoje é só o Administrador.
 4. **Dividir um grupo entre fiscais:** só o Administrador (D533).
-5. **Pedido de acesso de cliente:** só o Administrador vê e aprova.
+5. **Pedido de acesso de cliente:** aprovar e revogar continua só com o Administrador (T.I., 29/12).
 6. **Gestão:** pedidos de nova guia, pagamentos a conferir e comprovantes atrasados não mostram o número da empresa.
 7. **Teste manual completo** com a conta dele, como o do Fiscal.
+8. **Mudar as etapas de cada tipo de rotina por uma tela** (ideia do T.I. de 21/12): hoje a regra é fixa (D555).
 
 > **GitHub desde 18/12/2026**
 > - O repositório oficial é `marketing01gcf-gif/GCF-CONECTA`, **público**. A equipe trabalha nele: veja `docs/DIVISAO.md` e a seção "GitHub" do `CLAUDE.md`.
@@ -165,7 +175,7 @@ Passos, com o `npm run dev` fechado:
 
 1. Marcar a primeira etapa da linha do tempo deve iniciar a apuração sozinho (passar a rotina para "Em andamento")?
 2. Publicar a entrega deve exigir as 5 etapas?
-3. As 5 etapas valem para todas as rotinas? Em Parcelamento e ISS, "Verificar DIFAL" não se aplica.
+3. As 5 etapas valem para todas as rotinas? Em Parcelamento e ISS, "Verificar DIFAL" não se aplica. **Respondida: não valem (D555).**
 4. Guia escaneada, que o sistema não consegue ler: o Supervisor poderá concluir a etapa 5 com uma justificativa?
 5. "Guia" e "Outro documento" ficam na lista de todas as tributações, ou ISS, DIFAL e MEI terão tipos próprios?
 6. O aviso e o e-mail ao cliente devem dizer o tipo ("Guia DAS disponível")? Muda um texto que é de outra pessoa.
