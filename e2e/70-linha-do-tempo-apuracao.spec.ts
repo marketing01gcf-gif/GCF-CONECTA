@@ -5,7 +5,7 @@ import { apiComo, entrar, print } from './apoio';
 import { ANA, GESTORA, SUPERVISORA, api, esperarTela, linhaDoTempo, marcarPasso, semRolagemLateral, zerarLinhaDoTempo } from './apoioPerfis';
 
 /**
- * Linha do tempo única (D544) na página da rotina: a mesma da janela da empresa. Os arquivos só com o CNPJ e o mês conferidos; desfazer,
+ * Linha do tempo única (D544), na janela da rotina (D549). Os arquivos só com o CNPJ e o mês conferidos; desfazer,
  * só o último passo e com motivo, pela Supervisora; a Gestora só vê, e o cliente não vê. Para o Fiscal, na janela: roteiro 96.
  * Dados SINTÉTICOS do seed e PDFs criados aqui. Prints 469 a 475.
  */
@@ -125,7 +125,9 @@ test.describe.serial('Linha do tempo na página da rotina', () => {
     await entrar(outra, GESTORA);
     await abrirRotina(outra);
     for (const botao of ['feito-passo', 'desfazer-passo', 'concluir-com-justificativa']) await expect(outra.getByTestId(botao)).toHaveCount(0);
-    await expect(outra.getByTestId('checklist-empresa').getByLabel('Apurado em:').first()).toBeDisabled();
+    // D549: sem ação, ela lê onde foi apurado; o campo para escolher não aparece
+    await expect(outra.getByTestId('apurado-em')).toHaveCount(0);
+    await expect(outra.getByTestId('checklist-empresa')).toContainText('Apurado em: ');
     expect((await marcarPasso(outra.request, rotina.empresa.id, 'ENVIAR_ARQUIVOS')).status).toBe(403);
     expect(await api(outra, 'POST', `/api/interno/checklist-empresas/${rotina.empresa.id}/APURAR/desfazer`, { competencia: '2026-11', motivo: 'Não pode' })).toBe(403);
     await outra.context().close();
