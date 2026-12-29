@@ -199,8 +199,9 @@ test.describe.serial('8.8 — guias da automação: aguardando conferência, "J�
 
     await page.goto(`/interno/rotinas/${alvos[0].rotinaId}?aba=documentos`);
     const entrega = page.getByTestId('documento-anexado').filter({ hasText: 'DAS 11/2026' }).first();
-    await expect(entrega).toContainText('Disponível ao cliente');
     await expect(entrega.getByTestId('rastro-do-cliente')).toContainText('Conferida por Administrador GCF');
+    await expect(entrega.getByTestId('rastro-do-cliente')).toContainText('O cliente ainda não viu');
+    await expect(page.getByTestId('documento-da-apuracao').filter({ hasText: 'Guia DAS' }).first()).toContainText('Disponível ao cliente');
   });
 
   test('cliente: depois da conferência vê a guia e recebe o aviso', async ({ page }) => {

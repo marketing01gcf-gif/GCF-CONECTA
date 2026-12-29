@@ -47,7 +47,7 @@ test('o extrato fica guardado sem escolha na tela e sai junto quando a guia é p
   const janela = page.getByRole('dialog', { name: /^Anexar: / });
   const anexar = (name: string, buffer: Buffer) => janela.locator('input[type=file]').setInputFiles({ name, mimeType: 'application/pdf', buffer });
 
-  await page.getByRole('button', { name: 'Anexar: Extrato' }).click();
+  await page.getByRole('button', { name: 'Anexar: Extrato', exact: true }).click();
   await anexar('extrato.pdf', pdfDemo('Extrato do Simples Nacional (TESTE)', ['Documento fictício do roteiro 95.']));
   await expect(janela.getByTestId('antes-da-guia')).toContainText('fica guardado e vai para o cliente junto com ela');
   await expect(janela.getByRole('checkbox')).toHaveCount(0);
@@ -59,7 +59,7 @@ test('o extrato fica guardado sem escolha na tela e sai junto quando a guia é p
   await expect(linha('Extrato')).toContainText('Guardado, sai com a guia');
   await expect(linha('Guia DAS')).toContainText('Falta enviar');
 
-  await page.getByRole('button', { name: 'Anexar: Guia DAS' }).click();
+  await page.getByRole('button', { name: 'Anexar: Guia DAS', exact: true }).click();
   await anexar('das.pdf', pdfDasSintetico({ cnpj: rotina.empresa.cnpj, razaoSocial: rotina.empresa.razaoSocial, ano: 2026, mes: 11, vencimento: new Date('2026-12-21T00:00:00Z'), valorCentavos: 95095, numeroDocumento: '07.20.26314.9595951-1' }));
   await expect(janela.getByTestId('vao-junto-com-a-guia')).toHaveText('Vai junto com a guia: Extrato 11/2026.');
   await print(page, '586-guia-leva-os-guardados');
