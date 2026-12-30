@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Browser } from '@playwright/test';
-import { entrar } from './apoio';
+import { entrar, URL_E2E } from './apoio';
 import { CLIENTE, prepararEnviosDaAlfa } from './apoioEnvios';
 
 /**
@@ -18,7 +18,7 @@ const LARGURAS = [
 ] as const;
 
 async function abrir(browser: Browser, largura: number, altura: number) {
-  const contexto = await browser.newContext({ viewport: { width: largura, height: altura }, isMobile: largura < 768, hasTouch: largura < 768, baseURL: 'http://localhost:3100', locale: 'pt-BR', timezoneId: 'America/Fortaleza', reducedMotion: 'reduce' });
+  const contexto = await browser.newContext({ viewport: { width: largura, height: altura }, isMobile: largura < 768, hasTouch: largura < 768, baseURL: URL_E2E, locale: 'pt-BR', timezoneId: 'America/Fortaleza', reducedMotion: 'reduce' });
   const page = await contexto.newPage();
   await page.addInitScript(`try { localStorage.setItem('gcf:tema', 'claro') } catch (e) {}`);
   await entrar(page, CLIENTE);

@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { apiComo, entrar, print } from './apoio';
+import { apiComo, entrar, print, URL_E2E } from './apoio';
 
 /**
  * Visual azul (D326 a D329), dados SINTÉTICOS do seed:
@@ -182,7 +182,7 @@ test.describe('Visual azul (D326, D327 e D329)', () => {
   test('fonte embutida, indicadores neutros com faixa fina e cartões com cantos de até 12 px', async ({ page }) => {
     const deFora: string[] = [];
     page.on('request', (r) => {
-      if (!r.url().startsWith('http://localhost:3100') && !r.url().startsWith('data:') && !r.url().startsWith('blob:')) deFora.push(r.url());
+      if (!r.url().startsWith(URL_E2E) && !r.url().startsWith('data:') && !r.url().startsWith('blob:')) deFora.push(r.url());
     });
     await entrar(page, GESTOR);
     await page.goto('/interno/gestao');

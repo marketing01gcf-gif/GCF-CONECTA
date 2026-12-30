@@ -1,7 +1,7 @@
 import { PrismaClient } from '@prisma/client';
 import { expect, test, type Page } from '@playwright/test';
 import { pdfDasSintetico } from '../prisma/seed-util';
-import { darMotivo, entrar, print } from './apoio';
+import { darMotivo, entrar, print, URL_E2E } from './apoio';
 import { ANA, GESTORA, SUPERVISORA, emCadaAba, esperarTela, rotinaNaJanela, semBotoesQueGravam, semRolagemLateral } from './apoioPerfis';
 
 /**
@@ -191,7 +191,7 @@ test('Gestora: a mesma janela, só para ver, com "Pedidos ao cliente"', async ({
 });
 
 test('celular da Supervisora: as quatro abas sem rolagem lateral e com botões de 44 px', async ({ browser }) => {
-  const contexto = await browser.newContext({ viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true, baseURL: 'http://localhost:3100', reducedMotion: 'reduce' });
+  const contexto = await browser.newContext({ viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true, baseURL: URL_E2E, reducedMotion: 'reduce' });
   const page = await contexto.newPage();
   await entrar(page, SUPERVISORA);
   await page.goto(`/interno/rotinas/${rotinaId}`);

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { pdfDasSintetico, pdfSemTexto } from '../prisma/seed-util';
-import { entrar, print } from './apoio';
+import { entrar, print, URL_E2E } from './apoio';
 import { ANA, esperarTela, semRolagemLateral } from './apoioPerfis';
 
 /** D521 — anexar: o tipo, o título, o valor e o vencimento saem do arquivo; e as telas sem informação repetida. */
@@ -54,7 +54,7 @@ test('a guia anexada se preenche sozinha e publica, mesmo com a rotina esperando
 });
 
 test('celular: a janela de anexar cabe na tela, com botões de 44 px', async ({ browser }) => {
-  const contexto = await browser.newContext({ viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true, baseURL: 'http://localhost:3100', reducedMotion: 'reduce' });
+  const contexto = await browser.newContext({ viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true, baseURL: URL_E2E, reducedMotion: 'reduce' });
   const page = await contexto.newPage();
   await entrar(page, ANA);
   const modal = await abrirAnexar(page, 'Empresa Alfa');

@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { progressoDaApuracao } from '../shared/apuracao';
 import type { RespostaChecklistEmpresas } from '../shared/checklistEmpresa';
 import { pdfDasSintetico } from '../prisma/seed-util';
-import { apiComo, darMotivo, entrar, print } from './apoio';
+import { apiComo, darMotivo, entrar, print, URL_E2E } from './apoio';
 import { ANA, GESTORA, SUPERVISORA, api, esperarTela, linhaDoTempo, marcarPasso, semRolagemLateral, zerarLinhaDoTempo } from './apoioPerfis';
 
 /**
@@ -149,7 +149,7 @@ test.describe.serial('Linha do tempo na página da rotina', () => {
   });
 
   test('celular da Supervisora: a mesma lista, com botões de 44 px e sem rolagem lateral', async ({ browser }) => {
-    const contexto = await browser.newContext({ viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true, baseURL: 'http://localhost:3100', reducedMotion: 'reduce' });
+    const contexto = await browser.newContext({ viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true, baseURL: URL_E2E, reducedMotion: 'reduce' });
     const page = await contexto.newPage();
     await entrar(page, SUPERVISORA);
     await abrirRotina(page);

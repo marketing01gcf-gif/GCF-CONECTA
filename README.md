@@ -150,7 +150,7 @@ Quem abrir a tela errada com a senha certa recebe o aviso com o link para a tela
 | `npm start` | `prisma migrate deploy` + inicia o servidor de produção |
 | `npm run seed` | Recria os dados de demonstração |
 | `npm test` | Testes automatizados (banco SQLite próprio em `prisma/test.db`) |
-| `npm run e2e` | Testes de ponta a ponta (Playwright): build + banco próprio `prisma/e2e.db` com o seed + servidor na porta 3100. Prints em `e2e/prints/` |
+| `npm run e2e` | Testes de ponta a ponta (Playwright): build + banco próprio `prisma/e2e.db` com o seed + servidor na porta 3100. Se a 3100 estiver ocupada neste computador, a variável `PORTA_E2E` troca a porta (D561; no PowerShell, `$env:PORTA_E2E = '3110'; npm run e2e`). Prints em `e2e/prints/` |
 | `npm run typecheck` | Verificação de tipos do servidor e da interface |
 | `npm run contraste` | Confere o contraste dos **dois temas**, escuro e claro (texto AA 4,5:1; bordas, foco, marcadores e séries 3:1), a partir dos tokens de `web/src/index.css`; falha se algum par ficar abaixo |
 | `npm run favicon` | Gera `web/public/favicon.ico` (16 e 32 px) e `web/public/marca/favicon-32.png` a partir da logo apontada em `web/src/components/LogoGCF.tsx` (usa o Chromium do Playwright) |

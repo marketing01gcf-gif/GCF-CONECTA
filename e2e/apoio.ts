@@ -5,6 +5,9 @@ import { expect, request, type APIRequestContext, type Locator, type Page } from
 /** D330 — o mesmo "hoje" do servidor, dentro do navegador (as telas mostram "em 2 dias", "Próximos 3 dias"...). */
 const { scriptDoNavegador } = createRequire(path.join(process.cwd(), 'package.json'))('./e2e/relogio.cjs') as { scriptDoNavegador: string };
 
+/** D561 — endereço do servidor do e2e: porta 3100, ou a de PORTA_E2E quando a 3100 estiver ocupada (e2e/porta.cjs). */
+export const { URL_E2E } = createRequire(path.join(process.cwd(), 'package.json'))('./e2e/porta.cjs') as { URL_E2E: string };
+
 /** Senha de todos os usuários do seed de demonstração. */
 export const SENHA_SEED = 'Gcf@2026Teste';
 
@@ -44,7 +47,7 @@ export async function entrar(page: Page, email: string, opcoes: { avisosAoEntrar
  * Uso típico (D252): o Gestor descobre o ID de algo fora da carteira do Fiscal, para conferir que o Fiscal recebe 404.
  */
 export async function apiComo(email: string): Promise<APIRequestContext> {
-  const ctx = await request.newContext({ baseURL: 'http://localhost:3100' });
+  const ctx = await request.newContext({ baseURL: URL_E2E });
   const { csrfToken } = (await (await ctx.get('/api/auth/csrf')).json()) as { csrfToken: string };
   const r = await ctx.post('/api/auth/login', { headers: { 'X-CSRF-Token': csrfToken }, data: { email, senha: SENHA_SEED, contexto: ehEquipe(email) ? 'EQUIPE' : 'CLIENTE' } });
   expect(r.status(), await r.text()).toBe(200);

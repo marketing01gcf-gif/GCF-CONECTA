@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { entrar } from './apoio';
+import { entrar, URL_E2E } from './apoio';
 
 /**
  * D340 — redesenho da Análise de documentos: prints ANTES e DEPOIS da fila "Aguardando análise" (a aba "Por tributação"
@@ -31,7 +31,7 @@ for (const tema of ['claro', 'escuro'] as const)
     test(`Análise de documentos: a fila a 1366 e 390 px (${quem}, tema ${tema})`, async ({ browser }) => {
       test.setTimeout(180_000);
       for (const { largura, altura, celular } of LARGURAS) {
-        const contexto = await browser.newContext({ viewport: { width: largura, height: altura }, isMobile: celular, hasTouch: celular, baseURL: 'http://localhost:3100', locale: 'pt-BR', reducedMotion: 'reduce' });
+        const contexto = await browser.newContext({ viewport: { width: largura, height: altura }, isMobile: celular, hasTouch: celular, baseURL: URL_E2E, locale: 'pt-BR', reducedMotion: 'reduce' });
         const page = await contexto.newPage();
         await page.addInitScript(`try { localStorage.setItem('gcf:tema', '${tema}') } catch (e) {}`);
         await entrar(page, email);

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { entrar } from './apoio';
+import { entrar, URL_E2E } from './apoio';
 
 /**
  * D332, com os tons da D523 — tema claro em cinza bem claro com branco, e o escuro em tinta. Dados SINTÉTICOS do seed.
@@ -39,7 +39,7 @@ for (const largura of [1366, 390])
       [FISCAL, [['4-fiscal-painel', '/interno/painel?competencia=2026-11']]],
       [CLIENTE, [['5-cliente-inicio', '/']]],
     ] as const) {
-      const contexto = await browser.newContext({ viewport: { width: largura, height: 900 }, baseURL: 'http://localhost:3100', locale: 'pt-BR' });
+      const contexto = await browser.newContext({ viewport: { width: largura, height: 900 }, baseURL: URL_E2E, locale: 'pt-BR' });
       const page = await contexto.newPage();
       await usarTema(page, 'claro');
       await entrar(page, email);

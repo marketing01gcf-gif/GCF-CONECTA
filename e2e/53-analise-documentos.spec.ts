@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { abrirEmpresasDaFila, abrirVerMais, apiComo, entrar, print } from './apoio';
+import { abrirEmpresasDaFila, abrirVerMais, apiComo, entrar, print, URL_E2E } from './apoio';
 
 /**
  * D340 — redesenho da Análise de documentos (Fiscal e Administrador). Só apresentação: rotas, regras e números iguais.
@@ -43,7 +43,7 @@ async function semRolagemLateral(page: Page) {
 }
 
 async function celular(browser: Browser, email: string) {
-  const contexto = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, baseURL: 'http://localhost:3100', locale: 'pt-BR' });
+  const contexto = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, baseURL: URL_E2E, locale: 'pt-BR' });
   const page = await contexto.newPage();
   await entrar(page, email);
   return { contexto, page };

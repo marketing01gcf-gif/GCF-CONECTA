@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { ChecklistDaEmpresa, RespostaChecklistEmpresas } from '../shared/checklistEmpresa';
 import { pdfDemo } from '../prisma/seed-util';
-import { apiComo, entrar, print } from './apoio';
+import { apiComo, entrar, print, URL_E2E } from './apoio';
 import { ANA, SUPERVISORA, api, desfazerPasso, esperarTela, linhaDoTempo, semRolagemLateral } from './apoioPerfis';
 
 /**
@@ -116,7 +116,7 @@ test('o Supervisor abre a janela de qualquer carteira', async ({ page }) => {
 });
 
 test('celular: a janela ocupa a tela, com botões de 44 px e sem rolagem lateral', async ({ browser }) => {
-  const contexto = await browser.newContext({ viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true, baseURL: 'http://localhost:3100', reducedMotion: 'reduce' });
+  const contexto = await browser.newContext({ viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true, baseURL: URL_E2E, reducedMotion: 'reduce' });
   const page = await contexto.newPage();
   await entrar(page, ANA);
   const janela = await abrirJanela(page, (await consultar(page)).find((e) => !e.finalizada && e.rotinas.length > 0)!.razaoSocial);

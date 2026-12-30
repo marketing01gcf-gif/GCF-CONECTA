@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { abrirVerMais, entrar, escolherResponsavel, print } from './apoio';
+import { abrirVerMais, entrar, escolherResponsavel, print, URL_E2E } from './apoio';
 
 /**
  * D358 — a Análise de documentos fica só com a fila "Aguardando análise", sem faixa de abas, para o Fiscal e o
@@ -153,7 +153,7 @@ test('D358: Gestão — a competência e o responsável da tela valem no bloco, 
 
 test('D358: celular — a fila sem abas e o bloco da Gestão cabem de 360 a 414 px, com toques de 44 px', async ({ browser }) => {
   test.setTimeout(120_000);
-  const contexto = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, baseURL: 'http://localhost:3100', locale: 'pt-BR' });
+  const contexto = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, baseURL: URL_E2E, locale: 'pt-BR' });
   const page = await contexto.newPage();
   await entrar(page, 'gestor@gcf.local');
   await page.goto('/interno/gestao');

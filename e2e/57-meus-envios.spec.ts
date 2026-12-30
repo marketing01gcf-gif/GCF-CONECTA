@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { apiComo, entrar, print } from './apoio';
+import { apiComo, entrar, print, URL_E2E } from './apoio';
 import { CLIENTE, EQUIPE, aceitar, central, empresaDaSessao, enviarAvulso, enviosDe, pdfSintetico, pedirComplemento } from './apoioEnvios';
 
 /**
@@ -255,7 +255,7 @@ test.describe('Cliente — Meus envios por situação', () => {
   for (const largura of [360, 390])
     test(`${largura} px: cartões empilhados, sem rolagem lateral e toques de 44 px`, async ({ browser }) => {
       test.setTimeout(120_000);
-      const contexto = await browser.newContext({ viewport: { width: largura, height: 844 }, isMobile: true, hasTouch: true, baseURL: 'http://localhost:3100', locale: 'pt-BR', timezoneId: 'America/Fortaleza', reducedMotion: 'reduce' });
+      const contexto = await browser.newContext({ viewport: { width: largura, height: 844 }, isMobile: true, hasTouch: true, baseURL: URL_E2E, locale: 'pt-BR', timezoneId: 'America/Fortaleza', reducedMotion: 'reduce' });
       const page = await contexto.newPage();
       await entrar(page, CLIENTE);
       const alfa = await empresaDaSessao(page.request, 'Empresa Alfa');

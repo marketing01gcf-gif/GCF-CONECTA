@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { pdfDemo } from '../prisma/seed-util';
-import { apiComo, entrar, print } from './apoio';
+import { apiComo, entrar, print, URL_E2E } from './apoio';
 import { MEDIR } from './apoioCelular';
 import { ADMIN, ANA, GESTORA, SUPERVISORA, abrirAnexar, api, conferirSemAcesso, esperarTela } from './apoioPerfis';
 
@@ -165,7 +165,7 @@ test.describe.serial('Documentos que a equipe envia, por tributação', () => {
   ] as const) {
     test(`celular, ${quem}: sem rolagem lateral, toques de 44 px e campos de 16 px`, async ({ browser }) => {
       test.setTimeout(120_000);
-      const contexto = await browser.newContext({ viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true, baseURL: 'http://localhost:3100', locale: 'pt-BR', timezoneId: 'America/Fortaleza', reducedMotion: 'reduce' });
+      const contexto = await browser.newContext({ viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true, baseURL: URL_E2E, locale: 'pt-BR', timezoneId: 'America/Fortaleza', reducedMotion: 'reduce' });
       const page = await contexto.newPage();
       await page.addInitScript(`try { localStorage.setItem('gcf:tema', 'claro') } catch (e) {}`);
       await entrar(page, email);

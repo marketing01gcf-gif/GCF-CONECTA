@@ -1,7 +1,7 @@
 import { PrismaClient } from '@prisma/client';
 import { expect, test, type Page } from '@playwright/test';
 import { pdfDasSintetico, pdfDemo } from '../prisma/seed-util';
-import { darMotivo, entrar, print } from './apoio';
+import { darMotivo, entrar, print, URL_E2E } from './apoio';
 import { ANA, api, esperarTela, semRolagemLateral } from './apoioPerfis';
 
 /**
@@ -156,7 +156,7 @@ test('atalho de rotina: abre na linha do tempo; de outra carteira não abre; sem
 });
 
 test('celular do Fiscal: as quatro abas sem rolagem lateral e com botões de 44 px', async ({ browser }) => {
-  const contexto = await browser.newContext({ viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true, baseURL: 'http://localhost:3100', reducedMotion: 'reduce' });
+  const contexto = await browser.newContext({ viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true, baseURL: URL_E2E, reducedMotion: 'reduce' });
   const page = await contexto.newPage();
   await entrar(page, ANA);
   await page.goto(`/interno/rotinas/${rotinaId}?aba=rotina`);

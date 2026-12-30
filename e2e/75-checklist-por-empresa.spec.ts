@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { ChecklistDaEmpresa, RespostaChecklistEmpresas } from '../shared/checklistEmpresa';
 import { pdfDemo } from '../prisma/seed-util';
-import { apiComo, entrar, print } from './apoio';
+import { apiComo, entrar, print, URL_E2E } from './apoio';
 import { ANA, GESTORA, SUPERVISORA, api, desfazerPasso, esperarTela, linhaDoTempo, marcarPasso, semRolagemLateral } from './apoioPerfis';
 import { formatarCnpj } from '../shared/cnpj';
 
@@ -122,7 +122,7 @@ test.describe.serial('Checklist por empresa', () => {
   });
 
   test('celular: sem rolagem lateral e com 44 px em cada passo', async ({ browser }) => {
-    const contexto = await browser.newContext({ viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true, baseURL: 'http://localhost:3100', reducedMotion: 'reduce' });
+    const contexto = await browser.newContext({ viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true, baseURL: URL_E2E, reducedMotion: 'reduce' });
     const page = await contexto.newPage();
     await entrar(page, ANA);
     await abrirEmpresa(page, (await consultar(page)).itens.find((e) => !e.finalizada)!);
