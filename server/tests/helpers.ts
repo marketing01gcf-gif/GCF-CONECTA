@@ -1,5 +1,6 @@
 import request from 'supertest';
 import type { Express } from 'express';
+import { PrismaClient } from '@prisma/client';
 import { criarApp } from '../src/app';
 import { prisma } from '../src/lib/prisma';
 import { gerarHashSenha } from '../src/modules/auth/senha';
@@ -77,14 +78,33 @@ export async function logar(email: string, senha = SENHA_PADRAO) {
   return new ClienteHttp().login(email, senha);
 }
 
-/** Apaga todos os dados (ordem respeitando chaves estrangeiras). */
+/**
+ * Cliente só da limpeza, com UMA conexão. `PRAGMA foreign_keys` vale para a conexão em que roda, e o cliente do sistema
+ * tem várias: por ele, o "desligar" ia para uma conexão e parte dos DELETE para outra, quando ainda havia consulta de fundo
+ * do teste anterior ("FOREIGN KEY constraint failed", de vez em quando), e uma conexão do sistema podia ficar com as chaves
+ * desligadas pelo resto do arquivo de teste. Teste: `limparBanco.test.ts`.
+ */
+let clienteDaLimpeza: PrismaClient | null = null;
+function limpeza(): PrismaClient {
+  if (!clienteDaLimpeza) {
+    const url = process.env.DATABASE_URL!;
+    clienteDaLimpeza = new PrismaClient({ datasources: { db: { url: `${url}${url.includes('?') ? '&' : '?'}connection_limit=1` } }, log: ['error'] });
+  }
+  return clienteDaLimpeza;
+}
+
+/** Apaga todos os dados. As chaves estrangeiras ficam desligadas só durante a limpeza, e só na conexão dela. */
 export async function limparBanco() {
-  const tabelas = await prisma.$queryRawUnsafe<{ name: string }[]>(
+  const db = limpeza();
+  const tabelas = await db.$queryRawUnsafe<{ name: string }[]>(
     "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE '_prisma%' AND name NOT LIKE 'sqlite_%'",
   );
-  await prisma.$executeRawUnsafe('PRAGMA foreign_keys = OFF');
-  for (const t of tabelas) await prisma.$executeRawUnsafe(`DELETE FROM "${t.name}"`);
-  await prisma.$executeRawUnsafe('PRAGMA foreign_keys = ON');
+  await db.$executeRawUnsafe('PRAGMA foreign_keys = OFF');
+  try {
+    for (const t of tabelas) await db.$executeRawUnsafe(`DELETE FROM "${t.name}"`);
+  } finally {
+    await db.$executeRawUnsafe('PRAGMA foreign_keys = ON');
+  }
   limparCacheConfig();
 }
 
