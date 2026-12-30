@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, ChevronRight, FileUp } from 'lucide-react';
+import { vencimentoDaGuia } from '@shared/datasDaRotina';
 import { api, mensagemErro } from '../../lib/api';
 import { formatarData, formatarMoeda } from '../../lib/formato';
 import { urlRotinaCliente } from '../../lib/inicioCliente';
@@ -50,6 +51,7 @@ function BotaoEnviarAgora({ empresaId }: { empresaId: string }) {
  */
 export function CartaoRotinaCliente({ r, empresaId, podeEnviarDocumentos, confirmando, aoConfirmar }: PropsRotina) {
   const p = r.etapaCliente;
+  const vencimentoGuia = vencimentoDaGuia(r.entregas);
   return (
     <li className={cx('rounded-xl border bg-superficie p-4 shadow-xs', r.dependeDoCliente ? 'border-atencao-borda border-l-4 border-l-atencao-faixa' : 'border-borda')} data-testid="rotina-cliente">
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -76,13 +78,11 @@ export function CartaoRotinaCliente({ r, empresaId, podeEnviarDocumentos, confir
             <dd className={cx('font-medium', r.documentosEmAtraso ? 'text-perigo' : 'text-texto')}>{formatarData(r.prazoEnvio)}</dd>
           </div>
         )}
-        {/* A guia publicada, logo abaixo, já diz quando vence */}
-        {!r.entregas.some((e) => e.vencimento && !e.substituida) && (
-          <div>
-            <dt className="text-xs text-texto-secundario">Vencimento fiscal</dt>
-            <dd className="font-medium text-texto">{formatarData(r.vencimentoFiscal)}</dd>
-          </div>
-        )}
+        {/* D565 — uma data só, em destaque: a da guia publicada; sem guia, o prazo da rotina */}
+        <div data-testid="vencimento-do-cliente">
+          <dt className="text-xs text-texto-secundario">Vence em</dt>
+          <dd className="text-base font-semibold text-texto">{formatarData(vencimentoGuia ?? r.vencimentoFiscal)}</dd>
+        </div>
         {r.disponibilizadoEm && (
           <div>
             <dt className="text-xs text-texto-secundario">Disponível em</dt>

@@ -7,7 +7,7 @@ import { ANA, GESTORA, SUPERVISORA, emCadaAba, esperarTela, rotinaNaJanela, semB
 /**
  * D549 — a rotina abre na mesma janela da empresa para a equipe toda, por cima da tela de onde a pessoa veio. O Supervisor e o
  * Administrador têm os botões a mais no lugar em que fazem sentido (datas, responsável e volta de etapa em Rotina; conferir a guia
- * guardada e ver as canceladas em Documentos); o Gestor vê tudo sem nenhum botão de ação. Dados sintéticos. Prints 595 a 601; 620 e 621 (D558 e D559); 626 e 627 (D563).
+ * guardada e ver as canceladas em Documentos); o Gestor vê tudo sem nenhum botão de ação. Dados sintéticos. Prints 595 a 601; 620 e 621 (D558 e D559); 626 e 627 (D563); 629 (D565).
  */
 test.describe.configure({ mode: 'serial' });
 
@@ -210,4 +210,19 @@ test('celular da Supervisora: as quatro abas sem rolagem lateral e com botões d
   });
   await semRolagemLateral(page, 'janela 360');
   await contexto.close();
+});
+
+test('D565 — o cliente vê uma data só, a da guia, em destaque; "prazo legal" é só da equipe', async ({ page }) => {
+  await entrar(page, 'responsavel@alfa.local');
+  await page.goto(`/empresas/${empresaId}/rotinas/${rotinaId}`);
+  await expect(page.getByTestId('vencimento-do-cliente')).toHaveText('24/12/2026');
+  await expect(page.getByText('Vence em', { exact: true })).toBeVisible();
+  await expect(page.getByText('Vencimento fiscal')).toHaveCount(0);
+  await expect(page.getByText(/prazo legal/i)).toHaveCount(0);
+  await print(page, '629-cliente-vence-em');
+  // No cartão da rotina, em "Meu acompanhamento", a mesma data
+  await page.goto(`/empresas/${empresaId}/rotinas?competencia=2026-11`);
+  const cartao = page.getByTestId('rotina-cliente').filter({ hasText: 'Simples Nacional / DAS' });
+  await expect(cartao.getByTestId('vencimento-do-cliente')).toHaveText('Vence em24/12/2026');
+  await expect(cartao).not.toContainText('Vencimento fiscal');
 });

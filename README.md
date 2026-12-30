@@ -436,6 +436,7 @@ Na janela da empresa, a equipe lê **"guia vence 24/12 · prazo legal 21/12"**: 
 - **Qual guia conta:** a publicada, não cancelada nem substituída. Com mais de uma, a mais próxima ainda sem pagamento informado.
 - **O que não mudou:** a ordem das listas, "Atrasadas", "Vencem hoje", o calendário e os lembretes.
 - A regra fica em `shared/datasDaRotina.ts`. **Testes:** `shared/datasDaRotina.test.ts` e os roteiros e2e 96 e 97 (prints 626 e 627).
+- **Para o cliente (D565):** uma data só, "Vence em", em destaque, no cartão e no detalhe da rotina: a da guia publicada; sem guia, o prazo da rotina. "Prazo legal" ele não vê. Print 629.
 
 ## Linha do tempo da empresa no mês (D510 a D514, D540, D541 e D544)
 
