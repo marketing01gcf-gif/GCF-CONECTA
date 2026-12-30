@@ -71,11 +71,55 @@ async function enviarAgrupado(
  * D610 — os alertas rodam de segunda a sexta. Para ninguém ser avisado mais tarde do que a antecedência configurada, a
  * rodada de sexta já traz o que seria avisado no sábado e no domingo (2 dias a mais). No sábado, se o Administrador
  * executar à mão, 1 dia a mais. O agendador passa este número em `diasAMais`.
+ * D614 — o feriado cadastrado conta do mesmo jeito: o número é o de dias seguidos sem rodada logo depois de hoje
+ * (véspera de feriado, 1; sexta com feriado na segunda, 3).
  */
-export function diasSemAlertaDepois(dataHoje: Date): number {
-  const diaDaSemana = dataHoje.getUTCDay(); // 0 = domingo … 5 = sexta, 6 = sábado
-  if (diaDaSemana === 5) return 2;
-  return diaDaSemana === 6 ? 1 : 0;
+export function diasSemAlertaDepois(dataHoje: Date, feriados: FeriadosDoAlerta = new Map()): number {
+  let dias = 0;
+  while (dias < MAXIMO_DIAS_SEM_ALERTA && diaSemAlerta(somarDias(dataHoje, dias + 1), feriados)) dias++;
+  return dias;
+}
+
+/** D614 — feriados cadastrados em Configurações › Feriados, por dia (00:00 UTC, em milissegundos) → nome. */
+export type FeriadosDoAlerta = ReadonlyMap<number, string>;
+
+/** Teto de dias seguidos sem rodada (fim de semana emendado com feriados): evita um laço sem fim com cadastro errado. */
+const MAXIMO_DIAS_SEM_ALERTA = 10;
+
+const inicioDoDia = (d: Date) => Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+
+/** Dia em que a rodada não acontece: sábado, domingo (D610) ou feriado cadastrado (D614). */
+function diaSemAlerta(dia: Date, feriados: FeriadosDoAlerta): boolean {
+  const diaDaSemana = dia.getUTCDay(); // 0 = domingo … 6 = sábado
+  return diaDaSemana === 0 || diaDaSemana === 6 || feriados.has(inicioDoDia(dia));
+}
+
+/**
+ * D614 — os feriados que valem para os alertas, de hoje até o teto de dias seguidos. Vale QUALQUER feriado cadastrado
+ * (nacional, estadual ou municipal): o cadastro não diz onde fica o escritório, e pular um dia a mais não atrasa ninguém,
+ * porque a rodada anterior já adianta os avisos (ver `diasSemAlertaDepois`).
+ */
+export async function feriadosDoAlerta(dataHoje: Date): Promise<Map<number, string>> {
+  const lista = await prisma.feriado.findMany({
+    where: { data: { gte: dataHoje, lte: somarDias(dataHoje, MAXIMO_DIAS_SEM_ALERTA + 1) } },
+    select: { data: true, nome: true },
+    orderBy: [{ data: 'asc' }, { nome: 'asc' }],
+  });
+  const porDia = new Map<number, string>();
+  for (const f of lista) if (!porDia.has(inicioDoDia(f.data))) porDia.set(inicioDoDia(f.data), f.nome);
+  return porDia;
+}
+
+/**
+ * O que a rotina "Alertas de prazos" faz no horário (D610, D614). Em feriado cadastrado ela não roda: a rodada do dia útil
+ * anterior já trouxe o que seria avisado, e a do dia útil seguinte avisa o que faltar (nada sai duas vezes). O botão
+ * "Executar agora" do Administrador (`manual`) roda mesmo em feriado, como já acontece no sábado e no domingo.
+ */
+export async function executarAlertasDoDia(dataHoje: Date = hoje(), opcoes: { manual?: boolean } = {}) {
+  const feriados = await feriadosDoAlerta(dataHoje);
+  const feriadoDeHoje = feriados.get(inicioDoDia(dataHoje));
+  if (feriadoDeHoje && !opcoes.manual) return { ignorado: `feriado cadastrado (${feriadoDeHoje}): os alertas saem no próximo dia útil` };
+  return executarAlertasDiarios(dataHoje, { diasAMais: diasSemAlertaDepois(dataHoje, feriados) });
 }
 
 export async function executarAlertasDiarios(dataHoje: Date = hoje(), opcoes: { diasAMais?: number } = {}) {

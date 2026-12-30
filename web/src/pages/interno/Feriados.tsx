@@ -55,7 +55,8 @@ export function Feriados() {
       <Alerta tipo="info" className="mb-4">
         O portal <strong>não ajusta</strong> vencimentos por feriado: quando um vencimento cai em fim de semana ou em feriado aplicável à empresa (nacional, da UF ou do município),
         a equipe vê um alerta para verificar a regra de antecipação/prorrogação aplicável. Os feriados nacionais (inclusive os móveis) são criados automaticamente;
-        cadastre aqui os estaduais e municipais.
+        cadastre aqui os estaduais e municipais. Em dia de feriado cadastrado aqui, de qualquer abrangência, os <strong>alertas de prazos não são enviados</strong>: a rodada
+        anterior já adianta os avisos, e a do dia útil seguinte envia o que faltar.
       </Alerta>
       <Cartao
         semPadding
