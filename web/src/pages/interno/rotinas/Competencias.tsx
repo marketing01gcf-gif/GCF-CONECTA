@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { FolderInput } from 'lucide-react';
 import { api, mensagemErro } from '../../../lib/api';
 import { formatarDataHora } from '../../../lib/formato';
-import { REGIMES, ROTULO_REGIME, ROTULO_STATUS_ROTINA, STATUS_ROTINA, type Regime } from '@shared/dominio';
+import { REGIMES_ATENDIDOS, ROTULO_REGIME, ROTULO_STATUS_ROTINA, STATUS_ROTINA, type Regime } from '@shared/dominio';
 import { chave, competenciaAnterior, rotuloDeChave, useCompetencias } from '../../../lib/competencias';
 import { Alerta, Botao, CabecalhoPagina, CampoSelect, Cartao, Carregando, cx, Dica, EstadoVazio, TabelaResponsiva } from '../../../components/ui';
 import { ESTILO_SITUACAO_COMPETENCIA, LegendaSituacaoCompetencia, SeloSituacaoCompetencia } from '../../../components/situacaoCompetencia';
@@ -52,7 +52,7 @@ export function Competencias() {
             </CampoSelect>
             <CampoSelect rotulo="Empresas" value={regime} onChange={(e) => setRegime(e.target.value as Regime | '')}>
               <option value="">Todas as empresas ativas</option>
-              {REGIMES.map((r) => (
+              {REGIMES_ATENDIDOS.map((r) => (
                 <option key={r} value={r}>
                   Somente {ROTULO_REGIME[r]}
                 </option>

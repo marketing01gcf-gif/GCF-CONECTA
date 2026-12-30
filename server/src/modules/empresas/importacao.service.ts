@@ -5,7 +5,7 @@ import { erro } from '../../lib/erros';
 import { lerMatriz } from '../../lib/planilha';
 import { normalizarBusca } from '../../lib/texto';
 import { cnpjValido, formatarCnpj, normalizarCnpj } from '../../../../shared/cnpj';
-import { MENSAGEM_NUMERO_EMPRESA, REGEX_NUMERO_EMPRESA, REGIMES, UFS, normalizarNumeroEmpresa, type Regime } from '../../../../shared/dominio';
+import { MENSAGEM_NUMERO_EMPRESA, REGEX_NUMERO_EMPRESA, REGIMES, UFS, normalizarNumeroEmpresa, regimeAtendido, type Regime } from '../../../../shared/dominio';
 import { normalizarTelefone, telefoneValido } from '../../../../shared/telefone';
 import { grupoPorExtenso, lerGrupoDaPlanilha } from '../../../../shared/grupo';
 import { perfilQueNaoResponde } from '../acesso/capacidades';
@@ -143,6 +143,10 @@ function lerPreferencia(l: LinhaBruta, erros: string[]): { preferenciaEntregaTip
   return { preferenciaEntregaTipo: 'PRIMEIRO_DIA_UTIL', preferenciaEntregaValor: null };
 }
 
+/** D560 — o que a prévia diz na linha com MEI (T.I., 29/12/2026) */
+export const MENSAGEM_MEI_NAO_ATENDIDO = 'MEI: o GCF não atende esta tributação. A linha não será importada.';
+
+// O MEI continua aqui para a linha ser reconhecida e recusada com o motivo certo, e não como "regime inválido"
 const MAPA_REGIME: Record<string, Regime> = {
   simples: 'SIMPLES_NACIONAL',
   'simples nacional': 'SIMPLES_NACIONAL',
@@ -315,7 +319,9 @@ export async function validarLinhas(linhas: LinhaBruta[], ctx: ContextoImportaca
     const razaoSocial = (l.razaoSocial ?? '').trim();
     if (razaoSocial.length < 2) erros.push('Razão social não informada');
     const regime = MAPA_REGIME[normalizarBusca(l.regime ?? '')] ?? ((REGIMES as readonly string[]).includes((l.regime ?? '').toUpperCase()) ? ((l.regime ?? '').toUpperCase() as Regime) : null);
-    if (!regime) erros.push(`Regime inválido: "${l.regime ?? ''}" (use Simples Nacional, Lucro Presumido, Lucro Real ou MEI)`);
+    if (!regime) erros.push(`Regime inválido: "${l.regime ?? ''}" (use Simples Nacional, Lucro Presumido ou Lucro Real)`);
+    // D560 — o GCF não atende MEI: a linha fica de fora, com o motivo, e as outras seguem
+    else if (!regimeAtendido(regime)) erros.push(MENSAGEM_MEI_NAO_ATENDIDO);
     const uf = (l.uf ?? '').trim().toUpperCase();
     if (!(UFS as readonly string[]).includes(uf)) erros.push(`UF inválida: "${l.uf ?? ''}"`);
     const municipio = (l.municipio ?? '').trim();
@@ -566,7 +572,7 @@ export async function gerarModelo(formato: 'xlsx' | 'csv'): Promise<Buffer> {
     ['Instruções de preenchimento'],
     [''],
     ['• Colunas obrigatórias: cnpj, razao_social, regime, uf, municipio.'],
-    ['• regime: Simples Nacional, Lucro Presumido, Lucro Real ou MEI. A empresa nova já recebe as rotinas dessa tributação; ICMS, ISS e parcelamentos são marcados depois, na ficha.'],
+    ['• regime: Simples Nacional, Lucro Presumido ou Lucro Real. O GCF não atende MEI: a linha com MEI fica de fora, e as outras seguem. A empresa nova já recebe as rotinas dessa tributação; ICMS, ISS e parcelamentos são marcados depois, na ficha.'],
     ['• responsavel_email: e-mail de um usuário da equipe GCF (opcional).'],
     ['• telefone: telefone da empresa com DDD, fixo ou celular (opcional). Em branco = não altera; fora do padrão, a linha entra sem o telefone e a prévia avisa.'],
     ['• grupo: número ou nome do grupo empresarial. "G54" usa o grupo já cadastrado com esse número; um nome novo ("Grupo Exemplo") ou "G54 - Grupo Exemplo" cria o grupo, se ele não existir.'],

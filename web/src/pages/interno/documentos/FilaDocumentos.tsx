@@ -2,7 +2,7 @@ import { useEffect, useId, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, ChevronDown, ClipboardCheck, Download, Eye, MessageSquareWarning } from 'lucide-react';
-import { REGIMES, ROTULO_REGIME } from '@shared/dominio';
+import { ROTULO_REGIME, regimesParaEscolher } from '@shared/dominio';
 import { grupoPorExtenso, siglaGrupo, type GrupoComNumero } from '@shared/grupo';
 import { MOTIVOS } from '@shared/motivos';
 import { api, documentoJaAnalisado, mensagemErro, qs } from '../../../lib/api';
@@ -168,7 +168,7 @@ export function FilaDocumentos() {
   const seletorTributacao = (
     <select className="campo-input" aria-label="Tributação" value={regime} onChange={(e) => definir({ regime: e.target.value })}>
       <option value="">Todas as tributações</option>
-      {REGIMES.map((r) => (
+      {regimesParaEscolher(regime).map((r) => (
         <option key={r} value={r}>
           {ROTULO_REGIME[r]}
         </option>
@@ -199,7 +199,7 @@ export function FilaDocumentos() {
               <ItemDaFolha rotulo="Tributação">
                 <select className="campo-input" value={v.regime} onChange={(e) => mudar({ regime: e.target.value })}>
                   <option value="">Todas as tributações</option>
-                  {REGIMES.map((r) => (
+                  {regimesParaEscolher(regime).map((r) => (
                     <option key={r} value={r}>
                       {ROTULO_REGIME[r]}
                     </option>

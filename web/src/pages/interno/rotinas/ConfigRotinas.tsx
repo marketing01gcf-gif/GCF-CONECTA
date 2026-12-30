@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Pencil, Plus } from 'lucide-react';
 import { api, mensagemErro, qs } from '../../../lib/api';
 import { formatarCnpj } from '../../../lib/formato';
-import { AJUSTES_DIA_UTIL, PERIODICIDADES, REGIMES, ROTULO_AJUSTE_DIA_UTIL, ROTULO_PERIODICIDADE, ROTULO_REGIME, nomeComNumero, type Regime } from '@shared/dominio';
+import { AJUSTES_DIA_UTIL, PERIODICIDADES, REGIMES_ATENDIDOS, ROTULO_AJUSTE_DIA_UTIL, ROTULO_PERIODICIDADE, ROTULO_REGIME, nomeComNumero, type Regime } from '@shared/dominio';
 import type { TipoRotina } from '../../../lib/tiposRotinas';
 import { Abas, Alerta, Badge, Botao, CabecalhoPagina, Campo, CampoSelect, CampoTexto, Cartao, Carregando, Checkbox, EstadoErro, Modal, TabelaResponsiva, useToast } from '../../../components/ui';
 import { OpcoesEquipe, useEquipe } from '../../../components/opcoesEquipe';
@@ -185,7 +185,7 @@ function AtribuicaoLote() {
         </CampoSelect>
         {modo === 'regime' ? (
           <CampoSelect rotulo="Regime" value={f.regime} onChange={(e) => setF({ ...f, regime: e.target.value as Regime })} className="sm:col-span-2">
-            {REGIMES.map((r) => (
+            {REGIMES_ATENDIDOS.map((r) => (
               <option key={r} value={r}>
                 {ROTULO_REGIME[r]}
               </option>

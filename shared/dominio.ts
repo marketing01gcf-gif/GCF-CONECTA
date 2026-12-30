@@ -93,6 +93,24 @@ export function nomeComNumero(e: { razaoSocial: string; numero?: string | null }
 export const REGIMES = ['SIMPLES_NACIONAL', 'LUCRO_PRESUMIDO', 'LUCRO_REAL', 'MEI'] as const;
 export type Regime = (typeof REGIMES)[number];
 
+/**
+ * D560 — o GCF não atende MEI (T.I., 29/12/2026): as telas da equipe e a importação só oferecem estas tributações.
+ * O MEI continua em REGIMES: o servidor, os nomes, a linha do tempo e os tipos de entrega "para todas as tributações"
+ * usam a lista inteira, e nada é apagado do banco.
+ */
+export const REGIMES_ATENDIDOS = ['SIMPLES_NACIONAL', 'LUCRO_PRESUMIDO', 'LUCRO_REAL'] as const satisfies readonly Regime[];
+
+export const regimeAtendido = (regime: string): boolean => (REGIMES_ATENDIDOS as readonly string[]).includes(regime);
+
+/**
+ * As opções de um campo de tributação: as atendidas e, quando o valor atual não é uma delas (empresa MEI que já existe,
+ * link antigo com `?regime=MEI`), ele também, para a tela continuar mostrando o que está gravado.
+ */
+export function regimesParaEscolher(atual?: string | null): readonly Regime[] {
+  const fora = REGIMES.find((r) => r === atual && !regimeAtendido(r));
+  return fora ? [...REGIMES_ATENDIDOS, fora] : REGIMES_ATENDIDOS;
+}
+
 export const STATUS_ROTINA = [
   'PROGRAMADO',
   'AGUARDANDO_CLIENTE',

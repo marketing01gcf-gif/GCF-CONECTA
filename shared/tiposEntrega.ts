@@ -1,4 +1,4 @@
-import { REGIMES, ROTULO_REGIME, ROTULO_TIPO_ENTREGA, chaveCompetencia, parseCompetencia, rotuloCompetencia, type CompetenciaRef, type Regime, type TipoEntrega } from './dominio';
+import { REGIMES, REGIMES_ATENDIDOS, ROTULO_REGIME, ROTULO_TIPO_ENTREGA, chaveCompetencia, parseCompetencia, rotuloCompetencia, type CompetenciaRef, type Regime, type TipoEntrega } from './dominio';
 
 /**
  * D506 — o que a equipe envia ao cliente, por tributação.
@@ -15,6 +15,17 @@ export const TRIBUTACOES_ENTREGA = [...REGIMES, 'PARCELAMENTO'] as const;
 export type TributacaoEntrega = (typeof TRIBUTACOES_ENTREGA)[number];
 
 export const ROTULO_TRIBUTACAO_ENTREGA: Record<TributacaoEntrega, string> = { ...ROTULO_REGIME, PARCELAMENTO: 'Parcelamento' };
+
+/**
+ * D560 — o que a tela "Tipos de entrega" oferece: sem o MEI, que o GCF não atende. O servidor continua com a lista inteira,
+ * e o que já está gravado para o MEI fica como está.
+ */
+export const TRIBUTACOES_ENTREGA_ATENDIDAS = [...REGIMES_ATENDIDOS, 'PARCELAMENTO'] as const satisfies readonly TributacaoEntrega[];
+
+export const tributacaoEntregaAtendida = (t: string): boolean => (TRIBUTACOES_ENTREGA_ATENDIDAS as readonly string[]).includes(t);
+
+/** O tipo aparece no cadastro quando serve a alguma tributação atendida: a "DAS-MEI", só do MEI, fica guardada e fora da lista. */
+export const tipoDeTributacaoAtendida = (t: { tributacoes: readonly string[] }) => t.tributacoes.some(tributacaoEntregaAtendida);
 
 export interface TipoDocumentoEntrega {
   id: string;

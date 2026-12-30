@@ -27,6 +27,9 @@ type LinhaPainel = { empresa: { id: string; razaoSocial: string; regime: string 
 const ROTULOS = { SIMPLES_NACIONAL: 'Simples Nacional', LUCRO_PRESUMIDO: 'Lucro Presumido', LUCRO_REAL: 'Lucro Real', MEI: 'MEI' } as const;
 type Regime = keyof typeof ROTULOS;
 const REGIMES = Object.keys(ROTULOS) as Regime[];
+/** D560 — o GCF não atende MEI: os filtros só oferecem estas; o MEI aparece enquanto um link antigo o trouxer na URL */
+const ATENDIDAS = REGIMES.filter((r) => r !== 'MEI');
+const OPCOES = ['Todas as tributações', ...ATENDIDAS.map((r) => ROTULOS[r])];
 const AVISO = 'O cadastro ainda não liga documentos à tributação. Esta visão mostra o que está configurado nas empresas de cada tributação.';
 
 const nEmpresas = (n: number) => `${n} ${n === 1 ? 'empresa' : 'empresas'}`;
@@ -47,7 +50,7 @@ test.describe.serial('Tributação: filtro no Painel, em Empresas e na Análise 
     await abrirFiltros(page);
     const painel = page.getByTestId('painel-filtros');
     const tributacao = painel.getByLabel('Tributação', { exact: true });
-    await expect(tributacao.locator('option')).toHaveText(['Todas as tributações', ...REGIMES.map((r) => ROTULOS[r])]);
+    await expect(tributacao.locator('option')).toHaveText(OPCOES);
     await expect(painel.getByLabel('Regime', { exact: true })).toHaveCount(0);
     await tributacao.selectOption('LUCRO_PRESUMIDO');
     await expect(page).toHaveURL(/regime=LUCRO_PRESUMIDO/);
@@ -58,12 +61,17 @@ test.describe.serial('Tributação: filtro no Painel, em Empresas e na Análise 
     await expect(regimes.filter({ hasNotText: 'Lucro Presumido' })).toHaveCount(0);
     await print(page, '330-painel-filtro-tributacao');
 
-    // Link antigo com ?regime=: continua valendo, com o texto novo
+    // Link antigo com ?regime=: continua valendo, com o texto novo. D560 — o MEI saiu das opções, mas o link antigo
+    // ainda filtra: a opção aparece só enquanto o filtro estiver em uso, e some quando ele é tirado
     await page.goto('/interno/painel?competencia=2026-11&regime=MEI');
     await expect(page.getByTestId('filtros-em-uso').getByTestId('filtro-em-uso')).toHaveText(['Tributação: MEI']);
     await expect(page.getByTestId('painel-filtros').getByLabel('Tributação', { exact: true })).toHaveValue('MEI');
+    await expect(tributacao.locator('option')).toHaveText([...OPCOES, 'MEI']);
     await expect(regimes.first()).toContainText('MEI');
     await expect(regimes.filter({ hasNotText: 'MEI' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Remover filtro: Tributação: MEI' }).click();
+    await expect(page).not.toHaveURL(/regime=/);
+    await expect(tributacao.locator('option')).toHaveText(OPCOES);
   });
 
   test('Empresas: Grupo e Tributação à vista e Situação em "Mais filtros"; ?regime= na URL abre já filtrado e a escolha vai para a URL', async ({ page }) => {
@@ -92,15 +100,18 @@ test.describe.serial('Tributação: filtro no Painel, em Empresas e na Análise 
     await print(page, '331-empresas-filtro-tributacao-na-url');
 
     // A escolha vai para a URL (recarregar mantém o filtro); a Situação "Ativas" é o padrão e não conta como filtro
-    const mei = (await (await page.request.get('/api/interno/empresas?regime=MEI&ativa=true&porPagina=100')).json()) as { itens: { razaoSocial: string }[] };
-    await page.getByLabel('Tributação', { exact: true }).selectOption('MEI');
-    await expect(page).toHaveURL(/regime=MEI/);
+    // D560 — o filtro não oferece o MEI
+    await expect(page.getByLabel('Tributação', { exact: true }).locator('option')).toHaveText(OPCOES);
+    const presumido = (await (await page.request.get('/api/interno/empresas?regime=LUCRO_PRESUMIDO&ativa=true&porPagina=100')).json()) as { itens: { razaoSocial: string }[] };
+    expect(presumido.itens.length, 'o seed tem empresas do Lucro Presumido').toBeGreaterThan(0);
+    await page.getByLabel('Tributação', { exact: true }).selectOption('LUCRO_PRESUMIDO');
+    await expect(page).toHaveURL(/regime=LUCRO_PRESUMIDO/);
     await page.reload();
-    await expect(page.getByTestId('filtros-em-uso').getByTestId('filtro-em-uso')).toHaveText(['Tributação: MEI']);
-    for (const e of mei.itens) await expect(page.getByRole('link', { name: e.razaoSocial, exact: true })).toBeVisible();
+    await expect(page.getByTestId('filtros-em-uso').getByTestId('filtro-em-uso')).toHaveText(['Tributação: Lucro Presumido']);
+    for (const e of presumido.itens) await expect(page.getByRole('link', { name: e.razaoSocial, exact: true })).toBeVisible();
     // Tirar o filtro pelo ✕: volta a lista toda (só as ativas, o padrão), sem o parâmetro
     const ativas = (await (await page.request.get('/api/interno/empresas?ativa=true&porPagina=1')).json()) as { total: number };
-    await page.getByRole('button', { name: 'Remover filtro: Tributação: MEI' }).click();
+    await page.getByRole('button', { name: 'Remover filtro: Tributação: Lucro Presumido' }).click();
     await expect(page).not.toHaveURL(/regime=/);
     await expect(page.getByTestId('filtros-em-uso')).toHaveCount(0);
     await expect(page.getByText(`${ativas.total} empresa(s)`, { exact: true })).toBeVisible();
@@ -112,7 +123,7 @@ test.describe.serial('Tributação: filtro no Painel, em Empresas e na Análise 
     // A tributação com mais documentos em análise (pela API), para a lista filtrada não ficar vazia
     let escolhida: Regime = 'SIMPLES_NACIONAL';
     let maior = -1;
-    for (const r of REGIMES) {
+    for (const r of ATENDIDAS) {
       const n = await fila(`&regime=${r}`);
       if (n > maior) [escolhida, maior] = [r, n];
     }
@@ -127,7 +138,7 @@ test.describe.serial('Tributação: filtro no Painel, em Empresas e na Análise 
     await expect(page.getByTestId('painel-filtros')).toBeHidden();
 
     const tributacao = page.getByLabel('Tributação', { exact: true });
-    await expect(tributacao.locator('option').first()).toHaveText('Todas as tributações');
+    await expect(tributacao.locator('option')).toHaveText(OPCOES); // D560 — sem o MEI
     await tributacao.selectOption(escolhida);
     await expect(page).toHaveURL(new RegExp(`regime=${escolhida}`));
     await expect(page.getByTestId('filtros-em-uso').getByTestId('filtro-em-uso')).toHaveText([`Tributação: ${ROTULOS[escolhida]}`]);
