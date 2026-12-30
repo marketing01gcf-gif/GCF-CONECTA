@@ -55,11 +55,12 @@ export async function comprovantesAtrasados(escopo: Prisma.RotinaCompetenciaWher
  * quem informa o pagamento, num aviso por EMPRESA (nunca mistura empresas). Usa o tipo GUIA_VENCIDA: nesta altura a guia já
  * venceu, e os tipos de aviso ficam com os textos de e-mail (templates.ts), que não mudam aqui.
  */
-export async function lembrarComprovantes(dataHoje: Date = hoje()) {
+export async function lembrarComprovantes(dataHoje: Date = hoje(), diasAMais = 0) {
   const guias = await prisma.entrega.findMany({
     where: {
       ...GUIA_SEM_COMPROVANTE,
-      vencimento: { gte: somarDias(dataHoje, -DIAS_PRAZO_COMPROVANTE), lte: somarDias(dataHoje, DIAS_LEMBRETE_COMPROVANTE - DIAS_PRAZO_COMPROVANTE) },
+      // D610 — `diasAMais`: na sexta, a rodada já traz o que seria lembrado no fim de semana
+      vencimento: { gte: somarDias(dataHoje, -DIAS_PRAZO_COMPROVANTE), lte: somarDias(dataHoje, DIAS_LEMBRETE_COMPROVANTE - DIAS_PRAZO_COMPROVANTE + diasAMais) },
     },
     select: { id: true, titulo: true, vencimento: true, empresaId: true, empresa: { select: { razaoSocial: true } } },
     orderBy: [{ vencimento: 'asc' }, { id: 'asc' }],

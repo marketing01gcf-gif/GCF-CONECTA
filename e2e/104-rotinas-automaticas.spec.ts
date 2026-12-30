@@ -19,6 +19,12 @@ test('Administrador: pausa uma rotina pelo interruptor, o "Executar agora" trava
   const linhas = page.getByTestId('rotina-automatica');
   await expect(linhas).toHaveCount(6);
 
+  // D610 — os alertas de prazos: de segunda a sexta, às 9h15
+  const alertas = page.locator('[data-testid="rotina-automatica"][data-nome="alertas-diarios"]');
+  await expect(alertas).toContainText('De segunda a sexta, às 9h15');
+  await expect(alertas).toContainText('15 9 * * 1-5');
+  await expect(alertas).toHaveAttribute('data-situacao', 'ATIVA');
+
   // D609 — a retenção de arquivos nasce pausada, com o aviso de que não apaga nada
   const retencao = page.locator('[data-testid="rotina-automatica"][data-nome="retencao-arquivos"]');
   await expect(retencao).toHaveAttribute('data-situacao', 'PAUSADA');
