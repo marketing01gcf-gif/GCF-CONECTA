@@ -74,6 +74,8 @@ export const CAPACIDADES_INTERNAS = [
   'usuario.gerenciar',
   /** D603 — adicionar usuário da equipe, só do perfil Fiscal (o Supervisor; o Administrador cria qualquer perfil) */
   'usuario.criarFiscal',
+  /** D613 — gerar senha temporária, bloquear e desbloquear, só de usuário do perfil Fiscal (o Supervisor). Nunca vale para cliente nem para outro perfil */
+  'usuario.gerenciarFiscal',
   /** Redefinir a senha de outra pessoa (senha temporária, troca obrigatória): só o Administrador desde a D601 */
   'usuario.redefinirSenha',
   'indicadores.visualizar',
@@ -160,6 +162,7 @@ export const CAPACIDADES_POR_PERFIL_INTERNO: Record<PerfilInterno, readonly Capa
     'empresa.configurarRotinas',
     'usuario.visualizar',
     'usuario.criarFiscal',
+    'usuario.gerenciarFiscal',
     'indicadores.visualizar',
     'aviso.escritorio',
   ],

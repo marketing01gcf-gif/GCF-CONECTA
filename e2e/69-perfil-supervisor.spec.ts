@@ -60,7 +60,7 @@ test.describe.serial('Perfil do Supervisor do fiscal', () => {
     await expect(modal).toHaveCount(0);
   });
 
-  test('usuários: adiciona só Fiscal, sem escolher o perfil, e não muda ninguém', async ({ page }) => {
+  test('usuários: adiciona só Fiscal, sem escolher o perfil; do Fiscal, só cuida do acesso (D613)', async ({ page }) => {
     await entrar(page, SUPERVISORA);
     await page.goto('/interno/usuarios');
     await esperarTela(page);
@@ -81,9 +81,18 @@ test.describe.serial('Perfil do Supervisor do fiscal', () => {
     const eu = ((await (await page.request.get('/api/auth/me')).json()) as { usuario: { id: string } }).usuario.id;
     expect(await api(page, 'PATCH', `/api/interno/usuarios/${eu}`, { perfilInterno: 'ADMIN' })).toBe(403);
     await page.goto('/interno/usuarios');
+    // D613 — do Fiscal, o Supervisor cuida só do acesso: bloquear, desbloquear e senha temporária; nada de perfil nem de revogar
     await page.getByRole('row').filter({ hasText: 'fiscal1@gcf.local' }).click();
-    await expect(page.getByRole('dialog')).toContainText('Ana Fiscal');
-    await expect(page.getByRole('dialog').getByRole('combobox')).toHaveCount(0);
+    const ficha = page.getByRole('dialog');
+    await expect(ficha).toContainText('Ana Fiscal');
+    await expect(ficha.getByRole('combobox')).toHaveCount(0);
+    await expect(ficha.getByRole('button', { name: /Revogar/ })).toHaveCount(0);
+    await expect(ficha.getByTestId('acoes-do-fiscal').getByRole('button', { name: 'Bloquear' })).toBeVisible();
+    await expect(ficha.getByRole('button', { name: 'Redefinir senha' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    // De quem não é Fiscal, nada
+    await page.getByRole('row').filter({ hasText: 'gestor@gcf.local' }).click();
+    await expect(page.getByRole('dialog')).toContainText('Gabriela Gestora');
     await expect(page.getByRole('dialog').getByRole('button', { name: /Bloquear|Revogar|Redefinir/ })).toHaveCount(0);
   });
 

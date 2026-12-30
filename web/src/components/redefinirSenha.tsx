@@ -22,11 +22,12 @@ export interface AlvoSenha {
 
 /**
  * Espelha as regras do servidor (POST /interno/usuarios/:id/senha-temporaria) só para mostrar ou esconder o botão:
- * só o Administrador (D601), e nunca para si mesmo (usa "Meu perfil").
+ * só o Administrador (D601), e nunca para si mesmo (usa "Meu perfil"). D613 — o Supervisor, só de usuário do perfil Fiscal.
  */
-export function podeRedefinirSenha(sessao: Sessao | null, alvo: Pick<AlvoSenha, 'id'>): boolean {
-  if (!sessao || sessao.usuario.tipo !== 'INTERNO' || !sessao.capacidades.includes('usuario.redefinirSenha')) return false;
-  return sessao.usuario.id !== alvo.id;
+export function podeRedefinirSenha(sessao: Sessao | null, alvo: Pick<AlvoSenha, 'id' | 'tipo' | 'perfilInterno'>): boolean {
+  if (!sessao || sessao.usuario.tipo !== 'INTERNO' || sessao.usuario.id === alvo.id) return false;
+  if (sessao.capacidades.includes('usuario.redefinirSenha')) return true;
+  return sessao.capacidades.includes('usuario.gerenciarFiscal') && alvo.tipo === 'INTERNO' && alvo.perfilInterno === 'FISCAL';
 }
 
 /** Botão "Redefinir senha" + janela. Some quando quem está logado não pode redefinir a senha desta pessoa. */
@@ -68,6 +69,8 @@ function OpcaoModo({ valor, atual, aoEscolher, titulo, descricao }: { valor: 'GE
 /** Janela "Redefinir senha": senha temporária gerada (mostrada UMA vez, com Copiar) ou digitada. */
 export function ModalRedefinirSenha({ usuario, aoFechar }: { usuario: AlvoSenha; aoFechar: () => void }) {
   const qc = useQueryClient();
+  // D613 — digitar a senha é só de quem tem a permissão completa (o Administrador); o Supervisor só gera
+  const podeDigitar = useAuth().tem('usuario.redefinirSenha');
   const [modo, setModo] = useState<'GERAR' | 'DIGITAR'>('GERAR');
   const [senha, setSenha] = useState('');
   const [mostrar, setMostrar] = useState(false);
@@ -170,7 +173,7 @@ export function ModalRedefinirSenha({ usuario, aoFechar }: { usuario: AlvoSenha;
           <fieldset className="space-y-2">
             <legend className="sr-only">Como definir a senha temporária</legend>
             <OpcaoModo valor="GERAR" atual={modo} aoEscolher={setModo} titulo="Gerar senha temporária (recomendado)" descricao="O sistema cria uma senha forte; você copia e envia à pessoa." />
-            <OpcaoModo valor="DIGITAR" atual={modo} aoEscolher={setModo} titulo="Digitar uma senha" descricao="Você escolhe a senha temporária." />
+            {podeDigitar && <OpcaoModo valor="DIGITAR" atual={modo} aoEscolher={setModo} titulo="Digitar uma senha" descricao="Você escolhe a senha temporária." />}
           </fieldset>
           {modo === 'DIGITAR' && (
             <div>

@@ -114,6 +114,16 @@ async function garantirOutroAdminAtivo(usuarioId: string) {
   if (outros === 0) throw erro.regra('Não é possível remover o último administrador ativo do sistema.');
 }
 
+/**
+ * D613 — quem não tem a permissão completa (o Supervisor, com 'usuario.gerenciarFiscal') só cuida de usuário da equipe
+ * do perfil Fiscal: nunca de cliente, de Gestor, de outro Supervisor ou do Administrador.
+ */
+function limitadoAoFiscal(req: Request, alvo: { tipo: string; perfilInterno: string | null }, permissaoCompleta: 'usuario.gerenciar' | 'usuario.redefinirSenha', mensagem: string): boolean {
+  if (req.auth!.capacidades.has(permissaoCompleta)) return false;
+  if (alvo.tipo !== 'INTERNO' || alvo.perfilInterno !== 'FISCAL') throw erro.proibido(mensagem);
+  return true;
+}
+
 export async function atualizarUsuario(
   req: Request,
   id: string,
@@ -123,6 +133,11 @@ export async function atualizarUsuario(
   if (!atual) throw erro.naoEncontrado('Usuário não encontrado.');
   const euMesmo = req.auth!.usuario.id === id;
 
+  if (limitadoAoFiscal(req, atual, 'usuario.gerenciar', 'Você só pode bloquear ou desbloquear usuários do perfil Fiscal. Os outros são com o Administrador.')) {
+    const outraMudanca = dados.nome !== undefined || dados.telefone !== undefined || dados.perfilInterno !== undefined || dados.status === 'REVOGADO';
+    if (outraMudanca) throw erro.proibido('Você só pode bloquear ou desbloquear. As outras mudanças são com o Administrador.');
+    if (dados.status === 'ATIVO' && atual.status === 'REVOGADO') throw erro.proibido('Este acesso foi revogado. Só o Administrador pode reativar.');
+  }
   if (dados.status && dados.status !== 'ATIVO' && euMesmo) throw erro.regra('Você não pode bloquear ou revogar o próprio acesso.');
   if (dados.perfilInterno && atual.tipo !== 'INTERNO') throw erro.regra('Perfil interno só se aplica a usuários da equipe.');
   const perdeAdmin =
@@ -190,6 +205,8 @@ export async function definirSenhaTemporaria(req: Request, id: string, dados: Da
   if (ator.id === id) throw erro.regra('Para trocar a sua própria senha, use "Meu perfil".');
   const alvo = await prisma.usuario.findUnique({ where: { id } });
   if (!alvo) throw erro.naoEncontrado('Usuário não encontrado.');
+  const soGerar = limitadoAoFiscal(req, alvo, 'usuario.redefinirSenha', 'Você só pode redefinir a senha de usuários do perfil Fiscal. As outras são com o Administrador.');
+  if (soGerar && dados.modo !== 'GERAR') throw erro.proibido('Você só pode gerar a senha temporária. Digitar uma senha é com o Administrador.');
 
   let senha: string;
   if (dados.modo === 'GERAR') {
