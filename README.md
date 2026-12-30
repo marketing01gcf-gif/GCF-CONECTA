@@ -252,6 +252,7 @@ No cadastro e na edição da empresa, em "Documentos do cliente", vem **ligado**
 | Cadastrar os tipos de entrega, por tributação (D506, D533) | **só ele** | não | não | não |
 | Cadastrar, editar e importar empresas e grupos | **só ele** | não | não | não |
 | Distribuir as empresas entre os fiscais (D533) | sim, pelo endereço | não | **sim, na tela Distribuição** | não |
+| Dividir um grupo entre fiscais ("continuar mesmo assim"), com motivo (D612) | sim | não | **sim, na tela Distribuição** | não |
 | Adicionar usuários da equipe | qualquer perfil | não | só Fiscal | não |
 | Redefinir senha, aprovar e revogar acesso de cliente | **só ele** | não (vê a lista) | não | não |
 | Catálogos, competências, configurações, importação de planilhas | **só ele** | não | não | não |
@@ -534,7 +535,7 @@ Quando uma troca de responsável deixaria um grupo empresarial com mais de um fi
 |---|---|---|
 | **1. Manter o grupo com o fiscal atual** | A troca é cancelada; o grupo e a empresa continuam com o fiscal atual. O restante da operação segue (outras alterações da ficha, outras empresas da redistribuição). | Supervisor e Administrador (D533) |
 | **2. Reorganizar o grupo** | O grupo inteiro passa para o novo fiscal — o responsável do grupo e todas as empresas — e as exceções deixam de existir. Exige motivo. | Supervisor e Administrador (D533) |
-| **3. Continuar mesmo assim** | A empresa fica como exceção autorizada e o grupo fica dividido (como no Bloco 1). Exige motivo. | Só o Administrador |
+| **3. Continuar mesmo assim** | A empresa fica como exceção autorizada e o grupo fica dividido (como no Bloco 1). Exige motivo. | Supervisor (na Distribuição) ou Administrador (D612) |
 
 As três ficam no **histórico de responsabilidade** (ficha da empresa e ficha do grupo, com os selos "Grupo mantido", "Grupo reorganizado" e "Divisão autorizada") e na **auditoria** (`responsabilidade.grupo_mantido`, `responsabilidade.grupo_reorganizado`, `responsabilidade.divisao_autorizada`). "Voltar" fecha o alerta sem registrar nada, para corrigir o formulário.
 

@@ -31,7 +31,7 @@ export interface DadosConflito {
   mensagem: string;
   conflitos: ConflitoResponsabilidade[];
   grupos: GrupoEmConflito[];
-  /** "Continuar mesmo assim" (exceção): só o Administrador */
+  /** "Continuar mesmo assim" (exceção): Supervisor ou Administrador (D612) */
   podeConfirmar: boolean;
   /** "Reorganizar o grupo": Supervisor ou Administrador, com um único fiscal proposto por grupo */
   podeReorganizar: boolean;
@@ -147,7 +147,7 @@ const ROTULO_BOTAO: Record<ResolucaoConflito['tipo'], string> = {
  * Alerta forte de conflito de responsabilidade, com as três saídas (8.5):
  * 1. manter o grupo com o fiscal atual (cancela a troca) — qualquer um que possa fazer a operação;
  * 2. reorganizar o grupo (o grupo inteiro passa para o novo fiscal, com motivo) — Supervisor ou Administrador;
- * 3. continuar mesmo assim (exceção) — só o Administrador, com motivo.
+ * 3. continuar mesmo assim (exceção) — Supervisor ou Administrador, com motivo (D612).
  * `complementoManter`: o que acontece com o restante da operação quando a troca é cancelada.
  */
 export function ModalConflitoResponsabilidade({
@@ -234,10 +234,10 @@ export function ModalConflitoResponsabilidade({
             valor="EXCECAO"
             numero={3}
             titulo="Continuar mesmo assim"
-            descricao={<>{textoExcecao(conflito.conflitos)} Exige o Administrador e um motivo.</>}
+            descricao={<>{textoExcecao(conflito.conflitos)} Exige um motivo.</>}
             escolha={escolha}
             aoEscolher={setEscolha}
-            bloqueio={conflito.podeConfirmar ? null : 'Somente o Administrador pode autorizar a divisão do grupo.'}
+            bloqueio={conflito.podeConfirmar ? null : 'Somente o Supervisor ou o Administrador pode autorizar a divisão do grupo.'}
           />
         </fieldset>
         {precisaMotivo && (

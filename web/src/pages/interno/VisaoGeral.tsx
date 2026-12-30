@@ -25,6 +25,7 @@ import { FiltroResponsavel, nomeDoResponsavel, useEmpresasPorResponsavel } from 
 import { FiltrosEmFolha, FiltrosEmUso, ItemDaFolha } from '../../components/filtros';
 import { useCelularDaEquipe } from '../../lib/celularDaEquipe';
 import { SiglaGrupo } from '../../components/grupo';
+import { NumeroEmpresa } from '../../components/listaEmpresas';
 import { OpcoesCompetencia } from '../../components/situacaoCompetencia';
 import { GrupoDeSecoes, SecaoRecolhida, usePerfilGestor } from '../../components/verMais';
 import { DocumentosPorTributacao } from './documentos/DocumentosPorTributacao';
@@ -56,9 +57,9 @@ interface Resposta {
     };
     anteriores: { chave: string; rotulo: string; pendentes: number }[];
     proximas: { id: string; empresa: { id: string; razaoSocial: string }; rotina: string; dataRecomendada: string; origem: 'REGRA_GERAL' | 'PREFERENCIA' | null; evidencia: string }[];
-    pedidos: { id: string; tipo: string; mensagem: string | null; criadoEm: string; guia: string | null; solicitadoPor: string | null; empresa: { id: string; razaoSocial: string }; rotina: RotinaRef }[];
-    comprovantesAtrasados: { id: string; empresa: { id: string; razaoSocial: string }; rotina: string; guias: string[]; prazo: string | null }[];
-    pagamentosAConferir: { id: string; titulo: string; valorCentavos: number | null; vencimento: string | null; pagamentoStatus: StatusPagamento; informadoEm: string | null; empresa: { id: string; razaoSocial: string }; rotina: RotinaRef }[];
+    pedidos: { id: string; tipo: string; mensagem: string | null; criadoEm: string; guia: string | null; solicitadoPor: string | null; empresa: { id: string; numero?: string | null; razaoSocial: string }; rotina: RotinaRef }[];
+    comprovantesAtrasados: { id: string; empresa: { id: string; numero?: string | null; razaoSocial: string }; rotina: string; guias: string[]; prazo: string | null }[];
+    pagamentosAConferir: { id: string; titulo: string; valorCentavos: number | null; vencimento: string | null; pagamentoStatus: StatusPagamento; informadoEm: string | null; empresa: { id: string; numero?: string | null; razaoSocial: string }; rotina: RotinaRef }[];
   };
   gestao: null | {
     visaoGeral: { empresasAtivas: number; rotinas: number; concluidas: number; confirmadas: number; percentualConcluidas: number | null; aguardandoCliente: number };
@@ -215,6 +216,7 @@ export function VisaoGeral() {
             {o.pedidos.map((p) => (
               <li key={p.id} className="px-4 py-3" data-testid="pedido-cliente">
                 <Link to={`/interno/rotinas/${p.rotina.id}?aba=documentos`} className="font-medium text-texto hover:text-destaque-hover">
+                  <NumeroEmpresa numero={p.empresa.numero} />
                   {p.empresa.razaoSocial}
                 </Link>
                 <p className="text-xs text-texto-secundario">
@@ -233,6 +235,7 @@ export function VisaoGeral() {
             {o.pagamentosAConferir.map((p) => (
               <li key={p.id} className="px-4 py-3" data-testid="pagamento-a-conferir">
                 <Link to={`/interno/rotinas/${p.rotina.id}?aba=documentos`} className="font-medium text-texto hover:text-destaque-hover">
+                  <NumeroEmpresa numero={p.empresa.numero} />
                   {p.empresa.razaoSocial}
                 </Link>
                 <p className="text-xs text-texto-secundario">
@@ -256,6 +259,7 @@ export function VisaoGeral() {
             {o.comprovantesAtrasados.map((r) => (
               <li key={r.id} className="px-4 py-3" data-testid="comprovante-atrasado">
                 <Link to={`/interno/rotinas/${r.id}?aba=documentos`} className="font-medium text-texto hover:text-destaque-hover">
+                  <NumeroEmpresa numero={r.empresa.numero} />
                   {r.empresa.razaoSocial}
                 </Link>
                 <p className="text-xs text-texto-secundario">

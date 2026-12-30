@@ -10,7 +10,7 @@ import { exigirResponsavelValido, filtroCarteira } from '../acesso/acesso.servic
  *
  * - O grupo pode ter um responsável fiscal; as empresas do grupo seguem esse responsável.
  * - Uma empresa só pode ter responsável diferente do responsável do grupo como EXCEÇÃO
- *   autorizada pelo Administrador (capability 'responsabilidade.dividir'), com motivo.
+ *   autorizada pelo Supervisor ou pelo Administrador (capability 'responsabilidade.dividir', D612), com motivo.
  * - Toda tentativa de dividir o grupo (ficha, redistribuição em massa, importação,
  *   inclusão no grupo ou definição do responsável do grupo) passa por avaliarConflitos().
  * - Toda mudança de responsável gera HistoricoResponsabilidade (além do AuditLog).
@@ -19,7 +19,7 @@ import { exigirResponsavelValido, filtroCarteira } from '../acesso/acesso.servic
  * - MANTER: o grupo continua com o fiscal atual e a troca é cancelada;
  * - REORGANIZAR: o grupo inteiro (responsável e todas as empresas) passa para o novo fiscal,
  *   com motivo, e as exceções deixam de existir (Supervisor ou Administrador: 'carteira.redistribuir', D533);
- * - EXCECAO: "continuar mesmo assim" — a empresa vira exceção autorizada (só o Administrador, com motivo).
+ * - EXCECAO: "continuar mesmo assim" — a empresa vira exceção autorizada (Supervisor ou Administrador, com motivo; D612).
  * As três ficam no histórico de responsabilidade (campo `decisao`) e na auditoria.
  */
 
@@ -220,7 +220,7 @@ function exigirMotivo(texto: string | null | undefined, mensagem: string): strin
  * - sem resolução escolhida → 409 CONFLITO_RESPONSABILIDADE, com a lista, os grupos atingidos e o que o usuário pode escolher;
  * - MANTER → qualquer um que possa fazer a operação (a troca é cancelada e registrada);
  * - REORGANIZAR → 'carteira.redistribuir' + motivo; só quando cada grupo tem um único fiscal proposto;
- * - EXCECAO (ou confirmarDivisao) → só o Administrador + motivo (como no Bloco 1).
+ * - EXCECAO (ou confirmarDivisao) → Supervisor ou Administrador + motivo (D612; no Bloco 1, só o Administrador).
  */
 export async function decidirConflito(
   req: Request | undefined,
@@ -239,7 +239,7 @@ export async function decidirConflito(
       (conflitos.length === 1
         ? conflitos[0].mensagem
         : `Possível conflito de responsabilidade em ${conflitos.length} empresas: elas pertencem a grupo com responsável definido e a operação dividiria o grupo entre responsáveis.`);
-    throw new AppError(409, pode ? mensagem : `${mensagem} Somente o Administrador pode confirmar a divisão.`, 'CONFLITO_RESPONSABILIDADE', {
+    throw new AppError(409, pode ? mensagem : `${mensagem} Somente o Supervisor ou o Administrador pode confirmar a divisão.`, 'CONFLITO_RESPONSABILIDADE', {
       conflitos,
       grupos,
       podeConfirmar: pode,
@@ -253,7 +253,7 @@ export async function decidirConflito(
     const motivo = exigirMotivo(pedido.motivoResolucao ?? pedido.motivoDivisao, 'Informe o motivo da reorganização do grupo (mínimo de 10 caracteres).');
     return { tipo, motivo, conflitos, grupos };
   }
-  if (!pode) throw new AppError(403, 'Somente o Administrador pode confirmar a divisão de um grupo entre responsáveis.', 'DIVISAO_NAO_AUTORIZADA', { conflitos });
+  if (!pode) throw new AppError(403, 'Somente o Supervisor ou o Administrador pode confirmar a divisão de um grupo entre responsáveis.', 'DIVISAO_NAO_AUTORIZADA', { conflitos });
   const motivo = exigirMotivo(pedido.motivoDivisao ?? pedido.motivoResolucao, 'Informe o motivo da divisão do grupo (mínimo de 10 caracteres).');
   return { tipo: 'EXCECAO', motivo, conflitos, grupos };
 }

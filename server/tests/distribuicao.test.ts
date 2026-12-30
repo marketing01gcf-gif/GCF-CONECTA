@@ -64,16 +64,15 @@ describe('Distribuição de empresas pelo Supervisor (D533)', () => {
     expect((await quem.FISCAL.get(`/api/interno/empresas/${ids.alfa}`)).status).toBe(404);
   });
 
-  it('uma empresa de grupo de outro fiscal: avisa antes de gravar qualquer coisa; o Supervisor reorganiza, mas não divide o grupo', async () => {
+  it('uma empresa de grupo de outro fiscal: avisa antes de gravar qualquer coisa; o Supervisor mantém ou reorganiza', async () => {
     const corpo = { responsavelId: ids.bruno, grupoIds: [], empresaIds: [ids.gama] };
     const aviso = await distribuir({ responsavelId: ids.ana, grupoIds: [ids.g7], empresaIds: [ids.gama] });
     expect(aviso.status).toBe(200); // Gama já é da Ana: não há conflito, e o grupo 7 vai para ela
     const conflito = await distribuir({ ...corpo, grupoIds: [ids.g7] });
     expect(conflito.status).toBe(409);
-    expect(conflito.body).toMatchObject({ codigo: 'CONFLITO_RESPONSABILIDADE', detalhes: { podeReorganizar: true, podeConfirmar: false } });
+    expect(conflito.body).toMatchObject({ codigo: 'CONFLITO_RESPONSABILIDADE', detalhes: { podeReorganizar: true, podeConfirmar: true } }); // D612: o Supervisor também pode dividir
     expect(await dono(ids.alfa)).toBe(ids.ana); // nem o grupo 7 mudou
 
-    expect((await distribuir({ ...corpo, resolucaoConflito: 'EXCECAO', motivoResolucao: 'Quero dividir o grupo mesmo' })).status).toBe(403);
     expect((await distribuir({ ...corpo, resolucaoConflito: 'MANTER' })).body).toEqual({ empresas: 0, grupos: 0, mantidas: 1 });
     expect(await dono(ids.gama)).toBe(ids.ana);
 
@@ -92,6 +91,30 @@ describe('Distribuição de empresas pelo Supervisor (D533)', () => {
     expect((await distribuir({ responsavelId: ids.ana, empresaIds: ['nao-existe'] })).status).toBe(404);
     expect((await distribuir({ responsavelId: ids.ana, grupoIds: ['nao-existe'], empresaIds: [ids.solta] })).status).toBe(404);
     expect(await dono(ids.solta)).toBe(ids.bruno);
+  });
+
+  it('D612: o Supervisor divide o grupo ("continuar mesmo assim"), com motivo; fica na auditoria e no histórico', async () => {
+    // O grupo 8 (Gama e Delta) agora é do Bruno. A Delta vai para a Ana e o grupo fica dividido.
+    const corpo = { responsavelId: ids.ana, grupoIds: [], empresaIds: [ids.delta] };
+    expect((await distribuir(corpo)).status).toBe(409);
+    expect((await distribuir({ ...corpo, resolucaoConflito: 'EXCECAO' })).status).toBe(400); // sem motivo
+    expect(await dono(ids.delta)).toBe(ids.bruno);
+
+    const r = await distribuir({ ...corpo, resolucaoConflito: 'EXCECAO', motivoResolucao: 'A Ana já atende esta empresa' });
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    expect(await dono(ids.delta)).toBe(ids.ana);
+    expect(await dono(ids.gama)).toBe(ids.bruno); // o resto do grupo não muda
+    expect((await prisma.grupoEmpresarial.findUniqueOrThrow({ where: { id: ids.g8 } })).responsavelFiscalId).toBe(ids.bruno);
+    const historico = await prisma.historicoResponsabilidade.findFirstOrThrow({ where: { empresaId: ids.delta }, orderBy: { criadoEm: 'desc' } });
+    expect(historico).toMatchObject({ decisao: 'EXCECAO', novoId: ids.ana });
+    const auditoria = await prisma.auditLog.findFirstOrThrow({ where: { acao: 'carteira.redistribuida' }, orderBy: { criadoEm: 'desc' } });
+    expect(auditoria.usuarioEmail).toBe('supervisora@gcf.test');
+    expect(JSON.parse(auditoria.depois!)).toMatchObject({ decisao: 'EXCECAO' });
+    expect((await quem.FISCAL.get(`/api/interno/empresas/${ids.delta}`)).status).toBe(200);
+    expect((await quem.BRUNO.get(`/api/interno/empresas/${ids.delta}`)).status).toBe(404);
+
+    // O Fiscal e a Gestora continuam sem distribuir nem dividir
+    for (const q of [quem.FISCAL, quem.GESTOR]) expect((await distribuir({ ...corpo, responsavelId: ids.bruno, resolucaoConflito: 'EXCECAO', motivoResolucao: 'Quero dividir o grupo mesmo' }, q)).status).toBe(403);
   });
 
   it('importar e os tipos de entrega são só do Administrador', async () => {

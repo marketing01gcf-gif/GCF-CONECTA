@@ -22,7 +22,7 @@ export const CAPACIDADES_INTERNAS = [
   'painel.visualizar',
   'carteira.visualizarTudo',
   'carteira.redistribuir',
-  /** Autorizar empresa com responsável diferente do responsável do grupo (somente Administrador) */
+  /** Autorizar empresa com responsável diferente do responsável do grupo, com motivo: Supervisor e Administrador (D612; antes, só o Administrador) */
   'responsabilidade.dividir',
   'empresa.visualizar',
   'empresa.gerenciar',
@@ -154,6 +154,8 @@ export const CAPACIDADES_POR_PERFIL_INTERNO: Record<PerfilInterno, readonly Capa
     'conferencia.operar',
     // D533 — distribui as empresas e os grupos entre os fiscais; importar e os tipos de entrega são só do Administrador
     'carteira.redistribuir',
+    // D612 — ao distribuir, pode deixar uma empresa com fiscal diferente do fiscal do grupo, com motivo
+    'responsabilidade.dividir',
     'carteira.visualizarTudo',
     'empresa.configurarRotinas',
     'usuario.visualizar',
