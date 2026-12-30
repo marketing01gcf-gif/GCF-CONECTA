@@ -5,7 +5,7 @@ import { ADMIN, esperarTela, semRolagemLateral } from './apoioPerfis';
 /**
  * D608 — Configurações › Rotinas automáticas: um interruptor Ativa/Pausada em cada rotina, só para o Administrador, com
  * registro na auditoria (pedido do T.I. de 30/12/2026). O roteiro pausa uma rotina e ativa de novo: o banco fica como estava.
- * Prints 630 e 631.
+ * Prints 630 e 631. D614 — os alertas de prazos não rodam em feriado cadastrado: print 639.
  */
 type Linha = { nome: string; pausada: boolean };
 const ROTINA = 'limpeza-sessoes';
@@ -24,6 +24,8 @@ test('Administrador: pausa uma rotina pelo interruptor, o "Executar agora" trava
   await expect(alertas).toContainText('De segunda a sexta, às 9h15');
   await expect(alertas).toContainText('15 9 * * 1-5');
   await expect(alertas).toHaveAttribute('data-situacao', 'ATIVA');
+  // D614 — nem em feriado cadastrado em Configurações › Feriados
+  await expect(alertas).toContainText('Não roda no sábado, no domingo nem em feriado cadastrado em Feriados');
 
   // D609 — a retenção de arquivos nasce pausada, com o aviso de que não apaga nada
   const retencao = page.locator('[data-testid="rotina-automatica"][data-nome="retencao-arquivos"]');
@@ -84,4 +86,14 @@ test('Administrador, no celular: ativa de novo; o interruptor tem 44 px e a tela
   const api = await apiComo(ADMIN);
   const lista = (await (await api.get('/api/interno/tarefas')).json()) as Linha[];
   expect(lista.find((t) => t.nome === ROTINA)!.pausada).toBe(false);
+});
+
+test('D614 — a tela Feriados avisa que, em feriado cadastrado, os alertas de prazos não são enviados', async ({ page }) => {
+  await entrar(page, ADMIN);
+  await page.goto('/interno/feriados');
+  await esperarTela(page);
+  await expect(page.getByText('alertas de prazos não são enviados')).toBeVisible();
+  await expect(page.getByText(/a rodada\s+anterior já adianta os avisos, e a do dia útil seguinte envia o que faltar/)).toBeVisible();
+  await semRolagemLateral(page, 'feriados 1366');
+  await print(page, '639-feriados-alertas-nao-saem');
 });

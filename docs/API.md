@@ -283,7 +283,7 @@ O detalhe da rotina (`GET /rotinas/:id`) traz `movimento` (situação da compet�
 | GET | `/auditoria/exportar.csv` | `auditoria.visualizar` |
 | GET | `/configuracoes` | `config.gerenciar` |
 | PUT | `/configuracoes/:chave` | `config.gerenciar`: `{ valor }` |
-| GET | `/tarefas` | `config.gerenciar`. As rotinas automáticas: `{ nome, descricao, expressao, quando, observacao, pausada }` (D608) |
+| GET | `/tarefas` | `config.gerenciar`. As rotinas automáticas: `{ nome, descricao, expressao, quando, observacao, pausada }` (D608). A `observacao` dos alertas de prazos avisa que a rotina não roda em fim de semana nem em feriado cadastrado (D610, D614) |
 | PUT | `/tarefas/:nome/situacao` | `config.gerenciar`: `{ pausada: true \| false }`. Pausa ou ativa a rotina, grava `tarefa.pausada` ou `tarefa.ativada` na auditoria e devolve a lista (D608). Rotina inexistente: 404 |
 | POST | `/tarefas/:nome/executar` | `config.gerenciar`. Rotina pausada: **409** (D608) |
 

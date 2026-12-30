@@ -5,7 +5,7 @@ import { hoje, somarMeses } from '../lib/datas';
 import { limparSessoesExpiradas } from '../modules/auth/sessao.service';
 import { obterConfig } from '../modules/config/config.service';
 import { abrirCompetencia } from '../modules/rotinas/competencias.service';
-import { diasSemAlertaDepois, executarAlertasDiarios } from './alertas';
+import { executarAlertasDoDia } from './alertas';
 import { executarRetencao } from './retencao';
 import { rotinaPausada } from './situacao';
 import { erro } from '../lib/erros';
@@ -37,11 +37,6 @@ async function aberturaAutomatica() {
   return r;
 }
 
-/** D610 — os alertas do dia; na sexta, com os dias a mais do fim de semana (ver `diasSemAlertaDepois`). */
-async function alertasDoDia() {
-  const dia = hoje();
-  return executarAlertasDiarios(dia, { diasAMais: diasSemAlertaDepois(dia) });
-}
 
 /** Rotinas automáticas. Ligue/desligue com JOBS_ATIVOS (apenas UMA instância deve executá-las). */
 export const tarefas: Tarefa[] = [
@@ -51,8 +46,9 @@ export const tarefas: Tarefa[] = [
     // D610 — 9h15, só de segunda a sexta, no fuso de São Luís (TZ_APLICACAO)
     expressao: '15 9 * * 1-5',
     quando: 'De segunda a sexta, às 9h15',
-    observacao: 'Não roda no sábado nem no domingo. A rodada de sexta já traz o que seria avisado no fim de semana.',
-    executar: alertasDoDia,
+    // D614 — nem em feriado cadastrado em Configurações › Feriados
+    observacao: 'Não roda no sábado, no domingo nem em feriado cadastrado em Feriados. A rodada anterior já traz o que seria avisado nesses dias, e a seguinte avisa o que faltar.',
+    executar: (manual) => executarAlertasDoDia(hoje(), { manual }),
   },
   { nome: 'abertura-competencia', descricao: 'Abertura automática da competência anterior (dia 1º)', expressao: '0 2 1 * *', quando: 'Dia 1º de cada mês, às 2h', executar: aberturaAutomatica },
   { nome: 'limpeza-sessoes', descricao: 'Remoção de sessões expiradas', expressao: '15 3 * * *', quando: 'Todo dia, às 3h15', executar: () => limparSessoesExpiradas() },
