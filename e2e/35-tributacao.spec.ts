@@ -67,8 +67,7 @@ test.describe.serial('Tributação: filtro no Painel, em Empresas e na Análise 
     await expect(page.getByTestId('filtros-em-uso').getByTestId('filtro-em-uso')).toHaveText(['Tributação: MEI']);
     await expect(page.getByTestId('painel-filtros').getByLabel('Tributação', { exact: true })).toHaveValue('MEI');
     await expect(tributacao.locator('option')).toHaveText([...OPCOES, 'MEI']);
-    await expect(regimes.first()).toContainText('MEI');
-    await expect(regimes.filter({ hasNotText: 'MEI' })).toHaveCount(0);
+    await expect(regimes).toHaveCount(0); // D567: o seed não tem mais empresa MEI
     await page.getByRole('button', { name: 'Remover filtro: Tributação: MEI' }).click();
     await expect(page).not.toHaveURL(/regime=/);
     await expect(tributacao.locator('option')).toHaveText(OPCOES);

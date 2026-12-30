@@ -1,17 +1,18 @@
 import { expect, test } from '@playwright/test';
 import { calcularDigitosCnpj } from '../shared/cnpj';
 import { abrirFichaEmpresa, abrirVerMais, entrar, print } from './apoio';
-import { ADMIN, esperarTela } from './apoioPerfis';
+import { ADMIN, api, esperarTela } from './apoioPerfis';
 
 /**
  * D560 — o GCF não atende MEI (T.I., 29/12/2026): o cadastro de empresa, Competências, Rotinas e a importação não oferecem a
- * tributação, e nada é apagado: a empresa MEI do seed continua com a tributação dela na ficha. Dados SINTÉTICOS.
+ * tributação. Desde a D567 a API de cadastro também recusa, e o seed não tem mais empresa MEI (a ficha de uma MEI antiga
+ * continua abrindo: isso é conferido no teste do servidor, `semMeiNoCadastro`). Dados SINTÉTICOS.
  * Os filtros de tributação estão no roteiro 35, e os Tipos de entrega, no 71. Prints 622 e 623.
  */
 const ATENDIDAS = ['Simples Nacional', 'Lucro Presumido', 'Lucro Real'];
 const cnpjDe = (base: string) => `${base}${calcularDigitosCnpj(base)}`;
 
-test('cadastro: a empresa nova não pode ser MEI; a que já é MEI continua mostrando a tributação dela', async ({ page }) => {
+test('cadastro: a empresa nova não pode ser MEI, nem pela tela nem pela API (D567)', async ({ page }) => {
   await entrar(page, ADMIN);
   await page.goto('/interno/empresas');
   await page.getByRole('button', { name: 'Nova empresa' }).click();
@@ -21,14 +22,19 @@ test('cadastro: a empresa nova não pode ser MEI; a que já é MEI continua most
   await nova.getByRole('button', { name: 'Cancelar' }).click();
   await expect(nova).toBeHidden();
 
-  // A empresa que já é MEI: a ficha abre com a tributação gravada, e só nela a opção aparece
-  await abrirFichaEmpresa(page, 'Costura', 'Maria José Costura MEI');
+  // D567 — a microempresa de exemplo que era MEI agora é do Simples Nacional, e a ficha só oferece as três tributações
+  await abrirFichaEmpresa(page, 'Costura', 'Maria José Costura ME');
   await page.getByRole('button', { name: 'Editar', exact: true }).click();
   const ficha = page.getByRole('dialog', { name: 'Editar empresa' });
-  await expect(ficha.getByLabel('Regime tributário')).toHaveValue('MEI');
-  await expect(ficha.getByLabel('Regime tributário').locator('option')).toHaveText([...ATENDIDAS, 'MEI']);
+  await expect(ficha.getByLabel('Regime tributário')).toHaveValue('SIMPLES_NACIONAL');
+  await expect(ficha.getByLabel('Regime tributário').locator('option')).toHaveText(ATENDIDAS);
   await ficha.getByRole('button', { name: 'Cancelar' }).click();
   await expect(ficha).toBeHidden();
+
+  // D567 — pela API, o cadastro e a edição também recusam o MEI
+  const { itens } = (await (await page.request.get('/api/interno/empresas?busca=Costura')).json()) as { itens: { id: string }[] };
+  expect(await api(page, 'POST', '/api/interno/empresas', { razaoSocial: 'Bordados Roteiro Cento e Dois', cnpj: cnpjDe('102102120001'), regime: 'MEI', uf: 'MA', municipio: 'São Luís' })).toBe(422);
+  expect(await api(page, 'PATCH', `/api/interno/empresas/${itens[0].id}`, { regime: 'MEI' })).toBe(422);
 
   // A ficha de uma empresa atendida não oferece o MEI
   await abrirFichaEmpresa(page, 'Alfa', 'Empresa Alfa Comércio Ltda');

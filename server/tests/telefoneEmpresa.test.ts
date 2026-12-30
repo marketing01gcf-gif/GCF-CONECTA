@@ -74,7 +74,7 @@ describe('D316 — telefone da empresa', () => {
     });
 
     it('cadastro novo já com telefone', async () => {
-      const r = await admin.post('/api/interno/empresas', { razaoSocial: 'Nova Com Telefone Ltda', cnpj: formatarCnpj(cnpjTeste()), regime: 'MEI', uf: 'MA', municipio: 'São Luís', telefone: '+55 (98) 98888-1234' });
+      const r = await admin.post('/api/interno/empresas', { razaoSocial: 'Nova Com Telefone Ltda', cnpj: formatarCnpj(cnpjTeste()), regime: 'SIMPLES_NACIONAL', uf: 'MA', municipio: 'São Luís', telefone: '+55 (98) 98888-1234' });
       expect(r.status, JSON.stringify(r.body)).toBe(201);
       expect(r.body.telefone).toBe('98988881234');
     });

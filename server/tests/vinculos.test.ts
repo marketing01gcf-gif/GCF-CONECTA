@@ -112,7 +112,7 @@ describe('Vínculos, convites e aprovação', () => {
     await criarUsuario({ email: 'futuro@cliente.test' });
     const c = await logar('futuro@cliente.test');
     await c.post('/api/cliente/vinculos/solicitar', { cnpj });
-    const criada = await admin.post('/api/interno/empresas', { razaoSocial: 'Empresa Futura', cnpj, regime: 'MEI', uf: 'MA', municipio: 'São Luís' });
+    const criada = await admin.post('/api/interno/empresas', { razaoSocial: 'Empresa Futura', cnpj, regime: 'SIMPLES_NACIONAL', uf: 'MA', municipio: 'São Luís' });
     expect(criada.status).toBe(201);
     const v = await prisma.vinculoUsuarioEmpresa.findFirstOrThrow({ where: { cnpj } });
     expect(v.empresaId).toBe(criada.body.id);

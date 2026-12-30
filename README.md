@@ -217,7 +217,7 @@ O **Fiscal vê e opera somente a própria carteira**, em todas as telas e na API
 - **Número da empresa** é o número interno do escritório (ex.: 474). É opcional e único quando preenchido. Aparece numa etiqueta ao lado do nome, nas listas de empresas (D328), no cadastro ("Número da empresa") e nos seletores de empresa da equipe ("474 · Razão social"). A busca de empresas encontra pelo número.
 - **Importação**: coluna opcional `numero`. Em branco não altera; repetido ou de outra empresa vira erro na linha.
 - **Filtro "Grupo"** na lista de Empresas: cada grupo (pelo número, "G54", desde a D314) ou "Sem grupo".
-- No seed, números sintéticos: Alfa 474, Beta 514, Gama 521, Delta 533, as demais a partir de 601, e os MEI sem número.
+- No seed, números sintéticos: Alfa 474, Beta 514, Gama 521, Delta 533, as demais a partir de 601, e duas microempresas sem número (eram as MEI de exemplo até a D567).
 
 ## Pedir documentos ao cliente pelo portal (D263–D265)
 
@@ -483,7 +483,7 @@ Conforme a tributação, a empresa já nasce com as rotinas dela, e cada apuraç
 | Lucro Presumido e Real | PIS/Cofins (até 12/2026), CBS e IBS (de 01/2027 em diante), IRPJ, CSLL; ICMS e ISS se a empresa paga | a guia de cada imposto |
 | Com parcelamento | uma rotina por modalidade | guia da parcela, extrato e termo |
 
-**O GCF não atende MEI (D560).** A tributação não é oferecida no cadastro de empresa, nos filtros, em Competências, em Rotinas nem em Tipos de entrega, e a planilha de importação recusa a linha com MEI, com o motivo. A regra da tabela continua no sistema, sem uso, e nada é apagado: a empresa que já for MEI continua mostrando a tributação dela. No código: `REGIMES_ATENDIDOS` e `regimesParaEscolher`, em `shared/dominio.ts`. Testes: `tributacoesAtendidas` e `importacao` (vitest); `e2e/102-sem-mei.spec.ts` (prints 622 e 623) e os roteiros 35 e 71.
+**O GCF não atende MEI (D560).** A tributação não é oferecida no cadastro de empresa, nos filtros, em Competências, em Rotinas nem em Tipos de entrega, e a planilha de importação recusa a linha com MEI, com o motivo. A regra da tabela continua no sistema, sem uso, e nada é apagado: a empresa que já for MEI continua mostrando a tributação dela. Desde a D567 a API de cadastro também recusa o MEI (422), e o seed de demonstração não tem mais empresa MEI. No código: `REGIMES_ATENDIDOS` e `regimesParaEscolher`, em `shared/dominio.ts`. Testes: `tributacoesAtendidas` e `importacao` (vitest); `e2e/102-sem-mei.spec.ts` (prints 622 e 623) e os roteiros 35 e 71.
 
 - **Cliente:** "Documentos desta apuração" dentro da rotina e "O que ainda vai chegar" em Documentos › Guias. Sem palavras internas: "Disponível" ou "O escritório ainda vai enviar".
 - **Fiscal:** na rotina, o que falta enviar, com "Enviar" e "Não há neste mês". O que chega antes da guia fica guardado e sai junto quando ela é publicada, com um aviso só (D542). O que já está pronto sai por um botão só, na rotina; o Supervisor e o Administrador revisam o valor e o vencimento por dentro dele (D558).
