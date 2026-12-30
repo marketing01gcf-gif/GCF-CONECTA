@@ -28,7 +28,7 @@ import { definirEmailsContato, exigirEmailsContatoValidos } from './emailsContat
 import { auditarAcessos, exigirAcessoConfirmado, type ConfirmacaoAcesso } from './acessoGrupo.service';
 import type { PreferenciaEntrega } from '../../../../shared/dominio';
 import { aplicarRotinasDaTributacao } from '../rotinas/tributacao.service';
-import type { OpcoesDaTributacao } from '../../../../shared/documentosApuracao';
+import { CODIGO_PARCELAMENTO, type OpcoesDaTributacao } from '../../../../shared/documentosApuracao';
 
 export interface NovoGrupo {
   nome: string;
@@ -203,10 +203,12 @@ export async function empresasPorResponsavel(ativa?: boolean) {
 export type OrdemEmpresas = 'numero' | 'empresa' | 'urgencia';
 
 export async function listarEmpresas(
-  f: { busca?: string; regime?: string; ativa?: boolean; grupoId?: string; semGrupo?: boolean; responsavelId?: string; minhaCarteira?: boolean; agrupar?: boolean; ordenar?: OrdemEmpresas; pagina: number; porPagina: number },
+  f: { busca?: string; regime?: string; ativa?: boolean; grupoId?: string; semGrupo?: boolean; responsavelId?: string; minhaCarteira?: boolean; temParcelamento?: 'sim' | 'nao'; agrupar?: boolean; ordenar?: OrdemEmpresas; pagina: number; porPagina: number },
   usuario: { id: string },
   visualizaTudo: boolean,
 ) {
+  // D562 — "tem parcelamento" é ter uma rotina de parcelamento ativa, de qualquer modalidade (a desativada não conta)
+  const parcelamentoAtivo = { ativa: true, tipoRotina: { codigo: CODIGO_PARCELAMENTO } } satisfies Prisma.RotinaEmpresaWhereInput;
   const where: Prisma.EmpresaWhereInput = {
     AND: [
       filtroCarteira(usuario.id, visualizaTudo && !f.minhaCarteira),
@@ -216,6 +218,7 @@ export async function listarEmpresas(
       // D261 — filtro "Grupo": um grupo ou "Sem grupo"
       f.semGrupo ? { grupoId: null } : f.grupoId ? { grupoId: f.grupoId } : {},
       f.responsavelId ? { responsavelFiscalId: f.responsavelId === 'sem' ? null : f.responsavelId } : {},
+      f.temParcelamento === 'sim' ? { rotinas: { some: parcelamentoAtivo } } : f.temParcelamento === 'nao' ? { rotinas: { none: parcelamentoAtivo } } : {},
     ],
   };
   const include = {

@@ -101,6 +101,12 @@ export function regimeDaUrl(valor: string | null): Regime | '' {
 }
 
 const ORDENS = { numero: 'número da empresa', urgencia: 'mais urgente primeiro', empresa: 'nome da empresa' } as const;
+/** D562 — filtro "Tem parcelamento": o valor da URL (?parcelamento=) e o nome na lista. */
+const OPCOES_PARCELAMENTO = [
+  ['', 'Com ou sem parcelamento'],
+  ['sim', 'Sim'],
+  ['nao', 'Não'],
+] as const;
 const ehOrdem = (v: string | null): v is keyof typeof ORDENS => !!v && v in ORDENS;
 
 export function Empresas() {
@@ -119,6 +125,9 @@ export function Empresas() {
   const minhaCarteira = temCarteira && sp.get('minhaCarteira') === 'true';
   // D317 — um responsável ou "sem" (empresas sem responsável fiscal)
   const responsavelId = veTudo ? (sp.get('responsavelId') ?? '') : '';
+  // D562 — "Tem parcelamento": ?parcelamento=sim ou =nao (sem o parâmetro, tanto faz)
+  const parcelamentoUrl = sp.get('parcelamento');
+  const parcelamento = parcelamentoUrl === 'sim' || parcelamentoUrl === 'nao' ? parcelamentoUrl : '';
   // A busca filtra a cada tecla; na gestão ela também fica na URL (D302)
   const gestao = useGestao();
   const celular = useCelularDaEquipe();
@@ -132,7 +141,7 @@ export function Empresas() {
   const ordenarUrl = sp.get('ordenar');
   const ordenar = ehOrdem(ordenarUrl) ? ordenarUrl : ordemPadrao;
   const naUrl = (ordem: string) => (ordem === ordemPadrao ? '' : ordem);
-  const f = { busca: buscaFeita, regime, ativa, grupo, responsavelId, minhaCarteira, agrupar, ordenar };
+  const f = { busca: buscaFeita, regime, ativa, grupo, responsavelId, minhaCarteira, parcelamento, agrupar, ordenar };
   const [pagina, setPagina] = useState(1);
   const [nova, setNova] = useState(false);
   const [selecionadas, setSelecionadas] = useState<Set<string>>(new Set());
@@ -153,6 +162,7 @@ export function Empresas() {
           grupoId: grupo && grupo !== SEM_GRUPO ? grupo : '',
           semGrupo: grupo === SEM_GRUPO ? 'true' : '',
           minhaCarteira,
+          temParcelamento: parcelamento,
           agrupar,
           ordenar,
           comSituacao: true,
@@ -190,10 +200,11 @@ export function Empresas() {
     ...(ativa !== 'true' ? [{ chave: 'ativa', rotulo: ativa === 'false' ? 'Situação: inativas' : 'Situação: ativas e inativas', limpar: () => escolherSituacao('true') }] : []),
     ...(responsavelId ? [{ chave: 'responsavelId', rotulo: `Responsável: ${nomeDoResponsavel(porResponsavel.data, responsavelId)}`, limpar: () => definir({ responsavelId: '' }) }] : []),
     ...(minhaCarteira ? [{ chave: 'minhaCarteira', rotulo: 'Somente minha carteira', limpar: () => definir({ minhaCarteira: '' }) }] : []),
+    ...(parcelamento ? [{ chave: 'parcelamento', rotulo: `Tem parcelamento: ${parcelamento === 'sim' ? 'sim' : 'não'}`, limpar: () => definir({ parcelamento: '' }) }] : []),
   ];
   const limparFiltros = () => {
     mudarBusca('');
-    definir({ busca: '', regime: '', grupoId: '', semGrupo: '', ativa: '', responsavelId: '', minhaCarteira: '' });
+    definir({ busca: '', regime: '', grupoId: '', semGrupo: '', ativa: '', responsavelId: '', minhaCarteira: '', parcelamento: '' });
   };
   const alternar = (id: string) =>
     setSelecionadas((s) => {
@@ -256,11 +267,11 @@ export function Empresas() {
   );
 
   // D337 — celular da gestão: a busca e "Filtros (n)" na mesma linha; o resto numa folha que só vale no "Aplicar"
-  const valoresDaFolha = { grupo, regime, responsavelId, ativa, ordenar, minhaCarteira: minhaCarteira ? 'true' : '', agrupar: agrupar ? 'sim' : 'nao' };
+  const valoresDaFolha = { grupo, regime, responsavelId, ativa, ordenar, minhaCarteira: minhaCarteira ? 'true' : '', parcelamento, agrupar: agrupar ? 'sim' : 'nao' };
   const folha = (
     <FiltrosEmFolha
       valores={valoresDaFolha}
-      vazio={{ grupo: '', regime: '', responsavelId: '', ativa: 'true', ordenar: ordemPadrao, minhaCarteira: '', agrupar: valoresDaFolha.agrupar }}
+      vazio={{ grupo: '', regime: '', responsavelId: '', ativa: 'true', ordenar: ordemPadrao, minhaCarteira: '', parcelamento: '', agrupar: valoresDaFolha.agrupar }}
       ativos={filtrosEmUso.filter((x) => x.chave !== 'busca').length}
       aoAplicar={(v) => {
         if ((v.agrupar === 'sim') !== agrupar) mudarAgrupar(v.agrupar === 'sim');
@@ -272,6 +283,7 @@ export function Empresas() {
           ativa: v.ativa === 'true' ? '' : v.ativa,
           ordenar: naUrl(v.ordenar),
           minhaCarteira: v.minhaCarteira,
+          parcelamento: v.parcelamento,
         });
       }}
       aoLado={buscaEmpresas('w-full')}
@@ -310,6 +322,15 @@ export function Empresas() {
               <option value="true">Empresas ativas</option>
               <option value="false">Empresas inativas</option>
               <option value="todas">Ativas e inativas</option>
+            </select>
+          </ItemDaFolha>
+          <ItemDaFolha rotulo="Tem parcelamento">
+            <select className="campo-input" value={v.parcelamento} onChange={(e) => mudar({ parcelamento: e.target.value })}>
+              {OPCOES_PARCELAMENTO.map(([valor, nome]) => (
+                <option key={valor} value={valor}>
+                  {nome}
+                </option>
+              ))}
             </select>
           </ItemDaFolha>
           <ItemDaFolha rotulo="Ordenar por">
@@ -398,6 +419,14 @@ export function Empresas() {
             <option value="true">Empresas ativas</option>
             <option value="false">Empresas inativas</option>
             <option value="todas">Ativas e inativas</option>
+          </CampoSelect>
+          {/* D562 — com rotina de parcelamento ativa (sim) ou sem (não) */}
+          <CampoSelect aria-label="Tem parcelamento" value={parcelamento} onChange={(e) => definir({ parcelamento: e.target.value })}>
+            {OPCOES_PARCELAMENTO.map(([valor, nome]) => (
+              <option key={valor} value={valor}>
+                {valor ? `Tem parcelamento: ${nome.toLowerCase()}` : nome}
+              </option>
+            ))}
           </CampoSelect>
           <CampoSelect aria-label="Ordenar por" value={ordenar} onChange={(e) => definir({ ordenar: naUrl(e.target.value) })}>
             {Object.entries(ORDENS).map(([valor, nome]) => (
