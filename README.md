@@ -235,7 +235,7 @@ No cadastro e na edição da empresa, em "Documentos do cliente", vem **ligado**
 
 ## Tributação: filtro e documentos por tributação (D284–D287, D358)
 
-- **Filtro "Tributação"** no Painel, em Empresas e na Análise de documentos. Na URL e na API o parâmetro continua `regime`, então os links antigos valem. Na lista de empresas, a tributação fica embaixo do nome, ao lado do CNPJ (D328).
+- **Filtro "Tributação"** no Painel, em Empresas e na Análise de documentos. Na URL e na API o parâmetro continua `regime`, então os links antigos valem. Na lista de empresas, a tributação fica embaixo do nome, ao lado do CNPJ (D328). O filtro não oferece o MEI, que o GCF não atende (D560); um link antigo com `?regime=MEI` ainda filtra.
 - **Empresas e Análise de documentos** ganharam o mesmo botão "Filtros (N)" e os "Filtros em uso" do Painel. Os filtros ficam na URL, e um link abre a tela já filtrada. Na fila, cada item mostra "CNPJ · Tributação".
 - **"Documentos por tributação"**, bloco recolhido em "Ver mais" da Gestão do escritório (D358; antes, uma aba da Análise de documentos), só para consulta: para cada tributação, as empresas com rotina na competência, as rotinas configuradas e os documentos pedidos (pendentes, em análise e recebidos). O cadastro ainda não liga documentos à tributação, por isso a tela mostra o que está **configurado nas empresas**, e um aviso diz isso. Vale a competência e o responsável escolhidos na Gestão, e "Ver no Painel" abre o mesmo recorte. O link antigo `/interno/documentos?aba=tributacao` abre a fila. Testes: `documentosPorTributacao` (vitest) e `e2e/65-documentos-por-tributacao-na-gestao.spec.ts` (prints 451 a 456).
 
@@ -451,7 +451,7 @@ A equipe toda faz tudo numa janela, com quatro abas: **Linha do tempo**, **Docum
 
 Ao publicar uma entrega, o campo "Tipo" oferece só o que vale para a tributação da empresa, e o cliente lê esse nome ("Guia DAS", "Extrato") na guia.
 
-- **Cadastro:** Cadastros › Tipos de entrega, só do Administrador (D533). Cada tipo diz em quais tributações aparece se é guia de pagamento e, quando preciso, em que meses vale (D537: PIS e COFINS até 12/2026; CBS e IBS de 01/2027 em diante). O ISS, o DIFAL e o DAS do MEI têm nome próprio (D553): "Guia ISS (DAM)", "Guia DIFAL (DARE)" e "DAS-MEI". Nada é apagado, só inativado.
+- **Cadastro:** Cadastros › Tipos de entrega, só do Administrador (D533). Cada tipo diz em quais tributações aparece se é guia de pagamento e, quando preciso, em que meses vale (D537: PIS e COFINS até 12/2026; CBS e IBS de 01/2027 em diante). O ISS, o DIFAL e o DAS do MEI têm nome próprio (D553): "Guia ISS (DAM)", "Guia DIFAL (DARE)" e "DAS-MEI". Nada é apagado, só inativado. A tela não mostra o MEI nem a "DAS-MEI" (D560); salvar um tipo guarda o MEI que já estava gravado nele.
 - **Rotina de Parcelamento:** usa a lista própria (SEFAZ, PGFN, Simplificado, Simples Nacional, ISS e RELP, mais o extrato e o termo), em qualquer tributação.
 - **O tipo já vem marcado** quando o nome da rotina diz qual é. No parcelamento sem essa pista, o fiscal escolhe antes de enviar.
 - **Entregas já feitas não mudam:** cada uma guarda o nome que o tipo tinha no dia, e as anteriores continuam com o tipo antigo ("Guia", "Recibo").
@@ -469,6 +469,8 @@ Conforme a tributação, a empresa já nasce com as rotinas dela, e cada apuraç
 | MEI | DAS | Guia DAS |
 | Lucro Presumido e Real | PIS/Cofins (até 12/2026), CBS e IBS (de 01/2027 em diante), IRPJ, CSLL; ICMS e ISS se a empresa paga | a guia de cada imposto |
 | Com parcelamento | uma rotina por modalidade | guia da parcela, extrato e termo |
+
+**O GCF não atende MEI (D560).** A tributação não é oferecida no cadastro de empresa, nos filtros, em Competências, em Rotinas nem em Tipos de entrega, e a planilha de importação recusa a linha com MEI, com o motivo. A regra da tabela continua no sistema, sem uso, e nada é apagado: a empresa que já for MEI continua mostrando a tributação dela. No código: `REGIMES_ATENDIDOS` e `regimesParaEscolher`, em `shared/dominio.ts`. Testes: `tributacoesAtendidas` e `importacao` (vitest); `e2e/102-sem-mei.spec.ts` (prints 622 e 623) e os roteiros 35 e 71.
 
 - **Cliente:** "Documentos desta apuração" dentro da rotina e "O que ainda vai chegar" em Documentos › Guias. Sem palavras internas: "Disponível" ou "O escritório ainda vai enviar".
 - **Fiscal:** na rotina, o que falta enviar, com "Enviar" e "Não há neste mês". O que chega antes da guia fica guardado e sai junto quando ela é publicada, com um aviso só (D542). O que já está pronto sai por um botão só, na rotina; o Supervisor e o Administrador revisam o valor e o vencimento por dentro dele (D558).

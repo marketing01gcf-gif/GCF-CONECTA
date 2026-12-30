@@ -220,6 +220,8 @@ export function ImportacaoEmpresas() {
           <SecaoRecolhida id="formato-empresas" titulo="Colunas da planilha">
             <div className="space-y-1.5 p-4 text-sm break-words text-texto-secundario">
               <p>Obrigatórias: cnpj, razao_social, regime, uf e municipio.</p>
+              {/* D560 */}
+              <p>Regime: Simples Nacional, Lucro Presumido ou Lucro Real. O GCF não atende MEI: a linha com MEI fica de fora, e as outras seguem.</p>
               <p>Opcionais: numero (o número interno da empresa no escritório, ex.: 474), nome_fantasia, inscrições, responsavel_email, grupo e ativa.</p>
               <p>Preferência de recebimento: receber_ate_dia, receber_dias_antes_vencimento ou receber_primeiro_dia_util, e preferencia_observacao.</p>
               <p>Número e preferência em branco não alteram o que já está cadastrado.</p>

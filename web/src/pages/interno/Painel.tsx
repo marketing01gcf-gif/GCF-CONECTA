@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, CheckCircle2, FolderInput, Scale, Send } from 'lucide-react';
 import { api, qs } from '../../lib/api';
 import { useAuth } from '../../auth/AuthContext';
-import { DESCRICAO_RECONCILIACAO, FILTROS_RECONCILIACAO, REGIMES, ROTULO_RECONCILIACAO, ROTULO_REGIME, ROTULO_STATUS_ROTINA, type FiltroReconciliacao, type Regime, type StatusRotina } from '@shared/dominio';
+import { DESCRICAO_RECONCILIACAO, FILTROS_RECONCILIACAO, ROTULO_RECONCILIACAO, ROTULO_REGIME, ROTULO_STATUS_ROTINA, regimesParaEscolher, type FiltroReconciliacao, type Regime, type StatusRotina } from '@shared/dominio';
 import { TODAS_COMPETENCIAS } from '@shared/competencia';
 import { DIAS_PRAZO_COMPROVANTE } from '@shared/guias';
 import { ordemPadraoDasEmpresas } from '@shared/ordem';
@@ -359,7 +359,7 @@ export function Painel({ atividades = false, aposResumo }: { atividades?: boolea
           <ItemDaFolha rotulo="Tributação">
             <select className="campo-input" value={v.regime} onChange={(e) => mudar({ regime: e.target.value })}>
               <option value="">Todas as tributações</option>
-              {REGIMES.map((g) => (
+              {regimesParaEscolher(f.regime).map((g) => (
                 <option key={g} value={g}>
                   {ROTULO_REGIME[g]}
                 </option>
@@ -472,7 +472,7 @@ export function Painel({ atividades = false, aposResumo }: { atividades?: boolea
       campo: (
         <select className="campo-input" aria-label="Tributação" value={v.regime} onChange={(e) => mudar({ regime: e.target.value })}>
           <option value="">Todas as tributações</option>
-          {REGIMES.map((g) => (
+          {regimesParaEscolher(f.regime).map((g) => (
             <option key={g} value={g}>
               {ROTULO_REGIME[g]}
             </option>
@@ -641,7 +641,7 @@ export function Painel({ atividades = false, aposResumo }: { atividades?: boolea
           {/* Item 4: na tela o filtro se chama "Tributação"; o parâmetro continua `regime` (links antigos valem) */}
           <select className="campo-input" aria-label="Tributação" value={f.regime} onChange={(e) => definir({ regime: e.target.value })}>
             <option value="">Todas as tributações</option>
-            {REGIMES.map((g) => (
+            {regimesParaEscolher(f.regime).map((g) => (
               <option key={g} value={g}>
                 {ROTULO_REGIME[g]}
               </option>

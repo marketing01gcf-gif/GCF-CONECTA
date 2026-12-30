@@ -10,7 +10,7 @@ import { useAtraso } from '../../lib/useAtraso';
 import { MENSAGEM_TELEFONE, normalizarTelefone, telefoneValido } from '@shared/telefone';
 import { grupoPorExtenso, MENSAGEM_NUMERO_GRUPO, siglaGrupo } from '@shared/grupo';
 import { ordemPadraoDasEmpresas } from '@shared/ordem';
-import { MENSAGEM_NUMERO_EMPRESA, PREFERENCIAS_ENTREGA, REGEX_NUMERO_EMPRESA, REGIMES, ROTULO_PREFERENCIA_ENTREGA, ROTULO_REGIME, UFS, normalizarNumeroEmpresa, type PreferenciaEntrega, type Regime } from '@shared/dominio';
+import { MENSAGEM_NUMERO_EMPRESA, PREFERENCIAS_ENTREGA, REGEX_NUMERO_EMPRESA, REGIMES, ROTULO_PREFERENCIA_ENTREGA, ROTULO_REGIME, UFS, normalizarNumeroEmpresa, regimesParaEscolher, type PreferenciaEntrega, type Regime } from '@shared/dominio';
 import type { Paginado } from '../../lib/tipos';
 import type { LinhaPainel } from '../../lib/tiposRotinas';
 import { ListaEmpresas, type EmpresaDaLista } from '../../components/listaEmpresas';
@@ -92,7 +92,10 @@ const CHAVE_AGRUPAR = 'gcf:empresas:agrupar';
 const CHAVE_FILTROS = 'gcf:empresas:filtros';
 const SEM_GRUPO = 'SEM_GRUPO';
 
-/** Tributação vinda da URL: só os valores conhecidos (um link com valor estranho abre sem o filtro, em vez de dar erro). */
+/**
+ * Tributação vinda da URL: só os valores conhecidos (um link com valor estranho abre sem o filtro, em vez de dar erro).
+ * D560 — o link antigo com `?regime=MEI` continua valendo; a opção só aparece no filtro enquanto ele estiver em uso.
+ */
 export function regimeDaUrl(valor: string | null): Regime | '' {
   return valor && (REGIMES as readonly string[]).includes(valor) ? (valor as Regime) : '';
 }
@@ -225,7 +228,7 @@ export function Empresas() {
   const seletorTributacao = (
     <CampoSelect aria-label="Tributação" value={regime} onChange={(e) => definir({ regime: e.target.value })}>
       <option value="">Todas as tributações</option>
-      {REGIMES.map((r) => (
+      {regimesParaEscolher(regime).map((r) => (
         <option key={r} value={r}>
           {ROTULO_REGIME[r]}
         </option>
@@ -290,7 +293,7 @@ export function Empresas() {
           <ItemDaFolha rotulo="Tributação">
             <select className="campo-input" value={v.regime} onChange={(e) => mudar({ regime: e.target.value })}>
               <option value="">Todas as tributações</option>
-              {REGIMES.map((r) => (
+              {regimesParaEscolher(regime).map((r) => (
                 <option key={r} value={r}>
                   {ROTULO_REGIME[r]}
                 </option>
@@ -820,7 +823,8 @@ export function FormEmpresa({ empresa, aoFechar }: { empresa?: EmpresaInterna; a
             setTributacao({});
           }}
         >
-          {REGIMES.map((r) => (
+          {/* D560 — o MEI só aparece na ficha da empresa que já é MEI */}
+          {regimesParaEscolher(empresa?.regime).map((r) => (
             <option key={r} value={r}>
               {ROTULO_REGIME[r]}
             </option>

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Pencil, Plus } from 'lucide-react';
 import { REGIMES } from '@shared/dominio';
-import { ROTULO_TRIBUTACAO_ENTREGA, TRIBUTACOES_ENTREGA, ehTipoGeral, rotuloVigencia, type TipoDocumentoEntrega, type TributacaoEntrega } from '@shared/tiposEntrega';
+import { ROTULO_TRIBUTACAO_ENTREGA, TRIBUTACOES_ENTREGA_ATENDIDAS, ehTipoGeral, rotuloVigencia, tipoDeTributacaoAtendida, tributacaoEntregaAtendida, type TipoDocumentoEntrega, type TributacaoEntrega } from '@shared/tiposEntrega';
 import { api, mensagemErro } from '../../lib/api';
 import { Alerta, Badge, Botao, CabecalhoPagina, Campo, CampoSelect, Cartao, Carregando, Checkbox, EstadoErro, EstadoVazio, Modal, TabelaResponsiva, useToast } from '../../components/ui';
 import { useTiposEntrega } from '../../components/tiposEntrega';
@@ -10,14 +10,17 @@ import { useTiposEntrega } from '../../components/tiposEntrega';
 const rotuloTributacoes = (t: TipoDocumentoEntrega) =>
   ehTipoGeral(t)
     ? ['Todas as tributações', ...t.tributacoes.filter((x) => !(REGIMES as readonly string[]).includes(x)).map((x) => ROTULO_TRIBUTACAO_ENTREGA[x])].join(' · ')
-    : t.tributacoes.map((x) => ROTULO_TRIBUTACAO_ENTREGA[x]).join(' · ');
+    : t.tributacoes.filter(tributacaoEntregaAtendida).map((x) => ROTULO_TRIBUTACAO_ENTREGA[x]).join(' · ');
 
-/** Tipos de entrega (D506): o que a equipe envia ao cliente, por tributação. Só o Administrador (D533). */
+/**
+ * Tipos de entrega (D506): o que a equipe envia ao cliente, por tributação. Só o Administrador (D533).
+ * D560 — o GCF não atende MEI: a tela não mostra a tributação nem o tipo que é só dela ("DAS-MEI"). Nada é apagado.
+ */
 export function TiposEntrega() {
   const { data, isLoading, error, refetch } = useTiposEntrega();
   const [tributacao, setTributacao] = useState<TributacaoEntrega | ''>('');
   const [editando, setEditando] = useState<TipoDocumentoEntrega | 'novo' | null>(null);
-  const visiveis = (data ?? []).filter((t) => !tributacao || t.tributacoes.includes(tributacao));
+  const visiveis = (data ?? []).filter((t) => tipoDeTributacaoAtendida(t) && (!tributacao || t.tributacoes.includes(tributacao)));
   return (
     <>
       <CabecalhoPagina
@@ -32,7 +35,7 @@ export function TiposEntrega() {
       <div className="max-w-3xl space-y-3">
         <CampoSelect rotulo="Tributação" className="sm:max-w-xs" value={tributacao} onChange={(e) => setTributacao(e.target.value as TributacaoEntrega | '')}>
           <option value="">Todas</option>
-          {TRIBUTACOES_ENTREGA.map((t) => (
+          {TRIBUTACOES_ENTREGA_ATENDIDAS.map((t) => (
             <option key={t} value={t}>
               {ROTULO_TRIBUTACAO_ENTREGA[t]}
             </option>
@@ -91,6 +94,7 @@ export function TiposEntrega() {
 function FormTipoEntrega({ tipo, tributacaoInicial, aoFechar }: { tipo: TipoDocumentoEntrega | null; tributacaoInicial: TributacaoEntrega | ''; aoFechar: () => void }) {
   const [nome, setNome] = useState(tipo?.nome ?? '');
   const [guia, setGuia] = useState(tipo ? tipo.natureza === 'GUIA' : true);
+  // D560 — a lista guarda também o que a tela não mostra (o MEI de "Guia" e de "Outro documento"): salvar não tira o que já estava gravado
   const [tributacoes, setTributacoes] = useState<TributacaoEntrega[]>(tipo?.tributacoes ?? (tributacaoInicial ? [tributacaoInicial] : []));
   const [ativo, setAtivo] = useState(tipo?.ativo ?? true);
   const [de, setDe] = useState(tipo?.competenciaDe ?? '');
@@ -120,7 +124,7 @@ function FormTipoEntrega({ tipo, tributacaoInicial, aoFechar }: { tipo: TipoDocu
           <Botao variante="secundario" onClick={aoFechar}>
             Cancelar
           </Botao>
-          <Botao carregando={m.isPending} disabled={nome.trim().length < 2 || tributacoes.length === 0} onClick={() => m.mutate()}>
+          <Botao carregando={m.isPending} disabled={nome.trim().length < 2 || !tributacoes.some(tributacaoEntregaAtendida)} onClick={() => m.mutate()}>
             Salvar
           </Botao>
         </>
@@ -133,7 +137,7 @@ function FormTipoEntrega({ tipo, tributacaoInicial, aoFechar }: { tipo: TipoDocu
         <fieldset>
           <legend className="rotulo">Aparece ao publicar para</legend>
           <div className="grid gap-x-4 sm:grid-cols-2">
-            {TRIBUTACOES_ENTREGA.map((t) => (
+            {TRIBUTACOES_ENTREGA_ATENDIDAS.map((t) => (
               <Checkbox
                 key={t}
                 className="py-1.5"

@@ -55,9 +55,12 @@ test.describe.serial('Documentos que a equipe envia, por tributação', () => {
     await page.getByTestId('menu-principal').getByRole('link', { name: 'Tipos de entrega' }).click();
     await esperarTela(page);
     const linhas = page.getByTestId('tipo-entrega');
-    await expect(linhas).toHaveCount(24);
+    // D560 — o cadastro tem 24 tipos; a "DAS-MEI", que é só do MEI, fica guardada e fora da tela
+    await expect(linhas).toHaveCount(23);
+    await expect(linhas.filter({ hasText: 'DAS-MEI' })).toHaveCount(0);
     await print(page, '476-tipos-de-entrega');
     const filtro = page.getByLabel('Tributação', { exact: true });
+    await expect(filtro.locator('option')).toHaveText(['Todas', 'Simples Nacional', 'Lucro Presumido', 'Lucro Real', 'Parcelamento']);
     await filtro.selectOption('PARCELAMENTO');
     await expect(linhas).toHaveCount(PARCELAMENTOS.length);
     await filtro.selectOption('LUCRO_PRESUMIDO');
@@ -67,6 +70,7 @@ test.describe.serial('Documentos que a equipe envia, por tributação', () => {
     await page.getByTestId('novo-tipo-entrega').click();
     const janela = page.getByRole('dialog', { name: 'Novo tipo de entrega' });
     await expect(janela.getByLabel('Lucro Presumido')).toBeChecked(); // vem do filtro da tela
+    await expect(janela.getByRole('checkbox', { name: 'MEI', exact: true })).toHaveCount(0); // D560
     await janela.getByLabel('Nome').fill('guia icms');
     await janela.getByRole('button', { name: 'Salvar' }).click();
     await expect(janela.getByRole('alert')).toContainText('Já existe um tipo de entrega com este nome.');
@@ -100,6 +104,33 @@ test.describe.serial('Documentos que a equipe envia, por tributação', () => {
       expect(await api(outra, 'PATCH', `/api/interno/tipos-entrega/${id}`, { ativo: true }), email).toBe(403);
       await outra.context().close();
     }
+  });
+
+  test('D560: salvar "Guia" pela tela não tira o MEI que já estava gravado, e a "DAS-MEI" continua no cadastro', async ({ page }) => {
+    await entrar(page, ADMIN);
+    await page.goto('/interno/tipos-entrega');
+    await esperarTela(page);
+    type Tipo = { nome: string; tributacoes: string[] };
+    const noCadastro = async (nome: string) => ((await (await page.request.get('/api/interno/tipos-entrega')).json()) as Tipo[]).find((t) => t.nome === nome);
+    const todas = ['SIMPLES_NACIONAL', 'LUCRO_PRESUMIDO', 'LUCRO_REAL', 'MEI'];
+    expect((await noCadastro('Guia'))!.tributacoes).toEqual(todas);
+
+    const linha = page.getByTestId('tipo-entrega').filter({ has: page.getByRole('button', { name: 'Editar Guia', exact: true }) });
+    await expect(linha).toContainText('Todas as tributações');
+    await linha.getByRole('button', { name: 'Editar Guia', exact: true }).click();
+    const janela = page.getByRole('dialog', { name: 'Editar tipo de entrega' });
+    for (const nome of ['Simples Nacional', 'Lucro Presumido', 'Lucro Real']) await expect(janela.getByRole('checkbox', { name: nome, exact: true })).toBeChecked();
+    await expect(janela.getByRole('checkbox', { name: 'Parcelamento', exact: true })).not.toBeChecked();
+    await expect(janela.getByRole('checkbox', { name: 'MEI', exact: true })).toHaveCount(0);
+    // Desmarcar e marcar de novo uma tributação: o que a tela não mostra continua na lista que vai ser gravada
+    await janela.getByRole('checkbox', { name: 'Lucro Real', exact: true }).uncheck();
+    await janela.getByRole('checkbox', { name: 'Lucro Real', exact: true }).check();
+    await janela.getByRole('button', { name: 'Salvar' }).click();
+    await expect(janela).toBeHidden();
+    await expect(linha).toContainText('Todas as tributações');
+    expect((await noCadastro('Guia'))!.tributacoes).toEqual(todas);
+    // Nada foi apagado: o tipo só do MEI continua no cadastro, para o dia em que houver empresa MEI
+    expect((await noCadastro('DAS-MEI'))!.tributacoes).toEqual(['MEI']);
   });
 
   test('Fiscal: ao publicar, só os tipos da tributação, com o da rotina já escolhido', async ({ page }) => {
