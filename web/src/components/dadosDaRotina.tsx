@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Lock, TriangleAlert } from 'lucide-react';
+import { datasParaEquipe, duasDatas } from '@shared/datasDaRotina';
 import { ROTULO_ORIGEM_DATA_RECOMENDADA, ROTULO_STATUS_ROTINA, type StatusRotina } from '@shared/dominio';
 import { useAuth } from '../auth/AuthContext';
 import { api, mensagemErro } from '../lib/api';
@@ -99,6 +100,13 @@ export function AbaRotina({ rotinas }: { rotinas: { id: string; nome: string }[]
 
 const dia = (data: string | null) => (data ? formatarData(data).slice(0, 5) : 'sem data');
 
+/** D563 — "Guia vence 24/12 · prazo legal 21/12"; sem guia publicada, "Prazo legal 21/12"; rotina sem data, "Prazo legal sem data". */
+function datasDaLinha(r: DetalheInterno): string {
+  const d = duasDatas(r, r.entregas);
+  const texto = datasParaEquipe(d, dia) + (d.prazoLegal ? '' : `${d.guia ? ' · ' : ''}prazo legal sem data`);
+  return texto[0].toUpperCase() + texto.slice(1);
+}
+
 type Janela = 'datas' | 'responsavel' | 'voltar';
 
 function DadosDaRotina({ id, nome, comMovimento }: { id: string; nome: string; comMovimento: boolean }) {
@@ -127,7 +135,7 @@ function DadosDaRotina({ id, nome, comMovimento }: { id: string; nome: string; c
       <section className="rounded-xl border border-borda px-4 py-3" aria-label={nome} data-testid="dados-da-rotina">
         <h3 className="text-sm font-semibold text-texto">{nome}</h3>
         <p className="text-sm text-texto-secundario" data-testid="linha-da-rotina">
-          Vence {dia(r.vencimentoFiscal)} · Prazo interno {dia(r.prazoInterno)} · Responsável: {r.responsavel?.nome ?? r.empresa.responsavelFiscal?.nome ?? 'sem responsável'}
+          {datasDaLinha(r)} · Prazo interno {dia(r.prazoInterno)} · Responsável: {r.responsavel?.nome ?? r.empresa.responsavelFiscal?.nome ?? 'sem responsável'}
         </p>
         {r.alertaPreferencia && (
           <p className="mt-1 flex items-start gap-1.5 text-sm text-atencao" data-testid="alerta-preferencia">

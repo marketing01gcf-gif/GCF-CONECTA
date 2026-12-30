@@ -7,7 +7,7 @@ import { ANA, GESTORA, SUPERVISORA, emCadaAba, esperarTela, rotinaNaJanela, semB
 /**
  * D549 — a rotina abre na mesma janela da empresa para a equipe toda, por cima da tela de onde a pessoa veio. O Supervisor e o
  * Administrador têm os botões a mais no lugar em que fazem sentido (datas, responsável e volta de etapa em Rotina; conferir a guia
- * guardada e ver as canceladas em Documentos); o Gestor vê tudo sem nenhum botão de ação. Dados sintéticos. Prints 595 a 601; 620 e 621 (D558 e D559).
+ * guardada e ver as canceladas em Documentos); o Gestor vê tudo sem nenhum botão de ação. Dados sintéticos. Prints 595 a 601; 620 e 621 (D558 e D559); 626 e 627 (D563).
  */
 test.describe.configure({ mode: 'serial' });
 
@@ -37,7 +37,8 @@ test('Supervisora, aba Rotina: edita as datas, troca o responsável e volta a et
   await page.getByTestId('linha-empresa').filter({ hasText: 'Empresa Alfa' }).click();
   await janelaDe(page).getByTestId('aba-rotina').click();
   const das = doDas(page);
-  await expect(das.getByTestId('linha-da-rotina')).toHaveText('Vence 21/12 · Prazo interno 15/12 · Responsável: Ana Fiscal');
+  // D563 — sem guia publicada, a data é só o prazo legal
+  await expect(das.getByTestId('linha-da-rotina')).toHaveText('Prazo legal 21/12 · Prazo interno 15/12 · Responsável: Ana Fiscal');
   await print(page, '595-janela-unica-rotina-supervisora');
 
   await das.getByRole('button', { name: 'Editar datas' }).click();
@@ -81,7 +82,7 @@ test('Supervisora, aba Documentos: confere o valor da guia guardada antes de pub
   const guardar = async (titulo: string, tipo = 'Guia DAS') => {
     const r = await page.request.post(`/api/interno/rotinas/${rotinaId}/entregas`, {
       headers: { 'x-csrf-token': csrfToken },
-      multipart: { tipoEntregaId: tipos.find((t) => t.nome === tipo)!.id, titulo, prontaParaEnvio: 'true', arquivo: { name: 'das-97.pdf', mimeType: 'application/pdf', buffer: pdfDasSintetico({ cnpj, razaoSocial, ano: 2026, mes: 11, vencimento: new Date('2026-12-21T00:00:00Z'), valorCentavos: 154321, numeroDocumento: '07.20.26335.0000097-1' }) } },
+      multipart: { tipoEntregaId: tipos.find((t) => t.nome === tipo)!.id, titulo, prontaParaEnvio: 'true', arquivo: { name: 'das-97.pdf', mimeType: 'application/pdf', buffer: pdfDasSintetico({ cnpj, razaoSocial, ano: 2026, mes: 11, vencimento: new Date('2026-12-24T00:00:00Z'), valorCentavos: 154321, numeroDocumento: '07.20.26335.0000097-1' }) } },
     });
     expect(r.status(), await r.text()).toBe(201);
     return ((await r.json()) as { id: string }).id;
@@ -117,7 +118,7 @@ test('Supervisora, aba Documentos: confere o valor da guia guardada antes de pub
   await expect(lista).toHaveCount(0);
   const revisao = page.getByRole('dialog', { name: 'Revisar e publicar' });
   await revisao.getByLabel(/^Valor/).fill('1600,00');
-  await revisao.getByLabel(/^Vencimento/).fill('2026-12-21');
+  await revisao.getByLabel(/^Vencimento/).fill('2026-12-24'); // D563 — a guia vence depois do prazo legal (21/12)
   await print(page, '597-janela-unica-revisar-e-publicar');
   await revisao.locator('footer').getByRole('button').last().click();
   await expect(revisao).toHaveCount(0);
@@ -127,6 +128,13 @@ test('Supervisora, aba Documentos: confere o valor da guia guardada antes de pub
   await expect.poll(publicados).toEqual({ feitos: antes.feitos + 2, total: antes.total });
   await expect(rotina.getByRole('button', { name: /publicar/i })).toHaveCount(0);
   await print(page, '621-aba-documentos-publicados');
+  // D563 — as duas datas: a da guia publicada e o prazo legal, na aba Documentos e na aba Rotina
+  await expect(rotina.getByTestId('datas-da-rotina')).toHaveText('guia vence 24/12/2026 · prazo legal 21/12/2026');
+  await print(page, '626-duas-datas-documentos');
+  await janelaDe(page).getByTestId('aba-rotina').click();
+  await expect(doDas(page).getByTestId('linha-da-rotina')).toContainText('Guia vence 24/12 · prazo legal 21/12 · Prazo interno');
+  await print(page, '627-duas-datas-rotina');
+  await janelaDe(page).getByTestId('aba-documentos').click();
 
   await expect(rotina.getByTestId('canceladas-e-substituidas')).toHaveCount(0);
   await rotina.getByTestId('ver-canceladas').click();
