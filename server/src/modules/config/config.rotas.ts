@@ -4,6 +4,7 @@ import { requireCap } from '../../middleware/autenticacao';
 import { erro } from '../../lib/erros';
 import { CONFIG_PADRAO, definirConfig, listarConfig, obterConfig, type ChaveConfig } from './config.service';
 import { auditar } from '../auditoria/auditoria.service';
+import { definirPausa } from '../../jobs/situacao';
 
 export const rotasConfig = Router();
 
@@ -29,10 +30,23 @@ rotasConfig.put('/configuracoes/:chave', requireCap('config.gerenciar'), async (
   res.json(await listarConfig());
 });
 
-// Rotinas automáticas: consulta e execução manual
+// Rotinas automáticas: consulta, situação (ativa ou pausada, D608) e execução manual
 rotasConfig.get('/tarefas', requireCap('config.gerenciar'), async (_req, res) => {
-  const { tarefas } = await import('../../jobs/agendador');
-  res.json(tarefas.map(({ nome, descricao, expressao }) => ({ nome, descricao, expressao })));
+  const { listarTarefas } = await import('../../jobs/agendador');
+  res.json(await listarTarefas());
+});
+
+rotasConfig.put('/tarefas/:nome/situacao', requireCap('config.gerenciar'), async (req, res) => {
+  const { tarefas, estaPausada, listarTarefas } = await import('../../jobs/agendador');
+  const tarefa = tarefas.find((t) => t.nome === String(req.params.nome));
+  if (!tarefa) throw erro.naoEncontrado('Tarefa inexistente.');
+  const { pausada } = validar(z.object({ pausada: z.boolean() }), req.body);
+  const antes = await estaPausada(tarefa);
+  if (antes !== pausada) {
+    await definirPausa(tarefa.nome, pausada, req.auth!.usuario.id);
+    await auditar({ req, acao: pausada ? 'tarefa.pausada' : 'tarefa.ativada', entidade: 'Tarefa', entidadeId: tarefa.nome, antes: { pausada: antes }, depois: { pausada } });
+  }
+  res.json(await listarTarefas());
 });
 
 rotasConfig.post('/tarefas/:nome/executar', requireCap('config.gerenciar'), async (req, res) => {

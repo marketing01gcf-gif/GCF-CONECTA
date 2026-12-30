@@ -816,6 +816,8 @@ Os horários seguem o fuso `TZ_APLICACAO`, padrão `America/Fortaleza`. Tudo é 
 
 Todas podem ser executadas manualmente em *Configurações → Rotinas automáticas*.
 
+**Ativa ou Pausada (D608).** Na mesma tela, cada rotina tem um interruptor, só para o Administrador. Pausada, a rotina não roda no horário nem pelo "Executar agora" (o servidor responde 409). Pausar e ativar ficam na auditoria (`tarefa.pausada` e `tarefa.ativada`). A situação fica na tabela de configurações (`rotina.pausada:<nome>`), sem migration. **Testes:** `server/tests/rotinasAutomaticas.test.ts` e o roteiro e2e 104 (prints 630 e 631).
+
 ## Checklist de produção
 
 - [ ] `npm run verificar-producao` sem nenhum PROBLEMA ([Publicação em produção](#publicação-em-produção-hostinger--cloudflare))
