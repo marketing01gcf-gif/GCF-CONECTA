@@ -425,7 +425,7 @@ export async function validarLinhas(linhas: LinhaBruta[], ctx: ContextoImportaca
     const mensagem = mensagemConflito(c, `a empresa ${v.razaoSocial}`);
     v.conflito = mensagem;
     if (!ctx.podeDividir) {
-      v.erros.push(`${mensagem} Somente o Administrador pode confirmar a divisão.`);
+      v.erros.push(`${mensagem} Somente o Supervisor ou o Administrador pode confirmar a divisão.`);
       v.acao = 'ERRO';
       v.dados = undefined;
     }
