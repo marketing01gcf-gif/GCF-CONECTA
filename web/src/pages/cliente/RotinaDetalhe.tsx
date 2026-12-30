@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, CheckCircle2, Download, FileUp } from 'lucide-react';
+import { vencimentoDaGuia } from '@shared/datasDaRotina';
 import { api, mensagemErro } from '../../lib/api';
 import { useAuth } from '../../auth/AuthContext';
 import { formatarData, formatarDataHora, formatarMoeda } from '../../lib/formato';
@@ -48,6 +49,7 @@ export function RotinaDetalhe() {
   if (error || !r) return <EstadoErro erro={error} tentarNovamente={refetch} />;
 
   const passo = r.etapaCliente;
+  const vencimentoGuia = vencimentoDaGuia(r.entregas);
   const veEntregas = temNaEmpresa(empresaId, 'entrega.visualizar');
   // "Baixar a guia": o arquivo da guia válida (senão, da primeira entrega válida); bloqueadas e substituídas ficam de fora
   const baixaveis = r.entregas.filter((e) => !e.substituida && !e.bloqueio && e.arquivos.length > 0);
@@ -121,7 +123,12 @@ export function RotinaDetalhe() {
                 <span className={cx(r.documentosEmAtraso && 'font-medium text-perigo')}>{formatarData(r.prazoEnvio)}</span>
               </ItemDefinicao>
             )}
-            <ItemDefinicao rotulo="Vencimento fiscal">{formatarData(r.vencimentoFiscal)}</ItemDefinicao>
+            {/* D565 — uma data só, em destaque: a da guia publicada; sem guia, o prazo da rotina */}
+            <ItemDefinicao rotulo="Vence em">
+              <span className="text-base font-semibold" data-testid="vencimento-do-cliente">
+                {formatarData(vencimentoGuia ?? r.vencimentoFiscal)}
+              </span>
+            </ItemDefinicao>
             {r.disponibilizadoEm && <ItemDefinicao rotulo="Disponível em">{formatarData(r.disponibilizadoEm)}</ItemDefinicao>}
             {r.confirmadoEm && <ItemDefinicao rotulo="Recebimento confirmado em">{formatarData(r.confirmadoEm)}</ItemDefinicao>}
           </dl>
