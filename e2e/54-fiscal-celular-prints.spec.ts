@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { apiComo, entrar } from './apoio';
+import { apiComo, entrar, URL_E2E } from './apoio';
 
 /**
  * Fiscal no celular (docs/CELULAR_GESTOR.md, seção "Fiscal") — o levantamento e os prints ANTES e DEPOIS das telas do
@@ -39,7 +39,7 @@ function telas(rotinaId: string, empresaId: string): [string, string][] {
 }
 
 async function abrir(browser: Browser, largura: number, altura: number, tema: 'claro' | 'escuro' = 'claro', cls = false) {
-  const contexto = await browser.newContext({ viewport: { width: largura, height: altura }, isMobile: true, hasTouch: true, baseURL: 'http://localhost:3100', locale: 'pt-BR', timezoneId: 'America/Fortaleza', reducedMotion: 'reduce' });
+  const contexto = await browser.newContext({ viewport: { width: largura, height: altura }, isMobile: true, hasTouch: true, baseURL: URL_E2E, locale: 'pt-BR', timezoneId: 'America/Fortaleza', reducedMotion: 'reduce' });
   const page = await contexto.newPage();
   await page.addInitScript(`try { localStorage.setItem('gcf:tema', '${tema}') } catch (e) {}`);
   if (cls) await page.addInitScript('window.__pulos = 0; try { new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__pulos += e.value; }).observe({ type: "layout-shift", buffered: true }); } catch (e) {}');

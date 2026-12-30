@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { entrar, print } from './apoio';
+import { entrar, print, URL_E2E } from './apoio';
 import { ADMIN, ANA, GESTORA, SUPERVISORA, esperarTela, semRolagemLateral } from './apoioPerfis';
 import type { PendenciasDoMenu } from '../shared/dominio';
 
@@ -54,7 +54,7 @@ test('a Gestora, que só consulta, não tem bolinha; o Administrador, só nos pe
 });
 
 test('celular: o contador fica no item da barra de baixo (D523), sem bolinha repetida no "Menu"', async ({ browser }) => {
-  const contexto = await browser.newContext({ viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true, baseURL: 'http://localhost:3100', reducedMotion: 'reduce' });
+  const contexto = await browser.newContext({ viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true, baseURL: URL_E2E, reducedMotion: 'reduce' });
   const page = await contexto.newPage();
   await entrar(page, ANA);
   await page.goto('/interno/minha-carteira');

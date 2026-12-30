@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { entrar, print } from './apoio';
+import { entrar, print, URL_E2E } from './apoio';
 import { ADMIN, ANA, GESTORA, SUPERVISORA, esperarTela, semRolagemLateral } from './apoioPerfis';
 
 /**
@@ -105,7 +105,7 @@ test('Gestora e Administrador continuam com o Painel', async ({ page }) => {
 });
 
 test('celular: a situação é escolhida na folha de filtros, sem rolagem lateral', async ({ browser }) => {
-  const contexto = await browser.newContext({ viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true, baseURL: 'http://localhost:3100', reducedMotion: 'reduce' });
+  const contexto = await browser.newContext({ viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true, baseURL: URL_E2E, reducedMotion: 'reduce' });
   const page = await contexto.newPage();
   await entrar(page, ANA);
   await page.goto('/interno/minha-carteira');

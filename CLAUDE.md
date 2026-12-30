@@ -8,7 +8,7 @@ Antes de começar, leia:
 - @docs/DIVISAO.md: quem faz o quê, o que é parte comum e como usar os ramos;
 - @docs/MEMORIA.md: contexto, perfis e o porquê das decisões;
 - [`docs/CONTINUAR.md`](docs/CONTINUAR.md): estado atual, pendências e comandos;
-- [`DECISOES.md`](DECISOES.md): decisões numeradas: todas até a **D358** e, por área, **D400 a D412**, **D500 a D559** e **D600 a D607**; para número novo, use a faixa da sua área em `docs/DIVISAO.md`;
+- [`DECISOES.md`](DECISOES.md): decisões numeradas: todas até a **D358** e, por área, **D400 a D412**, **D500 a D561** e **D600 a D607**; para número novo, use a faixa da sua área em `docs/DIVISAO.md`;
 - [`README.md`](README.md).
 
 ## Regras invioláveis
@@ -70,6 +70,7 @@ O repositório oficial é `https://github.com/marketing01gcf-gif/GCF-CONECTA`, u
 - **Bancos e logs de teste:**
   - O vitest usa `prisma/test.db`.
   - O e2e usa `prisma/e2e.db` na porta 3100; o `globalSetup` refaz o seed e apaga `e2e/prints/`.
+  - Porta 3100 ocupada por outro sistema do computador: não fechar o que não é seu; usar `PORTA_E2E` (D561), por exemplo `$env:PORTA_E2E = '3110'; npm run e2e`. Roteiro novo usa `URL_E2E` (`e2e/apoio.ts`), nunca o endereço escrito.
   - Logs vão em `e2e/logs/`.
 - **Interface:**
   - Cores só por tokens em `web/src/index.css`, nos dois temas (escuro e `html[data-tema='claro']`, que é o padrão desde a D309), e precisam passar no `npm run contraste` (AA).

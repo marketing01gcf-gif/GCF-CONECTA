@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { apiComo, entrar, escolherResponsavel, print } from './apoio';
+import { apiComo, entrar, escolherResponsavel, print, URL_E2E } from './apoio';
 
 /**
  * D339 — na Gestão do escritório da Gestora, "Para conferir" abre o Painel já filtrado, SÓ
@@ -124,7 +124,7 @@ test.describe('Cartões da Gestão que abrem o Painel (D339)', () => {
   });
 
   test('no celular, o cartão é tocável e abre o Painel filtrado', async ({ browser }) => {
-    const contexto = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, baseURL: 'http://localhost:3100', locale: 'pt-BR', timezoneId: 'America/Fortaleza', reducedMotion: 'reduce' });
+    const contexto = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, baseURL: URL_E2E, locale: 'pt-BR', timezoneId: 'America/Fortaleza', reducedMotion: 'reduce' });
     const page = await contexto.newPage();
     await page.addInitScript(`try { localStorage.setItem('gcf:tema', 'claro') } catch (e) {}`);
     await entrar(page, GESTORA);

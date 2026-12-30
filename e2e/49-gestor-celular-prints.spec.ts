@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { apiComo, entrar } from './apoio';
+import { apiComo, entrar, URL_E2E } from './apoio';
 
 /**
  * Celular da gestora (docs/CELULAR_GESTOR.md) — prints ANTES e DEPOIS de todas as telas dela a 390 px, nos dois temas.
@@ -31,7 +31,7 @@ for (const tema of ['claro', 'escuro'] as const)
   test(`telas da gestora no celular (390 px, tema ${tema})`, async ({ browser }) => {
     test.setTimeout(180_000);
     const { rotinaId, empresaId, grupoId } = await escolher();
-    const contexto = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, baseURL: 'http://localhost:3100', locale: 'pt-BR', reducedMotion: 'reduce' });
+    const contexto = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, baseURL: URL_E2E, locale: 'pt-BR', reducedMotion: 'reduce' });
     const page = await contexto.newPage();
     await page.addInitScript(`try { localStorage.setItem('gcf:tema', '${tema}') } catch (e) {}`);
     await entrar(page, 'gestor@gcf.local');

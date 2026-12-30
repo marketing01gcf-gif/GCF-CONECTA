@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { abrirFiltros, apiComo, entrar, print } from './apoio';
+import { abrirFiltros, apiComo, entrar, print, URL_E2E } from './apoio';
 import { MEDIR } from './apoioCelular';
 
 /**
@@ -19,7 +19,7 @@ const TELAS_DE_PE = [
 const DEITADO = { largura: 740, altura: 360 } as const;
 
 async function abrirNoCelular(browser: Browser, largura: number, altura: number, email = GESTORA) {
-  const contexto = await browser.newContext({ viewport: { width: largura, height: altura }, isMobile: true, hasTouch: true, baseURL: 'http://localhost:3100', locale: 'pt-BR', timezoneId: 'America/Fortaleza', reducedMotion: 'reduce' });
+  const contexto = await browser.newContext({ viewport: { width: largura, height: altura }, isMobile: true, hasTouch: true, baseURL: URL_E2E, locale: 'pt-BR', timezoneId: 'America/Fortaleza', reducedMotion: 'reduce' });
   const page = await contexto.newPage();
   await page.addInitScript(`try { localStorage.setItem('gcf:tema', 'claro') } catch (e) {}`);
   await entrar(page, email);

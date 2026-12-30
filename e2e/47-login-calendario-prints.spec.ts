@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { entrar } from './apoio';
+import { entrar, URL_E2E } from './apoio';
 
 /**
  * D333 e D334 — prints ANTES e DEPOIS do login (equipe e cliente) e do calendário com o dia aberto, a 1366 e 390 px,
@@ -28,7 +28,7 @@ for (const tela of TELAS)
   for (const tema of ['claro', 'escuro'] as const)
     test(`login e calendário: ${tela.nome} px, tema ${tema}`, async ({ browser }) => {
       test.setTimeout(120_000);
-      const contexto = await browser.newContext({ viewport: { width: tela.largura, height: tela.altura }, baseURL: 'http://localhost:3100', locale: 'pt-BR', reducedMotion: 'reduce' });
+      const contexto = await browser.newContext({ viewport: { width: tela.largura, height: tela.altura }, baseURL: URL_E2E, locale: 'pt-BR', reducedMotion: 'reduce' });
       const page = await contexto.newPage();
       await page.addInitScript(`try { localStorage.setItem('gcf:tema', '${tema}') } catch (e) {}`);
       const fim = `${tela.nome}-${tema}`;

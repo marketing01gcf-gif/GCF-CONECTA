@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { RespostaChecklistEmpresas } from '../shared/checklistEmpresa';
 import { pdfDemo, pdfSemTexto } from '../prisma/seed-util';
-import { apiComo, darMotivo, entrar, print } from './apoio';
+import { apiComo, darMotivo, entrar, print, URL_E2E } from './apoio';
 import { ANA, SUPERVISORA, desfazerPasso, esperarTela, linhaDoTempo, marcarPasso, semRolagemLateral } from './apoioPerfis';
 
 /**
@@ -73,7 +73,7 @@ test.describe.serial('Início pelo passo e justificativa', () => {
     await expect(daAna.getByTestId('feito-passo')).toBeDisabled();
     await print(page, '582-etapa-5-fiscal');
 
-    const outra = await (await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, baseURL: 'http://localhost:3100', reducedMotion: 'reduce' })).newPage();
+    const outra = await (await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, baseURL: URL_E2E, reducedMotion: 'reduce' })).newPage();
     await entrar(outra, SUPERVISORA);
     await abrir(outra);
     await semRolagemLateral(outra, 'janela 390');
