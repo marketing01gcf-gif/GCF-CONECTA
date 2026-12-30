@@ -48,6 +48,9 @@ describe('D609 — retenção de arquivos: pausada, e sem apagar nada', () => {
     const linha = ((await admin.get('/api/interno/tarefas')).body as { nome: string; pausada: boolean; observacao: string | null }[]).find((t) => t.nome === 'retencao-arquivos')!;
     expect(linha.pausada).toBe(true);
     expect(linha.observacao).toMatch(/não apaga/);
+    // D616 — o prazo (6 anos) e onde fica a cópia permanente (Dropbox, depois do lançamento)
+    expect(linha.observacao).toMatch(/prazo de guarda é de 6 anos/);
+    expect(linha.observacao).toMatch(/Dropbox, depois do lançamento/);
 
     expect(await executarAgendada(retencao())).toEqual({ pausada: true });
     const manual = await admin.post('/api/interno/tarefas/retencao-arquivos/executar');

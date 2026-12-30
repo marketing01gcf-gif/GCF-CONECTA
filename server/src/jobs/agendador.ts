@@ -57,8 +57,9 @@ export const tarefas: Tarefa[] = [
     descricao: 'Política de retenção de arquivos',
     expressao: '30 3 2 * *',
     quando: 'Dia 2 de cada mês, às 3h30',
-    // D609 — pausada até o T.I. definir o prazo de guarda; e, mesmo ativa, não apaga (ver retencao.ts)
-    observacao: 'Pausada até o prazo de guarda ser definido. Mesmo ativa, só conta os arquivos que passaram do prazo: não apaga nada.',
+    // D609 — nasce pausada e, mesmo ativa, não apaga (ver retencao.ts). D616 — prazo de 6 anos confirmado pelo T.I.; a
+    // cópia permanente (Dropbox) fica para depois do lançamento, e até lá a rotina continua pausada
+    observacao: 'Pausada até existir a cópia permanente dos arquivos (Dropbox, depois do lançamento). O prazo de guarda é de 6 anos. Mesmo ativa, só conta os arquivos que passaram do prazo: não apaga nada.',
     pausadaPorPadrao: true,
     executar: () => executarRetencao(),
   },

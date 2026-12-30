@@ -10,6 +10,7 @@ import { arquivoPublico, gravarArquivo } from '../arquivos/arquivos.service';
 import { storage } from '../arquivos/storage.service';
 import type { ArquivoValidado } from '../arquivos/upload';
 import { avisarEquipeDaRotina, notificar, usuariosClienteComCapacidade } from '../notificacoes/notificacoes.service';
+import { avisarClienteEmDia } from '../notificacoes/clienteEmDia.service';
 import { transicionar } from '../rotinas/rotinaStatus.service';
 import { exigirOperacao } from '../rotinas/execucao.service';
 import { filtroCarteiraRotina } from '../rotinas/painel.service';
@@ -252,6 +253,8 @@ async function enviarParaSolicitacaoSemTrava(
     link: `/interno/documentos`,
     empresaId,
   });
+  // D615 — era o último documento pedido do mês? O cliente recebe o agradecimento (uma vez por empresa e por mês)
+  await avisarClienteEmDia(sol.rotinaCompetenciaId, { documentoEnviado: true });
   return arquivoPublico(salvo);
 }
 
@@ -483,6 +486,8 @@ export async function aceitarSolicitacao(req: Request, id: string, recebidoForaP
   });
   if (!valeu) return conferirAnaliseRepetida(id, usuarioId, { status: 'ACEITO' });
   emitir('documento.analisado', { solicitacaoId: id, empresaId: sol.empresaId, rotinaId: sol.rotinaCompetenciaId, resultado: 'ACEITO' });
+  // D615 — o aceite pode ter tirado a última pendência do mês (documento recebido fora do portal)
+  await avisarClienteEmDia(sol.rotinaCompetenciaId);
 }
 
 /** `documentoAceito` (D352): quem pede viu o documento já aceito e quer o complemento mesmo assim; sem isso, aceito é 409. */

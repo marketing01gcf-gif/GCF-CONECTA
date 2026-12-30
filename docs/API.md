@@ -79,6 +79,8 @@ Cliente (usuário externo): todas as rotas aceitam `?empresaId=` — a **empresa
 
 **Confirmação de leitura do cliente (D276–D278):** `POST /api/cliente/empresas/:empresaId/notificacoes/:id/confirmar-leitura` → `{ id, lidaEm, leituraConfirmadaEm }`. Marca como lida, grava `leituraConfirmadaEm` e audita `notificacao.leitura_confirmada`. Só vale para aviso do próprio usuário e da empresa `:empresaId`; outra pessoa, outra empresa ou aviso inexistente → **404**. É idempotente. Para a equipe, o JSON da rotina interna traz `leiturasCliente: [{ id, titulo, criadoEm, usuario: { id, nome }, lidaEm, leituraConfirmadaEm, itensIds }]`, com os avisos de cliente ligados à rotina (`rotinaIds`) e aos itens (`itensIds`, guias ou pedidos).
 
+**Mensagem positiva ao cliente em dia (D615):** sem rota nova. Dois avisos do tipo `SISTEMA`, da empresa do evento (`empresaId` preenchido, `link` para `/empresas/:empresaId?competencia=AAAA-MM`), cada um no máximo uma vez por empresa e por mês: "Recebemos todos os documentos de MM/AAAA", criado em `POST /api/cliente/empresas/:empresaId/solicitacoes/:solicitacaoId/arquivos` quando era o último pedido que dependia do cliente; e "MM/AAAA concluído, sem pendências", criado quando o mês fecha, em `POST /api/interno/entregas/:id/pagamento/confirmar`, na confirmação de recebimento do cliente, ou no envio e no aceite de documento. As respostas dessas rotas não mudaram.
+
 ## Cliente — `/api/cliente` (somente usuários externos)
 | Método | Rota | Capability | Descrição |
 |---|---|---|---|

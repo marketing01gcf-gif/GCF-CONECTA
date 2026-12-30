@@ -8,6 +8,7 @@ import { auditar } from '../auditoria/auditoria.service';
 import { gravarArquivo } from '../arquivos/arquivos.service';
 import type { ArquivoValidado } from '../arquivos/upload';
 import { avisarEquipeDaRotina, notificar, usuariosClienteComCapacidade } from '../notificacoes/notificacoes.service';
+import { avisarClienteEmDia } from '../notificacoes/clienteEmDia.service';
 import { exigirOperacao, carregarRotinaInterna } from '../rotinas/execucao.service';
 import { filtroCarteiraRotina } from '../rotinas/painel.service';
 import { emitir } from '../../lib/eventos';
@@ -165,6 +166,8 @@ export async function acaoEquipe(req: Request, entregaId: string, acao: AcaoEqui
     await auditar({ req, acao: `pagamento.${acao.toLowerCase()}`, entidade: 'Entrega', entidadeId: e.id, empresaId: e.empresaId, antes: { pagamentoStatus: e.pagamentoStatus }, depois: { pagamentoStatus: regra.para, motivo: texto || null } }, tx);
   });
   emitir('pagamento.atualizado', { entregaId: e.id, rotinaId: e.rotinaCompetenciaId, empresaId: e.empresaId, de: e.pagamentoStatus, para: regra.para });
+  // D615 — a baixa pode ter fechado o mês da empresa sem pendência: o cliente recebe a mensagem (uma vez por empresa e por mês)
+  if (acao === 'CONFIRMAR') await avisarClienteEmDia(e.rotinaCompetenciaId);
   if (acao === 'RECUSAR') {
     await notificar(await usuariosClienteComCapacidade(e.empresaId, 'pagamento.informar'), {
       tipo: 'PAGAMENTO_RECUSADO',

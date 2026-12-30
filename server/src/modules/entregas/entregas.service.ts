@@ -10,6 +10,7 @@ import { gravarArquivo } from '../arquivos/arquivos.service';
 import { storage } from '../arquivos/storage.service';
 import type { ArquivoValidado } from '../arquivos/upload';
 import { avisarEquipeDaRotina, notificar, usuariosClienteComCapacidade } from '../notificacoes/notificacoes.service';
+import { avisarClienteEmDia } from '../notificacoes/clienteEmDia.service';
 import { transicionar } from '../rotinas/rotinaStatus.service';
 import { carregarRotinaInterna, exigirOperacao } from '../rotinas/execucao.service';
 import { recalcularEvidencia } from '../evidencia/evidencia.service';
@@ -536,6 +537,8 @@ async function avisarEquipeRecebimento(rotinaId: string, empresaId: string, usua
     link: `/interno/rotinas/${rc.id}?aba=documentos`,
     empresaId,
   });
+  // D615 — a confirmação pode ter fechado o mês da empresa sem pendência: o cliente recebe a mensagem (uma vez por empresa e por mês)
+  await avisarClienteEmDia(rc.id);
 }
 
 // ─────────── Rastreio do cliente (visualizado / baixado) ───────────
