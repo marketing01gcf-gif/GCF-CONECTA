@@ -124,7 +124,7 @@ test('D402: com a guia fechada não há "Confirmar recebimento"; depois de abert
   await page.setViewportSize(CELULAR);
   await entrar(page, alvo!.email);
   await abrirInicio(page, alvo!.empresa, alvo!.competencia);
-  await page.getByTestId('inicio-confirmar').click();
+  await page.getByTestId('inicio-cartao-confirmar').click();
   const item = page.getByTestId('rotina-cliente').filter({ has: page.locator(`a[href$="/rotinas/${alvo!.rotina.id}"]`) });
   await expect(item.getByRole('button', { name: 'Confirmar recebimento' })).toHaveCount(0);
   await print(page, '485-cliente-inicio-ver-guia-390');
@@ -135,7 +135,7 @@ test('D402: com a guia fechada não há "Confirmar recebimento"; depois de abert
   const { entregas } = (await (await page.request.get(`/api/cliente/empresas/${alvo!.empresa}/rotinas/${alvo!.rotina.id}`)).json()) as { entregas: { arquivos: { id: string }[] }[] };
   for (const a of entregas.flatMap((e) => e.arquivos)) await page.request.get(`/api/cliente/empresas/${alvo!.empresa}/arquivos/${a.id}?inline=true`);
   await abrirInicio(page, alvo!.empresa, alvo!.competencia);
-  await page.getByTestId('inicio-confirmar').click();
+  await page.getByTestId('inicio-cartao-confirmar').click();
   await item.getByRole('button', { name: 'Confirmar recebimento' }).click();
   await expect(page.getByText('Recebimento confirmado. Obrigado!')).toBeVisible();
   await expect(item.getByRole('button', { name: 'Confirmar recebimento' })).toHaveCount(0);
@@ -154,4 +154,41 @@ test('D400: endereço de outra empresa não abre o Início nem as rotinas dela',
     await expect(page.getByTestId('rotina-cliente')).toHaveCount(0);
   }
   expect((await page.request.get(`/api/cliente/empresas/${alheia}/dashboard`)).status()).toBe(404);
+});
+
+test('D566: "Confirmar recebimento" é o 4º cartão, ao lado de "Em dia"; a faixa solta saiu', async ({ page }) => {
+  await page.setViewportSize(COMPUTADOR);
+  await entrar(page, 'responsavel@alfa.local');
+  const alfa = (await empresas(page)).find((e) => e.razaoSocial.startsWith('Empresa Alfa'))!.id;
+  await abrirInicio(page, alfa, '2026-11');
+
+  const cartoes = page.getByTestId('inicio-cartoes').locator('a[data-testid^="inicio-cartao-"]');
+  const linhas = async () => new Set((await Promise.all((await cartoes.all()).map((c) => c.boundingBox()))).map((c) => Math.round(c!.y))).size;
+  await expect(cartoes).toHaveCount(4);
+  await expect(cartoes.nth(2)).toHaveAttribute('data-testid', 'inicio-cartao-em-dia');
+  await expect(cartoes.nth(3)).toHaveAttribute('data-testid', 'inicio-cartao-confirmar');
+  await expect(cartoes.nth(3)).toContainText('Confirmar recebimento');
+  await expect(page.getByTestId('inicio-confirmar')).toHaveCount(0);
+  await expect(page.getByText(/Confirme que recebeu/)).toHaveCount(0);
+  // No computador, os quatro na mesma linha
+  expect(await linhas()).toBe(1);
+  await print(page, '632-cliente-inicio-cartao-confirmar');
+
+  // O número é o da lista que o cartão abre: a mesma tela de antes
+  const n = await numero(page, 'confirmar');
+  const esperado = ((await (await page.request.get(`/api/cliente/empresas/${alfa}/dashboard?competencia=2026-11`)).json()) as { rotinas: { dependeDoCliente: boolean; etapaCliente: { etapa: string } }[] }).rotinas.filter(
+    (r) => r.dependeDoCliente && r.etapaCliente.etapa === 'GUIA_DISPONIVEL',
+  ).length;
+  expect(n).toBe(esperado);
+
+  // No celular, dois por linha, sem buraco e sem rolagem lateral
+  await page.setViewportSize(CELULAR);
+  await abrirInicio(page, alfa, '2026-11');
+  await expect(cartoes).toHaveCount(4);
+  expect(await linhas()).toBe(2);
+  expect(await sobraLateral(page)).toBeLessThanOrEqual(0);
+  expect((await cartoes.nth(3).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await print(page, '633-cliente-inicio-cartao-confirmar-390');
+  await cartoes.nth(3).click();
+  await expect(page).toHaveURL(/competencia=2026-11&filtro=GUIA_DISPONIVEL$/);
 });
