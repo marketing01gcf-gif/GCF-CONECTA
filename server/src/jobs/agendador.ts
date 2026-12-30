@@ -42,7 +42,16 @@ export const tarefas: Tarefa[] = [
   { nome: 'alertas-diarios', descricao: 'Alertas de prazos, vencimentos e atrasos', expressao: '0 7 * * *', quando: 'Todo dia, às 7h', executar: () => executarAlertasDiarios() },
   { nome: 'abertura-competencia', descricao: 'Abertura automática da competência anterior (dia 1º)', expressao: '0 2 1 * *', quando: 'Dia 1º de cada mês, às 2h', executar: aberturaAutomatica },
   { nome: 'limpeza-sessoes', descricao: 'Remoção de sessões expiradas', expressao: '15 3 * * *', quando: 'Todo dia, às 3h15', executar: () => limparSessoesExpiradas() },
-  { nome: 'retencao-arquivos', descricao: 'Política de retenção de arquivos', expressao: '30 3 2 * *', quando: 'Dia 2 de cada mês, às 3h30', executar: () => executarRetencao() },
+  {
+    nome: 'retencao-arquivos',
+    descricao: 'Política de retenção de arquivos',
+    expressao: '30 3 2 * *',
+    quando: 'Dia 2 de cada mês, às 3h30',
+    // D609 — pausada até o T.I. definir o prazo de guarda; e, mesmo ativa, não apaga (ver retencao.ts)
+    observacao: 'Pausada até o prazo de guarda ser definido. Mesmo ativa, só conta os arquivos que passaram do prazo: não apaga nada.',
+    pausadaPorPadrao: true,
+    executar: () => executarRetencao(),
+  },
   { nome: 'limpeza-erros', descricao: 'Remoção de registros de erro com mais de 90 dias', expressao: '20 3 * * *', quando: 'Todo dia, às 3h20', executar: () => limparErrosAntigos() },
   {
     nome: 'backup-diario',
