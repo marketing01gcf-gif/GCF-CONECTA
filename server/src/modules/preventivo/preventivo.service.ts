@@ -185,8 +185,9 @@ export async function preferenciasNaoAtendidas(empresaId: string) {
  * Rotina perto da data recomendada (até "alertas.diasAntecedencia" dias) sem documento identificado
  * ou ainda não disponibilizada → aviso ao fiscal responsável. Uma vez por rotina e data recomendada.
  */
-export async function alertarDatasRecomendadas(dataHoje: Date = hoje()) {
-  const dias = await obterConfig('alertas.diasAntecedencia');
+export async function alertarDatasRecomendadas(dataHoje: Date = hoje(), diasAMais = 0) {
+  // D610 — `diasAMais`: na sexta, a rodada já traz o que seria avisado no fim de semana
+  const dias = (await obterConfig('alertas.diasAntecedencia')) + diasAMais;
   const rotinas = await prisma.rotinaCompetencia.findMany({
     where: filtroProximasDaRecomendada(dataHoje, dias),
     select: {

@@ -807,7 +807,7 @@ Os horários seguem o fuso `TZ_APLICACAO`, padrão `America/Fortaleza`. Tudo é 
 
 | Tarefa | Quando | Configuração |
 |---|---|---|
-| Alertas de prazo, vencimento e atraso | diariamente às 07:00 | antecedência em *Configurações* (padrão de 3 dias) |
+| Alertas de prazo, vencimento e atraso | de segunda a sexta, às 09:15 (D610) | antecedência em *Configurações* (padrão de 3 dias); a rodada de sexta já traz o que seria avisado no sábado e no domingo |
 | Abertura da competência anterior | dia 1º às 02:00 | desligada por padrão (*Configurações*) |
 | Limpeza de sessões expiradas | diariamente às 03:15 | — |
 | Retenção de arquivos | dia 2 às 03:30 | **nasce pausada** e, mesmo ativa, só conta os arquivos com mais de 6 anos: não apaga nada (D609) |

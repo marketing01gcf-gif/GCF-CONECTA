@@ -67,8 +67,20 @@ async function enviarAgrupado(
   }
 }
 
-export async function executarAlertasDiarios(dataHoje: Date = hoje()) {
-  const dias = await obterConfig('alertas.diasAntecedencia');
+/**
+ * D610 — os alertas rodam de segunda a sexta. Para ninguém ser avisado mais tarde do que a antecedência configurada, a
+ * rodada de sexta já traz o que seria avisado no sábado e no domingo (2 dias a mais). No sábado, se o Administrador
+ * executar à mão, 1 dia a mais. O agendador passa este número em `diasAMais`.
+ */
+export function diasSemAlertaDepois(dataHoje: Date): number {
+  const diaDaSemana = dataHoje.getUTCDay(); // 0 = domingo … 5 = sexta, 6 = sábado
+  if (diaDaSemana === 5) return 2;
+  return diaDaSemana === 6 ? 1 : 0;
+}
+
+export async function executarAlertasDiarios(dataHoje: Date = hoje(), opcoes: { diasAMais?: number } = {}) {
+  const diasAMais = opcoes.diasAMais ?? 0;
+  const dias = (await obterConfig('alertas.diasAntecedencia')) + diasAMais;
   const limite = somarDias(dataHoje, dias);
   const resultado = { vencimentos: 0, prazosDocumentos: 0, prazosInternos: 0, atrasadas: 0 };
   const nome = (r: { tipoRotina: { nome: string }; rotinaEmpresa: { descricao: string | null } }) => (r.rotinaEmpresa.descricao ? `${r.tipoRotina.nome} — ${r.rotinaEmpresa.descricao}` : r.tipoRotina.nome);
@@ -156,10 +168,10 @@ export async function executarAlertasDiarios(dataHoje: Date = hoje()) {
   const guiasVencidas = await alertarGuiasVencidas(dataHoje);
 
   // ── Cliente: fim do prazo do comprovante (D356, uma vez por guia) ──
-  const comprovantes = await lembrarComprovantes(dataHoje);
+  const comprovantes = await lembrarComprovantes(dataHoje, diasAMais);
 
   // ── Equipe: entregas perto da data recomendada (calendário preventivo, uma vez por rotina/data) ──
-  const datasRecomendadas = await alertarDatasRecomendadas(dataHoje);
+  const datasRecomendadas = await alertarDatasRecomendadas(dataHoje, diasAMais);
 
   // ── Equipe: empresa sem movimento há N+ competências (8.11; uma vez por sequência) ──
   const semMovimento = await avaliarAlertasSemMovimento();
