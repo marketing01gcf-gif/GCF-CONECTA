@@ -18,6 +18,13 @@ test('Administrador: pausa uma rotina pelo interruptor, o "Executar agora" trava
   await esperarTela(page);
   const linhas = page.getByTestId('rotina-automatica');
   await expect(linhas).toHaveCount(6);
+
+  // D609 — a retenção de arquivos nasce pausada, com o aviso de que não apaga nada
+  const retencao = page.locator('[data-testid="rotina-automatica"][data-nome="retencao-arquivos"]');
+  await expect(retencao).toHaveAttribute('data-situacao', 'PAUSADA');
+  await expect(retencao).toContainText('não apaga nada');
+  await expect(retencao.getByRole('button', { name: 'Executar agora' })).toBeDisabled();
+  await expect(page.getByText(/Sem efeito desde 30\/12\/2026: nenhum arquivo é apagado/)).toBeVisible();
   const linha = page.locator(`[data-testid="rotina-automatica"][data-nome="${ROTINA}"]`);
   const interruptor = linha.getByRole('switch');
   await expect(linha).toHaveAttribute('data-situacao', 'ATIVA');

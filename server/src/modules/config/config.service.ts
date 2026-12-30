@@ -11,7 +11,7 @@ export const CONFIG_PADRAO = {
   'competencia.aberturaAutomatica': false,
   /** Prazo de guarda dos arquivos (anos) */
   'retencao.anosArquivos': 6,
-  /** Se verdadeiro, o job de retenção EXCLUI arquivos vencidos; se falso, apenas relata */
+  /** Sem efeito desde a D609: a rotina de retenção só relata, com a opção ligada ou não (nada é apagado sem cópia em outro lugar) */
   'retencao.exclusaoAutomatica': false,
   /** Documentos identificados (conferidos pelo conteúdo) ficam visíveis ao cliente sem ação do fiscal */
   'entrega.disponibilizarAutomaticamente': false,
@@ -32,8 +32,8 @@ export const DESCRICAO_CONFIG: Record<ChaveConfig, string> = {
   'mfa.obrigatorioInternos': 'Exigir autenticação em dois fatores (MFA) para a equipe interna',
   'alertas.diasAntecedencia': 'Dias de antecedência para alertas de prazo e vencimento',
   'competencia.aberturaAutomatica': 'Abrir automaticamente a competência anterior no dia 1º de cada mês',
-  'retencao.anosArquivos': 'Prazo de guarda dos arquivos (anos)',
-  'retencao.exclusaoAutomatica': 'Excluir automaticamente arquivos após o prazo de guarda',
+  'retencao.anosArquivos': 'Prazo de guarda dos arquivos (anos). Hoje só serve para contar os arquivos que passaram do prazo: nada é apagado',
+  'retencao.exclusaoAutomatica': 'Sem efeito desde 30/12/2026: nenhum arquivo é apagado enquanto não houver outro lugar para guardá-lo. A rotina de retenção só conta os arquivos que passaram do prazo',
   'entrega.disponibilizarAutomaticamente': 'Sem efeito desde o 8.8: documentos importados (lote/automação) só chegam ao cliente pelo "Conferir e publicar" (tela Conferir guias)',
   'vinculo.aprovarAutomaticoPorEmail': 'Aprovar automaticamente, como Responsável, o pedido de acesso feito com e-mail confirmado que está entre os e-mails de contato da empresa',
   'alertas.semMovimento.meses': 'Alerta de empresa sem movimento: número de competências seguidas sem movimento (de 2 a 24; padrão 3). Só a equipe vê',

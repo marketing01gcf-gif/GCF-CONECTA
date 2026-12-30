@@ -810,13 +810,15 @@ Os horários seguem o fuso `TZ_APLICACAO`, padrão `America/Fortaleza`. Tudo é 
 | Alertas de prazo, vencimento e atraso | diariamente às 07:00 | antecedência em *Configurações* (padrão de 3 dias) |
 | Abertura da competência anterior | dia 1º às 02:00 | desligada por padrão (*Configurações*) |
 | Limpeza de sessões expiradas | diariamente às 03:15 | — |
-| Retenção de arquivos | dia 2 às 03:30 | prazo de guarda (6 anos) e exclusão automática (desligada) |
+| Retenção de arquivos | dia 2 às 03:30 | **nasce pausada** e, mesmo ativa, só conta os arquivos com mais de 6 anos: não apaga nada (D609) |
 | Limpeza do registro de erros | diariamente às 03:20 | guarda 90 dias |
 | Backup do banco e dos arquivos | diariamente às 01:30 | só com `BACKUP_AUTOMATICO=true` (manualmente roda sempre) |
 
 Todas podem ser executadas manualmente em *Configurações → Rotinas automáticas*.
 
 **Ativa ou Pausada (D608).** Na mesma tela, cada rotina tem um interruptor, só para o Administrador. Pausada, a rotina não roda no horário nem pelo "Executar agora" (o servidor responde 409). Pausar e ativar ficam na auditoria (`tarefa.pausada` e `tarefa.ativada`). A situação fica na tabela de configurações (`rotina.pausada:<nome>`), sem migration. **Testes:** `server/tests/rotinasAutomaticas.test.ts` e o roteiro e2e 104 (prints 630 e 631).
+
+**Retenção de arquivos (D609).** Regra do T.I.: nada é apagado sem estar guardado em outro lugar. O portal ainda não tem esse outro lugar (o backup é rotativo), então a rotina só conta os arquivos que passaram do prazo de guarda e grava o número na auditoria (`retencao.verificada`). A opção "Excluir automaticamente arquivos após o prazo de guarda" está sem efeito. Para voltar a apagar, faltam o prazo definido pelo T.I. e um arquivo permanente, com a cópia conferida antes de cada exclusão. **Testes:** `server/tests/retencaoArquivos.test.ts`.
 
 ## Checklist de produção
 

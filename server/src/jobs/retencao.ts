@@ -1,30 +1,28 @@
 import { prisma } from '../lib/prisma';
 import { obterConfig } from '../modules/config/config.service';
-import { storage } from '../modules/arquivos/storage.service';
 import { auditar } from '../modules/auditoria/auditoria.service';
 
+/** D609 — o que a rotina devolve e grava na auditoria quando alguém pede a exclusão automática. */
+export const BLOQUEIO_DA_RETENCAO = 'Nada foi apagado: ainda não há outro lugar para guardar os arquivos.';
+
 /**
- * Política de retenção (LGPD): arquivos mais antigos que "retencao.anosArquivos".
- * - "retencao.exclusaoAutomatica" = falso (padrão): apenas relata quantos venceram.
- * - verdadeiro: remove o conteúdo do armazenamento e marca removidoEm (o registro e o hash
- *   permanecem para fins de auditoria).
+ * Política de retenção (LGPD): arquivos mais antigos que "retencao.anosArquivos" (padrão: 6 anos, contados do envio).
+ *
+ * D609 — regra do T.I. de 30/12/2026: NADA é apagado sem estar guardado em outro lugar. O portal ainda não tem esse outro
+ * lugar: o backup é rotativo (guarda só os BACKUP_MANTER mais recentes), então a cópia dele some em poucos dias. Por isso
+ * a rotina só CONTA os arquivos que passaram do prazo e grava o número na auditoria. Ela não apaga nada, mesmo com
+ * "retencao.exclusaoAutomatica" ligada: a opção está sem efeito.
+ *
+ * Para voltar a apagar é preciso, antes: o prazo definido pelo T.I. e um arquivo permanente, com a cópia de cada arquivo
+ * conferida pelo hash antes da exclusão. Até lá a rotina também nasce pausada (D608).
  */
 export async function executarRetencao(agora = new Date()) {
   const anos = await obterConfig('retencao.anosArquivos');
-  const excluir = await obterConfig('retencao.exclusaoAutomatica');
+  const exclusaoPedida = await obterConfig('retencao.exclusaoAutomatica');
   const corte = new Date(agora);
   corte.setFullYear(corte.getFullYear() - anos);
-  const vencidos = await prisma.arquivo.findMany({ where: { removidoEm: null, criadoEm: { lt: corte } }, select: { id: true, chaveArmazenamento: true, empresaId: true }, take: 5000 });
-  if (!excluir || vencidos.length === 0) {
-    await auditar({ usuarioId: null, usuarioEmail: 'sistema', acao: 'retencao.verificada', depois: { anos, vencidos: vencidos.length, exclusaoAutomatica: excluir } });
-    return { vencidos: vencidos.length, removidos: 0 };
-  }
-  let removidos = 0;
-  for (const a of vencidos) {
-    await storage.remover(a.chaveArmazenamento).catch(() => undefined);
-    await prisma.arquivo.update({ where: { id: a.id }, data: { removidoEm: new Date() } });
-    removidos++;
-  }
-  await auditar({ usuarioId: null, usuarioEmail: 'sistema', acao: 'retencao.executada', depois: { anos, removidos } });
-  return { vencidos: vencidos.length, removidos };
+  const vencidos = await prisma.arquivo.count({ where: { removidoEm: null, criadoEm: { lt: corte } } });
+  const bloqueio = exclusaoPedida ? { bloqueio: BLOQUEIO_DA_RETENCAO } : {};
+  await auditar({ usuarioId: null, usuarioEmail: 'sistema', acao: 'retencao.verificada', depois: { anos, vencidos, removidos: 0, exclusaoAutomatica: exclusaoPedida, ...bloqueio } });
+  return { vencidos, removidos: 0, ...bloqueio };
 }
