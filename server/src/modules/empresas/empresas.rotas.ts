@@ -100,6 +100,8 @@ rotasEmpresasInterno.get('/empresas', requireCap('empresa.visualizar'), async (r
       /** D317 — um responsável ou "sem" (empresas sem responsável fiscal) */
       responsavelId: z.union([z.literal('sem'), zId]).optional(),
       minhaCarteira: zBoolQuery,
+      /** D562 — "Tem parcelamento": só as empresas com (sim) ou sem (nao) rotina de parcelamento ativa */
+      temParcelamento: z.enum(['sim', 'nao']).optional(),
       /** Agrupa por grupo empresarial (grupos em ordem alfabética, "Sem grupo" por último) */
       agrupar: zBoolQuery,
       /** D328 — 'urgencia': atrasadas primeiro, depois o vencimento mais próximo (a ordem padrão da tela) */
