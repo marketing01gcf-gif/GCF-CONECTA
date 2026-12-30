@@ -110,7 +110,8 @@ Cliente (usuário externo): todas as rotas aceitam `?empresaId=` — a **empresa
 | GET | `/usuarios?tipo=&status=&busca=` | `usuario.visualizar` |
 | GET | `/usuarios/:id` | `usuario.visualizar` |
 | POST | `/usuarios` | `usuario.gerenciar` ou `usuario.criarFiscal`: `{ nome, email, telefone?, perfilInterno }` → link de definição de senha. Com `usuario.criarFiscal` (Supervisor), `perfilInterno` diferente de `FISCAL` → **403** (D603) |
-| PATCH | `/usuarios/:id` | `usuario.gerenciar`: `{ nome?, telefone?, status?, perfilInterno?, desbloquear? }` |
+| PATCH | `/usuarios/:id` | `usuario.gerenciar`: `{ nome?, telefone?, status?, perfilInterno?, desbloquear? }`. Com `usuario.gerenciarFiscal` (o Supervisor, D613): só de usuário do perfil Fiscal, e só `status` `BLOQUEADO` ou `ATIVO` (nunca reativa um `REVOGADO`) e `desbloquear`; o resto, 403 |
+| POST | `/usuarios/:id/senha-temporaria` | `usuario.redefinirSenha` (Administrador): `{ modo: "GERAR" }` ou `{ modo: "DIGITAR", senha }`, de qualquer pessoa menos a própria (422). Com `usuario.gerenciarFiscal` (o Supervisor, D613): só `GERAR`, e só de usuário do perfil Fiscal; cliente e outros perfis, 403. Resposta: `{ modo, sessoesEncerradas, senhaTemporaria? }` (a senha gerada volta uma vez) |
 | POST | `/usuarios/:id/redefinir-senha` | `usuario.gerenciar` |
 | POST | `/usuarios/:id/redefinir-mfa` | `usuario.gerenciar` |
 

@@ -254,7 +254,8 @@ No cadastro e na edição da empresa, em "Documentos do cliente", vem **ligado**
 | Distribuir as empresas entre os fiscais (D533) | sim, pelo endereço | não | **sim, na tela Distribuição** | não |
 | Dividir um grupo entre fiscais ("continuar mesmo assim"), com motivo (D612) | sim | não | **sim, na tela Distribuição** | não |
 | Adicionar usuários da equipe | qualquer perfil | não | só Fiscal | não |
-| Redefinir senha, aprovar e revogar acesso de cliente | **só ele** | não (vê a lista) | não | não |
+| Gerar senha temporária, bloquear e desbloquear usuário da equipe | qualquer perfil | não | **só do perfil Fiscal (D613)** | não |
+| Redefinir senha de cliente, aprovar e revogar acesso de cliente | **só ele** | não (vê a lista) | não | não |
 | Catálogos, competências, configurações, importação de planilhas | **só ele** | não | não | não |
 | Auditoria | sim | sim | não | não |
 

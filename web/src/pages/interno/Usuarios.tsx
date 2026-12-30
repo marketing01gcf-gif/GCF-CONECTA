@@ -21,7 +21,8 @@ export function Usuarios() {
   const [detalhe, setDetalhe] = useState<string | null>(null);
   const [redefinir, setRedefinir] = useState<AlvoSenha | null>(null);
   const { tem } = useAuth();
-  const colunaAcoes = tem('usuario.redefinirSenha');
+  // D613 — o Supervisor redefine a senha só de quem é do perfil Fiscal: a coluna aparece na lista da equipe
+  const colunaAcoes = tem('usuario.redefinirSenha') || (tem('usuario.gerenciarFiscal') && tipo === 'INTERNO');
 
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['interno', 'usuarios', tipo, busca, pagina],
@@ -198,6 +199,8 @@ function ModalDetalheUsuario({ id, aoFechar, aoRedefinirSenha }: { id: string; a
   const gerenciar = tem('usuario.gerenciar');
   const euMesmo = sessao?.usuario.id === id;
   const podeSenha = !!u && podeRedefinirSenha(sessao, u);
+  // D613 — o Supervisor bloqueia e desbloqueia só usuário do perfil Fiscal
+  const soDoFiscal = !gerenciar && tem('usuario.gerenciarFiscal') && u?.tipo === 'INTERNO' && u.perfilInterno === 'FISCAL';
 
   return (
     <Modal aberto aoFechar={aoFechar} titulo="Usuário" largura="lg">
@@ -226,8 +229,18 @@ function ModalDetalheUsuario({ id, aoFechar, aoRedefinirSenha }: { id: string; a
 
           {link && <LinkUnico link={link} />}
 
-          {(gerenciar || podeSenha) && (
+          {(gerenciar || soDoFiscal || podeSenha) && (
             <div className="space-y-3 border-t border-borda pt-4">
+              {soDoFiscal && (
+                <div className="flex flex-wrap items-center gap-2" data-testid="acoes-do-fiscal">
+                  {u.status === 'ATIVO' && <Botao variante="secundario" onClick={() => atualizar.mutate({ status: 'BLOQUEADO' })}>Bloquear</Botao>}
+                  {u.status === 'BLOQUEADO' && <Botao variante="sucesso" onClick={() => atualizar.mutate({ status: 'ATIVO', desbloquear: true })}>Desbloquear</Botao>}
+                  {u.status === 'ATIVO' && u.bloqueadoAte && new Date(u.bloqueadoAte) > new Date() && (
+                    <Botao variante="secundario" onClick={() => atualizar.mutate({ desbloquear: true })}>Remover bloqueio temporário</Botao>
+                  )}
+                  {u.status === 'REVOGADO' && <p className="text-sm text-texto-secundario">Acesso revogado: só o Administrador reativa.</p>}
+                </div>
+              )}
               {gerenciar && (
                 <div className="flex flex-wrap gap-2">
                   {u.tipo === 'INTERNO' && (

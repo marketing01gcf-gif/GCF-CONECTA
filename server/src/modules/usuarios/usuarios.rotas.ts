@@ -44,7 +44,8 @@ rotasUsuarios.post('/usuarios', requireCap('usuario.gerenciar', 'usuario.criarFi
   res.status(201).json(await usuarios.criarUsuarioInterno(req, dados));
 });
 
-rotasUsuarios.patch('/usuarios/:id', requireCap('usuario.gerenciar'), async (req, res) => {
+// D613 — o Supervisor só bloqueia e desbloqueia usuário do perfil Fiscal (regra no serviço)
+rotasUsuarios.patch('/usuarios/:id', requireCap('usuario.gerenciar', 'usuario.gerenciarFiscal'), async (req, res) => {
   const dados = validar(
     z.object({
       nome: z.string().trim().min(3).max(120).optional(),
@@ -59,8 +60,9 @@ rotasUsuarios.patch('/usuarios/:id', requireCap('usuario.gerenciar'), async (req
 });
 
 // Item 2 — "Redefinir senha": senha temporária gerada (volta UMA vez nesta resposta) ou digitada; troca obrigatória no
-// próximo acesso. Só o Administrador (D601), e nunca para si mesmo (regra no serviço).
-rotasUsuarios.post('/usuarios/:id/senha-temporaria', requireCap('usuario.redefinirSenha'), async (req, res) => {
+// próximo acesso. Só o Administrador (D601), e nunca para si mesmo (regra no serviço). D613 — o Supervisor gera a senha
+// temporária só de usuário do perfil Fiscal (regra no serviço).
+rotasUsuarios.post('/usuarios/:id/senha-temporaria', requireCap('usuario.redefinirSenha', 'usuario.gerenciarFiscal'), async (req, res) => {
   const dados = validar(
     z.discriminatedUnion('modo', [
       z.object({ modo: z.literal('GERAR') }),
