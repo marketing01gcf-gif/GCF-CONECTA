@@ -428,6 +428,14 @@ Correção dos críticos B-1, GN2, GN3, GN1 e E-21 da auditoria (`docs/AUDITORIA
 - O cartão "Guia disponível em MM/AAAA" da Gestão soma os cartões "Guia disponível" e "Recebimento confirmado" do Painel, e diz quantas já foram confirmadas.
 - **Testes:** `statusPrincipal`, `etapaCliente` e `visaoGeral` (vitest); `e2e/64-nomes-da-situacao.spec.ts` (prints 444 a 450).
 
+## As duas datas da rotina (D563)
+
+Na janela da empresa, a equipe lê **"guia vence 24/12 · prazo legal 21/12"**: a data da guia que o cliente vê e o vencimento da rotina (a data da lei). Sem guia publicada, só "prazo legal 21/12". Aparece no cabeçalho de cada rotina, na aba Documentos, e na linha da aba Rotina, antes do prazo interno.
+
+- **Qual guia conta:** a publicada, não cancelada nem substituída. Com mais de uma, a mais próxima ainda sem pagamento informado.
+- **O que não mudou:** a ordem das listas, "Atrasadas", "Vencem hoje", o calendário e os lembretes.
+- A regra fica em `shared/datasDaRotina.ts`. **Testes:** `shared/datasDaRotina.test.ts` e os roteiros e2e 96 e 97 (prints 626 e 627).
+
 ## Linha do tempo da empresa no mês (D510 a D514, D540, D541 e D544)
 
 Uma só (D544), na janela da empresa. Os passos mudam conforme a tributação e o tipo das rotinas do mês (D555): só com ISS, sem "Verificar DIFAL"; só com parcelamento, apenas o envio dos arquivos. O cliente não vê.

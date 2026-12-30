@@ -45,7 +45,8 @@ test('aba Rotina: datas e responsável numa linha; recado e histórico só ao cl
   await abrirPelaLista(page);
   await janelaDe(page).getByTestId('aba-rotina').click();
   const das = doDas(page);
-  await expect(das.getByTestId('linha-da-rotina')).toHaveText('Vence 21/12 · Prazo interno 15/12 · Responsável: Ana Fiscal');
+  // D563 — sem guia publicada, a data é só o prazo legal
+  await expect(das.getByTestId('linha-da-rotina')).toHaveText('Prazo legal 21/12 · Prazo interno 15/12 · Responsável: Ana Fiscal');
   await expect(janelaDe(page).getByRole('button', { name: 'Editar datas' })).toHaveCount(0);
   await expect(das.getByLabel('Recado ao cliente')).toHaveCount(0);
   await expect(janelaDe(page).getByTestId('marcar-sem-movimento')).toHaveCount(1); // vale para a empresa: um botão só

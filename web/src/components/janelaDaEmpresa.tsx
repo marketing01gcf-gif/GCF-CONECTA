@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Ban, Lock, Send, TriangleAlert, Upload } from 'lucide-react';
 import type { ChecklistDaEmpresa, RespostaChecklistEmpresas } from '@shared/checklistEmpresa';
+import { datasParaEquipe, duasDatas } from '@shared/datasDaRotina';
 import { MENSAGEM_GUIA_COM_PAGAMENTO, guiaComPagamento } from '@shared/guias';
 import { nomeTipoEntrega, tributacaoDaRotina } from '@shared/tiposEntrega';
 import { useAuth } from '../auth/AuthContext';
@@ -216,12 +217,18 @@ function RotinaDaEmpresa({ id, nome, aoAgir }: { id: string; nome: string; aoAgi
   const publicarProntas = prontas.length > 0 && !esperaCliente;
   const anexados = r ? r.entregas.filter((e) => !e.canceladaEm && !e.substituidaEm && e.arquivos.length > 0) : [];
   const foraDeUso = r && gestao ? r.entregas.filter((e) => e.canceladaEm || e.substituidaEm) : [];
+  // D563 — as duas datas: a da guia publicada e o prazo legal (o vencimento da rotina); sem guia, só o prazo legal
+  const datas = r ? datasParaEquipe(duasDatas(r, r.entregas), formatarData) : '';
   return (
     <section className="rounded-xl border border-borda" aria-label={nome} data-testid="rotina-da-empresa">
       <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-borda px-4 py-2">
         <h3 className="flex min-h-7 flex-wrap items-center gap-x-2 text-sm font-semibold text-texto">
           {nome}
-          {r?.vencimentoFiscal && <span className="font-normal whitespace-nowrap text-texto-secundario">vence {formatarData(r.vencimentoFiscal)}</span>}
+          {datas && (
+            <span className="font-normal text-texto-secundario" data-testid="datas-da-rotina">
+              {datas}
+            </span>
+          )}
           {r?.alertaVencimento && (
             <span className="inline-flex text-atencao" data-testid="alerta-vencimento">
               <Dica aoPassar texto={r.alertaVencimento.mensagem} rotulo={`Alerta de vencimento: ${r.alertaVencimento.mensagem}`}>
