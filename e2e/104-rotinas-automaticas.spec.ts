@@ -31,6 +31,9 @@ test('Administrador: pausa uma rotina pelo interruptor, o "Executar agora" trava
   const retencao = page.locator('[data-testid="rotina-automatica"][data-nome="retencao-arquivos"]');
   await expect(retencao).toHaveAttribute('data-situacao', 'PAUSADA');
   await expect(retencao).toContainText('não apaga nada');
+  // D616 — prazo de 6 anos confirmado; a cópia permanente (Dropbox) fica para depois do lançamento
+  await expect(retencao).toContainText('O prazo de guarda é de 6 anos');
+  await expect(retencao).toContainText('Dropbox, depois do lançamento');
   await expect(retencao.getByRole('button', { name: 'Executar agora' })).toBeDisabled();
   await expect(page.getByText(/Sem efeito desde 30\/12\/2026: nenhum arquivo é apagado/)).toBeVisible();
   const linha = page.locator(`[data-testid="rotina-automatica"][data-nome="${ROTINA}"]`);
