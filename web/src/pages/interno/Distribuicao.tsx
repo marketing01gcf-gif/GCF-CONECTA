@@ -110,7 +110,8 @@ export function Distribuicao() {
   // Além dos fiscais, quem mais responde por alguma empresa hoje (um Supervisor, por exemplo) também pode ser filtrado
   const outros = [...new Map(data.empresas.flatMap((e) => (e.responsavel && !data.fiscais.some((f) => f.id === e.responsavel!.id) ? [[e.responsavel.id, e.responsavel] as const] : []))).values()];
   const visiveis = blocos.flatMap((b) => b.empresas.map((e) => e.id));
-  const todasMarcadas = visiveis.length > 0 && visiveis.every((id) => marcadas.has(id));
+  const marcadasNaLista = visiveis.filter((id) => marcadas.has(id)).length;
+  const todasMarcadas = visiveis.length > 0 && marcadasNaLista === visiveis.length;
   return (
     <>
       <CabecalhoPagina titulo="Distribuição" subtitulo="Marque as empresas ou os grupos, escolha o fiscal e atribua. As rotinas em aberto vão junto." />
@@ -151,8 +152,11 @@ export function Distribuicao() {
         ) : (
           <>
             <div className="flex flex-wrap items-center justify-between gap-x-3 border-b border-borda px-4">
-              <Marcar rotulo={`Marcar todas (${visiveis.length})`} marcada={todasMarcadas} parcial={!todasMarcadas && visiveis.some((id) => marcadas.has(id))} aoMudar={(sim) => marcar(visiveis, sim)}>
-                <span className="text-sm text-texto">Marcar todas ({visiveis.length})</span>
+              <Marcar rotulo={`Marcar todas (${visiveis.length})`} marcada={todasMarcadas} parcial={!todasMarcadas && marcadasNaLista > 0} aoMudar={(sim) => marcar(visiveis, sim)}>
+                <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm text-texto">
+                  Marcar todas ({visiveis.length})
+                  <ParteMarcada marcadas={marcadasNaLista} total={visiveis.length} />
+                </span>
               </Marcar>
               {marcadas.size > 0 && (
                 <Botao tamanho="sm" variante="fantasma" className="min-h-11" onClick={() => setMarcadas(new Set())}>
@@ -163,7 +167,7 @@ export function Distribuicao() {
             <ul className="divide-y divide-borda">
               {blocos.map((b) =>
                 b.grupo ? (
-                  <BlocoDoGrupo key={b.chave} grupo={b.grupo} empresas={b.empresas} total={doGrupo.get(b.grupo.id)!.length} marcadas={marcadas} marcar={marcar} aberto={abertos.has(b.chave)} aoAbrir={() => abrir(b.chave)} />
+                  <BlocoDoGrupo key={b.chave} grupo={b.grupo} empresas={b.empresas} idsDoGrupo={doGrupo.get(b.grupo.id)!} marcadas={marcadas} marcar={marcar} aberto={abertos.has(b.chave)} aoAbrir={() => abrir(b.chave)} />
                 ) : (
                   <LinhaEmpresa key={b.chave} empresa={b.empresas[0]} marcada={marcadas.has(b.chave)} marcar={marcar} />
                 ),
@@ -200,6 +204,19 @@ function Marcar({ rotulo, marcada, parcial = false, aoMudar, children, className
   );
 }
 
+/**
+ * D617 — "1 de 10 marcadas", ao lado da caixa com o tracinho: só uma parte está marcada. Sem o texto, o tracinho parecia
+ * marcado. Com nenhuma ou com todas, não aparece.
+ */
+function ParteMarcada({ marcadas, total }: { marcadas: number; total: number }) {
+  if (marcadas === 0 || marcadas >= total) return null;
+  return (
+    <span className="rounded-full bg-destaque-suave px-2 py-0.5 text-xs font-medium whitespace-nowrap text-destaque" data-testid="parte-marcada">
+      {marcadas} de {total} marcadas
+    </span>
+  );
+}
+
 function Fiscal({ pessoa }: { pessoa: { nome: string } | null }) {
   return <span className={cx('text-sm', pessoa ? 'text-texto-secundario' : 'text-atencao')}>{pessoa?.nome ?? 'Sem fiscal'}</span>;
 }
@@ -223,19 +240,23 @@ function LinhaEmpresa({ empresa: e, marcada, marcar, noGrupo }: { empresa: Empre
   );
 }
 
-function BlocoDoGrupo({ grupo, empresas, total, marcadas, marcar, aberto, aoAbrir }: { grupo: Grupo; empresas: EmpresaDaDistribuicao[]; total: number; marcadas: Set<string>; marcar: (ids: string[], sim: boolean) => void; aberto: boolean; aoAbrir: () => void }) {
+function BlocoDoGrupo({ grupo, empresas, idsDoGrupo, marcadas, marcar, aberto, aoAbrir }: { grupo: Grupo; empresas: EmpresaDaDistribuicao[]; idsDoGrupo: string[]; marcadas: Set<string>; marcar: (ids: string[], sim: boolean) => void; aberto: boolean; aoAbrir: () => void }) {
   const ids = empresas.map((e) => e.id);
   const todas = ids.every((id) => marcadas.has(id));
+  const total = idsDoGrupo.length;
+  // Conta o grupo inteiro: com o filtro escondendo uma parte dele, marcar tudo o que aparece ainda não é o grupo todo
+  const marcadasNoGrupo = idsDoGrupo.filter((id) => marcadas.has(id)).length;
   const donos = [...new Map(empresas.map((e) => [e.responsavel?.id ?? '', e.responsavel])).values()];
   return (
     <li data-testid="grupo-distribuicao">
       <div className="flex items-center gap-2 px-4 hover:bg-superficie">
         <Marcar className="min-w-0 flex-1" rotulo={`Marcar o grupo ${siglaGrupo(grupo)}`} marcada={todas} parcial={!todas && ids.some((id) => marcadas.has(id))} aoMudar={(sim) => marcar(ids, sim)}>
           <span className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-4 gap-y-0.5">
-            <span className="flex min-w-0 items-center gap-2 text-sm text-texto">
+            <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-sm text-texto">
               <Users2 className="h-4 w-4 shrink-0 text-texto-secundario" aria-hidden />
               <SiglaGrupo grupo={grupo} className="font-semibold" />
               <span className="text-texto-secundario">{empresas.length < total ? `${empresas.length} de ${quantas(total)}` : quantas(total)}</span>
+              <ParteMarcada marcadas={marcadasNoGrupo} total={total} />
             </span>
             {donos.length === 1 ? <Fiscal pessoa={donos[0]} /> : <span className="text-sm text-texto-secundario">Dividido</span>}
           </span>

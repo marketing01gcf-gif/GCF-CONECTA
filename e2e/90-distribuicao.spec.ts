@@ -66,6 +66,44 @@ test('o grupo abre, marca tudo ou só uma parte, e o filtro mostra as de um fisc
   await expect(page.getByText(`Marcar todas (${ana.empresas})`)).toBeVisible();
 });
 
+test('D617: com só uma parte marcada, o grupo e o "Marcar todas" dizem quantas ("1 de 10 marcadas")', async ({ page }) => {
+  await entrar(page, SUPERVISORA);
+  await page.goto('/interno/distribuicao');
+  await esperarTela(page);
+  const d = await consultar(page);
+  const grupo = d.grupos.find((g) => g.numero && d.empresas.filter((e) => e.grupoId === g.id).length > 1)!;
+  const total = d.empresas.filter((e) => e.grupoId === grupo.id).length;
+  await page.getByLabel('Buscar empresa ou grupo').fill(`G${grupo.numero}`);
+  const bloco = page.getByTestId('grupo-distribuicao');
+  await expect(bloco).toHaveCount(1);
+  const texto = page.getByTestId('parte-marcada');
+  // Nada marcado: sem texto
+  await expect(texto).toHaveCount(0);
+
+  // Uma empresa do grupo: as duas caixas ficam com o tracinho, e o texto diz que é só uma parte
+  await bloco.getByTestId('abrir-grupo-distribuicao').click();
+  await bloco.getByTestId('empresa-distribuicao').first().getByRole('checkbox').check();
+  const doGrupo = bloco.getByRole('checkbox', { name: `Marcar o grupo G${grupo.numero}` });
+  await expect(doGrupo).toBeChecked({ indeterminate: true });
+  await expect(page.getByRole('checkbox', { name: `Marcar todas (${total})` })).toBeChecked({ indeterminate: true });
+  await expect(texto).toHaveCount(2);
+  await expect(texto.first()).toHaveText(`1 de ${total} marcadas`);
+  await expect(bloco.getByTestId('parte-marcada')).toHaveText(`1 de ${total} marcadas`);
+  await print(page, '642-distribuicao-parte-marcada');
+
+  // No celular o texto cabe, sem rolagem lateral
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(bloco.getByTestId('parte-marcada')).toBeVisible();
+  expect(await page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')).toBe(true);
+  await print(page, '643-distribuicao-parte-marcada-celular');
+  await page.setViewportSize({ width: 1366, height: 900 });
+
+  // Com o grupo inteiro marcado, o texto some: a caixa marcada já diz tudo
+  await doGrupo.check();
+  await expect(doGrupo).toBeChecked();
+  await expect(texto).toHaveCount(0);
+});
+
 test('o Administrador abre pelo endereço, sem item no menu; o Fiscal e a Gestora não têm a tela', async ({ page, browser }) => {
   await entrar(page, ADMIN);
   await expect(page.getByTestId('menu-lateral').getByRole('link', { name: 'Distribuição' })).toHaveCount(0);

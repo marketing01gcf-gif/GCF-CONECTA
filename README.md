@@ -251,7 +251,7 @@ No cadastro e na edição da empresa, em "Documentos do cliente", vem **ligado**
 | Configurar as rotinas e os documentos exigidos de uma empresa | sim | não | sim | não |
 | Cadastrar os tipos de entrega, por tributação (D506, D533) | **só ele** | não | não | não |
 | Cadastrar, editar e importar empresas e grupos | **só ele** | não | não | não |
-| Distribuir as empresas entre os fiscais (D533) | sim, pelo endereço | não | **sim, na tela Distribuição** | não |
+| Distribuir as empresas entre os fiscais (D533); com só uma parte de um grupo marcada, a tela diz quantas (D617) | sim, pelo endereço | não | **sim, na tela Distribuição** | não |
 | Dividir um grupo entre fiscais ("continuar mesmo assim"), com motivo (D612) | sim | não | **sim, na tela Distribuição** | não |
 | Adicionar usuários da equipe | qualquer perfil | não | só Fiscal | não |
 | Gerar senha temporária, bloquear e desbloquear usuário da equipe | qualquer perfil | não | **só do perfil Fiscal (D613)** | não |
