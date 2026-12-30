@@ -90,7 +90,7 @@ async function usuario(email: string, nome: string, tipo: 'INTERNO' | 'EXTERNO',
   });
 }
 
-async function empresa(dados: { numero?: string | null; razaoSocial: string; nomeFantasia?: string; cnpj: string; regime: Regime; municipio?: string; grupoId?: string; responsavelFiscalId: string }) {
+async function empresa(dados: { numero?: string | null; razaoSocial: string; nomeFantasia?: string; cnpj: string; regime: Regime; municipio?: string; grupoId?: string; responsavelFiscalId: string; semInscricaoEstadual?: boolean }) {
   return prisma.empresa.create({
     data: {
       // D260 — número interno SINTÉTICO (opcional)
@@ -101,7 +101,8 @@ async function empresa(dados: { numero?: string | null; razaoSocial: string; nom
       regime: dados.regime,
       uf: 'MA',
       municipio: dados.municipio ?? 'São Luís',
-      inscricaoEstadual: dados.regime === 'MEI' ? null : String(120000000 + Math.floor(rnd() * 9999999)),
+      // D567 — as duas microempresas que eram MEI continuam sem inscrição estadual, sem usar rnd() (para não mudar o resto do seed)
+      inscricaoEstadual: dados.regime === 'MEI' || dados.semInscricaoEstadual ? null : String(120000000 + Math.floor(rnd() * 9999999)),
       // Inscrição municipal sintética, tirada do próprio CNPJ (sem usar rnd(), para não mudar o resto do seed);
       // algumas ficam vazias de propósito, para a lista mostrar "—"
       inscricaoMunicipal: /[05]$/.test(dados.cnpj.slice(0, 8)) ? null : String((Number(dados.cnpj.slice(0, 8)) % 900000) + 100000),
@@ -710,12 +711,12 @@ async function main() {
     ['Clínica Bem Viver Ltda', 'Bem Viver', 'LUCRO_PRESUMIDO'],
     ['Construtora Lençóis Ltda', 'Lençóis Construções', 'LUCRO_REAL'],
     ['Farmácia São Francisco Ltda', 'Farmácia SF', 'SIMPLES_NACIONAL'],
-    ['Maria José Costura MEI', null, 'MEI'],
+    ['Maria José Costura ME', null, 'SIMPLES_NACIONAL'],
     ['Restaurante Sabor do Reviver Ltda', 'Sabor do Reviver', 'SIMPLES_NACIONAL'],
     ['Transportes Itaqui Ltda', 'Itaqui Log', 'LUCRO_PRESUMIDO'],
     ['Escola Pequeno Príncipe Ltda', 'Pequeno Príncipe', 'SIMPLES_NACIONAL'],
     ['Tech Maranhão Sistemas Ltda', 'TechMA', 'SIMPLES_NACIONAL'],
-    ['João Pedro Eletricista MEI', null, 'MEI'],
+    ['João Pedro Eletricista ME', null, 'SIMPLES_NACIONAL'],
     ['Atacadão do Norte Ltda', 'Atacadão Norte', 'LUCRO_REAL'],
     ['Ótica Visão Clara Ltda', 'Visão Clara', 'SIMPLES_NACIONAL'],
     ['Pousada Barreirinhas Ltda', 'Pousada Lençóis', 'SIMPLES_NACIONAL'],
@@ -732,8 +733,10 @@ async function main() {
     const [razaoSocial, nomeFantasia, regime] = nomes[i];
     outras.push(
       await empresa({
-        // Números sintéticos em sequência; os dois MEI ficam sem número (a lista mostra "—")
-        numero: regime === 'MEI' ? null : String(601 + i * 7),
+        // Números sintéticos em sequência; as duas microempresas sem nome fantasia (eram MEI até a D567: o GCF não atende
+        // MEI) ficam sem número (a lista mostra "—") e sem inscrição estadual
+        numero: nomeFantasia === null ? null : String(601 + i * 7),
+        semInscricaoEstadual: nomeFantasia === null,
         razaoSocial,
         nomeFantasia: nomeFantasia ?? undefined,
         cnpj: cnpj(String(56000000 + i * 1379).padStart(8, '0')),

@@ -4,7 +4,7 @@ import { prisma, type Tx } from '../../lib/prisma';
 import { erro } from '../../lib/erros';
 import { normalizarBusca } from '../../lib/texto';
 import { cnpjValido, normalizarCnpj } from '../../../../shared/cnpj';
-import { normalizarNumeroEmpresa, type Regime } from '../../../../shared/dominio';
+import { normalizarNumeroEmpresa, regimeAtendido, type Regime } from '../../../../shared/dominio';
 import { grupoPorExtenso, numeroDoGrupoNaBusca } from '../../../../shared/grupo';
 import { compararEmpresas, compararGrupos, compararPeloNome } from '../../../../shared/ordem';
 import { auditar } from '../auditoria/auditoria.service';
@@ -295,6 +295,17 @@ export async function obterEmpresa(id: string) {
  * herda o responsável do grupo. Responsável diferente do grupo exige divisão autorizada.
  * D409 — com `tributacao`, a empresa já nasce com as rotinas da tributação dela.
  */
+/** D567 — o que o cadastro responde a quem tenta gravar uma tributação que o GCF não atende (o MEI) */
+export const MENSAGEM_TRIBUTACAO_NAO_ATENDIDA = 'O GCF não atende MEI. Escolha Simples Nacional, Lucro Presumido ou Lucro Real.';
+
+/**
+ * D567 — a API de cadastro também recusa o MEI (a D560 tinha tirado a opção só das telas e da importação). A empresa que
+ * já é MEI, de antes da regra, continua podendo ser salva com a tributação dela: nada é apagado nem trocado sozinho.
+ */
+function exigirTributacaoAtendida(regime: string | undefined, atual?: string) {
+  if (regime !== undefined && regime !== atual && !regimeAtendido(regime)) throw erro.regra(MENSAGEM_TRIBUTACAO_NAO_ATENDIDA, 'TRIBUTACAO_NAO_ATENDIDA');
+}
+
 export async function criarEmpresa(req: Request | undefined, entrada: DadosEmpresa, divisao: PedidoDivisao & ConfirmacaoAcesso = {}, tributacao?: OpcoesDaTributacao) {
   // 8.4 — e-mails de contato ficam numa tabela própria (gravados junto, na mesma transação)
   const { emailsContato, novoGrupo, ...semEmails } = entrada;
@@ -302,6 +313,7 @@ export async function criarEmpresa(req: Request | undefined, entrada: DadosEmpre
   const emails = emailsContato !== undefined ? exigirEmailsContatoValidos(emailsContato) : [];
   const cnpj = normalizarCnpj(dados.cnpj);
   if (!cnpjValido(cnpj)) throw erro.requisicao('CNPJ inválido.');
+  exigirTributacaoAtendida(dados.regime);
   if (await prisma.empresa.findUnique({ where: { cnpj } })) throw erro.conflito('Já existe uma empresa com este CNPJ.');
   await exigirNumeroLivre(dados.numero, null);
   await validarReferencias(dados);
@@ -358,6 +370,7 @@ export async function atualizarEmpresa(req: Request | undefined, id: string, ent
   const emails = emailsContato !== undefined ? exigirEmailsContatoValidos(emailsContato) : undefined;
   const atual = await prisma.empresa.findUnique({ where: { id } });
   if (!atual) throw erro.naoEncontrado('Empresa não encontrada.');
+  exigirTributacaoAtendida(dados.regime, atual.regime);
   if (dados.cnpj !== undefined) {
     const cnpj = normalizarCnpj(dados.cnpj);
     if (!cnpjValido(cnpj)) throw erro.requisicao('CNPJ inválido.');

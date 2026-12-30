@@ -10,7 +10,7 @@ const CNPJ_NOVO = (() => {
 
 /**
  * Ajustes de 10/12 — item 3 (D260–D262): número interno da empresa e filtro por grupo (dados SINTÉTICOS do seed:
- * Alfa = 474, Beta = 514; os dois MEI sem número).
+ * Alfa = 474, Beta = 514; duas microempresas sem número).
  * - Lista de Empresas: número numa etiqueta ao lado do nome (D328), busca pelo número e filtro "Grupo" (lista dos grupos + "Sem grupo").
  * - Cadastro: campo "Número da empresa", único quando preenchido.
  * - Painel: a mesma etiqueta; seletor de empresas da equipe: "474 · Razão social".
@@ -21,9 +21,9 @@ test.describe.serial('Empresas: número da empresa e filtro por grupo', () => {
     await page.goto('/interno/empresas');
     const alfa = page.getByTestId('linha-empresa').filter({ hasText: 'Empresa Alfa Comércio Ltda' });
     await expect(alfa.getByTestId('numero-empresa')).toHaveText('474');
-    // MEI sem número: "—"
+    // Empresa sem número: "—"
     await buscarEmpresa(page, 'Costura');
-    await expect(page.getByRole('row').filter({ hasText: 'Maria José Costura MEI' }).getByTestId('numero-empresa')).toHaveText('—');
+    await expect(page.getByRole('row').filter({ hasText: 'Maria José Costura ME' }).getByTestId('numero-empresa')).toHaveText('—');
 
     // Busca pelo número
     await buscarEmpresa(page, '474');
