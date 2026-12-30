@@ -206,7 +206,8 @@ describe('D319 e D601 — o Gestor acompanha, não opera nem cadastra', () => {
     expect(await retrato()).toBe(antes);
 
     // Quem opera: o Fiscal na carteira dele e o Administrador em qualquer uma, inclusive nas que não têm responsável
-    expect((await ana.post(`/api/interno/rotinas/${ids.rotina}/solicitacoes`, { tipoDocumentoId: ids.tipoDoc })).status).toBe(201);
+    // Título próprio: o mesmo documento não é pedido duas vezes no mês (D564)
+    expect((await ana.post(`/api/interno/rotinas/${ids.rotina}/solicitacoes`, { tipoDocumentoId: ids.tipoDoc, titulo: 'Pedido da Ana' })).status).toBe(201);
     // Pedir documento deixa a rotina esperando o cliente: para disponibilizar, ela volta à apuração
     expect((await ana.post(`/api/interno/rotinas/${ids.rotina}/status`, { para: 'EM_ANDAMENTO', justificativa: 'Documentos recebidos fora do portal' })).status).toBe(200);
     expect((await ana.post(`/api/interno/entregas/${ids.entrega}/disponibilizar`)).status).toBe(200);

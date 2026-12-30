@@ -15,7 +15,7 @@ import { exigirOperacao } from '../rotinas/execucao.service';
 import { filtroCarteiraRotina } from '../rotinas/painel.service';
 import { prazoDeEnvio, prazoDoPedido } from '../rotinas/prazoCliente';
 import { competenciaMaisRecente } from '../rotinas/competencias.service';
-import { filtroArquivoDaCarteira, filtroResponsavelRotina } from '../acesso/acesso.service';
+import { filtroArquivoDaCarteira, filtroResponsavelRotina, restritoACarteira } from '../acesso/acesso.service';
 import { filtroBuscaEmpresa } from '../empresas/empresas.service';
 import { NOME_OUTRO_DOCUMENTO } from './catalogo';
 import { linkPedidosDoCliente } from './linkDocumentos';
@@ -519,16 +519,61 @@ export async function solicitarComplemento(req: Request, id: string, motivo: str
   });
 }
 
+/** D564 — o pedido ainda está aberto: com o cliente (falta enviar ou completar) ou com a equipe (falta analisar) */
+const SITUACAO_DO_PEDIDO_ABERTO: Record<string, string> = {
+  PENDENTE: 'o cliente ainda não enviou',
+  COMPLEMENTO_SOLICITADO: 'espera o complemento do cliente',
+  EM_ANALISE: 'já chegou e espera a análise',
+};
+
+/** Mesmo título, sem contar maiúsculas, acentos e espaços a mais. */
+const tituloComparavel = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+
+/**
+ * D564 — pedido único: o mesmo documento (mesmo tipo e mesmo título) não é pedido duas vezes ao cliente no mesmo mês, nem em
+ * outra rotina da empresa (o DAS e o DIFAL pedindo o mesmo relatório). Vale para o pedido feito pela equipe em "Pedir ao cliente".
+ * O Fiscal só é barrado por pedido de rotina da carteira dele: o de outro Fiscal ele não vê (D252) e não teria como usar.
+ */
+async function recusarPedidoRepetido(req: Request, rc: { empresaId: string; competenciaId: string }, tipoDocumentoId: string, titulo: string) {
+  const abertos = await prisma.solicitacaoDocumento.findMany({
+    where: {
+      empresaId: rc.empresaId,
+      competenciaId: rc.competenciaId,
+      tipoDocumentoId,
+      status: { in: Object.keys(SITUACAO_DO_PEDIDO_ABERTO) },
+      rotinaCompetencia: restritoACarteira(req) ? filtroCarteiraRotina(req.auth!.usuario.id) : {},
+    },
+    include: { rotinaCompetencia: { include: { tipoRotina: true, rotinaEmpresa: true } } },
+    orderBy: { criadoEm: 'asc' },
+  });
+  const repetido = abertos.find((s) => tituloComparavel(s.titulo) === tituloComparavel(titulo));
+  if (!repetido) return;
+  throw erro.conflito(
+    `"${repetido.titulo}" já foi pedido ao cliente neste mês, na rotina ${nomeRotina(repetido.rotinaCompetencia)} (${SITUACAO_DO_PEDIDO_ABERTO[repetido.status]}). ` +
+      'Não é preciso pedir de novo: o cliente envia uma vez só. Se for outro documento do mesmo tipo, mude o título.',
+  );
+}
+
 export async function criarSolicitacaoAvulsa(
   req: Request,
   rotinaId: string,
   dados: { tipoDocumentoId: string; titulo?: string | null; instrucoes?: string | null; obrigatorio: boolean; prazo?: Date | null },
 ) {
-  await exigirOperacao(req, rotinaId);
+  const { empresaId } = await exigirOperacao(req, rotinaId);
+  // Uma por vez na empresa: dois cliques seguidos não passam os dois pela conferência do pedido repetido
+  return comTrava(`pedido-equipe:${empresaId}`, () => criarSolicitacaoAvulsaSemTrava(req, rotinaId, dados));
+}
+
+async function criarSolicitacaoAvulsaSemTrava(
+  req: Request,
+  rotinaId: string,
+  dados: { tipoDocumentoId: string; titulo?: string | null; instrucoes?: string | null; obrigatorio: boolean; prazo?: Date | null },
+) {
   if (dados.prazo && dados.prazo < hoje()) throw erro.requisicao('O prazo para o cliente não pode ser no passado.');
   const rc = await prisma.rotinaCompetencia.findUniqueOrThrow({ where: { id: rotinaId }, include: { tipoRotina: true, rotinaEmpresa: true, competencia: true } });
   const tipo = await prisma.tipoDocumento.findUnique({ where: { id: dados.tipoDocumentoId } });
   if (!tipo || !tipo.ativo) throw erro.requisicao('Tipo de documento inválido ou inativo.');
+  await recusarPedidoRepetido(req, rc, tipo.id, dados.titulo || tipo.nome);
   const usuarioId = req.auth!.usuario.id;
   const sol = await prisma.$transaction(async (tx) => {
     const s = await tx.solicitacaoDocumento.create({

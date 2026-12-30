@@ -168,7 +168,8 @@ describe('Perfis e permissões da equipe (D600 a D605)', () => {
       const r = await s.get(`/api/interno/rotinas/${rotina}`);
       expect(r.status).toBe(200);
       expect(r.body.podeOperar).toBe(true);
-      expect((await s.post(`/api/interno/rotinas/${rotina}/solicitacoes`, { tipoDocumentoId: ids.tipoDoc })).status).toBe(201);
+      // Título próprio: o mesmo documento não é pedido duas vezes no mês (D564), e a varredura já pediu o padrão
+      expect((await s.post(`/api/interno/rotinas/${rotina}/solicitacoes`, { tipoDocumentoId: ids.tipoDoc, titulo: 'Pedido do Supervisor' })).status).toBe(201);
       expect((await s.post(`/api/interno/rotinas/${rotina}/status`, { para: 'EM_ANDAMENTO', justificativa: 'Documentos recebidos fora do portal' })).status).toBe(200);
       const publicar = await s.upload(`/api/interno/rotinas/${rotina}/entregas`, { nome: 'recibo.pdf', conteudo: PDF }, { tipo: 'RECIBO', titulo: 'Recibo' });
       expect(publicar.status, JSON.stringify(publicar.body)).toBe(201);

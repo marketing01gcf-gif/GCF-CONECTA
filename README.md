@@ -398,6 +398,7 @@ Correção dos críticos B-1, GN2, GN3, GN1 e E-21 da auditoria (`docs/AUDITORIA
 
 - Se duas pessoas analisam o mesmo documento, vale a primeira. A segunda lê "Este documento já foi analisado por <nome>", nada é gravado nem avisado ao cliente, e a tela recarrega com a situação atual. Clique duplo não repete nada.
 - Pedir complemento de um documento já aceito continua possível na janela da empresa, em "Pedir ao cliente" (`documentoAceito: true` na API).
+- **Pedido único (D564):** em "Pedir ao cliente", a equipe não pede de novo um documento que já está pedido e em aberto para a empresa naquele mês, nem em outra rotina (o DAS e o DIFAL pedindo o mesmo relatório): a tela avisa em qual rotina ele está e em que situação. "Mesmo documento" é mesmo tipo e mesmo título; para outro documento do mesmo tipo, muda-se o título. Os pedidos padrão, que nascem com a rotina, continuam um por rotina.
 - **Testes:** `analiseConcorrente` (vitest); `e2e/60-analise-concorrente.spec.ts` (prints 430 e 431).
 
 ## Empresa e grupo: quem passa a ver (D354)
