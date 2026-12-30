@@ -348,10 +348,11 @@ describe('Linha do tempo: início pelo passo, justificativa e mais de uma rotina
     const { status } = await rotina(r);
     await prisma.rotinaCompetencia.update({ where: { id: r }, data: { status: 'DISPONIVEL' } });
     const tipoDocumentoId = (await prisma.tipoDocumento.create({ data: { nome: 'Extratos bancários' } })).id;
-    const pedir = async (obrigatorio: boolean) => expect((await quem.ana.post(`/api/interno/rotinas/${r}/solicitacoes`, { tipoDocumentoId, obrigatorio, titulo: 'Extrato de novembro' })).status).toBe(201);
-    await pedir(false);
+    // Um título por pedido: o mesmo documento não é pedido duas vezes no mês (D564)
+    const pedir = async (obrigatorio: boolean, titulo: string) => expect((await quem.ana.post(`/api/interno/rotinas/${r}/solicitacoes`, { tipoDocumentoId, obrigatorio, titulo })).status).toBe(201);
+    await pedir(false, 'Extrato de novembro, conta 1');
     expect((await linhaDe(quem.ana, id)).esperaCliente).toBe(false);
-    await pedir(true);
+    await pedir(true, 'Extrato de novembro, conta 2');
     expect([(await rotina(r)).status, (await linhaDe(quem.ana, id)).esperaCliente]).toEqual(['DISPONIVEL', true]);
     const sem = await marcar(quem.ana, id, 'CONFERIR_NOTAS');
     expect([sem.status, sem.body.codigo]).toEqual([422, 'FALTA_JUSTIFICATIVA']);
@@ -362,7 +363,7 @@ describe('Linha do tempo: início pelo passo, justificativa e mais de uma rotina
     // Já justificado: os passos seguintes não perguntam de novo
     expect((await linhaDe(quem.ana, id)).esperaCliente).toBe(false);
     expect((await marcar(quem.ana, id, 'DIFAL')).status).toBe(200);
-    await pedir(true);
+    await pedir(true, 'Extrato de novembro, conta 3');
     expect((await marcar(quem.ana, id, 'APURAR')).body.codigo).toBe('FALTA_JUSTIFICATIVA');
     // Tudo aceito: não falta nada do cliente
     await prisma.solicitacaoDocumento.updateMany({ where: { rotinaCompetenciaId: r }, data: { status: 'ACEITO' } });
