@@ -176,6 +176,17 @@ describe('Bloco 7 — visão geral (operação e gestão) e painel do cliente', 
     expect(JSON.stringify(b)).not.toMatch(/Empresa Alfa|Empresa Beta/);
   });
 
+  it('D611: as listas da Gestão trazem o número da empresa (pedidos de nova guia e pagamentos a conferir)', async () => {
+    await prisma.empresa.update({ where: { id: ids.beta }, data: { numero: '212' } });
+    await prisma.empresa.update({ where: { id: ids.gama }, data: { numero: '313' } });
+    const { operacao } = await visao(admin);
+    expect(operacao.pagamentosAConferir.find((p: { titulo: string }) => p.titulo === 'DAS Beta').empresa).toEqual({ id: ids.beta, numero: '212', razaoSocial: 'Empresa Beta' });
+    expect(operacao.pedidos[0].empresa).toEqual({ id: ids.gama, numero: '313', razaoSocial: 'Empresa Gama' });
+    // Empresa sem número: vem nulo, e a tela mostra só o nome
+    await prisma.empresa.update({ where: { id: ids.gama }, data: { numero: null } });
+    expect((await visao(admin)).operacao.pedidos[0].empresa.numero).toBeNull();
+  });
+
   it('"Minha carteira" (tela inicial do Fiscal): só a carteira de quem pede, mesmo com permissão de ver o escritório', async () => {
     const carteira = async (c: ClienteHttp) => {
       const r = await c.get('/api/interno/minha-carteira');

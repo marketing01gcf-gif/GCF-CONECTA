@@ -138,12 +138,13 @@ describe('D356 — prazo do comprovante', () => {
     expect((await painel(u.bruno, 'competencia=todas')).resumo.comprovantesAtrasados).toBe(1);
   });
 
-  it('a Gestão conta o mesmo que o Painel lista', async () => {
+  it('a Gestão conta o mesmo que o Painel lista, e a lista traz o número da empresa (D611)', async () => {
+    await prisma.empresa.update({ where: { id: ids.alfa }, data: { numero: '474' } });
     for (const [q, esperado] of [['', 2], [`responsavelId=${ids.ana}`, 1], [`responsavelId=${ids.bruno}`, 1]] as const) {
       const { operacao } = (await u.gestor.get(`/api/interno/visao-geral?${q}`)).body;
       expect(operacao.cartoes.comprovantesAtrasados, q).toBe(esperado);
       expect(operacao.comprovantesAtrasados, q).toHaveLength(esperado);
-      if (q.endsWith(ids.ana)) expect(operacao.comprovantesAtrasados[0]).toMatchObject({ id: rotinas.alfaAnt, empresa: { razaoSocial: 'Empresa Alfa' }, guias: ['Informada sem comprovante', 'Atrasada'], prazo: somarDias(agora, DIAS_PRAZO_COMPROVANTE - 10).toISOString() });
+      if (q.endsWith(ids.ana)) expect(operacao.comprovantesAtrasados[0]).toMatchObject({ id: rotinas.alfaAnt, empresa: { numero: '474', razaoSocial: 'Empresa Alfa' }, guias: ['Informada sem comprovante', 'Atrasada'], prazo: somarDias(agora, DIAS_PRAZO_COMPROVANTE - 10).toISOString() });
       expect((await painel(u.gestor, `competencia=todas&comprovanteAtrasado=true&${q}`)).total, q).toBe(esperado);
     }
   });

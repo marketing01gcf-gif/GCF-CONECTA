@@ -118,7 +118,7 @@ export async function visaoGeral(usuarioId: string, caps: { visualizaTudo: boole
         vencimento: true,
         pagamentoStatus: true,
         pagamentoInformadoEm: true,
-        empresa: { select: { id: true, razaoSocial: true } },
+        empresa: { select: { id: true, numero: true, razaoSocial: true } },
         rotinaCompetencia: { select: { id: true, competencia: true, tipoRotina: { select: { nome: true } }, rotinaEmpresa: { select: { descricao: true } } } },
       },
       orderBy: { pagamentoInformadoEm: 'asc' },
@@ -132,7 +132,7 @@ export async function visaoGeral(usuarioId: string, caps: { visualizaTudo: boole
   // Pedidos do cliente: filtrados pela carteira (poucos registros abertos; a rotina diz de quem é)
   const rotinasDosPedidos = await prisma.rotinaCompetencia.findMany({
     where: { AND: [{ id: { in: pedidosAbertos.map((p) => p.rotinaCompetenciaId) } }, escopoRotina] },
-    select: { id: true, competencia: true, tipoRotina: { select: { nome: true } }, rotinaEmpresa: { select: { descricao: true } }, empresa: { select: { id: true, razaoSocial: true } } },
+    select: { id: true, competencia: true, tipoRotina: { select: { nome: true } }, rotinaEmpresa: { select: { descricao: true } }, empresa: { select: { id: true, numero: true, razaoSocial: true } } },
   });
   const rotinaPorId = new Map(rotinasDosPedidos.map((r) => [r.id, r]));
   const pedidos = pedidosAbertos

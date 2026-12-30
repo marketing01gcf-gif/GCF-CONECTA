@@ -32,13 +32,13 @@ export async function comprovantesAtrasados(escopo: Prisma.RotinaCompetenciaWher
       titulo: true,
       vencimento: true,
       rotinaCompetencia: {
-        select: { id: true, competencia: true, empresa: { select: { id: true, razaoSocial: true } }, tipoRotina: { select: { nome: true } }, rotinaEmpresa: { select: { descricao: true } } },
+        select: { id: true, competencia: true, empresa: { select: { id: true, numero: true, razaoSocial: true } }, tipoRotina: { select: { nome: true } }, rotinaEmpresa: { select: { descricao: true } } },
       },
     },
     orderBy: [{ vencimento: 'asc' }, { id: 'asc' }],
   });
   // As guias vêm do prazo mais antigo para o mais novo: a primeira de cada rotina dá a ordem e o prazo dela
-  const porRotina = new Map<string, { id: string; empresa: { id: string; razaoSocial: string }; rotina: string; guias: string[]; prazo: Date | null }>();
+  const porRotina = new Map<string, { id: string; empresa: { id: string; numero: string | null; razaoSocial: string }; rotina: string; guias: string[]; prazo: Date | null }>();
   for (const { titulo, vencimento, rotinaCompetencia: r } of guias) {
     const atual = porRotina.get(r.id);
     if (atual) atual.guias.push(titulo);
