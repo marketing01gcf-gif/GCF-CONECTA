@@ -1,5 +1,5 @@
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { BellDot, ChevronRight, CircleCheck, ListChecks } from 'lucide-react';
+import { BellDot, ChevronRight, CircleCheck, ListChecks, type LucideIcon } from 'lucide-react';
 import { textoDocumentosNovos } from '@shared/dominio';
 import { contarRotinasPorFiltro, dependeDeVoce, guiasParaPagar, proximosPrazos } from '@shared/inicioCliente';
 import { useAuth } from '../../auth/AuthContext';
@@ -84,6 +84,7 @@ interface Cartao {
   valor: number;
   apoio: string;
   cor: CorIndicador;
+  icone?: LucideIcon;
 }
 
 /**
@@ -133,6 +134,17 @@ export function InicioCliente() {
       cor: prazos.vencidos > 0 ? 'vermelho' : 'indigo',
     });
   if (comp) cartoes.push({ testid: 'inicio-cartao-em-dia', para: urlRotinasCliente(empresaId, 'em-dia', comp.chave), rotulo: 'Em dia', valor: contagem['em-dia'], apoio: `De ${contagem.todas} rotinas em ${comp.rotulo}`, cor: 'verde' });
+  // D566: o aviso de confirmar o recebimento é um cartão, ao lado de "Em dia"; com zero ele fica neutro, sem deixar buraco
+  if (comp && (veEntregas || paraConfirmar > 0))
+    cartoes.push({
+      testid: 'inicio-cartao-confirmar',
+      para: urlRotinasCliente(empresaId, 'GUIA_DISPONIVEL', comp.chave),
+      rotulo: 'Confirmar recebimento',
+      valor: paraConfirmar,
+      apoio: paraConfirmar === 0 ? `Nada a confirmar em ${comp.rotulo}` : `${paraConfirmar === 1 ? 'Rotina' : 'Rotinas'} com guia em ${comp.rotulo}`,
+      cor: 'ambar',
+      icone: CircleCheck,
+    });
 
   return (
     <>
@@ -161,24 +173,14 @@ export function InicioCliente() {
 
           {data.andamento && <AndamentoDoMes andamento={data.andamento} mes={comp.rotulo} />}
 
-          {/* 2 por linha até o tablet, uma linha só no computador; com 3, o último ocupa a linha no celular */}
-          <div className={`grid grid-cols-2 gap-3 ${cartoes.length === 3 ? 'lg:grid-cols-3' : ''}`} data-testid="inicio-cartoes">
+          {/* 2 por linha até o tablet, uma linha só no computador; com número ímpar, o último ocupa a linha no celular */}
+          <div className={`grid grid-cols-2 gap-3 ${cartoes.length === 3 ? 'lg:grid-cols-3' : cartoes.length === 4 ? 'lg:grid-cols-4' : ''}`} data-testid="inicio-cartoes">
             {cartoes.map((c, i) => (
               <div key={c.testid} className={cartoes.length % 2 === 1 && i === cartoes.length - 1 ? 'min-w-0 max-lg:col-span-2' : 'min-w-0'}>
                 <CartaoIndicador {...c} />
               </div>
             ))}
           </div>
-
-          {paraConfirmar > 0 && (
-            <Link to={urlRotinasCliente(empresaId, 'GUIA_DISPONIVEL', comp.chave)} className="sombra-suave flex min-h-12 items-center gap-3 rounded-2xl border border-borda bg-bloco px-4 py-3 text-sm text-texto hover:bg-superficie-elevada" data-testid="inicio-confirmar">
-              <CircleCheck className="h-5 w-5 shrink-0 text-destaque" aria-hidden />
-              <span className="flex-1">
-                Confirme que recebeu {paraConfirmar === 1 ? 'a guia de 1 rotina' : `as guias de ${paraConfirmar} rotinas`} de {comp.rotulo}
-              </span>
-              <ChevronRight className="h-4 w-4 shrink-0 text-detalhe" aria-hidden />
-            </Link>
-          )}
 
           <Link to={urlRotinasCliente(empresaId, 'todas', comp.chave)} className="flex min-h-11 items-center justify-center gap-1 text-sm link" data-testid="inicio-ver-todos">
             Ver as rotinas de {comp.rotulo} ({contagem.todas}) <ChevronRight className="h-4 w-4" aria-hidden />

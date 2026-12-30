@@ -76,7 +76,7 @@ test.describe.serial('Blocos 1 e 2 — responsabilidade por grupo, evidência e 
     await entrar(page, 'cliente7@cliente.local');
     // D524: sem guia publicada, não há nada para confirmar; a rotina aparece na lista de Rotinas
     await expect(page.getByTestId('inicio-cartoes')).toBeVisible();
-    await expect(page.getByTestId('inicio-confirmar')).toHaveCount(0);
+    await expect(page.getByTestId('inicio-cartao-confirmar').getByTestId('valor-contador')).toHaveText('0'); // D566: o cartão fica, neutro
     await print(page, '06-cliente7-dashboard-antes');
     await page.getByTestId('inicio-ver-todos').click();
     await page.getByTestId('rotina-cliente').getByRole('link', { name: 'Simples Nacional / DAS', exact: true }).click();
@@ -129,7 +129,7 @@ test.describe.serial('Blocos 1 e 2 — responsabilidade por grupo, evidência e 
     await page.goto('/');
     // D524: o Início avisa da guia à espera da confirmação e leva à lista de Rotinas
     await expect(page.getByRole('heading', { name: 'Meu Acompanhamento Fiscal' })).toBeVisible();
-    await page.getByTestId('inicio-confirmar').click();
+    await page.getByTestId('inicio-cartao-confirmar').click();
     await page.getByRole('link', { name: 'Simples Nacional / DAS', exact: true }).click();
     await expect(page).toHaveURL(/\/rotinas\//);
     // A tela anterior fica à mostra enquanto a da rotina carrega: espera a tela da rotina antes de procurar o texto
