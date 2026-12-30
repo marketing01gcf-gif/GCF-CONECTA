@@ -282,8 +282,9 @@ O detalhe da rotina (`GET /rotinas/:id`) traz `movimento` (situação da compet�
 | GET | `/auditoria/exportar.csv` | `auditoria.visualizar` |
 | GET | `/configuracoes` | `config.gerenciar` |
 | PUT | `/configuracoes/:chave` | `config.gerenciar`: `{ valor }` |
-| GET | `/tarefas` | `config.gerenciar` |
-| POST | `/tarefas/:nome/executar` | `config.gerenciar` |
+| GET | `/tarefas` | `config.gerenciar`. As rotinas automáticas: `{ nome, descricao, expressao, quando, observacao, pausada }` (D608) |
+| PUT | `/tarefas/:nome/situacao` | `config.gerenciar`: `{ pausada: true \| false }`. Pausa ou ativa a rotina, grava `tarefa.pausada` ou `tarefa.ativada` na auditoria e devolve a lista (D608). Rotina inexistente: 404 |
+| POST | `/tarefas/:nome/executar` | `config.gerenciar`. Rotina pausada: **409** (D608) |
 
 ---
 
